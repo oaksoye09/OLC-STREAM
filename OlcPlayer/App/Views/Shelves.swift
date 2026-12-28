@@ -47,6 +47,9 @@ struct RowGroup<Content: View>: View {
                 .accessibilityAddTraits(.isHeader)
                 .padding(.horizontal, 34)
             LazyVStack(spacing: 0) { content }
+                // Son satırın altındaki çizgi kutunun dışında kalır.
+                .padding(.bottom, -0.5)
+                .clipped()
                 .buttonStyle(.plain)
                 .background(Color(.secondarySystemBackground), in: .rect(cornerRadius: 22))
                 .padding(.horizontal)
