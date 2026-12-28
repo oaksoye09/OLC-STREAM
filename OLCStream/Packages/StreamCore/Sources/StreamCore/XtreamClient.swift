@@ -52,7 +52,8 @@ public struct XtreamClient: Sendable {
         let info = response.info
         return MovieDetails(
             plot: info?.plot, genre: info?.genre, releaseDate: info?.releaseDate,
-            duration: info?.duration, cast: info?.cast, originalName: info?.originalName, tmdbID: info?.tmdbID)
+            duration: info?.duration, cast: info?.cast, originalName: info?.originalName, tmdbID: info?.tmdbID,
+            director: info?.director)
     }
 
     public func seriesDetails(id: Int) async throws -> SeriesDetails {
@@ -60,7 +61,8 @@ public struct XtreamClient: Sendable {
             account.apiURL(action: "get_series_info", parameters: [("series_id", String(id))]))
         return SeriesDetails(
             plot: response.info?.plot, genre: response.info?.genre, seasons: response.seasons,
-            originalName: response.info?.originalName, tmdbID: response.info?.tmdbID)
+            originalName: response.info?.originalName, tmdbID: response.info?.tmdbID,
+            cast: response.info?.cast, director: response.info?.director)
     }
 
     /// Şu anki ve sonraki programlar, başlangıç saatine göre sıralı.
@@ -196,11 +198,12 @@ private struct DetailsResponse: Decodable {
         let releaseDate: String?
         let duration: String?
         let cast: String?
+        let director: String?
         let originalName: String?
         let tmdbID: Int?
 
         enum CodingKeys: String, CodingKey {
-            case plot, description, genre, releasedate, releaseDate, duration, cast, tmdb, tmdb_id, o_name
+            case plot, description, genre, releasedate, releaseDate, duration, cast, director, tmdb, tmdb_id, o_name
         }
 
         init(from decoder: any Decoder) throws {
@@ -210,6 +213,7 @@ private struct DetailsResponse: Decodable {
             releaseDate = values.text(.releasedate) ?? values.text(.releaseDate)
             duration = values.text(.duration)
             cast = values.text(.cast)
+            director = values.text(.director)
             originalName = values.text(.o_name)
             // Bilinmeyen numara sıfır yazılır.
             tmdbID = (values.integer(.tmdb_id) ?? values.integer(.tmdb)).flatMap { $0 > 0 ? $0 : nil }

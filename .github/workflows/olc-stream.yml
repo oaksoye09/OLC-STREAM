@@ -70,14 +70,14 @@ jobs:
           xcrun simctl install "$device" build/Build/Products/Debug-iphonesimulator/OlcPlayer.app
           mkdir -p goruntu
           python3 -m http.server 8765 --bind 127.0.0.1 --directory Deneme >/dev/null 2>&1 &
-          for screen in bos acilis resmi-kanal ana film-bilgisi takvim radyo radyo-tur yol-kameralari bildirimler canli kategori film afisler dizi-detay ucretsiz ucretsiz-tv eklentiler ucretsiz-film youtube yedek favoriler ekle hesaplar hesap gorunum kanal kanal-tam kanal-onizleme oynat vlc vlc-kanal ksplayer mdk ayarlar sirala; do
+          for screen in bos acilis resmi-kanal ana film-bilgisi film-detay oyuncu takvim radyo radyo-tur yol-kameralari bildirimler canli kategori film afisler dizi-detay ucretsiz ucretsiz-tv eklentiler ucretsiz-film youtube yedek favoriler ekle hesaplar hesap gorunum kanal kanal-tam kanal-onizleme oynat vlc vlc-kanal ksplayer mdk ayarlar sirala; do
             case "$screen" in vlc|ksplayer|mdk) extra="-oynatici $screen" ;; *) extra="" ;; esac
             limit 60 xcrun simctl launch --terminate-running-process "$device" com.oaksoye09.OlcPlayer -ekran "$screen" $extra || continue
-            case "$screen" in bos|ana|film-bilgisi|radyo-tur|yol-kameralari|ucretsiz-tv) sleep 10 ;; kanal*|oynat|youtube|vlc|ksplayer|mdk) sleep 8 ;; vlc-kanal) sleep 14 ;; *) sleep 4 ;; esac
+            case "$screen" in oyuncu) sleep 20 ;; bos|ana|film-bilgisi|film-detay|radyo-tur|yol-kameralari|ucretsiz-tv) sleep 10 ;; kanal*|oynat|youtube|vlc|ksplayer|mdk) sleep 8 ;; vlc-kanal) sleep 14 ;; *) sleep 4 ;; esac
             limit 30 xcrun simctl io "$device" screenshot "goruntu/$screen.png" || true
           done
           xcrun simctl ui "$device" appearance dark || true
-          for screen in ana film film-bilgisi canli kanal; do
+          for screen in ana film film-detay oyuncu canli kanal; do
             limit 60 xcrun simctl launch --terminate-running-process "$device" com.oaksoye09.OlcPlayer -ekran "$screen" || continue
             sleep 10
             limit 30 xcrun simctl io "$device" screenshot "goruntu/$screen-koyu.png" || true

@@ -113,6 +113,8 @@ public struct SeriesDetails: Hashable, Sendable {
     /// Hesabın bildirdiği özgün ad ve TMDB numarası, tanıtım bilgisini bulmaya yarar.
     public var originalName: String? = nil
     public var tmdbID: Int? = nil
+    public var cast: String? = nil
+    public var director: String? = nil
 
     /// Verilen bölümden sonra gelenler, sezon sezon.
     public func episodes(after episode: Episode) -> [Episode] {
@@ -130,6 +132,7 @@ public struct MovieDetails: Hashable, Sendable {
     public let cast: String?
     public var originalName: String? = nil
     public var tmdbID: Int? = nil
+    public var director: String? = nil
 }
 
 /// Yayın akışındaki tek bir program.

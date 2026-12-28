@@ -192,7 +192,9 @@ public struct AddonClient: Sendable {
             }
             return Season(number: number, episodes: videos.sorted { $0.number < $1.number })
         }
-        return SeriesDetails(plot: meta.plot, genre: meta.genreText, seasons: seasons)
+        return SeriesDetails(
+            plot: meta.plot, genre: meta.genreText, seasons: seasons,
+            cast: meta.cast.isEmpty ? nil : meta.cast.joined(separator: ", "))
     }
 
     private func meta(_ kind: MediaKind, id: String) async throws -> AddonMeta {

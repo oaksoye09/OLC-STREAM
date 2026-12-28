@@ -2,16 +2,21 @@ import StreamCore
 import SwiftUI
 
 /// Film ve dizi sayfalarının ortak görünümü: büyük görsel, künye, düğmeler, konu ve oyuncular.
-struct TitlePage<Poster: View, Actions: View, Extra: View>: View {
+struct TitlePage<Poster: View, Actions: View, Sources: View, Extra: View>: View {
     let name: String
     let info: TitleInfo?
     /// Hesabın verdiği bilgi, tanıtım bilgisi bulunamazsa kullanılır.
     var facts: [String] = []
     var plot: String?
     var cast: String?
+    var director: String?
     @ViewBuilder let poster: Poster
     @ViewBuilder let actions: Actions
+    /// Hesap seçimi.
+    @ViewBuilder let sources: Sources
     @ViewBuilder let extra: Extra
+    @Environment(AppModel.self) private var model
+    @State private var turkishPlot: String?
 
     var body: some View {
         ScrollView {
@@ -42,9 +47,12 @@ struct TitlePage<Poster: View, Actions: View, Extra: View>: View {
                 }
                 .padding(.horizontal)
                 // Hesabın konusu Türkçe olabilir, bu yüzden önce o gösterilir.
-                if let text = plot ?? info?.plot { paragraph("Konu", text) }
+                if let text = plot ?? turkishPlot ?? info?.plot { paragraph("Konu", text) }
+                if !credits.isEmpty { creditBox }
+                if !castNames.isEmpty { CastRow(names: castNames) }
+                sources
+                    .padding(.horizontal)
                 extra
-                if let text = cast ?? castLine { paragraph("Oyuncular", text) }
                 if let page = info?.page {
                     Link("IMDb sayfası", destination: page).font(.footnote).padding(.horizontal)
                 }
@@ -55,6 +63,10 @@ struct TitlePage<Poster: View, Actions: View, Extra: View>: View {
         // Ad görselin üstünde yazdığı için çubukta yinelenmez.
         .navigationTitle(hasBackdrop ? "" : name)
         .navigationBarTitleDisplayMode(.inline)
+        .task(id: info?.id) {
+            guard let info, plot == nil else { return }
+            turkishPlot = await model.titles.turkishPlot(of: info)
+        }
     }
 
     private var hasBackdrop: Bool { info?.backgroundURL != nil }
@@ -62,13 +74,54 @@ struct TitlePage<Poster: View, Actions: View, Extra: View>: View {
     private var factLine: String {
         guard let info else { return facts.joined(separator: " · ") }
         let genres = info.genres.prefix(3).map(\.rawValue).joined(separator: ", ")
-        return [info.year.map(String.init), info.runtime, genres.isEmpty ? nil : genres]
+        return [info.year.map(String.init), runtime, genres.isEmpty ? nil : genres]
             .compactMap { $0 }.joined(separator: " · ")
     }
 
-    private var castLine: String? {
-        guard let cast = info?.cast, !cast.isEmpty else { return nil }
-        return cast.joined(separator: ", ")
+    /// Kaynak süreyi İngilizce yazar ("119 min").
+    private var runtime: String? { info?.runtime?.replacingOccurrences(of: "min", with: "dk") }
+
+    /// Hesabın listesi genellikle daha uzundur.
+    private var castNames: [String] {
+        let own = names(in: cast)
+        let known = info?.cast ?? []
+        var seen = Set<String>()
+        return (own.count >= known.count ? own : known).filter { seen.insert($0).inserted }.prefix(15).map { $0 }
+    }
+
+    private func names(in text: String?) -> [String] {
+        (text ?? "").split(whereSeparator: { ",/|".contains($0) })
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty }
+    }
+
+    private var credits: [(label: String, value: String)] {
+        let directors = info?.directors?.joined(separator: ", ") ?? names(in: director).joined(separator: ", ")
+        let genres = info?.genres.map(\.rawValue).joined(separator: ", ") ?? ""
+        let rating = info?.rating.map { "\($0.formatted(.number.precision(.fractionLength(1)))) / 10" } ?? ""
+        return [
+            ("Tür", genres), ("IMDb puanı", rating), ("Yönetmen", directors),
+            ("Yapım yılı", info?.year.map(String.init) ?? ""), ("Süre", runtime ?? ""),
+        ].filter { !$0.1.isEmpty }
+    }
+
+    private var creditBox: some View {
+        VStack(spacing: 0) {
+            ForEach(Array(credits.enumerated()), id: \.offset) { offset, credit in
+                HStack(alignment: .firstTextBaseline, spacing: 16) {
+                    Text(credit.label).foregroundStyle(.secondary)
+                    Spacer(minLength: 0)
+                    Text(credit.value).multilineTextAlignment(.trailing)
+                }
+                .font(.subheadline)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 11)
+                .accessibilityElement(children: .combine)
+                if offset < credits.count - 1 { Divider().padding(.leading, 16) }
+            }
+        }
+        .background(Color(.secondarySystemBackground), in: .rect(cornerRadius: 22))
+        .padding(.horizontal)
     }
 
     private func paragraph(_ title: String, _ text: String) -> some View {
@@ -208,6 +261,8 @@ struct TitleView: View {
             } else {
                 ProgressView("Hesaplarında aranıyor").frame(maxWidth: .infinity)
             }
+        } sources: {
+            EmptyView()
         } extra: {
             EmptyView()
         }

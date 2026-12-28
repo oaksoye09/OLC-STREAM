@@ -149,7 +149,7 @@ public actor StalkerClient {
         let record = details[item.id]
         return SeriesDetails(
             plot: record?.plot, genre: record?.genres, seasons: seasons.sorted { $0.number < $1.number },
-            originalName: record?.originalName)
+            originalName: record?.originalName, cast: record?.cast)
     }
 
     /// Şu anki ve sonraki programlar, başlangıç saatine göre sıralı.

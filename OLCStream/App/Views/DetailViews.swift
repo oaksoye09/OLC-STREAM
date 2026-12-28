@@ -17,7 +17,7 @@ struct MovieView: View {
         TitlePage(
             name: item.name, info: info,
             facts: [details?.releaseDate, details?.duration, details?.genre].compactMap { $0 },
-            plot: details?.plot, cast: details?.cast
+            plot: details?.plot, cast: details?.cast, director: details?.director
         ) {
             Artwork(item: item)
         } actions: {
@@ -29,6 +29,7 @@ struct MovieView: View {
             .mainButton()
             .controlSize(.large)
             if let fraction = model.progress.fraction(item) { ProgressView(value: fraction) }
+        } sources: {
             SourcePicker(item: $item)
         } extra: {
             EmptyView()
@@ -79,7 +80,8 @@ struct SeriesView: View {
 
     var body: some View {
         TitlePage(
-            name: item.name, info: info, facts: [details?.genre].compactMap { $0 }, plot: details?.plot
+            name: item.name, info: info, facts: [details?.genre].compactMap { $0 }, plot: details?.plot,
+            cast: details?.cast, director: details?.director
         ) {
             Artwork(item: item)
         } actions: {
@@ -94,6 +96,7 @@ struct SeriesView: View {
                 .mainButton()
                 .controlSize(.large)
             }
+        } sources: {
             SourcePicker(item: $item)
         } extra: {
             episodes
@@ -169,39 +172,82 @@ private struct SourcePicker: View {
     @Environment(AppModel.self) private var model
     @Binding var item: MediaItem
 
+    /// Hesap başına bir satır. Aynı yayın birkaç kategoride geçse de bir kez sayılır.
+    private var groups: [[MediaItem]] {
+        var order: [UUID?] = []
+        var copies: [UUID?: [MediaItem]] = [:]
+        for variant in model.variants(of: item) {
+            if copies[variant.sourceID] == nil { order.append(variant.sourceID) }
+            let known = copies[variant.sourceID, default: []]
+            if let remoteID = variant.remoteID, let index = known.firstIndex(where: { $0.remoteID == remoteID }) {
+                if variant.id == item.id { copies[variant.sourceID]?[index] = variant }
+            } else {
+                copies[variant.sourceID, default: []].append(variant)
+            }
+        }
+        return order.compactMap { copies[$0] }
+    }
+
     var body: some View {
-        let variants = model.variants(of: item)
-        if variants.count > 1 {
+        let groups = groups
+        if groups.count > 1 || groups.first?.count ?? 0 > 1 {
             VStack(alignment: .leading, spacing: 8) {
                 Text("Hangi IPTV'den izlensin?").font(.headline).accessibilityAddTraits(.isHeader)
                 VStack(spacing: 0) {
-                    ForEach(variants) { variant in
-                        let isChosen = variant.id == item.id
-                        Button { item = variant } label: {
-                            HStack(spacing: 12) {
-                                VStack(alignment: .leading, spacing: 2) {
-                                    if let source = model.sourceName(of: variant) { Text(source).fontWeight(.medium) }
-                                    Text(variant.name).font(.caption).foregroundStyle(.secondary).lineLimit(1)
-                                }
-                                Spacer(minLength: 0)
-                                if isChosen { Image(systemName: "checkmark").fontWeight(.semibold).foregroundStyle(.tint) }
-                            }
-                            .padding(.horizontal, 16)
-                            .frame(minHeight: 54)
-                            .contentShape(.rect)
-                        }
-                        .buttonStyle(.row)
-                        .accessibilityAddTraits(isChosen ? .isSelected : [])
-                        if variant.id != variants.last?.id { Divider().padding(.leading, 16) }
+                    ForEach(Array(groups.enumerated()), id: \.offset) { offset, copies in
+                        row(copies)
+                        if offset < groups.count - 1 { Divider().padding(.leading, 16) }
                     }
                 }
                 .background(Color(.secondarySystemBackground), in: .rect(cornerRadius: 22))
                 .clipShape(.rect(cornerRadius: 22))
             }
-            .padding(.top, 8)
         } else {
             SourceLabel(item: item)
         }
+    }
+
+    private func row(_ copies: [MediaItem]) -> some View {
+        let chosen = copies.first { $0.id == item.id }
+        let shown = chosen ?? copies[0]
+        return HStack(spacing: 0) {
+            Button { item = shown } label: {
+                HStack(spacing: 12) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        if let source = model.sourceName(of: shown) { Text(source).fontWeight(.medium) }
+                        Text(shown.name).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                    }
+                    Spacer(minLength: 0)
+                    if chosen != nil { Image(systemName: "checkmark").fontWeight(.semibold).foregroundStyle(.tint) }
+                }
+                .padding(.horizontal, 16)
+                .frame(minHeight: 54)
+                .contentShape(.rect)
+            }
+            .buttonStyle(.row)
+            .accessibilityAddTraits(chosen != nil ? .isSelected : [])
+            if copies.count > 1 {
+                // Aynı hesaptaki diğer kopyalar: başka kalite veya dublaj olabilir.
+                Menu {
+                    Picker("Kopya", selection: $item) {
+                        ForEach(Array(copies.enumerated()), id: \.element.id) { offset, copy in
+                            Text("\(offset + 1). \(label(copy))").tag(copy)
+                        }
+                    }
+                } label: {
+                    Label("\(copies.count) kopya", systemImage: "chevron.up.chevron.down")
+                        .font(.caption.weight(.medium))
+                        .padding(.horizontal, 16)
+                        .frame(minHeight: 54)
+                        .contentShape(.rect)
+                }
+            }
+        }
+    }
+
+    private func label(_ copy: MediaItem) -> String {
+        let category = model.catalog(of: copy.kind)?.section(id: copy.categoryID)?.category.name
+        return [copy.name, category].compactMap { $0 }.joined(separator: " · ")
     }
 }
 

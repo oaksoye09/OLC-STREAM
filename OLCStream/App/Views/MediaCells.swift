@@ -150,6 +150,7 @@ extension View {
             VideoScreen(request: request)
         }
         .navigationDestination(for: TitleInfo.self) { TitleView(title: $0).opensFromCard() }
+        .navigationDestination(for: Performer.self) { ActorView(actor: $0) }
         .navigationDestination(for: WatchRequest.self) { WatchView(request: $0) }
         .navigationDestination(for: WebVideoList.self) { VideoListView(list: $0) }
         .navigationDestination(for: OpenChannelGroup.self) { OpenChannelList(group: $0) }

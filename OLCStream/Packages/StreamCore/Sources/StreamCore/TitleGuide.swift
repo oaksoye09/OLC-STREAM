@@ -21,6 +21,7 @@ public struct TitleInfo: Codable, Identifiable, Hashable, Sendable {
     public let trailerID: String?
     /// Türkçe adın yanında bilinen yabancı ad.
     public var originalName: String? = nil
+    public var directors: [String]? = nil
 
     public var page: URL? {
         id.hasPrefix("tt") ? URL(string: "https://www.imdb.com/title/\(id)/") : nil
@@ -95,6 +96,11 @@ public struct TitleGuide: Sendable {
             }
         }
         return nil
+    }
+
+    /// Ad, oyuncu ve yönetmene göre arama.
+    func search(_ text: String, kind: MediaKind) async throws -> [TitleInfo] {
+        try await list(kind, path: "top/search=\(text.percentEncoded).json")
     }
 
     /// Dizinin yayın tarihi bilinen bölümleri.
@@ -263,12 +269,13 @@ private struct Record: Decodable {
     let plot: String?
     let genres: [String]
     let cast: [String]
+    let directors: [String]
     let runtime: String?
     let tmdbID: Int?
     let trailerID: String?
 
     private enum CodingKeys: String, CodingKey {
-        case id, name, releaseInfo, year, poster, background, logo, imdbRating, description, genre, genres, cast
+        case id, name, releaseInfo, year, poster, background, logo, imdbRating, description, genre, genres, cast, director
         case runtime, trailers
         case tmdbID = "moviedb_id"
     }
@@ -287,6 +294,7 @@ private struct Record: Decodable {
         let genres = values.list(.genres, of: String.self)
         self.genres = genres.isEmpty ? values.list(.genre, of: String.self) : genres
         cast = values.list(.cast, of: String.self)
+        directors = values.list(.director, of: String.self)
         runtime = values.text(.runtime)
         tmdbID = values.integer(.tmdbID)
         trailerID = values.list(.trailers, of: Trailer.self).first?.source
@@ -296,7 +304,8 @@ private struct Record: Decodable {
         TitleInfo(
             id: id, kind: kind, name: name, year: year, posterURL: poster, backgroundURL: background, logoURL: logo,
             rating: rating, plot: plot, genres: Genre.all(in: genres.joined(separator: ", ")), cast: cast,
-            runtime: runtime, tmdbID: tmdbID, trailerID: trailerID)
+            runtime: runtime, tmdbID: tmdbID, trailerID: trailerID,
+            directors: directors.isEmpty ? nil : directors)
     }
 }
 

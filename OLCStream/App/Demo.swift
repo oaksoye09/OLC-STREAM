@@ -105,6 +105,11 @@ struct DemoRoot: View {
         case "yedek": NavigationStack { BackupView().safeAreaInset(edge: .bottom) { Text(backupCheck) } }
         case "ekle": AddSourceView()
         case "film-bilgisi": NavigationStack { TitleView(title: Self.sampleTitle).mediaDestinations() }
+        case "film-detay":
+            NavigationStack {
+                if let film = model.catalog(of: .movie)?.search("Titanic").first { MovieView(item: film).mediaDestinations() }
+            }
+        case "oyuncu": NavigationStack { ActorView(actor: Performer(name: "Kate Winslet")).mediaDestinations() }
         case "sirala":
             if let catalog = model.catalog(of: .movie) { ArrangeView(kind: .movie, catalog: catalog, model: model) }
         case "hesaplar": AccountsView()
@@ -174,7 +179,9 @@ private struct DemoServer: HTTPFetching {
             return Data(
                 #"{"epg_listings":[{"title":"\#(films[id % films.count])","start_timestamp":"\#(now - 1800)","stop_timestamp":"\#(now + 5400)"}]}"#.utf8)
         case "get_vod_streams":
-            return items("stream_id", (1...36).map { "\(Self.titles[$0 % Self.titles.count]) \($0)" }, categoryCount: 3)
+            return items("stream_id", (1...36).map { "\(Self.titles[$0 % Self.titles.count]) \($0)" } + ["Titanic (1997)", "Titanic", "Titanik (1997)", "The Reader (2008)"], categoryCount: 3)
+        case "get_vod_info":
+            return Data(#"{"info":{"plot":"Zengin bir genç kız ile yoksul bir ressam, batmaz denilen gemide tanışır.","cast":"Leonardo DiCaprio, Kate Winslet, Billy Zane, Kathy Bates, Frances Fisher","director":"James Cameron","genre":"Dram"}}"#.utf8)
         case "get_series":
             return items("series_id", (1...20).map { "\(Self.titles[$0 % Self.titles.count]) \($0)" }, categoryCount: 2)
         case "get_series_info":

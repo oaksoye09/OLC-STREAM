@@ -51,6 +51,11 @@ struct TMDBClient: Sendable {
         return answer.imdb_id.flatMap { $0.hasPrefix("tt") ? $0 : nil }
     }
 
+    func plot(of id: Int, _ kind: MediaKind) async throws -> String? {
+        let answer: Record = try await get("\(Self.type(kind))/\(id)", ["language": "tr-TR"])
+        return answer.info(kind).plot
+    }
+
     /// Aynı adla başlayan başka kelimeler de döner ("zombie", "zombie apocalypse"), yalnızca birebir olan alınır.
     private func keywordID(_ word: String) async throws -> Int? {
         struct Keyword: Decodable {

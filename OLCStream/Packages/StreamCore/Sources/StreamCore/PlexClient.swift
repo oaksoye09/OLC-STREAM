@@ -179,7 +179,8 @@ public struct PlexClient: Sendable {
                     }
                 })
         }
-        return SeriesDetails(plot: try await show.summary, genre: try await show.genreText, seasons: seasons)
+        return SeriesDetails(
+            plot: try await show.summary, genre: try await show.genreText, seasons: seasons, cast: try await show.castText)
     }
 
     private func record(id: Int) async throws -> PlexRecord {

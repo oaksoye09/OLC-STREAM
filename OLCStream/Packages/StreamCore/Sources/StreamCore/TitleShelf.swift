@@ -106,10 +106,18 @@ public struct TitleCatalog: Sendable {
         return try await guide.find(hint, kind: .movie)
     }
 
+    /// Türkçe konu. Yalnızca TMDB anahtarıyla bulunur.
+    public func turkishPlot(of info: TitleInfo) async -> String? {
+        guard let tmdb, let id = info.tmdbID else { return nil }
+        return try? await tmdb.plot(of: id, info.kind)
+    }
+
     /// Listedeki özet bilgiyi oyuncular, IMDb puanı ve fragmanla tamamlar.
     public func complete(_ title: TitleInfo) async throws -> TitleInfo {
         guard let tmdb, let id = title.tmdbID, title.id.hasPrefix("tmdb:") else {
-            return try await guide.info(title.id, kind: title.kind)
+            let info = try await guide.info(title.id, kind: title.kind)
+            // Türkçe adı bilinen yapım o adla kalır, hesaplarda iki adla da aranır.
+            return title.originalName == nil ? info : info.localized(by: title)
         }
         guard let imdbID = try await tmdb.imdbID(of: id, title.kind) else { return title }
         return try await guide.info(imdbID, kind: title.kind).localized(by: title)
@@ -122,7 +130,7 @@ extension TitleInfo {
         TitleInfo(
             id: id, kind: kind, name: title.name, year: title.year ?? year, posterURL: title.posterURL ?? posterURL,
             backgroundURL: title.backgroundURL ?? backgroundURL, logoURL: nil, rating: rating,
-            plot: title.plot ?? plot, genres: genres, cast: cast, runtime: runtime, tmdbID: title.tmdbID,
-            trailerID: trailerID, originalName: name)
+            plot: title.plot ?? plot, genres: genres, cast: cast, runtime: runtime, tmdbID: title.tmdbID ?? tmdbID,
+            trailerID: trailerID, originalName: name, directors: directors)
     }
 }
