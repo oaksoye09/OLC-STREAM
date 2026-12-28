@@ -1,17 +1,17 @@
 import AppIntents
-import CoreLocation
+@preconcurrency import CoreLocation
 import StreamCore
 import SwiftUI
 import WidgetKit
 
-/// Yazılan yerin şimdiki havası. Konum izni istemez.
+/// Bulunulan veya yazılan yerin şimdiki havası.
 struct WeatherWidget: Widget {
     var body: some WidgetConfiguration {
         AppIntentConfiguration(kind: "hava", intent: WeatherChoice.self, provider: WeatherWidgetProvider()) { entry in
             WeatherWidgetView(entry: entry).containerBackground(Color(.secondarySystemBackground), for: .widget)
         }
         .configurationDisplayName("Hava durumu")
-        .description("Yerini yazmak için widget'a uzun bas.")
+        .description("Bulunduğun yerin havası. Başka bir yer yazmak için widget'a uzun bas.")
         .supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .accessoryRectangular, .accessoryInline, .accessoryCircular])
     }
 }
@@ -19,14 +19,70 @@ struct WeatherWidget: Widget {
 struct WeatherChoice: WidgetConfigurationIntent {
     static let title: LocalizedStringResource = "Hava durumu"
 
+    @Parameter(title: "Otomatik konum", default: true)
+    var isAutomatic: Bool
+
     @Parameter(title: "İl veya ilçe")
     var place: String?
+
+    static var parameterSummary: some ParameterSummary {
+        When(\.$isAutomatic, .equalTo, true) {
+            Summary { \.$isAutomatic }
+        } otherwise: {
+            Summary {
+                \.$isAutomatic
+                \.$place
+            }
+        }
+    }
+}
+
+/// Telefonun yeri. Widget izin soramaz, uygulamada verilen izni kullanır.
+@MainActor
+private final class WidgetLocation: NSObject, CLLocationManagerDelegate {
+    private let manager = CLLocationManager()
+    private var waiting: CheckedContinuation<CLLocation?, Never>?
+
+    static func current() async -> CLLocation? {
+        await WidgetLocation().find()
+    }
+
+    private func find() async -> CLLocation? {
+        guard manager.isAuthorizedForWidgetUpdates else { return nil }
+        if let known = manager.location, -known.timestamp.timeIntervalSinceNow < 30 * 60 { return known }
+        manager.desiredAccuracy = kCLLocationAccuracyKilometer
+        manager.delegate = self
+        let timeout = Task {
+            try? await Task.sleep(for: .seconds(8))
+            finish(manager.location)
+        }
+        defer { timeout.cancel() }
+        return await withCheckedContinuation { continuation in
+            waiting = continuation
+            manager.requestLocation()
+        }
+    }
+
+    private func finish(_ location: CLLocation?) {
+        waiting?.resume(returning: location)
+        waiting = nil
+    }
+
+    nonisolated func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
+        let location = locations.last
+        MainActor.assumeIsolated { finish(location) }
+    }
+
+    nonisolated func locationManager(_ manager: CLLocationManager, didFailWithError error: any Error) {
+        MainActor.assumeIsolated { finish(nil) }
+    }
 }
 
 struct WeatherEntry: TimelineEntry {
     let date: Date
     var place: String?
     var weather: Weather?
+    var emptyText = "Uzun bas, Widget'ı Düzenle'den yerini yaz"
 }
 
 struct WeatherWidgetProvider: AppIntentTimelineProvider {
@@ -40,13 +96,35 @@ struct WeatherWidgetProvider: AppIntentTimelineProvider {
 
     private func entry(for choice: WeatherChoice) async -> WeatherEntry {
         var entry = WeatherEntry(date: .now)
+        if choice.isAutomatic {
+            if let location = await WidgetLocation.current() {
+                entry.place = await Self.district(at: location) ?? "Bulunduğun yer"
+                await load(location, into: &entry)
+                return entry
+            }
+            entry.emptyText = "Konum alınamadı. Uygulamada hava için konum izni ver"
+        }
+        // Konum alınamazsa daha önce yazılan yer gösterilir.
         guard let place = choice.place?.trimmingCharacters(in: .whitespaces), !place.isEmpty else { return entry }
         entry.place = place
+        entry.emptyText = "Hava alınamadı"
         guard let location = try? await CLGeocoder().geocodeAddressString(place).first?.location else { return entry }
+        await load(location, into: &entry)
+        return entry
+    }
+
+    private func load(_ location: CLLocation, into entry: inout WeatherEntry) async {
         entry.weather = await WeatherProvider.current(
             latitude: location.coordinate.latitude, longitude: location.coordinate.longitude, chosen: nil, keys: [:],
             http: WidgetFetcher())?.weather
-        return entry
+        if entry.weather == nil { entry.emptyText = "Hava alınamadı" }
+    }
+
+    /// Uygulamadaki gibi il yerine ilçe.
+    private static func district(at location: CLLocation) async -> String? {
+        let found = try? await CLGeocoder().reverseGeocodeLocation(location).first
+        let province = found?.administrativeArea
+        return [found?.subAdministrativeArea, found?.locality, found?.subLocality].compactMap { $0 }.first { $0 != province } ?? province
     }
 }
 
@@ -120,7 +198,7 @@ private struct WeatherWidgetView: View {
         } else {
             VStack(spacing: 6) {
                 Image(systemName: "cloud.sun").font(.title2)
-                Text(entry.place == nil ? "Uzun bas, Widget'ı Düzenle'den yerini yaz" : "Hava alınamadı").font(.caption2)
+                Text(entry.emptyText).font(.caption2)
             }
             .multilineTextAlignment(.center)
             .foregroundStyle(.secondary)
