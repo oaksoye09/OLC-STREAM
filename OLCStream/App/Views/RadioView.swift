@@ -531,6 +531,7 @@ private struct RadioStop: ViewModifier {
         content
             .onAppear {
                 radio.stop()
+                FloatingTour.shared.stop()
                 PlayerPresence.shared.openPlayers += 1
             }
             .onDisappear { PlayerPresence.shared.openPlayers = max(0, PlayerPresence.shared.openPlayers - 1) }

@@ -12,6 +12,9 @@ struct MixCarousel<Item: Identifiable, Accessory: View, Card: View>: View where 
     @State private var isStopped = false
     /// Görüntüsü ya da sesi gelen kart.
     @State private var started: String?
+    @State private var floating = FloatingTour.shared
+    @State private var owner = UUID()
+    @AppStorage(PreviewSound.key) private var hasSound = true
     @AppStorage(CardDuration.key) private var chosenSeconds = CardDuration.automatic
     let title: String
     let items: [Item]
@@ -27,6 +30,8 @@ struct MixCarousel<Item: Identifiable, Accessory: View, Card: View>: View where 
     var stopped: () -> Void = {}
     /// Ekran kilitlenince sesle sürebilen bölümde verilir.
     var lockTour: LockTour?
+    /// Küçük pencerede gezilecek yayınlar. Verilmezse kilit ekranındakiler geçerlidir, radyonun görüntüsü yoktur.
+    var floatingTour: LockTour?
     @ViewBuilder let accessory: Accessory
     /// İkinci değer kartın ortada ve ekranda olduğunu söyler, ön izleme yalnızca onda oynar.
     @ViewBuilder let card: (Item, Bool) -> Card
@@ -38,7 +43,11 @@ struct MixCarousel<Item: Identifiable, Accessory: View, Card: View>: View where 
         let seconds: Int
     }
 
-    private var isActive: Bool { isTabVisible && !isOpening && !isStopped && scenePhase == .active }
+    private var isActive: Bool { isTabVisible && !isOpening && !isStopped && scenePhase == .active && !floating.isOn }
+    private var windowTour: LockTour? {
+        guard let tour = floatingTour ?? lockTour, tour.section != .radio else { return nil }
+        return LockTour(section: tour.section, isAudible: hasSound, tracks: tour.tracks)
+    }
 
     var body: some View {
         let ids = items.map(\.id)
@@ -50,6 +59,7 @@ struct MixCarousel<Item: Identifiable, Accessory: View, Card: View>: View where 
                 Spacer()
                 HStack(spacing: 8) {
                     DurationMenu(section: lockTour?.section)
+                    if let windowTour { FloatingButton(tour: windowTour, current: current, owner: owner) }
                     accessory.glassButton()
                 }
                 .font(.subheadline.weight(.medium))
@@ -70,12 +80,22 @@ struct MixCarousel<Item: Identifiable, Accessory: View, Card: View>: View where 
         .onAppear { isOpening = false }
         .onReceive(NotificationCenter.default.publisher(for: .channelWillOpen)) { _ in isOpening = true }
         .onChange(of: ids) { centered = ids.first }
-        .onChange(of: isStopped) { if isStopped { stopped() } }
+        .onChange(of: isStopped) {
+            if isStopped { stopped() }
+            if floating.owner == owner { floating.setPaused(isStopped) }
+        }
+        .onChange(of: floating.owner) { if floating.owner == owner { isStopped = false } }
+        .onChange(of: floating.current) { _, shown in
+            if floating.owner == owner, let shown, ids.contains(shown) { withAnimation { centered = shown } }
+        }
+        .onChange(of: windowTour?.isAudible) { _, isAudible in
+            if floating.owner == owner, let isAudible { floating.setAudible(isAudible) }
+        }
         .onChange(of: current) { started = nil }
         .onChange(of: isActive) { started = nil }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { RadioPlayer.shared.endLockTour() }
-            guard phase == .background, let lockTour, isTabVisible, !isOpening, !isStopped else { return }
+            guard phase == .background, !floating.isOn, let lockTour, isTabVisible, !isOpening, !isStopped else { return }
             RadioPlayer.shared.startLockTour(lockTour, from: current)
         }
         .onReceive(NotificationCenter.default.publisher(for: .previewStarted)) { ready in

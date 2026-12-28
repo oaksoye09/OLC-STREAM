@@ -26,12 +26,15 @@ struct LockTrack {
     let id: String
     /// Filmin jeneriği yerine içinden bir yer çalınır.
     var startsInside = false
+    /// Kameraların sesi açılmaz.
+    var isSilent = false
     /// Adres ancak sırası gelince istenir.
     let station: @MainActor () async -> RadioStation?
 
     @MainActor
-    init(_ station: RadioStation) {
+    init(_ station: RadioStation, isSilent: Bool = false) {
         id = station.id
+        self.isSilent = isSilent
         self.station = { station }
     }
 
