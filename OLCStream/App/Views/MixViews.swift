@@ -47,13 +47,21 @@ struct MixCarousel<Item: Identifiable, Accessory: View, Card: View>: View where 
         .onAppear { isOpening = false }
         .onReceive(NotificationCenter.default.publisher(for: .channelWillOpen)) { _ in isOpening = true }
         .onChange(of: ids) { centered = ids.first }
+        // Kapalı kanalın önünde beklenmez.
+        .onReceive(NotificationCenter.default.publisher(for: .channelPreviewFailed)) { failed in
+            if isActive, ids.count > 1, failed.object as? String == current { advance(from: current, in: ids) }
+        }
         .task(id: Turn(centered: current, isActive: isActive, ids: ids)) {
             guard isActive, ids.count > 1 else { return }
             guard (try? await Task.sleep(for: pause)) != nil else { return }
-            let index = ids.firstIndex { $0 == current } ?? 0
-            if index + 1 == ids.count { finished() }
-            withAnimation { centered = ids[(index + 1) % ids.count] }
+            advance(from: current, in: ids)
         }
+    }
+
+    private func advance(from current: String?, in ids: [String]) {
+        let index = ids.firstIndex { $0 == current } ?? 0
+        if index + 1 == ids.count { finished() }
+        withAnimation { centered = ids[(index + 1) % ids.count] }
     }
 }
 
@@ -71,7 +79,7 @@ struct ChannelMix: View {
                 // `task` bağlanacak bir görünüm ister.
                 Color.clear.frame(height: 0)
             } else {
-                MixCarousel(title: "Kanallarda ne var?", items: channels, pause: .seconds(15)) {
+                MixCarousel(title: "Kanallarda ne var?", items: channels, pause: .seconds(25)) {
                     round += 1
                 } accessory: {
                     Button("Başka kanallar", systemImage: "shuffle") { round += 1 }.labelStyle(.iconOnly)
@@ -222,9 +230,14 @@ final class SongMix {
     private(set) var cards: [Card] = []
     /// Değişince sıradaki radyolara sorulur.
     private(set) var round = 0
-    @ObservationIgnored private var stations: [RadioStation] = []
+    @ObservationIgnored private(set) var stations: [RadioStation] = []
 
     func next() { round += 1 }
+
+    func shuffle() {
+        stations.shuffle()
+        round += 1
+    }
 
     func load(favorites: [RadioStation]) async {
         if stations.isEmpty {
@@ -271,7 +284,13 @@ struct SongCarousel: View {
 
     var body: some View {
         MixCarousel(title: "Şu an çalan şarkılar", items: mix.cards, pause: .seconds(8), finished: mix.next) {
-            Button("Başka radyolar", systemImage: "shuffle") { mix.next() }.labelStyle(.iconOnly)
+            HStack(spacing: 8) {
+                Button(radio.isScanning ? "Burada kal" : "Tara", systemImage: radio.isScanning ? "checkmark" : "forward") {
+                    if radio.isScanning { radio.endScan() } else { radio.scan(mix.stations.shuffled()) }
+                }
+                .accessibilityHint(radio.isScanning ? "Çalan radyoda kalır" : "Radyoları sırayla onar saniye çalar")
+                Button("Karıştır", systemImage: "shuffle") { mix.shuffle() }.labelStyle(.iconOnly)
+            }
         } card: { card, _ in
             Button { radio.play(card.station, in: mix.cards.map(\.station)) } label: { label(card) }
                 .accessibilityHint("Radyoyu açar")

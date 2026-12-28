@@ -21,8 +21,8 @@ struct WideTabView<Page: View>: View {
         ZStack {
             ForEach(tabs.filter { opened.contains($0) || $0 == selection }) { tab in
                 let isSelected = tab == selection
-                page(tab)
-                    .safeAreaPadding(.bottom, showsBar ? Self.barHeight : 0)
+                BarInset(height: showsBar ? Self.barHeight : 0, page: page(tab))
+                    .ignoresSafeArea()
                     .environment(\.isTabVisible, isSelected)
                     .opacity(isSelected ? 1 : 0)
                     .allowsHitTesting(isSelected)
@@ -62,5 +62,29 @@ struct WideTabView<Page: View>: View {
         .padding(4)
         .glass(in: .capsule)
         .padding(.horizontal, 12)
+    }
+}
+
+/// `NavigationStack` kendi UIKit denetleyicisinde çizilir ve `safeAreaPadding`'i içeri geçirmez.
+/// Boşluk denetleyiciye verilince listeler, arama alanı ve radyo çubuğu alt çubuğun üstünde kalır.
+private struct BarInset<Page: View>: UIViewControllerRepresentable {
+    let height: CGFloat
+    let page: Page
+
+    func makeUIViewController(context: Context) -> UIHostingController<AnyView> {
+        let controller = UIHostingController(rootView: content(context))
+        controller.view.backgroundColor = .clear
+        controller.additionalSafeAreaInsets.bottom = height
+        return controller
+    }
+
+    func updateUIViewController(_ controller: UIHostingController<AnyView>, context: Context) {
+        controller.rootView = content(context)
+        if controller.additionalSafeAreaInsets.bottom != height { controller.additionalSafeAreaInsets.bottom = height }
+    }
+
+    /// Yeni denetleyici ortamı kendiliğinden almaz.
+    private func content(_ context: Context) -> AnyView {
+        AnyView(page.environment(\.self, context.environment))
     }
 }

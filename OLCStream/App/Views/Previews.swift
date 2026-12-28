@@ -5,6 +5,8 @@ import SwiftUI
 extension Notification.Name {
     /// Bir kanal açılmak üzere. Tek bağlantılı hesaplar için ön izlemeler yayını bırakır.
     static let channelWillOpen = Notification.Name("channelWillOpen")
+    /// Ön izlenen kanal açılamadı. Nesnesi kanalın kimliğidir.
+    static let channelPreviewFailed = Notification.Name("channelPreviewFailed")
 }
 
 extension View {
@@ -44,7 +46,7 @@ private enum PreviewSize {
     static let height: CGFloat = 200
 }
 
-/// Yalnızca iPhone'un kendi oynatıcısını kullanır. Onun açamadığı yayınlarda kanalın logosu kalır.
+/// Yayın açılana kadar veya açılamazsa kanalın logosu görünür.
 struct ChannelPreview: View {
     let item: MediaItem
 
@@ -66,44 +68,75 @@ struct ChannelPreview: View {
 }
 
 /// Kanalın sessiz görüntüsü. Görüntü gelene kadar saydamdır, ekrandan kalkınca bağlantı bırakılır.
+/// iPhone'un oynatıcısı yayını açamazsa VLC denenir, o da açamazsa `channelPreviewFailed` gönderilir.
 struct SilentChannel: View {
     @Environment(AppModel.self) private var model
     let item: MediaItem
     /// Kaydırırken geçilen her kanala bağlanmamak için beklenen süre.
     var delay: Duration = .zero
     @State private var player = AVPlayer()
+    @State private var embedded: VLCPlayback?
 
     var body: some View {
-        PreviewLayer(player: player)
-            .task {
-                guard (try? await Task.sleep(for: delay)) != nil else { return }
-                // Uygulama açılırken hesap meşgul olabilir, görüntü gelmezse veya takılırsa yeniden denenir.
-                var failures = 0
-                while failures < 5, !Task.isCancelled {
-                    if player.timeControlStatus == .playing {
-                        failures = 0
-                    // Sessiz de olsa oynatmak başka uygulamadaki müziği durdurur.
-                    } else if !AVAudioSession.sharedInstance().isOtherAudioPlaying {
-                        await open()
-                        failures += 1
-                    }
-                    try? await Task.sleep(for: .seconds(10))
-                }
+        ZStack {
+            PreviewLayer(player: player)
+            // VLC ilk kareden önce siyah bir zemin çizer.
+            if let embedded { EmbeddedSurface(playback: embedded).opacity(embedded.time > 0 ? 1 : 0) }
+        }
+        .task {
+            guard (try? await Task.sleep(for: delay)) != nil else { return }
+            // Sessiz de olsa oynatmak başka uygulamadaki müziği durdurur.
+            while AVAudioSession.sharedInstance().isOtherAudioPlaying {
+                guard (try? await Task.sleep(for: .seconds(3))) != nil else { return }
             }
-            .onDisappear { player.replaceCurrentItem(with: nil) }
+            for attempt in 0..<2 {
+                // Sunucunun eski bağlantıyı bırakması beklenir, çoğu hesap tek bağlantıya izin verir.
+                if attempt > 0 { guard (try? await Task.sleep(for: .seconds(1))) != nil else { return } }
+                if await open() { return }
+                close()
+                if Task.isCancelled { return }
+            }
+            NotificationCenter.default.post(name: .channelPreviewFailed, object: item.id)
+        }
+        .onDisappear(perform: close)
     }
 
-    private func open() async {
-        var url = model.liveURL(for: item)
-        if item.addonID != nil { url = try? await model.resolvedLiveURL(for: item) }
-        guard let url, !Task.isCancelled else { return }
-        player.isMuted = true
-        let stream = AVPlayerItem(url: url)
-        stream.preferredForwardBufferDuration = 1
-        // Küçük görüntü için en düşük kalite yeter, mobil internet harcanmaz.
-        stream.preferredPeakBitRate = 1_500_000
-        player.replaceCurrentItem(with: stream)
-        player.play()
+    private func close() {
+        player.replaceCurrentItem(with: nil)
+        embedded?.stop()
+        embedded = nil
+    }
+
+    /// Görüntü gelince `true` döner.
+    private func open() async -> Bool {
+        var address = model.liveURL(for: item)
+        if item.addonID != nil { address = try? await model.resolvedLiveURL(for: item) }
+        guard let url = address, !Task.isCancelled else { return false }
+        if !LivePlayback.startsEmbedded(url) {
+            let stream = StreamIdentity.item(url: url)
+            stream.preferredForwardBufferDuration = 1
+            // Küçük görüntü için en düşük kalite yeter, mobil internet harcanmaz.
+            stream.preferredPeakBitRate = 1_500_000
+            player.isMuted = true
+            player.replaceCurrentItem(with: stream)
+            player.play()
+            // Bazı yayınlarda hata vermeden bekler veya yalnızca sesi çalar, görüntünün boyutu gelmez.
+            if await waits(5, for: { stream.presentationSize != .zero }, orUntil: { stream.status == .failed }) { return true }
+            player.replaceCurrentItem(with: nil)
+            guard (try? await Task.sleep(for: .seconds(1))) != nil else { return false }
+        }
+        let playback = VLCPlayback(url: model.rawLiveURL(for: item) ?? url, opensFast: true, buffer: 0, isSilent: true)
+        embedded = playback
+        playback.play()
+        return await waits(8, for: { playback.time > 0 }, orUntil: { playback.phase == .failed || playback.phase == .ended })
+    }
+
+    private func waits(_ seconds: Int, for isReady: () -> Bool, orUntil hasFailed: () -> Bool) async -> Bool {
+        for _ in 0..<(seconds * 5) {
+            if isReady() { return true }
+            guard !hasFailed(), (try? await Task.sleep(for: .milliseconds(200))) != nil else { return false }
+        }
+        return isReady()
     }
 }
 

@@ -23,6 +23,7 @@ struct DiscoverView: View {
     @State private var path: NavigationPath
 
     @Environment(\.dismiss) private var dismiss
+    @AppStorage(MainTab.storageKey) private var savedTabs = ""
     private let showsOnlyCameras: Bool
     private let isWindow: Bool
 
@@ -122,9 +123,13 @@ extension DiscoverView {
                         title: "Resmi YouTube kanalları", symbol: "play.rectangle", count: OfficialChannel.all.count,
                         value: DiscoverPage.officialChannels)
                 }
-                RowGroup(title: "Dinle ve gez") {
-                    row("Radyo", "radio", .radio)
-                    row("Kameralar", "video", .cameras)
+                // Alt çubukta sekmesi olan burada yinelenmez.
+                let tabs = MainTab.tabs(from: savedTabs)
+                if !tabs.contains(.radio) || !tabs.contains(.cameras) {
+                    RowGroup(title: "Dinle ve gez") {
+                        if !tabs.contains(.radio) { row("Radyo", "radio", .radio) }
+                        if !tabs.contains(.cameras) { row("Kameralar", "video", .cameras) }
+                    }
                 }
                 StreamingServices()
             }
@@ -227,7 +232,7 @@ private struct CameraCountries: View {
             NavigationLink(value: country) { CountRow(title: country.title, count: country.videos.count) }
         }
         .listStyle(.insetGrouped)
-        .searchable(text: $query, prompt: "Ülke veya şehir ara")
+        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Ülke veya şehir ara")
         .navigationTitle("Diğer ülkeler")
         .navigationBarTitleDisplayMode(.inline)
     }
@@ -296,7 +301,7 @@ struct VideoListView: View {
             .videoPreview(video)
         }
         .listStyle(.insetGrouped)
-        .searchable(text: $query, prompt: list.isLive ? "Kanal, ülke veya şehir ara" : "Ara")
+        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: list.isLive ? "Kanal, ülke veya şehir ara" : "Ara")
         .navigationTitle(list.title)
         .navigationBarTitleDisplayMode(.inline)
     }

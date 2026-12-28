@@ -241,6 +241,13 @@ final class LivePlayback {
         return PlayerEngine(rawValue: habit.engine)
     }
 
+    /// Bu yayını iPhone'un oynatıcısı açamıyor mu. Ön izlemeler boşuna beklemeden VLC ile başlar.
+    static func startsEmbedded(_ url: URL) -> Bool {
+        if PlaybackSupport.needsEmbeddedPlayer(url) { return true }
+        guard let known = knownEngines[url] ?? habit(of: url) else { return false }
+        return known != .system
+    }
+
     private static func remember(_ engine: PlayerEngine, for url: URL) {
         knownEngines[url] = engine
         guard let host = url.host else { return }
