@@ -48,6 +48,8 @@ struct LibraryView: View {
                     }
                 }
                 .menuActionDismissBehavior(.disabled)
+                // Menüde anahtar değil onay işareti görünür.
+                .toggleStyle(.automatic)
                 Button("Hesapları yönet", systemImage: "gearshape") { showsAccounts = true }
                 Button("Hesap ekle", systemImage: "plus") { showsAddSource = true }
             }
