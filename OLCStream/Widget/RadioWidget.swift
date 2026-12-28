@@ -11,7 +11,7 @@ struct RadioWidget: Widget {
             RadioWidgetView(entry: entry).containerBackground(Color(.secondarySystemBackground), for: .widget)
         }
         .configurationDisplayName("Radyo")
-        .description("Uygulamayı açmadan radyo çalar. Radyoyu değiştirmek için widget'a uzun bas.")
+        .description("Uygulamayı açmadan radyo çalar: tek radyo, sıralı veya karışık. Değiştirmek için widget'a uzun bas.")
         .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
     }
 }
@@ -20,8 +20,100 @@ struct RadioWidget: Widget {
 struct RadioChoice: WidgetConfigurationIntent {
     static let title: LocalizedStringResource = "Radyo"
 
+    @Parameter(title: "Çalma", default: .single)
+    var order: RadioOrder
+
     @Parameter(title: "Radyo")
     var station: StationEntity?
+
+    @Parameter(title: "Hangi radyolar")
+    var list: RadioListEntity?
+
+    @Parameter(title: "Geçiş süresi", default: .halfMinute)
+    var duration: RadioDuration
+
+    static var parameterSummary: some ParameterSummary {
+        When(\.$order, .equalTo, .single) {
+            Summary {
+                \.$order
+                \.$station
+            }
+        } otherwise: {
+            Summary {
+                \.$order
+                \.$list
+                \.$duration
+            }
+        }
+    }
+
+    /// Tek radyo seçiliyse boştur.
+    var tour: RadioTour? {
+        guard order != .single else { return nil }
+        return RadioTour(list: list?.id ?? RadioTour.turkey, isShuffled: order == .shuffled, seconds: duration.seconds)
+    }
+}
+
+enum RadioOrder: String, AppEnum {
+    case single, ordered, shuffled
+
+    static let typeDisplayRepresentation: TypeDisplayRepresentation = "Çalma"
+    static let caseDisplayRepresentations: [RadioOrder: DisplayRepresentation] = [
+        .single: "Tek radyo",
+        .ordered: "Sıralı",
+        .shuffled: "Karışık",
+    ]
+}
+
+/// Uygulamadaki geçiş süreleriyle aynı.
+enum RadioDuration: String, AppEnum {
+    case s3, s5, s10, s20, halfMinute, s45, m1, m2, m3, m5
+
+    static let typeDisplayRepresentation: TypeDisplayRepresentation = "Süre"
+    static let caseDisplayRepresentations: [RadioDuration: DisplayRepresentation] = [
+        .s3: "3 saniye", .s5: "5 saniye", .s10: "10 saniye", .s20: "20 saniye", .halfMinute: "30 saniye",
+        .s45: "45 saniye", .m1: "1 dakika", .m2: "2 dakika", .m3: "3 dakika", .m5: "5 dakika",
+    ]
+
+    var seconds: Int {
+        switch self {
+        case .s3: 3
+        case .s5: 5
+        case .s10: 10
+        case .s20: 20
+        case .halfMinute: 30
+        case .s45: 45
+        case .m1: 60
+        case .m2: 120
+        case .m3: 180
+        case .m5: 300
+        }
+    }
+}
+
+/// Gezilecek radyolar: favoriler, ülke listeleri ve müzik türleri.
+struct RadioListEntity: AppEntity {
+    static let typeDisplayRepresentation: TypeDisplayRepresentation = "Radyolar"
+    static let defaultQuery = RadioListQuery()
+
+    let id: String
+    let name: String
+
+    var displayRepresentation: DisplayRepresentation { DisplayRepresentation(title: "\(name)") }
+
+    init?(id: String) {
+        guard let name = RadioTour.title(of: id) else { return nil }
+        self.id = id
+        self.name = name
+    }
+}
+
+struct RadioListQuery: EntityQuery {
+    func entities(for ids: [String]) async throws -> [RadioListEntity] { ids.compactMap(RadioListEntity.init) }
+
+    func suggestedEntities() async throws -> [RadioListEntity] {
+        ([RadioTour.favorites, RadioTour.turkey, RadioTour.world] + RadioGenre.allCases.map(\.rawValue)).compactMap(RadioListEntity.init)
+    }
 }
 
 struct StationEntity: AppEntity {
@@ -85,6 +177,8 @@ struct RadioEntry: TimelineEntry {
     var isOn = false
     var picture: Data?
     var emptyText = "Radyo listesi alınamadı"
+    /// Radyolar sıralı veya karışık geziliyorsa.
+    var tour: RadioTour?
 
     init(date: Date = .now, station: RadioStation? = nil) {
         self.date = date
@@ -132,6 +226,11 @@ private struct RadioProvider: AppIntentTimelineProvider {
 
     /// Radyo seçilmediyse Türkiye'de en çok dinlenen.
     private func entry(for choice: RadioChoice) async -> RadioEntry {
+        if let tour = choice.tour {
+            var entry = await WidgetFeed.current().playing.map { RadioEntry($0) } ?? RadioEntry()
+            entry.tour = tour
+            return entry
+        }
         var station = choice.station.flatMap { RadioStation(code: $0.id) }
         if station == nil { station = try? await RadioDirectory(http: WidgetFetcher()).stations(in: "TR").first }
         if let playing = await WidgetFeed.current().playing, playing.isOn, playing.station.id == station?.id {
@@ -166,27 +265,40 @@ private struct RadioWidgetView: View {
 
     @ViewBuilder
     private var card: some View {
-        if let station = entry.station {
+        if entry.station != nil || entry.tour != nil {
+            let tourName = entry.tour.flatMap { RadioTour.title(of: $0.list) }
+            let name = entry.station?.name ?? tourName ?? "Radyo"
             VStack(alignment: .leading, spacing: 4) {
                 HStack(alignment: .top) {
                     picture
                     Spacer(minLength: 0)
-                    Button(intent: ToggleRadio(station: station)) {
-                        Image(systemName: entry.isOn ? "pause.fill" : "play.fill").font(.title3).frame(width: 44, height: 44)
-                            .background(.tint.opacity(0.2), in: .circle)
+                    HStack(spacing: family == .systemSmall ? 6 : 14) {
+                        if let tour = entry.tour {
+                            Button(intent: ToggleRadioTour(tour)) { playSymbol }
+                                .accessibilityLabel(entry.isOn ? "Durdur" : "Çal")
+                            if entry.isOn {
+                                Button(intent: SkipRadio()) { symbol("forward.fill") }.accessibilityLabel("Sıradaki radyo")
+                            }
+                        } else if let station = entry.station {
+                            Button(intent: ToggleRadio(station: station)) { playSymbol }
+                                .accessibilityLabel(entry.isOn ? "Durdur" : "Çal")
+                        }
                     }
                     .buttonStyle(.plain)
                     .foregroundStyle(.tint)
-                    .accessibilityLabel(entry.isOn ? "Durdur" : "Çal")
                 }
                 Spacer(minLength: 0)
                 if let song = entry.song, !song.isEmpty {
                     Text(song).font(.headline).lineLimit(1)
                     if let artist = entry.artist, !artist.isEmpty { Text(artist).font(.subheadline).lineLimit(1) }
-                    Text(station.name).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                    Text(name).font(.caption).foregroundStyle(.secondary).lineLimit(1)
                 } else {
-                    Text(station.name).font(.headline).lineLimit(2)
-                    Text(entry.isOn ? "Çalıyor" : "Radyo").font(.caption).foregroundStyle(.secondary)
+                    Text(name).font(.headline).lineLimit(2)
+                    if let tour = entry.tour {
+                        Text("\(tour.isShuffled ? "Karışık" : "Sıralı") · \(tourName ?? "")").font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                    } else {
+                        Text(entry.isOn ? "Çalıyor" : "Radyo").font(.caption).foregroundStyle(.secondary)
+                    }
                 }
             }
             .widgetURL(URL(string: "olcstream://sayfa/radyo"))
@@ -195,7 +307,20 @@ private struct RadioWidgetView: View {
         }
     }
 
-    private var pictureSize: CGFloat { family == .systemLarge ? 190 : 52 }
+    private var playSymbol: some View { symbol(entry.isOn ? "pause.fill" : "play.fill") }
+
+    private func symbol(_ name: String) -> some View {
+        Image(systemName: name).font(.title3).frame(width: 44, height: 44).background(.tint.opacity(0.2), in: .circle)
+    }
+
+    /// Küçük boyda iki düğme varken resme az yer kalır.
+    private var pictureSize: CGFloat {
+        switch family {
+        case .systemLarge: 190
+        case .systemSmall where entry.tour != nil && entry.isOn: 30
+        default: 52
+        }
+    }
 
     @ViewBuilder
     private var picture: some View {

@@ -23,10 +23,73 @@ struct ToggleRadio: AudioPlaybackIntent {
     }
 }
 
+/// Widget'ta seçilen radyoları kendiliğinden gezdirir. Çalarken basılınca durdurur.
+struct ToggleRadioTour: AudioPlaybackIntent {
+    static let title: LocalizedStringResource = "Radyoları gezdir veya durdur"
+    static let isDiscoverable = false
+
+    @Parameter(title: "Liste")
+    var list: String
+
+    @Parameter(title: "Karışık")
+    var isShuffled: Bool
+
+    @Parameter(title: "Süre")
+    var seconds: Int
+
+    init() {}
+
+    init(_ tour: RadioTour) {
+        list = tour.list
+        isShuffled = tour.isShuffled
+        seconds = tour.seconds
+    }
+
+    @MainActor
+    func perform() async throws -> some IntentResult {
+        await RadioRemote.toggleTour?(RadioTour(list: list, isShuffled: isShuffled, seconds: seconds))
+        return .result()
+    }
+}
+
+/// Sıradaki radyoya hemen geçer, gezmeyi sürdürür.
+struct SkipRadio: AudioPlaybackIntent {
+    static let title: LocalizedStringResource = "Sıradaki radyo"
+    static let isDiscoverable = false
+
+    @MainActor
+    func perform() async throws -> some IntentResult {
+        RadioRemote.skip?()
+        return .result()
+    }
+}
+
+struct RadioTour: Sendable {
+    static let favorites = "favoriler"
+    static let turkey = "turkiye"
+    static let world = "dunya"
+
+    /// Yukarıdaki listelerden biri veya bir müzik türünün adı (`RadioGenre`).
+    let list: String
+    let isShuffled: Bool
+    let seconds: Int
+
+    static func title(of list: String) -> String? {
+        switch list {
+        case favorites: "Favori radyolarım"
+        case turkey: "Türkiye'de çok dinlenenler"
+        case world: "Bütün dünya"
+        default: RadioGenre(rawValue: list)?.title
+        }
+    }
+}
+
 /// Uygulama açılırken oynatıcısını buraya bağlar. Widget'ın içinde boştur.
 @MainActor
 enum RadioRemote {
     static var toggle: ((RadioStation) -> Void)?
+    static var toggleTour: (@MainActor (RadioTour) async -> Void)?
+    static var skip: (() -> Void)?
 }
 
 extension RadioStation {
