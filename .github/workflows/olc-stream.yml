@@ -22,11 +22,16 @@ jobs:
   # macOS makineleri uzun sıra beklediği için yalnızca testler geçince başlar.
   build:
     needs: test
-    # macos-26 makineleri çoğu zaman bulunamıyor. Buradaki Xcode 26 aynı iOS sürümünü derler.
-    runs-on: macos-15
+    # GitHub sık sık boş makine bulamayıp işi iptal ediyor. Apple işlemcili ve Intel makineler ayrı sırada bekler,
+    # ikisi de aynı Xcode ile aynı dosyayı üretir.
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-15, macos-15-intel]
+    runs-on: ${{ matrix.runner }}
     env:
       DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
-    timeout-minutes: 45
+    timeout-minutes: 75
     defaults:
       run:
         working-directory: OLCStream
@@ -50,7 +55,7 @@ jobs:
           (cd cikti && rm -r Payload/OlcPlayer.app/PlugIns && zip -qry OLC-STREAM-widgetsiz.ipa Payload && rm -r Payload)
       - uses: actions/upload-artifact@v4
         with:
-          name: OLC-STREAM-ipa
+          name: OLC-STREAM-ipa-${{ matrix.runner }}
           path: OLCStream/cikti/*.ipa
           if-no-files-found: error
       - name: Ekran görüntüleri
@@ -101,5 +106,5 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: ekran-goruntuleri
+          name: ekran-goruntuleri-${{ matrix.runner }}
           path: OLCStream/goruntu
