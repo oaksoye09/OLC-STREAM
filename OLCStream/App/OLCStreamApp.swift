@@ -7,12 +7,13 @@ struct OLCStreamApp: App {
     @State private var model = AppModel.live()
     @State private var weather = WeatherModel(http: URLSessionFetcher())
     @State private var autoBackup = AutoBackup(secrets: DeviceSecretStore(files: .live))
-    @State private var radio = RadioPlayer(directory: RadioDirectory(http: URLSessionFetcher()))
+    @State private var radio = RadioPlayer.shared
     @State private var notifier = Notifier()
     @Environment(\.scenePhase) private var scenePhase
 
     init() {
         SecureDNS.apply()
+        RadioRemote.toggle = { RadioPlayer.shared.toggle($0) }
     }
 
     var body: some Scene {
@@ -39,7 +40,7 @@ struct OLCStreamApp: App {
     }
 
     private var root: some View {
-        RootView().modifier(NewContentNotice()).modifier(LinkedContent()).modifier(OpeningScene()).modifier(AppStyle()).environment(model).environment(weather).environment(autoBackup).environment(radio)
+        RootView().modifier(NewContentNotice()).modifier(LinkedContent()).modifier(WidgetContent()).modifier(OpeningScene()).modifier(AppStyle()).environment(model).environment(weather).environment(autoBackup).environment(radio)
             .environment(notifier)
             .task(id: model.lastRefresh) {
                 // Yenileme bütün hesaplardan gelene kadar beklenir.

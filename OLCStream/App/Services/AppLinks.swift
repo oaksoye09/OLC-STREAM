@@ -31,6 +31,32 @@ final class AppLinks {
     var requestedTab: MediaKind?
     var requestsDiscover = false
 
+    /// Widget'tan içeriğe giden adres. Yalnızca hesapta zaten bulunan içerik açılır.
+    nonisolated static func url(for item: MediaItem) -> URL? {
+        var parts = URLComponents()
+        parts.scheme = "olcstream"
+        parts.host = "icerik"
+        parts.queryItems = [URLQueryItem(name: "tur", value: item.kind.rawValue), URLQueryItem(name: "id", value: item.id)]
+        return parts.url
+    }
+
+    func open(_ url: URL, in model: AppModel) async {
+        let values = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
+        guard let id = values.first(where: { $0.name == "id" })?.value,
+            let kind = values.first(where: { $0.name == "tur" })?.value.flatMap(MediaKind.init(rawValue:))
+        else { return }
+        // Uygulama yeni açıldıysa listeler birkaç saniyede gelir.
+        await model.loadIfNeeded(kind)
+        for _ in 0..<40 {
+            let known = model.continueWatching.map(\.item) + (model.catalog(of: kind)?.newest ?? [])
+            if let item = known.first(where: { $0.id == id && $0.kind == kind }) {
+                destination = .item(item)
+                return
+            }
+            guard (try? await Task.sleep(for: .milliseconds(500))) != nil else { return }
+        }
+    }
+
     /// Öğenin yayın adresi saklanmaz, açılırken hesaptan bulunur.
     nonisolated static func info(for item: MediaItem) -> [String: Data] {
         (try? JSONEncoder().encode(item)).map { [itemKey: $0] } ?? [:]
@@ -276,6 +302,10 @@ struct LinkedContent: ViewModifier {
                         }
                     default: links.open(action)
                     }
+                    return
+                }
+                if url.scheme == "olcstream", url.host() == "icerik" {
+                    Task { await links.open(url, in: model) }
                     return
                 }
                 if let id = FilmFeed.filmID(in: url) {

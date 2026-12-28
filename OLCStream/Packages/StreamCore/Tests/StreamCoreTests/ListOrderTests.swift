@@ -56,4 +56,12 @@ import Testing
     @Test func removedOnesAreIgnored() {
         #expect(names.arranged(by: ["Silinen", "Dram", "Dram"], id: { $0 }) == ["Dram", "Korku", "Gerilim", "Aksiyon"])
     }
+
+    @Test func alternatesBetweenSources() {
+        let (first, second) = (UUID(), UUID())
+        let items = [("A", first), ("B", first), ("C", first), ("D", second)].map { name, source in
+            MediaItem(id: name, sourceID: source, kind: .movie, name: name, categoryID: "1")
+        }
+        #expect(items.alternatingSources().map(\.name) == ["A", "D", "B", "C"])
+    }
 }

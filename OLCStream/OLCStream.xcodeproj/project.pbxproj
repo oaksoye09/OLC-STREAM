@@ -56,6 +56,11 @@
 			path = Widget;
 			sourceTree = "<group>";
 		};
+		A10000000000000000000070 /* Shared */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Shared;
+			sourceTree = "<group>";
+		};
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -87,6 +92,7 @@
 			children = (
 				A10000000000000000000004 /* App */,
 				A10000000000000000000037 /* Widget */,
+				A10000000000000000000070 /* Shared */,
 				A10000000000000000000007 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -119,6 +125,7 @@
 			);
 			fileSystemSynchronizedGroups = (
 				A10000000000000000000004 /* App */,
+				A10000000000000000000070 /* Shared */,
 			);
 			name = OLCStream;
 			packageProductDependencies = (
@@ -146,6 +153,7 @@
 			);
 			fileSystemSynchronizedGroups = (
 				A10000000000000000000037 /* Widget */,
+				A10000000000000000000070 /* Shared */,
 			);
 			name = OLCStreamWidget;
 			packageProductDependencies = (
@@ -287,7 +295,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 0.9.10;
+				MARKETING_VERSION = 0.9.12;
 				OTHER_LDFLAGS = (
 					"$(inherited)",
 					"-framework",
@@ -361,7 +369,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 0.9.10;
+				MARKETING_VERSION = 0.9.12;
 				OTHER_LDFLAGS = (
 					"$(inherited)",
 					"-framework",
@@ -431,7 +439,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 0.9.10;
+				MARKETING_VERSION = 0.9.12;
 				PRODUCT_BUNDLE_IDENTIFIER = com.oaksoye09.OlcStream.Widget;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
@@ -453,7 +461,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 0.9.10;
+				MARKETING_VERSION = 0.9.12;
 				PRODUCT_BUNDLE_IDENTIFIER = com.oaksoye09.OlcStream.Widget;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
