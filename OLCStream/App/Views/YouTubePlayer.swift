@@ -178,6 +178,8 @@ struct WatchView: View {
 
     var body: some View {
         VStack(spacing: 0) {
+            // YouTube kendi oynatıcısının üstüne yazı konmasına izin vermez.
+            if !isLandscape { ClockWeatherRow() }
             YouTubePlayer(video: video, showsControls: !list.isLive) {
                 // Sahibi gömülü oynatmayı kapatmış: kendi sayfası uygulamanın içinde açılır.
                 failed = true

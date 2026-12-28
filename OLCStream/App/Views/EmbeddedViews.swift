@@ -38,6 +38,7 @@ struct EmbeddedScreen: View {
             if playback.phase == .paused, !showsControls { PauseInfo(about: about).transition(.opacity) }
             if showsControls { controls.transition(.opacity) }
         }
+        .overlay(alignment: .top) { ClockWeatherBadge().padding(10) }
         .contentShape(.rect)
         .onTapGesture {
             interactions += 1
