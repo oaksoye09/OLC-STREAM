@@ -102,10 +102,20 @@ final class SiteChallenge: NSObject, SiteChallengeSolving, WKNavigationDelegate 
         if Date().timeIntervalSince(startedAt) > 25 { finish(ok: false) }
     }
 
+    private var tries = 0
+
     private func finish(ok: Bool) {
         guard let item = pending else { return }
         timer?.invalidate()
         timer = nil
+        if !ok, tries < 1 {
+            tries += 1
+            waiting.insert(item, at: 0)
+            pending = nil
+            step()
+            return
+        }
+        tries = 0
         if ok {
             let store = web.configuration.websiteDataStore.httpCookieStore
             let host = item.url.host()?.lowercased() ?? ""
@@ -135,15 +145,16 @@ final class SiteChallenge: NSObject, SiteChallengeSolving, WKNavigationDelegate 
     private func showWindow() {
         guard window == nil else { return }
         guard let scene = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first else { return }
-        let frame = scene.keyWindow?.bounds ?? CGRect(x: 0, y: 0, width: 390, height: 844)
+        let frame = scene.screen.bounds
         let hidden = UIWindow(windowScene: scene)
         hidden.frame = frame
-        hidden.windowLevel = .normal - 1
+        hidden.windowLevel = UIWindow.Level(rawValue: UIWindow.Level.normal.rawValue - 0.01)
         hidden.isUserInteractionEnabled = false
         hidden.rootViewController = UIViewController()
         web.frame = hidden.rootViewController?.view.bounds ?? frame
         hidden.rootViewController?.view.addSubview(web)
-        hidden.isHidden = false
+        hidden.makeKeyAndVisible()
+        web.isHidden = false
         window = hidden
     }
 
