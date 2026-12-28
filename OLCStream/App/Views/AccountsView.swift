@@ -6,6 +6,7 @@ struct AccountsView: View {
     @Environment(AutoBackup.self) private var autoBackup
     @Environment(\.dismiss) private var dismiss
     @State private var showsAddSource = false
+    @State private var showsAddSite = false
 
     private static let version =
         Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
@@ -16,7 +17,7 @@ struct AccountsView: View {
         NavigationStack {
             List {
                 Section {
-                    ForEach(model.sources.filter { $0.kind != .addon }) { source in
+                    ForEach(model.sources.filter { $0.kind != .addon && $0.kind != .site }) { source in
                         NavigationLink { AccountDetailView(id: source.id) } label: { SourceRow(source: source) }
                         .swipeActions {
                             Button("Sil", systemImage: "trash", role: .destructive) { model.remove(source) }
@@ -38,6 +39,19 @@ struct AccountsView: View {
                     }
                 } footer: {
                     Text("Eklenti kurma, sıralama, kapatma ve silme burada.")
+                }
+                Section {
+                    ForEach(model.sources.filter { $0.kind == .site }) { source in
+                        NavigationLink { AccountDetailView(id: source.id) } label: { SourceRow(source: source) }
+                        .swipeActions {
+                            Button("Sil", systemImage: "trash", role: .destructive) { model.remove(source) }
+                        }
+                    }
+                    Button("Site ekle", systemImage: "globe") { showsAddSite = true }
+                } header: {
+                    Text("Siteler")
+                } footer: {
+                    Text("Film ve dizi sitelerinin kategorileri ve listeleri çekilir, Film ve Dizi sekmelerine eklenir.")
                 }
                 Section {
                     EnginePicker()
@@ -87,6 +101,7 @@ struct AccountsView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { Button("Bitti") { dismiss() } }
             .sheet(isPresented: $showsAddSource) { AddSourceView() }
+            .sheet(isPresented: $showsAddSite) { AddSourceView(method: .site) }
         }
     }
 }

@@ -9,6 +9,8 @@ public struct Source: Identifiable, Hashable, Codable, Sendable {
         case plex
         case addon
         case stalker
+        /// Kullanıcının eklediği film/dizi sitesi. Sayfaları uygulama kendisi okur.
+        case site
     }
 
     public let id: UUID
@@ -24,7 +26,7 @@ public struct Source: Identifiable, Hashable, Codable, Sendable {
     public var mediaKinds: [MediaKind] {
         switch kind {
         case .xtream, .addon, .stalker: MediaKind.allCases
-        case .plex: [.movie, .series]
+        case .plex, .site: [.movie, .series]
         case .playlistURL, .playlistFile: [.live]
         }
     }
@@ -38,6 +40,7 @@ public enum SourceSecret: Hashable, Codable, Sendable {
     /// Eklentinin adresi. Bazı eklentiler ayarları ve anahtarları adresin içinde taşır.
     case addon(URL)
     case stalker(StalkerAccount)
+    case site(URL)
 }
 
 /// iPhone'un yerleşik oynatıcısının açamadığı, doğrudan gömülü oynatıcıyla açılan dosya türleri.

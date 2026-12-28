@@ -12,7 +12,7 @@ struct SourceRow: View {
         Label {
             VStack(alignment: .leading, spacing: 3) {
                 Text(source.name)
-                Text(model.account(of: source)?.server.absoluteString ?? source.kind.title)
+                Text(model.siteURL(of: source)?.absoluteString ?? model.account(of: source)?.server.absoluteString ?? source.kind.title)
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
@@ -105,6 +105,11 @@ struct AccountDetailView: View {
                         .disabled(model.isShown(source) && !model.canHideMore)
                 }
                 if source.kind == .xtream { information }
+                if source.kind == .site, let url = model.siteURL(of: source) {
+                    Section {
+                        Link("Siteyi aç", destination: url)
+                    }
+                }
                 Section("Düzenle") {
                     TextField("İsim", text: $name)
                     if source.kind == .xtream {
@@ -211,6 +216,7 @@ extension Source.Kind {
         case .plex: "play.square.stack"
         case .addon: "puzzlepiece.extension"
         case .stalker: "antenna.radiowaves.left.and.right"
+        case .site: "globe"
         }
     }
 
@@ -222,6 +228,7 @@ extension Source.Kind {
         case .plex: "Plex sunucusu"
         case .addon: "Eklenti"
         case .stalker: "Stalker portalı"
+        case .site: "Film/dizi sitesi"
         }
     }
 }

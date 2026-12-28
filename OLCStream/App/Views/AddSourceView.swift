@@ -3,17 +3,22 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 struct AddSourceView: View {
-    private enum Method: String, CaseIterable {
+    enum Method: String, CaseIterable {
         case playlist = "M3U8"
         case xtream = "Xtream"
         case stalker = "Stalker"
         case plex = "Plex"
         case addon = "Eklenti"
+        case site = "Site"
     }
 
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
-    @State private var method = Method.xtream
+    @State private var method: Method
+
+    init(method: Method = .xtream) {
+        _method = State(initialValue: method)
+    }
     @State private var name = ""
     @State private var server = ""
     @State private var username = ""
@@ -59,6 +64,7 @@ struct AddSourceView: View {
                 case .stalker: stalkerFields
                 case .plex: plexFields
                 case .addon: addonFields
+                case .site: siteFields
                 }
 
                 if method != .plex { advanced }
@@ -226,10 +232,21 @@ struct AddSourceView: View {
         }
     }
 
+    private var siteFields: some View {
+        Section {
+            TextField("Site adresi", text: $addonAddress, prompt: Text("https://www.hdfilmcehennemi.nl"))
+                .keyboardType(.URL)
+                .plainInput()
+        } footer: {
+            Text("Film ve dizi sitelerinin ana sayfası okunur, bağlantılar listede ve kategorilerde görünür. İçerik yalnızca sitede oynar; yayın adresini sitede bulursun. Yalnızca izleme hakkın olan siteleri ekle.")
+        }
+    }
+
     private var fallbackName: String {
         switch method {
         case .plex: "Plex"
         case .addon: "eklentinin kendi adı"
+        case .site: "sitenin adı"
         case .xtream, .playlist, .stalker: model.defaultName
         }
     }
@@ -241,6 +258,7 @@ struct AddSourceView: View {
         case .stalker: !portal.isEmpty && mac.filter(\.isHexDigit).count == 12
         case .plex: false
         case .addon: !addonAddress.isEmpty
+        case .site: !addonAddress.isEmpty
         }
     }
 
@@ -288,6 +306,11 @@ struct AddSourceView: View {
             add {
                 guard let url = AddonClient.manifestURL(from: addonAddress) else { throw AddonError.notAnAddon }
                 try await model.addAddon(at: url, name: name)
+            }
+        case .site:
+            add {
+                guard let url = ScraperSite.address(addonAddress) else { throw SourceError.invalidAddress }
+                try await model.addSite(at: url, name: name)
             }
         }
     }
