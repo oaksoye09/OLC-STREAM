@@ -93,6 +93,8 @@ enum AppColor: String, CaseIterable, Identifiable {
 enum IconTheme: String, CaseIterable, Identifiable {
     case crescentPlay = "ayplay"
     case flag = "ayyildiz"
+    case purpleCrescentPlay = "ayplaymor"
+    case purpleFlag = "ayyildizmor"
     case crescent = "hilal"
     case cappadocia = "kapadokya"
     case bosphorus = "bogaz"
@@ -110,7 +112,8 @@ enum IconTheme: String, CaseIterable, Identifiable {
     /// Boşsa renkli simge kullanılır.
     static let storageKey = "simgeTemasi"
 
-    static let views: [IconTheme] = [.crescentPlay, .flag, .crescent, .cappadocia, .bosphorus, .maidensTower, .aurora, .lighthouse, .spring]
+    static let moons: [IconTheme] = [.crescentPlay, .flag, .purpleCrescentPlay, .purpleFlag, .crescent]
+    static let views: [IconTheme] = [.cappadocia, .bosphorus, .maidensTower, .aurora, .lighthouse, .spring]
     static let screen: [IconTheme] = [.curtain, .popcorn, .television, .neon, .space, .record]
 
     static var chosen: IconTheme? {
@@ -125,6 +128,8 @@ enum IconTheme: String, CaseIterable, Identifiable {
         switch self {
         case .crescentPlay: "Ay play"
         case .flag: "Ay yıldız"
+        case .purpleCrescentPlay: "Mor ay play"
+        case .purpleFlag: "Mor ay yıldız"
         case .crescent: "Hilal"
         case .cappadocia: "Kapadokya"
         case .bosphorus: "Boğaz"

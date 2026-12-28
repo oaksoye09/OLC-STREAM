@@ -63,6 +63,7 @@ struct AppIconView: View {
             } footer: {
                 Text("iPhone o anda izin vermezse simge bir sonraki açışında değişir.")
             }
+            themes("Ay ve yıldız", "Hilalin içinde play.", IconTheme.moons)
             themes("Manzaralar", "Kapadokya'dan Boğaz'a.", IconTheme.views)
             themes("Ekran ve müzik", "Sinema, televizyon ve plak.", IconTheme.screen)
             Section {
