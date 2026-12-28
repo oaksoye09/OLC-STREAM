@@ -230,6 +230,21 @@ struct OnAirFilms: View {
     @Environment(AppModel.self) private var model
     @State private var films: [FilmOnAir] = []
     @State private var channels: [MediaItem] = []
+    /// Ortadaki kart. Yalnızca onun kanalı sessizce oynar.
+    @State private var centered: String?
+    /// Kanal açılırken ön izleme bağlantıyı bırakır, tek bağlantılı hesaplar yoksa kanalı açamaz.
+    @State private var isOpening = false
+    @Environment(\.scenePhase) private var scenePhase
+    @Environment(RadioPlayer.self) private var radio
+    @AppStorage(OnAirFilms.previewKey) private var showsPreview = true
+
+    static let previewKey = "canliOnIzleme"
+
+    private func preview(_ channel: MediaItem, id: String, isFirst: Bool) -> MediaItem? {
+        let isCentered = centered.map { $0 == id } ?? isFirst
+        guard showsPreview, isCentered, !isOpening, radio.station == nil, scenePhase == .active else { return nil }
+        return channel
+    }
 
     var body: some View {
         Group {
@@ -239,7 +254,8 @@ struct OnAirFilms: View {
                         NavigationLink(value: film.channel) {
                             BigCard(
                                 picture: film.info?.backgroundURL, title: film.info?.name ?? film.programme.title,
-                                facts: facts(film), info: film.info)
+                                facts: facts(film), info: film.info,
+                                live: preview(film.channel, id: film.id, isFirst: film.id == films.first?.id))
                         }
                         .modifier(BigCardFrame())
                     }
@@ -247,8 +263,12 @@ struct OnAirFilms: View {
             } else if !channels.isEmpty {
                 section("Film kanalların") {
                     ForEach(channels.prefix(15)) { channel in
-                        NavigationLink(value: channel) { ChannelBigCard(channel: channel) }
-                            .modifier(BigCardFrame())
+                        NavigationLink(value: channel) {
+                            ChannelBigCard(
+                                channel: channel,
+                                live: preview(channel, id: channel.id, isFirst: channel.id == channels.first?.id))
+                        }
+                        .modifier(BigCardFrame())
                     }
                 }
             } else {
@@ -256,6 +276,8 @@ struct OnAirFilms: View {
                 Color.clear.frame(height: 0)
             }
         }
+        .onAppear { isOpening = false }
+        .onReceive(NotificationCenter.default.publisher(for: .channelWillOpen)) { _ in isOpening = true }
         .task(id: model.isLoading(.live)) {
             channels = await model.filmChannels()
             while !Task.isCancelled {
@@ -269,7 +291,7 @@ struct OnAirFilms: View {
     private func section<Cards: View>(_ title: String, @ViewBuilder cards: () -> Cards) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             Text(title).font(.title3.bold()).accessibilityAddTraits(.isHeader).padding(.horizontal)
-            BigCards(content: cards)
+            BigCards(content: cards).scrollPosition(id: $centered)
         }
     }
 
@@ -304,6 +326,7 @@ private struct BigCardFrame: ViewModifier {
 private struct ChannelBigCard: View {
     @Environment(AppModel.self) private var model
     let channel: MediaItem
+    let live: MediaItem?
 
     var body: some View {
         Color(.secondarySystemGroupedBackground)
@@ -311,6 +334,7 @@ private struct ChannelBigCard: View {
             .overlay {
                 Artwork(item: channel).frame(width: 96, height: 96).clipShape(.rect(cornerRadius: 18)).padding(.bottom, 44)
             }
+            .overlay { LiveBackdrop(channel: live) }
             .overlay(alignment: .bottom) {
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {
@@ -328,14 +352,33 @@ private struct ChannelBigCard: View {
     }
 }
 
+/// Kartın arkasında oynayan sessiz kanal. Üstündeki yazı okunsun diye altı kararır.
+private struct LiveBackdrop: View {
+    let channel: MediaItem?
+
+    var body: some View {
+        if let channel {
+            SilentChannel(item: channel, delay: .seconds(1))
+                .overlay {
+                    LinearGradient(colors: [.clear, .black.opacity(0.7)], startPoint: .center, endPoint: .bottom)
+                }
+                .id(channel.id)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+        }
+    }
+}
+
 private struct BigCard: View {
     let picture: URL?
     let title: String
     let facts: String
     var info: TitleInfo?
+    var live: MediaItem?
 
     var body: some View {
         WebPicture(url: picture)
+            .overlay { LiveBackdrop(channel: live) }
             .overlay {
                 LinearGradient(colors: [.clear, .black.opacity(0.95)], startPoint: .center, endPoint: .bottom)
             }

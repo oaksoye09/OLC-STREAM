@@ -2,6 +2,11 @@ import AVFoundation
 import StreamCore
 import SwiftUI
 
+extension Notification.Name {
+    /// Bir kanal açılmak üzere. Tek bağlantılı hesaplar için ön izlemeler yayını bırakır.
+    static let channelWillOpen = Notification.Name("channelWillOpen")
+}
+
 extension View {
     /// Basılı tutunca kanalın sessiz canlı görüntüsü. Bırakınca hesabın bağlantısı da bırakılır.
     func channelPreview(_ item: MediaItem) -> some View {
@@ -41,15 +46,13 @@ private enum PreviewSize {
 
 /// Yalnızca iPhone'un kendi oynatıcısını kullanır. Onun açamadığı yayınlarda kanalın logosu kalır.
 struct ChannelPreview: View {
-    @Environment(AppModel.self) private var model
     let item: MediaItem
-    @State private var player = AVPlayer()
 
     var body: some View {
         ZStack {
             Color.black
             Artwork(item: item).frame(width: 72, height: 72).clipShape(.rect(cornerRadius: 14))
-            PreviewLayer(player: player)
+            SilentChannel(item: item)
         }
         .overlay(alignment: .bottomLeading) {
             Text(item.name)
@@ -59,19 +62,35 @@ struct ChannelPreview: View {
                 .padding(12)
         }
         .frame(width: PreviewSize.width, height: PreviewSize.height)
-        .task {
-            var url = model.liveURL(for: item)
-            if item.addonID != nil { url = try? await model.resolvedLiveURL(for: item) }
-            guard let url, !Task.isCancelled else { return }
-            player.isMuted = true
-            let stream = AVPlayerItem(url: url)
-            stream.preferredForwardBufferDuration = 1
-            // Küçük görüntü için en düşük kalite yeter, mobil internet harcanmaz.
-            stream.preferredPeakBitRate = 1_500_000
-            player.replaceCurrentItem(with: stream)
-            player.play()
-        }
-        .onDisappear { player.replaceCurrentItem(with: nil) }
+    }
+}
+
+/// Kanalın sessiz görüntüsü. Görüntü gelene kadar saydamdır, ekrandan kalkınca bağlantı bırakılır.
+struct SilentChannel: View {
+    @Environment(AppModel.self) private var model
+    let item: MediaItem
+    /// Kaydırırken geçilen her kanala bağlanmamak için beklenen süre.
+    var delay: Duration = .zero
+    @State private var player = AVPlayer()
+
+    var body: some View {
+        PreviewLayer(player: player)
+            .task {
+                guard (try? await Task.sleep(for: delay)) != nil else { return }
+                // Sessiz de olsa oynatmak başka uygulamadaki müziği durdurur.
+                guard !AVAudioSession.sharedInstance().isOtherAudioPlaying else { return }
+                var url = model.liveURL(for: item)
+                if item.addonID != nil { url = try? await model.resolvedLiveURL(for: item) }
+                guard let url, !Task.isCancelled else { return }
+                player.isMuted = true
+                let stream = AVPlayerItem(url: url)
+                stream.preferredForwardBufferDuration = 1
+                // Küçük görüntü için en düşük kalite yeter, mobil internet harcanmaz.
+                stream.preferredPeakBitRate = 1_500_000
+                player.replaceCurrentItem(with: stream)
+                player.play()
+            }
+            .onDisappear { player.replaceCurrentItem(with: nil) }
     }
 }
 

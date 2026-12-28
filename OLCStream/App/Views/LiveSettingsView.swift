@@ -7,6 +7,7 @@ struct LiveSettingsView: View {
     @AppStorage(LiveSettings.startsChannel) private var startsChannel = true
     @AppStorage(LiveSettings.opensFast) private var opensFast = true
     @AppStorage(LiveSettings.hidesFirstFrames) private var hidesFirstFrames = false
+    @AppStorage(OnAirFilms.previewKey) private var showsPreview = true
     @AppStorage(LiveSettings.format) private var format = LiveFormat.transportStream
 
     var body: some View {
@@ -34,6 +35,11 @@ struct LiveSettingsView: View {
                 }
             } footer: {
                 Text("Uygulamayı bir sonraki açışında geçerli olur. Otomatik başlatma kapalıyken kanal ancak dokununca oynar.")
+            }
+            Section {
+                Toggle("Canlı'da kanal ön izlemesi", isOn: $showsPreview)
+            } footer: {
+                Text("Canlı sekmesinin başındaki büyük kartta kanal sessizce oynar. Mobil internet harcar ve hesabının bir bağlantısını kullanır.")
             }
             Section {
                 Toggle("Hızlı kanal açılışı", isOn: $opensFast)

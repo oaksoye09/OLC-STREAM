@@ -73,6 +73,7 @@ struct LivePlayerView: View {
         .stopsRadio()
         .showsNowPlaying(nowPlaying, controls: .init(toggle: playback.togglePause, move: step))
         .task {
+            NotificationCenter.default.post(name: .channelWillOpen, object: nil)
             // M3U favorisi açıldığında adres için listenin yüklenmiş olması gerekir.
             if channel.addonID == nil, model.liveURL(for: channel) == nil { await model.loadIfNeeded(.live) }
             open(channel)
