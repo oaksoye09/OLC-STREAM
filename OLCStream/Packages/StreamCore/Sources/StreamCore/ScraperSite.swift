@@ -35,7 +35,7 @@ public enum ScraperSite {
     }
 
     /// Ana sayfa veya bir kategori sayfasından bağlantıları ve başlıkları çıkarır.
-    public static func items(fromHTML html: String, base: URL, categoryID: String = "site") -> [MediaItem] {
+    public static func items(fromHTML html: String, base: URL, categoryID: String = "site", excludedPaths: Set<String> = []) -> [MediaItem] {
         var result: [MediaItem] = []
         var seen = Set<String>()
         let pattern = #"<a[^>]+href=["']([^"']+)["'][^>]*>([\s\S]*?)</a>"#
@@ -47,9 +47,9 @@ public enum ScraperSite {
             let href = ns.substring(with: match.range(at: 1))
             let inner = ns.substring(with: match.range(at: 2))
             let name = clean(inner)
-            // Menü bağlantıları (Filmler, Diziler, Hakkımızda) kategoridir, film ya da dizi değildir.
-            guard !name.isEmpty, name.count > 1, name.count < 100, !categoryRelevant(name) else { continue }
+            guard !name.isEmpty, name.count > 1, name.count < 100 else { continue }
             guard let link = resolve(href, base: base) else { continue }
+            if excludedPaths.contains(link.path.lowercased()) { continue }
             let key = link.absoluteString + "|" + name
             guard seen.insert(key).inserted else { continue }
             let kind = guessKind(href: href)
@@ -66,6 +66,14 @@ public enum ScraperSite {
             if result.count >= maximumItems { break }
         }
         return result
+    }
+
+    /// Site menüsündeki kategori bağlantıları (/filmler, /diziler) film ya da dizi sayılmaz.
+    public static func withoutCategoryLinks(_ items: [MediaItem], categoryIDs: Set<String>) -> [MediaItem] {
+        items.filter { item in
+            guard let addonID = item.addonID, categoryIDs.contains(addonID) else { return true }
+            return false
+        }
     }
 
     /// Kategori adı olabilecek bağlantı metinleri.
