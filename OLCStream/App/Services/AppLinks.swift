@@ -261,8 +261,8 @@ struct LinkedContent: ViewModifier {
                 .id(destination.id)
             }
             .onOpenURL { url in
-                // Widget düğmeleri: "olcplayer://sayfa/radyo".
-                if url.scheme == "olcplayer", url.host() == "sayfa",
+                // Widget düğmeleri: "olcstream://sayfa/radyo".
+                if url.scheme == "olcstream", url.host() == "sayfa",
                     let action = HomeScreenAction(rawValue: url.lastPathComponent)
                 {
                     switch action {

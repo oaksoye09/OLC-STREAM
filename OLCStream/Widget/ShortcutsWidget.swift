@@ -43,7 +43,7 @@ private struct ShortcutsView: View {
             ForEach(Self.rows, id: \.first?.0) { row in
                 HStack(spacing: 8) {
                     ForEach(row, id: \.0) { action, name, symbol in
-                        if let url = URL(string: "olcplayer://sayfa/\(action)") {
+                        if let url = URL(string: "olcstream://sayfa/\(action)") {
                             Link(destination: url) {
                                 VStack(spacing: 4) {
                                     Image(systemName: symbol).font(.title3)

@@ -3,7 +3,7 @@ import StreamCore
 import SwiftUI
 
 /// Ekran görüntüsü için hazır içerik. Yayımlanan sürüme girmez.
-/// Örnek: `xcrun simctl launch booted com.oaksoye09.OlcPlayer -ekran canli`
+/// Örnek: `xcrun simctl launch booted com.oaksoye09.OlcStream -ekran canli`
 enum Demo {
     static var requestedScreen: String? {
         UserDefaults.standard.string(forKey: "ekran")

@@ -14,7 +14,7 @@ struct LibraryStore: Sendable {
     let folder: URL
 
     static let live = LibraryStore(
-        folder: URL.applicationSupportDirectory.appending(path: "OlcPlayer", directoryHint: .isDirectory))
+        folder: URL.applicationSupportDirectory.appending(path: "OlcStream", directoryHint: .isDirectory))
 
     /// Henüz hiç kayıt yoksa `nil` döner.
     func load() -> SavedLibrary? {

@@ -37,7 +37,7 @@ private let resources = #"""
         let pin = try await signIn.requestPin()
         #expect(await http.requests.first?.method == "POST")
         let page = signIn.approvalPage(for: pin).absoluteString
-        #expect(page == "https://app.plex.tv/auth#?clientID=cihaz&code=abc&context%5Bdevice%5D%5Bproduct%5D=OlcPlayer")
+        #expect(page == "https://app.plex.tv/auth#?clientID=cihaz&code=abc&context%5Bdevice%5D%5Bproduct%5D=OLC%20STREAM")
         let token = try #require(try await signIn.userToken(for: pin))
         #expect(try await signIn.servers(userToken: token).map(\.name) == ["Ev"])
     }

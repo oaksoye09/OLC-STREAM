@@ -47,9 +47,9 @@ struct YouTubePlayer: UIViewRepresentable {
     }
 
     final class Coordinator: NSObject, WKNavigationDelegate, WKScriptMessageHandler {
-        static let messageName = "olcplayer"
+        static let messageName = "olcstream"
         /// YouTube gömülü oynatıcıdan, onu gösteren uygulamanın kimliğini ister.
-        static let origin = URL(string: "https://com.oaksoye09.olcplayer")!
+        static let origin = URL(string: "https://com.oaksoye09.olcstream")!
 
         var video: WebVideo?
         private let onFailure: () -> Void
@@ -131,7 +131,7 @@ struct YouTubePlayer: UIViewRepresentable {
                 },
                 onError: function () {
                     if (channel) useChannel();
-                    else window.webkit.messageHandlers.olcplayer.postMessage(wanted);
+                    else window.webkit.messageHandlers.olcstream.postMessage(wanted);
                 }
             } });
         }
