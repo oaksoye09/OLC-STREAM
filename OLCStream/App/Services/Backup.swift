@@ -30,7 +30,7 @@ enum BackupSettings {
         LiveSettings.format, LiveSettings.buffer, LiveSettings.controlSeconds, LiveSettings.decoder, LiveSettings.deinterlacing, LiveSettings.lastCategory, LiveSettings.refreshHours, CustomGuide.hoursKey, PlayerEngine.storageKey,
         VideoScreen.playsNext, WeatherModel.clockKey, WeatherModel.weatherKey, WeatherModel.providerKey, WeatherModel.placeKey,
         WeatherModel.openWeatherKey, WeatherModel.forecaKey, AppModel.tmdbKey, AppModel.hiddenKey, RadioPlayer.favoritesKey, OpeningScene.enabledKey,
-        HomeScreenAction.storageKey, Notifier.enabledKey, Notifier.genresKey, Notifier.wishesKey, Notifier.episodesKey, "platformlar",
+        HomeScreenAction.storageKey, Notifier.enabledKey, Notifier.genresKey, Notifier.wishesKey, Notifier.episodesKey, Notifier.filmsKey, "platformlar",
         SecureDNS.storageKey, SecureDNS.customKey, AppColor.iconKey, IconTheme.storageKey, IconGroup.skippedKey, AppColor.alwaysDarkKey, AppColor.dailyKey, AppColor.menuKey,
         SubtitleStyle.colorKey, SubtitleStyle.backgroundKey, SubtitleStyle.sizeKey, SubtitleStyle.weightKey, SubtitleStyle.fontKey, SubtitleStyle.edgeKey, SubtitleStyle.positionKey, SubtitleStyle.languageKey,
         LiveSettings.floating, MainTab.storageKey, ColorMode.storageKey, TextStyle.storageKey, TextScale.storageKey, PosterSize.storageKey,

@@ -13,6 +13,7 @@ final class Notifier {
     static let genresKey = "bildirimTurleri"
     static let wishesKey = "beklenenler"
     static let episodesKey = "bolumBildirimi"
+    static let filmsKey = "filmBildirimi"
     private static let datesKey = "sonGorulenIcerik"
     private static let episodeCheckKey = "sonBolumBakisi"
     private static let episodePrefix = "bolum-"
@@ -31,6 +32,10 @@ final class Notifier {
             defaults.set(announcesEpisodes, forKey: Self.episodesKey)
             defaults.removeObject(forKey: Self.episodeCheckKey)
         }
+    }
+    /// Türü ne olursa olsun hesaplara eklenen filmler.
+    var announcesFilms: Bool {
+        didSet { defaults.set(announcesFilms, forKey: Self.filmsKey) }
     }
     /// Takip edilen bir programın yaklaşan yayını.
     struct Match: Identifiable {
@@ -56,6 +61,7 @@ final class Notifier {
     init() {
         isEnabled = defaults.bool(forKey: Self.enabledKey)
         announcesEpisodes = defaults.object(forKey: Self.episodesKey) as? Bool ?? true
+        announcesFilms = defaults.object(forKey: Self.filmsKey) as? Bool ?? true
         genres = Self.savedGenres
         wishes = Self.savedWishes
         followed = defaults.stringArray(forKey: Self.followedKey) ?? []
@@ -120,6 +126,7 @@ final class Notifier {
         wishes = Self.savedWishes
         followed = defaults.stringArray(forKey: Self.followedKey) ?? []
         announcesEpisodes = defaults.object(forKey: Self.episodesKey) as? Bool ?? true
+        announcesFilms = defaults.object(forKey: Self.filmsKey) as? Bool ?? true
         await setEnabled(defaults.bool(forKey: Self.enabledKey))
         if isDenied {
             isEnabled = false
@@ -248,6 +255,12 @@ final class Notifier {
             self.wishes.removeAll { arrived.contains($0.id) }
             saveWishes()
         }
+        if kind == .movie, announcesFilms {
+            // Tek bildirimde toplanır, sevilen türler başta yazar. Tür bildirimleri ayrıca gelmez.
+            if let last { await announceFilms(in: catalog, after: last, favorites: new.additions.flatMap(\.items)) }
+            if new.newestDate > 0 { defaults.set(new.newestDate, forKey: key) }
+            return
+        }
         for addition in new.additions {
             let names = addition.items.prefix(3).map(\.name).joined(separator: ", ")
             await send(
@@ -256,6 +269,21 @@ final class Notifier {
                 body: names, item: addition.items[0])
         }
         if new.newestDate > 0 { defaults.set(new.newestDate, forKey: key) }
+    }
+
+    private func announceFilms(in catalog: Catalog, after date: Int, favorites: [MediaItem]) async {
+        let films = await Self.added(to: catalog, after: date)
+        guard !films.isEmpty else { return }
+        let liked = Set(favorites.map(\.id))
+        let ordered = films.filter { liked.contains($0.id) } + films.filter { !liked.contains($0.id) }
+        await send(
+            id: "yeni-filmler", title: films.count == 1 ? "Yeni film eklendi" : "\(films.count) yeni film eklendi",
+            body: ordered.prefix(3).map(\.name).joined(separator: ", "), item: ordered[0])
+    }
+
+    @concurrent
+    private nonisolated static func added(to catalog: Catalog, after date: Int) async -> [MediaItem] {
+        catalog.added(after: date)
     }
 
     /// Takip edilen dizilerin iki haftalık yeni bölümleri, günde bir kez kurulur.
