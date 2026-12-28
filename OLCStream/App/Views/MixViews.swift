@@ -309,7 +309,7 @@ private struct TitleMixCard: View {
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(item.name).font(.headline).lineLimit(2).multilineTextAlignment(.leading)
-                        SourceLabel(item: item)
+                        PlayingSourceLabel(item: item)
                     }
                     Spacer()
                     // Durdur düğmesinin yeri.

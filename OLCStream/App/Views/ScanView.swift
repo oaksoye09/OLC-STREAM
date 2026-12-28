@@ -68,7 +68,7 @@ struct ScanView: View {
                 VStack(spacing: 6) {
                     Text(item.name).font(.title2.bold()).multilineTextAlignment(.center).lineLimit(3)
                     if case .media(let media) = item {
-                        SourceLabel(item: media)
+                        PlayingSourceLabel(item: media)
                     } else if !item.place.isEmpty {
                         Text(item.place).font(.subheadline).foregroundStyle(.secondary)
                     }
