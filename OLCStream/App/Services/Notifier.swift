@@ -238,13 +238,13 @@ final class Notifier {
         defer { isScanning = false }
         var found: [Match] = []
         if !keys.isEmpty {
-            func channels(of group: LiveGroup) -> [MediaItem] {
+            func list(of group: LiveGroup) -> [MediaItem] {
                 model.catalog(of: .live)?.liveSections.first { $0.group == group }?.sections.flatMap(\.items) ?? []
             }
             // Maçlar çoğunlukla spor kanallarındadır.
-            let (sport, national) = (channels(of: .sport), channels(of: .national))
+            let (sport, national) = (list(of: .sport), list(of: .national))
             var seen = Set<String>()
-            let channels = (model.favorites.filter { $0.kind == .live } + model.recents + sport.prefix(40) + national)
+            let channels = (model.favorites.filter { $0.kind == .live } + model.recents + Array(sport.prefix(40)) + national)
                 .filter { seen.insert($0.name.searchKey).inserted }.prefix(90)
             // Sunucuyu yormamak için aynı anda dört kanala sorulur.
             for start in stride(from: 0, to: channels.count, by: 4) {
