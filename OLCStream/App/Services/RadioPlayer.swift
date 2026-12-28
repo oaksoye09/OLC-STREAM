@@ -125,7 +125,9 @@ final class RadioPlayer {
         player.play()
         reconnect(ifSilentFor: 12)
         updateLockScreen()
-        Task { if await LockScreenArtwork.load(station.logo), self.station == station { updateLockScreen() } }
+        Task {
+            if await LockScreenArtwork.loadRadio(station), self.station == station { updateLockScreen() }
+        }
     }
 
     // MARK: - Yeniden bağlanma
@@ -285,13 +287,19 @@ final class RadioPlayer {
 
     private func updateLockScreen() {
         guard let station else { return }
-        let detail = song.map { $0.artist.isEmpty ? station.name : "\($0.artist) · \(station.name)" }
+        // Kilit ekranı: şarkıcı ve şarkı adı üstte, radyonun adı altta.
         var values: [String: Any] = [
             MPMediaItemPropertyTitle: song?.title ?? station.name,
-            MPMediaItemPropertyArtist: detail ?? "\(appName) Radyo",
             MPNowPlayingInfoPropertyIsLiveStream: true,
             MPNowPlayingInfoPropertyPlaybackRate: phase == .playing ? 1.0 : 0.0,
         ]
+        if let song {
+            values[MPMediaItemPropertyArtist] = song.artist.isEmpty ? station.name : song.artist
+            values[MPMediaItemPropertyAlbumTitle] = station.name
+            values[MPMediaItemPropertyAlbumArtist] = station.name
+        } else {
+            values[MPMediaItemPropertyArtist] = station.name
+        }
         values[MPMediaItemPropertyArtwork] = LockScreenArtwork.ready(for: station.logo)
         MPNowPlayingInfoCenter.default().nowPlayingInfo = values
     }
