@@ -18,11 +18,10 @@ public struct ScraperSiteClient: Sendable {
 
     /// Sayfayı okur. Cloudflare doğrulaması çıkarsa verilen çözücüyle bir kez aşmayı dener, sonra yeniden okur.
     private func page(at url: URL, solved: Bool) async throws -> String {
-        // Önce saklanan çerezle dene; çerezler doğrulamadan sonra hazır olur.
         if let html = try await attempt(url, solved: solved, withCookie: true) { return html }
         if solved { throw SourceError.cloudflare }
         guard let challenge else { throw SourceError.cloudflare }
-        // Doğrulama sayfasında JS çalıştırılır; tarayıcı sayfasının yanıtından doğrudan alınamaz.
+        // Doğrulama sayfasında JS çalıştırılır; sonuç çerez olarak saklanır.
         guard await challenge.solve(base) else { throw SourceError.cloudflare }
         // Doğrulama penceresi çerezi hemen kaydetmemiş olabilir; birkaç kez daha dene.
         for pass in 0..<3 {

@@ -46,7 +46,7 @@ private final class FakeSolver: SiteChallengeSolving, @unchecked Sendable {
     }
 
     func cookie(for url: URL) async -> String? {
-        "cf_clearance=abc"
+        solved == 0 ? nil : "cf_clearance=abc"
     }
 
     func pageHTML(for url: URL) async -> String? {
@@ -140,6 +140,7 @@ private final class FakeSolver: SiteChallengeSolving, @unchecked Sendable {
         let base = URL(string: "https://site.test")!
         let home = "<a href=\"/film/bir\">Bir</a>"
         let http = SwitchSite(before: "<title>Just a moment...</title>", after: home)
+        // Doğrulama yokken çerez yok; doğrulama çözülünce çerez hazır.
         let solver = FakeSolver()
         let client = ScraperSiteClient(url: base, http: http, challenge: solver)
         let catalog = try await client.catalog(for: .movie)
