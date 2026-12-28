@@ -31,6 +31,9 @@ final class RadioPlayer {
     @ObservationIgnored private var playerObservation: NSKeyValueObservation?
     @ObservationIgnored private var songReader: SongReader?
     @ObservationIgnored private var hasCommands = false
+    /// Çalan şarkıcının resmi (iTunes). Şarkı değişince yeniden aranır.
+    @ObservationIgnored private var artistArtwork: [String: URL] = [:]
+    @ObservationIgnored private var artworkTask: Task<Void, Never>?
     /// Takılan yayını izleyen ve gerekince yeniden bağlanan iş. Aynı anda yalnızca biri çalışır.
     @ObservationIgnored private var recovery: Task<Void, Never>?
     /// Yeni bağlantı sırada, eskisinin durum haberleri artık önemsiz.
@@ -111,6 +114,7 @@ final class RadioPlayer {
             guard let self, self.station == station else { return }
             song = RadioSong(streamTitle: text, isTurkish: station.country == "TR")
             updateLockScreen()
+            loadArtistArtwork(for: station)
         }
         songReader = reader
         let output = AVPlayerItemMetadataOutput(identifiers: nil)
@@ -297,8 +301,32 @@ final class RadioPlayer {
             MPNowPlayingInfoPropertyIsLiveStream: true,
             MPNowPlayingInfoPropertyPlaybackRate: phase == .playing ? 1.0 : 0.0,
         ]
-        values[MPMediaItemPropertyArtwork] = LockScreenArtwork.ready(for: station.logo)
+        // Şarkıcının resmi varsa o görünür; yoksa radyo logosu, o da yoksa uygulama simgesi.
+        let artwork = artist.flatMap { artistArtwork[Self.artworkKey(artist)] } ?? station.logo
+        values[MPMediaItemPropertyArtwork] = LockScreenArtwork.ready(for: artwork)
         MPNowPlayingInfoCenter.default().nowPlayingInfo = values
+    }
+
+    private static func artworkKey(_ artist: String) -> String {
+        artist.lowercased(with: Locale(identifier: "tr_TR")).trimmingCharacters(in: .whitespaces)
+    }
+
+    /// Çalan şarkının sanatçısı için iTunes'da kapak arar; bulunca çerez gibi saklar ve kilit ekranını tazeler.
+    private func loadArtistArtwork(for station: RadioStation) {
+        guard let song, !song.artist.isEmpty, self.station == station else { return }
+        let artist = song.artist
+        let title = song.title
+        let key = Self.artworkKey(artist)
+        if artistArtwork[key] != nil { return }
+        artworkTask?.cancel()
+        artworkTask = Task { [weak self] in
+            let found = await ArtistArtwork(http: URLSessionFetcher()).artwork(for: artist, title: title)
+            guard !Task.isCancelled, let self, self.station == station, let found else { return }
+            self.artistArtwork[key] = found
+            if await LockScreenArtwork.load(found), self.station == station {
+                self.updateLockScreen()
+            }
+        }
     }
 
     private func connectCommands() {

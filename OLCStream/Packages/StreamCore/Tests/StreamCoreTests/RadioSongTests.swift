@@ -23,3 +23,27 @@ struct RadioSongTests {
         #expect(RadioSong(streamTitle: "Sigur Rós - Það", isTurkish: false)?.title == "Það")
     }
 }
+
+struct ArtistArtworkTests {
+    private struct FakeHTTP: HTTPFetching {
+        let body: String
+        func data(for request: HTTPRequest) async throws -> Data { Data(body.utf8) }
+    }
+
+    @Test func findsArtworkFromSongSearch() async {
+        let body = """
+            {"results":[{"artistName":"Duman","trackName":"Her Şeyi Yak","artworkUrl100":"https://is1-ssl.mzstatic.com/image/thumb/x/100x100bb.jpg"}]}
+            """
+        let artwork = await ArtistArtwork(http: FakeHTTP(body: body)).artwork(for: "Duman", title: "Her Şeyi Yak")
+        #expect(artwork?.absoluteString == "https://is1-ssl.mzstatic.com/image/thumb/x/600x600bb.jpg")
+    }
+
+    @Test func returnsNilWhenNoResults() async {
+        let artwork = await ArtistArtwork(http: FakeHTTP(body: #"{"results":[]}"#)).artwork(for: "Kimse", title: "Hiçbir Şey")
+        #expect(artwork == nil)
+    }
+
+    @Test func normalizesArtistKey() {
+        #expect(ArtistArtwork.key("  SEZEN   aksu ") == "sezen aksu")
+    }
+}
