@@ -27,6 +27,12 @@ final class MDKPlayback: NSObject, EmbeddedPlayback, MTKViewDelegate {
         didSet { core?.player.mute = isMuted }
     }
 
+    @ObservationIgnored var speed: Float = 1 {
+        didSet { core?.player.playbackRate = speed }
+    }
+    private(set) var videoSize = CGSize.zero
+    private(set) var badges: [String] = []
+
     private struct Core: @unchecked Sendable {
         let player: swift_mdk.Player
         /// Oynatıcı görünümü sahiplenmeden kullanır, bu yüzden ondan önce silinmemelidir.
@@ -147,6 +153,16 @@ final class MDKPlayback: NSObject, EmbeddedPlayback, MTKViewDelegate {
         length = max(Double(info.duration) / 1000, 0)
         audioTracks = info.audio.enumerated().map {
             track($0, $1.metadata, isSelected: player.activeAudioTracks.contains($0))
+        }
+        if let video = info.video.first?.codec {
+            let shape = video.par > 0 ? CGFloat(video.par) : 1
+            videoSize = CGSize(width: CGFloat(video.width) * shape, height: CGFloat(video.height))
+            let audio = info.audio.first { player.activeAudioTracks.contains(Int($0.index)) } ?? info.audio.first
+            let sound = audio.flatMap {
+                StreamFormat.sound(
+                    ffmpeg: $0.codec.codec ?? "", profile: Int($0.codec.profile), channels: Int($0.codec.channels))
+            }
+            badges = [StreamFormat.size(videoSize), video.dovi_profile > 0 ? "Dolby Vision" : nil, sound].compactMap { $0 }
         }
         subtitles = info.subtitle.enumerated().map {
             track($0, $1.metadata, isSelected: player.activeSubtitleTracks.contains($0))

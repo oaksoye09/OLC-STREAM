@@ -14,6 +14,12 @@ struct PlayRequest: Hashable {
             title: episode.title, video: .episode(episode, series: series), upcoming: Array(upcoming.dropFirst()))
     }
 
+    /// HDR adayı: adında 4K veya HDR geçen film. Otomatik oynatıcı seçimi buna bakar.
+    fileprivate var hintsHDR: Bool {
+        guard let name = watched?.item.name else { return false }
+        return name.range(of: "4k|uhd|hdr|2160|dolby ?vision", options: [.regularExpression, .caseInsensitive]) != nil
+    }
+
     /// İzleme geçmişinde tutulan içerik.
     fileprivate var watched: (item: MediaItem, episode: WatchProgress.EpisodeMark?)? {
         switch video {
@@ -39,6 +45,7 @@ struct VideoScreen: View {
     @State private var opened: PlayRequest?
 
     @State private var subtitles = OnlineSubtitles()
+    @State private var info: TitleInfo?
     @State private var landscape = LandscapeStart()
 
     init(request: PlayRequest) {
@@ -48,8 +55,12 @@ struct VideoScreen: View {
     var body: some View {
         ZStack {
             Color.black
-            if let url {
-                PlayerSurface(url: url, title: request.title, start: start, subtitles: subtitles, note: note) {
+            if url != nil {
+                PlayerSurface(
+                    url: $url, choices: choices, about: about, start: start, prefersHDR: request.hintsHDR,
+                    kind: request.watched?.item.kind, countedName: request.watched?.item.name ?? request.title,
+                    subtitles: request.watched == nil ? nil : subtitles, note: note
+                ) {
                     if playsNext { playNext() }
                 }
             } else if let failure {
@@ -86,27 +97,26 @@ struct VideoScreen: View {
             }
         }
         .task(id: request) {
+            info = nil
             guard let watched = request.watched else { return }
             subtitles.reset()
             let info = await model.info(for: watched.item)
             guard !Task.isCancelled else { return }
+            self.info = info
             await subtitles.find(imdbID: info?.id, episode: watched.episode)
         }
         .navigationTitle(request.title)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            if choices.count > 1 {
-                Menu("Yayın", systemImage: "list.triangle") {
-                    Picker("Yayın", selection: $url) {
-                        ForEach(choices, id: \.self) { Text($0.name).tag(Optional($0.url)) }
-                    }
-                }
-            }
-            if request.watched != nil { SubtitleMenu(subtitles: subtitles) }
             if request.next != nil {
                 Button("Sonraki bölüm", systemImage: "forward.end.fill") { playNext() }
             }
         }
+    }
+
+    private var about: PlayingTitle {
+        let episode = request.watched?.episode.map { "Sezon \($0.season), Bölüm \($0.number)" }
+        return PlayingTitle(title: request.title, episode: episode, info: info)
     }
 
     private var start: Double {
@@ -129,14 +139,21 @@ struct VideoScreen: View {
 }
 
 private struct PlayerSurface: View {
-    let url: URL
-    let title: String
+    @Binding var url: URL?
+    let choices: [StreamChoice]
+    let about: PlayingTitle
     let start: Double
-    let subtitles: OnlineSubtitles
+    let prefersHDR: Bool
+    /// İstatistikte sayılacağı tür. Hesap içeriği değilse `nil`.
+    let kind: MediaKind?
+    let countedName: String
+    let subtitles: OnlineSubtitles?
     let note: (_ position: Double, _ length: Double) -> Void
     let ended: () -> Void
     @AppStorage(PlayerEngine.storageKey) private var engine = ""
+    @AppStorage(PictureRatio.storageKey) private var ratio = PictureRatio.fit
     @State private var playback = Playback()
+    @State private var showsSettings = false
 
     var body: some View {
         ZStack {
@@ -147,20 +164,20 @@ private struct PlayerSurface: View {
                         .font(.subheadline)
                         .foregroundStyle(.white)
                         .multilineTextAlignment(.center)
-                    Button("Yeniden dene") { playback.start(url, at: playback.lastPosition) }
+                    Button("Yeniden dene") { open(at: playback.lastPosition) }
                         .mainButton()
                 }
                 .padding()
             } else if let embedded = playback.embedded {
-                EmbeddedScreen(playback: embedded, toggleFloating: playback.toggleFloating)
-                CaptionView(subtitles: subtitles) { embedded.time }
+                EmbeddedScreen(playback: embedded, about: about, toggleFloating: playback.toggleFloating)
+                if let subtitles { CaptionView(subtitles: subtitles) { embedded.time } }
             } else {
-                SystemPlayer(player: playback.player, subtitles: subtitles)
+                SystemPlayer(player: playback.player, overlay: overlay, ratio: ratio)
             }
         }
         // Tam ekrana geçiş bu ekranı yeniden gösterebilir, yayın baştan başlatılmaz.
-        .onAppear { if !playback.hasStarted { playback.start(url, at: start) } }
-        .onChange(of: title, initial: true) { playback.title = title }
+        .onAppear { if !playback.hasStarted { open(at: start) } }
+        .onChange(of: about.title, initial: true) { playback.title = about.title }
         .showsNowPlaying(
             playback.nowPlaying,
             controls: .init(toggle: playback.togglePause, seek: { playback.embedded?.seek(to: $0) }))
@@ -171,8 +188,9 @@ private struct PlayerSurface: View {
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.didEnterBackgroundNotification)) { _ in
             playback.embedded?.pauseInBackground()
         }
-        .onChange(of: engine) { playback.start(url, at: playback.lastPosition) }
-        .onChange(of: url) { playback.start(url, at: start) }
+        .onChange(of: engine) { open(at: playback.lastPosition) }
+        .onChange(of: url) { open(at: start) }
+        .countsWatching(kind, name: countedName) { playback.isPlaying }
         .onChange(of: playback.endings) {
             report()
             ended()
@@ -185,7 +203,12 @@ private struct PlayerSurface: View {
             }
         }
         .toolbar {
-            Menu("Oynatıcı", systemImage: "play.rectangle.on.rectangle") { EnginePicker() }
+            Button("Ayarlar", systemImage: "slider.horizontal.3") { showsSettings = true }
+        }
+        .sheet(isPresented: $showsSettings) {
+            PlayerSettingsView(
+                about: about, subtitles: subtitles, embedded: playback.embedded, badges: playback.badges,
+                choices: choices, stream: $url, speed: $playback.speed)
         }
         .onReceive(
             NotificationCenter.default
@@ -202,6 +225,19 @@ private struct PlayerSurface: View {
             guard let item = notification.object as? AVPlayerItem, item === playback.player.currentItem else { return }
             playback.finish()
         }
+    }
+
+    private func open(at position: Double) {
+        if let url { playback.start(url, at: position, prefersHDR: prefersHDR) }
+    }
+
+    /// Altyazı ve durdurunca çıkan bilgi, iPhone'un oynatıcısının kendi katmanına konur.
+    private var overlay: some View {
+        ZStack {
+            if playback.showsPauseInfo { PauseInfo(about: about).transition(.opacity) }
+            if let subtitles { CaptionView(subtitles: subtitles) { playback.player.currentTime().seconds } }
+        }
+        .animation(.easeInOut, value: playback.showsPauseInfo)
     }
 
     private func report() {
@@ -231,6 +267,44 @@ private final class Playback {
     /// Video açılınca gidilecek saniye.
     @ObservationIgnored private var pendingStart = 0.0
     @ObservationIgnored private var statusObservation: NSKeyValueObservation?
+    @ObservationIgnored private var pauseObservation: NSKeyValueObservation?
+    @ObservationIgnored private var pauseDelay: Task<Void, Never>?
+    /// iPhone'un oynatıcısı bir süredir duruyor.
+    private(set) var showsPauseInfo = false
+    /// Sonraki bölümde de sürer.
+    var speed: Float = 1 {
+        didSet {
+            embedded?.speed = speed
+            player.defaultRate = speed
+            if player.rate > 0 { player.rate = speed }
+        }
+    }
+
+    init() {
+        pauseObservation = player.observe(\.timeControlStatus) { [weak self] _, _ in
+            Task { @MainActor [weak self] in self?.pauseChanged() }
+        }
+    }
+
+    var isPlaying: Bool {
+        if let embedded { return embedded.phase == .playing }
+        return player.timeControlStatus == .playing
+    }
+
+    var badges: [String] { embedded?.badges ?? StreamFormat.badges(of: player.currentItem) }
+
+    private func pauseChanged() {
+        pauseDelay?.cancel()
+        guard player.timeControlStatus == .paused, player.currentItem?.status == .readyToPlay else {
+            showsPauseInfo = false
+            return
+        }
+        // Kısa duraklamada ve ileri sararken ekran karartılmaz.
+        pauseDelay = Task {
+            try? await Task.sleep(for: .seconds(3))
+            if !Task.isCancelled { showsPauseInfo = true }
+        }
+    }
 
     /// Uzunluğu bilinmeyen (canlı) videoda ve açılırken `nil`.
     var position: (Double, Double)? {
@@ -281,7 +355,7 @@ private final class Playback {
         endings += 1
     }
 
-    func start(_ url: URL, at position: Double) {
+    func start(_ url: URL, at position: Double, prefersHDR: Bool = false) {
         player.audiovisualBackgroundPlaybackPolicy = LiveSettings.playsInBackground ? .continuesIfPossible : .pauses
         pendingStart = position
         lastPosition = position
@@ -294,7 +368,7 @@ private final class Playback {
         try? audio.setCategory(.playback, mode: .moviePlayback)
         try? audio.setActive(true)
         let chosen = PlayerEngine(rawValue: UserDefaults.standard.string(forKey: PlayerEngine.storageKey) ?? "")
-        engines = PlayerEngine.order(chosen: chosen, needsEmbedded: PlaybackSupport.needsEmbeddedPlayer(url))
+        engines = PlayerEngine.order(chosen: chosen, needsEmbedded: PlaybackSupport.needsEmbeddedPlayer(url), prefersHDR: prefersHDR)
         openNext(url)
     }
 
@@ -334,6 +408,7 @@ private final class Playback {
             if phase == .playing, !hasChosenAudio, let next {
                 hasChosenAudio = true
                 AudioLanguage.apply(to: next)
+                if speed != 1 { next.speed = speed }
             }
             switch phase {
             case .failed: openNext(url)
@@ -364,30 +439,40 @@ private final class Playback {
     }
 }
 
-private struct SystemPlayer: UIViewControllerRepresentable {
+private struct SystemPlayer<Overlay: View>: UIViewControllerRepresentable {
     let player: AVPlayer
-    let subtitles: OnlineSubtitles
+    let overlay: Overlay
+    let ratio: PictureRatio
 
     func makeUIViewController(context: Context) -> AVPlayerViewController {
         let controller = AVPlayerViewController()
         controller.player = player
         controller.canStartPictureInPictureAutomaticallyFromInline = LiveSettings.floatsByItself
         // Oynatıcının kendi katmanına konur, böylece tam ekranda da görünür.
-        if let overlay = controller.contentOverlayView {
-            let caption = UIHostingController(
-                rootView: CaptionView(subtitles: subtitles) { [player] in player.currentTime().seconds })
+        if let container = controller.contentOverlayView {
+            let caption = UIHostingController(rootView: overlay)
             caption.view.backgroundColor = .clear
             caption.view.isUserInteractionEnabled = false
-            caption.view.frame = overlay.bounds
+            caption.view.frame = container.bounds
             caption.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
             controller.addChild(caption)
-            overlay.addSubview(caption.view)
+            container.addSubview(caption.view)
             caption.didMove(toParent: controller)
         }
         return controller
     }
 
-    func updateUIViewController(_ controller: AVPlayerViewController, context: Context) {}
+    func updateUIViewController(_ controller: AVPlayerViewController, context: Context) {
+        (controller.children.first { $0 is UIHostingController<Overlay> } as? UIHostingController<Overlay>)?.rootView = overlay
+        let gravity: AVLayerVideoGravity =
+            switch ratio {
+            case .fill: .resizeAspectFill
+            case .stretch: .resize
+            // Diğer oranları bu oynatıcı yapamaz.
+            case .fit, .standard, .wide, .cinema: .resizeAspect
+            }
+        if controller.videoGravity != gravity { controller.videoGravity = gravity }
+    }
 
     /// Ekrandan çıkınca sunucu bağlantısını bırakır. Hesapların eşzamanlı bağlantı sınırı vardır.
     static func dismantleUIViewController(_ controller: AVPlayerViewController, coordinator: ()) {

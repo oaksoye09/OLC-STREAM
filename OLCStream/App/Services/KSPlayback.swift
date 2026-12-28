@@ -30,6 +30,18 @@ final class KSPlayback: EmbeddedPlayback {
         get { player.isMuted }
         set { player.isMuted = newValue }
     }
+    var speed: Float {
+        get { player.playbackRate }
+        set { player.playbackRate = newValue }
+    }
+    var videoSize: CGSize { player.naturalSize }
+    var badges: [String] {
+        let video = player.tracks(mediaType: .video).first { $0.isEnabled }
+        let audio = player.tracks(mediaType: .audio).first { $0.isEnabled }
+        let range = video?.dovi != nil ? "Dolby Vision" : video?.formatDescription.flatMap(StreamFormat.range)
+        return [StreamFormat.size(videoSize), range, audio?.formatDescription.flatMap(StreamFormat.sound(of:))]
+            .compactMap { $0 }
+    }
     @ObservationIgnored private var isPaused = false
     @ObservationIgnored private var isPrepared = false
     @ObservationIgnored private var isStopped = false

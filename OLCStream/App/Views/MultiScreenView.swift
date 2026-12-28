@@ -125,6 +125,7 @@ struct MultiScreenView: View {
                 if case .failed = phase { openNextSource(on: screen) }
             }
             .accessibilityElement(children: .contain)
+            .countsWatching(isActive ? .live : nil, name: channel.name) { screen.playback.phase == .playing }
             .accessibilityLabel(isActive ? "\(channel.name), sesi açık" : channel.name)
         } else {
             Button { choosing = screen } label: {

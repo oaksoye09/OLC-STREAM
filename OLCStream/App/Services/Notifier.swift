@@ -17,6 +17,8 @@ final class Notifier {
     private static let episodeCheckKey = "sonBolumBakisi"
     private static let episodePrefix = "bolum-"
     private static let programmePrefix = "program-"
+    static let followedKey = "takipEdilenler"
+    private static let followPrefix = "takip-"
 
     private(set) var isEnabled: Bool
     /// iOS izni kapalıysa yalnızca telefonun ayarlarından açılabilir.
@@ -30,18 +32,33 @@ final class Notifier {
             defaults.removeObject(forKey: Self.episodeCheckKey)
         }
     }
+    /// Takip edilen bir programın yaklaşan yayını.
+    struct Match: Identifiable {
+        var id: String { "\(channel.id)-\(Int(programme.start.timeIntervalSince1970))" }
+        let programme: Programme
+        let channel: MediaItem
+    }
+
+    /// Yayın akışında aranacak program adları.
+    private(set) var followed: [String]
+    private(set) var upcoming: [Match] = []
+    private(set) var isScanning = false
+    @ObservationIgnored private var lastScan = Date.distantPast
     /// Hatırlatması kurulan programlar.
     private(set) var reminders: Set<String> = []
 
     @ObservationIgnored private let defaults = UserDefaults.standard
     @ObservationIgnored private var center: UNUserNotificationCenter { .current() }
     @ObservationIgnored private var isChecking = false
+    /// Başlamasına az kala haber verilenler, yeniden bakınca yinelenmez.
+    @ObservationIgnored private var announced: Set<String> = []
 
     init() {
         isEnabled = defaults.bool(forKey: Self.enabledKey)
         announcesEpisodes = defaults.object(forKey: Self.episodesKey) as? Bool ?? true
         genres = Self.savedGenres
         wishes = Self.savedWishes
+        followed = defaults.stringArray(forKey: Self.followedKey) ?? []
     }
 
     private static var savedGenres: Set<Genre> {
@@ -101,6 +118,7 @@ final class Notifier {
     func reload() async {
         genres = Self.savedGenres
         wishes = Self.savedWishes
+        followed = defaults.stringArray(forKey: Self.followedKey) ?? []
         announcesEpisodes = defaults.object(forKey: Self.episodesKey) as? Bool ?? true
         await setEnabled(defaults.bool(forKey: Self.enabledKey))
         if isDenied {
@@ -140,6 +158,65 @@ final class Notifier {
         reminders.insert(id)
     }
 
+    // MARK: - Takip edilen programlar
+
+    func follow(_ name: String) async {
+        let name = name.trimmingCharacters(in: .whitespaces)
+        guard name.count >= 3, !followed.contains(where: { $0.searchKey == name.searchKey }) else { return }
+        if !isEnabled { await setEnabled(true) }
+        followed.append(name)
+        defaults.set(followed, forKey: Self.followedKey)
+    }
+
+    func unfollow(_ name: String) {
+        followed.removeAll { $0 == name }
+        defaults.set(followed, forKey: Self.followedKey)
+    }
+
+    /// Takip edilenleri yayın akışında arar, bulunanların bildirimini yeniden kurar.
+    func scanProgrammes(_ model: AppModel) async {
+        let keys = followed.map(\.searchKey)
+        if keys.isEmpty { upcoming = [] }
+        guard !isScanning else { return }
+        isScanning = true
+        defer { isScanning = false }
+        var found: [Match] = []
+        if !keys.isEmpty {
+            let national = model.catalog(of: .live)?.liveSections.first { $0.group == .national }?.sections.flatMap(\.items) ?? []
+            var seen = Set<String>()
+            let channels = (model.favorites.filter { $0.kind == .live } + model.recents + national)
+                .filter { seen.insert($0.name.searchKey).inserted }.prefix(60)
+            // Sunucuyu yormamak için aynı anda dört kanala sorulur.
+            for start in stride(from: 0, to: channels.count, by: 4) {
+                let tasks = channels[start..<min(start + 4, channels.count)].map { channel in
+                    Task { (channel, await model.programmes(for: channel)) }
+                }
+                for task in tasks {
+                    let (channel, programmes) = await task.value
+                    for programme in programmes where programme.start > .now {
+                        let title = programme.title.searchKey
+                        if keys.contains(where: title.contains) { found.append(Match(programme: programme, channel: channel)) }
+                    }
+                }
+                guard !Task.isCancelled else { return }
+            }
+            lastScan = .now
+        }
+        upcoming = Array(found.sorted { $0.programme.start < $1.programme.start }.prefix(12))
+        let old = await center.pendingNotificationRequests().map(\.identifier).filter { $0.hasPrefix(Self.followPrefix) }
+        center.removePendingNotificationRequests(withIdentifiers: old)
+        guard isEnabled else { return }
+        for match in upcoming {
+            // Beş dakikadan az kaldıysa hemen haber verir.
+            let delay = max(1, match.programme.start.timeIntervalSinceNow - 5 * 60)
+            guard delay > 1 || announced.insert(match.id).inserted else { continue }
+            await send(
+                id: Self.followPrefix + match.id, title: match.programme.title,
+                body: "\(match.channel.name), \(match.programme.start.formatted(date: .omitted, time: .shortened))",
+                item: match.channel, trigger: UNTimeIntervalNotificationTrigger(timeInterval: delay, repeats: false))
+        }
+    }
+
     // MARK: - Yeni içerik
 
     /// Listeler yenilendikten sonra çağrılır.
@@ -152,6 +229,7 @@ final class Notifier {
             await announce(catalog, kind: kind)
         }
         await scheduleEpisodes(model)
+        if lastScan.timeIntervalSinceNow < -30 * 60 { await scanProgrammes(model) }
     }
 
     private func announce(_ catalog: Catalog, kind: MediaKind) async {

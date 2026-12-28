@@ -1,3 +1,4 @@
+import Foundation
 import Observation
 import StreamCore
 
@@ -17,6 +18,8 @@ final class OnlineSubtitles {
     private(set) var options: [SubtitleOption] = []
     private(set) var selected: SubtitleOption?
     private(set) var subtitle: Subtitle?
+    /// Kullanıcının kendi dosyasının adı.
+    private(set) var ownFile: String?
     /// Artı değer yazıyı geciktirir.
     var delay = 0.0
 
@@ -50,6 +53,7 @@ final class OnlineSubtitles {
         let current = request
         selected = option
         subtitle = nil
+        ownFile = nil
         delay = 0
         language = option?.language
         guard let option else { return }
@@ -63,12 +67,26 @@ final class OnlineSubtitles {
         }
     }
 
+    /// Kullanıcının Dosyalar'dan seçtiği SRT veya VTT altyazısı. Okunamazsa `false` döner.
+    func load(_ file: URL) -> Bool {
+        let hasAccess = file.startAccessingSecurityScopedResource()
+        defer { if hasAccess { file.stopAccessingSecurityScopedResource() } }
+        guard let data = try? Data(contentsOf: file), let own = Subtitle(file: data) else { return false }
+        request += 1
+        selected = nil
+        delay = 0
+        subtitle = own
+        ownFile = file.lastPathComponent
+        return true
+    }
+
     /// Yeni içerik açılınca eskisinin yazıları kalkar, dil seçimi kalır.
     func reset() {
         request += 1
         options = []
         selected = nil
         subtitle = nil
+        ownFile = nil
         delay = 0
         state = .idle
     }

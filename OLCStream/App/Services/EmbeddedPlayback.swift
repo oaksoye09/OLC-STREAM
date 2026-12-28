@@ -23,9 +23,11 @@ enum PlayerEngine: String, CaseIterable, Identifiable {
     static let storageKey = "oynatici"
 
     /// `chosen` boşsa sırayla hepsi denenir. AVPlayer'ın hiç açamadığı biçimler doğrudan gömülülere gider.
-    static func order(chosen: PlayerEngine?, needsEmbedded: Bool) -> [PlayerEngine] {
+    /// HDR'yi gömülülerden yalnızca KSPlayer olduğu gibi gösterir, `prefersHDR` onu öne alır.
+    static func order(chosen: PlayerEngine?, needsEmbedded: Bool, prefersHDR: Bool = false) -> [PlayerEngine] {
         if let chosen { return [chosen] }
-        return needsEmbedded ? allCases.filter { $0 != .system } : allCases
+        let order: [PlayerEngine] = prefersHDR ? [.system, .ksplayer, .vlc, .mdk] : allCases
+        return needsEmbedded ? order.filter { $0 != .system } : order
     }
 }
 
@@ -54,6 +56,12 @@ protocol EmbeddedPlayback: AnyObject {
     var view: UIView { get }
     var phaseChanged: ((EmbeddedPhase) -> Void)? { get set }
     var isMuted: Bool { get set }
+    /// 1 normal hızdır.
+    var speed: Float { get set }
+    /// Görüntü gelmeden sıfırdır.
+    var videoSize: CGSize { get }
+    /// "4K", "HDR10", "Dolby Digital Plus 5.1" gibi, yalnızca oynatıcının bildirdikleri.
+    var badges: [String] { get }
     var audioTracks: [EmbeddedTrack] { get }
     var subtitles: [EmbeddedTrack] { get }
 

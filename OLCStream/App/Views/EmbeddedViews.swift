@@ -23,6 +23,7 @@ struct EmbeddedSurface: UIViewRepresentable {
 /// Film ve bölümler için gömülü oynatıcı ekranı: durdurma, sarma, ses ve altyazı seçimi.
 struct EmbeddedScreen: View {
     let playback: any EmbeddedPlayback
+    let about: PlayingTitle
     let toggleFloating: () -> Void
     @AppStorage(LiveSettings.controlSeconds) private var controlSeconds = LiveSettings.defaultControlSeconds
     @AppStorage(LiveSettings.skip) private var skip = LiveSettings.defaultSkip
@@ -32,8 +33,9 @@ struct EmbeddedScreen: View {
 
     var body: some View {
         ZStack {
-            EmbeddedSurface(playback: playback)
+            PictureFrame { playback.videoSize } content: { EmbeddedSurface(playback: playback) }
             if playback.phase == .opening { ProgressView().tint(.white) }
+            if playback.phase == .paused, !showsControls { PauseInfo(about: about).transition(.opacity) }
             if showsControls { controls.transition(.opacity) }
         }
         .contentShape(.rect)
