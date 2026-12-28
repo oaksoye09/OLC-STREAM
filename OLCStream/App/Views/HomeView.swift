@@ -103,7 +103,6 @@ struct HomeView: View {
     private func row(for row: HomeRow) -> some View {
         switch row {
         case .standard(.featured): featured
-        case .standard(.categories): HomeCategories(value: Page.category)
         case .standard(.continuing): continueShelf
         case .standard(.favoriteChannels): favoriteChannelShelf
         case .standard(.favoriteMovies): favoriteShelf(.movie, title: "Favori filmlerin")
@@ -305,65 +304,6 @@ struct HomeView: View {
 
     private func posters(_ items: [MediaItem]) -> some View {
         ForEach(items) { PosterCell(item: $0).posterWidth() }
-    }
-}
-
-/// Hesaplardaki film ve dizi kategorileri. Kanallarınki yalnızca Canlı sekmesindedir. İlk sekizi görünür, kalanı düğmeyle açılır.
-private struct HomeCategories<Value: Hashable>: View {
-    @Environment(AppModel.self) private var model
-    @AppStorage("anaSayfaKategoriTuru") private var kind = MediaKind.movie
-    @State private var showsAll = false
-    let value: (MediaKind, String) -> Value
-
-    var body: some View {
-        let kinds = [MediaKind.movie, .series].filter { !sections(of: $0).isEmpty }
-        if !kinds.isEmpty {
-            let shown = kinds.contains(kind) ? kind : kinds[0]
-            let sections = sections(of: shown)
-            VStack(alignment: .leading, spacing: 14) {
-                Text("IPTV kategorilerin").font(.title2.bold()).accessibilityAddTraits(.isHeader)
-                if kinds.count > 1 {
-                    Picker("Tür", selection: Binding(get: { shown }, set: { kind = $0; showsAll = false })) {
-                        ForEach(kinds, id: \.self) { Text($0.title).tag($0) }
-                    }
-                    .pickerStyle(.segmented)
-                }
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 12)], spacing: 12) {
-                    ForEach(showsAll ? sections : Array(sections.prefix(8))) { section in
-                        NavigationLink(value: value(shown, section.id)) {
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text(section.category.name)
-                                    .font(.subheadline.weight(.medium))
-                                    .multilineTextAlignment(.leading)
-                                    .lineLimit(2, reservesSpace: true)
-                                Text(section.items.count, format: .number).font(.caption).foregroundStyle(.secondary)
-                            }
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(14)
-                            .background(Color(.secondarySystemBackground), in: .rect(cornerRadius: 20))
-                        }
-                        .buttonStyle(.card)
-                    }
-                }
-                if sections.count > 8 {
-                    Button(showsAll ? "Daha az göster" : "Bütün kategoriler (\(sections.count))") {
-                        withAnimation { showsAll.toggle() }
-                    }
-                    .glassButton()
-                    .frame(maxWidth: .infinity)
-                }
-            }
-            .padding(.horizontal)
-        }
-    }
-
-    private func sections(of kind: MediaKind) -> [Catalog.Section] {
-        let addons = model.shownAddons
-        return (model.catalog(of: kind)?.sections ?? [])
-            .filter { section in
-                addons.isEmpty || section.items.contains { item in item.sourceID.map { !addons.contains($0) } ?? true }
-            }
-            .arranged(by: model.order(of: .categories, in: kind), id: \.category.id)
     }
 }
 
