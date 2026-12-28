@@ -104,7 +104,7 @@ private final class FakeSolver: SiteChallengeSolving, @unchecked Sendable {
 
     @Test func siteRequestLooksLikeBrowser() {
         let request = ScraperSiteClient.siteRequest(URL(string: "https://www.hdfilmcehennemi.is")!)
-        #expect(request.headers["User-Agent"]?.contains("Chrome") == true)
+        #expect(request.headers["User-Agent"]?.contains("Safari") == true)
         #expect(request.headers["Accept"]?.contains("text/html") == true)
     }
 
@@ -121,7 +121,7 @@ private final class FakeSolver: SiteChallengeSolving, @unchecked Sendable {
             _ = try await client.catalog(for: .movie)
         }
         #expect(http.requests.count == 1)
-        #expect(http.requests.allSatisfy { $0.headers["User-Agent"]?.contains("Chrome") == true })
+        #expect(http.requests.allSatisfy { $0.headers["User-Agent"]?.contains("Safari") == true })
     }
 
     @Test func cloudflareStatusOnHomeIsCloudflare() async {

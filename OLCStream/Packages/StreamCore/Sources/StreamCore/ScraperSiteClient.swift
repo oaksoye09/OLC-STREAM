@@ -18,23 +18,27 @@ public struct ScraperSiteClient: Sendable {
 
     /// Sayfayı okur. Cloudflare doğrulaması çıkarsa verilen çözücüyle bir kez aşmayı dener, sonra yeniden okur.
     private func page(at url: URL, solved: Bool) async throws -> String {
-        if let html = try await attempt(url, solved: solved) { return html }
+        if let html = try await attempt(url, solved: solved, withCookie: true) { return html }
         if solved { throw SourceError.cloudflare }
+        // İlk sayfa 403/451 alıp doğrulama sayfası dönüyorsa çerez yoksa bile doğrulama açılır.
         guard let challenge else { throw SourceError.cloudflare }
         // İlk denemede tarayıcı isteğiyle açılır; doğrulama çerezle geçilebilir.
         guard await challenge.solve(base) else { throw SourceError.cloudflare }
-        guard let html = try await attempt(url, solved: true) else { throw SourceError.cloudflare }
-        return html
+        // Doğrulama penceresi çerezi hemen kaydetmemiş olabilir; birkaç kez daha dene.
+        for attempt in 0..<3 {
+            if attempt > 0 { try? await Task.sleep(for: .milliseconds(250)) }
+            if let html = try await attempt(url, solved: true, withCookie: true) { return html }
+        }
+        throw SourceError.cloudflare
     }
 
     /// Bir istek dener; Cloudflare doğrulaması gelirse nil döner, diğer hataları fırlatır.
-    private func attempt(_ url: URL, solved: Bool) async throws -> String? {
+    private func attempt(_ url: URL, solved: Bool, withCookie: Bool) async throws -> String? {
         do {
-            let cookie = await challenge?.cookie(for: url)
+            let cookie = withCookie ? await challenge?.cookie(for: url) : nil
             let html = String(decoding: try await http.data(for: Self.siteRequest(url, cookie: cookie)), as: UTF8.self)
             return Self.isChallenge(html) ? nil : html
         } catch SourceError.httpStatus(let code) where [403, 451, 503].contains(code) {
-            if solved { throw SourceError.cloudflare }
             return nil
         } catch SourceError.httpStatus(let code) {
             throw SourceError.siteUnavailable(status: code)
@@ -116,10 +120,15 @@ public struct ScraperSiteClient: Sendable {
 
     /// Cloudflare arkasındaki siteler tarayıcı isteği ister; düz isteğe 403 verip "Just a moment..." sayfası gönderir.
     public static func siteRequest(_ url: URL, cookie: String? = nil) -> HTTPRequest {
+        // Hdfilmcehennemi gibi siteler Cloudflare'de tarayıcı isteği ister; düz istekte JS doğrulamasına düşer.
         var headers = [
-            "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+            "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1",
             "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
             "Accept-Language": "tr-TR,tr;q=0.9,en;q=0.8",
+            "Sec-Fetch-Dest": "document",
+            "Sec-Fetch-Mode": "navigate",
+            "Sec-Fetch-Site": "none",
+            "Upgrade-Insecure-Requests": "1",
         ]
         if let cookie { headers["Cookie"] = cookie }
         return HTTPRequest(
