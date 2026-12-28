@@ -40,7 +40,9 @@ struct CalendarView: View {
             Section(Self.title(of: selected)) {
                 if let airings {
                     let today = airings[selected] ?? []
-                    if today.isEmpty { Text("Bu gün yeni bölüm yok.").foregroundStyle(.secondary) }
+                    if today.isEmpty, phone.entries[selected] == nil {
+                        Text(phone.isAllowed ? "Bu gün kayıt yok." : "Bu gün yeni bölüm yok.").foregroundStyle(.secondary)
+                    }
                     ForEach(today) { airing in
                         NavigationLink(value: airing.series) {
                             VStack(alignment: .leading) {
@@ -53,12 +55,12 @@ struct CalendarView: View {
                 } else {
                     ProgressView().frame(maxWidth: .infinity)
                 }
+                phoneEntries
             }
             phoneSection
             if model.followedSeries.isEmpty {
                 Text("Yeni bölümler, favorilere eklediğin ve izlediğin dizilerden gelir.").foregroundStyle(.secondary)
             }
-            if phone.isAllowed { agenda }
         }
         .navigationTitle("Takvim")
         .navigationBarTitleDisplayMode(.inline)
@@ -103,9 +105,7 @@ struct CalendarView: View {
 
     private func loadPhone() {
         guard let interval = Self.calendar.dateInterval(of: .month, for: month) else { return }
-        // Ayın sonuna gelindiğinde liste boş kalmasın diye sonraki ay da okunur.
-        let end = Self.calendar.date(byAdding: .month, value: 1, to: interval.end) ?? interval.end
-        phone.load(DateInterval(start: interval.start, end: end), calendar: Self.calendar, key: Self.key)
+        phone.load(interval, calendar: Self.calendar, key: Self.key)
     }
 
     private func writeEpisodes() {
@@ -131,25 +131,18 @@ struct CalendarView: View {
         WatchProgress.EpisodeMark(season: airing.episode.season, number: airing.episode.number).text
     }
 
-    /// iPhone takvimindeki kayıtlar, seçilen günden başlayarak gün gün.
-    @ViewBuilder private var agenda: some View {
-        let first = selected.hasPrefix(Self.key(month).prefix(7)) ? selected : "\(Self.key(month).prefix(7))-01"
-        let days = Set(phone.entries.keys.filter { $0 >= first }).union([first]).sorted()
-        ForEach(days, id: \.self) { day in
-            Section(Self.title(of: day)) {
-                if phone.entries[day] == nil { Text("iPhone takviminde bu gün kayıt yok.").foregroundStyle(.secondary) }
-                ForEach(phone.entries[day] ?? []) { entry in
-                    HStack(spacing: 12) {
-                        Circle().fill(entry.color).frame(width: 10, height: 10)
-                        VStack(alignment: .leading) {
-                            Text(entry.title)
-                            Text([entry.time ?? "Bütün gün", entry.calendar].filter { !$0.isEmpty }.joined(separator: " · "))
-                                .font(.caption).foregroundStyle(.secondary)
-                        }
-                    }
-                    .accessibilityElement(children: .combine)
+    /// Yalnızca seçilen günün iPhone takvimi kayıtları.
+    private var phoneEntries: some View {
+        ForEach(phone.entries[selected] ?? []) { entry in
+            HStack(spacing: 12) {
+                Circle().fill(entry.color).frame(width: 10, height: 10)
+                VStack(alignment: .leading) {
+                    Text(entry.title)
+                    Text([entry.time ?? "Bütün gün", entry.calendar].filter { !$0.isEmpty }.joined(separator: " · "))
+                        .font(.caption).foregroundStyle(.secondary)
                 }
             }
+            .accessibilityElement(children: .combine)
         }
     }
 
@@ -233,6 +226,9 @@ struct CalendarView: View {
 
     private func move(_ months: Int) {
         month = Self.calendar.date(byAdding: .month, value: months, to: month) ?? month
+        // Seçili gün hep ekrandaki aydadır: bu ayda bugün, öteki aylarda ayın ilk günü.
+        let isThisMonth = Self.calendar.isDate(month, equalTo: .now, toGranularity: .month)
+        selected = isThisMonth ? Self.key(.now) : "\(Self.key(month).prefix(7))-01"
     }
 
     private func load() async {
