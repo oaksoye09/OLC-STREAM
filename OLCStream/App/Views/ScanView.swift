@@ -237,7 +237,9 @@ struct ScanView: View {
                     return Array(all.shuffled().prefix(12))
                 }
             }
-            return await group.reduce(into: [TrafficCamera]()) { $0 += $1 }
+            var found: [TrafficCamera] = []
+            for await cameras in group { found += cameras }
+            return found
         }
         return (turkishCameras(20) + direct.map(ScanItem.camera)).shuffled()
     }
