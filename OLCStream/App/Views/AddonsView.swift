@@ -7,6 +7,7 @@ struct AddonsView: View {
     @State private var address = ""
     @State private var isInstalling = false
     @State private var failure: String?
+    @State private var installed: String?
 
     private var addons: [Source] { model.sources.filter { $0.kind == .addon } }
 
@@ -37,14 +38,14 @@ struct AddonsView: View {
                 }
                 .disabled(isInstalling)
                 if let failure { Text(failure).foregroundStyle(.red) }
+                if let installed { Label("\(installed) kuruldu", systemImage: "checkmark.circle") }
             } footer: {
                 Text("Adresi kopyalayıp Yapıştır'a dokunursan eklenti hemen kurulur. Stremio biçimindeki, listesi olan eklentiler çalışır. Yayın vermeyen eklentide film, eklediğin hesaplarda varsa oradan açılır. Yalnızca güvendiğin ve izleme hakkın olan içerik sunan eklentileri kur.")
             }
-            if !addons.isEmpty {
-                Section("Kurulu eklentiler") {
-                    ForEach(addons) { addon in
-                        AddonCard(source: addon, isFirst: addon == addons.first, isLast: addon == addons.last)
-                    }
+            Section("Kurulu eklentiler") {
+                if addons.isEmpty { Text("Henüz kurulu eklenti yok").foregroundStyle(.secondary) }
+                ForEach(addons) { addon in
+                    AddonCard(source: addon, isFirst: addon == addons.first, isLast: addon == addons.last)
                 }
             }
         }
@@ -54,6 +55,7 @@ struct AddonsView: View {
 
     private func install() {
         failure = nil
+        installed = nil
         isInstalling = true
         Task {
             defer { isInstalling = false }
@@ -61,6 +63,7 @@ struct AddonsView: View {
                 guard let url = AddonClient.manifestURL(from: address) else { throw AddonError.notAnAddon }
                 try await model.addAddon(at: url, name: "")
                 address = ""
+                installed = addons.last?.name
             } catch {
                 failure = error.userMessage
             }
