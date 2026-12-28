@@ -10,11 +10,13 @@ struct AccountsView: View {
     private static let version =
         Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
 
+    private var addonCount: Int { model.sources.count { $0.kind == .addon } }
+
     var body: some View {
         NavigationStack {
             List {
                 Section {
-                    ForEach(model.sources) { source in
+                    ForEach(model.sources.filter { $0.kind != .addon }) { source in
                         NavigationLink { AccountDetailView(id: source.id) } label: { SourceRow(source: source) }
                         .swipeActions {
                             Button("Sil", systemImage: "trash", role: .destructive) { model.remove(source) }
@@ -27,10 +29,18 @@ struct AccountsView: View {
                     Text("Bütün hesapların kanalları aynı kategorilerde birleşir. Parolan yalnızca bu telefonda saklanır ve sadece kendi sunucuna gönderilir. Düzenlemek için hesaba dokun, silmek için sola kaydır.")
                 }
                 Section {
-                    EnginePicker()
                     NavigationLink { AddonsView() } label: {
-                        Label("Eklentiler", systemImage: "puzzlepiece.extension")
+                        LabeledContent {
+                            if addonCount > 0 { Text(addonCount, format: .number) }
+                        } label: {
+                            Label("Eklentiler", systemImage: "puzzlepiece.extension")
+                        }
                     }
+                } footer: {
+                    Text("Eklenti kurma, sıralama, kapatma ve silme burada.")
+                }
+                Section {
+                    EnginePicker()
                     NavigationLink { LiveSettingsView() } label: {
                         Label("Oynatma ve Canlı TV", systemImage: "play.tv")
                     }
