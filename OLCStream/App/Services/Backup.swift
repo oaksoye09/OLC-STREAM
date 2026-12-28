@@ -34,7 +34,7 @@ enum BackupSettings {
         SecureDNS.storageKey, SecureDNS.customKey, AppColor.iconKey, AppColor.alwaysDarkKey, AppColor.dailyKey, AppColor.menuKey,
         SubtitleStyle.colorKey, SubtitleStyle.backgroundKey, SubtitleStyle.sizeKey, SubtitleStyle.boldKey, SubtitleStyle.languageKey,
         LiveSettings.floating, MainTab.storageKey, ColorMode.storageKey, TextStyle.storageKey, TextScale.storageKey, PosterSize.storageKey,
-        EpisodeLayout.storageKey,
+        EpisodeLayout.storageKey, HomeRow.storageKey, HomeRow.hiddenKey,
     ]
 
     static func read() throws -> Data {

@@ -40,6 +40,9 @@ struct AccountsView: View {
                     NavigationLink { AppearanceView() } label: {
                         Label("Görünüm", systemImage: "paintpalette")
                     }
+                    NavigationLink { HomeSettingsView() } label: {
+                        Label("Ana sayfa", systemImage: "house")
+                    }
                     NavigationLink { HomeScreenMenuSettings() } label: {
                         Label("Simge menüsü", systemImage: "hand.tap")
                     }

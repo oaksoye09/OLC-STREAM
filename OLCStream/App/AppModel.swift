@@ -335,6 +335,11 @@ final class AppModel {
         try? store.saveProgress(progress)
     }
 
+    func removeRecent(_ channel: MediaItem) {
+        recents.removeAll { $0.id == channel.id }
+        save()
+    }
+
     /// Son izlenen kanallar, kalınan yerler ve izlendi işaretleri. Hesaplar ve favoriler kalır.
     func clearHistory() {
         updateProgress { $0 = WatchProgress() }
