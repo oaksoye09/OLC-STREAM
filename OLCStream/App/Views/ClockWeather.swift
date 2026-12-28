@@ -97,6 +97,12 @@ struct ClockWeatherRow: View {
                         } icon: {
                             Image(systemName: weather.symbol)
                         }
+                        if let chance = model.rainChance {
+                            Label("%\(chance)", systemImage: "umbrella.fill")
+                                .foregroundStyle(.secondary)
+                                .fixedSize()
+                                .accessibilityLabel("Yağış olasılığı yüzde \(chance)")
+                        }
                     }
                     Spacer()
                     if showsClock { ClockText().fontWeight(.semibold).monospacedDigit() }

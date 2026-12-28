@@ -16,6 +16,13 @@ final class WeatherModel: NSObject {
     private static let lastDateKey = "sonHavaZamani"
 
     static let placeKey = "havaYeri"
+    /// Yağmur bildirimi arka planda konum soramaz, son yer yaklaşık on kilometreye yuvarlanıp telefonda tutulur.
+    private static let lastSpotKey = "sonHavaKonumu"
+
+    static var lastSpot: (latitude: Double, longitude: Double)? {
+        guard let spot = UserDefaults.standard.array(forKey: lastSpotKey) as? [Double], spot.count == 2 else { return nil }
+        return (spot[0], spot[1])
+    }
 
     /// Kullanıcının elle yazdığı yer.
     struct Place: Codable {
@@ -28,6 +35,8 @@ final class WeatherModel: NSObject {
     private(set) var place: Place?
     private(set) var weather: Weather?
     private(set) var city: String?
+    /// Önümüzdeki altı saatte yağış olasılığı, yüzde.
+    private(set) var rainChance: Int?
     /// Gösterilen havanın geldiği yer.
     private(set) var provider: WeatherProvider?
     private(set) var isDenied = false
@@ -89,6 +98,7 @@ final class WeatherModel: NSObject {
         request += 1
         weather = nil
         city = nil
+        rainChance = nil
         provider = nil
         UserDefaults.standard.removeObject(forKey: Self.lastDateKey)
         reload()
@@ -156,6 +166,7 @@ final class WeatherModel: NSObject {
         let current = request
         let coordinate = location.coordinate
         let defaults = UserDefaults.standard
+        defaults.set([coordinate.latitude, coordinate.longitude].map { ($0 * 10).rounded() / 10 }, forKey: Self.lastSpotKey)
         let report = await WeatherProvider.current(
             latitude: coordinate.latitude, longitude: coordinate.longitude,
             chosen: WeatherProvider(rawValue: defaults.string(forKey: Self.providerKey) ?? ""),
@@ -174,6 +185,9 @@ final class WeatherModel: NSObject {
         updated = .now
         defaults.set(report.weather.code, forKey: Self.lastCodeKey)
         defaults.set(Date.now, forKey: Self.lastDateKey)
+        let forecast = try? await RainForecast.load(latitude: coordinate.latitude, longitude: coordinate.longitude, http: http)
+        guard current == request else { return }
+        rainChance = forecast?.chance
         if let name {
             city = name
             return

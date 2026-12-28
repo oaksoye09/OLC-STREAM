@@ -6,14 +6,14 @@ import WidgetKit
 struct AccountFilmsWidget: Widget {
     var body: some WidgetConfiguration {
         AccountTitles.configuration(kind: "sonFilmler", title: "Son eklenen filmler") { $0.movies }
-            .description("Bütün IPTV'lerine son eklenen filmler, karışık. Dakikada bir değişir.")
+            .description("Bütün IPTV'lerine son eklenen filmler, karışık. Birkaç dakikada bir değişir, dokununca açılır.")
     }
 }
 
 struct AccountSeriesWidget: Widget {
     var body: some WidgetConfiguration {
         AccountTitles.configuration(kind: "sonDiziler", title: "Son eklenen diziler") { $0.series }
-            .description("Bütün IPTV'lerine son eklenen diziler, karışık. Dakikada bir değişir.")
+            .description("Bütün IPTV'lerine son eklenen diziler, karışık. Birkaç dakikada bir değişir, dokununca açılır.")
     }
 }
 

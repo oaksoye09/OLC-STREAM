@@ -51,6 +51,7 @@ final class RadioPlayer {
     /// Kullanıcı kartların sesini her istediğinde artar.
     private(set) var tourRequests = 0
     @ObservationIgnored private var scanning: Task<Void, Never>?
+    @ObservationIgnored private var skipsStation = false
     @ObservationIgnored private let directory: RadioDirectory
     @ObservationIgnored private let player = AVPlayer()
     /// Kilit ekranındaki ileri ve geri düğmelerinin gezdiği liste.
@@ -91,25 +92,38 @@ final class RadioPlayer {
     }
 
     /// Araba radyosundaki gibi: her radyoyu biraz çalıp sıradakine geçer, `stay` ile o an çalanda kalır.
-    func scan(_ stations: [RadioStation]) {
+    /// `seconds` verilmezse kartların süresi kullanılır. `repeats` listenin sonunda başa döner.
+    func scan(_ stations: [RadioStation], seconds: Double? = nil, repeats: Bool = false) {
         stay()
         guard !stations.isEmpty else { return }
         isScanning = true
         scanning = Task { [weak self] in
-            for station in stations {
-                guard let self, !Task.isCancelled else { return }
-                tune(to: station, in: stations)
-                var heard = 0
-                let wanted = Int(CardDuration.seconds(or: 10) * 4)
-                // Açılmayan radyoda 8 saniyeden çok beklenmez.
-                for step in 0..<(wanted + 32) where heard < wanted {
-                    guard (try? await Task.sleep(for: .milliseconds(250))) != nil else { return }
-                    if phase == .playing { heard += 1 }
-                    if phase == .failed || (heard == 0 && step >= 32) { break }
+            var hasSound: Bool
+            repeat {
+                hasSound = false
+                for station in stations {
+                    guard let self, !Task.isCancelled else { return }
+                    skipsStation = false
+                    tune(to: station, in: stations)
+                    var heard = 0
+                    let wanted = Int((seconds ?? CardDuration.seconds(or: 10)) * 4)
+                    // Açılmayan radyoda 8 saniyeden çok beklenmez.
+                    for step in 0..<(wanted + 32) where heard < wanted {
+                        guard (try? await Task.sleep(for: .milliseconds(250))) != nil else { return }
+                        if phase == .playing { heard += 1 }
+                        if skipsStation || phase == .failed || (heard == 0 && step >= 32) { break }
+                    }
+                    if heard > 0 { hasSound = true }
                 }
-            }
+                // Hiçbiri açılmadıysa internet yoktur, boşuna dönülmez.
+            } while repeats && hasSound
             self?.isScanning = false
         }
+    }
+
+    /// Gezerken sıradakine hemen geçer.
+    func skip() {
+        if isScanning { skipsStation = true } else if station != nil { move(1) }
     }
 
     /// O an çalan radyoda kalır.
@@ -166,6 +180,26 @@ final class RadioPlayer {
         if self.station?.id == station.id { return toggle() }
         // Hesaptaki radyonun adresi widget'ta yoktur.
         if !station.isFromAccount { play(station, in: [station]) }
+    }
+
+    /// Widget'taki sıralı veya karışık çalma düğmesi.
+    func toggle(_ tour: RadioTour) async {
+        if isOn { return toggle() }
+        let found: [RadioStation]? =
+            switch tour.list {
+            case RadioTour.favorites: favorites
+            case RadioTour.turkey: try? await directory.stations(in: "TR")
+            case RadioTour.world: try? await directory.worldwide(perCountry: 3)
+            default: if let genre = RadioGenre(rawValue: tour.list) { try? await directory.stations(of: genre) } else { nil }
+            }
+        var stations = Array((found ?? []).prefix(200))
+        if tour.isShuffled {
+            stations.shuffle()
+        } else if let current = stations.firstIndex(where: { $0.id == station?.id }) {
+            // Durdurulduğu yerden sürer.
+            stations = Array(stations[current...] + stations[..<current])
+        }
+        scan(stations, seconds: Double(max(3, tour.seconds)), repeats: true)
     }
 
     /// Radyoyu kullanıcı kapatır.

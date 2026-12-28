@@ -30,6 +30,16 @@ struct NotificationSettingsView: View {
                     Text("Favorilerindeki ve izlediğin dizilerin yeni bölümü çıktığı gün haber verir.")
                 }
                 Section {
+                    Toggle("Yaklaşan yağmur ve kar", isOn: $notifier.announcesRain)
+                    if notifier.announcesRain {
+                        Picker("Ne zaman", selection: $notifier.rainLead) {
+                            ForEach(Notifier.RainLead.allCases) { Text($0.title).tag($0) }
+                        }
+                    }
+                } footer: {
+                    Text("Hava durumunda görünen yerde yağış beklenince uyarır ve olasılığını yazar. Gece sessiz gelir. Tahmin bazen şaşabilir.")
+                }
+                Section {
                     if notifier.wishes.isEmpty {
                         Text("Beklediğin bir şey yok.").foregroundStyle(.secondary)
                     }

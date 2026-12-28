@@ -88,18 +88,20 @@ struct FilmEntry: TimelineEntry {
         }
     }
 
-    /// Her dakika sıradaki yapımlar görünür, bir saat sonra liste yeniden okunur.
+    /// İki dakikada bir sıradaki yapımlar görünür. iPhone widget'a az bellek ve günde sınırlı yenileme verir,
+    /// daha çok resim konunca widget hiç değişmeyebilir.
     func timeline(of all: [WidgetFeed.Title], in family: WidgetFamily) -> Timeline<FilmEntry> {
         guard !all.isEmpty else { return Timeline(entries: [self], policy: .after(.now.addingTimeInterval(30 * 60))) }
         let count = count(in: family)
         let pages = max(1, all.count / count)
-        let minute = Int(Date.now.timeIntervalSince1970 / 60)
-        let first = minute + ShowNextTitles.skipped(in: kind)
-        let entries = (0..<60).map { step in
+        let interval = 120.0
+        let turn = Int(Date.now.timeIntervalSince1970 / interval)
+        let first = turn + ShowNextTitles.skipped(in: kind)
+        let entries = (0..<20).map { step in
             var entry = self
             entry.films = Array(all.dropFirst((first + step) % pages * count).prefix(count))
             return step == 0
-                ? entry : entry.moved(to: Date(timeIntervalSince1970: Double(minute + step) * 60))
+                ? entry : entry.moved(to: Date(timeIntervalSince1970: Double(turn + step) * interval))
         }
         return Timeline(entries: entries, policy: .atEnd)
     }

@@ -45,6 +45,11 @@ final class AppLinks {
         guard let id = values.first(where: { $0.name == "id" })?.value,
             let kind = values.first(where: { $0.name == "tur" })?.value.flatMap(MediaKind.init(rawValue:))
         else { return }
+        // Listeler beklenmeden açılır, yayın adresi sayfada hesaptan bulunur.
+        if let item = Self.kept[id], item.kind == kind {
+            destination = .item(item)
+            return
+        }
         // Uygulama yeni açıldıysa listeler birkaç saniyede gelir.
         await model.loadIfNeeded(kind)
         for _ in 0..<40 {
@@ -55,6 +60,22 @@ final class AppLinks {
             }
             guard (try? await Task.sleep(for: .milliseconds(500))) != nil else { return }
         }
+    }
+
+    private static var keptFile: URL { URL.applicationSupportDirectory.appending(path: "widget-icerik.json") }
+
+    private static var kept: [String: MediaItem] {
+        (try? Data(contentsOf: keptFile)).flatMap { try? JSONDecoder().decode([String: MediaItem].self, from: $0) } ?? [:]
+    }
+
+    /// Widget eski listeyi gösteriyor olabilir, bu yüzden önceki içerik de bir süre kalır.
+    static func keep(_ items: [MediaItem]) {
+        guard !items.isEmpty else { return }
+        var all = kept
+        if all.count > 400 { all = [:] }
+        for item in items { all[item.id] = item }
+        try? FileManager.default.createDirectory(at: .applicationSupportDirectory, withIntermediateDirectories: true)
+        try? JSONEncoder().encode(all).write(to: keptFile, options: .atomic)
     }
 
     /// Öğenin yayın adresi saklanmaz, açılırken hesaptan bulunur.

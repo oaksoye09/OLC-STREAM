@@ -13,7 +13,16 @@ struct OLCStreamApp: App {
 
     init() {
         SecureDNS.apply()
-        RadioRemote.toggle = { RadioPlayer.shared.toggle($0) }
+        // Widget uygulamayı ekrana getirmeden başlatabilir, düğmenin durumu yine de okunabilsin.
+        RadioRemote.toggle = {
+            WidgetUpdates.shared.start()
+            RadioPlayer.shared.toggle($0)
+        }
+        RadioRemote.toggleTour = {
+            WidgetUpdates.shared.start()
+            await RadioPlayer.shared.toggle($0)
+        }
+        RadioRemote.skip = { RadioPlayer.shared.skip() }
     }
 
     var body: some Scene {

@@ -14,6 +14,10 @@ final class Notifier {
     static let wishesKey = "beklenenler"
     static let episodesKey = "bolumBildirimi"
     static let filmsKey = "filmBildirimi"
+    static let rainKey = "yagmurBildirimi"
+    private static let rainPrefix = "yagmur-"
+    static let rainLeadKey = "yagmurKacDakikaOnce"
+    private static let rainAlertsKey = "yagmurBildirimSaatleri"
     private static let datesKey = "sonGorulenIcerik"
     private static let episodeCheckKey = "sonBolumBakisi"
     private static let episodePrefix = "bolum-"
@@ -36,6 +40,43 @@ final class Notifier {
     /// Türü ne olursa olsun hesaplara eklenen filmler.
     var announcesFilms: Bool {
         didSet { defaults.set(announcesFilms, forKey: Self.filmsKey) }
+    }
+    /// Yağmur veya kar başlamadan önce.
+    var announcesRain: Bool {
+        didSet {
+            defaults.set(announcesRain, forKey: Self.rainKey)
+            Task { await scheduleRain() }
+        }
+    }
+    /// Yağıştan kaç dakika önce haber verileceği.
+    enum RainLead: String, CaseIterable, Identifiable {
+        case both, hour, halfHour
+
+        var id: Self { self }
+        var minutes: [Double] {
+            switch self {
+            case .both: [60, 30]
+            case .hour: [60]
+            case .halfHour: [30]
+            }
+        }
+        var title: String {
+            switch self {
+            case .both: "1 saat ve yarım saat önce"
+            case .hour: "1 saat önce"
+            case .halfHour: "Yarım saat önce"
+            }
+        }
+    }
+
+    var rainLead: RainLead {
+        didSet {
+            defaults.set(rainLead.rawValue, forKey: Self.rainLeadKey)
+            Task { await scheduleRain() }
+        }
+    }
+    private static var savedRainLead: RainLead {
+        UserDefaults.standard.string(forKey: rainLeadKey).flatMap(RainLead.init) ?? .both
     }
     /// Takip edilen bir programın yaklaşan yayını.
     struct Match: Identifiable {
@@ -62,6 +103,8 @@ final class Notifier {
         isEnabled = defaults.bool(forKey: Self.enabledKey)
         announcesEpisodes = defaults.object(forKey: Self.episodesKey) as? Bool ?? true
         announcesFilms = defaults.object(forKey: Self.filmsKey) as? Bool ?? true
+        announcesRain = defaults.object(forKey: Self.rainKey) as? Bool ?? true
+        rainLead = Self.savedRainLead
         genres = Self.savedGenres
         wishes = Self.savedWishes
         followed = defaults.stringArray(forKey: Self.followedKey) ?? []
@@ -127,6 +170,8 @@ final class Notifier {
         followed = defaults.stringArray(forKey: Self.followedKey) ?? []
         announcesEpisodes = defaults.object(forKey: Self.episodesKey) as? Bool ?? true
         announcesFilms = defaults.object(forKey: Self.filmsKey) as? Bool ?? true
+        announcesRain = defaults.object(forKey: Self.rainKey) as? Bool ?? true
+        rainLead = Self.savedRainLead
         await setEnabled(defaults.bool(forKey: Self.enabledKey))
         if isDenied {
             isEnabled = false
@@ -231,6 +276,7 @@ final class Notifier {
         guard isEnabled, !isChecking else { return }
         isChecking = true
         defer { isChecking = false }
+        await scheduleRain()
         for kind in [MediaKind.movie, .series] {
             guard let catalog = model.catalog(of: kind) else { continue }
             await announce(catalog, kind: kind)
@@ -323,6 +369,45 @@ final class Notifier {
                 trigger: UNCalendarNotificationTrigger(dateMatching: episode.date, repeats: false))
         }
         defaults.set(Date.now, forKey: Self.episodeCheckKey)
+    }
+
+    // MARK: - Yağmur
+
+    /// Sonraki bir günün yağışlarını önceden kurar, böylece uygulama kapalıyken de haber gelir. Tahmin değişince yeniden kurulur.
+    func scheduleRain() async {
+        guard isEnabled, announcesRain else { return await removeRain() }
+        guard let spot = WeatherModel.lastSpot,
+            let forecast = try? await RainForecast.load(
+                latitude: spot.latitude, longitude: spot.longitude, http: URLSessionFetcher())
+        else { return }
+        await removeRain()
+        guard isEnabled, announcesRain else { return }
+        let now = Date.now
+        // Son saatlerde haber verildiyse az kalan yağmur için yeniden uyarmaz.
+        var alerts = (defaults.array(forKey: Self.rainAlertsKey) as? [Date] ?? []).filter { $0 <= now && $0 > now.addingTimeInterval(-3 * 60 * 60) }
+        let wasAlerted = !alerts.isEmpty
+        for spell in forecast.spells {
+            var dates = rainLead.minutes.map { spell.start.addingTimeInterval(-$0 * 60) }.filter { $0 > now }
+            if dates.isEmpty, !wasAlerted { dates = [now.addingTimeInterval(1)] }
+            for date in dates {
+                let content = UNMutableNotificationContent()
+                content.title = spell.isSnow ? "Kar yaklaşıyor" : "Yağmur yaklaşıyor"
+                content.body = "Saat \(spell.start.formatted(date: .omitted, time: .shortened)) civarında \(spell.isSnow ? "kar" : "yağmur") bekleniyor. Olasılık %\(spell.chance)."
+                // Gece uyandırmaz, sessizce görünür.
+                content.sound = (7..<23).contains(Calendar.current.component(.hour, from: date)) ? .default : nil
+                try? await center.add(
+                    UNNotificationRequest(
+                        identifier: "\(Self.rainPrefix)\(Int(date.timeIntervalSince1970))", content: content,
+                        trigger: UNTimeIntervalNotificationTrigger(timeInterval: max(1, date.timeIntervalSinceNow), repeats: false)))
+                alerts.append(date)
+            }
+        }
+        defaults.set(alerts, forKey: Self.rainAlertsKey)
+    }
+
+    private func removeRain() async {
+        let old = await center.pendingNotificationRequests().map(\.identifier).filter { $0.hasPrefix(Self.rainPrefix) }
+        center.removePendingNotificationRequests(withIdentifiers: old)
     }
 
     private func send(

@@ -2,6 +2,10 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>NSWidgetWantsLocation</key>
+	<true/>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Bulunduğun yerin hava durumunu göstermek için kullanılır.</string>
 	<key>NSCalendarsFullAccessUsageDescription</key>
 	<string>Takvimindeki kayıtları widget'ta göstermek için kullanılır.</string>
 	<!-- Uygulamadan içerik telefonun içinden http ile okunur, bazı radyo logoları da yalnızca http'dir. -->
