@@ -9,11 +9,40 @@ public struct TrafficCamera: Identifiable, Hashable, Sendable {
     /// Boşsa kamera yalnızca sık yenilenen fotoğraf (`picture`) verir.
     public let stream: URL?
     public let picture: URL?
+
+    /// Yayının şu an gerçekten görüntü verip vermediği. Listelerde "çalışıyor" yazan birçok kamera kapalıdır.
+    /// Yalnızca HLS yayınlar sınanır, video dosyası ve fotoğraf açık sayılır.
+    public func isOnAir(http: any HTTPFetching, timeout: Duration = .seconds(10)) async -> Bool {
+        guard let stream, stream.pathExtension == "m3u8" else { return true }
+        return await withTaskGroup(of: Bool.self) { group in
+            group.addTask { await Self.hasSegments(stream, http: http) }
+            group.addTask {
+                try? await Task.sleep(for: timeout)
+                return false
+            }
+            defer { group.cancelAll() }
+            return await group.next() ?? false
+        }
+    }
+
+    private static func hasSegments(_ playlist: URL, http: any HTTPFetching, depth: Int = 0) async -> Bool {
+        guard depth < 3, let data = try? await http.data(from: playlist) else { return false }
+        let text = String(decoding: data, as: UTF8.self)
+        guard text.hasPrefix("#EXTM3U"),
+            let entry = text.split(whereSeparator: \.isNewline).last(where: { !$0.hasPrefix("#") })
+        else { return false }
+        // Ana liste, görüntü parçalarını gösteren alt listeye yönlendirir.
+        guard text.contains("#EXT-X-STREAM-INF"), let next = URL(string: String(entry), relativeTo: playlist) else {
+            return true
+        }
+        return await hasSegments(next, http: http, depth: depth + 1)
+    }
 }
 
 /// Kameralarını anahtarsız açık veriyle yayınlayan bölgeler.
 /// Görüntüsü en net olan bölge başta durur (28 Aralık 2026 ölçümü: Delaware 1280x720, Londra 352x288).
 public enum CameraRegion: String, CaseIterable, Identifiable, Sendable {
+    case turkey = "Türkiye: şehir manzaraları"
     case delaware = "ABD: Delaware"
     case losAngeles = "ABD: Los Angeles"
     case orangeCounty = "ABD: Anaheim ve Orange"
@@ -33,8 +62,9 @@ public enum CameraRegion: String, CaseIterable, Identifiable, Sendable {
     public var id: Self { self }
 
     /// Verinin adresi ve onu okuyan biçim.
-    private var source: (address: String, read: @Sendable (Data) throws -> [TrafficCamera]) {
+    private var source: (address: String, read: @Sendable (Data) throws -> [TrafficCamera])? {
         switch self {
+        case .turkey: nil
         case .losAngeles: Self.california(7)
         case .sanFrancisco: Self.california(4)
         case .sanDiego: Self.california(11)
@@ -74,6 +104,20 @@ public enum CameraRegion: String, CaseIterable, Identifiable, Sendable {
         }
     }
 
+    /// Belediyelerin kendi sitesinde herkese açık yayınladığı uzak manzaralar. KVKK'nın 23 Haziran 2026 duyurusu
+    /// nedeniyle yüz veya plaka seçilebilen meydan, kavşak ve çarşı kameraları buraya alınmaz.
+    private static let turkishViews: [TrafficCamera] = [
+        ("Kale", "Kahramanmaraş", "https://camstream.kahramanmaras.bel.tr/live/kale.stream/playlist.m3u8"),
+        ("Malik Ejder Türbesi", "Kahramanmaraş", "https://camstream.kahramanmaras.bel.tr/live/malik-ejder.stream/playlist.m3u8"),
+        ("Şehir merkezi", "Kahramanmaraş", "https://camstream.kahramanmaras.bel.tr/live/belediye.stream/playlist.m3u8"),
+        ("Dulkadiroğlu", "Kahramanmaraş", "https://camstream.kahramanmaras.bel.tr/live/pekeller.stream/playlist.m3u8"),
+        ("Teras", "Kahramanmaraş", "https://camstream.kahramanmaras.bel.tr/live/terasdogu.stream/playlist.m3u8"),
+        ("Yedikuyular Kayak Merkezi", "Kahramanmaraş", "https://camstream.kahramanmaras.bel.tr/live/yedikuyular.stream/playlist.m3u8"),
+        ("Yedikuyular Kayak Merkezi, zirve", "Kahramanmaraş", "https://camstream.kahramanmaras.bel.tr/live/yedikuyularzirve.stream/playlist.m3u8"),
+        ("Şehir manzarası", "Kastamonu", "https://kamera.kastamonu.bel.tr/hls/toklu.m3u8"),
+        ("Boztepe Seyir Terası", "Ordu", "https://broadcast.orbel.com.tr/memfs/59d4b594-5ee3-491f-ba48-3a6576f4a836.m3u8"),
+    ].map { TrafficCamera(id: $0.2, name: $0.0, place: $0.1, stream: URL(string: $0.2), picture: nil) }
+
     private static func california(_ district: Int) -> (String, @Sendable (Data) throws -> [TrafficCamera]) {
         (
             "https://cwwp2.dot.ca.gov/data/d\(district)/cctv/cctvStatusD\(district < 10 ? "0" : "")\(district).json",
@@ -83,7 +127,7 @@ public enum CameraRegion: String, CaseIterable, Identifiable, Sendable {
 
     /// Çalışan kameralar, önce yere sonra ada göre alfabetik.
     public func cameras(http: any HTTPFetching) async throws -> [TrafficCamera] {
-        let source = source
+        guard let source else { return Self.turkishViews }
         guard let url = URL(string: source.address) else { throw SourceError.invalidAddress }
         let data = try await http.data(from: url)
         guard let found = try? source.read(data) else { throw SourceError.unexpectedResponse }

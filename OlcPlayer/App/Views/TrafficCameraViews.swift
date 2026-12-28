@@ -7,19 +7,32 @@ struct TrafficCameraList: View {
     @State private var cameras: [TrafficCamera]?
     @State private var failure: String?
     @State private var query = ""
+    /// Sınanan kameralar: açık olan `true`, görüntü vermeyen `false`.
+    @State private var checked: [TrafficCamera.ID: Bool] = [:]
+    private let http = URLSessionFetcher()
 
     private var shown: [TrafficCamera] {
         let words = query.trimmingCharacters(in: .whitespaces)
-        guard let cameras, !words.isEmpty else { return cameras ?? [] }
-        return cameras.filter { $0.name.localizedStandardContains(words) || $0.place.localizedStandardContains(words) }
+        let open = (cameras ?? []).filter { checked[$0.id] != false }
+        guard !words.isEmpty else { return open }
+        return open.filter { $0.name.localizedStandardContains(words) || $0.place.localizedStandardContains(words) }
     }
 
     var body: some View {
         List(shown) { camera in
-            if let stream = camera.stream {
-                NavigationLink(value: PlayRequest(title: camera.name, video: .direct(stream))) { label(camera) }
-            } else {
-                NavigationLink(value: camera) { label(camera) }
+            Group {
+                if let stream = camera.stream {
+                    NavigationLink(value: PlayRequest(title: camera.name, video: .direct(stream))) { label(camera) }
+                } else {
+                    NavigationLink(value: camera) { label(camera) }
+                }
+            }
+            // Satır görününce yayını sınar, görüntü vermeyen kamera listeden çıkar.
+            .task(id: camera.id) {
+                guard checked[camera.id] == nil else { return }
+                let isOnAir = await camera.isOnAir(http: http)
+                guard !Task.isCancelled else { return }
+                withAnimation { checked[camera.id] = isOnAir }
             }
         }
         .listStyle(.insetGrouped)
@@ -36,13 +49,17 @@ struct TrafficCameraList: View {
             } else if cameras == nil {
                 ProgressView("Yükleniyor")
             } else if shown.isEmpty {
-                ContentUnavailableView.search(text: query)
+                if query.isEmpty {
+                    ContentUnavailableView("Şu an açık kamera yok", systemImage: "video.slash")
+                } else {
+                    ContentUnavailableView.search(text: query)
+                }
             }
         }
         .task(id: failure == nil) {
             guard failure == nil, cameras == nil else { return }
             do {
-                cameras = try await region.cameras(http: URLSessionFetcher())
+                cameras = try await region.cameras(http: http)
             } catch {
                 if !Task.isCancelled { failure = error.userMessage }
             }
@@ -59,6 +76,10 @@ struct TrafficCameraList: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(camera.name).lineLimit(2)
                 if !camera.place.isEmpty { Text(camera.place).font(.caption).foregroundStyle(.secondary) }
+            }
+            if checked[camera.id] == nil {
+                Spacer(minLength: 0)
+                ProgressView()
             }
         }
     }

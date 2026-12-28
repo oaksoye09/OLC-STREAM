@@ -70,4 +70,30 @@ struct TrafficCameraTests {
         let third = try await CameraRegion.iceland.cameras(http: CameraServer(host: "gagnaveita.vegagerdin.is", body: iceland))
         #expect(third.map(\.place) == ["Hellisheiði"])
     }
+
+    @Test func closedStreamIsNotOnAir() async throws {
+        struct Streams: HTTPFetching {
+            func data(for request: HTTPRequest) async throws -> Data {
+                switch request.url.path {
+                case "/acik/playlist.m3u8", "/kapali/playlist.m3u8":
+                    Data("#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1\nparca.m3u8\n".utf8)
+                case "/acik/parca.m3u8": Data("#EXTM3U\n#EXTINF:4,\n1.ts\n".utf8)
+                case "/bos/playlist.m3u8": Data("#EXTM3U\n".utf8)
+                case "/yavas/playlist.m3u8":
+                    try await { try await Task.sleep(for: .seconds(60)); return Data() }()
+                default: throw SourceError.unreachable
+                }
+            }
+        }
+        func isOnAir(_ path: String) async -> Bool {
+            let stream = URL(string: "https://k.test/\(path)")
+            return await TrafficCamera(id: path, name: "", place: "", stream: stream, picture: nil)
+                .isOnAir(http: Streams(), timeout: .milliseconds(200))
+        }
+        #expect(await isOnAir("acik/playlist.m3u8"))
+        #expect(await !isOnAir("kapali/playlist.m3u8"))
+        #expect(await !isOnAir("bos/playlist.m3u8"))
+        #expect(await !isOnAir("yavas/playlist.m3u8"))
+        #expect(await isOnAir("video.mp4"))
+    }
 }

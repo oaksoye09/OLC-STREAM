@@ -44,12 +44,12 @@ struct DiscoverView: View {
                         ForEach(WebVideoList.live.filter { !WebVideoList.cameras.contains($0) }) { VideoListRow(list: $0) }
                     }
                     RowGroup(title: "Kameralar") {
-                        GroupRow(
-                            title: "Türkiye, il il belediyeler", count: FreeChannel.cityCameras.count,
-                            value: DiscoverPage.cityCameras)
                         ForEach(CameraRegion.allCases) { region in
                             NavigationLink(value: region) { RowLabel(title: region.rawValue) }
                         }
+                        GroupRow(
+                            title: "Türkiye: belediyelerin kendi sitesi", count: FreeChannel.cityCameras.count,
+                            value: DiscoverPage.cityCameras)
                     }
                     RowGroup(title: "YouTube kameraları") {
                         ForEach(WebVideoList.cameras) { list in

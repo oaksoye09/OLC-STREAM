@@ -87,7 +87,7 @@ struct DemoRoot: View {
         case "ucretsiz-tv": NavigationStack { VideoScreen(request: PlayRequest(title: "DW English", video: .direct(OpenChannelGroup.world.channels[7].stream))) }
         case "ana": RootView(tab: .home)
         case "bildirimler": NavigationStack { NotificationSettingsView() }
-        case "yol-kameralari": NavigationStack { TrafficCameraList(region: .hongKong) }
+        case "yol-kameralari": NavigationStack { TrafficCameraList(region: .turkey) }
         case "radyo": NavigationStack { RadioView().mediaDestinations() }
         case "radyo-tur":
             let path: NavigationPath = {
