@@ -469,7 +469,7 @@ struct RadioBar: View {
                         .labelStyle(.titleOnly)
                 }
                 let isOn = radio.isOn
-                HStack(spacing: 0) {
+                HStack(spacing: 14) {
                     button(isOn ? "Duraklat" : "Çal", symbol: isOn ? "pause.fill" : "play.fill") { radio.toggle() }
                         .font(.title2)
                     button("Radyoyu kapat", symbol: "xmark") { radio.close() }
