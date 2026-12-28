@@ -23,7 +23,14 @@ struct ClockWeatherBadge: View {
     }
 }
 
-/// Canlı sekmesinin üstündeki şehir, hava ve saat satırı.
+extension View {
+    /// Sekmelerin en üstünde, arama alanının da üstünde duran hava ve saat.
+    func weatherOnTop() -> some View {
+        safeAreaInset(edge: .top, spacing: 0) { ClockWeatherRow() }
+    }
+}
+
+/// Sekmelerin üstündeki şehir, hava ve saat satırı.
 struct ClockWeatherRow: View {
     @Environment(WeatherModel.self) private var model
     @AppStorage(WeatherModel.clockKey) private var showsClock = true
@@ -47,9 +54,10 @@ struct ClockWeatherRow: View {
                 }
                 .font(.subheadline)
                 .padding(.horizontal, 16)
-                .padding(.vertical, 12)
+                .padding(.vertical, 9)
                 .glass(in: .capsule)
                 .padding(.horizontal)
+                .padding(.vertical, 4)
             } else {
                 // Hava isteği bağlanacak bir görünüm ister.
                 Color.clear.frame(height: 0)
