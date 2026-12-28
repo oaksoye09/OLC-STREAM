@@ -11,6 +11,7 @@ enum DiscoverPage: Hashable {
     case officialChannels
     case cameras
     case onlyOnSite
+    case cityCameras
     case cameraCountries
 }
 
@@ -92,6 +93,8 @@ struct DiscoverView: View {
                     }
                 case .cameras: CameraMenu()
                 case .cameraCountries: CameraCountries()
+                case .cityCameras:
+                    PageList(title: "Belediye siteleri", pages: FreeChannel.cityCameras) { opened = WebPage(url: $0) }
                 case .onlyOnSite:
                     PageList(title: "Yalnızca kendi sitesinde", pages: FreeChannel.onlyOnSite) { opened = WebPage(url: $0) }
                 }
@@ -143,12 +146,15 @@ private struct CameraMenu: View {
             title: "Kameralar",
             note: "Ülke kameraları yol idarelerinin kendi adresindendir: Caltrans, DelDOT, Iowa DOT, data.gov.hk, Vegagerðin, NZ Transport Agency. Powered by TfL Open Data."
         ) {
-            // Türkiye'de belediyelerin yayınları YouTube'dadır, kendi siteleri uygulamada açılmıyor.
+            // Dokununca hemen oynayanlar üstte, kendi sitesinde açılanlar altta.
             RowGroup(title: "Türkiye") {
                 ForEach(WebVideoList.cameras.filter { $0.title == Self.turkey }) { list in
                     GroupRow(title: "Belediye ve kayak merkezi kameraları", count: list.videos.count, value: list)
                 }
                 NavigationLink(value: CameraRegion.turkey) { RowLabel(title: "Şehir manzaraları") }
+                GroupRow(
+                    title: "Belediyelerin kendi sitesi", count: FreeChannel.cityCameras.count,
+                    value: DiscoverPage.cityCameras)
             }
             RowGroup(title: "Yurt dışı") {
                 ForEach(CameraRegion.allCases.filter { $0 != .turkey }) { region in

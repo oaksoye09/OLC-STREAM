@@ -27,4 +27,16 @@ struct FreeChannel: Identifiable, Hashable {
         FreeChannel("puhutv", "https://puhutv.com/"),
         FreeChannel("tabii", "https://www.tabii.com/tr"),
     ]
+
+    /// Belediyelerin herkese açık şehir kamerası sayfaları. 81 ilin belediye sitesi 28 Aralık 2026'da tarandı.
+    static let cityCameras = [
+        FreeChannel("Afyonkarahisar", "https://www.afyon.bel.tr/sehir-kameralari"),
+        FreeChannel("Denizli, kayak merkezi", "https://www.denizli.bel.tr/hizli-erisim/sehir-kameralari#dbbBozdag"),
+        FreeChannel("Denizli, teleferik", "https://www.denizli.bel.tr/hizli-erisim/sehir-kameralari#dbbTeleferik"),
+        // Bu sayfalarda önce kamera seçilir.
+        FreeChannel("Diyarbakır, kamera seç", "https://www.diyarbakir.bel.tr/canli/"),
+        FreeChannel("İstanbul, kamera seç", "https://istanbuluseyret.ibb.gov.tr/"),
+        FreeChannel("Niğde, kamera seç", "https://www.nigde.bel.tr/seyret-nigde"),
+        FreeChannel("Trabzon, kamera seç", "https://www.trabzon.bel.tr/Web/SehirKameralari"),
+    ]
 }
