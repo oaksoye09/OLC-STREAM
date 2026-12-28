@@ -1,19 +1,95 @@
 import StreamCore
 import SwiftUI
 
+/// Sayfalardaki hava ve saat satırının yeri.
+enum PageWeatherSpot: String, CaseIterable, Identifiable {
+    case aboveBar, top, bottom, hidden
+
+    static let storageKey = "havaSayfaYeri"
+
+    var id: Self { self }
+
+    var name: String {
+        switch self {
+        case .aboveBar: "En üstte"
+        case .top: "Üst düğmelerin altında"
+        case .bottom: "En altta"
+        case .hidden: "Kapalı"
+        }
+    }
+}
+
+/// İzlerken hava ve saatin görüntüdeki yeri.
+enum PlayerWeatherSpot: String, CaseIterable, Identifiable {
+    case automatic, topLeading, top, topTrailing, bottomLeading, bottom, bottomTrailing, hidden
+
+    static let storageKey = "havaYayinYeri"
+
+    var id: Self { self }
+
+    var name: String {
+        switch self {
+        case .automatic: "Kendiliğinden"
+        case .topLeading: "Sol üst"
+        case .top: "Üst orta"
+        case .topTrailing: "Sağ üst"
+        case .bottomLeading: "Sol alt"
+        case .bottom: "Alt orta"
+        case .bottomTrailing: "Sağ alt"
+        case .hidden: "Kapalı"
+        }
+    }
+
+    var alignment: Alignment? {
+        switch self {
+        case .automatic, .hidden: nil
+        case .topLeading: .topLeading
+        case .top: .top
+        case .topTrailing: .topTrailing
+        case .bottomLeading: .bottomLeading
+        case .bottom: .bottom
+        case .bottomTrailing: .bottomTrailing
+        }
+    }
+}
+
+/// Görüntünün üstünde, seçilen köşede duran saat ve hava.
+struct PlacedClockWeather: View {
+    /// Yer seçilmediyse kullanılır.
+    let usual: Alignment
+    /// Düğmeler görünürken seçilen köşe dolu olabilir, o zaman hep alışılmış yerinde durur.
+    var isUsualOnly = false
+    /// Alttaki ilerleme çubuğuna binmesin.
+    var bottomSpace: CGFloat = 10
+    var sideSpace: CGFloat = 12
+    @AppStorage(PlayerWeatherSpot.storageKey) private var spot = PlayerWeatherSpot.automatic
+
+    var body: some View {
+        let alignment = isUsualOnly ? usual : spot.alignment ?? usual
+        ClockWeatherBadge()
+            .padding(.top, 10)
+            .padding(.bottom, alignment.vertical == .bottom ? bottomSpace : 10)
+            .padding(.horizontal, sideSpace)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: alignment)
+            .allowsHitTesting(false)
+    }
+}
+
 /// Yayının köşesindeki saat ve hava. İkisi ayrı ayrı kapatılabilir.
 struct ClockWeatherBadge: View {
     @Environment(WeatherModel.self) private var model
     @AppStorage(WeatherModel.clockKey) private var showsClock = true
+    @AppStorage(WeatherModel.dateKey) private var showsDate = true
     @AppStorage(WeatherModel.weatherKey) private var showsWeather = true
+    @AppStorage(PlayerWeatherSpot.storageKey) private var spot = PlayerWeatherSpot.automatic
 
     var body: some View {
         HStack(spacing: 8) {
-            if showsWeather, let weather = model.weather {
+            if spot != .hidden, showsWeather, let weather = model.weather {
                 Label(weather.temperatureText, systemImage: weather.symbol)
                     .accessibilityLabel("Hava: \(weather.temperatureText), \(weather.summary)")
             }
-            if showsClock { ClockText() }
+            if spot != .hidden { DateClock(showsDate: showsDate, showsClock: showsClock) }
         }
         .font(.subheadline.weight(.semibold).monospacedDigit())
         .foregroundStyle(.white)
@@ -23,15 +99,41 @@ struct ClockWeatherBadge: View {
     }
 }
 
+extension EnvironmentValues {
+    /// Sayfanın düğmelerinin üstünde, bütün sekmeler için ortak hava satırı duruyor mu.
+    @Entry var hasSharedWeatherRow = false
+}
+
 extension View {
-    /// Sekmelerin en üstünde, arama alanının da üstünde duran hava ve saat.
+    /// Hava satırını sayfaların kendi düğmelerinin de üstüne koyar. Oynatıcıda ve yan çevrilince yer kaplamaz.
+    func weatherAboveBars() -> some View {
+        modifier(WeatherAboveBars())
+    }
+
+    /// Sekmelerin en üstünde (arama alanının da üstünde) veya en altında duran hava ve saat.
     func weatherOnTop() -> some View {
-        safeAreaInset(edge: .top, spacing: 0) { ClockWeatherRow() }
+        safeAreaInset(edge: .top, spacing: 0) { ClockWeatherRow(edge: .top) }
+            .safeAreaInset(edge: .bottom, spacing: 0) { ClockWeatherRow(edge: .bottom) }
     }
 
     /// Büyük sayfa adı hava satırının altında durur, sistemin başlığı hep en üstte kalırdı.
     func weatherOnTop(above title: String) -> some View {
         modifier(WeatherAndTitle(title: title))
+    }
+}
+
+private struct WeatherAboveBars: ViewModifier {
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
+    @AppStorage(PageWeatherSpot.storageKey) private var spot = PageWeatherSpot.aboveBar
+    @State private var presence = PlayerPresence.shared
+
+    func body(content: Content) -> some View {
+        let isShown = spot == .aboveBar && presence.openPlayers == 0 && verticalSizeClass != .compact
+        VStack(spacing: 0) {
+            if isShown { ClockWeatherRow(edge: nil) }
+            content.environment(\.hasSharedWeatherRow, isShown)
+        }
+        .background { Color(.systemBackground).ignoresSafeArea() }
     }
 }
 
@@ -44,7 +146,7 @@ private struct WeatherAndTitle: ViewModifier {
         scrolling(content)
             .safeAreaInset(edge: .top, spacing: 0) {
                 VStack(alignment: .leading, spacing: 0) {
-                    ClockWeatherRow()
+                    ClockWeatherRow(edge: .top)
                     if !isScrolled {
                         Text(title)
                             .font(.largeTitle.bold())
@@ -56,6 +158,7 @@ private struct WeatherAndTitle: ViewModifier {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
+            .safeAreaInset(edge: .bottom, spacing: 0) { ClockWeatherRow(edge: .bottom) }
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             // Ad iki kez yazmasın.
@@ -79,17 +182,31 @@ private struct WeatherAndTitle: ViewModifier {
     }
 }
 
-/// Sekmelerin üstündeki şehir, hava ve saat satırı.
+/// Sekmelerdeki şehir, hava ve saat satırı. Seçilen yer bu kenar değilse yer kaplamaz.
 struct ClockWeatherRow: View {
+    /// Sayfanın içindeki kenar. Bütün sekmelerin üstündeki ortak satırda boştur.
+    let edge: VerticalEdge?
+    @Environment(\.hasSharedWeatherRow) private var hasSharedRow
+    @AppStorage(PageWeatherSpot.storageKey) private var spot = PageWeatherSpot.aboveBar
     @Environment(WeatherModel.self) private var model
     @AppStorage(WeatherModel.clockKey) private var showsClock = true
+    @AppStorage(WeatherModel.dateKey) private var showsDate = true
     @AppStorage(WeatherModel.weatherKey) private var showsWeather = true
 
     private var weather: Weather? { showsWeather ? model.weather : nil }
 
+    private var isHere: Bool {
+        switch edge {
+        case nil: true
+        // Ortak satırın olmadığı pencerelerde ve oynatıcı sayfalarında satır sayfanın içinde durur.
+        case .top: spot == .top || (spot == .aboveBar && !hasSharedRow)
+        case .bottom: spot == .bottom
+        }
+    }
+
     var body: some View {
         Group {
-            if weather != nil || showsClock {
+            if isHere, weather != nil || showsClock || showsDate {
                 HStack {
                     if let weather {
                         Label {
@@ -105,12 +222,23 @@ struct ClockWeatherRow: View {
                         }
                     }
                     Spacer()
-                    if showsClock { ClockText().fontWeight(.semibold).monospacedDigit() }
+                    DateClock(showsDate: showsDate, showsClock: showsClock).fontWeight(.semibold).monospacedDigit().layoutPriority(1)
                 }
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
                 .font(.subheadline)
                 .padding(.horizontal, 16)
                 .padding(.vertical, 9)
                 .glass(in: .capsule)
+                .contentShape(.capsule)
+                .contextMenu {
+                    Toggle("Saat", isOn: $showsClock)
+                    Toggle("Tarih", isOn: $showsDate)
+                    Toggle("Hava durumu", isOn: $showsWeather)
+                    Picker("Yeri", selection: $spot) {
+                        ForEach(PageWeatherSpot.allCases) { Text($0.name).tag($0) }
+                    }
+                }
                 .padding(.horizontal)
                 .padding(.vertical, 4)
             } else {
@@ -125,18 +253,28 @@ struct ClockWeatherRow: View {
 struct ClockWeatherSettings: View {
     @Environment(WeatherModel.self) private var model
     @AppStorage(WeatherModel.clockKey) private var showsClock = true
+    @AppStorage(WeatherModel.dateKey) private var showsDate = true
     @AppStorage(WeatherModel.weatherKey) private var showsWeather = true
     @AppStorage(WeatherModel.providerKey) private var provider = ""
     @AppStorage(WeatherModel.openWeatherKey) private var openWeatherKey = ""
     @AppStorage(WeatherModel.forecaKey) private var forecaKey = ""
+    @AppStorage(PageWeatherSpot.storageKey) private var pageSpot = PageWeatherSpot.aboveBar
+    @AppStorage(PlayerWeatherSpot.storageKey) private var playerSpot = PlayerWeatherSpot.automatic
     @State private var placeText = ""
     @State private var isSearching = false
     @State private var placeNotFound = false
 
     var body: some View {
         Section {
-            Toggle("Yayında saati göster", isOn: $showsClock)
+            Toggle("Saati göster", isOn: $showsClock)
+            Toggle("Tarihi göster", isOn: $showsDate)
             Toggle("Hava durumunu göster", isOn: $showsWeather)
+            Picker("Sayfalardaki yeri", selection: $pageSpot) {
+                ForEach(PageWeatherSpot.allCases) { Text($0.name).tag($0) }
+            }
+            Picker("İzlerken yeri", selection: $playerSpot) {
+                ForEach(PlayerWeatherSpot.allCases) { Text($0.name).tag($0) }
+            }
             if showsWeather {
                 Picker("Hava kaynağı", selection: $provider) {
                     Text("Dinamik").tag("")
@@ -149,10 +287,8 @@ struct ClockWeatherSettings: View {
                 }
             }
             if showsWeather { place }
-        } header: {
-            Text("Saat ve hava durumu")
         } footer: {
-            Text("Canlı kanalın köşesinde ve Canlı sekmesinin üstünde görünür. Dinamik, bütün kaynaklara sorar ve uçta kalanı eler. OpenWeather ve Foreca için openweathermap.org ve developer.foreca.com'dan ücretsiz anahtar alınır. Yerini elle eklersen konum izni gerekmez. Konumun yaklaşık on kilometreye yuvarlanıp sorulan kaynağa gönderilir, şehir adını Apple bulur.")
+            Text("Sayfalardaki satıra basılı tutunca da açılıp kapanır ve yeri değişir. İzlerken düğmeler görününce yazı onlara yer açar. YouTube yayınlarında görüntünün üstüne konmaz. Dinamik, bütün kaynaklara sorar ve uçta kalanı eler. OpenWeather ve Foreca için openweathermap.org ve developer.foreca.com'dan ücretsiz anahtar alınır. Yerini elle eklersen konum izni gerekmez. Konumun yaklaşık on kilometreye yuvarlanıp sorulan kaynağa gönderilir, şehir adını Apple bulur.")
         }
         .onChange(of: provider) { model.reload() }
     }
@@ -203,10 +339,18 @@ struct ClockWeatherSettings: View {
     }
 }
 
-private struct ClockText: View {
+private struct DateClock: View {
+    let showsDate: Bool
+    let showsClock: Bool
+
     var body: some View {
-        TimelineView(.everyMinute) { context in
-            Text(context.date, format: .dateTime.hour().minute())
+        if showsDate || showsClock {
+            TimelineView(.everyMinute) { context in
+                HStack(spacing: 8) {
+                    if showsDate { Text(context.date, format: .dateTime.day().month(.abbreviated).weekday(.abbreviated)) }
+                    if showsClock { Text(context.date, format: .dateTime.hour().minute()) }
+                }
+            }
         }
     }
 }

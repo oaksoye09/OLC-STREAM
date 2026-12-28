@@ -9,6 +9,7 @@ struct RootView: View {
     @State private var links = AppLinks.shared
     /// Keşfet, sekme çubuğunda yokken ayrı pencerede açılır.
     @State private var showsDiscover = false
+    @State private var showsCameras = false
 
     /// "Canlı TV açılışı" ayarı seçiliyse uygulama doğrudan Canlı'da açılır.
     private static var first: MainTab {
@@ -32,6 +33,7 @@ struct RootView: View {
                 .shrinkingTabBar()
             }
         }
+        .weatherAboveBars()
         .cardZoomRoot()
         .onChange(of: links.requestedTab, initial: true) { _, requested in
             guard let requested else { return }
@@ -44,7 +46,13 @@ struct RootView: View {
             links.requestsDiscover = false
             if tabs.contains(.discover) { tab = .discover } else { showsDiscover = true }
         }
-        .environment(\.isTabVisible, !showsDiscover)
+        .onChange(of: links.requestsCameras, initial: true) { _, isRequested in
+            guard isRequested else { return }
+            links.requestsCameras = false
+            if tabs.contains(.cameras) { tab = .cameras } else { showsCameras = true }
+        }
+        .environment(\.isTabVisible, !showsDiscover && !showsCameras)
+        .fullScreenCover(isPresented: $showsCameras) { DiscoverView(showsOnlyCameras: true, isWindow: true) }
         .fullScreenCover(isPresented: $showsDiscover) { DiscoverView(isWindow: true) }
         .task(id: scenePhase) {
             // Uygulama uzun süre açık kalırsa da listeler eskimez.

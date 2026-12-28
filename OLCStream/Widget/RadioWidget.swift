@@ -12,7 +12,7 @@ struct RadioWidget: Widget {
         }
         .configurationDisplayName("Radyo")
         .description("Uygulamayı açmadan radyo çalar: tek radyo, sıralı veya karışık. Değiştirmek için widget'a uzun bas.")
-        .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
+        .supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .accessoryRectangular])
     }
 }
 
@@ -251,11 +251,15 @@ private struct RadioWidgetView: View {
         case .accessoryInline:
             Label(entry.song ?? entry.station?.name ?? "Radyo", systemImage: "radio")
         case .accessoryRectangular:
-            VStack(alignment: .leading) {
-                Text(entry.song ?? entry.station?.name ?? "Radyo").font(.headline)
-                if let artist = entry.artist { Text(artist) }
-                if entry.song != nil, let station = entry.station { Text(station.name).foregroundStyle(.secondary) }
+            HStack {
+                playButton
+                VStack(alignment: .leading) {
+                    Text(entry.song ?? entry.station?.name ?? entry.tour.flatMap { RadioTour.title(of: $0.list) } ?? "Radyo").font(.headline)
+                    if let artist = entry.artist { Text(artist) }
+                    if entry.song != nil, let station = entry.station { Text(station.name).foregroundStyle(.secondary) }
+                }
             }
+            .buttonStyle(.plain)
             .lineLimit(1)
             .frame(maxWidth: .infinity, alignment: .leading)
             .widgetURL(URL(string: "olcstream://sayfa/radyo"))
@@ -273,15 +277,9 @@ private struct RadioWidgetView: View {
                     picture
                     Spacer(minLength: 0)
                     HStack(spacing: family == .systemSmall ? 6 : 14) {
-                        if let tour = entry.tour {
-                            Button(intent: ToggleRadioTour(tour)) { playSymbol }
-                                .accessibilityLabel(entry.isOn ? "Durdur" : "Çal")
-                            if entry.isOn {
-                                Button(intent: SkipRadio()) { symbol("forward.fill") }.accessibilityLabel("Sıradaki radyo")
-                            }
-                        } else if let station = entry.station {
-                            Button(intent: ToggleRadio(station: station)) { playSymbol }
-                                .accessibilityLabel(entry.isOn ? "Durdur" : "Çal")
+                        playButton
+                        if entry.tour != nil, entry.isOn {
+                            Button(intent: SkipRadio()) { symbol("forward.fill") }.accessibilityLabel("Sıradaki radyo")
                         }
                     }
                     .buttonStyle(.plain)
@@ -304,6 +302,15 @@ private struct RadioWidgetView: View {
             .widgetURL(URL(string: "olcstream://sayfa/radyo"))
         } else {
             Label(entry.emptyText, systemImage: "radio").font(.caption).foregroundStyle(.secondary)
+        }
+    }
+
+    @ViewBuilder
+    private var playButton: some View {
+        if let tour = entry.tour {
+            Button(intent: ToggleRadioTour(tour)) { playSymbol }.accessibilityLabel(entry.isOn ? "Durdur" : "Çal")
+        } else if let station = entry.station {
+            Button(intent: ToggleRadio(station: station)) { playSymbol }.accessibilityLabel(entry.isOn ? "Durdur" : "Çal")
         }
     }
 

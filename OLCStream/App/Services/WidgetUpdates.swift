@@ -40,6 +40,26 @@ final class WidgetUpdates {
         }
     }
 
+    /// Widget ayarında seçilmiş türler. Yalnızca onların yapımları hazırlanır.
+    private static func chosenGenres() async -> [(kind: String, genre: Genre)] {
+        // WidgetInfo iş parçacıkları arasında taşınamaz, yalnızca metinler alınır.
+        let chosen = await withCheckedContinuation { (continuation: CheckedContinuation<[[String]], Never>) in
+            WidgetCenter.shared.getCurrentConfigurations { result in
+                let widgets = (try? result.get()) ?? []
+                continuation.resume(returning: widgets.compactMap { widget in
+                    widget.widgetConfigurationIntent(of: TitleChoice.self)?.genre.map { [widget.kind, $0.id] }
+                })
+            }
+        }
+        return Set(chosen).compactMap { pair in Genre(rawValue: pair[1]).map { (kind: pair[0], genre: $0) } }
+    }
+
+    /// Widget'ta yeni bir tür seçildiyse uygulamaya dönünce hazırlanır.
+    func updateIfGenresChanged(_ model: AppModel) async {
+        let keys = await Self.chosenGenres().map { TitleChoice.key(kind: $0.kind, genre: $0.genre.rawValue) }
+        if keys.contains(where: { feed.genres?[$0] == nil }), !feed.movies.isEmpty || !feed.series.isEmpty { await update(model) }
+    }
+
     func update(_ model: AppModel) async {
         listed = []
         let addons = Set(model.sources.filter { $0.kind == .addon }.map(\.id))
@@ -50,11 +70,47 @@ final class WidgetUpdates {
         let movies = await newest(.movie)
         let series = await newest(.series)
         let watching = await titles(model.continueWatching.prefix(8).map { ($0.item, $0.fraction) }, model)
+        let picks = await titles(Self.picks(model, without: addons).map { ($0, nil) }, model)
+        var genres: [String: [WidgetFeed.Title]] = [:]
+        for (kind, genre) in await Self.chosenGenres() {
+            let kinds: [MediaKind] = kind == "sonFilmler" ? [.movie] : kind == "sonDiziler" ? [.series] : [.movie, .series]
+            var items = kinds.flatMap { model.catalog(of: $0)?.genres.first { $0.genre == genre }?.items ?? [] }
+                .filter { item in !(item.sourceID.map(addons.contains) ?? false) }
+            if kinds.count == 1 { items.sort { ($0.addedAt ?? 0) > ($1.addedAt ?? 0) } } else { items.shuffle() }
+            genres[TitleChoice.key(kind: kind, genre: genre.rawValue)] = await titles(items.prefix(16).map { ($0, nil) }, model)
+        }
         guard !Task.isCancelled else { return }
+        feed.genres = genres
         AppLinks.keep(listed)
         listed = []
-        (feed.movies, feed.series, feed.watching) = (movies, series, watching)
-        for kind in ["sonFilmler", "sonDiziler", "devamEt"] { WidgetCenter.shared.reloadTimelines(ofKind: kind) }
+        (feed.movies, feed.series, feed.watching, feed.picks) = (movies, series, watching, picks)
+        for kind in ["sonFilmler", "sonDiziler", "devamEt", "neIzlemeli"] { WidgetCenter.shared.reloadTimelines(ofKind: kind) }
+    }
+
+    /// Rastgele türlerden rastgele film ve diziler.
+    private static func picks(_ model: AppModel, without addons: Set<UUID>) -> [MediaItem] {
+        var picks: [MediaItem] = []
+        for kind in [MediaKind.movie, .series] {
+            let genres = (model.catalog(of: kind)?.genres ?? []).filter { !$0.items.isEmpty }
+            for _ in 0..<24 where picks.count < (kind == .movie ? 10 : 16) {
+                guard let item = genres.randomElement()?.items.randomElement(), item.artworkURL != nil,
+                    !(item.sourceID.map(addons.contains) ?? false), !picks.contains(where: { $0.id == item.id })
+                else { continue }
+                picks.append(item)
+            }
+        }
+        return picks.shuffled()
+    }
+
+    /// Takip edilenlerin süren ve sıradaki yayınları değişince çağrılır.
+    func airingsChanged(_ matches: [Notifier.Match]) {
+        AppLinks.keep(matches.map(\.channel))
+        feed.airings = matches.map {
+            WidgetFeed.Airing(
+                id: $0.id, title: $0.programme.title, channel: $0.channel.name, start: $0.programme.start, end: $0.programme.end,
+                link: AppLinks.url(for: $0.channel))
+        }
+        WidgetCenter.shared.reloadTimelines(ofKind: "mac")
     }
 
     private func titles(_ items: [(MediaItem, Double?)], _ model: AppModel) async -> [WidgetFeed.Title] {
@@ -92,7 +148,9 @@ struct WidgetContent: ViewModifier {
     func body(content: Content) -> some View {
         content
             .onChange(of: scenePhase, initial: true) { _, phase in
-                if phase == .active { WidgetUpdates.shared.start() }
+                guard phase == .active else { return }
+                WidgetUpdates.shared.start()
+                Task { await WidgetUpdates.shared.updateIfGenresChanged(model) }
             }
             .task(id: shown) {
                 // Listeler hesap hesap gelir, sonuncusu beklenir.

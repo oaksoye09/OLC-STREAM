@@ -34,6 +34,13 @@ struct AccountsView: View {
                     NavigationLink { LiveSettingsView() } label: {
                         Label("Oynatma ve Canlı TV", systemImage: "play.tv")
                     }
+                    NavigationLink {
+                        Form { ClockWeatherSettings() }
+                            .navigationTitle("Saat ve hava durumu")
+                            .navigationBarTitleDisplayMode(.inline)
+                    } label: {
+                        Label("Saat ve hava durumu", systemImage: "cloud.sun")
+                    }
                     NavigationLink { SubtitleSettingsView() } label: {
                         Label("Altyazı", systemImage: "captions.bubble")
                     }

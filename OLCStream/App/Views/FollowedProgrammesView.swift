@@ -11,10 +11,10 @@ struct FollowedProgrammesView: View {
         List {
             Section {
                 HStack {
-                    TextField("Program adı", text: $name).submitLabel(.done).onSubmit(add)
+                    TextField("Program veya takım adı", text: $name).submitLabel(.done).onSubmit(add)
                     Button("Ekle", systemImage: "plus.circle.fill", action: add)
                         .labelStyle(.iconOnly)
-                        .disabled(name.trimmingCharacters(in: .whitespaces).count < 3)
+                        .disabled(name.trimmingCharacters(in: .whitespaces).count < 2)
                 }
                 ForEach(notifier.followed, id: \.self) { Text($0) }
                     .onDelete { offsets in
@@ -22,7 +22,7 @@ struct FollowedProgrammesView: View {
                     }
                 if notifier.isDenied { Link("Bildirim iznini aç", destination: URL(string: UIApplication.openSettingsURLString)!) }
             } footer: {
-                Text("Örnek: Ana Haber, Survivor. Başlamadan 5 dakika önce haber verir. Silmek için sola kaydır.")
+                Text("Örnek: Galatasaray, Ana Haber, Survivor. Takımda gs, fb, bjk, ts de yazılır. Kilit ekranındaki Maç ve program widget'ında da görünür, dokununca kanal açılır. Başlamadan 5 dakika önce haber verir. Silmek için sola kaydır.")
             }
             if !notifier.followed.isEmpty {
                 Section {
@@ -44,7 +44,7 @@ struct FollowedProgrammesView: View {
                 } header: {
                     Text("Yaklaşanlar")
                 } footer: {
-                    Text("Favorilerin, son izlediklerin ve ulusal kanalların akışına bakılır. IPTV'ler çoğu zaman yalnızca sıradaki birkaç programı verdiği için, bildirim gelsin diye uygulamayı arada bir açman gerekir.")
+                    Text("Favorilerin, son izlediklerin, spor ve ulusal kanalların akışına bakılır. IPTV'ler çoğu zaman yalnızca sıradaki birkaç programı verdiği için, bildirim gelsin diye uygulamayı arada bir açman gerekir.")
                 }
             }
         }

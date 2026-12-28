@@ -9,7 +9,7 @@ import WidgetKit
 struct WeatherWidget: Widget {
     var body: some WidgetConfiguration {
         AppIntentConfiguration(kind: "hava", intent: WeatherChoice.self, provider: WeatherWidgetProvider()) { entry in
-            WeatherWidgetView(entry: entry).modifier(WeatherSky(weather: entry.weather))
+            WeatherWidgetView(entry: entry).modifier(WeatherSky(weather: entry.weather, sun: entry.sun))
         }
         .configurationDisplayName("Hava durumu")
         .description("Bulunduğun yerin havası. Başka bir yer yazmak için widget'a uzun bas.")
@@ -84,6 +84,7 @@ struct WeatherEntry: TimelineEntry {
     var place: String?
     var weather: Weather?
     var rain: RainForecast?
+    var sun: SunPhase?
     var emptyText = "Uzun bas, Widget'ı Düzenle'den yerini yaz"
 }
 
@@ -93,7 +94,7 @@ struct WeatherWidgetProvider: AppIntentTimelineProvider {
     func snapshot(for choice: WeatherChoice, in context: Context) async -> WeatherEntry { await entry(for: choice) }
 
     func timeline(for choice: WeatherChoice, in context: Context) async -> Timeline<WeatherEntry> {
-        Timeline(entries: [await entry(for: choice)], policy: .after(.now.addingTimeInterval(45 * 60)))
+        Timeline(entries: [await entry(for: choice)], policy: .after(.now.addingTimeInterval(30 * 60)))
     }
 
     private func entry(for choice: WeatherChoice) async -> WeatherEntry {
@@ -120,6 +121,7 @@ struct WeatherWidgetProvider: AppIntentTimelineProvider {
             latitude: location.coordinate.latitude, longitude: location.coordinate.longitude, chosen: nil, keys: [:],
             http: WidgetFetcher())?.weather
         if entry.weather == nil { entry.emptyText = "Hava alınamadı" }
+        entry.sun = SunPhase(latitude: location.coordinate.latitude, longitude: location.coordinate.longitude, at: .now)
         entry.rain = try? await RainForecast.load(
             latitude: location.coordinate.latitude, longitude: location.coordinate.longitude, http: WidgetFetcher())
     }
@@ -135,16 +137,17 @@ struct WeatherWidgetProvider: AppIntentTimelineProvider {
 /// Havaya ve gündüz geceye göre değişen gökyüzü resmi (Tasarim/hava/sky.py üretir). Üstündeki yazı hep beyazdır.
 private struct WeatherSky: ViewModifier {
     let weather: Weather?
+    let sun: SunPhase?
 
     func body(content: Content) -> some View {
-        if let weather {
+        if weather != nil {
             content
                 .environment(\.colorScheme, .dark)
                 .shadow(color: .black.opacity(0.45), radius: 3)
                 .containerBackground(for: .widget) {
-                    LinearGradient(colors: Self.colors(of: weather), startPoint: .top, endPoint: .bottom)
+                    Color(red: 0.12, green: 0.2, blue: 0.36)
                         .overlay(alignment: .top) {
-                            if let picture = Self.picture(of: weather) {
+                            if let picture {
                                 // Güneş ve ay üsttedir, geniş boyda kırpılmasın.
                                 GeometryReader { space in
                                     Image(uiImage: picture).resizable().scaledToFill()
@@ -159,44 +162,8 @@ private struct WeatherSky: ViewModifier {
         }
     }
 
-    private static func picture(of weather: Weather) -> UIImage? {
-        let name =
-            switch weather.code {
-            case 0: "acik"
-            case 1, 2: "parcali"
-            case 45, 48: "sis"
-            case 51...67, 80...82: "yagmur"
-            case 71...77, 85, 86: "kar"
-            case 95...99: "firtina"
-            default: "bulutlu"
-            }
-        let file = name == "firtina" ? "hava-firtina" : "hava-\(name)-\(weather.isDay ? "gunduz" : "gece")"
-        return Bundle.main.path(forResource: file, ofType: "jpg").flatMap(UIImage.init(contentsOfFile:))
-    }
-
-    private static func colors(of weather: Weather) -> [Color] {
-        let (top, bottom): (UInt32, UInt32) =
-            switch (weather.code, weather.isDay) {
-            case (95...99, _): (0x2B2140, 0x5A4A7D)
-            case (71...77, true), (85, true), (86, true): (0x4F7396, 0x6F8FAE)
-            case (71...77, false), (85, false), (86, false): (0x25374D, 0x4A627C)
-            case (51...67, true), (80...82, true): (0x2F4A63, 0x4F7189)
-            case (51...67, false), (80...82, false): (0x15222F, 0x304659)
-            case (45, _), (48, _): weather.isDay ? (0x5C6670, 0x7A838C) : (0x2A3037, 0x4A525B)
-            case (0, true): (0x1565C0, 0x2F87D6)
-            case (0, false): (0x0B1033, 0x2A2F6B)
-            case (1...2, true): (0x2C6AA8, 0x5C86AB)
-            case (1...2, false): (0x131A38, 0x3A4468)
-            default: weather.isDay ? (0x4A5D73, 0x6E8093) : (0x1E2630, 0x3D4957)
-            }
-        return [color(top), color(bottom)]
-    }
-
-    private static func color(_ hex: UInt32) -> Color {
-        let red = Double((hex >> 16) & 0xFF) / 255
-        let green = Double((hex >> 8) & 0xFF) / 255
-        let blue = Double(hex & 0xFF) / 255
-        return Color(red: red, green: green, blue: blue)
+    private var picture: UIImage? {
+        weather.flatMap { Bundle.main.path(forResource: $0.pictureName(sun: sun), ofType: "jpg") }.flatMap(UIImage.init(contentsOfFile:))
     }
 }
 
@@ -217,7 +184,8 @@ private struct WeatherWidgetView: View {
             HStack {
                 Image(systemName: entry.weather?.symbol ?? "cloud.sun").font(.title2)
                 VStack(alignment: .leading) {
-                    Text([entry.weather?.temperatureText, entry.weather?.summary].compactMap { $0 }.joined(separator: " ")).font(.headline)
+                    Text(entry.weather?.temperatureText ?? "–").font(.headline)
+                    if let summary = entry.weather?.summary, !summary.isEmpty { Text(summary) }
                     Text([entry.place ?? "Yerini yaz", rainText].compactMap { $0 }.joined(separator: " · ")).foregroundStyle(.secondary)
                 }
                 Spacer(minLength: 0)

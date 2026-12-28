@@ -8,6 +8,7 @@ import StreamCore
 final class WeatherModel: NSObject {
     static let clockKey = "yayindaSaat"
     static let weatherKey = "havaDurumu"
+    static let dateKey = "saatYanindaTarih"
     static let providerKey = "havaKaynagi"
     static let openWeatherKey = "openWeatherAnahtari"
     static let forecaKey = "forecaAnahtari"

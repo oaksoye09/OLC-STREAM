@@ -8,8 +8,8 @@ public enum Sky: Equatable, Sendable {
     public init(weatherCode: Int) {
         switch weatherCode {
         case 0...2: self = .clear
-        case 51...67, 80...82, 95...99: self = .rain
-        case 71...77, 85, 86: self = .snow
+        case 51...67, 80...82, 18, 19, 95...99: self = .rain
+        case 68, 69, 71...77, 83...86: self = .snow
         default: self = .cloudy
         }
     }
