@@ -12,15 +12,24 @@ struct RadioView: View {
     @Environment(AppModel.self) private var model
     @Environment(RadioPlayer.self) private var radio
     @State private var part = Part.genres
-    @State private var songs = SongMix()
-    @State private var favoriteSongs = SongMix(onlyFavorites: true)
+    @State private var songs = SongMix(.genres)
+    @State private var countrySongs = SongMix(.countries)
+    @State private var favoriteSongs = SongMix(.favorites)
+    /// Ülkeler'in kartları, bölüm ilk açılınca yüklenir.
+    @State private var hasSeenCountries = false
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.isTabVisible) private var isTabVisible
     @AppStorage(PreviewSound.key) private var hasSound = true
     @AppStorage(SongMix.enabledKey) private var showsSongs = true
 
-    /// Favorilerde yalnızca kendi radyoların gezilir.
-    private var shownSongs: SongMix { part == .favorites ? favoriteSongs : songs }
+    /// Her bölüm kendi radyolarını gezer.
+    private var shownSongs: SongMix {
+        switch part {
+        case .genres: songs
+        case .countries: countrySongs
+        case .favorites: favoriteSongs
+        }
+    }
 
     private var favoritesTurn: [String] {
         part == .favorites && showsSongs ? ["\(favoriteSongs.round)"] + radio.favorites.map(\.id) : []
@@ -56,7 +65,7 @@ struct RadioView: View {
                     }
                 }
                 .listStyle(.insetGrouped)
-            case .countries: RadioCountries(songs: songs)
+            case .countries: RadioCountries(songs: countrySongs)
             case .favorites:
                 List {
                     if radio.favorites.isEmpty {
@@ -96,6 +105,10 @@ struct RadioView: View {
         .onChange(of: scenePhase) { if scenePhase == .background { radio.leaveTour() } }
         .task { await model.loadIfNeeded(.live) }
         .task(id: favoritesTurn) { if !favoritesTurn.isEmpty { await favoriteSongs.load(favorites: radio.favorites) } }
+        .onChange(of: part) { if part == .countries { hasSeenCountries = true } }
+        .task(id: "\(showsSongs && hasSeenCountries)-\(countrySongs.round)") {
+            if showsSongs, hasSeenCountries { await countrySongs.load(favorites: radio.favorites) }
+        }
         .task(id: "\(showsSongs)-\(songs.round)") { if showsSongs { await songs.load(favorites: radio.favorites) } }
     }
 }

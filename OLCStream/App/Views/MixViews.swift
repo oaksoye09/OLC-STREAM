@@ -378,10 +378,14 @@ final class SongMix {
     @ObservationIgnored private var isShuffled = UserDefaults.standard.bool(forKey: CardOrder.key)
     /// Sıra değişince baştan başlanan tur.
     @ObservationIgnored private var firstRound = 0
-    /// Yalnızca favoriler, şarkı adı göndermeyenler de içinde.
-    private let onlyFavorites: Bool
+    /// Hangi bölümün kartları olduğu. Her bölümün radyoları ayrıdır.
+    enum Kind { case genres, countries, favorites }
 
-    init(onlyFavorites: Bool = false) { self.onlyFavorites = onlyFavorites }
+    let kind: Kind
+    /// Favorilerde şarkı adı göndermeyenler de gösterilir.
+    private var onlyFavorites: Bool { kind == .favorites }
+
+    init(_ kind: Kind) { self.kind = kind }
 
     func next() { round += 1 }
 
@@ -400,7 +404,7 @@ final class SongMix {
         stations = isShuffled ? all.shuffled() : all
     }
 
-    /// Favoriler ve her ülkeden çok dinlenenler.
+    /// Favorilerin kendisi ya da dünyada çok dinlenenlerin bu bölüme düşenleri.
     func loadStations(favorites: [RadioStation]) async {
         if onlyFavorites {
             // Karıştırılmış sıra, favoriler değişmedikçe korunur.
@@ -410,8 +414,8 @@ final class SongMix {
         guard stations.isEmpty else { return }
         let popular = (try? await RadioDirectory(http: URLSessionFetcher()).worldwide(perCountry: 12)) ?? []
         guard !Task.isCancelled, stations.isEmpty else { return }
-        let liked = Set(favorites.map(\.id))
-        setStations(favorites + popular.filter { !liked.contains($0.id) })
+        let mix = RadioMix(popular)
+        setStations(kind == .genres ? mix.genres : mix.countries)
     }
 
     func load(favorites: [RadioStation]) async {
@@ -507,7 +511,8 @@ struct SongCarousel: View {
 
     private func place(of station: RadioStation) -> String {
         let country = Locale(identifier: "tr").localizedString(forRegionCode: station.country)
-        return [station.name, country].compactMap { $0 }.joined(separator: " · ")
+        let genre = mix.kind == .genres ? RadioGenre.general.first(where: station.genres.contains)?.title : nil
+        return [station.name, genre, country].compactMap { $0 }.joined(separator: " · ")
     }
 
     private func label(_ card: SongMix.Card) -> some View {
