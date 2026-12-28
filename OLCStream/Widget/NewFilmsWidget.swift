@@ -5,7 +5,7 @@ import UIKit
 import WidgetKit
 
 @main
-struct OlcPlayerWidgets: WidgetBundle {
+struct OLCStreamWidgets: WidgetBundle {
     var body: some Widget {
         NewFilmsWidget()
         ShortcutsWidget()

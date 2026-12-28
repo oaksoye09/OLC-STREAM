@@ -2,7 +2,7 @@ import StreamCore
 import SwiftUI
 
 @main
-struct OlcPlayerApp: App {
+struct OLCStreamApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     @State private var model = AppModel.live()
     @State private var weather = WeatherModel(http: URLSessionFetcher())
