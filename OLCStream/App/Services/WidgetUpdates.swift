@@ -69,7 +69,7 @@ final class WidgetUpdates {
         radioTask = Task {
             guard (try? await Task.sleep(for: .milliseconds(500))) != nil else { return }
             var playing = radio.station.map {
-                WidgetFeed.Playing(station: $0, song: radio.song?.title, artist: radio.song?.artist, isOn: radio.isOn)
+                WidgetFeed.Playing(station: $0.shareable, song: radio.song?.title, artist: radio.song?.artist, isOn: radio.isOn)
             }
             if let url = radio.picture ?? radio.station?.logo { playing?.picture = await WidgetPicture.load(url) }
             guard !Task.isCancelled else { return }

@@ -1,11 +1,12 @@
 import StreamCore
 import SwiftUI
 
-/// Üstte IPTV hesaplarındaki radyolar, altında Türkiye'nin ve dünyanın radyoları.
+/// Dünyanın radyoları türe ve ülkeye göre, hesaplardaki radyolar ve favoriler.
 struct RadioView: View {
     private enum Part: String, CaseIterable {
         case genres = "Türler"
         case countries = "Ülkeler"
+        case account = "IPTV"
         case favorites = "Favoriler"
     }
 
@@ -14,6 +15,7 @@ struct RadioView: View {
     @State private var part = Part.genres
     @State private var songs = SongMix(.genres)
     @State private var countrySongs = SongMix(.countries)
+    @State private var accountSongs = SongMix(.account)
     @State private var favoriteSongs = SongMix(.favorites)
     /// Ülkeler'in kartları, bölüm ilk açılınca yüklenir.
     @State private var hasSeenCountries = false
@@ -27,7 +29,33 @@ struct RadioView: View {
         switch part {
         case .genres: songs
         case .countries: countrySongs
+        case .account: accountSongs
         case .favorites: favoriteSongs
+        }
+    }
+
+    /// Hesaplardaki radyo kategorileri.
+    private var accounts: [Catalog.Section] {
+        model.catalog(of: .live)?.liveSections.first { $0.group == .radio }?.sections ?? []
+    }
+
+    /// Eklenti ve Stalker radyolarının adresi önceden bilinmez, kartlara girmezler.
+    private var accountStations: [RadioStation] {
+        var seen = Set<String>()
+        return accounts.flatMap { section in
+            section.items.filter { seen.insert($0.id).inserted }.compactMap { item in
+                guard item.addonID == nil, let url = model.liveURL(for: item) else { return nil }
+                return RadioStation(item, url: url, category: section.category.name)
+            }
+        }
+    }
+
+    /// Bölümün kendi radyoları. Türler ve Ülkeler kendi listesini indirir.
+    private var ownStations: [RadioStation] {
+        switch part {
+        case .genres, .countries: []
+        case .account: accountStations
+        case .favorites: radio.favorites
         }
     }
 
@@ -47,16 +75,6 @@ struct RadioView: View {
             case .genres:
                 List {
                     SongSection(mix: songs)
-                    let accounts = model.catalog(of: .live)?.liveSections.first { $0.group == .radio }?.sections ?? []
-                    if !accounts.isEmpty {
-                        Section("IPTV radyoların") {
-                            ForEach(accounts) { section in
-                                NavigationLink(value: AccountRadio(id: section.id)) {
-                                    CountRow(title: section.category.name, count: section.items.count)
-                                }
-                            }
-                        }
-                    }
                     Section("Dünya radyoları") {
                         ForEach(RadioGenre.general) { genre in NavigationLink(genre.title, value: genre) }
                     }
@@ -66,6 +84,26 @@ struct RadioView: View {
                 }
                 .listStyle(.insetGrouped)
             case .countries: RadioCountries(songs: countrySongs)
+            case .account:
+                List {
+                    if !accounts.isEmpty {
+                        SongSection(mix: accountSongs)
+                        Section {
+                            ForEach(accounts) { section in
+                                NavigationLink(value: AccountRadio(id: section.id)) {
+                                    CountRow(title: section.category.name, count: section.items.count)
+                                }
+                            }
+                        }
+                    } else if model.isLoading(.live) {
+                        ProgressView().frame(maxWidth: .infinity).listRowBackground(Color.clear)
+                    } else {
+                        ContentUnavailableView(
+                            "IPTV radyosu yok", systemImage: "radio", description: Text("Hesaplarında radyo kategorisi bulunamadı."))
+                            .listRowBackground(Color.clear)
+                    }
+                }
+                .listStyle(.insetGrouped)
             case .favorites:
                 List {
                     if radio.favorites.isEmpty {
@@ -93,23 +131,26 @@ struct RadioView: View {
                 }
                 Task {
                     let mix = shownSongs
-                    await mix.loadStations(favorites: radio.favorites)
+                    await mix.loadStations(own: ownStations)
                     radio.scan(mix.stations.shuffled())
                 }
             }
-            .disabled(!isMoving && part == .favorites && radio.favorites.isEmpty)
-            .accessibilityHint(isMoving ? "Çalan radyoda kalır" : "Radyoları sırayla onar saniye çalar")
+            .disabled(!isMoving && (part == .favorites && radio.favorites.isEmpty || part == .account && accounts.isEmpty))
+            .accessibilityHint(isMoving ? "Çalan radyoda kalır" : "Radyoları sırayla kısa kısa çalar")
         }
         .safeAreaInset(edge: .bottom) { RadioBar() }
         .onChange(of: isTabVisible) { if !isTabVisible { radio.leaveTour() } }
         .onChange(of: scenePhase) { if scenePhase == .background { radio.leaveTour() } }
         .task { await model.loadIfNeeded(.live) }
-        .task(id: favoritesTurn) { if !favoritesTurn.isEmpty { await favoriteSongs.load(favorites: radio.favorites) } }
+        .task(id: favoritesTurn) { if !favoritesTurn.isEmpty { await favoriteSongs.load(own: radio.favorites) } }
+        .task(id: "\(showsSongs && part == .account)-\(accountSongs.round)-\(model.isLoading(.live))") {
+            if showsSongs, part == .account { await accountSongs.load(own: accountStations) }
+        }
         .onChange(of: part) { if part == .countries { hasSeenCountries = true } }
         .task(id: "\(showsSongs && hasSeenCountries)-\(countrySongs.round)") {
-            if showsSongs, hasSeenCountries { await countrySongs.load(favorites: radio.favorites) }
+            if showsSongs, hasSeenCountries { await countrySongs.load() }
         }
-        .task(id: "\(showsSongs)-\(songs.round)") { if showsSongs { await songs.load(favorites: radio.favorites) } }
+        .task(id: "\(showsSongs)-\(songs.round)") { if showsSongs { await songs.load() } }
     }
 }
 

@@ -10,9 +10,15 @@ struct MixCarousel<Item: Identifiable, Accessory: View, Card: View>: View where 
     /// Yayın açılırken ön izleme bağlantıyı bırakır, tek bağlantılı hesaplar yoksa kanalı açamaz.
     @State private var isOpening = false
     @State private var isStopped = false
+    /// Görüntüsü ya da sesi gelen kart.
+    @State private var started: String?
+    @AppStorage(CardDuration.key) private var chosenSeconds = CardDuration.automatic
     let title: String
     let items: [Item]
+    /// Kullanıcı süre seçmediyse kartın ekranda kalacağı süre.
     let pause: Duration
+    /// Kartta görüntü ya da ses açılacak mı. Seçilen süre o zaman yayın gelince başlar.
+    let waitsForPlayback: Bool
     /// Son karttan sonra çağrılır. Yeni kartlar gelmezse başa dönülür.
     var finished: () -> Void = {}
     /// Durdur düğmesinin karttaki yeri: oynat simgesinin solu.
@@ -27,6 +33,7 @@ struct MixCarousel<Item: Identifiable, Accessory: View, Card: View>: View where 
         let centered: String?
         let isActive: Bool
         let ids: [String]
+        let seconds: Int
     }
 
     private var isActive: Bool { isTabVisible && !isOpening && !isStopped && scenePhase == .active }
@@ -37,9 +44,14 @@ struct MixCarousel<Item: Identifiable, Accessory: View, Card: View>: View where 
         let current = centered.flatMap { ids.contains($0) ? $0 : nil } ?? ids.first
         VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Text(title).font(.title2.bold()).lineLimit(1).accessibilityAddTraits(.isHeader)
+                Text(title).font(.title2.bold()).lineLimit(1).minimumScaleFactor(0.7).accessibilityAddTraits(.isHeader)
                 Spacer()
-                accessory.font(.subheadline.weight(.medium)).glassButton().controlSize(.small)
+                HStack(spacing: 8) {
+                    DurationMenu()
+                    accessory.glassButton()
+                }
+                .font(.subheadline.weight(.medium))
+                .controlSize(.small)
             }
             .padding(.horizontal)
             BigCards {
@@ -57,13 +69,25 @@ struct MixCarousel<Item: Identifiable, Accessory: View, Card: View>: View where 
         .onReceive(NotificationCenter.default.publisher(for: .channelWillOpen)) { _ in isOpening = true }
         .onChange(of: ids) { centered = ids.first }
         .onChange(of: isStopped) { if isStopped { stopped() } }
+        .onChange(of: current) { started = nil }
+        .onChange(of: isActive) { started = nil }
+        .onReceive(NotificationCenter.default.publisher(for: .previewStarted)) { ready in
+            if ready.object as? String == current { started = current }
+        }
         // Kapalı kanalın önünde beklenmez.
         .onReceive(NotificationCenter.default.publisher(for: .channelPreviewFailed)) { failed in
             if isActive, ids.count > 1, failed.object as? String == current { advance(from: current, in: ids) }
         }
-        .task(id: Turn(centered: current, isActive: isActive, ids: ids)) {
+        .task(id: Turn(centered: current, isActive: isActive, ids: ids, seconds: chosenSeconds)) {
             guard isActive, ids.count > 1 else { return }
-            guard (try? await Task.sleep(for: pause)) != nil else { return }
+            if chosenSeconds > 0, waitsForPlayback {
+                // Açılmayan yayının önünde 8 saniyeden çok beklenmez.
+                for _ in 0..<80 {
+                    if started == current { break }
+                    guard (try? await Task.sleep(for: .milliseconds(100))) != nil else { return }
+                }
+            }
+            guard (try? await Task.sleep(for: chosenSeconds > 0 ? .seconds(chosenSeconds) : pause)) != nil else { return }
             advance(from: current, in: ids)
         }
     }
@@ -102,6 +126,45 @@ struct PreviewSoundButton: View {
 /// Kartların sırası, bütün sekmelerde ortaktır. Kapalıyken listedeki sıra izlenir.
 enum CardOrder {
     static let key = "kartlarKarisik"
+}
+
+/// Kartların ve "Tara"nın ne kadar sonra sıradakine geçeceği, bütün sekmelerde ortaktır.
+enum CardDuration {
+    static let key = "kartSuresi"
+    /// Kartın kendi süresi kullanılır.
+    static let automatic = 0
+    static let choices = [3, 5, 10, 20, 30, 45, 60, 120, 180, 300]
+
+    static func title(_ seconds: Int) -> String {
+        switch seconds {
+        case automatic: "Otomatik"
+        case 60...: "\(seconds / 60) dakika"
+        default: "\(seconds) saniye"
+        }
+    }
+
+    /// Kullanıcı süre seçmediyse `standard`.
+    static func seconds(or standard: Double) -> Double {
+        let chosen = UserDefaults.standard.integer(forKey: key)
+        return chosen > 0 ? Double(chosen) : standard
+    }
+}
+
+/// Seçili süreyi gösteren saat simgeli menü. Süre seçiliyken renkli kalır.
+struct DurationMenu: View {
+    @AppStorage(CardDuration.key) private var seconds = CardDuration.automatic
+
+    var body: some View {
+        Menu {
+            Picker("Geçiş süresi", selection: $seconds) {
+                ForEach([CardDuration.automatic] + CardDuration.choices, id: \.self) { Text(CardDuration.title($0)).tag($0) }
+            }
+        } label: {
+            Label("Geçiş süresi", systemImage: "timer").labelStyle(.iconOnly)
+        }
+        .glassButton(isLit: seconds != CardDuration.automatic)
+        .accessibilityValue(CardDuration.title(seconds))
+    }
 }
 
 /// Açıkken menü rengiyle dolu kalır ve kartlar karışık gelir.
@@ -162,7 +225,7 @@ struct ChannelMix: View {
                 // `task` bağlanacak bir görünüm ister.
                 Color.clear.frame(height: 0)
             } else {
-                MixCarousel(title: "Kanallarda ne var?", items: channels, pause: .seconds(25)) {
+                MixCarousel(title: "Kanallarda ne var?", items: channels, pause: .seconds(25), waitsForPlayback: showsPreview && !radio.isOn) {
                     if isShuffled { round += 1 } else { page += 1 }
                 } accessory: {
                     HStack(spacing: 8) {
@@ -210,7 +273,7 @@ struct TitleMix<Accessory: View>: View {
         let shown = Array(all.dropFirst(page % pages * 12).prefix(12))
         if !shown.isEmpty {
             MixCarousel(
-                title: title, items: shown, pause: .seconds(25), finished: { page += 1 }
+                title: title, items: shown, pause: .seconds(25), waitsForPlayback: showsPreview && !radio.isOn, finished: { page += 1 }
             ) {
                 HStack(spacing: 8) {
                     if showsPreview { PreviewSoundButton() }
@@ -290,8 +353,11 @@ struct TitlePreview: View {
                 else { return }
             }
             if hasSound { PreviewSound.activate() }
-            if let url = await address(), !Task.isCancelled, await play(url) { return onReady() }
+            let isReady = if let url = await address(), !Task.isCancelled { await play(url) } else { false }
             guard !Task.isCancelled else { return }
+            // Açılamayanın afişi de seçilen süre kadar görünür.
+            NotificationCenter.default.post(name: .previewStarted, object: item.id)
+            if isReady { return onReady() }
             close()
             onFailure()
         }
@@ -319,7 +385,7 @@ struct TitlePreview: View {
             stream.preferredPeakBitRate = hasSound ? 4_000_000 : 1_500_000
             player.isMuted = !hasSound
             player.replaceCurrentItem(with: stream)
-            player.play()
+            player.playImmediately(atRate: 1)
             if await waits(5, for: { stream.presentationSize != .zero }, orUntil: { stream.status == .failed }) {
                 let length = stream.duration.seconds
                 if length.isFinite, length > 0 {
@@ -331,7 +397,7 @@ struct TitlePreview: View {
             player.replaceCurrentItem(with: nil)
             guard (try? await Task.sleep(for: .milliseconds(400))) != nil else { return false }
         }
-        let playback = VLCPlayback(url: url, opensFast: true, buffer: 0, isSilent: !hasSound, caching: 700)
+        let playback = VLCPlayback(url: url, opensFast: true, buffer: 0, isSilent: !hasSound, caching: 400)
         embedded = playback
         playback.play()
         let hasFailed = { playback.phase == .failed || playback.phase == .ended }
@@ -379,11 +445,11 @@ final class SongMix {
     /// Sıra değişince baştan başlanan tur.
     @ObservationIgnored private var firstRound = 0
     /// Hangi bölümün kartları olduğu. Her bölümün radyoları ayrıdır.
-    enum Kind { case genres, countries, favorites }
+    enum Kind { case genres, countries, account, favorites }
 
     let kind: Kind
-    /// Favorilerde şarkı adı göndermeyenler de gösterilir.
-    private var onlyFavorites: Bool { kind == .favorites }
+    /// Favoriler ve hesaptaki radyolar dışarıdan verilir, şarkı adı göndermeyenleri de gösterilir.
+    private var hasOwnStations: Bool { kind == .favorites || kind == .account }
 
     init(_ kind: Kind) { self.kind = kind }
 
@@ -404,11 +470,11 @@ final class SongMix {
         stations = isShuffled ? all.shuffled() : all
     }
 
-    /// Favorilerin kendisi ya da dünyada çok dinlenenlerin bu bölüme düşenleri.
-    func loadStations(favorites: [RadioStation]) async {
-        if onlyFavorites {
-            // Karıştırılmış sıra, favoriler değişmedikçe korunur.
-            if Set(stations) != Set(favorites) { setStations(favorites) }
+    /// Verilen radyolar ya da dünyada çok dinlenenlerin bu bölüme düşenleri.
+    func loadStations(own: [RadioStation]) async {
+        if hasOwnStations {
+            // Karıştırılmış sıra, radyolar değişmedikçe korunur.
+            if Set(stations) != Set(own) { setStations(own) }
             return
         }
         guard stations.isEmpty else { return }
@@ -418,11 +484,18 @@ final class SongMix {
         setStations(kind == .genres ? mix.genres : mix.countries)
     }
 
-    func load(favorites: [RadioStation]) async {
+    func load(own: [RadioStation] = []) async {
         defer { if !Task.isCancelled { isShuffling = false } }
-        await loadStations(favorites: favorites)
+        await loadStations(own: own)
         guard !stations.isEmpty else {
             cards = []
+            return
+        }
+        if kind == .account {
+            // Şarkı adı sorulmaz: her soru hesabın bir bağlantısını tutar. Çalan radyonun şarkısı kartta görünür.
+            let pages = (stations.count + Self.size - 1) / Self.size
+            cards = stations.dropFirst((round - firstRound) % pages * Self.size).prefix(Self.size)
+                .map { Card(station: $0, song: nil, picture: nil) }
             return
         }
         // Şarkı adı göndermeyen radyolar çok, yeterince kart çıkana kadar birkaç grup denenir.
@@ -431,7 +504,7 @@ final class SongMix {
         for step in 0..<min(3, groups) {
             let start = ((round - firstRound) * 3 + step) % groups * Self.size
             let asked = Array(stations[start..<min(start + Self.size, stations.count)])
-            found += await Self.cards(of: asked, includesSilent: onlyFavorites)
+            found += await Self.cards(of: asked, includesSilent: hasOwnStations)
             guard !Task.isCancelled else { return }
             if cards.isEmpty, !found.isEmpty { cards = found }
         }
@@ -469,7 +542,7 @@ struct SongCarousel: View {
 
     var body: some View {
         MixCarousel(
-            title: "Şu an çalan şarkılar", items: mix.cards, pause: .seconds(sounds ? 12 : 8), finished: mix.next,
+            title: mix.kind == .account ? "IPTV radyoların" : "Şu an çalan şarkılar", items: mix.cards, pause: .seconds(sounds ? 12 : 8), waitsForPlayback: sounds, finished: mix.next,
             stopAlignment: .trailing, stopInsets: EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 44), stopped: radio.leaveTour
         ) {
             HStack(spacing: 8) {
@@ -497,6 +570,9 @@ struct SongCarousel: View {
                     radio.tour(card.station, in: mix.cards.map(\.station))
                 }
                 .onChange(of: radio.phase) { _, phase in
+                    if phase == .playing, isCentered, radio.station?.id == card.id {
+                        NotificationCenter.default.post(name: .previewStarted, object: card.id)
+                    }
                     // Açılmayan radyonun önünde beklenmez.
                     guard phase == .failed, isCentered, radio.isTouring else { return }
                     NotificationCenter.default.post(name: .channelPreviewFailed, object: card.id)
@@ -510,14 +586,16 @@ struct SongCarousel: View {
     private var sounds: Bool { hasSound && !radio.isHeld }
 
     private func place(of station: RadioStation) -> String {
+        if station.isFromAccount { return station.tags ?? "" }
         let country = Locale(identifier: "tr").localizedString(forRegionCode: station.country)
         let genre = mix.kind == .genres ? RadioGenre.general.first(where: station.genres.contains)?.title : nil
         return [station.name, genre, country].compactMap { $0 }.joined(separator: " · ")
     }
 
     private func label(_ card: SongMix.Card) -> some View {
-        HStack(spacing: 14) {
-            AsyncImage(url: card.picture ?? card.station.logo) { $0.resizable().scaledToFill() } placeholder: {
+        let isOnAir = radio.station?.id == card.id
+        return HStack(spacing: 14) {
+            AsyncImage(url: card.picture ?? (isOnAir ? radio.picture : nil) ?? card.station.logo) { $0.resizable().scaledToFill() } placeholder: {
                 Image(systemName: "music.note").font(.largeTitle).foregroundStyle(.secondary)
             }
             .frame(width: 110, height: 110)
@@ -528,6 +606,9 @@ struct SongCarousel: View {
                 if let song = card.song {
                     Text(song.title).font(.headline).lineLimit(2)
                     Text(song.artist).font(.subheadline).lineLimit(1)
+                } else {
+                    Text(card.station.name).font(.headline).lineLimit(2)
+                    if isOnAir, let song = radio.song { Text(song.line).font(.subheadline).lineLimit(1) }
                 }
                 Text(place(of: card.station)).font(.caption).foregroundStyle(.secondary).lineLimit(1)
             }
@@ -535,7 +616,7 @@ struct SongCarousel: View {
             Spacer(minLength: 0)
             // Durdur düğmesinin yeri.
             Color.clear.frame(width: StopButton.size, height: 1)
-            Image(systemName: radio.station?.id == card.station.id ? "waveform" : "play.fill")
+            Image(systemName: isOnAir ? "waveform" : "play.fill")
                 .foregroundStyle(.tint)
                 .accessibilityHidden(true)
         }

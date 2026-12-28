@@ -37,7 +37,7 @@ private enum ScanItem {
     }
 }
 
-/// Araba radyosundaki tarama gibi: karışık içerikleri on ikişer saniye gösterir.
+/// Araba radyosundaki tarama gibi: karışık içerikleri seçilen süre kadar, seçilmediyse on ikişer saniye gösterir.
 struct ScanView: View {
     @Environment(AppModel.self) private var model
     let scan: Scan
@@ -50,12 +50,14 @@ struct ScanView: View {
     /// Kanal açılırken bağlantı bırakılır, çoğu hesap tek bağlantıya izin verir.
     @State private var isPaused = false
 
-    private static let seconds = 12.0
+    @AppStorage(CardDuration.key) private var chosenSeconds = CardDuration.automatic
+    private var seconds: Double { chosenSeconds > 0 ? Double(chosenSeconds) : 12 }
 
     private struct Turn: Equatable {
         let index: Int
         let isPlaying: Bool
         let isPaused: Bool
+        let seconds: Double
     }
 
     var body: some View {
@@ -91,6 +93,7 @@ struct ScanView: View {
         .navigationTitle("Tara")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.hidden, for: .tabBar)
+        .toolbar { DurationMenu() }
         .stopsRadio()
         .onAppear {
             // Alttaki sayfanın ön izlemesi bağlantısını bıraksın.
@@ -112,10 +115,12 @@ struct ScanView: View {
             if items.isEmpty { items = await pick() }
             isLoading = false
         }
-        .task(id: Turn(index: index, isPlaying: isPlaying, isPaused: isPaused)) {
+        .task(id: Turn(index: index, isPlaying: isPlaying, isPaused: isPaused, seconds: seconds)) {
             guard isPlaying, !isPaused else { return }
-            withAnimation(.linear(duration: Self.seconds)) { progress = 1 }
-            if (try? await Task.sleep(for: .seconds(Self.seconds))) != nil { advance() }
+            // Süre değişince çubuk baştan dolar.
+            progress = 0
+            withAnimation(.linear(duration: seconds)) { progress = 1 }
+            if (try? await Task.sleep(for: .seconds(seconds))) != nil { advance() }
         }
     }
 

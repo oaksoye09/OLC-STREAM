@@ -7,6 +7,8 @@ extension Notification.Name {
     static let channelWillOpen = Notification.Name("channelWillOpen")
     /// Ön izlenen kanal açılamadı. Nesnesi kanalın kimliğidir.
     static let channelPreviewFailed = Notification.Name("channelPreviewFailed")
+    /// Karttaki görüntü ya da ses geldi, seçilen süre o andan sonra işler. Nesnesi kartın kimliğidir.
+    static let previewStarted = Notification.Name("previewStarted")
 }
 
 extension View {
@@ -100,7 +102,10 @@ struct SilentChannel: View {
             for attempt in 0..<2 {
                 // Sunucunun eski bağlantıyı bırakması beklenir, çoğu hesap tek bağlantıya izin verir.
                 if attempt > 0 { guard (try? await Task.sleep(for: .seconds(1))) != nil else { return } }
-                if await open() { return onReady() }
+                if await open() {
+                    NotificationCenter.default.post(name: .previewStarted, object: item.id)
+                    return onReady()
+                }
                 close()
                 if Task.isCancelled { return }
             }
@@ -130,13 +135,14 @@ struct SilentChannel: View {
             stream.preferredPeakBitRate = hasSound ? 4_000_000 : 1_500_000
             player.isMuted = !hasSound
             player.replaceCurrentItem(with: stream)
-            player.play()
+            // Tampon dolmadan ilk kareyle başlar.
+            player.playImmediately(atRate: 1)
             // Bazı yayınlarda hata vermeden bekler veya yalnızca sesi çalar, görüntünün boyutu gelmez.
             if await waits(3, for: { stream.presentationSize != .zero }, orUntil: { stream.status == .failed }) { return true }
             player.replaceCurrentItem(with: nil)
             guard (try? await Task.sleep(for: .milliseconds(400))) != nil else { return false }
         }
-        let playback = VLCPlayback(url: model.rawLiveURL(for: item) ?? url, opensFast: true, buffer: 0, isSilent: !hasSound, caching: 500)
+        let playback = VLCPlayback(url: model.rawLiveURL(for: item) ?? url, opensFast: true, buffer: 0, isSilent: !hasSound, caching: 300)
         embedded = playback
         playback.play()
         guard await waits(8, for: { playback.time > 0 }, orUntil: { playback.phase == .failed || playback.phase == .ended })
