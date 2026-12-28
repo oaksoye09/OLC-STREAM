@@ -250,6 +250,8 @@ final class RadioPlayer {
         guard !isReconnecting, player.currentItem != nil, phase == .opening || phase == .playing else { return }
         switch player.timeControlStatus {
         case .playing:
+            // Radyo değişince eski yayının "çalıyor" haberi yeni bağlantı kurulmadan gelir.
+            guard player.currentItem?.status == .readyToPlay else { return }
             phase = .playing
             hasPlayed = true
             allowSleep()
@@ -265,7 +267,7 @@ final class RadioPlayer {
             phase = .opening
             stayAwake()
             reconnect(ifSilentFor: 8)
-        // Radyo değişirken bir an durmuş görünür. Durmuş kalırsa yayın kopmuştur.
+        // Durmuş kalırsa yayın kopmuştur.
         case .paused:
             stayAwake()
             reconnect(ifSilentFor: 1)
