@@ -20,7 +20,9 @@ public struct ScraperSiteClient: Sendable {
     private func page(at url: URL, solved: Bool) async throws -> String {
         if let html = try await attempt(url, solved: solved) { return html }
         if solved { throw SourceError.cloudflare }
-        guard let challenge, await challenge.solve(base) else { throw SourceError.cloudflare }
+        guard let challenge else { throw SourceError.cloudflare }
+        // İlk denemede tarayıcı isteğiyle açılır; doğrulama çerezle geçilebilir.
+        guard await challenge.solve(base) else { throw SourceError.cloudflare }
         guard let html = try await attempt(url, solved: true) else { throw SourceError.cloudflare }
         return html
     }

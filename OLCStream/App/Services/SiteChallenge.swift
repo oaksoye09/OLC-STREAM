@@ -9,10 +9,12 @@ import WebKit
 final class SiteChallenge: NSObject, SiteChallengeSolving, WKNavigationDelegate {
     static let shared = SiteChallenge()
 
+    private static let storageKey = "siteCloudflareCookies"
+
     /// Host başına geçerli çerez satırları (Set-Cookie biçiminden ad=değer...). Sayfa okurken kullanılır.
     private var cookies: [String: [String]] = [:]
-    private var waiting: [(url: URL, done: (Bool) -> Void)] = []
-    private var pending: (url: URL, done: (Bool) -> Void)?
+    private var waiting: [(url: URL, cookie: String?, done: (Bool) -> Void)] = []
+    private var pending: (url: URL, cookie: String?, done: (Bool) -> Void)?
     private var startedAt: Date?
     private var timer: Timer?
     private var window: UIWindow?
@@ -27,21 +29,27 @@ final class SiteChallenge: NSObject, SiteChallengeSolving, WKNavigationDelegate 
 
     private override init() {
         super.init()
+        cookies = (UserDefaults.standard.dictionary(forKey: Self.storageKey) as? [String: [String]]) ?? [:]
+    }
+
+    private func saveCookies() {
+        UserDefaults.standard.set(cookies, forKey: Self.storageKey)
     }
 
     /// Sitenin ana sayfası doğrulamayı geçene kadar bekler. Geçemediyse false.
     nonisolated func solve(_ base: URL) async -> Bool {
-        await open(base)
+        await open(base, cookie: nil)
     }
 
     nonisolated func cookie(for url: URL) async -> String? {
         await cookieHeader(for: url)
     }
 
-    func open(_ url: URL) async -> Bool {
+    /// Çerezle açık: doğrulama tartışmasız geçer; yeni çerezler de toplanır.
+    func open(_ url: URL, cookie: String?) async -> Bool {
         guard ["http", "https"].contains(url.scheme?.lowercased()) else { return false }
         return await withCheckedContinuation { continuation in
-            waiting.append((url, { continuation.resume(returning: $0) }))
+            waiting.append((url: url, cookie: cookie, done: { continuation.resume(returning: $0) }))
             step()
         }
     }
@@ -73,6 +81,7 @@ final class SiteChallenge: NSObject, SiteChallengeSolving, WKNavigationDelegate 
             lines.append(line)
         }
         cookies[key] = lines
+        saveCookies()
     }
 
     private static func key(_ host: String) -> String {
@@ -89,7 +98,9 @@ final class SiteChallenge: NSObject, SiteChallengeSolving, WKNavigationDelegate 
         pending = item
         startedAt = Date()
         showWindow()
-        web.load(URLRequest(url: item.url))
+        var request = URLRequest(url: item.url)
+        if let cookie = item.cookie { request.setValue(cookie, forHTTPHeaderField: "Cookie") }
+        web.load(request)
         timer?.invalidate()
         timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
             Task { @MainActor in self?.tick() }
@@ -133,6 +144,7 @@ final class SiteChallenge: NSObject, SiteChallengeSolving, WKNavigationDelegate 
                         existing.append(line)
                     }
                     self.cookies[key] = existing
+                    self.saveCookies()
                 }
             }
         }
