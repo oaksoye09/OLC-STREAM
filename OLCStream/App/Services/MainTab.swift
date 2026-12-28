@@ -8,12 +8,14 @@ enum MainTab: String, CaseIterable, Identifiable, Codable {
     case movie = "film"
     case series = "dizi"
     case radio = "radyo"
+    case cameras = "kamera"
     case discover = "kesfet"
 
     static let storageKey = "sekmeler"
-    /// iPhone daha fazlasını "Daha Fazla" sekmesine koyar.
-    static let limit = 5
-    static let standard: [MainTab] = [.home, .live, .movie, .series, .radio]
+    /// iPhone'un kendi çubuğu daha fazlasını "Daha Fazla" sekmesine koyar.
+    static let systemLimit = 5
+    static let limit = 7
+    static let standard: [MainTab] = [.home, .live, .movie, .series, .radio, .cameras]
 
     var id: String { rawValue }
 
@@ -30,7 +32,7 @@ enum MainTab: String, CaseIterable, Identifiable, Codable {
         case .live: .live
         case .movie: .movie
         case .series: .series
-        case .home, .radio, .discover: nil
+        case .home, .radio, .cameras, .discover: nil
         }
     }
 
@@ -38,6 +40,7 @@ enum MainTab: String, CaseIterable, Identifiable, Codable {
         switch self {
         case .home: "Ana sayfa"
         case .radio: "Radyo"
+        case .cameras: "Kamera"
         case .discover: "Keşfet"
         case .live, .movie, .series: kind?.title ?? ""
         }
@@ -47,6 +50,7 @@ enum MainTab: String, CaseIterable, Identifiable, Codable {
         switch self {
         case .home: "house"
         case .radio: "radio"
+        case .cameras: "video"
         case .discover: "sparkles.tv"
         case .live, .movie, .series: kind?.symbol ?? ""
         }

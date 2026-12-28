@@ -361,8 +361,8 @@ private struct RadioStop: ViewModifier {
         content
             .onAppear {
                 radio.stop()
-                PlayerPresence.openPlayers += 1
+                PlayerPresence.shared.openPlayers += 1
             }
-            .onDisappear { PlayerPresence.openPlayers = max(0, PlayerPresence.openPlayers - 1) }
+            .onDisappear { PlayerPresence.shared.openPlayers = max(0, PlayerPresence.shared.openPlayers - 1) }
     }
 }

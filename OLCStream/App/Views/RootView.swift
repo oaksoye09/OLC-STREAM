@@ -15,14 +15,21 @@ struct RootView: View {
     }
 
     var body: some View {
-        TabView(selection: $tab) {
-            ForEach(MainTab.visible(from: savedTabs, selected: tab)) { tab in
-                page(tab)
-                    .tabItem { Label(tab.title, systemImage: tab.symbol) }
-                    .tag(tab)
+        let tabs = MainTab.visible(from: savedTabs, selected: tab)
+        Group {
+            if tabs.count > MainTab.systemLimit {
+                WideTabView(selection: $tab, tabs: tabs) { page($0) }
+            } else {
+                TabView(selection: $tab) {
+                    ForEach(tabs) { tab in
+                        page(tab)
+                            .tabItem { Label(tab.title, systemImage: tab.symbol) }
+                            .tag(tab)
+                    }
+                }
+                .shrinkingTabBar()
             }
         }
-        .shrinkingTabBar()
         .cardZoomRoot()
         .onChange(of: links.requestedTab, initial: true) { _, requested in
             guard let requested else { return }
@@ -59,6 +66,7 @@ extension RootView {
         case .movie: LibraryView(kind: .movie)
         case .series: LibraryView(kind: .series)
         case .radio: NavigationStack { RadioView().mediaDestinations() }
+        case .cameras: DiscoverView(showsOnlyCameras: true)
         case .discover: DiscoverView()
         }
     }

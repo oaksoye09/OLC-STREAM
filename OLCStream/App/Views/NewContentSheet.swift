@@ -49,7 +49,7 @@ struct NewContentNotice: ViewModifier {
             result.items += new.prefix(12)
         }
         // İzlerken pencere açılmaz, bir sonraki açılışta gösterilir.
-        guard result.total == 0 || (PlayerPresence.openPlayers == 0 && AppLinks.shared.destination == nil) else { return }
+        guard result.total == 0 || (PlayerPresence.shared.openPlayers == 0 && AppLinks.shared.destination == nil) else { return }
         for (key, date) in dates { UserDefaults.standard.set(date, forKey: key) }
         if result.total > 0 { found = result }
     }
