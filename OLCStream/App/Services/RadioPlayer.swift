@@ -1,6 +1,7 @@
 import AVFoundation
 import MediaPlayer
 import StreamCore
+import UIKit
 
 /// Radyo, ekrandan çıkınca ve telefon kilitliyken de çalmayı sürdürür.
 @MainActor
@@ -28,11 +29,15 @@ final class RadioPlayer {
     @ObservationIgnored private var playerObservation: NSKeyValueObservation?
     @ObservationIgnored private var songReader: SongReader?
     @ObservationIgnored private var hasCommands = false
-    /// Yayın kendiliğinden durursa ya da bağlantı başarısız olursa yeniden açma görevi.
-    @ObservationIgnored private var retryTask: Task<Void, Never>?
-    @ObservationIgnored private var retries = 0
-    /// Duraklatma kullanıcıdan geldiyse otomatik yeniden açılmaz.
-    @ObservationIgnored private var pausedByUser = false
+    /// Takılan yayını izleyen ve gerekince yeniden bağlanan iş. Aynı anda yalnızca biri çalışır.
+    @ObservationIgnored private var recovery: Task<Void, Never>?
+    /// Yeni bağlantı sırada, eskisinin durum haberleri artık önemsiz.
+    @ObservationIgnored private var isReconnecting = false
+    @ObservationIgnored private var attempts = 0
+    /// Bu radyo açıldıktan sonra en az bir kez ses verdi.
+    @ObservationIgnored private var hasPlayed = false
+    @ObservationIgnored private var resumesAfterInterruption = false
+    @ObservationIgnored private var backgroundTask = UIBackgroundTaskIdentifier.invalid
 
     init(directory: RadioDirectory) {
         self.directory = directory
@@ -40,6 +45,8 @@ final class RadioPlayer {
         playerObservation = player.observe(\.timeControlStatus) { [weak self] _, _ in
             Task { @MainActor [weak self] in self?.playerChanged() }
         }
+        observeInterruptions()
+        observeStreamEnd()
     }
 
     func play(_ station: RadioStation, in list: [RadioStation]) {
@@ -48,14 +55,14 @@ final class RadioPlayer {
         try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .default)
         try? AVAudioSession.sharedInstance().setActive(true)
         connectCommands()
-        open(station)
+        start(station)
         Task { await directory.reportListening(to: station) }
     }
 
     /// Canlı yayın olduğu için duraklatmak bağlantıyı keser, sürdürmek yeniden bağlanır.
     func toggle() {
         guard let station else { return }
-        if phase == .stopped || phase == .failed { open(station) } else if pausedByUser { open(station) } else { pauseByUser() }
+        if phase == .stopped || phase == .failed { start(station) } else { pause() }
     }
 
     /// Başka bir video açılınca çağrılır.
@@ -86,9 +93,15 @@ final class RadioPlayer {
             .flatMap { try? JSONDecoder().decode([RadioStation].self, from: $0) } ?? []
     }
 
+    private func start(_ station: RadioStation) {
+        attempts = 0
+        hasPlayed = false
+        resumesAfterInterruption = false
+        open(station)
+    }
+
     private func open(_ station: RadioStation) {
-        retryTask?.cancel()
-        pausedByUser = false
+        isReconnecting = false
         phase = .opening
         song = nil
         let item = AVPlayerItem(url: station.url)
@@ -103,86 +116,160 @@ final class RadioPlayer {
         item.add(output)
         statusObservation = item.observe(\.status) { [weak self] item, _ in
             guard item.status == .failed else { return }
-            Task { @MainActor [weak self] in
-                guard let self, self.station == station else { return }
-                scheduleRetry(station)
-            }
+            let id = ObjectIdentifier(item)
+            Task { @MainActor [weak self] in self?.streamEnded(id) }
         }
-        NotificationCenter.default.removeObserver(self, name: .AVPlayerItemFailedToPlayToEndTime, object: nil)
-        NotificationCenter.default.addObserver(
-            self, selector: #selector(itemFailedToPlay(_:)), name: .AVPlayerItemFailedToPlayToEndTime, object: item)
         player.replaceCurrentItem(with: item)
         player.play()
+        reconnect(ifSilentFor: 12)
         updateLockScreen()
         Task { if await LockScreenArtwork.load(station.logo), self.station == station { updateLockScreen() } }
     }
 
-    /// Durmuş ya da hata vermiş canlı yayını birkaç saniye sonra tekrar açar; bekleme giderek uzar.
-    private func scheduleRetry(_ station: RadioStation) {
-        guard !pausedByUser else { return }
-        if phase != .opening { retries = min(retries + 1, 5) }
-        let delay = min(Double(1 << (retries - 1)), 16)
-        phase = .opening
-        updateLockScreen()
-        retryTask?.cancel()
-        retryTask = Task { @MainActor [weak self] in
-            try? await Task.sleep(for: .seconds(delay))
-            guard !Task.isCancelled, let self, self.station == station, !self.pausedByUser else { return }
-            self.open(station)
+    // MARK: - Yeniden bağlanma
+
+    private func streamEnded(_ item: ObjectIdentifier) {
+        guard !isReconnecting, let current = player.currentItem, ObjectIdentifier(current) == item else { return }
+        reconnect()
+    }
+
+    /// Yayın bu süre içinde ses vermezse yeniden bağlanır.
+    private func reconnect(ifSilentFor seconds: Double) {
+        recovery?.cancel()
+        recovery = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(seconds))
+            guard !Task.isCancelled, let self, player.timeControlStatus != .playing else { return }
+            reconnect()
         }
     }
 
-    private func pauseByUser() {
-        pausedByUser = true
-        pause()
+    /// Kesilen yayını giderek uzayan aralarla yeniden açar. Hiç açılmayan radyoda daha çabuk vazgeçer.
+    private func reconnect() {
+        recovery?.cancel()
+        guard let station else { return }
+        guard attempts < (hasPlayed ? 10 : 3) else {
+            close()
+            phase = .failed
+            updateLockScreen()
+            return
+        }
+        let delay = min(0.5 * pow(2, Double(attempts)), 10)
+        attempts += 1
+        isReconnecting = true
+        phase = .opening
+        updateLockScreen()
+        stayAwake()
+        recovery = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(delay))
+            guard !Task.isCancelled, let self else { return }
+            open(station)
+        }
     }
 
-    @objc private func itemFailedToPlay(_ note: Notification) {
-        guard let station else { return }
-        scheduleRetry(station)
+    /// Ses kesilince iOS arka plandaki uygulamayı uyutur, yeniden bağlanmak için süre ister.
+    private func stayAwake() {
+        guard backgroundTask == .invalid else { return }
+        backgroundTask = UIApplication.shared.beginBackgroundTask { [weak self] in
+            MainActor.assumeIsolated { self?.allowSleep() }
+        }
+    }
+
+    private func allowSleep() {
+        guard backgroundTask != .invalid else { return }
+        UIApplication.shared.endBackgroundTask(backgroundTask)
+        backgroundTask = .invalid
+    }
+
+    /// Sunucu bağlantıyı kapatınca canlı yayın "bitti" sayılır.
+    private func observeStreamEnd() {
+        for name in [AVPlayerItem.didPlayToEndTimeNotification, AVPlayerItem.failedToPlayToEndTimeNotification] {
+            NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] note in
+                guard let id = (note.object as? AVPlayerItem).map({ ObjectIdentifier($0) }) else { return }
+                MainActor.assumeIsolated { self?.streamEnded(id) }
+            }
+        }
+    }
+
+    /// Telefon çalınca radyo susar, görüşme bitince sürer. Kulaklık çıkarılınca susar.
+    private func observeInterruptions() {
+        let center = NotificationCenter.default
+        center.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: .main) {
+            [weak self] note in
+            let type = (note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt)
+                .flatMap(AVAudioSession.InterruptionType.init)
+            let options = (note.userInfo?[AVAudioSessionInterruptionOptionKey] as? UInt)
+                .map(AVAudioSession.InterruptionOptions.init)
+            let shouldResume = options?.contains(.shouldResume) == true
+            MainActor.assumeIsolated { self?.interruptionChanged(type, shouldResume: shouldResume) }
+        }
+        center.addObserver(forName: AVAudioSession.routeChangeNotification, object: nil, queue: .main) {
+            [weak self] note in
+            let reason = (note.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt)
+                .flatMap(AVAudioSession.RouteChangeReason.init)
+            guard reason == .oldDeviceUnavailable else { return }
+            MainActor.assumeIsolated {
+                if let self, self.phase == .playing || self.phase == .opening { self.pause() }
+            }
+        }
+    }
+
+    private func interruptionChanged(_ type: AVAudioSession.InterruptionType?, shouldResume: Bool) {
+        switch type {
+        case .began:
+            guard phase == .playing || phase == .opening else { return }
+            pause()
+            resumesAfterInterruption = true
+        case .ended:
+            guard resumesAfterInterruption, shouldResume, phase == .stopped, let station else { return }
+            try? AVAudioSession.sharedInstance().setActive(true)
+            start(station)
+        default: break
+        }
     }
 
     private func pause() {
-        retryTask?.cancel()
-        NotificationCenter.default.removeObserver(self, name: .AVPlayerItemFailedToPlayToEndTime, object: nil)
-        statusObservation = nil
-        songReader = nil
-        song = nil
-        player.replaceCurrentItem(with: nil)
+        close()
+        resumesAfterInterruption = false
         phase = .stopped
         updateLockScreen()
     }
 
+    private func close() {
+        recovery?.cancel()
+        isReconnecting = false
+        allowSleep()
+        statusObservation = nil
+        songReader = nil
+        song = nil
+        player.replaceCurrentItem(with: nil)
+    }
+
     private func playerChanged() {
-        guard player.currentItem != nil, phase != .failed else { return }
+        guard !isReconnecting, player.currentItem != nil, phase == .opening || phase == .playing else { return }
         switch player.timeControlStatus {
         case .playing:
-            retries = 0
             phase = .playing
-        case .waitingToPlayAtSpecifiedRate:
-            phase = .opening
-            // Bağlantı 12 saniye içinde açılmazsa durmuş sayılır ve yeniden denenir.
-            scheduleStallRetry()
-        // Telefon çaldı veya kulaklık çıkarıldı.
-        case .paused:
-            if phase == .opening, let station {
-                scheduleRetry(station)
-            } else {
-                pause()
+            hasPlayed = true
+            allowSleep()
+            recovery?.cancel()
+            // Bir süre sorunsuz çalan yayın takılırsa denemeler baştan sayılır.
+            recovery = Task { [weak self] in
+                try? await Task.sleep(for: .seconds(15))
+                guard !Task.isCancelled else { return }
+                self?.attempts = 0
             }
+        case .waitingToPlayAtSpecifiedRate:
+            guard phase == .playing else { return }
+            phase = .opening
+            stayAwake()
+            reconnect(ifSilentFor: 8)
+        // Radyo değişirken bir an durmuş görünür. Durmuş kalırsa yayın kopmuştur.
+        case .paused:
+            stayAwake()
+            reconnect(ifSilentFor: 1)
         @unknown default: break
         }
         updateLockScreen()
-    }
-
-    private func scheduleStallRetry() {
-        let station = station
-        retryTask?.cancel()
-        retryTask = Task { @MainActor [weak self] in
-            try? await Task.sleep(for: .seconds(12))
-            guard !Task.isCancelled, let self, let station, self.station == station, self.phase == .opening else { return }
-            self.scheduleRetry(station)
-        }
     }
 
     private func move(_ step: Int) {
@@ -211,7 +298,7 @@ final class RadioPlayer {
         hasCommands = true
         let center = MPRemoteCommandCenter.shared()
         add(center.playCommand) { if $0.phase != .playing { $0.toggle() } }
-        add(center.pauseCommand) { $0.pauseByUser() }
+        add(center.pauseCommand) { $0.pause() }
         add(center.togglePlayPauseCommand) { $0.toggle() }
         add(center.nextTrackCommand) { $0.move(1) }
         add(center.previousTrackCommand) { $0.move(-1) }
