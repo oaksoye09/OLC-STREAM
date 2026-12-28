@@ -44,13 +44,13 @@ public struct FilmFeed: Sendable {
         "UCPevkZnu1wCLM2y5Kzm10EQ",  // Film Şimdi
     ]
 
-    /// Filmi uygulamada açan bağlantı: "olcplayer://izle/p-B7KNcLdQM".
+    /// Filmi uygulamada açan bağlantı: "olcstream://izle/p-B7KNcLdQM".
     public static func link(to film: Film) -> URL? {
-        URL(string: "olcplayer://izle/\(film.id)")
+        URL(string: "olcstream://izle/\(film.id)")
     }
 
     public static func filmID(in link: URL) -> String? {
-        guard link.scheme == "olcplayer", link.host() == "izle" else { return nil }
+        guard link.scheme == "olcstream", link.host() == "izle" else { return nil }
         let id = link.lastPathComponent
         return isVideoID(id) ? id : nil
     }

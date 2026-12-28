@@ -57,7 +57,7 @@ struct DeviceSecretStore: SecretStore {
 
 /// Hesap bilgilerini Keychain'de, yalnızca bu cihazda ve kilit açıkken okunacak biçimde saklar.
 struct KeychainStore: SecretStore {
-    private static let service = "OlcPlayer.kaynak"
+    private static let service = "OlcStream.kaynak"
 
     func secret(for id: UUID) throws -> SourceSecret? {
         try data(for: id).map { try JSONDecoder().decode(SourceSecret.self, from: $0) }

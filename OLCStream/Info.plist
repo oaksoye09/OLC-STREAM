@@ -8,16 +8,16 @@
 	<string>OLC STREAM</string>
 	<key>BGTaskSchedulerPermittedIdentifiers</key>
 	<array>
-		<string>com.oaksoye09.OlcPlayer.yenile</string>
+		<string>com.oaksoye09.OlcStream.yenile</string>
 	</array>
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>
 			<key>CFBundleURLName</key>
-			<string>com.oaksoye09.OlcPlayer</string>
+			<string>com.oaksoye09.OlcStream</string>
 			<key>CFBundleURLSchemes</key>
 			<array>
-				<string>olcplayer</string>
+				<string>olcstream</string>
 			</array>
 		</dict>
 	</array>

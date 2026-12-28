@@ -55,7 +55,7 @@ struct FilmFeedTests {
 }
 
 @Test func filmBaglantisiYalnizcaVideoKimligiKabulEder() throws {
-    #expect(FilmFeed.filmID(in: try #require(URL(string: "olcplayer://izle/p-B7KNcLdQM"))) == "p-B7KNcLdQM")
-    #expect(FilmFeed.filmID(in: try #require(URL(string: "olcplayer://izle/kisa"))) == nil)
-    #expect(FilmFeed.filmID(in: try #require(URL(string: "olcplayer://sayfa/p-B7KNcLdQM"))) == nil)
+    #expect(FilmFeed.filmID(in: try #require(URL(string: "olcstream://izle/p-B7KNcLdQM"))) == "p-B7KNcLdQM")
+    #expect(FilmFeed.filmID(in: try #require(URL(string: "olcstream://izle/kisa"))) == nil)
+    #expect(FilmFeed.filmID(in: try #require(URL(string: "olcstream://sayfa/p-B7KNcLdQM"))) == nil)
 }

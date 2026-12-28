@@ -85,7 +85,7 @@ public struct RadioDirectory: Sendable {
             guard let url = URL(string: "https://\(server).api.radio-browser.info/json/\(path)") else { break }
             do {
                 // Sunucular uygulamaların kendini tanıtmasını ister.
-                let data = try await http.data(for: HTTPRequest(url: url, headers: ["User-Agent": "OlcPlayer"]))
+                let data = try await http.data(for: HTTPRequest(url: url, headers: ["User-Agent": "OLCStream"]))
                 return try JSONDecoder().decode(Response.self, from: data)
             } catch {
                 if error is CancellationError { throw error }

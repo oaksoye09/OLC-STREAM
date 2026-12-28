@@ -9,7 +9,7 @@ struct TitleLinkTests {
         #expect(TitleLink(url: try #require(link.url)) == link)
     }
 
-    @Test(arguments: ["olcplayer://yapim/live/tt0133093", "olcplayer://yapim/movie/..%2Fx", "https://yapim/movie/tt0133093"])
+    @Test(arguments: ["olcstream://yapim/live/tt0133093", "olcstream://yapim/movie/..%2Fx", "https://yapim/movie/tt0133093"])
     func rejectsOthers(text: String) throws {
         #expect(TitleLink(url: try #require(URL(string: text))) == nil)
     }

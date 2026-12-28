@@ -53,4 +53,4 @@ Kendi Xtream hesaplarındaki canlı yayın, film ve dizileri izlemek için kişi
 - `OLCStream/App/`: ekranlar, oynatıcı, saklama
 - `OLCStream/Packages/StreamCore/`: Xtream istemcisi, M3U okuyucusu, birleştirme ve arama. Linux'ta da çalışır: `swift test --package-path OLCStream/Packages/StreamCore`
 
-Hata ayıklama sürümü hazır içerikle açılabilir: `xcrun simctl launch booted com.oaksoye09.OlcPlayer -ekran canli`
+Hata ayıklama sürümü hazır içerikle açılabilir: `xcrun simctl launch booted com.oaksoye09.OlcStream -ekran canli`

@@ -11,7 +11,7 @@ public struct PlexDevice: Hashable, Codable, Sendable {
     var parameters: [(String, String)] {
         [
             ("X-Plex-Client-Identifier", clientID),
-            ("X-Plex-Product", "OlcPlayer"),
+            ("X-Plex-Product", "OLC STREAM"),
             ("X-Plex-Platform", "iOS"),
             ("X-Plex-Device", "iPhone"),
         ]
@@ -58,7 +58,7 @@ public struct PlexSignIn: Sendable {
     /// Kullanıcının tarayıcıda açıp onaylayacağı resmi Plex sayfası.
     public func approvalPage(for pin: Pin) -> URL {
         let query = [
-            ("clientID", device.clientID), ("code", pin.code), ("context[device][product]", "OlcPlayer"),
+            ("clientID", device.clientID), ("code", pin.code), ("context[device][product]", "OLC STREAM"),
         ].urlQuery
         return URL(string: "https://app.plex.tv/auth#?\(query)")!
     }
