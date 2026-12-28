@@ -29,6 +29,16 @@ struct RadioDirectoryTests {
         #expect(stations.first?.logo == nil)
     }
 
+    @Test func borrowsLogoFromSameStation() async throws {
+        let body = """
+            [{"stationuuid":"a","name":"VİRGİN RADYO","url":"https://r.test/a","countrycode":"TR","codec":"MP3","clickcount":9},
+             {"stationuuid":"b","name":"Virgin Radio Türkiye","url":"https://r.test/b","favicon":"https://r.test/v.png","countrycode":"TR","codec":"MP3","clickcount":5},
+             {"stationuuid":"c","name":"Radyo FM","url":"https://r.test/c","countrycode":"TR","codec":"MP3","clickcount":1}]
+            """
+        let stations = try await RadioDirectory(http: RadioServer(body: body)).stations(in: "TR")
+        #expect(stations.map { $0.logo?.lastPathComponent } == ["v.png", "v.png", nil])
+    }
+
     @Test func triesNextServer() async throws {
         let server = RadioServer(body: list, failingHost: "de1.api.radio-browser.info")
         #expect(try await RadioDirectory(http: server).stations(in: "TR").count == 1)

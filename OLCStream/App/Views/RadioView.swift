@@ -274,6 +274,7 @@ private struct RadioLoading: View {
 
 private struct StationList: View {
     @Environment(RadioPlayer.self) private var radio
+    @AppStorage(SongMix.enabledKey) private var showsSongs = true
     let stations: [RadioStation]
     var showsCountry = false
 
@@ -285,6 +286,9 @@ private struct StationList: View {
                         StationLogo(station: station)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(station.name).lineLimit(2)
+                            if let song = song(of: station) {
+                                Text(song.line).font(.caption).foregroundStyle(.tint).lineLimit(1)
+                            }
                             if showsCountry, !station.country.isEmpty {
                                 Text(RadioCountry.name(of: station.country)).font(.caption).foregroundStyle(.secondary)
                             }
@@ -304,22 +308,41 @@ private struct StationList: View {
                 .foregroundStyle(.tint)
             }
             .buttonStyle(.plain)
+            .task(id: showsSongs) { if showsSongs { await StationSongs.shared.follow(station) } }
         }
         .listStyle(.insetGrouped)
     }
+
+    private func song(of station: RadioStation) -> RadioSong? {
+        if radio.station?.id == station.id, let song = radio.song { return song }
+        return showsSongs ? StationSongs.shared.entries[station.id]?.song : nil
+    }
 }
 
+/// Radyonun logosu, yoksa çalan şarkının resmi, o da yoksa adının baş harfleri.
 struct StationLogo: View {
     let station: RadioStation
+    /// Verilirse logonun yerine geçer.
+    var picture: URL?
 
     var body: some View {
-        AsyncImage(url: station.logo) { $0.resizable().scaledToFit() } placeholder: {
-            Image(systemName: "radio").foregroundStyle(.secondary)
+        AsyncImage(url: picture ?? station.logo ?? StationSongs.shared.entries[station.id]?.picture) { image in
+            image.resizable().scaledToFit()
+        } placeholder: {
+            Text(initials).font(.headline).foregroundStyle(.secondary)
         }
         .frame(width: 44, height: 44)
         .background(.fill.tertiary)
         .clipShape(.rect(cornerRadius: 8))
         .accessibilityHidden(true)
+    }
+
+    private var initials: String {
+        let words = station.name.split { !$0.isLetter && !$0.isNumber }
+        // "Radyo Seymen" için "RS" yerine "S" daha ayırt edicidir.
+        let own = words.filter { !["radyo", "radio", "fm"].contains($0.lowercased()) }
+        return (own.isEmpty ? words : own).prefix(2).compactMap(\.first).map(String.init).joined()
+            .uppercased(with: Locale(identifier: "tr_TR"))
     }
 }
 
@@ -330,7 +353,7 @@ struct RadioBar: View {
     var body: some View {
         if let station = radio.station {
             HStack(spacing: 12) {
-                StationLogo(station: station)
+                StationLogo(station: station, picture: radio.picture)
                 VStack(alignment: .leading) {
                     Text(station.name).font(.headline).lineLimit(1)
                     Text(status).font(.caption).foregroundStyle(.secondary).lineLimit(1)
