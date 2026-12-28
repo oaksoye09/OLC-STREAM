@@ -469,16 +469,31 @@ struct RadioBar: View {
                         .labelStyle(.titleOnly)
                 }
                 let isOn = radio.isOn
-                Button(isOn ? "Duraklat" : "Çal", systemImage: isOn ? "pause.fill" : "play.fill") { radio.toggle() }
-                    .font(.title2)
-                Button("Radyoyu kapat", systemImage: "xmark") { radio.close() }
+                HStack(spacing: 0) {
+                    button(isOn ? "Duraklat" : "Çal", symbol: isOn ? "pause.fill" : "play.fill") { radio.toggle() }
+                        .font(.title2)
+                    button("Radyoyu kapat", symbol: "xmark") { radio.close() }
+                }
             }
-            .labelStyle(.iconOnly)
-            .padding(12)
+            .padding(.leading, 12)
+            .padding(.trailing, 6)
+            .padding(.vertical, 10)
+            // Düğmenin yanına denk gelen dokunuş arkadaki listede başka radyo açmaz.
+            .background { Color.clear.contentShape(.rect).onTapGesture {} }
             .glass(in: .rect(cornerRadius: 26))
             .padding(.horizontal)
             .padding(.bottom, 8)
         }
+    }
+
+    /// Parmağın rahat bulacağı büyüklükte düğme.
+    private func button(_ title: String, symbol: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol).frame(width: 48, height: 48).contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(.tint)
+        .accessibilityLabel(title)
     }
 
     private var status: String {
