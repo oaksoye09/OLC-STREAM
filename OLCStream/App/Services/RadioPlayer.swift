@@ -28,6 +28,11 @@ final class RadioPlayer {
     @ObservationIgnored private var playerObservation: NSKeyValueObservation?
     @ObservationIgnored private var songReader: SongReader?
     @ObservationIgnored private var hasCommands = false
+    /// Yayın kendiliğinden durursa ya da bağlantı başarısız olursa yeniden açma görevi.
+    @ObservationIgnored private var retryTask: Task<Void, Never>?
+    @ObservationIgnored private var retries = 0
+    /// Duraklatma kullanıcıdan geldiyse otomatik yeniden açılmaz.
+    @ObservationIgnored private var pausedByUser = false
 
     init(directory: RadioDirectory) {
         self.directory = directory
@@ -50,7 +55,7 @@ final class RadioPlayer {
     /// Canlı yayın olduğu için duraklatmak bağlantıyı keser, sürdürmek yeniden bağlanır.
     func toggle() {
         guard let station else { return }
-        if phase == .stopped || phase == .failed { open(station) } else { pause() }
+        if phase == .stopped || phase == .failed { open(station) } else if pausedByUser { open(station) } else { pauseByUser() }
     }
 
     /// Başka bir video açılınca çağrılır.
@@ -82,6 +87,8 @@ final class RadioPlayer {
     }
 
     private func open(_ station: RadioStation) {
+        retryTask?.cancel()
+        pausedByUser = false
         phase = .opening
         song = nil
         let item = AVPlayerItem(url: station.url)
@@ -98,17 +105,46 @@ final class RadioPlayer {
             guard item.status == .failed else { return }
             Task { @MainActor [weak self] in
                 guard let self, self.station == station else { return }
-                phase = .failed
-                updateLockScreen()
+                scheduleRetry(station)
             }
         }
+        NotificationCenter.default.removeObserver(self, name: .AVPlayerItemFailedToPlayToEndTime, object: nil)
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(itemFailedToPlay(_:)), name: .AVPlayerItemFailedToPlayToEndTime, object: item)
         player.replaceCurrentItem(with: item)
         player.play()
         updateLockScreen()
         Task { if await LockScreenArtwork.load(station.logo), self.station == station { updateLockScreen() } }
     }
 
+    /// Durmuş ya da hata vermiş canlı yayını birkaç saniye sonra tekrar açar; bekleme giderek uzar.
+    private func scheduleRetry(_ station: RadioStation) {
+        guard !pausedByUser else { return }
+        if phase != .opening { retries = min(retries + 1, 5) }
+        let delay = min(Double(1 << (retries - 1)), 16)
+        phase = .opening
+        updateLockScreen()
+        retryTask?.cancel()
+        retryTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .seconds(delay))
+            guard !Task.isCancelled, let self, self.station == station, !self.pausedByUser else { return }
+            self.open(station)
+        }
+    }
+
+    private func pauseByUser() {
+        pausedByUser = true
+        pause()
+    }
+
+    @objc private func itemFailedToPlay(_ note: Notification) {
+        guard let station else { return }
+        scheduleRetry(station)
+    }
+
     private func pause() {
+        retryTask?.cancel()
+        NotificationCenter.default.removeObserver(self, name: .AVPlayerItemFailedToPlayToEndTime, object: nil)
         statusObservation = nil
         songReader = nil
         song = nil
@@ -120,13 +156,33 @@ final class RadioPlayer {
     private func playerChanged() {
         guard player.currentItem != nil, phase != .failed else { return }
         switch player.timeControlStatus {
-        case .playing: phase = .playing
-        case .waitingToPlayAtSpecifiedRate: phase = .opening
+        case .playing:
+            retries = 0
+            phase = .playing
+        case .waitingToPlayAtSpecifiedRate:
+            phase = .opening
+            // Bağlantı 12 saniye içinde açılmazsa durmuş sayılır ve yeniden denenir.
+            scheduleStallRetry()
         // Telefon çaldı veya kulaklık çıkarıldı.
-        case .paused: pause()
+        case .paused:
+            if phase == .opening, let station {
+                scheduleRetry(station)
+            } else {
+                pause()
+            }
         @unknown default: break
         }
         updateLockScreen()
+    }
+
+    private func scheduleStallRetry() {
+        let station = station
+        retryTask?.cancel()
+        retryTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .seconds(12))
+            guard !Task.isCancelled, let self, let station, self.station == station, self.phase == .opening else { return }
+            self.scheduleRetry(station)
+        }
     }
 
     private func move(_ step: Int) {
@@ -155,7 +211,7 @@ final class RadioPlayer {
         hasCommands = true
         let center = MPRemoteCommandCenter.shared()
         add(center.playCommand) { if $0.phase != .playing { $0.toggle() } }
-        add(center.pauseCommand) { $0.pause() }
+        add(center.pauseCommand) { $0.pauseByUser() }
         add(center.togglePlayPauseCommand) { $0.toggle() }
         add(center.nextTrackCommand) { $0.move(1) }
         add(center.previousTrackCommand) { $0.move(-1) }
