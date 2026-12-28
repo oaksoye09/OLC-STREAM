@@ -1,22 +1,7 @@
 import StreamCore
 import SwiftUI
 
-/// Yol idarelerinin kendi adresinden verdiği kameralar, bölge bölge.
-struct CameraRegions: View {
-    var body: some View {
-        List {
-            Section {
-                ForEach(CameraRegion.allCases) { region in NavigationLink(region.rawValue, value: region) }
-            } footer: {
-                Text("ABD kameraları kesintisizdir. Londra kameraları birkaç dakikada bir yenilenen kısa videolardır. Kaynak: Caltrans. Powered by TfL Open Data.")
-            }
-        }
-        .listStyle(.insetGrouped)
-        .navigationTitle("Yol kameraları")
-        .navigationBarTitleDisplayMode(.inline)
-    }
-}
-
+/// Yol idaresinin kendi adresinden verdiği kameralar.
 struct TrafficCameraList: View {
     let region: CameraRegion
     @State private var cameras: [TrafficCamera]?
@@ -31,14 +16,10 @@ struct TrafficCameraList: View {
 
     var body: some View {
         List(shown) { camera in
-            NavigationLink(value: PlayRequest(title: camera.name, video: .direct(camera.stream))) {
-                HStack(spacing: 12) {
-                    WebPicture(url: camera.picture).frame(width: 112).clipShape(.rect(cornerRadius: 8))
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(camera.name).lineLimit(2)
-                        if !camera.place.isEmpty { Text(camera.place).font(.caption).foregroundStyle(.secondary) }
-                    }
-                }
+            if let stream = camera.stream {
+                NavigationLink(value: PlayRequest(title: camera.name, video: .direct(stream))) { label(camera) }
+            } else {
+                NavigationLink(value: camera) { label(camera) }
             }
         }
         .listStyle(.insetGrouped)
@@ -68,5 +49,66 @@ struct TrafficCameraList: View {
         }
         .navigationTitle(region.rawValue)
         .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private func label(_ camera: TrafficCamera) -> some View {
+        HStack(spacing: 12) {
+            if let picture = camera.picture {
+                WebPicture(url: picture).frame(width: 112).clipShape(.rect(cornerRadius: 8))
+            }
+            VStack(alignment: .leading, spacing: 2) {
+                Text(camera.name).lineLimit(2)
+                if !camera.place.isEmpty { Text(camera.place).font(.caption).foregroundStyle(.secondary) }
+            }
+        }
+    }
+}
+
+/// Yalnızca fotoğraf veren kamera. Ekranda kaldığı sürece fotoğraf yenilenir.
+struct CameraPhoto: View {
+    let camera: TrafficCamera
+    private static let interval = 20.0
+
+    @State private var photo: UIImage?
+    @State private var loadedAt: Date?
+    @State private var hasFailed = false
+
+    var body: some View {
+        VStack(spacing: 12) {
+            if let photo {
+                Image(uiImage: photo).resizable().scaledToFit()
+            } else if hasFailed {
+                ContentUnavailableView("Görüntü alınamadı", systemImage: "wifi.exclamationmark")
+            } else {
+                ProgressView("Yükleniyor")
+            }
+            if let loadedAt {
+                Text("Son alınan: \(loadedAt, format: .dateTime.hour().minute().second())")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .navigationTitle(camera.name)
+        .navigationBarTitleDisplayMode(.inline)
+        .task {
+            while !Task.isCancelled {
+                await load()
+                try? await Task.sleep(for: .seconds(Self.interval))
+            }
+        }
+    }
+
+    private func load() async {
+        guard let address = camera.picture else { return }
+        let request = URLRequest(url: address, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 15)
+        let data = try? await URLSession.shared.data(for: request).0
+        guard !Task.isCancelled else { return }
+        guard let image = data.flatMap(UIImage.init(data:)) else {
+            hasFailed = true
+            return
+        }
+        photo = image
+        loadedAt = .now
     }
 }

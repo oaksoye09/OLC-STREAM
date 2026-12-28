@@ -8,7 +8,6 @@ enum DiscoverPage: Hashable {
     case onlyOnSite
     case cityCameras
     case cameraCountries
-    case trafficCameras
 }
 
 /// "Keşfet": kullanıcının platformları ile resmi ve ücretsiz yayınlar.
@@ -42,6 +41,14 @@ struct DiscoverView: View {
                             value: DiscoverPage.onlyOnSite)
                     }
                     RowGroup(title: "Kameralar") {
+                        GroupRow(
+                            title: "Türkiye, il il belediyeler", count: FreeChannel.cityCameras.count,
+                            value: DiscoverPage.cityCameras)
+                        ForEach(CameraRegion.allCases) { region in
+                            NavigationLink(value: region) { RowLabel(title: region.rawValue) }
+                        }
+                    }
+                    RowGroup(title: "YouTube kameraları") {
                         ForEach(WebVideoList.cameras) { list in
                             let title = list.title.replacingOccurrences(of: "Kameralar: ", with: "").capitalizedFirst
                             if list.title == "Kameralar: diğer ülkeler" {
@@ -49,20 +56,14 @@ struct DiscoverView: View {
                             } else {
                                 GroupRow(title: title, count: list.videos.count, value: list)
                             }
-                            if list.title == "Kameralar: Türkiye" {
-                                GroupRow(
-                                    title: "Türkiye, il il belediyeler", count: FreeChannel.cityCameras.count,
-                                    value: DiscoverPage.cityCameras)
-                            }
                         }
-                        NavigationLink(value: DiscoverPage.trafficCameras) { RowLabel(title: "YouTube'suz yol kameraları") }
                     }
                     RowGroup(title: "Resmi YouTube kanalları") {
                         ForEach(OfficialChannel.all) { channel in
                             NavigationLink(value: channel) { RowLabel(title: channel.name) }
                         }
                     }
-                    Text("Ücretsiz yayınlar sahiplerinin YouTube'daki kendi yayınlarıdır ve uygulamanın içinde açılır. Hesap eklemen gerekmez.")
+                    Text("Ücretsiz yayınlar sahiplerinin YouTube'daki kendi yayınlarıdır ve uygulamanın içinde açılır. Hesap eklemen gerekmez. Ülke kameraları yol idarelerinin kendi adresindendir: Caltrans, DelDOT, Iowa DOT, data.gov.hk, Vegagerðin, NZ Transport Agency. Powered by TfL Open Data.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                         .padding(.horizontal, 34)
@@ -75,7 +76,6 @@ struct DiscoverView: View {
                 switch page {
                 case .radio: RadioView()
                 case .cameraCountries: CameraCountries()
-                case .trafficCameras: CameraRegions()
                 case .onlyOnSite:
                     PageList(title: "Yalnızca kendi sitesinde", pages: FreeChannel.onlyOnSite) { opened = WebPage(url: $0) }
                 case .cityCameras:
@@ -86,6 +86,7 @@ struct DiscoverView: View {
                 FreeFilmsView(group: group)
             }
             .navigationDestination(for: CameraRegion.self) { TrafficCameraList(region: $0) }
+            .navigationDestination(for: TrafficCamera.self) { CameraPhoto(camera: $0) }
             .navigationDestination(for: OfficialChannel.self) { OfficialChannelView(channel: $0) }
             .mediaDestinations()
         }

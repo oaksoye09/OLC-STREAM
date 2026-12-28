@@ -86,7 +86,7 @@ struct DemoRoot: View {
         case "ucretsiz": RootView(tab: .free)
         case "ana": RootView(tab: .home)
         case "bildirimler": NavigationStack { NotificationSettingsView() }
-        case "yol-kameralari": NavigationStack { TrafficCameraList(region: .losAngeles) }
+        case "yol-kameralari": NavigationStack { TrafficCameraList(region: .hongKong) }
         case "radyo": NavigationStack { RadioView().mediaDestinations() }
         case "radyo-tur":
             let path: NavigationPath = {
@@ -96,7 +96,7 @@ struct DemoRoot: View {
             }()
             DiscoverView(path: path)
         case "resmi-kanal": NavigationStack { OfficialChannelView(channel: OfficialChannel.all[0]).mediaDestinations() }
-        case "acilis": FamilyScene(sky: .rain, isDay: false, time: 2.6).ignoresSafeArea()
+        case "acilis": FamilyScene(sky: .rain, isDay: false, icon: .blue, time: 2.6).ignoresSafeArea()
         case "takvim": NavigationStack { CalendarView() }
         case "favoriler": NavigationStack { CollectionView() }
         case "ucretsiz-film": NavigationStack { FreeFilmsView(group: FreeFilms.groups[0]) }

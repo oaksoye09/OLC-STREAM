@@ -9,6 +9,9 @@ struct OpeningScene: ViewModifier {
     @Environment(WeatherModel.self) private var weather
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @AppStorage(Self.enabledKey) private var isEnabled = true
+    @AppStorage(AppColor.iconKey) private var icon = AppColor.purple
+    @AppStorage(AppColor.alwaysDarkKey) private var alwaysDark = false
+    @Environment(\.colorScheme) private var scheme
     @State private var isFinished = false
     @State private var start = Date.now
 
@@ -16,8 +19,9 @@ struct OpeningScene: ViewModifier {
         content.overlay {
             if isEnabled, !isFinished, !reduceMotion {
                 TimelineView(.animation) { timeline in
-                    FamilyScene(sky: sky, isDay: isDay, time: timeline.date.timeIntervalSince(start))
+                    FamilyScene(sky: sky, isDay: isDay, icon: icon, time: timeline.date.timeIntervalSince(start))
                 }
+                .environment(\.colorScheme, alwaysDark ? .dark : scheme)
                 .ignoresSafeArea()
                 .contentShape(.rect)
                 .onTapGesture { finish() }
@@ -61,6 +65,8 @@ struct OpeningScene: ViewModifier {
 struct FamilyScene: View {
     let sky: Sky
     let isDay: Bool
+    /// Televizyonda görünen simge.
+    let icon: AppColor
     let time: Double
 
     private static let wall = Color(hex: 0x171A24)
@@ -229,27 +235,27 @@ struct FamilyScene: View {
     private func drawTelevision(in context: GraphicsContext) {
         context.box(96, 90, 208, 128, 10, Color(hex: 0x050608))
         let picture = CGRect(x: 103, y: 97, width: 194, height: 114)
+        let screen = Path(roundedRect: picture, cornerRadius: 6)
+        context.fill(screen, with: .color(icon.tint))
         context.fill(
-            Path(roundedRect: picture, cornerRadius: 6),
+            screen,
             with: .linearGradient(
-                Gradient(colors: [Color(hex: 0x793EEF), Color(hex: 0x251161)]),
+                Gradient(colors: [.black.opacity(0.35), .black.opacity(0.8)]),
                 startPoint: picture.origin, endPoint: CGPoint(x: picture.maxX, y: picture.maxY)))
         // Yakındayken simge ekranı kaplamasın diye odadan daha yavaş küçülür.
         let size = pow(zoom, -0.66)
         var symbol = context
         symbol.translateBy(x: 200, y: 154)
         symbol.scaleBy(x: size, y: size)
-        // Uygulama simgesindeki halka ve üçgen.
-        symbol.stroke(
-            Path(ellipseIn: CGRect(x: -29.3, y: -29.3, width: 58.6, height: 58.6)), with: .color(.white), lineWidth: 9.4)
-        var triangle = Path()
-        triangle.move(to: CGPoint(x: -7, y: -13))
-        triangle.addLine(to: CGPoint(x: 15, y: 0))
-        triangle.addLine(to: CGPoint(x: -7, y: 13))
-        triangle.closeSubpath()
-        symbol.fill(triangle, with: .color(Color(hex: 0xFF8A3D)))
-        symbol.stroke(
-            triangle, with: .color(Color(hex: 0xFF8A3D)), style: StrokeStyle(lineWidth: 2.5, lineJoin: .round))
+        let square = CGRect(x: -48, y: -48, width: 96, height: 96)
+        let outline = Path(roundedRect: square, cornerRadius: 22, style: .continuous)
+        var shadow = symbol
+        shadow.addFilter(.shadow(color: .black.opacity(0.6), radius: 6 * size, y: 3 * size))
+        shadow.fill(outline, with: .color(.black))
+        var face = symbol
+        face.clip(to: outline)
+        face.draw(Image(icon.picture), in: square)
+        symbol.stroke(outline, with: .color(.white.opacity(0.25)), lineWidth: 0.8)
 
         context.box(80, 232, 240, 16, 5, Color(hex: 0x4B3A30))
         context.box(100, 248, 10, 14, 2, Color(hex: 0x3A2D25))
