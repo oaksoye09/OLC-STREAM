@@ -23,7 +23,7 @@ struct RadioView: View {
     @State private var isShown = false
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.isTabVisible) private var isTabVisible
-    @AppStorage(PreviewSound.key) private var hasSound = true
+    @AppStorage(PreviewSound.radioKey) private var hasSound = true
     @AppStorage(SongMix.enabledKey) private var showsSongs = true
 
     /// Her bölüm kendi radyolarını gezer.

@@ -102,6 +102,8 @@ struct MixCarousel<Item: Identifiable, Accessory: View, Card: View>: View where 
 /// Sekmelerin başındaki kartların sesi. Açık gelir, kartın yanındaki hoparlörle kapanır.
 enum PreviewSound {
     static let key = "onIzlemeSesi"
+    /// Radyo kartları ayrıdır: film veya kanal ön izlemesini susturmak radyoyu susturmaz.
+    static let radioKey = "radyoKartSesi"
 
     /// Telefon sessiz moddayken de ses gelsin.
     static func activate() {
@@ -556,7 +558,7 @@ struct SongCarousel: View {
     }
 
     @Environment(RadioPlayer.self) private var radio
-    @AppStorage(PreviewSound.key) private var hasSound = true
+    @AppStorage(PreviewSound.radioKey) private var hasSound = true
     @AppStorage(CardOrder.key) private var isShuffled = false
     let mix: SongMix
 

@@ -13,6 +13,12 @@ extension RadioStation {
 
     var isFromAccount: Bool { id.hasPrefix(Self.accountPrefix) }
 
+    /// Xtream hesabının ham yayını. Parça parça gelen (m3u8) yayının ilk parçası saniyeler sürebilir, bu hemen akar.
+    fileprivate var rawURL: URL? {
+        guard isFromAccount, url.pathExtension == "m3u8", url.pathComponents.contains("live") else { return nil }
+        return url.deletingPathExtension().appendingPathExtension("ts")
+    }
+
     /// Uygulamanın dışına verilebilecek hâli.
     var shareable: RadioStation {
         guard isFromAccount, let blank = URL(string: "about:blank") else { return self }
@@ -73,9 +79,9 @@ final class RadioPlayer {
     /// Bu radyo açıldıktan sonra en az bir kez ses verdi.
     @ObservationIgnored private var hasPlayed = false
     @ObservationIgnored private var resumesAfterInterruption = false
-    /// iPhone'un oynatıcısının açamadığı hesap radyosunu VLC çalar.
     @ObservationIgnored private var vlc: VLCPlayback?
-    @ObservationIgnored private var needsVLC: Set<String> = []
+    /// Alışılmış oynatıcısında açılmayan, öbürüyle denenen hesap radyoları.
+    @ObservationIgnored private var usesOther: Set<String> = []
     @ObservationIgnored private var backgroundTask = UIBackgroundTaskIdentifier.invalid
 
     init(directory: RadioDirectory) {
@@ -260,8 +266,10 @@ final class RadioPlayer {
         phase = .opening
         song = nil
         closeVLC()
-        if needsVLC.contains(station.id) { return openInVLC(station) }
+        // Ham yayını iPhone'un oynatıcısı açamaz, VLC açar. Açılmazsa sıra ötekine gelir.
+        if (station.rawURL != nil) != usesOther.contains(station.id) { return openInVLC(station) }
         let item = station.isFromAccount ? StreamIdentity.item(url: station.url) : AVPlayerItem(url: station.url)
+        if station.isFromAccount { item.preferredForwardBufferDuration = 1 }
         let reader = SongReader { [weak self] text in
             guard let self, self.station == station else { return }
             song = RadioSong(streamTitle: text, isTurkish: station.country == "TR")
@@ -279,7 +287,7 @@ final class RadioPlayer {
         }
         player.replaceCurrentItem(with: item)
         player.play()
-        reconnect(ifSilentFor: station.isFromAccount ? 4 : 3)
+        reconnect(ifSilentFor: !station.isFromAccount ? 3 : usesOther.contains(station.id) ? 8 : 4)
         updateLockScreen()
         Task {
             if await LockScreenArtwork.loadRadio(station), self.station == station { updateLockScreen() }
@@ -288,10 +296,7 @@ final class RadioPlayer {
 
     private func openInVLC(_ station: RadioStation) {
         player.replaceCurrentItem(with: nil)
-        // Bazı hesaplar radyoyu yalnızca ham yayın olarak verir.
-        let isLive = station.url.pathExtension == "m3u8" && station.url.pathComponents.contains("live")
-        let url = isLive ? station.url.deletingPathExtension().appendingPathExtension("ts") : station.url
-        let vlc = VLCPlayback(url: url, opensFast: true, buffer: 0)
+        let vlc = VLCPlayback(url: station.rawURL ?? station.url, opensFast: true, buffer: 0, caching: 500)
         self.vlc = vlc
         vlc.phaseChanged = { [weak self, weak vlc] next in
             guard let self, let vlc, self.vlc === vlc else { return }
@@ -312,7 +317,7 @@ final class RadioPlayer {
         UIApplication.shared.isIdleTimerDisabled = false
         recovery?.cancel()
         recovery = Task { [weak self] in
-            guard (try? await Task.sleep(for: .seconds(7))) != nil, let self, phase != .playing else { return }
+            guard (try? await Task.sleep(for: .seconds(6))) != nil, let self, phase != .playing else { return }
             reconnect()
         }
         updateLockScreen()
@@ -344,10 +349,10 @@ final class RadioPlayer {
     private func reconnect() {
         recovery?.cancel()
         guard let station else { return }
-        if station.isFromAccount, !hasPlayed, needsVLC.insert(station.id).inserted { return open(station) }
+        if station.isFromAccount, !hasPlayed, usesOther.insert(station.id).inserted { return open(station) }
         guard attempts < (hasPlayed ? 10 : station.isFromAccount ? 0 : 3) else {
             // Sonraki dokunuşta iki oynatıcı da yeniden denenir.
-            if !hasPlayed { needsVLC.remove(station.id) }
+            if !hasPlayed { usesOther.remove(station.id) }
             disconnect()
             phase = .failed
             updateLockScreen()
