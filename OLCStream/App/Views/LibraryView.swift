@@ -334,8 +334,14 @@ struct CategoryView: View {
     var body: some View {
         Group {
             if items.first?.kind == .live {
-                List(items) { MediaRow(item: $0) }
-                    .listStyle(.insetGrouped)
+                List {
+                    Section {
+                        ForEach(items) { MediaRow(item: $0) }
+                    } footer: {
+                        if ActorPhotos.isActorCategory(title) { Text("Oyuncu fotoğrafları: Vikipedi, Wikimedia Commons") }
+                    }
+                }
+                .listStyle(.insetGrouped)
             } else {
                 ScrollView {
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 104), spacing: 12, alignment: .top)], spacing: 16) {
@@ -347,5 +353,10 @@ struct CategoryView: View {
         }
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
+        .task {
+            if items.first?.kind == .live, ActorPhotos.isActorCategory(title) {
+                await ActorPortraits.shared.load(items.map(\.name))
+            }
+        }
     }
 }

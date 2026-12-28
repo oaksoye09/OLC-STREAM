@@ -101,10 +101,11 @@ struct Artwork: View {
     let item: MediaItem
 
     var body: some View {
-        AsyncImage(url: model.artworkURL(of: item)) { phase in
+        let portrait = item.kind == .live ? ActorPortraits.shared.photos[item.name] : nil
+        AsyncImage(url: portrait ?? model.artworkURL(of: item)) { phase in
             if let image = phase.image {
                 image.resizable()
-                    .aspectRatio(contentMode: item.kind == .live ? .fit : .fill)
+                    .aspectRatio(contentMode: item.kind == .live && portrait == nil ? .fit : .fill)
             } else {
                 Rectangle()
                     .fill(.tint.opacity(0.16))
