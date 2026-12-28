@@ -128,7 +128,7 @@ struct FamilyScene: View {
         drawName(in: title)
     }
 
-    /// Uygulamanın adı. "OLC" sözcüğünün C harfi, kırmızı daire içinde Türk bayrağının ay yıldızıdır.
+    /// Uygulamanın adı. "OLC" sözcüğünün C harfi kırmızı bir ay yıldızdır.
     private func drawName(in context: GraphicsContext) {
         func text(_ string: String) -> GraphicsContext.ResolvedText {
             context.resolve(Text(string).font(.system(size: 38, weight: .bold)).foregroundStyle(.white))
@@ -140,36 +140,29 @@ struct FamilyScene: View {
         let after = text(String(parts[1]))
         let unlimited = CGSize(width: 1000, height: 1000)
         let beforeWidth = before.measure(in: unlimited).width
-        let radius = 20.0
-        let gap = 4.0
-        let badgeWidth = 2 * (radius + gap)
-        var x = middle.x - (beforeWidth + badgeWidth + after.measure(in: unlimited).width) / 2
+        let radius = 22.0
+        let gap = 3.0
+        let moonWidth = 2 * (radius + gap)
+        var x = middle.x - (beforeWidth + moonWidth + after.measure(in: unlimited).width) / 2
         context.draw(before, at: CGPoint(x: x, y: middle.y), anchor: .leading)
         x += beforeWidth + gap + radius
-        context.fill(circle(x, middle.y, radius), with: .color(Color(hex: 0xE30A17)))
-        drawCrescent(at: CGPoint(x: x - 4, y: middle.y), radius: 11, in: context)
+        let red = GraphicsContext.Shading.color(Color(hex: 0xFF2D3A))
+        let hollow = circle(x + 0.34 * radius, middle.y, 0.81 * radius)
+        context.fill(circle(x, middle.y, radius).subtracting(hollow), with: red)
+        context.fill(star(at: CGPoint(x: x + 0.44 * radius, y: middle.y), radius: 0.5 * radius), with: red)
         context.draw(after, at: CGPoint(x: x + radius + gap, y: middle.y), anchor: .leading)
-    }
-
-    /// Ay yıldız, Türk Bayrağı Kanunu'ndaki oranlarla: iç daire dış dairenin 0,8'i, yıldızın dairesi yarısı kadardır.
-    private func drawCrescent(at center: CGPoint, radius: Double, in context: GraphicsContext) {
-        let moon = circle(center.x, center.y, radius)
-            .subtracting(circle(center.x + 0.25 * radius, center.y, 0.8 * radius))
-        context.fill(moon, with: .color(.white))
-        let starCenter = CGPoint(x: center.x + 1.283 * radius, y: center.y)
-        context.fill(star(at: starCenter, radius: 0.5 * radius), with: .color(.white))
     }
 
     private func circle(_ x: Double, _ y: Double, _ radius: Double) -> Path {
         Path(ellipseIn: CGRect(x: x - radius, y: y - radius, width: 2 * radius, height: 2 * radius))
     }
 
-    /// Bir ucu sola, aya bakan beş köşeli yıldız.
+    /// Bir ucu yukarı bakan beş köşeli yıldız.
     private func star(at center: CGPoint, radius: Double) -> Path {
         var path = Path()
         path.addLines(
             (0..<10).map { index in
-                let angle = Double.pi + Double(index) * .pi / 5
+                let angle = -Double.pi / 2 + Double(index) * .pi / 5
                 let distance = index.isMultiple(of: 2) ? radius : radius * 0.382
                 return CGPoint(x: center.x + distance * cos(angle), y: center.y + distance * sin(angle))
             })
