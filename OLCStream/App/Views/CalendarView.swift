@@ -36,7 +36,7 @@ struct CalendarView: View {
     var body: some View {
         List {
             Section { monthGrid }
-            Section(dayTitle) {
+            Section(Self.title(of: selected)) {
                 if let airings {
                     let today = airings[selected] ?? []
                     if today.isEmpty { Text("Bu gün yeni bölüm yok.").foregroundStyle(.secondary) }
@@ -53,25 +53,11 @@ struct CalendarView: View {
                     ProgressView().frame(maxWidth: .infinity)
                 }
             }
-            if let entries = phone.entries[selected] {
-                Section("iPhone takvimin") {
-                    ForEach(entries) { entry in
-                        HStack(spacing: 12) {
-                            Circle().fill(entry.color).frame(width: 10, height: 10)
-                            VStack(alignment: .leading) {
-                                Text(entry.title)
-                                Text([entry.time ?? "Bütün gün", entry.calendar].filter { !$0.isEmpty }.joined(separator: " · "))
-                                    .font(.caption).foregroundStyle(.secondary)
-                            }
-                        }
-                        .accessibilityElement(children: .combine)
-                    }
-                }
-            }
             phoneSection
             if model.followedSeries.isEmpty {
-                Text("Takvim, favorilere eklediğin ve izlediğin dizilerden oluşur.").foregroundStyle(.secondary)
+                Text("Yeni bölümler, favorilere eklediğin ve izlediğin dizilerden gelir.").foregroundStyle(.secondary)
             }
+            if phone.isAllowed { agenda }
         }
         .navigationTitle("Takvim")
         .navigationBarTitleDisplayMode(.inline)
@@ -113,7 +99,9 @@ struct CalendarView: View {
 
     private func loadPhone() {
         guard let interval = Self.calendar.dateInterval(of: .month, for: month) else { return }
-        phone.load(interval, calendar: Self.calendar, key: Self.key)
+        // Ayın sonuna gelindiğinde liste boş kalmasın diye sonraki ay da okunur.
+        let end = Self.calendar.date(byAdding: .month, value: 1, to: interval.end) ?? interval.end
+        phone.load(DateInterval(start: interval.start, end: end), calendar: Self.calendar, key: Self.key)
     }
 
     private func writeEpisodes() {
@@ -139,8 +127,32 @@ struct CalendarView: View {
         WatchProgress.EpisodeMark(season: airing.episode.season, number: airing.episode.number).text
     }
 
-    private var dayTitle: String {
-        guard let date = try? Date(selected, strategy: .iso8601.year().month().day()) else { return selected }
+    /// iPhone takvimindeki kayıtlar, seçilen günden başlayarak gün gün.
+    @ViewBuilder private var agenda: some View {
+        let first = selected.hasPrefix(Self.key(month).prefix(7)) ? selected : "\(Self.key(month).prefix(7))-01"
+        let days = phone.entries.keys.filter { $0 >= first }.sorted()
+        if days.isEmpty {
+            Section("iPhone takvimin") { Text("Yaklaşan kayıt yok.").foregroundStyle(.secondary) }
+        }
+        ForEach(days, id: \.self) { day in
+            Section(Self.title(of: day)) {
+                ForEach(phone.entries[day] ?? []) { entry in
+                    HStack(spacing: 12) {
+                        Circle().fill(entry.color).frame(width: 10, height: 10)
+                        VStack(alignment: .leading) {
+                            Text(entry.title)
+                            Text([entry.time ?? "Bütün gün", entry.calendar].filter { !$0.isEmpty }.joined(separator: " · "))
+                                .font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
+                    .accessibilityElement(children: .combine)
+                }
+            }
+        }
+    }
+
+    private static func title(of day: String) -> String {
+        guard let date = try? Date(day, strategy: .iso8601.year().month().day()) else { return day }
         // Tarih UTC gece yarısıdır, aynı saat diliminde yazılmazsa gün kayabilir.
         var style = Date.FormatStyle(date: .complete, time: .omitted, locale: Locale(identifier: "tr_TR"))
         style.timeZone = .gmt
