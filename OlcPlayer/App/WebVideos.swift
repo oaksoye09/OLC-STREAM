@@ -46,9 +46,6 @@ struct WebVideoList: Identifiable, Hashable, Decodable {
         .map { WebVideoList(title: $0.key, videos: $0.value) }
         .sorted { $0.title.compare($1.title, locale: Locale(identifier: "tr_TR")) == .orderedAscending }
     }()
-
-    /// Canlı sekmesinde de gösterilen televizyon kanalları.
-    static let television = Array(live.prefix(4))
 }
 
 /// Bir listeden izlenecek video. Listedeki diğerlerine oynatıcıdan geçilir.

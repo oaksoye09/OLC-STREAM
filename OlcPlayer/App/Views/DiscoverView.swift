@@ -34,8 +34,8 @@ struct DiscoverView: View {
                     RowGroup(title: "Ücretsiz filmler") {
                         ForEach(FreeFilms.groups) { GroupRow(title: $0.genre, count: $0.films.count, value: $0) }
                     }
-                    RowGroup(title: "Ücretsiz canlı yayınlar") {
-                        ForEach(WebVideoList.live.filter { !WebVideoList.cameras.contains($0) }) { VideoListRow(list: $0) }
+                    RowGroup(title: "Ücretsiz canlı TV") {
+                        OpenChannelRows()
                         GroupRow(
                             title: "Yalnızca kendi sitesinde", count: FreeChannel.onlyOnSite.count,
                             value: DiscoverPage.onlyOnSite)
@@ -47,6 +47,9 @@ struct DiscoverView: View {
                         ForEach(CameraRegion.allCases) { region in
                             NavigationLink(value: region) { RowLabel(title: region.rawValue) }
                         }
+                    }
+                    RowGroup(title: "YouTube canlı yayınları") {
+                        ForEach(WebVideoList.live.filter { !WebVideoList.cameras.contains($0) }) { VideoListRow(list: $0) }
                     }
                     RowGroup(title: "YouTube kameraları") {
                         ForEach(WebVideoList.cameras) { list in
@@ -63,7 +66,7 @@ struct DiscoverView: View {
                             NavigationLink(value: channel) { RowLabel(title: channel.name) }
                         }
                     }
-                    Text("Ücretsiz yayınlar sahiplerinin YouTube'daki kendi yayınlarıdır ve uygulamanın içinde açılır. Hesap eklemen gerekmez. Ülke kameraları yol idarelerinin kendi adresindendir: Caltrans, DelDOT, Iowa DOT, data.gov.hk, Vegagerðin, NZ Transport Agency. Powered by TfL Open Data.")
+                    Text("Ücretsiz TV kanalları yayıncının kendi adresinden, YouTube yayınları sahiplerinin kendi kanalından açılır. Hesap eklemen gerekmez. Ülke kameraları yol idarelerinin kendi adresindendir: Caltrans, DelDOT, Iowa DOT, data.gov.hk, Vegagerðin, NZ Transport Agency. Powered by TfL Open Data.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                         .padding(.horizontal, 34)

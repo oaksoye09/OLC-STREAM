@@ -38,7 +38,8 @@ Kendi Xtream hesaplarındaki canlı yayın, film ve dizileri izlemek için kişi
 - VLCKit 4.0'ın deneme sürümü (LGPL 2.1, VideoLAN'ın resmi paketi), KSPlayer 2.3.4 ve FFmpegKit 6.1.5 (FFmpeg, GPL 3) kullanılır. MDK 0.40.1 yalnızca ticari olmayan kullanımda ücretsizdir. IPA'yı büyütürler.
 - VLCKit kendi FFmpeg'ini dışarı açar. FFmpegKit kitaplıkları bağlama sırasında VLCKit'ten önce gelmezse KSPlayer yanlış sürüme bağlanıp kapanır. GPL parçalar ve MDK App Store sürümünde çıkarılmalıdır.
 - Sunucuların çoğu yalnızca `http` sunduğu için şifresiz bağlantıya izin verilir. Adres `http` ile başlıyorsa parola ağda şifresiz gider.
-- Ücretsiz yayınların listesi uygulamayla gelir (`App/ucretsiz-canli.json`). Bir yayının adresi değişirse kanalın o anki yayını denenir, o da olmazsa kendi sayfası uygulama içi tarayıcıda açılır.
+- "Ücretsiz canlı TV" yalnızca yayıncının kendi alan adından şifresiz ve anahtarsız verdiği yayınlardır (`App/OpenChannels.swift`). Coğrafi engel veya anahtar aşılmaz.
+- YouTube yayınlarının listesi uygulamayla gelir (`App/ucretsiz-canli.json`). Bir yayının adresi değişirse kanalın o anki yayını denenir, o da olmazsa kendi sayfası uygulama içi tarayıcıda açılır.
 - "Yeni eklenenler", yirmi sekiz resmi yayıncı kanalının herkese açık RSS akışından okunur. Akış süre vermediği için tam filmler başlıktan ayırt edilir. Yeni kanal ve kameralar kendiliğinden bulunmaz, uygulama güncellemesiyle gelir.
 
 ## Kurulum dosyası

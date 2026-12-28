@@ -301,7 +301,7 @@ private struct CatalogList: View {
 private struct FreeTelevision: View {
     var body: some View {
         RowGroup(title: "Ücretsiz kanallar") {
-            ForEach(WebVideoList.television) { VideoListRow(list: $0) }
+            OpenChannelRows()
         }
     }
 }

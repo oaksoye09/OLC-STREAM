@@ -22,7 +22,6 @@ struct FreeChannel: Identifiable, Hashable {
         FreeChannel("TRT 2", "https://www.tabii.com/tr/watch/live/trt2"),
         FreeChannel("TRT Spor", "https://www.tabii.com/tr/watch/live/trtspor"),
         FreeChannel("TRT Belgesel", "https://www.tabii.com/tr/watch/live/trtbelgesel"),
-        FreeChannel("TRT Müzik", "https://www.tabii.com/tr/watch/live/trtmuzik"),
         FreeChannel("Halk TV", "https://halktv.com.tr/canli-yayin"),
         FreeChannel("Kral Pop", "https://www.kralmuzik.com.tr/tv/kral-pop-tv"),
         FreeChannel("puhutv", "https://puhutv.com/"),

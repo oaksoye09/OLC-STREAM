@@ -135,6 +135,7 @@ extension View {
         .navigationDestination(for: TitleInfo.self) { TitleView(title: $0) }
         .navigationDestination(for: WatchRequest.self) { WatchView(request: $0) }
         .navigationDestination(for: WebVideoList.self) { VideoListView(list: $0) }
+        .navigationDestination(for: OpenChannelGroup.self) { OpenChannelList(group: $0) }
         .radioDestinations()
     }
 }
