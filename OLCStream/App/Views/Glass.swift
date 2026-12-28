@@ -32,6 +32,12 @@ extension View {
         }
     }
 
+    /// Açıkken veya basılınca menü rengiyle dolan düğme.
+    @ViewBuilder
+    func glassButton(isLit: Bool) -> some View {
+        if isLit { mainButton() } else { glassButton() }
+    }
+
     /// Aşağı kaydırınca alt menü küçülür, içeriğe yer açılır.
     @ViewBuilder
     func shrinkingTabBar() -> some View {
