@@ -793,7 +793,7 @@ final class AppModel {
             return try await Self.fetchStalker(kind, client: try stalkerClient(for: source.id), store: store, id: source.id)
         case .site:
             // Bu sürüm siteleri okumaz, eski kayıt yalnızca silinebilsin diye tanınır.
-            return Catalog(sections: [])
+            return Catalog(categories: [], items: [])
         }
     }
 
