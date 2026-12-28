@@ -140,7 +140,7 @@ struct FamilyScene: View {
         let after = text(String(parts[1]))
         let unlimited = CGSize(width: 1000, height: 1000)
         let beforeWidth = before.measure(in: unlimited).width
-        let radius = 22.0
+        let radius = 14.0
         let gap = 3.0
         let moonWidth = 2 * (radius + gap)
         var x = middle.x - (beforeWidth + moonWidth + after.measure(in: unlimited).width) / 2
