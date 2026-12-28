@@ -3,6 +3,23 @@ import MediaPlayer
 import StreamCore
 import UIKit
 
+extension RadioStation {
+    private static let accountPrefix = "iptv:"
+
+    /// Hesaptaki radyo. Adresinde hesap bilgisi olabilir: kaydedilmez, widget'a ve radyo listesine bildirilmez.
+    init(_ channel: MediaItem, url: URL, category: String) {
+        self.init(id: Self.accountPrefix + channel.id, name: channel.name, url: url, logo: channel.artworkURL, country: "", tags: category)
+    }
+
+    var isFromAccount: Bool { id.hasPrefix(Self.accountPrefix) }
+
+    /// Uygulamanın dışına verilebilecek hâli.
+    var shareable: RadioStation {
+        guard isFromAccount, let blank = URL(string: "about:blank") else { return self }
+        return RadioStation(id: id, name: name, url: blank, logo: logo, country: country, tags: nil)
+    }
+}
+
 /// Radyo, ekrandan çıkınca ve telefon kilitliyken de çalmayı sürdürür.
 @MainActor
 @Observable
@@ -70,7 +87,7 @@ final class RadioPlayer {
     func play(_ station: RadioStation, in list: [RadioStation]) {
         stay()
         tune(to: station, in: list)
-        Task { await directory.reportListening(to: station) }
+        if !station.isFromAccount { Task { await directory.reportListening(to: station) } }
     }
 
     /// Araba radyosundaki gibi: her radyoyu biraz çalıp sıradakine geçer, `stay` ile o an çalanda kalır.
@@ -83,8 +100,9 @@ final class RadioPlayer {
                 guard let self, !Task.isCancelled else { return }
                 tune(to: station, in: stations)
                 var heard = 0
+                let wanted = Int(CardDuration.seconds(or: 10) * 4)
                 // Açılmayan radyoda 8 saniyeden çok beklenmez.
-                for step in 0..<56 where heard < 40 {
+                for step in 0..<(wanted + 32) where heard < wanted {
                     guard (try? await Task.sleep(for: .milliseconds(250))) != nil else { return }
                     if phase == .playing { heard += 1 }
                     if phase == .failed || (heard == 0 && step >= 32) { break }
@@ -145,7 +163,9 @@ final class RadioPlayer {
 
     /// Widget'taki düğme.
     func toggle(_ station: RadioStation) {
-        if self.station?.id == station.id { toggle() } else { play(station, in: [station]) }
+        if self.station?.id == station.id { return toggle() }
+        // Hesaptaki radyonun adresi widget'ta yoktur.
+        if !station.isFromAccount { play(station, in: [station]) }
     }
 
     /// Radyoyu kullanıcı kapatır.
@@ -195,7 +215,7 @@ final class RadioPlayer {
         isReconnecting = false
         phase = .opening
         song = nil
-        let item = AVPlayerItem(url: station.url)
+        let item = station.isFromAccount ? StreamIdentity.item(url: station.url) : AVPlayerItem(url: station.url)
         let reader = SongReader { [weak self] text in
             guard let self, self.station == station else { return }
             song = RadioSong(streamTitle: text, isTurkish: station.country == "TR")

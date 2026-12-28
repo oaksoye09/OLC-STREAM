@@ -9,6 +9,15 @@ public struct RadioStation: Codable, Hashable, Identifiable, Sendable {
     public let country: String
     /// Virgülle ayrılmış tür etiketleri. Eski favorilerde yoktur.
     public var tags: String?
+
+    public init(id: String, name: String, url: URL, logo: URL?, country: String, tags: String? = nil) {
+        self.id = id
+        self.name = name
+        self.url = url
+        self.logo = logo
+        self.country = country
+        self.tags = tags
+    }
 }
 
 extension RadioStation {
