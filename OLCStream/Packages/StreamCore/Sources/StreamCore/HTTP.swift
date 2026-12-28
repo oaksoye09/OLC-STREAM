@@ -41,6 +41,7 @@ public enum SourceError: Error, Equatable, Sendable {
     case playbackRefused(reason: String)
     /// Sitenin Cloudflare doğrulaması geçilemedi; sayfa içeriği gelmedi.
     case cloudflare
+    case siteUnavailable(status: Int)
 }
 
 public struct URLSessionFetcher: HTTPFetching {

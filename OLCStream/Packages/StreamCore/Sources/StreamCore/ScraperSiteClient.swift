@@ -91,14 +91,22 @@ public struct ScraperSiteClient: Sendable {
         return result
     }
 
-    /// Sayfayı okur; Cloudflare "Just a moment..." doğrulaması döndüyse kısa bir beklemeden sonra yeniden dener.
+    /// Sayfayı okur; Cloudflare doğrulaması (403/451/503, "Just a moment...") döndüyse beklemeden sonra
+    /// yeniden dener (2, 4, 8 sn). Başarısızsa 403 ya da 451 yerine Cloudflare hatası verir.
     private func page(at url: URL) async throws -> String {
-        var html = String(decoding: try await http.data(for: Self.siteRequest(url)), as: UTF8.self)
-        if Self.isChallenge(html) {
-            try? await Task.sleep(for: .seconds(2))
-            html = String(decoding: try await http.data(for: Self.siteRequest(url)), as: UTF8.self)
+        var last: String?
+        for delay in [0, 2, 4, 8] {
+            if delay > 0 { try? await Task.sleep(for: .seconds(delay)) }
+            do {
+                let html = String(decoding: try await http.data(for: Self.siteRequest(url)), as: UTF8.self)
+                if !Self.isChallenge(html) { return html }
+                last = html
+            } catch SourceError.httpStatus(let code) where [403, 451, 503].contains(code) {
+                if delay == 8 { throw SourceError.cloudflare }
+            }
         }
-        return html
+        if let last { return last }
+        throw SourceError.cloudflare
     }
 
     /// Cloudflare arkasındaki siteler tarayıcı isteği ister; düz isteğe 403 verip "Just a moment..." sayfası gönderir.
@@ -112,9 +120,9 @@ public struct ScraperSiteClient: Sendable {
             ])
     }
 
-    /// Cloudflare doğrulama sayfası: sayfada içerik bağlantısı yoktur, içerik gelmedi.
+    /// Cloudflare doğrulama sayfası: "Just a moment...", cf_chl_opt, cf-challenge. 
     public static func isChallenge(_ html: String) -> Bool {
         let lower = html.lowercased()
-        return lower.contains("<title>just a moment") || lower.contains("cf-challenge")
+        return lower.contains("<title>just a moment") || lower.contains("cf-challenge") || lower.contains("cf_chl_opt")
     }
 }
