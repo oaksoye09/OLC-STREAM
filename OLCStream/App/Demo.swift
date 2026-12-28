@@ -103,7 +103,8 @@ struct DemoRoot: View {
         case "radyo-sekme": RootView(tab: .radio)
         case "radyo-tara": RadioScanDemo()
         case "kanal-karisik", "kanal-karisik-vlc": RootView(tab: .live)
-        case "kanal-tara": NavigationStack { ScanView(kind: .live).mediaDestinations() }
+        case "kanal-tara": NavigationStack { ScanView(scan: .media(.live)).mediaDestinations() }
+        case "kamera-tara": NavigationStack { ScanView(scan: .cameras).mediaDestinations() }
         case "ana": RootView(tab: .home)
         case "bildirimler": NavigationStack { NotificationSettingsView() }
         case "yol-kameralari": NavigationStack { TrafficCameraList(region: .turkey) }

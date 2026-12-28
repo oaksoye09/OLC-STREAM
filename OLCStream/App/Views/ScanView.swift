@@ -3,15 +3,46 @@ import StreamCore
 import SwiftUI
 
 /// "Tara" ekranına giden bağlantının değeri.
-struct Scan: Hashable {
-    let kind: MediaKind
+enum Scan: Hashable {
+    case media(MediaKind)
+    case cameras
+    /// Keşfet: YouTube'daki resmi canlı yayınlar ve ücretsiz filmler.
+    case discover
+    /// Ana sayfa: kanallar, filmler, diziler ve Türkiye kameraları iç içe.
+    case everything
+
+    init(kind: MediaKind) { self = .media(kind) }
 }
 
-/// Araba radyosundaki tarama gibi: karışık kanalları, filmleri veya dizileri sesli olarak on ikişer saniye gösterir.
+/// Taranan tek içerik.
+private enum ScanItem {
+    case media(MediaItem)
+    case video(WebVideo, WebVideoList)
+    case camera(TrafficCamera)
+
+    var name: String {
+        switch self {
+        case .media(let item): item.name
+        case .video(let video, _): video.name
+        case .camera(let camera): camera.name
+        }
+    }
+
+    var place: String {
+        switch self {
+        case .media: ""
+        case .video(_, let list): list.title
+        case .camera(let camera): camera.place
+        }
+    }
+}
+
+/// Araba radyosundaki tarama gibi: karışık içerikleri on ikişer saniye gösterir.
 struct ScanView: View {
     @Environment(AppModel.self) private var model
-    let kind: MediaKind
-    @State private var items: [MediaItem] = []
+    let scan: Scan
+    @State private var items: [ScanItem] = []
+    @State private var isLoading = true
     @State private var index = 0
     /// Gösterilenin görüntüsü geldi mi. Süre o andan sonra işler.
     @State private var isPlaying = false
@@ -34,15 +65,16 @@ struct ScanView: View {
                 picture(of: item)
                 VStack(spacing: 6) {
                     Text(item.name).font(.title2.bold()).multilineTextAlignment(.center).lineLimit(3)
-                    SourceLabel(item: item)
+                    if case .media(let media) = item {
+                        SourceLabel(item: media)
+                    } else if !item.place.isEmpty {
+                        Text(item.place).font(.subheadline).foregroundStyle(.secondary)
+                    }
                 }
                 .padding(.horizontal)
                 Spacer(minLength: 0)
                 HStack(spacing: 12) {
-                    NavigationLink(value: item) {
-                        Label("Burada kal", systemImage: "checkmark").frame(maxWidth: .infinity)
-                    }
-                    .mainButton()
+                    stayLink(item).mainButton()
                     Button(action: advance) {
                         Label("Geç", systemImage: "forward.end").frame(maxWidth: .infinity)
                     }
@@ -50,6 +82,8 @@ struct ScanView: View {
                 }
                 .controlSize(.large)
                 .padding()
+            } else if isLoading {
+                ProgressView("Hazırlanıyor").frame(maxHeight: .infinity)
             } else {
                 ContentUnavailableView("Taranacak içerik yok", systemImage: "tray")
             }
@@ -66,7 +100,6 @@ struct ScanView: View {
             // Sessiz moddayken de ses gelsin.
             try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .moviePlayback)
             try? AVAudioSession.sharedInstance().setActive(true)
-            if items.isEmpty { items = pick() }
         }
         .onDisappear {
             isPaused = true
@@ -75,6 +108,10 @@ struct ScanView: View {
             UIApplication.shared.isIdleTimerDisabled = false
         }
         .onReceive(NotificationCenter.default.publisher(for: .channelWillOpen)) { _ in isPaused = true }
+        .task {
+            if items.isEmpty { items = await pick() }
+            isLoading = false
+        }
         .task(id: Turn(index: index, isPlaying: isPlaying, isPaused: isPaused)) {
             guard isPlaying, !isPaused else { return }
             withAnimation(.linear(duration: Self.seconds)) { progress = 1 }
@@ -82,25 +119,63 @@ struct ScanView: View {
         }
     }
 
-    private func picture(of item: MediaItem) -> some View {
+    @ViewBuilder
+    private func stayLink(_ item: ScanItem) -> some View {
+        let label = Label("Burada kal", systemImage: "checkmark").frame(maxWidth: .infinity)
+        switch item {
+        case .media(let media): NavigationLink(value: media) { label }
+        case .video(let video, let list): NavigationLink(value: WatchRequest(video: video, list: list)) { label }
+        case .camera(let camera):
+            if let stream = camera.stream {
+                NavigationLink(value: PlayRequest(title: camera.name, video: .direct(stream))) { label }
+            } else {
+                NavigationLink(value: camera) { label }
+            }
+        }
+    }
+
+    private func picture(of item: ScanItem) -> some View {
         Color.black
             .aspectRatio(16 / 9, contentMode: .fit)
-            .overlay { Artwork(item: item).frame(width: 110, height: 110).clipShape(.rect(cornerRadius: 18)) }
             .overlay {
-                if !isPaused {
-                    Group {
-                        if kind == .live {
-                            SilentChannel(item: item, hasSound: true, onReady: ready, onFailure: advance)
-                        } else {
-                            TitlePreview(item: item, hasSound: true, onReady: ready, onFailure: advance)
-                        }
-                    }
-                    .id("\(index)")
+                if case .media(let media) = item {
+                    Artwork(item: media).frame(width: 110, height: 110).clipShape(.rect(cornerRadius: 18))
                 }
             }
+            .overlay { if !isPaused { player(of: item).id(index) } }
             .overlay { if !isPlaying { ProgressView().tint(.white).frame(maxHeight: .infinity, alignment: .bottom).padding() } }
             .overlay(alignment: .bottom) { ProgressView(value: progress).opacity(isPlaying ? 1 : 0) }
             .clipped()
+    }
+
+    @ViewBuilder
+    private func player(of item: ScanItem) -> some View {
+        switch item {
+        case .media(let media) where media.kind == .live:
+            SilentChannel(item: media, hasSound: true, onReady: ready, onFailure: advance)
+        case .media(let media):
+            TitlePreview(item: media, hasSound: true, onReady: ready, onFailure: advance)
+        case .video(let video, let list):
+            // YouTube başladığını bildirmez, açılması için kısa bir süre tanınır.
+            YouTubePlayer(
+                video: video, isMuted: WebVideoList.cameras.contains(list), showsControls: false, onFailure: advance, openPage: { _ in }
+            )
+            .task { if (try? await Task.sleep(for: .seconds(3))) != nil { ready() } }
+        case .camera(let camera):
+            if let stream = camera.stream {
+                SilentChannel(
+                    item: MediaItem(id: camera.id, kind: .live, name: camera.name, categoryID: "kamera", directURL: stream),
+                    onReady: ready, onFailure: advance)
+            } else {
+                AsyncImage(url: camera.picture) { phase in
+                    if let image = phase.image {
+                        image.resizable().scaledToFit().onAppear(perform: ready)
+                    } else if phase.error != nil {
+                        Color.clear.onAppear(perform: advance)
+                    }
+                }
+            }
+        }
     }
 
     private func ready() { isPlaying = true }
@@ -114,16 +189,56 @@ struct ScanView: View {
             if index + 1 < items.count {
                 index += 1
             } else {
-                items = pick()
+                items.shuffle()
                 index = 0
             }
         }
     }
 
     /// Gizli ve kilitli kategoriler `catalog` içinde zaten yoktur.
-    private func pick() -> [MediaItem] {
+    private func pick() async -> [ScanItem] {
+        switch scan {
+        case .media(let kind):
+            return await media(kind, count: 60)
+        case .everything:
+            var mix = turkishCameras(10)
+            for kind in MediaKind.allCases { mix += await media(kind, count: 25) }
+            return mix.shuffled()
+        case .cameras:
+            return await cameras()
+        case .discover:
+            let live = WebVideoList.live.filter { !WebVideoList.cameras.contains($0) }
+                .flatMap { list in list.videos.map { ScanItem.video($0, list) } }
+            let films = FreeFilms.groups.flatMap { group in group.films.map { ScanItem.video($0.video, group.list) } }
+            return (live.shuffled().prefix(30) + films.shuffled().prefix(30)).shuffled()
+        }
+    }
+
+    private func media(_ kind: MediaKind, count: Int) async -> [ScanItem] {
+        await model.loadIfNeeded(kind)
         guard let catalog = model.catalog(of: kind) else { return [] }
-        if kind == .live { return catalog.channelMix(round: .random(in: 0..<1_000_000), count: 60) }
-        return Array(catalog.sections.flatMap(\.items).shuffled().prefix(60))
+        if kind == .live { return catalog.channelMix(round: .random(in: 0..<1_000_000), count: count).map(ScanItem.media) }
+        return catalog.sections.flatMap(\.items).shuffled().prefix(count).map(ScanItem.media)
+    }
+
+    private func turkishCameras(_ count: Int) -> [ScanItem] {
+        WebVideoList.cameras.filter { $0.title == "Kameralar: Türkiye" }
+            .flatMap { list in list.videos.map { ScanItem.video($0, list) } }
+            .shuffled().prefix(count).map { $0 }
+    }
+
+    /// Türkiye'nin kameraları ve rastgele üç yabancı bölge. Yurt dışında YouTube kullanılmaz, doğrudan yayınlar daha nettir.
+    private func cameras() async -> [ScanItem] {
+        let regions: [CameraRegion] = [.turkey] + CameraRegion.allCases.filter { $0 != .turkey }.shuffled().prefix(3)
+        let direct = await withTaskGroup(of: [TrafficCamera].self) { group in
+            for region in regions {
+                group.addTask {
+                    let all = (try? await region.cameras(http: URLSessionFetcher())) ?? []
+                    return Array(all.shuffled().prefix(12))
+                }
+            }
+            return await group.reduce(into: [TrafficCamera]()) { $0 += $1 }
+        }
+        return (turkishCameras(20) + direct.map(ScanItem.camera)).shuffled()
     }
 }

@@ -149,6 +149,8 @@ extension View {
         .navigationDestination(for: PlayRequest.self) { request in
             VideoScreen(request: request)
         }
+        .navigationDestination(for: Scan.self) { ScanView(scan: $0) }
+        .navigationDestination(for: TrafficCamera.self) { CameraPhoto(camera: $0) }
         .navigationDestination(for: TitleInfo.self) { TitleView(title: $0).opensFromCard() }
         .navigationDestination(for: Performer.self) { ActorView(actor: $0) }
         .navigationDestination(for: WatchRequest.self) { WatchView(request: $0) }

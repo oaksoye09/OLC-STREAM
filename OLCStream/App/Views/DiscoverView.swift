@@ -44,6 +44,9 @@ struct DiscoverView: View {
                 if isWindow {
                     ToolbarItem(placement: .cancellationAction) { Button("Kapat", systemImage: "xmark") { dismiss() } }
                 }
+                ToolbarItem(placement: .topBarTrailing) {
+                    NavigationLink("Tara", value: showsOnlyCameras ? Scan.cameras : .discover)
+                }
             }
             .safeAreaInset(edge: .bottom) { RadioBar() }
             .navigationDestination(for: DiscoverPage.self) { page in
@@ -97,7 +100,6 @@ struct DiscoverView: View {
                 FreeFilmsView(group: group)
             }
             .navigationDestination(for: CameraRegion.self) { TrafficCameraList(region: $0) }
-            .navigationDestination(for: TrafficCamera.self) { CameraPhoto(camera: $0) }
             .navigationDestination(for: OfficialChannel.self) { OfficialChannelView(channel: $0) }
             .mediaDestinations()
         }
