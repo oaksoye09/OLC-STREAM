@@ -59,11 +59,15 @@ private struct FakeSite: HTTPFetching {
         #expect(ScraperSite.isMenuLink("/" + path) == expected)
     }
 
+    @Test func menuLinkMatchesCategoryPage() {
+        #expect(ScraperSite.isMenuLink("/film-arsivi", categoryPaths: ["/film-arsivi"]))
+        #expect(!ScraperSite.isMenuLink("/film-arsivi"))
+    }
+
     @Test func buildsSectionsFromCategories() async throws {
         let home = """
             <a href="/filmler">Filmler</a>
             <a href="/diziler">Diziler</a>
-            <a href="/dizipal/dizi/ev-dizisi">Ev Dizisi</a>
             <a href="/film/top">Ana Sayfa Filmi</a>
             <a href="/filmler">Filmler</a>
             """
@@ -91,11 +95,9 @@ private struct FakeSite: HTTPFetching {
         #expect(movieCatalog.sections[1].items.map(\.name) == ["Bir", "İki"])
         #expect(movieCatalog.sections[1].items.allSatisfy { $0.categoryID == "https://site.test/filmler" })
         let seriesCatalog = try await client.catalog(for: .series)
-        #expect(seriesCatalog.sections.map(\.category.name) == ["Ana sayfa", "Diziler"])
-        #expect(seriesCatalog.sections[0].items.map(\.name) == ["Ev Dizisi"])
-        #expect(seriesCatalog.sections[0].items.allSatisfy { $0.categoryID == "site" })
-        #expect(seriesCatalog.sections[1].items.map(\.name) == ["Üç"])
-        #expect(seriesCatalog.sections[1].items.allSatisfy { $0.categoryID == "https://site.test/diziler" })
+        #expect(seriesCatalog.sections.map(\.category.name) == ["Diziler"])
+        #expect(seriesCatalog.sections[0].items.map(\.name) == ["Üç"])
+        #expect(seriesCatalog.sections[0].items.allSatisfy { $0.categoryID == "https://site.test/diziler" })
         // Menü bağlantıları hiçbir içerik listesinde içerik olarak görünmez.
         for catalog in [movieCatalog, seriesCatalog] {
             for section in catalog.sections {

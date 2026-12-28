@@ -25,7 +25,7 @@ public struct ScraperSiteClient: Sendable {
                 case let path = url.path.lowercased(),
                 !path.isEmpty, path != "/"
             else { return true }
-            return !ScraperSite.isMenuLink(path) && !categoryPaths.contains(path)
+            return !ScraperSite.isMenuLink(path, categoryPaths: categoryPaths)
         }
         var sections: [Catalog.Section] = []
         var covered = Set<String>()

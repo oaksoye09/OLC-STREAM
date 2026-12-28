@@ -34,11 +34,15 @@ public enum ScraperSite {
         return base.prefix(1).uppercased() + base.dropFirst()
     }
 
-    /// Sayfadaki menü kategori bağlantıları (/filmler, /diziler): tek parçalı yol, kategori sözcüğü içerir.
-    public static func isMenuLink(_ path: String) -> Bool {
+    /// Sayfadaki menü kategori bağlantıları (/filmler, /diziler). İçerik bağlantıları yolda tür taşır
+    /// (/film/bir, /dizi/uc); menü bağlantısı tek parçalı ya da kategori sayfasının kendisidir.
+    public static func isMenuLink(_ path: String, categoryPaths: Set<String> = []) -> Bool {
         let key = path.lowercased()
         guard key.hasPrefix("/"), !key.dropFirst().contains("/") else { return false }
-        return categoryRelevant(String(key.dropFirst()))
+        let only = String(key.dropFirst())
+        return ["filmler", "diziler"].contains(only)
+            || only.hasSuffix("filmler") || only.hasSuffix("diziler")
+            || categoryPaths.contains(key)
     }
 
     /// Ana sayfa veya bir kategori sayfasından bağlantıları ve başlıkları çıkarır.
