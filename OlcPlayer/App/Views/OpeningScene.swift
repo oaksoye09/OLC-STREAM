@@ -128,7 +128,7 @@ struct FamilyScene: View {
         drawName(in: title)
     }
 
-    /// Uygulamanın adı. "OLC" sözcüğünün C harfi ay yıldız olarak çizilir.
+    /// Uygulamanın adı. "OLC" sözcüğünün C harfi, kırmızı daire içinde Türk bayrağının ay yıldızıdır.
     private func drawName(in context: GraphicsContext) {
         func text(_ string: String) -> GraphicsContext.ResolvedText {
             context.resolve(Text(string).font(.system(size: 38, weight: .bold)).foregroundStyle(.white))
@@ -140,16 +140,28 @@ struct FamilyScene: View {
         let after = text(String(parts[1]))
         let unlimited = CGSize(width: 1000, height: 1000)
         let beforeWidth = before.measure(in: unlimited).width
-        let radius = 14.0
-        let moonWidth = 2 * radius + 6
-        var x = middle.x - (beforeWidth + moonWidth + after.measure(in: unlimited).width) / 2
+        let radius = 20.0
+        let gap = 4.0
+        let badgeWidth = 2 * (radius + gap)
+        var x = middle.x - (beforeWidth + badgeWidth + after.measure(in: unlimited).width) / 2
         context.draw(before, at: CGPoint(x: x, y: middle.y), anchor: .leading)
-        x += beforeWidth + 3 + radius
-        let moon = Path(ellipseIn: CGRect(x: x - radius, y: middle.y - radius, width: 2 * radius, height: 2 * radius))
-        let hollow = Path(ellipseIn: CGRect(x: x - 7, y: middle.y - 11.2, width: 22.4, height: 22.4))
-        context.fill(moon.subtracting(hollow), with: .color(.white))
-        context.fill(star(at: CGPoint(x: x + 6.5, y: middle.y), radius: 6.5), with: .color(.white))
-        context.draw(after, at: CGPoint(x: x + radius + 3, y: middle.y), anchor: .leading)
+        x += beforeWidth + gap + radius
+        context.fill(circle(x, middle.y, radius), with: .color(Color(hex: 0xE30A17)))
+        drawCrescent(at: CGPoint(x: x - 4, y: middle.y), radius: 11, in: context)
+        context.draw(after, at: CGPoint(x: x + radius + gap, y: middle.y), anchor: .leading)
+    }
+
+    /// Ay yıldız, Türk Bayrağı Kanunu'ndaki oranlarla: iç daire dış dairenin 0,8'i, yıldızın dairesi yarısı kadardır.
+    private func drawCrescent(at center: CGPoint, radius: Double, in context: GraphicsContext) {
+        let moon = circle(center.x, center.y, radius)
+            .subtracting(circle(center.x + 0.25 * radius, center.y, 0.8 * radius))
+        context.fill(moon, with: .color(.white))
+        let starCenter = CGPoint(x: center.x + 1.283 * radius, y: center.y)
+        context.fill(star(at: starCenter, radius: 0.5 * radius), with: .color(.white))
+    }
+
+    private func circle(_ x: Double, _ y: Double, _ radius: Double) -> Path {
+        Path(ellipseIn: CGRect(x: x - radius, y: y - radius, width: 2 * radius, height: 2 * radius))
     }
 
     /// Bir ucu sola, aya bakan beş köşeli yıldız.
