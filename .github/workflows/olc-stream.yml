@@ -1,11 +1,11 @@
-name: OlcPlayer
+name: OLC STREAM
 
 on:
   workflow_dispatch:
   push:
     paths:
-      - OlcPlayer/**
-      - .github/workflows/olcplayer.yml
+      - OLCStream/**
+      - .github/workflows/olc-stream.yml
 
 permissions:
   contents: read
@@ -17,7 +17,7 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-      - run: swift test --package-path OlcPlayer/Packages/StreamCore
+      - run: swift test --package-path OLCStream/Packages/StreamCore
 
   # macOS makineleri uzun sıra beklediği için yalnızca testler geçince başlar.
   build:
@@ -29,12 +29,12 @@ jobs:
     timeout-minutes: 45
     defaults:
       run:
-        working-directory: OlcPlayer
+        working-directory: OLCStream
     steps:
       - uses: actions/checkout@v4
       - name: İmzasız IPA
         run: |
-          xcodebuild build -quiet -project OlcPlayer.xcodeproj -scheme OlcPlayer -configuration Release \
+          xcodebuild build -quiet -project OLCStream.xcodeproj -scheme OlcPlayer -configuration Release \
             -destination 'generic/platform=iOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO
           # VLCKit kendi FFmpeg'ini dışarı açar ve sürümü farklıdır. KSPlayer ona bağlanırsa açılışta kapanır.
           if xcrun nm -m build/Build/Products/Release-iphoneos/OlcPlayer.app/OlcPlayer | grep 'from VLCKit' | grep -E ' _(av|sw|ass_|pl_)'; then
@@ -43,17 +43,17 @@ jobs:
           fi
           mkdir -p cikti/Payload
           cp -R build/Build/Products/Release-iphoneos/OlcPlayer.app cikti/Payload/
-          (cd cikti && zip -qry OlcPlayer.ipa Payload)
+          (cd cikti && zip -qry OLC-STREAM.ipa Payload)
           # Bazı sertifikalar widget eklentisini imzalayamaz, onlar için eklentisiz sürüm.
-          (cd cikti && rm -r Payload/OlcPlayer.app/PlugIns && zip -qry OlcPlayer-widgetsiz.ipa Payload && rm -r Payload)
+          (cd cikti && rm -r Payload/OlcPlayer.app/PlugIns && zip -qry OLC-STREAM-widgetsiz.ipa Payload && rm -r Payload)
       - uses: actions/upload-artifact@v4
         with:
-          name: OlcPlayer-ipa
-          path: OlcPlayer/cikti/*.ipa
+          name: OLC-STREAM-ipa
+          path: OLCStream/cikti/*.ipa
           if-no-files-found: error
       - name: Ekran görüntüleri
         run: |
-          xcodebuild build -quiet -project OlcPlayer.xcodeproj -scheme OlcPlayer -configuration Debug \
+          xcodebuild build -quiet -project OLCStream.xcodeproj -scheme OlcPlayer -configuration Debug \
             -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGNING_ALLOWED=NO
           device=$(xcrun simctl list devices available -j | jq -r '[.devices[][] | select(.name | startswith("iPhone 17"))][0].udid')
           # Simülatör ara sıra açılırken veya bir komutta takılıp kalır. macOS'ta `timeout` yoktur.
@@ -81,4 +81,4 @@ jobs:
         if: always()
         with:
           name: ekran-goruntuleri
-          path: OlcPlayer/goruntu
+          path: OLCStream/goruntu
