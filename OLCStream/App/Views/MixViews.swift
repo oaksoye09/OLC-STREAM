@@ -305,7 +305,8 @@ final class SongMix {
     struct Card: Identifiable {
         var id: String { station.id }
         let station: RadioStation
-        let song: RadioSong
+        /// Radyo göndermiyorsa yoktur.
+        let song: RadioSong?
         let picture: URL?
     }
 
@@ -318,6 +319,10 @@ final class SongMix {
     /// Karıştırılan kartlar henüz gelmedi.
     private(set) var isShuffling = false
     @ObservationIgnored private(set) var stations: [RadioStation] = []
+    /// Yalnızca favoriler, şarkı adı göndermeyenler de içinde.
+    private let onlyFavorites: Bool
+
+    init(onlyFavorites: Bool = false) { self.onlyFavorites = onlyFavorites }
 
     func next() { round += 1 }
 
@@ -329,6 +334,11 @@ final class SongMix {
 
     /// Favoriler ve her ülkeden çok dinlenenler, karışık.
     func loadStations(favorites: [RadioStation]) async {
+        if onlyFavorites {
+            // Karıştırılmış sıra, favoriler değişmedikçe korunur.
+            if Set(stations) != Set(favorites) { stations = favorites }
+            return
+        }
         guard stations.isEmpty else { return }
         let popular = (try? await RadioDirectory(http: URLSessionFetcher()).worldwide(perCountry: 12)) ?? []
         guard !Task.isCancelled, stations.isEmpty else { return }
@@ -339,27 +349,30 @@ final class SongMix {
     func load(favorites: [RadioStation]) async {
         defer { if !Task.isCancelled { isShuffling = false } }
         await loadStations(favorites: favorites)
-        guard !stations.isEmpty else { return }
+        guard !stations.isEmpty else {
+            cards = []
+            return
+        }
         // Şarkı adı göndermeyen radyolar çok, yeterince kart çıkana kadar birkaç grup denenir.
         var found: [Card] = []
         let groups = (stations.count + Self.size - 1) / Self.size
         for step in 0..<min(3, groups) {
             let start = (round * 3 + step) % groups * Self.size
             let asked = Array(stations[start..<min(start + Self.size, stations.count)])
-            found += await Self.cards(of: asked)
+            found += await Self.cards(of: asked, includesSilent: onlyFavorites)
             guard !Task.isCancelled else { return }
             if cards.isEmpty, !found.isEmpty { cards = found }
         }
         if !found.isEmpty { cards = found }
     }
 
-    private nonisolated static func cards(of stations: [RadioStation]) async -> [Card] {
+    private nonisolated static func cards(of stations: [RadioStation], includesSilent: Bool) async -> [Card] {
         await withTaskGroup(of: (Int, Card?).self) { group in
             for (index, station) in stations.enumerated() {
                 group.addTask {
                     guard let text = await IcyTitle.current(at: station.url),
                         let song = RadioSong(streamTitle: text, isTurkish: station.country == "TR"), !song.artist.isEmpty
-                    else { return (index, nil) }
+                    else { return (index, includesSilent ? Card(station: station, song: nil, picture: nil) : nil) }
                     let picture = await ArtistArtwork(http: URLSessionFetcher()).artwork(for: song.artist, title: song.title)
                     return (index, Card(station: station, song: song, picture: picture))
                 }
@@ -434,8 +447,10 @@ struct SongCarousel: View {
             .clipShape(.rect(cornerRadius: 16))
             .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 4) {
-                Text(card.song.title).font(.headline).lineLimit(2)
-                Text(card.song.artist).font(.subheadline).lineLimit(1)
+                if let song = card.song {
+                    Text(song.title).font(.headline).lineLimit(2)
+                    Text(song.artist).font(.subheadline).lineLimit(1)
+                }
                 Text(place(of: card.station)).font(.caption).foregroundStyle(.secondary).lineLimit(1)
             }
             .multilineTextAlignment(.leading)

@@ -13,10 +13,18 @@ struct RadioView: View {
     @Environment(RadioPlayer.self) private var radio
     @State private var part = Part.genres
     @State private var songs = SongMix()
+    @State private var favoriteSongs = SongMix(onlyFavorites: true)
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.isTabVisible) private var isTabVisible
     @AppStorage(PreviewSound.key) private var hasSound = true
     @AppStorage(SongMix.enabledKey) private var showsSongs = true
+
+    /// Favorilerde kendi radyoların gezilir, henüz favori yoksa dünyadan karışık.
+    private var shownSongs: SongMix { part == .favorites && !radio.favorites.isEmpty ? favoriteSongs : songs }
+
+    private var favoritesTurn: [String] {
+        part == .favorites && showsSongs ? ["\(favoriteSongs.round)"] + radio.favorites.map(\.id) : []
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -51,7 +59,7 @@ struct RadioView: View {
             case .countries: RadioCountries(songs: songs)
             case .favorites:
                 List {
-                    SongSection(mix: songs)
+                    SongSection(mix: shownSongs)
                     if radio.favorites.isEmpty {
                         ContentUnavailableView(
                             "Favori radyon yok", systemImage: "star", description: Text("Radyonun yanındaki yıldıza dokun."))
@@ -70,13 +78,14 @@ struct RadioView: View {
             Button(isMoving ? "Burada kal" : "Tara") {
                 if isMoving { return radio.stay() }
                 // Kartlar görünüyorsa tarama onlarla yapılır.
-                if showsSongs, !songs.cards.isEmpty {
+                if showsSongs, !shownSongs.cards.isEmpty {
                     hasSound = true
                     return radio.resumeTour()
                 }
                 Task {
-                    await songs.loadStations(favorites: radio.favorites)
-                    radio.scan(songs.stations.shuffled())
+                    let mix = shownSongs
+                    await mix.loadStations(favorites: radio.favorites)
+                    radio.scan(mix.stations.shuffled())
                 }
             }
             .accessibilityHint(isMoving ? "Çalan radyoda kalır" : "Radyoları sırayla onar saniye çalar")
@@ -85,6 +94,7 @@ struct RadioView: View {
         .onChange(of: isTabVisible) { if !isTabVisible { radio.leaveTour() } }
         .onChange(of: scenePhase) { if scenePhase == .background { radio.leaveTour() } }
         .task { await model.loadIfNeeded(.live) }
+        .task(id: favoritesTurn) { if !favoritesTurn.isEmpty { await favoriteSongs.load(favorites: radio.favorites) } }
         .task(id: "\(showsSongs)-\(songs.round)") { if showsSongs { await songs.load(favorites: radio.favorites) } }
     }
 }
