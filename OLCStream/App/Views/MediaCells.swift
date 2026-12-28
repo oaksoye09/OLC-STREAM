@@ -129,14 +129,14 @@ extension View {
         navigationDestination(for: MediaItem.self) { item in
             switch item.kind {
             case .live: LivePlayerView(item: item)
-            case .movie: MovieView(item: item)
-            case .series: SeriesView(item: item)
+            case .movie: MovieView(item: item).opensFromCard()
+            case .series: SeriesView(item: item).opensFromCard()
             }
         }
         .navigationDestination(for: PlayRequest.self) { request in
             VideoScreen(request: request)
         }
-        .navigationDestination(for: TitleInfo.self) { TitleView(title: $0) }
+        .navigationDestination(for: TitleInfo.self) { TitleView(title: $0).opensFromCard() }
         .navigationDestination(for: WatchRequest.self) { WatchView(request: $0) }
         .navigationDestination(for: WebVideoList.self) { VideoListView(list: $0) }
         .navigationDestination(for: OpenChannelGroup.self) { OpenChannelList(group: $0) }

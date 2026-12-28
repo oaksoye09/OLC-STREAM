@@ -326,6 +326,10 @@ private struct BigCardFrame: ViewModifier {
         content
             .buttonStyle(.card)
             .containerRelativeFrame(.horizontal) { width, _ in min(width - 48, 520) }
+            // Yandaki kartlar geride durur, ortaya geldikçe büyür.
+            .scrollTransition(.interactive, axis: .horizontal) { card, phase in
+                card.scaleEffect(phase.isIdentity ? 1 : 0.93).opacity(phase.isIdentity ? 1 : 0.7)
+            }
     }
 }
 

@@ -34,6 +34,7 @@ struct RootView: View {
                 .tag(Tab.free)
         }
         .shrinkingTabBar()
+        .cardZoomRoot()
         .onChange(of: links.requestedTab, initial: true) { _, requested in
             guard let requested else { return }
             tab = .library(requested)

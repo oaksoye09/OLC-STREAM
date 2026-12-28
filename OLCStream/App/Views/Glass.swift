@@ -50,18 +50,6 @@ extension View {
     }
 }
 
-/// Dokununca hafifçe küçülen kart.
-struct CardButtonStyle: ButtonStyle {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .scaleEffect(configuration.isPressed && !reduceMotion ? 0.95 : 1)
-            .opacity(configuration.isPressed ? 0.85 : 1)
-            .animation(.spring(duration: 0.3, bounce: 0.35), value: configuration.isPressed)
-    }
-}
-
 /// Dokununca zemini koyulaşan liste satırı.
 struct RowButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
