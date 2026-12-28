@@ -227,6 +227,8 @@ struct FeaturedFilms: View {
 
 /// Canlı sekmesinin başı: kanallarda şu an oynayan filmler. Yayın akışında film bulunamazsa sinema kanalları.
 struct OnAirFilms: View {
+    /// Ana sayfada kapalı: iki sekme aynı anda hesabın bağlantısını kullanmasın.
+    private let allowsPreview: Bool
     @Environment(AppModel.self) private var model
     @State private var films: [FilmOnAir] = []
     @State private var channels: [MediaItem] = []
@@ -240,9 +242,13 @@ struct OnAirFilms: View {
 
     static let previewKey = "canliOnIzleme"
 
+    init(allowsPreview: Bool = true) {
+        self.allowsPreview = allowsPreview
+    }
+
     private func preview(_ channel: MediaItem, id: String, isFirst: Bool) -> MediaItem? {
         let isCentered = centered.map { $0 == id } ?? isFirst
-        guard showsPreview, isCentered, !isOpening, radio.station == nil, scenePhase == .active else { return nil }
+        guard allowsPreview, showsPreview, isCentered, !isOpening, radio.station == nil, scenePhase == .active else { return nil }
         return channel
     }
 

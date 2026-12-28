@@ -1,12 +1,15 @@
 import StreamCore
 import SwiftUI
 
-/// Büyük afişler, yarım kalanlar ve tanıtım sıraları.
+/// Hesaplardaki kanal, film ve diziler. Tanıtım ve eklenti sıraları yalnızca açık bir eklenti varken eklenir.
 struct HomeView: View {
     private enum Page: Hashable {
         case library
         case calendar
+        case recents
         case newest(MediaKind)
+        case genre(Genre)
+        case addonList(MediaKind, String)
     }
 
     @Environment(AppModel.self) private var model
@@ -20,24 +23,37 @@ struct HomeView: View {
         TitleShelf.all(hasTMDBKey: model.titles.hasTMDBKey, year: Calendar.current.component(.year, from: .now))
     }
 
+    private var hasAddons: Bool { !model.shownAddons.isEmpty }
+
     var body: some View {
         NavigationStack {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 28) {
-                    hero
+                    if hasAddons { hero }
+                    accountState
+                    OnAirFilms(allowsPreview: false)
                     continueShelf
-                    newestShelf(.movie, title: "Hesaplarına yeni eklenen filmler")
-                    newestShelf(.series, title: "Hesaplarına yeni eklenen diziler")
-                    ForEach(shelves) { shelf in
-                        TitleRow(shelf: shelf, titles: rows[shelf.id])
-                            .task(id: "\(tmdbKey)-\(refreshes)") { await load(shelf) }
+                    channelShelves
+                    favoriteShelf(.movie, title: "Favori filmlerin")
+                    favoriteShelf(.series, title: "Favori dizilerin")
+                    newestShelf(.movie, title: "Yeni eklenen filmler")
+                    newestShelf(.series, title: "Yeni eklenen diziler")
+                    genreShelves
+                    if hasAddons {
+                        addonShelves(.movie)
+                        addonShelves(.series)
+                        ForEach(shelves) { shelf in
+                            TitleRow(shelf: shelf, titles: rows[shelf.id])
+                                .task(id: loadID) { await load(shelf) }
+                        }
                     }
                 }
-                .padding(.bottom)
+                .padding(.vertical)
             }
             .refreshable {
                 rows = [:]
                 refreshes += 1
+                await model.refreshAll()
             }
             .navigationTitle("Ana sayfa")
             .navigationBarTitleDisplayMode(.inline)
@@ -54,8 +70,16 @@ struct HomeView: View {
                 switch page {
                 case .library: CollectionView()
                 case .calendar: CalendarView()
+                case .recents: CategoryView(title: "Son izlenen kanallar", items: model.recents)
                 case .newest(let kind):
-                    CategoryView(title: "Yeni eklenenler", items: model.catalog(of: kind)?.newest ?? [])
+                    CategoryView(title: "Yeni eklenenler", items: fromAccounts(model.catalog(of: kind)?.newest ?? []))
+                case .genre(let genre):
+                    CategoryView(
+                        title: genre.rawValue,
+                        items: fromAccounts(model.catalog(of: .movie)?.genres.first { $0.genre == genre }?.items ?? []))
+                case .addonList(let kind, let id):
+                    let list = model.addonLists(of: kind).first { $0.id == id }
+                    CategoryView(title: list?.category.name ?? "", items: list?.items ?? [])
                 }
             }
         }
@@ -63,10 +87,11 @@ struct HomeView: View {
         // Anahtar eklenince bütün sıralar Türkçe kaynaktan yeniden gelir.
         .onChange(of: tmdbKey) { rows = [:] }
         .task {
-            await model.loadIfNeeded(.movie)
-            await model.loadIfNeeded(.series)
+            for kind in MediaKind.allCases { await model.loadIfNeeded(kind) }
         }
     }
+
+    private var loadID: String { "\(tmdbKey)-\(refreshes)" }
 
     private func load(_ shelf: TitleShelf) async {
         guard rows[shelf.id] == nil else { return }
@@ -78,18 +103,66 @@ struct HomeView: View {
         }
     }
 
+    private func fromAccounts(_ items: [MediaItem]) -> [MediaItem] {
+        let addons = model.shownAddons
+        return addons.isEmpty ? items : items.filter { !isFrom(addons, $0) }
+    }
+
+    private func isFrom(_ addons: Set<UUID>, _ item: MediaItem) -> Bool {
+        item.sourceID.map { addons.contains($0) } ?? false
+    }
+
+    /// Sıranın başı. Aynı film birkaç hesapta varsa bir kez görünür.
+    private func firstItems(_ items: [MediaItem]) -> [MediaItem] {
+        let addons = model.shownAddons
+        var names = Set<String>()
+        var result: [MediaItem] = []
+        for item in items where !isFrom(addons, item) && names.insert(item.name.lowercased()).inserted {
+            result.append(item)
+            if result.count == 12 { break }
+        }
+        return result
+    }
+
+    /// Hesap yokken, listeler gelirken veya gelemediğinde görünür.
+    @ViewBuilder
+    private var accountState: some View {
+        if model.sources.allSatisfy({ $0.kind == .addon }) {
+            ContentUnavailableView {
+                Label("Henüz hesap yok", systemImage: "tv")
+            } description: {
+                Text("IPTV hesabını ekleyince kanalların, filmlerin ve dizilerin burada görünür.")
+            } actions: {
+                Button("Hesap ekle") { showsSettings = true }.buttonStyle(.borderedProminent)
+            }
+        } else if MediaKind.allCases.allSatisfy({ model.catalog(of: $0) == nil }) {
+            if MediaKind.allCases.contains(where: { model.isLoading($0) }) {
+                ProgressView("Listeler geliyor").frame(maxWidth: .infinity).padding(.vertical, 60)
+            } else if !model.allFailureMessages.isEmpty {
+                ContentUnavailableView(
+                    "Listeler alınamadı", systemImage: "wifi.slash",
+                    description: Text((model.allFailureMessages + ["Yeniden denemek için sayfayı aşağı çek."]).joined(separator: "\n")))
+            }
+        }
+    }
+
     @ViewBuilder
     private var hero: some View {
-        if let shelf = shelves.first, let titles = rows[shelf.id]?.filter({ $0.backgroundURL != nil }), !titles.isEmpty {
-            TabView {
-                ForEach(titles.prefix(8)) { HeroCard(title: $0) }
+        if let shelf = shelves.first {
+            let titles = rows[shelf.id]?.filter { $0.backgroundURL != nil } ?? []
+            Group {
+                if titles.isEmpty {
+                    // `task` bağlanacak bir görünüm ister.
+                    Color.clear.frame(height: 0)
+                } else {
+                    TabView {
+                        ForEach(titles.prefix(8)) { HeroCard(title: $0) }
+                    }
+                    .tabViewStyle(.page)
+                    .aspectRatio(4 / 5, contentMode: .fit)
+                }
             }
-            .tabViewStyle(.page)
-            .aspectRatio(4 / 5, contentMode: .fit)
-        } else if let shelf = shelves.first, rows[shelf.id]?.isEmpty == true {
-            ContentUnavailableView(
-                "Film listeleri alınamadı", systemImage: "wifi.slash",
-                description: Text("İnternetini kontrol edip sayfayı aşağı çek."))
+            .task(id: loadID) { await load(shelf) }
         }
     }
 
@@ -104,14 +177,68 @@ struct HomeView: View {
     }
 
     @ViewBuilder
+    private var channelShelves: some View {
+        if !model.recents.isEmpty {
+            Shelf(title: "Son izlenen kanallar") {
+                NavigationLink("Tümü", value: Page.recents)
+            } content: {
+                ForEach(model.recents.prefix(12)) { ChannelCard(item: $0) }
+            }
+        }
+        let favorites = model.favorites.filter { $0.kind == .live }
+        if !favorites.isEmpty {
+            Shelf(title: "Favori kanalların") {
+                ForEach(favorites) { ChannelCard(item: $0) }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func favoriteShelf(_ kind: MediaKind, title: String) -> some View {
+        let favorites = model.favorites.filter { $0.kind == kind }
+        if !favorites.isEmpty {
+            Shelf(title: title) { posters(favorites) }
+        }
+    }
+
+    @ViewBuilder
     private func newestShelf(_ kind: MediaKind, title: String) -> some View {
-        if let items = model.catalog(of: kind)?.newest, !items.isEmpty {
+        let items = firstItems(model.catalog(of: kind)?.newest ?? [])
+        if !items.isEmpty {
             Shelf(title: title) {
                 NavigationLink("Tümü", value: Page.newest(kind))
             } content: {
-                ForEach(items.prefix(12)) { PosterCell(item: $0).frame(width: 116) }
+                posters(items)
             }
         }
+    }
+
+    private var genreShelves: some View {
+        let genres = model.catalog(of: .movie)?.genres ?? []
+        return ForEach(genres.arranged(by: model.order(of: .groups, in: .movie), id: \.genre.rawValue)) { group in
+            let items = firstItems(group.items)
+            if !items.isEmpty {
+                Shelf(title: group.genre.rawValue) {
+                    NavigationLink("Tümü", value: Page.genre(group.genre))
+                } content: {
+                    posters(items)
+                }
+            }
+        }
+    }
+
+    private func addonShelves(_ kind: MediaKind) -> some View {
+        ForEach(model.addonLists(of: kind)) { list in
+            Shelf(title: list.category.name) {
+                NavigationLink("Tümü", value: Page.addonList(kind, list.id))
+            } content: {
+                posters(Array(list.items.prefix(12)))
+            }
+        }
+    }
+
+    private func posters(_ items: [MediaItem]) -> some View {
+        ForEach(items) { PosterCell(item: $0).frame(width: 116) }
     }
 }
 

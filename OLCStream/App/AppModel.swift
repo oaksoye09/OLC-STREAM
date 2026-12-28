@@ -41,6 +41,8 @@ final class AppModel {
     /// Kullanıcının tür ve kategorilere verdiği sıra.
     private var orders: [String: [String]]
     private var merged: [MediaKind: Catalog] = [:]
+    /// Yalnızca açık eklentilerin listeleri. Ana sayfada hesapların içeriğinden ayrı durur.
+    private var addonMerged: [MediaKind: Catalog] = [:]
     private var loading: Set<Part> = []
     private var failures: [Part: String] = [:]
 
@@ -192,6 +194,11 @@ final class AppModel {
     private var shownSources: [Source] {
         let shown = sources.filter { !hidden.contains($0.id) }
         return shown.isEmpty ? sources : shown
+    }
+
+    /// Kurulu ve açık eklentiler.
+    var shownAddons: Set<UUID> {
+        Set(shownSources.filter { $0.kind == .addon }.map(\.id))
     }
 
     func isShown(_ source: Source) -> Bool {
@@ -410,6 +417,10 @@ final class AppModel {
         merged[kind]
     }
 
+    func addonLists(of kind: MediaKind) -> [Catalog.Section] {
+        addonMerged[kind]?.sections ?? []
+    }
+
     /// Yanıt vermeyen hesaplar, "Ad: sorun" biçiminde. Diğer hesaplar çalışmayı sürdürür.
     func failureMessages(of kind: MediaKind) -> [String] {
         shownSources.compactMap { source in
@@ -495,7 +506,11 @@ final class AppModel {
         }
         let result = catalogs.isEmpty ? nil : await Self.merged(catalogs)
         // Bu sırada başka bir hesap geldiyse sonucu o birleştirme verir.
-        if mergeRevisions[kind] == revision { merged[kind] = result }
+        guard mergeRevisions[kind] == revision else { return }
+        let addons = shownAddons
+        let lists = catalogs.filter { addons.contains($0.sourceID) }
+        addonMerged[kind] = lists.isEmpty ? nil : Catalog(merging: lists)
+        merged[kind] = result
     }
 
     func movieDetails(_ item: MediaItem) async throws -> MovieDetails {
