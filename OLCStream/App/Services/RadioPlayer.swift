@@ -18,6 +18,8 @@ final class RadioPlayer {
 
     private(set) var station: RadioStation?
     private(set) var phase = Phase.stopped
+    /// Duraklatılmış radyo ekranda kalır ama ses vermez.
+    var isOn: Bool { phase == .playing || phase == .opening }
     /// Radyo gönderiyorsa o an çalan şarkı.
     private(set) var song: RadioSong?
     private(set) var favorites: [RadioStation]

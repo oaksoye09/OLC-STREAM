@@ -77,20 +77,33 @@ struct SilentChannel: View {
         PreviewLayer(player: player)
             .task {
                 guard (try? await Task.sleep(for: delay)) != nil else { return }
-                // Sessiz de olsa oynatmak başka uygulamadaki müziği durdurur.
-                guard !AVAudioSession.sharedInstance().isOtherAudioPlaying else { return }
-                var url = model.liveURL(for: item)
-                if item.addonID != nil { url = try? await model.resolvedLiveURL(for: item) }
-                guard let url, !Task.isCancelled else { return }
-                player.isMuted = true
-                let stream = AVPlayerItem(url: url)
-                stream.preferredForwardBufferDuration = 1
-                // Küçük görüntü için en düşük kalite yeter, mobil internet harcanmaz.
-                stream.preferredPeakBitRate = 1_500_000
-                player.replaceCurrentItem(with: stream)
-                player.play()
+                // Uygulama açılırken hesap meşgul olabilir, görüntü gelmezse veya takılırsa yeniden denenir.
+                var failures = 0
+                while failures < 5, !Task.isCancelled {
+                    if player.timeControlStatus == .playing {
+                        failures = 0
+                    // Sessiz de olsa oynatmak başka uygulamadaki müziği durdurur.
+                    } else if !AVAudioSession.sharedInstance().isOtherAudioPlaying {
+                        await open()
+                        failures += 1
+                    }
+                    try? await Task.sleep(for: .seconds(10))
+                }
             }
             .onDisappear { player.replaceCurrentItem(with: nil) }
+    }
+
+    private func open() async {
+        var url = model.liveURL(for: item)
+        if item.addonID != nil { url = try? await model.resolvedLiveURL(for: item) }
+        guard let url, !Task.isCancelled else { return }
+        player.isMuted = true
+        let stream = AVPlayerItem(url: url)
+        stream.preferredForwardBufferDuration = 1
+        // Küçük görüntü için en düşük kalite yeter, mobil internet harcanmaz.
+        stream.preferredPeakBitRate = 1_500_000
+        player.replaceCurrentItem(with: stream)
+        player.play()
     }
 }
 

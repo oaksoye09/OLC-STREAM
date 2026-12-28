@@ -315,9 +315,10 @@ struct OnAirFilms: View {
         self.allowsPreview = allowsPreview
     }
 
-    private func preview(_ channel: MediaItem, id: String, isFirst: Bool) -> MediaItem? {
-        let isCentered = centered.map { $0 == id } ?? isFirst
-        guard allowsPreview, showsPreview, isCentered, !isOpening, radio.station == nil, scenePhase == .active else { return nil }
+    /// Liste yenilenince ortadaki kart listeden çıkmış olabilir, o zaman baştaki oynar.
+    private func preview(_ channel: MediaItem, id: String, in ids: [String]) -> MediaItem? {
+        let playing = centered.flatMap { ids.contains($0) ? $0 : nil } ?? ids.first
+        guard allowsPreview, showsPreview, playing == id, !isOpening, !radio.isOn, scenePhase == .active else { return nil }
         return channel
     }
 
@@ -330,7 +331,7 @@ struct OnAirFilms: View {
                             BigCard(
                                 picture: film.info?.backgroundURL, title: film.info?.name ?? film.programme.title,
                                 facts: facts(film), info: film.info,
-                                live: preview(film.channel, id: film.id, isFirst: film.id == films.first?.id))
+                                live: preview(film.channel, id: film.id, in: films.prefix(15).map(\.id)))
                         }
                         .modifier(BigCardFrame())
                     }
@@ -341,7 +342,7 @@ struct OnAirFilms: View {
                         NavigationLink(value: channel) {
                             ChannelBigCard(
                                 channel: channel,
-                                live: preview(channel, id: channel.id, isFirst: channel.id == channels.first?.id))
+                                live: preview(channel, id: channel.id, in: channels.prefix(15).map(\.id)))
                         }
                         .modifier(BigCardFrame())
                     }
