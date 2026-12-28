@@ -55,8 +55,8 @@ struct HomeView: View {
             .navigationTitle("Ana sayfa")
             .navigationBarTitleDisplayMode(.inline)
             // Düğmelerden yer kalmayınca "Ana..." diye kesiliyordu, adı alt çubukta da yazıyor.
-            .toolbar(removing: .title)
             .toolbar {
+                ToolbarItem(placement: .principal) { Text(verbatim: "").accessibilityHidden(true) }
                 // Keşfet sekme çubuğunda değilse buradan açılır.
                 if !MainTab.tabs(from: savedTabs).contains(.discover) {
                     ToolbarItem(placement: .topBarLeading) {
