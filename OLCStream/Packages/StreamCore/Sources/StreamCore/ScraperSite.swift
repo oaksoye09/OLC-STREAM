@@ -35,7 +35,7 @@ public enum ScraperSite {
     }
 
     /// Ana sayfa veya bir kategori sayfasından bağlantıları ve başlıkları çıkarır.
-    public static func items(fromHTML html: String, base: URL) -> [MediaItem] {
+    public static func items(fromHTML html: String, base: URL, categoryID: String = "site") -> [MediaItem] {
         var result: [MediaItem] = []
         var seen = Set<String>()
         let pattern = #"<a[^>]+href=["']([^"']+)["'][^>]*>([\s\S]*?)</a>"#
@@ -59,7 +59,7 @@ public enum ScraperSite {
                     kind: kind,
                     name: name,
                     artworkURL: nil,
-                    categoryID: "site",
+                    categoryID: categoryID,
                     addonID: link.absoluteString
                 ))
             if result.count >= maximumItems { break }

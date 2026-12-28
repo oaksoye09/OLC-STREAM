@@ -17,8 +17,10 @@ public struct ScraperSiteClient: Sendable {
     /// Ana sayfa ve menüdeki kategori sayfalarında bulunan filmler ve diziler.
     public func catalog(for kind: MediaKind) async throws -> Catalog {
         let home = try await text(at: base)
-        let links = ScraperSite.items(fromHTML: home, base: base)
         let categories = categories(in: home)
+        // Menüdeki kategori bağlantıları (/filmler, /diziler) film ya da dizi sayılmaz.
+        let categoryIDs = Set(categories.map(\.id))
+        let links = ScraperSite.items(fromHTML: home, base: base).filter { !categoryIDs.contains($0.addonID ?? "") }
         var sections: [Catalog.Section] = []
         var covered = Set<String>()
 
@@ -26,7 +28,8 @@ public struct ScraperSiteClient: Sendable {
             guard let url = URL(string: category.id) else { continue }
             do {
                 let page = try await text(at: url)
-                let items = ScraperSite.items(fromHTML: page, base: base).filter { $0.kind == kind }
+                let items = ScraperSite.items(fromHTML: page, base: base, categoryID: category.id)
+                    .filter { $0.kind == kind }
                 guard !items.isEmpty else { continue }
                 sections.append(Catalog.Section(category: category, items: items))
                 items.forEach { covered.insert($0.id) }
