@@ -8,7 +8,7 @@ import WidgetKit
 struct WeatherWidget: Widget {
     var body: some WidgetConfiguration {
         AppIntentConfiguration(kind: "hava", intent: WeatherChoice.self, provider: WeatherWidgetProvider()) { entry in
-            WeatherWidgetView(entry: entry).containerBackground(Color(.secondarySystemBackground), for: .widget)
+            WeatherWidgetView(entry: entry).modifier(WeatherSky(weather: entry.weather))
         }
         .configurationDisplayName("Hava durumu")
         .description("Bulunduğun yerin havası. Başka bir yer yazmak için widget'a uzun bas.")
@@ -128,6 +128,42 @@ struct WeatherWidgetProvider: AppIntentTimelineProvider {
     }
 }
 
+/// Havaya ve gündüz geceye göre değişen zemin. Üstündeki yazı hep beyazdır.
+private struct WeatherSky: ViewModifier {
+    let weather: Weather?
+
+    func body(content: Content) -> some View {
+        if let weather {
+            content
+                .environment(\.colorScheme, .dark)
+                .containerBackground(
+                    LinearGradient(colors: Self.colors(of: weather), startPoint: .top, endPoint: .bottom), for: .widget)
+        } else {
+            content.containerBackground(Color(.secondarySystemBackground), for: .widget)
+        }
+    }
+
+    private static func colors(of weather: Weather) -> [Color] {
+        let (top, bottom): (UInt32, UInt32) =
+            switch (weather.code, weather.isDay) {
+            case (95...99, _): (0x2B2140, 0x5A4A7D)
+            case (71...77, true), (85, true), (86, true): (0x4F7396, 0x6F8FAE)
+            case (71...77, false), (85, false), (86, false): (0x25374D, 0x4A627C)
+            case (51...67, true), (80...82, true): (0x2F4A63, 0x4F7189)
+            case (51...67, false), (80...82, false): (0x15222F, 0x304659)
+            case (45, _), (48, _): weather.isDay ? (0x5C6670, 0x7A838C) : (0x2A3037, 0x4A525B)
+            case (0, true): (0x1565C0, 0x2F87D6)
+            case (0, false): (0x0B1033, 0x2A2F6B)
+            case (1...2, true): (0x2C6AA8, 0x5C86AB)
+            case (1...2, false): (0x131A38, 0x3A4468)
+            default: weather.isDay ? (0x4A5D73, 0x6E8093) : (0x1E2630, 0x3D4957)
+            }
+        return [top, bottom].map {
+            Color(red: Double($0 >> 16 & 0xFF) / 255, green: Double($0 >> 8 & 0xFF) / 255, blue: Double($0 & 0xFF) / 255)
+        }
+    }
+}
+
 private struct WeatherWidgetView: View {
     let entry: WeatherEntry
     @Environment(\.widgetFamily) private var family
@@ -164,7 +200,7 @@ private struct WeatherWidgetView: View {
                 HStack {
                     Text(place).font(isLarge ? .title2 : .headline)
                     Spacer(minLength: 0)
-                    Text(entry.date, format: .dateTime.weekday(.wide).day().month(.wide)).font(.caption).foregroundStyle(.secondary)
+                    Text(entry.date, format: .dateTime.weekday(.wide).day().month(.wide)).font(.caption).foregroundStyle(.white.opacity(0.85))
                 }
                 Spacer(minLength: 0)
                 HStack(spacing: 16) {
@@ -191,7 +227,7 @@ private struct WeatherWidgetView: View {
                 Spacer(minLength: 0)
                 Text(weather.temperatureText).font(.system(size: 36, weight: .semibold))
                 Text(weather.summary).font(.caption)
-                Text(place).font(.caption).foregroundStyle(.secondary)
+                Text(place).font(.caption).foregroundStyle(.white.opacity(0.85))
             }
             .lineLimit(1)
             .frame(maxWidth: .infinity, alignment: .leading)
