@@ -67,6 +67,8 @@ struct AppIconView: View {
             } footer: {
                 Text(daily ? "Yalnızca açık olan kategorilerden seçilir. iPhone o anda izin vermezse simge bir sonraki açışında değişir." : "Açınca hangi kategorilerden seçileceğini sen belirlersin.")
             }
+            themes("Sanat", "Dünyaca ünlü tablolar.", IconTheme.art)
+            themes("Klasik", "Ay, güneş ve yıldızlar.", IconTheme.classic)
             themes("Ay ve yıldız", "Hilalin içinde play.", IconTheme.moons)
             themes("Manzaralar", "Kapadokya'dan Boğaz'a.", IconTheme.views)
             themes("Ekran ve müzik", "Sinema, televizyon ve plak.", IconTheme.screen)

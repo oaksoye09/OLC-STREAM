@@ -185,7 +185,7 @@ private struct RadioCountries: View {
             }
         }
         .listStyle(.insetGrouped)
-        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Ülke ara")
+        .topSearch(text: $query, prompt: "Ülke ara")
         .overlay { RadioLoading(isLoading: countries == nil, failure: failure) { failure = nil } }
         .task(id: failure == nil) {
             guard countries == nil, failure == nil else { return }
@@ -217,7 +217,7 @@ private struct CountryStations: View {
             .safeAreaInset(edge: .top, spacing: 0) {
                 if !byGenre.isEmpty { GenreBar(genres: RadioGenre.allCases.filter { byGenre[$0] != nil }, chosen: $genre) }
             }
-            .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Radyo ara")
+            .topSearch(text: $query, prompt: "Radyo ara")
             .overlay { RadioLoading(isLoading: stations == nil, failure: failure) { failure = nil } }
             .task(id: failure == nil) {
                 guard stations == nil, failure == nil else { return }
@@ -256,7 +256,7 @@ private struct WorldGenreStations: View {
 
     var body: some View {
         StationList(stations: shown, showsCountry: true)
-            .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Radyo ara")
+            .topSearch(text: $query, prompt: "Radyo ara")
             .overlay {
                 if stations?.isEmpty == true {
                     ContentUnavailableView("Bu türde radyo bulunamadı", systemImage: "radio")

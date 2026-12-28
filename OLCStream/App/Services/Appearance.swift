@@ -9,6 +9,12 @@ enum AppColor: String, CaseIterable, Identifiable {
     case orange = "turuncu"
     case pink = "pembe"
     case gold = "altin"
+    case turquoise = "turkuaz"
+    case navy = "lacivert"
+    case burgundy = "bordo"
+    case lilac = "lila"
+    case silver = "gumus"
+    case black = "siyah"
 
     static let iconKey = "simgeRengi"
     static let alwaysDarkKey = "simgeHepKoyu"
@@ -27,6 +33,12 @@ enum AppColor: String, CaseIterable, Identifiable {
         case .orange: "Turuncu"
         case .pink: "Pembe"
         case .gold: "Altın"
+        case .turquoise: "Turkuaz"
+        case .navy: "Lacivert"
+        case .burgundy: "Bordo"
+        case .lilac: "Lila"
+        case .silver: "Gümüş"
+        case .black: "Siyah"
         }
     }
 
@@ -41,6 +53,12 @@ enum AppColor: String, CaseIterable, Identifiable {
             case .orange: (0xB84A00, 0xFFA040)
             case .pink: (0xCB1478, 0xFF77BE)
             case .gold: (0x8A6100, 0xF5CC4A)
+            case .turquoise: (0x007A78, 0x3FE0D4)
+            case .navy: (0x1B3A9E, 0x8FA8FF)
+            case .burgundy: (0x8E0F2E, 0xFF7A99)
+            case .lilac: (0x7A4BC8, 0xD3B5FF)
+            case .silver: (0x5A6272, 0xC9CFDB)
+            case .black: (0x1C1C1E, 0xF2F2F7)
             }
         return Color(uiColor: UIColor { UIColor(rgb: $0.userInterfaceStyle == .dark ? dark : light) })
     }
@@ -110,6 +128,26 @@ enum IconTheme: String, CaseIterable, Identifiable {
     case neon
     case space = "uzay"
     case record = "plak"
+    case pearlEarring = "inci"
+    case monaLisa = "monalisa"
+    case tortoiseTrainer = "kaplumbaga"
+    case starryNight = "yildizli"
+    case vanGogh = "vangogh"
+    case sunflowers = "aycicek"
+    case wheatfield = "kargalar"
+    case greatWave = "dalga"
+    case sunrise = "gundogumu"
+    case parasol = "semsiye"
+    case scream = "ciglik"
+    case kiss = "opucuk"
+    case moon = "ay"
+    case sun = "gunes"
+    case stars = "yildizlar"
+    case daylight = "aydinlik"
+    case forest = "orman"
+    case desert = "col"
+    case sailboat = "yelkenli"
+    case snow = "karli"
 
     /// Boşsa renkli simge kullanılır.
     static let storageKey = "simgeTemasi"
@@ -117,6 +155,13 @@ enum IconTheme: String, CaseIterable, Identifiable {
     static let moons: [IconTheme] = [.crescentPlay, .flag, .purpleCrescentPlay, .purpleFlag, .crescent]
     static let views: [IconTheme] = [.cappadocia, .bosphorus, .maidensTower, .aurora, .lighthouse, .spring]
     static let screen: [IconTheme] = [.curtain, .popcorn, .television, .neon, .space, .record]
+
+    /// Telif süresi dolmuş tablolar.
+    static let art: [IconTheme] = [
+        .pearlEarring, .monaLisa, .tortoiseTrainer, .starryNight, .vanGogh, .sunflowers,
+        .wheatfield, .greatWave, .sunrise, .parasol, .scream, .kiss,
+    ]
+    static let classic: [IconTheme] = [.moon, .sun, .stars, .daylight, .forest, .desert, .sailboat, .snow]
 
     static var chosen: IconTheme? {
         UserDefaults.standard.string(forKey: storageKey).flatMap(IconTheme.init)
@@ -145,12 +190,34 @@ enum IconTheme: String, CaseIterable, Identifiable {
         case .neon: "Neon"
         case .space: "Uzay"
         case .record: "Plak"
+        case .pearlEarring: "İnci Küpeli Kız"
+        case .monaLisa: "Mona Lisa"
+        case .tortoiseTrainer: "Kaplumbağa Terbiyecisi"
+        case .starryNight: "Yıldızlı Gece"
+        case .vanGogh: "Van Gogh"
+        case .sunflowers: "Ayçiçekleri"
+        case .wheatfield: "Buğday Tarlası"
+        case .greatWave: "Büyük Dalga"
+        case .sunrise: "Gün Doğumu"
+        case .parasol: "Şemsiyeli Kadın"
+        case .scream: "Çığlık"
+        case .kiss: "Öpücük"
+        case .moon: "Ay"
+        case .sun: "Güneş"
+        case .stars: "Yıldızlar"
+        case .daylight: "Aydınlık"
+        case .forest: "Orman"
+        case .desert: "Çöl"
+        case .sailboat: "Yelkenli"
+        case .snow: "Karlı köy"
         }
     }
 }
 
 /// Simge sayfasının başlıkları. "Günlük karışık" yalnızca açık bırakılan gruplardan seçer.
 enum IconGroup: String, CaseIterable, Identifiable {
+    case art = "sanat"
+    case classic = "klasik"
     case moons = "ay"
     case views = "manzara"
     case screen = "ekran"
@@ -172,6 +239,8 @@ enum IconGroup: String, CaseIterable, Identifiable {
 
     var name: String {
         switch self {
+        case .art: "Sanat"
+        case .classic: "Klasik"
         case .moons: "Ay ve yıldız"
         case .views: "Manzaralar"
         case .screen: "Ekran ve müzik"
@@ -181,6 +250,8 @@ enum IconGroup: String, CaseIterable, Identifiable {
 
     var themes: [IconTheme] {
         switch self {
+        case .art: IconTheme.art
+        case .classic: IconTheme.classic
         case .moons: IconTheme.moons
         case .views: IconTheme.views
         case .screen: IconTheme.screen

@@ -103,8 +103,7 @@ struct LibraryView: View {
         case .loaded(let catalog):
             CatalogList(kind: kind, catalog: catalog, query: query)
                 .onAppear { openLive(catalog) }
-                .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "\(kind.title) ara")
-                .autocorrectionDisabled()
+                .topSearch(text: $query, prompt: "\(kind.title) ara")
                 .refreshable { await model.load(kind) }
                 .toolbar {
                     ToolbarItem(placement: .topBarLeading) {
@@ -231,9 +230,9 @@ private struct CatalogList: View {
 
     @ViewBuilder
     private var liveLists: some View {
+        ClockWeatherRow()
         ChannelMix()
         recentShelf
-        ClockWeatherRow()
         OnAirFilms(allowsPreview: false)
         favoriteShelf
         newestShelf

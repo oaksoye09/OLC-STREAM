@@ -1,7 +1,8 @@
 // Halka, play, hilal ve yıldızı zeminsiz (saydam) 3D çizer. İlk simgenin ışığını kullanır.
 const {chromium}=require('playwright'),fs=require('fs');
 const W=[1,.99,1.03],G=[1.15,.72,.16],K=[1.0,.2,.46];
-const C={halka:{ring:1,tri:[0,1],c:W},pembe:{ring:1,tri:[0,1],c:K},
+const RK={turkuaz:[.03,.85,.82],lacivert:[.10,.22,.75],bordo:[.62,.03,.17],lila:[.80,.60,1.12],gumus:[.72,.74,.80],siyah:[.13,.13,.16]};
+const C={...Object.fromEntries(Object.entries(RK).map(([k,c])=>['r-'+k,{ring:1,tri:[0,1],c}])),halka:{ring:1,tri:[0,1],c:W},pembe:{ring:1,tri:[0,1],c:K},
  ayplay:{ring:1,tri:[.185,.52],moon:[-.085,.345],c:W},ayyildiz:{moon:[-.172,.51],star:[.484,.262],c:W},hilal:{moon:[-.043,.605],tri:[.16,.8],c:G}};
 (async()=>{const N=1024,b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
 const p=await b.newPage({viewport:{width:N,height:N}});p.on('console',m=>console.log(m.text()));
@@ -28,7 +29,7 @@ void main(){vec2 u=(gl_FragCoord.xy+off)/1024.*2.-1.;vec3 ro=vec3(.0,-.75,4.6),t
  vec3 rd=normalize(f*4.6+ri*u.x+up*u.y);float t=3.;vec2 h;bool hit=false;for(int i=0;i<200;i++){h=map(ro+rd*t);if(h.x<.0005){hit=true;break;}t+=h.x*.65;if(t>6.5)break;}
  if(!hit){gl_FragColor=vec4(0.);return;}
  vec3 p=ro+rd*t,no=nor(p),l=normalize(vec3(-.5,.85,1.15)),base;float gl;
- if(h.y<1.5){base=uC;if(uC.z<.3)base=mix(vec3(1.05,.42,.06),vec3(1.25,.92,.3),clamp(p.y*.8+.5,0.,1.));gl=.75;}else{base=mix(vec3(1.12,.36,.05),vec3(1.2,.72,.16),clamp(p.y/uT.y*1.4+.5,0.,1.));gl=.95;}
+ if(h.y<1.5){base=uC;if(uC.z<.17&&uC.x>1.1)base=mix(vec3(1.05,.42,.06),vec3(1.25,.92,.3),clamp(p.y*.8+.5,0.,1.));gl=.75;}else{base=mix(vec3(1.12,.36,.05),vec3(1.2,.72,.16),clamp(p.y/uT.y*1.4+.5,0.,1.));gl=.95;}
  float d=max(dot(no,l),0.)*sh(p+no*.004,l),a=ao(p,no);vec3 hh=normalize(l-rd);
  vec3 c=base*(d*1.0*vec3(1.,.97,.93)+a*(.42+.14*no.y)*vec3(.84,.8,1.)+.10*max(-no.y,0.)*vec3(.6,.3,1.));float fr=pow(1.-max(dot(no,-rd),0.),4.);
  c+=env(reflect(rd,no))*(gl*(.35+.65*fr)+.25*fr)*a+pow(max(dot(no,hh),0.),140.)*gl*1.5*step(.01,d);
