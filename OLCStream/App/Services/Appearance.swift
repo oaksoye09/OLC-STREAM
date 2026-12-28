@@ -75,9 +75,11 @@ enum AppColor: String, CaseIterable, Identifiable {
         guard defaults.bool(forKey: dailyKey), defaults.object(forKey: dayKey) as? Date ?? .distantPast < today else { return }
         defaults.set(today, forKey: dayKey)
         let theme = IconTheme.chosen
-        // Temalar ve renkler aynı torbadan çekilir, bugünkü simge torbaya girmez.
-        let themes = IconTheme.allCases.filter { $0 != theme }.map { (theme: IconTheme?.some($0), color: icon) }
-        let colors = allCases.filter { theme != nil || $0 != icon }.map { (theme: IconTheme?.none, color: $0) }
+        // Açık grupların simgeleri aynı torbadan çekilir, bugünkü simge torbaya girmez.
+        let groups = IconGroup.shuffled
+        let themes = groups.flatMap(\.themes).filter { $0 != theme }.map { (theme: IconTheme?.some($0), color: icon) }
+        let colors = groups.contains(.colors)
+            ? allCases.filter { theme != nil || $0 != icon }.map { (theme: IconTheme?.none, color: $0) } : []
         guard let next = (themes + colors).randomElement() else { return }
         defaults.set(next.theme?.rawValue ?? "", forKey: IconTheme.storageKey)
         defaults.set(next.color.rawValue, forKey: iconKey)
@@ -143,6 +145,46 @@ enum IconTheme: String, CaseIterable, Identifiable {
         case .neon: "Neon"
         case .space: "Uzay"
         case .record: "Plak"
+        }
+    }
+}
+
+/// Simge sayfasının başlıkları. "Günlük karışık" yalnızca açık bırakılan gruplardan seçer.
+enum IconGroup: String, CaseIterable, Identifiable {
+    case moons = "ay"
+    case views = "manzara"
+    case screen = "ekran"
+    case colors = "renk"
+
+    /// Karışığa girmeyen gruplar, virgülle ayrılır.
+    static let skippedKey = "simgeKarisikDisi"
+
+    static var shuffled: [IconGroup] {
+        let skipped = parse(UserDefaults.standard.string(forKey: skippedKey) ?? "")
+        return allCases.filter { !skipped.contains($0) }
+    }
+
+    static func parse(_ text: String) -> Set<IconGroup> {
+        Set(text.split(separator: ",").compactMap { IconGroup(rawValue: String($0)) })
+    }
+
+    var id: String { rawValue }
+
+    var name: String {
+        switch self {
+        case .moons: "Ay ve yıldız"
+        case .views: "Manzaralar"
+        case .screen: "Ekran ve müzik"
+        case .colors: "Renkler"
+        }
+    }
+
+    var themes: [IconTheme] {
+        switch self {
+        case .moons: IconTheme.moons
+        case .views: IconTheme.views
+        case .screen: IconTheme.screen
+        case .colors: []
         }
     }
 }

@@ -48,6 +48,7 @@ struct AppIconView: View {
     @AppStorage(IconTheme.storageKey) private var theme = ""
     @AppStorage(AppColor.alwaysDarkKey) private var alwaysDark = false
     @AppStorage(AppColor.dailyKey) private var daily = false
+    @AppStorage(IconGroup.skippedKey) private var skipped = ""
 
     var body: some View {
         List {
@@ -60,8 +61,11 @@ struct AppIconView: View {
                         Image(systemName: "shuffle")
                     }
                 }
+                if daily {
+                    ForEach(IconGroup.allCases) { Toggle($0.name, isOn: joinsShuffle($0)) }
+                }
             } footer: {
-                Text("iPhone o anda izin vermezse simge bir sonraki açışında değişir.")
+                Text(daily ? "Yalnızca açık olan kategorilerden seçilir. iPhone o anda izin vermezse simge bir sonraki açışında değişir." : "Açınca hangi kategorilerden seçileceğini sen belirlersin.")
             }
             themes("Ay ve yıldız", "Hilalin içinde play.", IconTheme.moons)
             themes("Manzaralar", "Kapadokya'dan Boğaz'a.", IconTheme.views)
@@ -85,6 +89,16 @@ struct AppIconView: View {
         .onChange(of: alwaysDark) { Task { await AppColor.applyIcon() } }
         .navigationTitle("Uygulama simgesi")
         .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private func joinsShuffle(_ group: IconGroup) -> Binding<Bool> {
+        Binding {
+            !IconGroup.parse(skipped).contains(group)
+        } set: { joins in
+            var groups = IconGroup.parse(skipped)
+            if joins { groups.remove(group) } else { groups.insert(group) }
+            skipped = groups.map(\.rawValue).sorted().joined(separator: ",")
+        }
     }
 
     private func themes(_ title: String, _ subtitle: String, _ items: [IconTheme]) -> some View {
