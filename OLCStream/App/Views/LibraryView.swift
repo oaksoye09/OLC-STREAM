@@ -18,8 +18,7 @@ struct LibraryView: View {
     var body: some View {
         NavigationStack(path: $path) {
             content
-                .weatherOnTop()
-                .navigationTitle(kind.title)
+                .weatherOnTop(above: kind.title)
                 .mediaDestinations()
                 .navigationDestination(for: MultiScreen.self) { _ in MultiScreenView() }
                 .toolbar {
