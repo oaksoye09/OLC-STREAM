@@ -11,7 +11,6 @@ enum DiscoverPage: Hashable {
     case officialChannels
     case cameras
     case onlyOnSite
-    case cityCameras
     case cameraCountries
 }
 
@@ -95,8 +94,6 @@ struct DiscoverView: View {
                 case .cameraCountries: CameraCountries()
                 case .onlyOnSite:
                     PageList(title: "Yalnızca kendi sitesinde", pages: FreeChannel.onlyOnSite) { opened = WebPage(url: $0) }
-                case .cityCameras:
-                    PageList(title: "Belediyeler", pages: FreeChannel.cityCameras) { opened = WebPage(url: $0) }
                 }
             }
             .navigationDestination(for: FreeFilms.Group.self) { group in
@@ -146,16 +143,20 @@ private struct CameraMenu: View {
             title: "Kameralar",
             note: "Ülke kameraları yol idarelerinin kendi adresindendir: Caltrans, DelDOT, Iowa DOT, data.gov.hk, Vegagerðin, NZ Transport Agency. Powered by TfL Open Data."
         ) {
-            RowGroup(title: "Kameralar") {
-                ForEach(CameraRegion.allCases) { region in
+            // Türkiye'de belediyelerin yayınları YouTube'dadır, kendi siteleri uygulamada açılmıyor.
+            RowGroup(title: "Türkiye") {
+                ForEach(WebVideoList.cameras.filter { $0.title == Self.turkey }) { list in
+                    GroupRow(title: "Belediye ve kayak merkezi kameraları", count: list.videos.count, value: list)
+                }
+                NavigationLink(value: CameraRegion.turkey) { RowLabel(title: "Şehir manzaraları") }
+            }
+            RowGroup(title: "Yurt dışı") {
+                ForEach(CameraRegion.allCases.filter { $0 != .turkey }) { region in
                     NavigationLink(value: region) { RowLabel(title: region.rawValue) }
                 }
-                GroupRow(
-                    title: "Türkiye: belediyelerin kendi sitesi", count: FreeChannel.cityCameras.count,
-                    value: DiscoverPage.cityCameras)
             }
-            RowGroup(title: "YouTube kameraları") {
-                ForEach(WebVideoList.cameras) { list in
+            RowGroup(title: "Yurt dışı, YouTube'dan") {
+                ForEach(WebVideoList.cameras.filter { $0.title != Self.turkey }) { list in
                     let title = list.title.replacingOccurrences(of: "Kameralar: ", with: "").capitalizedFirst
                     if list.title == "Kameralar: diğer ülkeler" {
                         GroupRow(title: title, count: list.videos.count, value: DiscoverPage.cameraCountries)
@@ -166,6 +167,8 @@ private struct CameraMenu: View {
             }
         }
     }
+
+    private static let turkey = "Kameralar: Türkiye"
 }
 
 extension String {

@@ -42,10 +42,14 @@ extension Catalog {
         }
         let sorted = items.sortedByChannelName
         let countries = Dictionary(uniqueKeysWithValues: categories.map { ($0.id, $0.name.countryPrefix) })
+        let ownFilms = sorted.ownFilmChannels(in: categories)
+        func account(_ item: MediaItem) -> String {
+            ownFilms.contains(item.id) ? item.sourceID?.uuidString ?? "" : ""
+        }
         self.init(
             categories: categories, items: sorted,
-            rows: sorted.sameChannels(in: \.categoryID),
-            variants: sorted.sameChannels { countries[$0.categoryID] ?? "" })
+            rows: sorted.sameChannels { [$0.categoryID, account($0)] },
+            variants: sorted.sameChannels { [countries[$0.categoryID] ?? "", account($0)] })
     }
 }
 
@@ -67,13 +71,28 @@ extension [MediaItem] {
             .map(\.element.item)
     }
 
+    /// Her hesapta başka film oynayan kanallar. Bunlar hesaplar arasında birleşmez, listede alt alta durur.
+    fileprivate func ownFilmChannels(in categories: [MediaCategory]) -> Set<String> {
+        let names = Dictionary(categories.map { ($0.id, $0.name) }, uniquingKeysWith: { first, _ in first })
+        let actorCategories = Set(names.filter { ActorPhotos.isActorCategory($0.value) }.keys)
+        let allDayCategories = Set(names.filter { OwnFilmChannel.isAllDay($0.value) }.keys)
+        // Bir hesabın "Oyuncular"da verdiği kanalı başka hesap "Sinema"da verebilir.
+        let actors = Set(lazy.filter { actorCategories.contains($0.categoryID) }.compactMap(\.name.channelKey))
+        return Set(
+            lazy.filter { item in
+                actorCategories.contains(item.categoryID) || allDayCategories.contains(item.categoryID)
+                    || OwnFilmChannel.isAllDay(item.name)
+                    || (!actors.isEmpty && item.name.channelKey.map(actors.contains) == true)
+            }.map(\.id))
+    }
+
     /// Aynı bölümde aynı adı taşıyan kanallar. Yalnızca birden fazla üyesi olan gruplar döner.
     /// Listede grubun ilk üyesi göründüğü için adında SD yazanlar sona kalır.
-    fileprivate func sameChannels(in part: (MediaItem) -> String) -> [[MediaItem]] {
+    fileprivate func sameChannels(in part: (MediaItem) -> [String]) -> [[MediaItem]] {
         var groups: [[String]: [MediaItem]] = [:]
         for item in self {
             guard let channel = item.name.channelKey else { continue }
-            groups[[part(item), channel], default: []].append(item)
+            groups[part(item) + [channel], default: []].append(item)
         }
         return groups.values.filter { $0.count > 1 }.map { group in
             group.filter { $0.quality != .standard } + group.filter { $0.quality == .standard }
