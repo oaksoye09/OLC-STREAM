@@ -33,7 +33,7 @@ struct RadioChoice: WidgetConfigurationIntent {
     var duration: RadioDuration
 
     static var parameterSummary: some ParameterSummary {
-        When(\.$order, .equalTo, .single) {
+        When(\RadioChoice.$order, .equalTo, RadioOrder.single) {
             Summary {
                 \.$order
                 \.$station
