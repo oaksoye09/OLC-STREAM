@@ -308,7 +308,7 @@ struct HomeView: View {
     }
 }
 
-/// Hesaplardaki kategoriler, film, dizi ve canlı arasında geçişli. İlk sekizi görünür, kalanı düğmeyle açılır.
+/// Hesaplardaki film ve dizi kategorileri. Kanallarınki yalnızca Canlı sekmesindedir. İlk sekizi görünür, kalanı düğmeyle açılır.
 private struct HomeCategories<Value: Hashable>: View {
     @Environment(AppModel.self) private var model
     @AppStorage("anaSayfaKategoriTuru") private var kind = MediaKind.movie
@@ -316,7 +316,7 @@ private struct HomeCategories<Value: Hashable>: View {
     let value: (MediaKind, String) -> Value
 
     var body: some View {
-        let kinds = MediaKind.allCases.filter { !sections(of: $0).isEmpty }
+        let kinds = [MediaKind.movie, .series].filter { !sections(of: $0).isEmpty }
         if !kinds.isEmpty {
             let shown = kinds.contains(kind) ? kind : kinds[0]
             let sections = sections(of: shown)
