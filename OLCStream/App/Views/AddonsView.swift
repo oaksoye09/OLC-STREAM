@@ -27,9 +27,18 @@ struct AddonsView: View {
                     }
                 }
                 .disabled(address.isEmpty || isInstalling)
+                // Kopyalanan adresi tek dokunuşla kurar, iPhone ayrıca izin sormaz.
+                PasteButton(payloadType: String.self) { texts in
+                    guard let text = texts.first else { return }
+                    Task { @MainActor in
+                        address = text.trimmingCharacters(in: .whitespacesAndNewlines)
+                        install()
+                    }
+                }
+                .disabled(isInstalling)
                 if let failure { Text(failure).foregroundStyle(.red) }
             } footer: {
-                Text("Stremio biçimindeki, listesi olan eklentiler çalışır. Yayın vermeyen eklentide film, eklediğin hesaplarda varsa oradan açılır. Yalnızca güvendiğin ve izleme hakkın olan içerik sunan eklentileri kur.")
+                Text("Adresi kopyalayıp Yapıştır'a dokunursan eklenti hemen kurulur. Stremio biçimindeki, listesi olan eklentiler çalışır. Yayın vermeyen eklentide film, eklediğin hesaplarda varsa oradan açılır. Yalnızca güvendiğin ve izleme hakkın olan içerik sunan eklentileri kur.")
             }
             if !addons.isEmpty {
                 Section("Kurulu eklentiler") {
