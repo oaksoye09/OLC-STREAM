@@ -47,7 +47,8 @@ public enum ScraperSite {
             let href = ns.substring(with: match.range(at: 1))
             let inner = ns.substring(with: match.range(at: 2))
             let name = clean(inner)
-            guard !name.isEmpty, name.count > 1, name.count < 100 else { continue }
+            // Menü bağlantıları (Filmler, Diziler, Hakkımızda) kategoridir, film ya da dizi değildir.
+            guard !name.isEmpty, name.count > 1, name.count < 100, !categoryRelevant(name) else { continue }
             guard let link = resolve(href, base: base) else { continue }
             let key = link.absoluteString + "|" + name
             guard seen.insert(key).inserted else { continue }
