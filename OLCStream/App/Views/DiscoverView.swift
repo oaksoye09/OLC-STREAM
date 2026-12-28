@@ -475,6 +475,8 @@ struct ChannelBigCard: View {
                         }
                     }
                     Spacer()
+                    // Durdur düğmesinin yeri. Düğme, bağlantının dışında kalsın diye kartın üstüne konur.
+                    if showsProgramme { Color.clear.frame(width: StopButton.size + 8, height: 1) }
                     PlayBadge()
                 }
                 .foregroundStyle(live == nil ? Color.primary : .white)
