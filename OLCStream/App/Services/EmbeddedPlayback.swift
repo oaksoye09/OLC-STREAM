@@ -53,6 +53,7 @@ protocol EmbeddedPlayback: AnyObject {
     /// Görüntünün çizildiği görünüm.
     var view: UIView { get }
     var phaseChanged: ((EmbeddedPhase) -> Void)? { get set }
+    var isMuted: Bool { get set }
     var audioTracks: [EmbeddedTrack] { get }
     var subtitles: [EmbeddedTrack] { get }
 
@@ -74,6 +75,16 @@ extension EmbeddedPlayback {
     var canFloat: Bool { false }
     var isFloating: Bool { false }
     func toggleFloating() {}
+
+    /// Kilitliyken ses kapalıysa videoyu durdurur. Kendiliğinden açılan küçük pencereye kısa süre tanınır.
+    func pauseInBackground() {
+        guard !LiveSettings.playsInBackground, phase == .playing else { return }
+        Task { [weak self] in
+            try? await Task.sleep(for: .seconds(1))
+            guard let self, !isFloating, UIApplication.shared.applicationState == .background else { return }
+            pause()
+        }
+    }
 
     /// Küçük pencere düğmesi gösterilsin mi. Kendi penceresi olmayan oynatıcıda yayın KSPlayer'a geçer.
     var offersFloating: Bool {

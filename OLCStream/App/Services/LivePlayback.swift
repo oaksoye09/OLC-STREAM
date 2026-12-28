@@ -33,6 +33,13 @@ final class LivePlayback {
     /// Açık yayının oynarken takılma anları.
     private(set) var stalls: [Date] = []
 
+    var isMuted = false {
+        didSet {
+            player.isMuted = isMuted
+            embedded?.isMuted = isMuted
+        }
+    }
+
     @ObservationIgnored private var url: URL?
     /// Aynı yayının gömülü oynatıcıların daha kolay açtığı ham hâli.
     @ObservationIgnored private var rawURL: URL?
@@ -50,6 +57,7 @@ final class LivePlayback {
     @ObservationIgnored private var itemObservation: NSKeyValueObservation?
 
     init() {
+        player.audiovisualBackgroundPlaybackPolicy = LiveSettings.playsInBackground ? .continuesIfPossible : .pauses
         playerObservation = player.observe(\.timeControlStatus) { [weak self] _, _ in
             Task { @MainActor [weak self] in self?.playerChanged() }
         }
@@ -141,6 +149,11 @@ final class LivePlayback {
         }
     }
 
+    /// Uygulama arka plana geçti. iPhone'un oynatıcısı ayara kendisi uyar, gömülüler burada durdurulur.
+    func enteredBackground() {
+        embedded?.pauseInBackground()
+    }
+
     func stop() {
         floating?.cancel()
         release()
@@ -182,6 +195,7 @@ final class LivePlayback {
         if let embedded = current.engine.makeEmbedded(
             url: current.url, opensFast: opensFast, buffer: LiveSettings.bufferSeconds) {
             embedded.phaseChanged = { [weak self] in self?.embeddedChanged($0) }
+            embedded.isMuted = isMuted
             self.embedded = embedded
             embedded.play()
             if floatsNext { (embedded as? KSPlayback)?.floatWhenPossible() }

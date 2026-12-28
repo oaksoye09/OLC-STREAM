@@ -20,6 +20,7 @@ struct LibraryView: View {
             content
                 .navigationTitle(kind.title)
                 .mediaDestinations()
+                .navigationDestination(for: MultiScreen.self) { _ in MultiScreenView() }
                 .toolbar {
                     CategoryLockButton()
                     accountMenu
@@ -108,6 +109,11 @@ struct LibraryView: View {
                 .toolbar {
                     ToolbarItem(placement: .topBarLeading) {
                         Button("Sırala", systemImage: "arrow.up.arrow.down") { showsArrange = true }
+                    }
+                    if kind == .live {
+                        ToolbarItem(placement: .topBarLeading) {
+                            NavigationLink(value: MultiScreen()) { Label("Çoklu ekran", systemImage: "rectangle.split.2x2") }
+                        }
                     }
                 }
                 .sheet(isPresented: $showsArrange) { ArrangeView(kind: kind, catalog: catalog, model: model) }
@@ -222,8 +228,9 @@ private struct CatalogList: View {
 
     @ViewBuilder
     private var liveLists: some View {
-        OnAirFilms()
+        ChannelMix()
         ClockWeatherRow()
+        OnAirFilms(allowsPreview: false)
         if !model.recents.isEmpty {
             Shelf(title: "Son izlenenler") {
                 NavigationLink("Tümü", value: LiveList.recents)
@@ -248,8 +255,8 @@ private struct CatalogList: View {
 
     @ViewBuilder
     private var filmLists: some View {
+        TitleMix(kind: kind, items: catalog.newest) { NavigationLink("Tümü", value: Newest()) }
         favoriteShelf
-        newestShelf
         if !catalog.genres.isEmpty {
             RowGroup(title: "Türler") {
                 ForEach(catalog.genres.arranged(by: model.order(of: .groups, in: kind), id: \.genre.rawValue)) { group in

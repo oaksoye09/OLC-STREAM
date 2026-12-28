@@ -642,7 +642,8 @@ final class AppModel {
     /// Yayın akışı isteğe bağlıdır, sunucu vermezse boş döner.
     func programmes(for item: MediaItem) async -> [Programme] {
         let shift = Double(UserDefaults.standard.integer(forKey: LiveSettings.guideShift)) * 60 * 60
-        let programmes = await unshiftedProgrammes(for: item)
+        var programmes = await unshiftedProgrammes(for: item)
+        if programmes.isEmpty, item.kind == .live { programmes = await CustomGuide.shared.programmes(for: item.name) }
         guard shift != 0 else { return programmes }
         return programmes.map { Programme(title: $0.title, start: $0.start + shift, end: $0.end + shift) }
     }

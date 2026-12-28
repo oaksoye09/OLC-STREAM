@@ -136,8 +136,14 @@ public struct MovieDetails: Hashable, Sendable {
 }
 
 /// Yayın akışındaki tek bir program.
-public struct Programme: Hashable, Sendable {
+public struct Programme: Hashable, Codable, Sendable {
     public let title: String
     public let start: Date
     public let end: Date
+
+    public init(title: String, start: Date, end: Date) {
+        self.title = title
+        self.start = start
+        self.end = end
+    }
 }

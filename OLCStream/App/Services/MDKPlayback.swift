@@ -23,6 +23,10 @@ final class MDKPlayback: NSObject, EmbeddedPlayback, MTKViewDelegate {
 
     var view: UIView { surface }
 
+    @ObservationIgnored var isMuted = false {
+        didSet { core?.player.mute = isMuted }
+    }
+
     private struct Core: @unchecked Sendable {
         let player: swift_mdk.Player
         /// Oynatıcı görünümü sahiplenmeden kullanır, bu yüzden ondan önce silinmemelidir.

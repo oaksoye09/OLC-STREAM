@@ -33,11 +33,11 @@ struct HomeView: View {
         NavigationStack {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 28) {
-                    if hasAddons { hero }
                     accountState
                     let hidden = HomeRow.hidden(from: savedHidden)
                     ForEach(HomeRow.rows(from: savedRows).filter { !hidden.contains($0.id) }) { row(for: $0) }
                     if hasAddons {
+                        hero
                         addonShelves(.movie)
                         addonShelves(.series)
                         ForEach(shelves) { shelf in
@@ -101,7 +101,8 @@ struct HomeView: View {
     @ViewBuilder
     private func row(for row: HomeRow) -> some View {
         switch row {
-        case .standard(.featured): if !hasAddons { featured }
+        case .standard(.featured): featured
+        case .standard(.categories): HomeCategories(value: Page.category)
         case .standard(.boxes): boxes
         case .standard(.onAir): OnAirFilms(allowsPreview: false)
         case .standard(.continuing): continueShelf
@@ -119,17 +120,35 @@ struct HomeView: View {
         }
     }
 
-    /// Hesaba en son eklenen filmlerin büyük afişleri.
+    /// Hesaplardaki film ve dizilerden her gün değişen öneriler.
     @ViewBuilder
     private var featured: some View {
-        let films = firstItems(model.catalog(of: .movie)?.newest ?? []).filter { model.artworkURL(of: $0) != nil }
-        if !films.isEmpty {
-            TabView {
-                ForEach(films.prefix(8)) { FeaturedCard(item: $0) }
+        let items = suggestions
+        if !items.isEmpty {
+            VStack(alignment: .leading, spacing: 10) {
+                Text("Ne izlemeli?").font(.title2.bold()).padding(.horizontal).accessibilityAddTraits(.isHeader)
+                TabView {
+                    ForEach(items) { FeaturedCard(item: $0) }
+                }
+                .tabViewStyle(.page)
+                .aspectRatio(1, contentMode: .fit)
             }
-            .tabViewStyle(.page)
-            .aspectRatio(1, contentMode: .fit)
         }
+    }
+
+    private var suggestions: [MediaItem] {
+        let day = Calendar.current.ordinality(of: .day, in: .era, for: .now) ?? 0
+        let addons = model.shownAddons
+        func picks(_ kind: MediaKind) -> [MediaItem] {
+            let newest = (model.catalog(of: kind)?.newest ?? []).prefix(60)
+            guard !newest.isEmpty else { return [] }
+            // Gün değişince listenin başka bir yerinden başlar.
+            let start = day * 4 % newest.count
+            let turned = newest[start...] + newest[..<start]
+            return Array(turned.lazy.filter { !isFrom(addons, $0) && model.artworkURL(of: $0) != nil }.prefix(4))
+        }
+        let films = picks(.movie), series = picks(.series)
+        return (0..<4).flatMap { index in [films, series].compactMap { $0.indices.contains(index) ? $0[index] : nil } }
     }
 
     @ViewBuilder
@@ -341,6 +360,65 @@ struct HomeView: View {
 
     private func posters(_ items: [MediaItem]) -> some View {
         ForEach(items) { PosterCell(item: $0).posterWidth() }
+    }
+}
+
+/// Hesaplardaki kategoriler, film, dizi ve canlı arasında geçişli. İlk sekizi görünür, kalanı düğmeyle açılır.
+private struct HomeCategories<Value: Hashable>: View {
+    @Environment(AppModel.self) private var model
+    @AppStorage("anaSayfaKategoriTuru") private var kind = MediaKind.movie
+    @State private var showsAll = false
+    let value: (MediaKind, String) -> Value
+
+    var body: some View {
+        let kinds = MediaKind.allCases.filter { !sections(of: $0).isEmpty }
+        if !kinds.isEmpty {
+            let shown = kinds.contains(kind) ? kind : kinds[0]
+            let sections = sections(of: shown)
+            VStack(alignment: .leading, spacing: 14) {
+                Text("IPTV kategorilerin").font(.title2.bold()).accessibilityAddTraits(.isHeader)
+                if kinds.count > 1 {
+                    Picker("Tür", selection: Binding(get: { shown }, set: { kind = $0; showsAll = false })) {
+                        ForEach(kinds, id: \.self) { Text($0.title).tag($0) }
+                    }
+                    .pickerStyle(.segmented)
+                }
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 12)], spacing: 12) {
+                    ForEach(showsAll ? sections : Array(sections.prefix(8))) { section in
+                        NavigationLink(value: value(shown, section.id)) {
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(section.category.name)
+                                    .font(.subheadline.weight(.medium))
+                                    .multilineTextAlignment(.leading)
+                                    .lineLimit(2, reservesSpace: true)
+                                Text(section.items.count, format: .number).font(.caption).foregroundStyle(.secondary)
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(14)
+                            .background(Color(.secondarySystemBackground), in: .rect(cornerRadius: 20))
+                        }
+                        .buttonStyle(.card)
+                    }
+                }
+                if sections.count > 8 {
+                    Button(showsAll ? "Daha az göster" : "Bütün kategoriler (\(sections.count))") {
+                        withAnimation { showsAll.toggle() }
+                    }
+                    .glassButton()
+                    .frame(maxWidth: .infinity)
+                }
+            }
+            .padding(.horizontal)
+        }
+    }
+
+    private func sections(of kind: MediaKind) -> [Catalog.Section] {
+        let addons = model.shownAddons
+        return (model.catalog(of: kind)?.sections ?? [])
+            .filter { section in
+                addons.isEmpty || section.items.contains { item in item.sourceID.map { !addons.contains($0) } ?? true }
+            }
+            .arranged(by: model.order(of: .categories, in: kind), id: \.category.id)
     }
 }
 

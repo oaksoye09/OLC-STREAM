@@ -168,6 +168,9 @@ private struct PlayerSurface: View {
             report()
             playback.leave()
         }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.didEnterBackgroundNotification)) { _ in
+            playback.embedded?.pauseInBackground()
+        }
         .onChange(of: engine) { playback.start(url, at: playback.lastPosition) }
         .onChange(of: url) { playback.start(url, at: start) }
         .onChange(of: playback.endings) {
@@ -279,6 +282,7 @@ private final class Playback {
     }
 
     func start(_ url: URL, at position: Double) {
+        player.audiovisualBackgroundPlaybackPolicy = LiveSettings.playsInBackground ? .continuesIfPossible : .pauses
         pendingStart = position
         lastPosition = position
         hasStarted = true

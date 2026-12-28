@@ -142,7 +142,7 @@ extension String {
     }
 
     /// "TR: TRT 1 FHD", "TRT1 HD" ve "TRT 1" aynı anahtarı verir. "TRT 1" ile "TRT 11" ayrı kalır.
-    fileprivate var channelKey: String? {
+    var channelKey: String? {
         let words = channelWords
         return words.isEmpty ? nil : words.joined().searchKey
     }

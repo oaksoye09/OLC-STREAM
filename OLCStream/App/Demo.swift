@@ -122,6 +122,7 @@ struct DemoRoot: View {
         case "gorunum": NavigationStack { AppearanceView() }
         case "kategoriler": NavigationStack { CategorySettingsView() }
         case "ana-ayar": NavigationStack { HomeSettingsView() }
+        case "kanal-coklu": NavigationStack { MultiScreenView(channels: Array(model.catalog(of: .live)?.sections.first?.items.prefix(4) ?? [])) }
         case "sekmeler": NavigationStack { TabBarSettings() }
         case "eklentiler": NavigationStack { AddonsView() }
         case "kategori": detail(.live) { CategoryView(title: $0.category.name, items: $0.items.filter { $0.name.hasSuffix("1") }) }
