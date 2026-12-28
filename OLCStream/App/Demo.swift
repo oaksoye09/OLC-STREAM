@@ -110,6 +110,7 @@ struct DemoRoot: View {
         case "hesaplar": AccountsView()
         case "hesap": NavigationStack { if let source = model.sources.first { AccountDetailView(id: source.id) } }
         case "gorunum": NavigationStack { AppearanceView() }
+        case "eklentiler": NavigationStack { AddonsView() }
         case "kategori": detail(.live) { CategoryView(title: $0.category.name, items: $0.items.filter { $0.name.hasSuffix("1") }) }
         case "afisler": detail { CategoryView(title: $0.category.name, items: $0.items) }
         case "dizi-detay": detail(.series) { SeriesView(item: $0.items[0]) }

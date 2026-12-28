@@ -127,4 +127,11 @@ private let manifest = #"""
         #expect(try await !connect(manifest: listsOnly).hasStreams)
         #expect(try await connect().hasStreams)
     }
+
+    @Test func describesItself() async throws {
+        let details = try await connect().details
+        #expect(details.version == "1.0.0")
+        // Arama metni isteyen liste sayılmaz.
+        #expect(details.catalogCount == 4)
+    }
 }

@@ -27,6 +27,16 @@ public struct StreamChoice: Hashable, Sendable {
     }
 }
 
+/// Eklentinin kendisi hakkında bildirdikleri.
+public struct AddonDetails: Hashable, Sendable {
+    public let version: String?
+    public let text: String?
+    public let logo: URL?
+    /// Uygulamanın gösterebildiği liste sayısı.
+    public let catalogCount: Int
+    public let hasStreams: Bool
+}
+
 /// Stremio eklenti protokolünü konuşan bir eklenti: `manifest.json` ve ondan türeyen adresler.
 /// Eklenti telefona kod yüklemez, yalnızca içerik listesi ve yayın adresi verir.
 public struct AddonClient: Sendable {
@@ -76,6 +86,12 @@ public struct AddonClient: Sendable {
 
     /// Yalnızca liste veren eklentilerde `false`: içerik kullanıcının kendi hesaplarından oynatılır.
     public var hasStreams: Bool { manifest.resources.contains { $0.name == "stream" } }
+
+    public var details: AddonDetails {
+        AddonDetails(
+            version: manifest.version, text: manifest.text, logo: manifest.logo,
+            catalogCount: MediaKind.allCases.map { catalogs(for: $0).count }.reduce(0, +), hasStreams: hasStreams)
+    }
 
     // MARK: - İçerik
 
@@ -260,9 +276,12 @@ private struct AddonManifest: Decodable, Sendable {
     let resources: [Resource]
     let catalogs: [Catalog]
     let needsConfiguration: Bool
+    let version: String?
+    let text: String?
+    let logo: URL?
 
     private struct Hints: Decodable { let configurationRequired: Bool? }
-    private enum CodingKeys: String, CodingKey { case id, name, resources, catalogs, behaviorHints }
+    private enum CodingKeys: String, CodingKey { case id, name, version, description, logo, resources, catalogs, behaviorHints }
 
     init(from decoder: any Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
@@ -271,6 +290,9 @@ private struct AddonManifest: Decodable, Sendable {
         resources = values.list(.resources, of: Resource.self)
         catalogs = values.list(.catalogs, of: Catalog.self)
         needsConfiguration = (try? values.decode(Hints.self, forKey: .behaviorHints))?.configurationRequired ?? false
+        version = values.text(.version)
+        text = values.text(.description)
+        logo = values.webURL(.logo)
     }
 }
 

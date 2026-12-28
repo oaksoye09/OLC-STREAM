@@ -28,6 +28,9 @@ struct AccountsView: View {
                 }
                 Section {
                     EnginePicker()
+                    NavigationLink { AddonsView() } label: {
+                        Label("Eklentiler", systemImage: "puzzlepiece.extension")
+                    }
                     NavigationLink { LiveSettingsView() } label: {
                         Label("Oynatma ve Canlı TV", systemImage: "play.tv")
                     }

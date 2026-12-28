@@ -134,6 +134,22 @@ final class AppModel {
         add(source)
     }
 
+    func addonDetails(of source: Source, renewing: Bool) async throws -> AddonDetails {
+        if renewing { addonClients[source.id] = nil }
+        return try await addonClient(for: source.id).details
+    }
+
+    /// Eklentiyi bir önceki veya sonraki eklentiyle yer değiştirir. Listelerin birleşme sırası da değişir.
+    func moveAddon(_ source: Source, up: Bool) {
+        let addons = sources.indices.filter { sources[$0].kind == .addon }
+        guard let place = addons.firstIndex(where: { sources[$0].id == source.id }),
+            addons.indices.contains(place + (up ? -1 : 1))
+        else { return }
+        sources.swapAt(addons[place], addons[place + (up ? -1 : 1)])
+        save()
+        Task { for kind in MediaKind.allCases { await merge(kind) } }
+    }
+
     /// MAC adresini portalda doğrular, sonra kaydeder.
     func addStalker(_ account: StalkerAccount, name: String) async throws {
         let client = StalkerClient(account: account, http: http)
@@ -592,7 +608,17 @@ final class AppModel {
                         try await streams(for: .movie(copy))
                     }
                 }
-                return try await addon.streams(kind: .movie, id: id)
+                do {
+                    return try await addon.streams(kind: .movie, id: id)
+                } catch let error as AddonError {
+                    // Eklenti bu filmi açamıyorsa kullanıcının hesaplarına bakılır.
+                    let own = try? await streamsInAccounts(of: item) { [self] copy in
+                        guard copy.sourceID != item.sourceID else { return [] }
+                        return try await streams(for: .movie(copy))
+                    }
+                    guard let own else { throw error }
+                    return own
+                }
             }
             guard let id = item.remoteID else { throw SourceError.unexpectedResponse }
             if isPlex(item) { return [StreamChoice(name: "", url: try await plexClient(for: item.sourceID).playbackURL(id: id))] }
