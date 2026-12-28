@@ -487,6 +487,7 @@ final class AppModel {
     func load(_ kind: MediaKind) async {
         requested.insert(kind)
         lastRefresh = .now
+        if kind == .series { Task { await loadSeriesGenres() } }
         // Ekran kapansa da yükleme sürsün diye ayrı görevlerde çalışır.
         let tasks = shownSources.filter { $0.mediaKinds.contains(kind) }.map { source in
             Task { await load(kind, from: source) }
@@ -540,6 +541,39 @@ final class AppModel {
         await merge(part.kind)
     }
 
+    // MARK: - Dizilerin eksik türleri
+
+    @ObservationIgnored private var seriesGenres = SeriesGenres()
+    @ObservationIgnored private var isLoadingSeriesGenres = false
+
+    /// Önce saklanan liste kullanılır, bir ayı geçince yenisi indirilir.
+    private func loadSeriesGenres() async {
+        guard !isLoadingSeriesGenres else { return }
+        isLoadingSeriesGenres = true
+        defer { isLoadingSeriesGenres = false }
+        let file = URL.cachesDirectory.appending(path: "dizi-turleri.json")
+        if seriesGenres.isEmpty, let saved = await Self.savedSeriesGenres(in: file) {
+            seriesGenres = saved
+            await merge(.series)
+        }
+        let date = try? file.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate
+        if !seriesGenres.isEmpty, let date, date.timeIntervalSinceNow > -30 * 24 * 60 * 60 { return }
+        guard let fresh = try? await SeriesGenres.load(http: http), !fresh.isEmpty else { return }
+        seriesGenres = fresh
+        await merge(.series)
+        await Self.save(fresh, in: file)
+    }
+
+    @concurrent
+    private nonisolated static func savedSeriesGenres(in file: URL) async -> SeriesGenres? {
+        (try? Data(contentsOf: file)).flatMap { try? JSONDecoder().decode(SeriesGenres.self, from: $0) }
+    }
+
+    @concurrent
+    private nonisolated static func save(_ genres: SeriesGenres, in file: URL) async {
+        try? JSONEncoder().encode(genres).write(to: file, options: .atomic)
+    }
+
     private func merge(_ kind: MediaKind) async {
         let revision = mergeRevisions[kind, default: 0] + 1
         mergeRevisions[kind] = revision
@@ -547,7 +581,7 @@ final class AppModel {
             parts[Part(sourceID: source.id, kind: kind)].map { (sourceID: source.id, catalog: $0) }
         }
         let hiding = categoryRules.hidden(in: kind).union(isLocked ? categoryRules.locked(in: kind) : [])
-        let result = catalogs.isEmpty ? nil : await Self.merged(catalogs, hiding: hiding)
+        let result = catalogs.isEmpty ? nil : await Self.merged(catalogs, hiding: hiding, seriesGenres: seriesGenres)
         // Bu sırada başka bir hesap geldiyse sonucu o birleştirme verir.
         guard mergeRevisions[kind] == revision else { return }
         let addons = shownAddons
@@ -936,9 +970,9 @@ final class AppModel {
 
     @concurrent
     private nonisolated static func merged(
-        _ catalogs: [(sourceID: UUID, catalog: Catalog)], hiding hidden: Set<String>
+        _ catalogs: [(sourceID: UUID, catalog: Catalog)], hiding hidden: Set<String>, seriesGenres: SeriesGenres
     ) async -> (catalog: Catalog, categories: [MediaCategory]) {
-        (Catalog(merging: catalogs, hiding: hidden), Catalog.categories(merging: catalogs))
+        (Catalog(merging: catalogs, hiding: hidden, seriesGenres: seriesGenres), Catalog.categories(merging: catalogs))
     }
 
     // Büyük listeler arayüzü dondurmasın diye ana iş parçacığının dışında okunur ve yazılır.
