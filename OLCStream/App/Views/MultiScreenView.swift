@@ -25,7 +25,7 @@ struct MultiScreenView: View {
 
     var body: some View {
         GeometryReader { space in
-            let columns = isLandscape ? 2 : 1
+            let columns = isLandscape || count == 4 ? 2 : 1
             let rows = count / columns
             let spacing = 2.0
             let width = (space.size.width - spacing * Double(columns - 1)) / Double(columns)
@@ -46,13 +46,14 @@ struct MultiScreenView: View {
         .navigationTitle("Çoklu ekran")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            Picker("Ekran sayısı", selection: $savedCount) {
-                Text("2").tag(2)
-                Text("4").tag(4)
+            Menu("Ekran sayısı", systemImage: count == 4 ? "square.grid.2x2" : "rectangle.split.1x2") {
+                Picker("Ekran sayısı", selection: $savedCount) {
+                    Label("2 kanal", systemImage: "rectangle.split.1x2").tag(2)
+                    Label("4 kanal", systemImage: "square.grid.2x2").tag(4)
+                }
             }
-            .pickerStyle(.segmented)
-            .frame(width: 100)
         }
+        .toolbarColorScheme(.dark, for: .navigationBar)
         .toolbar(.hidden, for: .tabBar)
         .toolbar(isLandscape && !showsControls ? .hidden : .automatic, for: .navigationBar)
         .statusBarHidden(isLandscape)
@@ -130,7 +131,8 @@ struct MultiScreenView: View {
                 Label("Kanal seç", systemImage: "plus.circle.fill")
                     .font(.headline)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .background(Color(white: 0.12))
+                    // Renk üst çubuğun altına uzarsa çubuğun camı açık ve koyu arasında gidip gelebilir.
+                    .background(Color(white: 0.12), ignoresSafeAreaEdges: [])
                     .contentShape(.rect)
             }
             .buttonStyle(.plain)
