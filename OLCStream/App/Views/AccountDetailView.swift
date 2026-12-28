@@ -211,6 +211,7 @@ extension Source.Kind {
         case .plex: "play.square.stack"
         case .addon: "puzzlepiece.extension"
         case .stalker: "antenna.radiowaves.left.and.right"
+        case .publicDomain: "film.stack"
         }
     }
 
@@ -222,6 +223,7 @@ extension Source.Kind {
         case .plex: "Plex sunucusu"
         case .addon: "Eklenti"
         case .stalker: "Stalker portalı"
+        case .publicDomain: "Telifsiz sinema"
         }
     }
 }

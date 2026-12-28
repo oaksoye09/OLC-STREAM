@@ -2,7 +2,7 @@
 
 Geliştiren: 01cay
 
-Kendi Xtream hesaplarındaki canlı yayın, film ve dizileri izlemek için kişisel iPhone uygulaması. App Store'da yayımlanmaz. Hiçbir kanal, sunucu veya hesap içermez.
+Kendi Xtream hesaplarındaki canlı yayın, film ve dizileri izlemek için kişisel iPhone uygulaması. App Store'da yayımlanmaz. Telifsiz sinema arşivi dışında hiçbir kanal, sunucu veya hesap içermez.
 
 ## Özellikler
 
@@ -14,7 +14,8 @@ Kendi Xtream hesaplarındaki canlı yayın, film ve dizileri izlemek için kişi
 - Kanala, filme veya kameraya basılı tutunca sessiz ön izleme açılır.
 - Canlı yayının köşesinde saat ve bulunulan yerin havası durur, ikisi ayrı ayrı kapatılır. Hava Open-Meteo (ücretsiz sürümü ticari olmayan kullanım içindir), MET Norway ve kullanıcının kendi anahtarıyla OpenWeather'dan gelir. Dinamik seçenek hepsine sorup ortadaki değeri alır. Konum yaklaşık on kilometreye yuvarlanarak gönderilir.
 - "Sırala" düğmesiyle türler ve kategoriler sürüklenerek ya da tek dokunuşla en üste, en alta taşınır. Sıra telefonda saklanır ve yedeğe girer.
-- Eklentiler: Stremio biçimindeki bir eklentinin adresi eklenir, listeleri diğer içerikle aynı kategorilerde birleşir. Eklenti hem içerik listesini hem yayını kendisi vermelidir. Torrent ve özel başlık isteyen yayınlar açılmaz. Uygulama eklentisiz gelir.
+- Eklentiler: Stremio biçimindeki bir eklentinin adresi eklenir, listeleri diğer içerikle aynı kategorilerde birleşir. Eklenti hem içerik listesini hem yayını kendisi vermelidir. Torrent ve özel başlık isteyen yayınlar açılmaz. Uygulama yalnızca aşağıdaki telifsiz arşivle gelir.
+- "Telifsiz sinema": Internet Archive'daki eski filmler, [Archive Watch](https://archivewatch.org/)'ın herkese açık Xtream adresinden gelir. Archive Watch'ın listesinde telifi süren filmler de bulunduğu için yalnızca ABD'de telif süresi yaşından dolayı dolmuş filmler ve telifsiz olduğu tek tek bilinenler (`PublicDomainCinema.swift`) gösterilir. Eklentiler ekranından kapatılır veya silinir.
 - Kategori, arama, favoriler, son izlenenler ve yayın akışı.
 - Canlıda yukarı/aşağı kaydırarak veya alttaki listeden kanal geçişi, tek dokunuşla son kanala dönüş, tam ekran ve küçük pencere.
 - Listeler telefonda saklanır, açılışta ve aşağı çekince yenilenir.
