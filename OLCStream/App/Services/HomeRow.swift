@@ -13,8 +13,6 @@ enum HomeRow: Hashable, Identifiable {
         case favoriteChannels = "favoriKanal"
         case favoriteMovies = "favoriFilm"
         case favoriteSeries = "favoriDizi"
-        case onAir = "oynayan"
-        case boxes = "kutular"
         case genres = "turler"
     }
 
@@ -63,8 +61,6 @@ extension HomeRow.Standard {
         switch self {
         case .featured: "Ne izlemeli?"
         case .categories: "IPTV kategorilerin"
-        case .boxes: "Canlı TV, Film ve Dizi kutuları"
-        case .onAir: "Şu an oynayan filmler"
         case .continuing: "İzlemeye devam et"
         case .recents: "Son izlenen kanallar"
         case .favoriteChannels: "Favori kanallar"
