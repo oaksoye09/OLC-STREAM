@@ -89,13 +89,12 @@ struct PreviewSoundButton: View {
     }
 }
 
-/// Basınca titrer ve menü rengiyle dolar, yeni kartlar gelene kadar öyle kalıp döner.
+/// Basınca titrer, simgesi zıplar ve menü rengiyle dolu kalır. Her basışta yeni kartlar gelir.
 private struct ShuffleButton: View {
     let title: String
     var isLoading = false
     let action: () -> Void
     @State private var taps = 0
-    @State private var isLit = false
 
     var body: some View {
         Button {
@@ -104,18 +103,13 @@ private struct ShuffleButton: View {
         } label: {
             Label(title, systemImage: "shuffle")
                 .labelStyle(.iconOnly)
+                .symbolEffect(.bounce, value: taps)
                 .opacity(isLoading ? 0 : 1)
                 .overlay { if isLoading { ProgressView().controlSize(.small).tint(.white) } }
         }
-        .glassButton(isLit: isLit || isLoading)
+        .glassButton(isLit: taps > 0 || isLoading)
         .allowsHitTesting(!isLoading)
-        .animation(.easeOut(duration: 0.25), value: isLit || isLoading)
         .sensoryFeedback(.impact, trigger: taps)
-        .task(id: taps) {
-            guard taps > 0 else { return }
-            isLit = true
-            if (try? await Task.sleep(for: .seconds(0.7))) != nil { isLit = false }
-        }
     }
 }
 
