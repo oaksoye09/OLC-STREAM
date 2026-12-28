@@ -130,12 +130,10 @@ struct CalendarView: View {
     /// iPhone takvimindeki kayıtlar, seçilen günden başlayarak gün gün.
     @ViewBuilder private var agenda: some View {
         let first = selected.hasPrefix(Self.key(month).prefix(7)) ? selected : "\(Self.key(month).prefix(7))-01"
-        let days = phone.entries.keys.filter { $0 >= first }.sorted()
-        if days.isEmpty {
-            Section("iPhone takvimin") { Text("Yaklaşan kayıt yok.").foregroundStyle(.secondary) }
-        }
+        let days = Set(phone.entries.keys.filter { $0 >= first }).union([first]).sorted()
         ForEach(days, id: \.self) { day in
             Section(Self.title(of: day)) {
+                if phone.entries[day] == nil { Text("iPhone takviminde bu gün kayıt yok.").foregroundStyle(.secondary) }
                 ForEach(phone.entries[day] ?? []) { entry in
                     HStack(spacing: 12) {
                         Circle().fill(entry.color).frame(width: 10, height: 10)
