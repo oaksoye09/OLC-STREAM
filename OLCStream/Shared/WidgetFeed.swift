@@ -41,6 +41,8 @@ struct WidgetFeed: Codable, Sendable {
     /// Eski sürümden kalan kayıtta bulunmadıkları için boş olabilirler.
     var picks: [Title]?
     var airings: [Airing]?
+    /// Widget ayarında seçilen türlerin yapımları.
+    var genres: [String: [Title]]?
 
     static let port: UInt16 = 47_811
 }
