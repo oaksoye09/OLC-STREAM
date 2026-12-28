@@ -301,6 +301,9 @@ extension UIColor {
 
 /// Seçilen menü rengi. Seçilmediyse simgenin rengi kullanılır.
 struct MenuTint: ViewModifier {
+    /// Beyaz topuzdan ve kapalı anahtarın koyu grisinden ayrılan kırık beyaz.
+    private static let softWhite = Color(uiColor: UIColor { UIColor(rgb: $0.userInterfaceStyle == .dark ? 0xA6A6B0 : 0x48484A) })
+
     @AppStorage(AppColor.menuKey) private var menu = ""
     @AppStorage(AppColor.iconKey) private var icon = AppColor.purple
 
@@ -312,6 +315,6 @@ struct MenuTint: ViewModifier {
         let isPale = plain.map { $0 == .mono } ?? [.black, .silver].contains(color)
         content
             .tint(tint)
-            .toggleStyle(SwitchToggleStyle(tint: isPale ? .green : tint))
+            .toggleStyle(SwitchToggleStyle(tint: isPale ? Self.softWhite : tint))
     }
 }
