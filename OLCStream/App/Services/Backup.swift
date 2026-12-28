@@ -32,7 +32,7 @@ enum BackupSettings {
         WeatherModel.openWeatherKey, AppModel.tmdbKey, AppModel.hiddenKey, RadioPlayer.favoritesKey, OpeningScene.enabledKey,
         HomeScreenAction.storageKey, Notifier.enabledKey, Notifier.genresKey, Notifier.wishesKey, Notifier.episodesKey, "platformlar",
         SecureDNS.storageKey, SecureDNS.customKey, AppColor.iconKey, AppColor.alwaysDarkKey, AppColor.dailyKey, AppColor.menuKey,
-        SubtitleStyle.colorKey, SubtitleStyle.backgroundKey, SubtitleStyle.sizeKey, SubtitleStyle.boldKey, SubtitleStyle.languageKey,
+        SubtitleStyle.colorKey, SubtitleStyle.backgroundKey, SubtitleStyle.sizeKey, SubtitleStyle.weightKey, SubtitleStyle.fontKey, SubtitleStyle.edgeKey, SubtitleStyle.positionKey, SubtitleStyle.languageKey,
         LiveSettings.floating, MainTab.storageKey, ColorMode.storageKey, TextStyle.storageKey, TextScale.storageKey, PosterSize.storageKey,
         EpisodeLayout.storageKey, HomeRow.storageKey, HomeRow.hiddenKey, CategoryRules.hiddenKey, LiveSettings.skip, LiveSettings.guideShift,
         LandscapeStart.storageKey, AudioLanguage.storageKey, StreamIdentity.storageKey, NewContentNotice.enabledKey,
