@@ -38,7 +38,7 @@ final class MDKPlayback: NSObject, EmbeddedPlayback, MTKViewDelegate {
         static let invalid: Int32 = .min
     }
 
-    init(url: URL, opensFast: Bool) {
+    init(url: URL, opensFast: Bool, buffer: Int) {
         let device = MTLCreateSystemDefaultDevice()
         surface = MTKView(frame: .zero, device: device)
         queue = device?.makeCommandQueue()
@@ -47,10 +47,14 @@ final class MDKPlayback: NSObject, EmbeddedPlayback, MTKViewDelegate {
         surface.isUserInteractionEnabled = false
         guard let queue else { return }
         let player = swift_mdk.Player()
-        player.videoDecoders = ["VT", "FFmpeg", "dav1d"]
+        player.videoDecoders = VideoDecoder.current == .automatic ? ["VT", "FFmpeg", "dav1d"] : ["FFmpeg", "dav1d"]
         player.setRenderTarget(surface, commandQueue: queue)
         player.setTimeout(15_000, callback: nil)
-        if opensFast { player.setBufferRange(msMin: 500, msMax: 10_000) }
+        if buffer > 0 {
+            player.setBufferRange(msMin: Int64(buffer) * 1000, msMax: Int64(buffer) * 2000)
+        } else if opensFast {
+            player.setBufferRange(msMin: 500, msMax: 10_000)
+        }
         player.media = url.absoluteString
         core = Core(player: player, surface: surface)
         surface.delegate = self

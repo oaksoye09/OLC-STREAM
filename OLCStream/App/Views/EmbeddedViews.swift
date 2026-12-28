@@ -24,6 +24,7 @@ struct EmbeddedSurface: UIViewRepresentable {
 struct EmbeddedScreen: View {
     let playback: any EmbeddedPlayback
     let toggleFloating: () -> Void
+    @AppStorage(LiveSettings.controlSeconds) private var controlSeconds = LiveSettings.defaultControlSeconds
     @State private var showsControls = true
     @State private var scrubbing: Double?
     @State private var interactions = 0
@@ -49,7 +50,7 @@ struct EmbeddedScreen: View {
         }
         #endif
         .task(id: interactions) {
-            try? await Task.sleep(for: .seconds(4))
+            try? await Task.sleep(for: .seconds(controlSeconds))
             guard !Task.isCancelled, scrubbing == nil else { return }
             withAnimation { showsControls = false }
         }

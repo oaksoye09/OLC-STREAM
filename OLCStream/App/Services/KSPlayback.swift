@@ -3,6 +3,17 @@ import AVKit
 import Observation
 import UIKit
 
+/// Taraklanma ayarını uygular. KSPlayer süzgeci yalnızca taramalı (1080i) yayına ekler.
+private final class StreamOptions: KSOptions {
+    private let deinterlacing = Deinterlacing.current
+
+    override func process(assetTrack: some MediaPlayerTrack) {
+        guard deinterlacing != .off else { return }
+        KSOptions.yadifMode = deinterlacing == .smooth ? 1 : 0
+        super.process(assetTrack: assetTrack)
+    }
+}
+
 /// KSPlayer'ın FFmpeg oynatıcısı. Gömülü altyazıyı kendisi çizmediği için altyazı seçimi sunmaz.
 @MainActor
 @Observable
@@ -20,10 +31,11 @@ final class KSPlayback: EmbeddedPlayback {
     @ObservationIgnored private var isStopped = false
     @ObservationIgnored private var floating: Task<Void, Never>?
 
-    init(url: URL, opensFast: Bool) {
-        let options = KSOptions()
+    init(url: URL, opensFast: Bool, buffer: Int) {
+        let options = StreamOptions()
+        options.hardwareDecode = VideoDecoder.current == .automatic
         options.isSecondOpen = opensFast
-        options.preferredForwardBufferDuration = opensFast ? 1 : 3
+        options.preferredForwardBufferDuration = buffer > 0 ? Double(buffer) : opensFast ? 1 : 3
         options.canStartPictureInPictureAutomaticallyFromInline = false
         // Mikrosaniye. Yanıt vermeyen sunucuda sıradaki oynatıcıya geçilebilsin.
         options.formatContextOptions["rw_timeout"] = 15_000_000

@@ -335,6 +335,13 @@ final class AppModel {
         try? store.saveProgress(progress)
     }
 
+    /// Son izlenen kanallar, kalınan yerler ve izlendi işaretleri. Hesaplar ve favoriler kalır.
+    func clearHistory() {
+        updateProgress { $0 = WatchProgress() }
+        recents = []
+        save()
+    }
+
     /// IMDb puanı ve görseller. Aynı yapım olduğundan emin olunamazsa `nil` döner.
     func info(for item: MediaItem, originalName: String? = nil, tmdbID: Int? = nil) async -> TitleInfo? {
         if let known = infos[item.id] { return known }

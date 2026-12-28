@@ -23,7 +23,7 @@ final class VLCPlayback: NSObject, EmbeddedPlayback {
     private var player: VLCMediaPlayer { remote.player }
     @ObservationIgnored private var isStopped = false
 
-    init(url: URL, opensFast: Bool) {
+    init(url: URL, opensFast: Bool, buffer: Int) {
         let remote = VLCRemote(player: VLCMediaPlayer())
         self.remote = remote
         screen = VLCScreen(remote: remote)
@@ -35,7 +35,7 @@ final class VLCPlayback: NSObject, EmbeddedPlayback {
         player.drawable = screen
         let media = VLCMedia(url: url)
         // Canlı yayında kısa tampon hızlı açılış, uzun tampon az donma demektir.
-        media?.addOption(":network-caching=\(opensFast ? 1000 : 3000)")
+        media?.addOption(":network-caching=\(buffer > 0 ? buffer * 1000 : opensFast ? 1000 : 3000)")
         media?.addOption(":http-reconnect")
         player.media = media
     }

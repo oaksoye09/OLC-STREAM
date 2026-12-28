@@ -105,7 +105,7 @@ final class LivePlayback {
     }
 
     private var opensFast: Bool {
-        LiveSettings.isOn(LiveSettings.opensFast, default: true) && !Self.stalledStreams.contains { $0 == url }
+        LiveSettings.bufferSeconds == 0 && LiveSettings.isOn(LiveSettings.opensFast, default: true) && !Self.stalledStreams.contains { $0 == url }
     }
 
     private func flickDelay() -> Duration? {
@@ -179,7 +179,8 @@ final class LivePlayback {
         let audio = AVAudioSession.sharedInstance()
         try? audio.setCategory(.playback, mode: .moviePlayback)
         try? audio.setActive(true)
-        if let embedded = current.engine.makeEmbedded(url: current.url, opensFast: opensFast) {
+        if let embedded = current.engine.makeEmbedded(
+            url: current.url, opensFast: opensFast, buffer: LiveSettings.bufferSeconds) {
             embedded.phaseChanged = { [weak self] in self?.embeddedChanged($0) }
             self.embedded = embedded
             embedded.play()
@@ -190,7 +191,7 @@ final class LivePlayback {
 
         let item = AVPlayerItem(url: current.url)
         // Açılışta küçük tampon yeter. Görüntü gelince sınır kaldırılır, böylece donma artmaz.
-        item.preferredForwardBufferDuration = opensFast ? 1 : 0
+        item.preferredForwardBufferDuration = opensFast ? 1 : Double(LiveSettings.bufferSeconds)
         item.startsOnFirstEligibleVariant = true
         itemObservation = item.observe(\.status) { [weak self] _, _ in
             Task { @MainActor [weak self] in self?.itemChanged() }
@@ -204,7 +205,7 @@ final class LivePlayback {
     private func limitOpening(of item: AVPlayerItem) {
         guard attempts.indices.contains(attempt + 1), attempts[attempt + 1].engine != .system else { return }
         openLimit = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(4))
+            try? await Task.sleep(for: .seconds(4 + LiveSettings.bufferSeconds))
             guard !Task.isCancelled, let self, item === player.currentItem, phase == .opening, !hasPlayed else { return }
             retry()
         }
@@ -290,12 +291,13 @@ final class LivePlayback {
             phase = .playing
             hasPlayed = true
             openLimit?.cancel()
-            item.preferredForwardBufferDuration = Self.stalledStreams.contains { $0 == url } ? 10 : 0
+            let isWeak = Self.stalledStreams.contains { $0 == url }
+            item.preferredForwardBufferDuration = isWeak ? max(10, Double(LiveSettings.bufferSeconds)) : Double(LiveSettings.bufferSeconds)
             checkVideo(of: item)
         case .waitingToPlayAtSpecifiedRate where phase == .playing:
             phase = .opening
             // Yeniden başlamadan önce daha çok biriktirir, yoksa her birkaç saniyede bir takılır.
-            item.preferredForwardBufferDuration = 10
+            item.preferredForwardBufferDuration = max(10, Double(LiveSettings.bufferSeconds))
             noteStall()
         case .paused where phase == .playing:
             // Telefon görüşmesi, kulaklığın çıkması gibi sistem kaynaklı duraklatma.

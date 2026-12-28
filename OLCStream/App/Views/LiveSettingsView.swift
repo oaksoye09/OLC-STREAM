@@ -9,6 +9,10 @@ struct LiveSettingsView: View {
     @AppStorage(LiveSettings.hidesFirstFrames) private var hidesFirstFrames = false
     @AppStorage(OnAirFilms.previewKey) private var showsPreview = true
     @AppStorage(LiveSettings.format) private var format = LiveFormat.transportStream
+    @AppStorage(LiveSettings.controlSeconds) private var controlSeconds = LiveSettings.defaultControlSeconds
+    @AppStorage(LiveSettings.buffer) private var buffer = 0
+    @AppStorage(LiveSettings.decoder) private var decoder = VideoDecoder.automatic
+    @AppStorage(LiveSettings.deinterlacing) private var deinterlacing = Deinterlacing.smooth
 
     var body: some View {
         List {
@@ -24,6 +28,13 @@ struct LiveSettingsView: View {
                 Text("Video")
             } footer: {
                 Text("Filmlerde de geçerlidir. Otomatik, sırayla AVPlayer, VLC, KSPlayer ve MDK'yi dener. Birini seçersen yalnızca o kullanılır.")
+            }
+            Section {
+                Picker("Düğmeler ve kanal bilgisi", selection: $controlSeconds) {
+                    ForEach([2, 3, 4, 5, 8, 10], id: \.self) { Text("\($0) saniye").tag($0) }
+                }
+            } footer: {
+                Text("Görüntünün üstündeki kanal adı, program ve düğmeler bu süre sonra gizlenir. Ekrana dokununca hemen gelir veya gider.")
             }
             ClockWeatherSettings()
             Section {
@@ -42,9 +53,13 @@ struct LiveSettingsView: View {
                 Text("Canlı sekmesinin başındaki büyük kartta kanal sessizce oynar. Mobil internet harcar ve hesabının bir bağlantısını kullanır.")
             }
             Section {
-                Toggle("Hızlı kanal açılışı", isOn: $opensFast)
+                Toggle("Hızlı kanal açılışı", isOn: $opensFast).disabled(buffer > 0)
+                Picker("Başlangıç tamponu", selection: $buffer) {
+                    Text("Otomatik").tag(0)
+                    ForEach([3, 5, 10, 20], id: \.self) { Text("\($0) sn").tag($0) }
+                }
             } footer: {
-                Text("Kanal geçişini kısaltır. Yayın takılıyorsa kapat.")
+                Text("Hızlı açılış kanal geçişini kısaltır. Yayın takılıyorsa tamponu artır: kanal bu kadar geç açılır ve canlının gerisinden gelir ama daha az donar.")
             }
             Section {
                 Toggle("Temiz kanal açılışı", isOn: $hidesFirstFrames)
@@ -57,6 +72,16 @@ struct LiveSettingsView: View {
                 }
             } footer: {
                 Text("Xtream kanalları önce bu biçimde istenir, açılmazsa öbürü denenir. AVPlayer her zaman HLS kullanır. M3U ve eklenti adresleri değişmez.")
+            }
+            Section {
+                Picker("Video kod çözücü", selection: $decoder) {
+                    ForEach(VideoDecoder.allCases) { Text($0.name).tag($0) }
+                }
+                Picker("Taraklanma giderme", selection: $deinterlacing) {
+                    ForEach(Deinterlacing.allCases) { Text($0.name).tag($0) }
+                }
+            } footer: {
+                Text("Görüntü bozuk veya yeşil geliyorsa Yazılım'ı dene, daha çok pil harcar (KSPlayer ve MDK). Taraklanma giderme yalnızca 1080i yayınlarda çalışır (KSPlayer). İkisi de sonraki kanalda geçerli olur.")
             }
         }
         .navigationTitle("Oynatma ve Canlı TV")

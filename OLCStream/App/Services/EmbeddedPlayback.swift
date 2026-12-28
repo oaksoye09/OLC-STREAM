@@ -94,13 +94,14 @@ extension EmbeddedPlayback {
 
 extension PlayerEngine {
     /// AVPlayer için `nil`. `opensFast` küçük tamponla başlar, canlı yayında geçişi kısaltır.
+    /// `buffer` kullanıcının seçtiği tampondur, sıfırsa oynatıcının kendi değeri kullanılır.
     @MainActor
-    func makeEmbedded(url: URL, opensFast: Bool = false) -> (any EmbeddedPlayback)? {
+    func makeEmbedded(url: URL, opensFast: Bool = false, buffer: Int = 0) -> (any EmbeddedPlayback)? {
         switch self {
         case .system: nil
-        case .vlc: VLCPlayback(url: url, opensFast: opensFast)
-        case .ksplayer: KSPlayback(url: url, opensFast: opensFast)
-        case .mdk: MDKPlayback(url: url, opensFast: opensFast)
+        case .vlc: VLCPlayback(url: url, opensFast: opensFast, buffer: buffer)
+        case .ksplayer: KSPlayback(url: url, opensFast: opensFast, buffer: buffer)
+        case .mdk: MDKPlayback(url: url, opensFast: opensFast, buffer: buffer)
         }
     }
 }

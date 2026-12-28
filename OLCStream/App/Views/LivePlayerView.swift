@@ -10,6 +10,7 @@ struct LivePlayerView: View {
     @Environment(\.verticalSizeClass) private var verticalSizeClass
     @AppStorage(PlayerEngine.storageKey) private var engine = ""
     @AppStorage(LiveSettings.hidesFirstFrames) private var hidesFirstFrames = false
+    @AppStorage(LiveSettings.controlSeconds) private var controlSeconds = LiveSettings.defaultControlSeconds
     @State private var channel: MediaItem
     /// Açık kanalın oynatılan hesabı. Aynı kanal birden fazla hesapta bulunabilir.
     @State private var stream: MediaItem
@@ -110,11 +111,11 @@ struct LivePlayerView: View {
         .task(id: Watch(stream: stream.id, phase: playback.phase, stalls: playback.stalls.count)) {
             if playback.phase == .opening, !playback.stalls.isEmpty {
                 // Takılan görüntü kısa sürede dönmüyor.
-                try? await Task.sleep(for: .seconds(8))
+                try? await Task.sleep(for: .seconds(8 + LiveSettings.bufferSeconds))
                 if !Task.isCancelled { leaveSlowSource() }
             } else if playback.phase == .opening, openedAt != nil {
                 // Uzun süre açılmayan yayın beklenmez, aynı kanalın sıradaki yayını denenir.
-                try? await Task.sleep(for: .seconds(8))
+                try? await Task.sleep(for: .seconds(8 + LiveSettings.bufferSeconds))
                 if !Task.isCancelled { leaveSlowSource() }
             } else if playback.phase == .playing {
                 try? await Task.sleep(for: .seconds(3 * 60))
@@ -132,7 +133,7 @@ struct LivePlayerView: View {
         }
         .onChange(of: engine) { openStream(stream) }
         .task(id: interactions) {
-            try? await Task.sleep(for: .seconds(4))
+            try? await Task.sleep(for: .seconds(controlSeconds))
             guard !Task.isCancelled, !showsChannelPanel else { return }
             withAnimation { showsControls = false }
         }

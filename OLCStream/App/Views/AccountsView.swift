@@ -6,6 +6,7 @@ struct AccountsView: View {
     @Environment(AppModel.self) private var model
     @Environment(AutoBackup.self) private var autoBackup
     @Environment(\.dismiss) private var dismiss
+    @State private var asksToClear = false
 
     var body: some View {
         NavigationStack {
@@ -27,6 +28,9 @@ struct AccountsView: View {
                     EnginePicker()
                     NavigationLink { LiveSettingsView() } label: {
                         Label("Oynatma ve Canlı TV", systemImage: "play.tv")
+                    }
+                    NavigationLink { SubtitleSettingsView() } label: {
+                        Label("Altyazı", systemImage: "captions.bubble")
                     }
                     NavigationLink { TitleSettingsView() } label: {
                         Label("Film bilgisi", systemImage: "film")
@@ -50,6 +54,12 @@ struct AccountsView: View {
                     if autoBackup.hasFailed {
                         Text("Otomatik yedek yazılamadı.").font(.footnote).foregroundStyle(.red)
                     }
+                    Button("İzleme geçmişini temizle", systemImage: "clock.arrow.circlepath") { asksToClear = true }
+                        .confirmationDialog("İzleme geçmişi silinsin mi?", isPresented: $asksToClear, titleVisibility: .visible) {
+                            Button("Temizle", role: .destructive) { model.clearHistory() }
+                        } message: {
+                            Text("Son izlenen kanallar, kaldığın yerler ve izlendi işaretleri silinir. Hesapların ve favorilerin kalır.")
+                        }
                     NavigationLink { AboutView() } label: {
                         Label("Hakkında", systemImage: "info.circle")
                     }

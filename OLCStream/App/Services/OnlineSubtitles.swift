@@ -22,7 +22,7 @@ final class OnlineSubtitles {
 
     @ObservationIgnored private let directory = SubtitleDirectory(http: URLSessionFetcher())
     /// Sonraki bölümde de altyazı aynı dilde açılsın diye.
-    @ObservationIgnored private var language: String?
+    @ObservationIgnored private var language = SubtitleStyle.automaticLanguage
     /// Geç gelen yanıt, sonradan yapılan seçimin üzerine yazmasın diye.
     @ObservationIgnored private var request = 0
 

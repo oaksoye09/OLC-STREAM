@@ -9,6 +9,14 @@ enum LiveSettings {
     static let format = "yayinBicimi"
     static let lastCategory = "sonKategori"
     static let refreshHours = "yenilemeSaati"
+    static let buffer = "tamponSaniyesi"
+    static let controlSeconds = "bilgiSuresi"
+    static let defaultControlSeconds = 4
+    static let decoder = "kodCozucu"
+
+    /// Kanal açılmadan önce biriktirilecek saniye. Sıfır, uygulama kendisi ayarlar demektir.
+    static var bufferSeconds: Int { UserDefaults.standard.integer(forKey: buffer) }
+    static let deinterlacing = "taraklanma"
 
     static let defaultRefreshHours = 3
 
@@ -48,5 +56,45 @@ enum LiveFormat: String, CaseIterable, Identifiable {
         case .transportStream: "MPEG-TS (.ts)"
         case .hls: "HLS (.m3u8)"
         }
+    }
+}
+
+/// Görüntüyü telefonun video çipi mi yoksa işlemcisi mi çözsün.
+enum VideoDecoder: String, CaseIterable, Identifiable {
+    case automatic
+    case software
+
+    var id: Self { self }
+
+    var name: String {
+        switch self {
+        case .automatic: "Otomatik (donanım)"
+        case .software: "Yazılım"
+        }
+    }
+
+    static var current: Self {
+        UserDefaults.standard.string(forKey: LiveSettings.decoder).flatMap(Self.init) ?? .automatic
+    }
+}
+
+/// 1080i yayınlarda hareketli yerlerde görülen tarak çizgilerinin giderilmesi.
+enum Deinterlacing: String, CaseIterable, Identifiable {
+    case smooth
+    case light
+    case off
+
+    var id: Self { self }
+
+    var name: String {
+        switch self {
+        case .smooth: "Akıcı (50 kare)"
+        case .light: "Az pil (25 kare)"
+        case .off: "Kapalı"
+        }
+    }
+
+    static var current: Self {
+        UserDefaults.standard.string(forKey: LiveSettings.deinterlacing).flatMap(Self.init) ?? .smooth
     }
 }
