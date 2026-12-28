@@ -29,20 +29,32 @@ struct ClockWeatherRow: View {
     @AppStorage(WeatherModel.clockKey) private var showsClock = true
     @AppStorage(WeatherModel.weatherKey) private var showsWeather = true
 
+    private var weather: Weather? { showsWeather ? model.weather : nil }
+
     var body: some View {
-        HStack {
-            if showsWeather, let weather = model.weather {
-                Label {
-                    Text([model.city, weather.temperatureText, weather.summary].compactMap { $0 }.joined(separator: " · "))
-                } icon: {
-                    Image(systemName: weather.symbol).symbolRenderingMode(.multicolor)
+        Group {
+            if weather != nil || showsClock {
+                HStack {
+                    if let weather {
+                        Label {
+                            Text([model.city, weather.temperatureText, weather.summary].compactMap { $0 }.joined(separator: " · "))
+                        } icon: {
+                            Image(systemName: weather.symbol).symbolRenderingMode(.multicolor)
+                        }
+                    }
+                    Spacer()
+                    if showsClock { ClockText().fontWeight(.semibold).monospacedDigit() }
                 }
+                .font(.subheadline)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 12)
+                .glass(in: .capsule)
+                .padding(.horizontal)
+            } else {
+                // Hava isteği bağlanacak bir görünüm ister.
+                Color.clear.frame(height: 0)
             }
-            Spacer()
-            if showsClock { ClockText().fontWeight(.semibold).monospacedDigit() }
         }
-        .font(.subheadline)
-        .padding(.horizontal)
         .refreshesWeather(showsWeather)
     }
 }

@@ -9,20 +9,25 @@ struct Shelf<Accessory: View, Content: View>: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .firstTextBaseline) {
+            HStack {
                 Text(title)
-                    .font(.title3.bold())
+                    .font(.title2.bold())
                     .lineLimit(1)
                     .accessibilityAddTraits(.isHeader)
                 Spacer()
-                accessory.font(.subheadline)
+                accessory
+                    .font(.subheadline.weight(.medium))
+                    .glassButton()
+                    .controlSize(.small)
             }
             .padding(.horizontal)
             ScrollView(.horizontal, showsIndicators: false) {
-                LazyHStack(alignment: .top, spacing: 12) { content }
+                LazyHStack(alignment: .top, spacing: 14) { content }
                     .scrollTargetLayout()
                     .padding(.horizontal)
             }
+            // Kartların gölgesi kesilmez.
+            .scrollClipDisabled()
             .scrollTargetBehavior(.viewAligned)
         }
     }
@@ -50,8 +55,9 @@ struct RowGroup<Content: View>: View {
                 // Son satırın altındaki çizgi kutunun dışında kalır.
                 .padding(.bottom, -0.5)
                 .clipped()
-                .buttonStyle(.plain)
-                .background(Color(.secondarySystemBackground), in: .rect(cornerRadius: 22))
+                .buttonStyle(.row)
+                .background(Color(.secondarySystemBackground), in: .rect(cornerRadius: 26))
+                .clipShape(.rect(cornerRadius: 26))
                 .padding(.horizontal)
         }
     }
@@ -83,7 +89,7 @@ struct RowLabel: View {
                 .accessibilityHidden(true)
         }
         .padding(.horizontal, 18)
-        .frame(minHeight: 48)
+        .frame(minHeight: 52)
         .contentShape(.rect)
         // Satır yatay dizildiği için Divider burada dikey çizilir.
         .overlay(alignment: .bottom) { Rectangle().fill(.separator).frame(height: 0.5).padding(.leading, 18) }
@@ -98,17 +104,17 @@ struct ChannelCard: View {
         NavigationLink(value: item) {
             VStack(spacing: 6) {
                 Artwork(item: item)
-                    .frame(width: 84, height: 84)
-                    .background(.fill.tertiary)
-                    .clipShape(.rect(cornerRadius: 18))
+                    .frame(width: 92, height: 92)
+                    .background(Color(.secondarySystemBackground))
+                    .cardShape(22)
                 Text(item.name)
                     .font(.caption)
                     .multilineTextAlignment(.center)
                     .lineLimit(2)
             }
-            .frame(width: 84)
+            .frame(width: 92)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.card)
         .channelPreview(item)
     }
 }

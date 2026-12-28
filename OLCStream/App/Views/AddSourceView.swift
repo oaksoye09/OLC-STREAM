@@ -195,11 +195,10 @@ struct AddSourceView: View {
             .font(.headline)
             .frame(maxWidth: .infinity, minHeight: 32)
         }
-        .buttonStyle(.borderedProminent)
+        .mainButton()
         .disabled(!isComplete || isWorking)
         .padding(.horizontal, 20)
         .padding(.vertical, 10)
-        .background(.bar)
     }
 
     private func field(_ symbol: String, @ViewBuilder content: () -> some View) -> some View {

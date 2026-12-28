@@ -166,12 +166,12 @@ struct VideoShelf: View {
             ForEach(list.videos.prefix(Self.limit)) { video in
                 NavigationLink(value: WatchRequest(video: video, list: list)) {
                     VStack(alignment: .leading, spacing: 4) {
-                        WebPicture(url: video.picture).clipShape(.rect(cornerRadius: 14))
+                        WebPicture(url: video.picture).cardShape()
                         Text(video.name).font(.subheadline.weight(.medium)).lineLimit(1)
                     }
                     .frame(width: 200)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.card)
                 .videoPreview(video)
             }
         }
@@ -296,7 +296,7 @@ struct OnAirFilms: View {
 
     private func section<Cards: View>(_ title: String, @ViewBuilder cards: () -> Cards) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text(title).font(.title3.bold()).accessibilityAddTraits(.isHeader).padding(.horizontal)
+            Text(title).font(.title2.bold()).accessibilityAddTraits(.isHeader).padding(.horizontal)
             BigCards(content: cards).scrollPosition(id: $centered)
         }
     }
@@ -316,6 +316,7 @@ private struct BigCards<Content: View>: View {
                 .scrollTargetLayout()
                 .padding(.horizontal)
         }
+        .scrollClipDisabled()
         .scrollTargetBehavior(.viewAligned)
     }
 }
@@ -323,7 +324,7 @@ private struct BigCards<Content: View>: View {
 private struct BigCardFrame: ViewModifier {
     func body(content: Content) -> some View {
         content
-            .buttonStyle(.plain)
+            .buttonStyle(.card)
             .containerRelativeFrame(.horizontal) { width, _ in min(width - 48, 520) }
     }
 }
@@ -350,12 +351,12 @@ private struct ChannelBigCard: View {
                         }
                     }
                     Spacer()
-                    Image(systemName: "play.circle.fill").font(.largeTitle).accessibilityHidden(true)
+                    PlayBadge()
                 }
                 .foregroundStyle(live == nil ? Color.primary : .white)
                 .padding()
             }
-            .clipShape(.rect(cornerRadius: 22))
+            .cardShape(26)
     }
 }
 
@@ -398,12 +399,12 @@ private struct BigCard: View {
                     }
                     .multilineTextAlignment(.leading)
                     Spacer()
-                    Image(systemName: "play.circle.fill").font(.largeTitle).accessibilityHidden(true)
+                    PlayBadge()
                 }
                 .foregroundStyle(.white)
                 .padding()
             }
-            .clipShape(.rect(cornerRadius: 22))
+            .cardShape(26)
     }
 }
 
@@ -414,13 +415,13 @@ private struct FilmCard: View {
     var body: some View {
         NavigationLink(value: WatchRequest(video: film.video, list: list)) {
             VStack(alignment: .leading, spacing: 4) {
-                WebPicture(url: film.poster).clipShape(.rect(cornerRadius: 14))
+                WebPicture(url: film.poster).cardShape()
                 Text(film.title).font(.subheadline.weight(.medium)).lineLimit(1)
                 Text(film.facts).font(.caption).foregroundStyle(.secondary).lineLimit(1)
             }
             .contentShape(.rect)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.card)
         .videoPreview(film.video)
     }
 }

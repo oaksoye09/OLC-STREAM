@@ -20,7 +20,7 @@ struct MovieView: View {
                     .font(.headline)
                     .frame(maxWidth: .infinity)
             }
-            .buttonStyle(.borderedProminent)
+            .mainButton()
             .controlSize(.large)
             if let fraction = model.progress.fraction(item) { ProgressView(value: fraction) }
             SourceLabel(item: item)
@@ -74,7 +74,7 @@ struct SeriesView: View {
                     .font(.headline)
                     .frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.borderedProminent)
+                .mainButton()
                 .controlSize(.large)
             }
             SourceLabel(item: item)

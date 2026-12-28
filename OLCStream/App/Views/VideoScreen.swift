@@ -57,7 +57,7 @@ struct VideoScreen: View {
                         .foregroundStyle(.white)
                         .multilineTextAlignment(.center)
                     if let page {
-                        Link("Sayfasında aç", destination: page).buttonStyle(.borderedProminent)
+                        Link("Sayfasında aç", destination: page).mainButton()
                     }
                 }
                 .padding()
@@ -146,7 +146,7 @@ private struct PlayerSurface: View {
                         .foregroundStyle(.white)
                         .multilineTextAlignment(.center)
                     Button("Yeniden dene") { playback.start(url, at: playback.lastPosition) }
-                        .buttonStyle(.borderedProminent)
+                        .mainButton()
                 }
                 .padding()
             } else if let embedded = playback.embedded {

@@ -133,7 +133,7 @@ struct HomeView: View {
             } description: {
                 Text("IPTV hesabını ekleyince kanalların, filmlerin ve dizilerin burada görünür.")
             } actions: {
-                Button("Hesap ekle") { showsSettings = true }.buttonStyle(.borderedProminent)
+                Button("Hesap ekle") { showsSettings = true }.mainButton()
             }
         } else if MediaKind.allCases.allSatisfy({ model.catalog(of: $0) == nil }) {
             if MediaKind.allCases.contains(where: { model.isLoading($0) }) {
@@ -238,7 +238,7 @@ struct HomeView: View {
     }
 
     private func posters(_ items: [MediaItem]) -> some View {
-        ForEach(items) { PosterCell(item: $0).frame(width: 116) }
+        ForEach(items) { PosterCell(item: $0).frame(width: 136) }
     }
 }
 
@@ -273,7 +273,7 @@ private struct HeroCard: View {
                         LinearGradient(colors: [.clear, Color(.systemBackground)], startPoint: .top, endPoint: .center))
                 }
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.card)
     }
 }
 
@@ -286,19 +286,15 @@ private struct TitleRow: View {
         if titles?.isEmpty != true {
             Shelf(title: "\(shelf.emoji) \(shelf.title)") {
                 NavigationLink(value: shelf) {
-                    Image(systemName: "chevron.right")
-                        .font(.footnote.bold())
-                        .frame(width: 34, height: 34)
-                        .background(.fill.tertiary, in: .circle)
+                    Image(systemName: "chevron.right").font(.footnote.bold())
                 }
-                .buttonStyle(.plain)
                 .accessibilityLabel("\(shelf.title), tümünü gör")
             } content: {
                 if let titles {
-                    ForEach(titles.prefix(20)) { TitleCard(title: $0).frame(width: 124) }
+                    ForEach(titles.prefix(20)) { TitleCard(title: $0).frame(width: 136) }
                 } else {
                     ForEach(0..<4, id: \.self) { _ in
-                        RoundedRectangle(cornerRadius: 14).fill(.fill.quaternary).frame(width: 124, height: 230)
+                        RoundedRectangle(cornerRadius: 16).fill(.fill.quaternary).frame(width: 136, height: 248)
                     }
                 }
             }
@@ -319,13 +315,13 @@ private struct ContinueCard: View {
                     .overlay(alignment: .bottom) {
                         if !entry.isFinished { ProgressView(value: entry.fraction).padding(8) }
                     }
-                    .clipShape(.rect(cornerRadius: 14))
+                    .cardShape()
                 Text(entry.item.name).font(.subheadline).lineLimit(1).padding(.top, 4)
                 Text(detail).font(.caption).foregroundStyle(.secondary).lineLimit(1)
             }
-            .frame(width: 124)
+            .frame(width: 136)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.card)
         .contextMenu {
             Button("Bu sıradan kaldır", systemImage: "xmark") {
                 model.updateProgress { $0.dismiss(entry.item) }

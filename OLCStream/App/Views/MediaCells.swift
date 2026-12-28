@@ -10,7 +10,7 @@ struct MediaRow: View {
             HStack(spacing: 12) {
                 Artwork(item: item)
                     .frame(width: 48, height: item.kind == .live ? 48 : 72)
-                    .clipShape(.rect(cornerRadius: 8))
+                    .clipShape(.rect(cornerRadius: 12))
                 VStack(alignment: .leading, spacing: 2) {
                     Text(item.name).lineLimit(2)
                     SourceLabel(item: item)
@@ -52,7 +52,7 @@ struct PosterCell: View {
                 Color.clear
                     .aspectRatio(2 / 3, contentMode: .fit)
                     .overlay { Artwork(item: item) }
-                    .clipShape(.rect(cornerRadius: 10))
+                    .cardShape()
                 Text(item.name)
                     .font(.caption)
                     .multilineTextAlignment(.leading)
@@ -60,7 +60,7 @@ struct PosterCell: View {
                 SourceLabel(item: item)
             }
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.card)
         .contextMenu { FavoriteButton(item: item) }
     }
 }
@@ -102,13 +102,16 @@ struct Artwork: View {
 
     var body: some View {
         let portrait = item.kind == .live ? ActorPortraits.shared.photos[item.name] : nil
-        AsyncImage(url: portrait ?? model.artworkURL(of: item)) { phase in
+        AsyncImage(
+            url: portrait ?? model.artworkURL(of: item), transaction: Transaction(animation: .easeOut(duration: 0.25))
+        ) { phase in
             if let image = phase.image {
                 image.resizable()
                     .aspectRatio(contentMode: item.kind == .live && portrait == nil ? .fit : .fill)
             } else {
                 Rectangle()
-                    .fill(.tint.opacity(0.16))
+                    .fill(LinearGradient(colors: [.clear, .black.opacity(0.12)], startPoint: .top, endPoint: .bottom))
+                    .background(.tint.opacity(0.18))
                     .overlay {
                         Text(item.name.prefix(1).uppercased(with: Locale(identifier: "tr_TR")))
                             .font(.title2.bold())

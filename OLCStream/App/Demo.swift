@@ -186,6 +186,9 @@ private struct DemoServer: HTTPFetching {
         }
     }
 
+    /// Afişli görünüm gerçek görsellerle denetlenir.
+    private static let posters = ["tt0133093", "tt0068646", "tt0172495", "tt1375666", "tt0816692", "tt0468569", "tt0120737"]
+        .map { "https://images.metahub.space/poster/medium/\($0)/img" }
     private static let titles = ["Mavi Deniz", "Uzak Yol", "Kış Bahçesi", "Son Durak", "Rüzgâr", "Eski Şehir"]
 
     private func categories(_ names: [String]) -> Data {
@@ -193,8 +196,14 @@ private struct DemoServer: HTTPFetching {
     }
 
     private func items(_ idKey: String, _ names: [String], categoryCount: Int) -> Data {
-        json(names.enumerated().map {
-            [idKey: "\($0.offset + 1)", "name": $0.element, "category_id": "\($0.offset % categoryCount)", "added": "\(1_766_000_000 + $0.offset)"]
+        let isLive = categoryCount == 5
+        return json(names.enumerated().map { offset, name in
+            var row = [
+                idKey: "\(offset + 1)", "name": name, "category_id": "\(offset % categoryCount)",
+                "added": "\(1_766_000_000 + offset)",
+            ]
+            if !isLive { row["stream_icon"] = Self.posters[offset % Self.posters.count] }
+            return row
         })
     }
 

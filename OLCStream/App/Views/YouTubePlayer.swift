@@ -198,7 +198,7 @@ struct WatchView: View {
                 .foregroundStyle(.white)
                 .multilineTextAlignment(.center)
             Button("Sayfasını aç") { browser = WebPage(url: video.page) }
-                .buttonStyle(.borderedProminent)
+                .mainButton()
         }
         .padding()
         .frame(maxWidth: .infinity, maxHeight: .infinity)

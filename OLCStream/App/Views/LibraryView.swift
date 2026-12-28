@@ -80,7 +80,7 @@ struct LibraryView: View {
             Text("Diğer yayınlar kendi Xtream hesabından, M3U listenden veya eklentinden gelir.")
         } actions: {
             Button("Hesap ekle") { showsAddSource = true }
-                .buttonStyle(.borderedProminent)
+                .mainButton()
         }
     }
 
@@ -96,7 +96,7 @@ struct LibraryView: View {
                 Text(message)
             } actions: {
                 Button("Yeniden dene") { Task { await model.load(kind) } }
-                    .buttonStyle(.borderedProminent)
+                    .mainButton()
             }
         case .loaded(let catalog):
             CatalogList(kind: kind, catalog: catalog, query: query)
@@ -273,7 +273,7 @@ private struct CatalogList: View {
                     if kind == .live {
                         ChannelCard(item: item)
                     } else {
-                        PosterCell(item: item).frame(width: 116)
+                        PosterCell(item: item).frame(width: 136)
                     }
                 }
             }
@@ -289,7 +289,7 @@ private struct CatalogList: View {
                     if kind == .live {
                         ChannelCard(item: item)
                     } else {
-                        PosterCell(item: item).frame(width: 116)
+                        PosterCell(item: item).frame(width: 136)
                     }
                 }
             }

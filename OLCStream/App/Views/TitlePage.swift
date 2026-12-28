@@ -17,24 +17,26 @@ struct TitlePage<Poster: View, Actions: View, Extra: View>: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 if let background = info?.backgroundURL { TitleBackdrop(url: background) }
-                HStack(alignment: .top, spacing: 16) {
+                HStack(alignment: .bottom, spacing: 16) {
                     poster
-                        .frame(width: 104, height: 156)
-                        .clipShape(.rect(cornerRadius: 12))
+                        .frame(width: 120, height: 180)
+                        .cardShape()
                     VStack(alignment: .leading, spacing: 8) {
-                        Text(name).font(.title2.bold())
+                        Text(name).font(.title.bold())
                         RatingLabel(info: info)
                         Text(factLine).font(.subheadline).foregroundStyle(.secondary)
                     }
                 }
                 .padding(.horizontal)
+                // Afiş, büyük görselin üstüne biner.
+                .padding(.top, hasBackdrop ? -110 : 0)
                 VStack(alignment: .leading, spacing: 12) {
                     actions
                     if let info, let trailer = info.trailer {
                         NavigationLink(value: trailer) {
                             Label("Fragman", systemImage: "play.rectangle").frame(maxWidth: .infinity)
                         }
-                        .buttonStyle(.bordered)
+                        .glassButton()
                         .controlSize(.large)
                     }
                 }
@@ -49,9 +51,13 @@ struct TitlePage<Poster: View, Actions: View, Extra: View>: View {
             }
             .padding(.bottom, 32)
         }
-        .navigationTitle(name)
+        .ignoresSafeArea(edges: hasBackdrop ? .top : [])
+        // Ad görselin üstünde yazdığı için çubukta yinelenmez.
+        .navigationTitle(hasBackdrop ? "" : name)
         .navigationBarTitleDisplayMode(.inline)
     }
+
+    private var hasBackdrop: Bool { info?.backgroundURL != nil }
 
     private var factLine: String {
         guard let info else { return facts.joined(separator: " · ") }
@@ -80,14 +86,14 @@ struct TitleBackdrop: View {
 
     var body: some View {
         Color.clear
-            .aspectRatio(16 / 9, contentMode: .fit)
+            .aspectRatio(1, contentMode: .fit)
             .overlay {
                 AsyncImage(url: url) { $0.resizable().scaledToFill() } placeholder: { Color(.secondarySystemBackground) }
             }
             .clipped()
             .overlay(alignment: .bottom) {
                 LinearGradient(colors: [.clear, Color(.systemBackground)], startPoint: .top, endPoint: .bottom)
-                    .frame(height: 90)
+                    .frame(height: 220)
             }
             .accessibilityHidden(true)
     }
@@ -130,12 +136,12 @@ struct TitleCard: View {
             VStack(alignment: .leading, spacing: 4) {
                 TitlePoster(title: title)
                     .aspectRatio(2 / 3, contentMode: .fit)
-                    .clipShape(.rect(cornerRadius: 14))
+                    .cardShape()
                 Text(title.name).font(.subheadline).lineLimit(1).padding(.top, 4)
                 Text(title.year.map(String.init) ?? " ").font(.caption).foregroundStyle(.secondary)
             }
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.card)
     }
 }
 
@@ -184,7 +190,7 @@ struct TitleView: View {
                         Label(isWaiting ? "Gelince haber verilecek" : "Gelince haber ver", systemImage: isWaiting ? "bell.fill" : "bell")
                             .frame(maxWidth: .infinity)
                     }
-                    .buttonStyle(.bordered)
+                    .glassButton()
                     .controlSize(.large)
                 } else {
                     ForEach(matches.prefix(8)) { item in
@@ -195,7 +201,7 @@ struct TitleView: View {
                             }
                             .frame(maxWidth: .infinity)
                         }
-                        .buttonStyle(.borderedProminent)
+                        .mainButton()
                         .controlSize(.large)
                     }
                 }

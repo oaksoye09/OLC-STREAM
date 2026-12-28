@@ -44,7 +44,7 @@ struct TrafficCameraList: View {
                 } description: {
                     Text(failure)
                 } actions: {
-                    Button("Yeniden dene") { self.failure = nil }.buttonStyle(.borderedProminent)
+                    Button("Yeniden dene") { self.failure = nil }.mainButton()
                 }
             } else if cameras == nil {
                 ProgressView("Yükleniyor")

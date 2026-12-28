@@ -33,6 +33,7 @@ struct RootView: View {
                 .tabItem { Label("Keşfet", systemImage: "sparkles.tv") }
                 .tag(Tab.free)
         }
+        .shrinkingTabBar()
         .onChange(of: links.requestedTab, initial: true) { _, requested in
             guard let requested else { return }
             tab = .library(requested)

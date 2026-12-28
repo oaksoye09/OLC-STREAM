@@ -327,8 +327,10 @@ struct LivePlayerView: View {
             if isFullscreen, showsChannelPanel {
                 ChannelList(channels: channels, current: channel, select: play)
                     .scrollContentBackground(.hidden)
-                    .background(.ultraThinMaterial)
+                    .clipShape(.rect(cornerRadius: 28))
+                    .glass(in: .rect(cornerRadius: 28))
                     .frame(width: 320)
+                    .padding(.vertical, 10)
                     .transition(.move(edge: .trailing))
             }
         }
@@ -393,39 +395,47 @@ struct LivePlayerView: View {
                 }
             }
             Spacer()
-            HStack(spacing: 22) {
-                control("Önceki kanal", "chevron.down") { step(-1) }
-                control("Sonraki kanal", "chevron.up") { step(1) }
-                if let previousChannel {
-                    control("Son kanal: \(previousChannel.name)", "arrow.uturn.backward") { play(previousChannel) }
-                }
-                Spacer()
-                control(
-                    playback.phase == .playing ? "Duraklat" : "Oynat",
-                    playback.phase == .playing ? "pause.fill" : "play.fill"
-                ) {
-                    revealControls()
-                    playback.togglePause()
-                }
-                if pictureInPicture.isSupported, playback.embedded == nil {
-                    control("Küçük pencere", "pip.enter") { pictureInPicture.toggle() }
-                }
-                if let embedded = playback.embedded, embedded.canFloat {
-                    control("Küçük pencere", "pip.enter") { embedded.toggleFloating() }
-                }
-                if isFullscreen {
-                    control("Kanallar", "list.bullet") {
-                        revealControls()
-                        withAnimation { showsChannelPanel = true }
+            HStack {
+                HStack(spacing: 16) {
+                    control("Önceki kanal", "chevron.down") { step(-1) }
+                    control("Sonraki kanal", "chevron.up") { step(1) }
+                    if let previousChannel {
+                        control("Son kanal: \(previousChannel.name)", "arrow.uturn.backward") { play(previousChannel) }
                     }
                 }
-                control(
-                    isFullscreen ? "Tam ekrandan çık" : "Tam ekran",
-                    isFullscreen ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right"
-                ) {
-                    showsChannelPanel = false
-                    Self.rotate(to: isFullscreen ? .portrait : .landscape)
+                .padding(.horizontal, 12)
+                .glass(in: .capsule, isInteractive: true)
+                Spacer()
+                HStack(spacing: 16) {
+                    control(
+                        playback.phase == .playing ? "Duraklat" : "Oynat",
+                        playback.phase == .playing ? "pause.fill" : "play.fill"
+                    ) {
+                        revealControls()
+                        playback.togglePause()
+                    }
+                    if pictureInPicture.isSupported, playback.embedded == nil {
+                        control("Küçük pencere", "pip.enter") { pictureInPicture.toggle() }
+                    }
+                    if let embedded = playback.embedded, embedded.canFloat {
+                        control("Küçük pencere", "pip.enter") { embedded.toggleFloating() }
+                    }
+                    if isFullscreen {
+                        control("Kanallar", "list.bullet") {
+                            revealControls()
+                            withAnimation { showsChannelPanel = true }
+                        }
+                    }
+                    control(
+                        isFullscreen ? "Tam ekrandan çık" : "Tam ekran",
+                        isFullscreen ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right"
+                    ) {
+                        showsChannelPanel = false
+                        Self.rotate(to: isFullscreen ? .portrait : .landscape)
+                    }
                 }
+                .padding(.horizontal, 12)
+                .glass(in: .capsule, isInteractive: true)
             }
         }
         .foregroundStyle(.white)

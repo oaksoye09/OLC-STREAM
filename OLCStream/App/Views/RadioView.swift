@@ -224,7 +224,7 @@ private struct RadioLoading: View {
         if let failure {
             VStack(spacing: 12) {
                 Text(failure).multilineTextAlignment(.center)
-                Button("Yeniden dene", action: retry).buttonStyle(.borderedProminent)
+                Button("Yeniden dene", action: retry).mainButton()
             }
             .padding()
         } else if isLoading {
@@ -305,7 +305,7 @@ struct RadioBar: View {
             }
             .labelStyle(.iconOnly)
             .padding(12)
-            .background(.regularMaterial, in: .rect(cornerRadius: 18))
+            .glass(in: .rect(cornerRadius: 26))
             .padding(.horizontal)
             .padding(.bottom, 8)
         }
