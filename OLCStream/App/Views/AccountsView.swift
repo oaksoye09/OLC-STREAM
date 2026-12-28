@@ -79,6 +79,8 @@ struct AccountsView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { Button("Bitti") { dismiss() } }
         }
+        // Açık pencere, ana ekrandaki renk değişikliğini kendiliğinden almıyor.
+        .modifier(MenuTint())
     }
 
     private func count(_ matches: (Source.Kind) -> Bool) -> Int {
