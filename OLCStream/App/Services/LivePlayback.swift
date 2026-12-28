@@ -342,7 +342,7 @@ final class PictureInPicture {
     func attach(to layer: AVPlayerLayer) {
         guard isSupported else { return }
         controller = AVPictureInPictureController(playerLayer: layer)
-        controller?.canStartPictureInPictureAutomaticallyFromInline = true
+        controller?.canStartPictureInPictureAutomaticallyFromInline = LiveSettings.floatsByItself
     }
 
     func toggle() {

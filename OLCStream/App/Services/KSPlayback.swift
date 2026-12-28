@@ -166,7 +166,7 @@ extension KSPlayback: MediaPlayerDelegate {
         guard player.playbackState == .playing else { return }
         change(to: player.loadState == .playable ? .playing : .opening)
         // Ana ekrana dönünce küçük pencere kendiliğinden açılır.
-        self.player.pipController?.canStartPictureInPictureAutomaticallyFromInline = true
+        self.player.pipController?.canStartPictureInPictureAutomaticallyFromInline = LiveSettings.floatsByItself
     }
 
     func changeBuffering(player: some MediaPlayerProtocol, progress: Int) {}

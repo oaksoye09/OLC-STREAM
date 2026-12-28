@@ -59,6 +59,7 @@ struct SeriesView: View {
     @State private var details: SeriesDetails?
     @State private var info: TitleInfo?
     @State private var failure: String?
+    @AppStorage(EpisodeLayout.storageKey) private var layout = EpisodeLayout.vertical
     @State private var seasonNumber: Int?
     @State private var loadedID: String?
 
@@ -119,17 +120,27 @@ struct SeriesView: View {
                 }
             }
             if let season {
-                LazyVStack(spacing: 0) {
-                    ForEach(season.episodes) { episode in
-                        NavigationLink(value: request(for: episode)) {
-                            EpisodeRow(series: item, episode: episode)
+                switch layout {
+                case .vertical:
+                    LazyVStack(spacing: 0) {
+                        ForEach(season.episodes) { episode in
+                            link(to: episode)
+                            Divider()
                         }
-                        .buttonStyle(.plain)
-                        .contextMenu {
-                            WatchedButton(item: item, episode: episode, next: details?.episodes(after: episode).first)
-                        }
-                        Divider()
                     }
+                case .horizontal:
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        LazyHStack(alignment: .top, spacing: 12) {
+                            ForEach(season.episodes) { episode in
+                                link(to: episode)
+                                    .padding(.horizontal, 14)
+                                    .frame(width: 230, height: 104)
+                                    .background(Color(.secondarySystemBackground), in: .rect(cornerRadius: 20))
+                            }
+                        }
+                    }
+                    .frame(height: 104)
+                    .scrollClipDisabled()
                 }
             } else if let failure {
                 Text(failure)
@@ -141,6 +152,16 @@ struct SeriesView: View {
             }
         }
         .padding(.horizontal)
+    }
+
+    private func link(to episode: Episode) -> some View {
+        NavigationLink(value: request(for: episode)) {
+            EpisodeRow(series: item, episode: episode)
+        }
+        .buttonStyle(.plain)
+        .contextMenu {
+            WatchedButton(item: item, episode: episode, next: details?.episodes(after: episode).first)
+        }
     }
 
     private func request(for episode: Episode) -> PlayRequest {

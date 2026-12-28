@@ -9,6 +9,7 @@ struct LiveSettingsView: View {
     @AppStorage(LiveSettings.hidesFirstFrames) private var hidesFirstFrames = false
     @AppStorage(OnAirFilms.previewKey) private var showsPreview = true
     @AppStorage(LiveSettings.format) private var format = LiveFormat.transportStream
+    @AppStorage(LiveSettings.floating) private var floatsByItself = true
     @AppStorage(LiveSettings.controlSeconds) private var controlSeconds = LiveSettings.defaultControlSeconds
     @AppStorage(LiveSettings.buffer) private var buffer = 0
     @AppStorage(LiveSettings.decoder) private var decoder = VideoDecoder.automatic
@@ -28,6 +29,11 @@ struct LiveSettingsView: View {
                 Text("Video")
             } footer: {
                 Text("Filmlerde de geçerlidir. Otomatik, sırayla AVPlayer, VLC, KSPlayer ve MDK'yi dener. Birini seçersen yalnızca o kullanılır.")
+            }
+            Section {
+                Toggle("Kendiliğinden küçük pencere", isOn: $floatsByItself)
+            } footer: {
+                Text("Açıkken izlerken ana ekrana dönersen video küçük pencerede sürer. Kapalıyken yalnızca oynatıcıdaki düğmeyle açılır.")
             }
             Section {
                 Picker("Düğmeler ve kanal bilgisi", selection: $controlSeconds) {

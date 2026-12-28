@@ -1,0 +1,76 @@
+import StreamCore
+import SwiftUI
+
+/// Alttaki çubuğun sekmeleri.
+enum MainTab: String, CaseIterable, Identifiable, Codable {
+    case home = "ana"
+    case live = "canli"
+    case movie = "film"
+    case series = "dizi"
+    case radio = "radyo"
+    case discover = "kesfet"
+
+    static let storageKey = "sekmeler"
+    /// iPhone daha fazlasını "Daha Fazla" sekmesine koyar.
+    static let limit = 5
+    static let standard: [MainTab] = [.home, .live, .movie, .series, .discover]
+
+    var id: String { rawValue }
+
+    init(_ kind: MediaKind) {
+        switch kind {
+        case .live: self = .live
+        case .movie: self = .movie
+        case .series: self = .series
+        }
+    }
+
+    var kind: MediaKind? {
+        switch self {
+        case .live: .live
+        case .movie: .movie
+        case .series: .series
+        case .home, .radio, .discover: nil
+        }
+    }
+
+    var title: String {
+        switch self {
+        case .home: "Ana sayfa"
+        case .radio: "Radyo"
+        case .discover: "Keşfet"
+        case .live, .movie, .series: kind?.title ?? ""
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .home: "house"
+        case .radio: "radio"
+        case .discover: "sparkles.tv"
+        case .live, .movie, .series: kind?.symbol ?? ""
+        }
+    }
+
+    /// Kayıtlı sıra, "ana,canli" biçiminde. Ana sayfa her zaman vardır, Ayarlar oradan açılır.
+    static func tabs(from saved: String) -> [MainTab] {
+        var tabs: [MainTab] = []
+        for tab in saved.split(separator: ",").compactMap({ MainTab(rawValue: String($0)) }) where !tabs.contains(tab) {
+            tabs.append(tab)
+        }
+        if tabs.isEmpty { return standard }
+        if !tabs.contains(.home) { tabs.insert(.home, at: 0) }
+        if tabs.count > limit { tabs = [.home] + tabs.filter { $0 != .home }.prefix(limit - 1) }
+        return tabs
+    }
+
+    /// Gizli bir sekme simge menüsünden veya widget'tan açılırsa o an için çubukta görünür.
+    static func visible(from saved: String, selected: MainTab) -> [MainTab] {
+        var tabs = tabs(from: saved)
+        guard !tabs.contains(selected) else { return tabs }
+        if tabs.count == limit, let last = tabs.lastIndex(where: { $0 != .home }) { tabs.remove(at: last) }
+        return tabs + [selected]
+    }
+
+    static func save(_ tabs: [MainTab]) -> String { tabs.map(\.rawValue).joined(separator: ",") }
+}

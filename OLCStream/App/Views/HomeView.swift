@@ -238,7 +238,7 @@ struct HomeView: View {
     }
 
     private func posters(_ items: [MediaItem]) -> some View {
-        ForEach(items) { PosterCell(item: $0).frame(width: 136) }
+        ForEach(items) { PosterCell(item: $0).posterWidth() }
     }
 }
 
@@ -291,10 +291,10 @@ private struct TitleRow: View {
                 .accessibilityLabel("\(shelf.title), tümünü gör")
             } content: {
                 if let titles {
-                    ForEach(titles.prefix(20)) { TitleCard(title: $0).frame(width: 136) }
+                    ForEach(titles.prefix(20)) { TitleCard(title: $0).posterWidth() }
                 } else {
                     ForEach(0..<4, id: \.self) { _ in
-                        RoundedRectangle(cornerRadius: 16).fill(.fill.quaternary).frame(width: 136, height: 248)
+                        RoundedRectangle(cornerRadius: 16).fill(.fill.quaternary).frame(height: 248).posterWidth()
                     }
                 }
             }
@@ -319,7 +319,7 @@ private struct ContinueCard: View {
                 Text(entry.item.name).font(.subheadline).lineLimit(1).padding(.top, 4)
                 Text(detail).font(.caption).foregroundStyle(.secondary).lineLimit(1)
             }
-            .frame(width: 136)
+            .posterWidth()
         }
         .buttonStyle(.card)
         .contextMenu {

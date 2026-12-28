@@ -82,6 +82,33 @@ enum AppColor: String, CaseIterable, Identifiable {
     }
 }
 
+/// Simgesi olmayan, yalnızca menüde seçilen renkler.
+enum PlainColor: String, CaseIterable, Identifiable {
+    case cyan = "camgobegi"
+    case slate = "arduvaz"
+    case mono = "siyahBeyaz"
+
+    var id: String { rawValue }
+
+    var name: String {
+        switch self {
+        case .cyan: "Camgöbeği"
+        case .slate: "Arduvaz mavisi"
+        case .mono: "Siyah beyaz"
+        }
+    }
+
+    var tint: Color {
+        let (light, dark): (UInt32, UInt32) =
+            switch self {
+            case .cyan: (0x00788C, 0x4FD8EB)
+            case .slate: (0x475A78, 0x9DB2D3)
+            case .mono: (0x1C1C1E, 0xF2F2F7)
+            }
+        return Color(uiColor: UIColor { UIColor(rgb: $0.userInterfaceStyle == .dark ? dark : light) })
+    }
+}
+
 extension UIColor {
     fileprivate convenience init(rgb: UInt32) {
         self.init(
@@ -96,6 +123,6 @@ struct MenuTint: ViewModifier {
     @AppStorage(AppColor.iconKey) private var icon = AppColor.purple
 
     func body(content: Content) -> some View {
-        content.tint((AppColor(rawValue: menu) ?? icon).tint)
+        content.tint(PlainColor(rawValue: menu)?.tint ?? (AppColor(rawValue: menu) ?? icon).tint)
     }
 }

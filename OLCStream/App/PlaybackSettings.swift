@@ -11,6 +11,9 @@ enum LiveSettings {
     static let refreshHours = "yenilemeSaati"
     static let buffer = "tamponSaniyesi"
     static let controlSeconds = "bilgiSuresi"
+    static let floating = "kucukPencereKendiliginden"
+    /// Ana ekrana dönünce video küçük pencerede sürsün mü.
+    static var floatsByItself: Bool { UserDefaults.standard.object(forKey: floating) as? Bool ?? true }
     static let defaultControlSeconds = 4
     static let decoder = "kodCozucu"
 

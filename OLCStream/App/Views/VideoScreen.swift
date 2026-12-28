@@ -359,7 +359,7 @@ private struct SystemPlayer: UIViewControllerRepresentable {
     func makeUIViewController(context: Context) -> AVPlayerViewController {
         let controller = AVPlayerViewController()
         controller.player = player
-        controller.canStartPictureInPictureAutomaticallyFromInline = true
+        controller.canStartPictureInPictureAutomaticallyFromInline = LiveSettings.floatsByItself
         // Oynatıcının kendi katmanına konur, böylece tam ekranda da görünür.
         if let overlay = controller.contentOverlayView {
             let caption = UIHostingController(

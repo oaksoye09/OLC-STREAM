@@ -2,42 +2,31 @@ import StreamCore
 import SwiftUI
 
 struct RootView: View {
-    enum Tab: Hashable {
-        case home
-        case library(MediaKind)
-        case free
-    }
-
     @Environment(AppModel.self) private var model
     @Environment(\.scenePhase) private var scenePhase
     @State var tab = Self.first
+    @AppStorage(MainTab.storageKey) private var savedTabs = ""
     @State private var links = AppLinks.shared
 
     /// "Canlı TV açılışı" ayarı seçiliyse uygulama doğrudan Canlı'da açılır.
-    private static var first: Tab {
+    private static var first: MainTab {
         let opening = UserDefaults.standard.string(forKey: LiveSettings.opening).flatMap(LiveOpening.init)
-        return (opening ?? .home) == .home ? .home : .library(.live)
+        return (opening ?? .home) == .home ? .home : .live
     }
 
     var body: some View {
         TabView(selection: $tab) {
-            HomeView()
-                .tabItem { Label("Ana sayfa", systemImage: "house") }
-                .tag(Tab.home)
-            ForEach(MediaKind.allCases, id: \.self) { kind in
-                LibraryView(kind: kind)
-                    .tabItem { Label(kind.title, systemImage: kind.symbol) }
-                    .tag(Tab.library(kind))
+            ForEach(MainTab.visible(from: savedTabs, selected: tab)) { tab in
+                page(tab)
+                    .tabItem { Label(tab.title, systemImage: tab.symbol) }
+                    .tag(tab)
             }
-            DiscoverView()
-                .tabItem { Label("Keşfet", systemImage: "sparkles.tv") }
-                .tag(Tab.free)
         }
         .shrinkingTabBar()
         .cardZoomRoot()
         .onChange(of: links.requestedTab, initial: true) { _, requested in
             guard let requested else { return }
-            tab = .library(requested)
+            tab = MainTab(requested)
             links.requestedTab = nil
         }
         .task(id: scenePhase) {
@@ -52,6 +41,20 @@ struct RootView: View {
         }
         .task(id: scenePhase) {
             if scenePhase == .active { await NewFilms.shared.refresh() }
+        }
+    }
+}
+
+extension RootView {
+    @ViewBuilder
+    private func page(_ tab: MainTab) -> some View {
+        switch tab {
+        case .home: HomeView()
+        case .live: LibraryView(kind: .live)
+        case .movie: LibraryView(kind: .movie)
+        case .series: LibraryView(kind: .series)
+        case .radio: NavigationStack { RadioView().mediaDestinations() }
+        case .discover: DiscoverView()
         }
     }
 }

@@ -80,10 +80,10 @@ struct DemoRoot: View {
     @ViewBuilder
     private var content: some View {
         switch screen {
-        case "canli": RootView(tab: .library(.live))
-        case "film": RootView(tab: .library(.movie))
-        case "dizi": RootView(tab: .library(.series))
-        case "ucretsiz": RootView(tab: .free)
+        case "canli": RootView(tab: .live)
+        case "film": RootView(tab: .movie)
+        case "dizi": RootView(tab: .series)
+        case "ucretsiz": RootView(tab: .discover)
         case "ucretsiz-tv": NavigationStack { VideoScreen(request: PlayRequest(title: "DW English", video: .direct(OpenChannelGroup.world.channels[7].stream))) }
         case "ana": RootView(tab: .home)
         case "bildirimler": NavigationStack { NotificationSettingsView() }
@@ -118,6 +118,7 @@ struct DemoRoot: View {
         case "kesfet-kamera": DiscoverView(path: NavigationPath([DiscoverPage.cameras]))
         case "hesap": NavigationStack { if let source = model.sources.first { AccountDetailView(id: source.id) } }
         case "gorunum": NavigationStack { AppearanceView() }
+        case "sekmeler": NavigationStack { TabBarSettings() }
         case "eklentiler": NavigationStack { AddonsView() }
         case "kategori": detail(.live) { CategoryView(title: $0.category.name, items: $0.items.filter { $0.name.hasSuffix("1") }) }
         case "afisler": detail { CategoryView(title: $0.category.name, items: $0.items) }

@@ -273,7 +273,7 @@ private struct CatalogList: View {
                     if kind == .live {
                         ChannelCard(item: item)
                     } else {
-                        PosterCell(item: item).frame(width: 136)
+                        PosterCell(item: item).posterWidth()
                     }
                 }
             }
@@ -289,7 +289,7 @@ private struct CatalogList: View {
                     if kind == .live {
                         ChannelCard(item: item)
                     } else {
-                        PosterCell(item: item).frame(width: 136)
+                        PosterCell(item: item).posterWidth()
                     }
                 }
             }

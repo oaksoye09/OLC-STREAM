@@ -19,7 +19,7 @@ struct OlcPlayerApp: App {
         WindowGroup {
             #if DEBUG
             if let screen = Demo.requestedScreen {
-                DemoRoot(screen: screen).modifier(MenuTint()).environment(autoBackup).environment(radio).environment(notifier)
+                DemoRoot(screen: screen).modifier(AppStyle()).environment(autoBackup).environment(radio).environment(notifier)
             } else {
                 root
             }
@@ -39,7 +39,7 @@ struct OlcPlayerApp: App {
     }
 
     private var root: some View {
-        RootView().modifier(LinkedContent()).modifier(OpeningScene()).modifier(MenuTint()).environment(model).environment(weather).environment(autoBackup).environment(radio)
+        RootView().modifier(LinkedContent()).modifier(OpeningScene()).modifier(AppStyle()).environment(model).environment(weather).environment(autoBackup).environment(radio)
             .environment(notifier)
             .task(id: model.lastRefresh) {
                 // Yenileme bütün hesaplardan gelene kadar beklenir.

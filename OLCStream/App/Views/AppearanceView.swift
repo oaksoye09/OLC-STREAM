@@ -6,9 +6,22 @@ struct AppearanceView: View {
     @AppStorage(AppColor.alwaysDarkKey) private var alwaysDark = false
     @AppStorage(AppColor.dailyKey) private var daily = false
     @AppStorage(AppColor.menuKey) private var menu = ""
+    @AppStorage(ColorMode.storageKey) private var mode = ColorMode.system
+    @AppStorage(TextStyle.storageKey) private var textStyle = TextStyle.standard
+    @AppStorage(TextScale.storageKey) private var textScale = TextScale.medium
+    @AppStorage(PosterSize.storageKey) private var posterSize = PosterSize.medium
+    @AppStorage(EpisodeLayout.storageKey) private var episodes = EpisodeLayout.vertical
 
     var body: some View {
         List {
+            Section("Ekran") {
+                NavigationLink("Sekme çubuğu") { TabBarSettings() }
+                Picker("Gece modu", selection: $mode) { ForEach(ColorMode.allCases) { Text($0.name).tag($0) } }
+                Picker("Yazı stili", selection: $textStyle) { ForEach(TextStyle.allCases) { Text($0.name).tag($0) } }
+                Picker("Yazı boyutu", selection: $textScale) { ForEach(TextScale.allCases) { Text($0.name).tag($0) } }
+                Picker("Afiş boyutu", selection: $posterSize) { ForEach(PosterSize.allCases) { Text($0.name).tag($0) } }
+                Picker("Dizi bölümleri", selection: $episodes) { ForEach(EpisodeLayout.allCases) { Text($0.name).tag($0) } }
+            }
             Section {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 72), spacing: 12)], spacing: 16) {
                     ForEach(AppColor.allCases) { color in
@@ -28,6 +41,7 @@ struct AppearanceView: View {
                 Picker("Menü rengi", selection: $menu) {
                     Text("Simgeyle aynı").tag("")
                     ForEach(AppColor.allCases) { Text($0.name).tag($0.rawValue) }
+                    ForEach(PlainColor.allCases) { Text($0.name).tag($0.rawValue) }
                 }
             } footer: {
                 Text("Alttaki seçili sekmenin ve düğmelerin rengi.")
