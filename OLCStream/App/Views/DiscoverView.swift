@@ -346,6 +346,7 @@ private struct ChannelBigCard: View {
                     Spacer()
                     Image(systemName: "play.circle.fill").font(.largeTitle).accessibilityHidden(true)
                 }
+                .foregroundStyle(live == nil ? Color.primary : .white)
                 .padding()
             }
             .clipShape(.rect(cornerRadius: 22))
