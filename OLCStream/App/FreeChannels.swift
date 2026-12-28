@@ -31,19 +31,12 @@ struct FreeChannel: Identifiable, Hashable {
     /// Belediyelerin herkese açık şehir kamerası sayfaları. 81 ilin belediye sitesi 28 Aralık 2026'da tarandı.
     static let cityCameras = [
         FreeChannel("Afyonkarahisar", "https://www.afyon.bel.tr/sehir-kameralari"),
-        FreeChannel("Çankırı", "https://cankiri.bel.tr/sehir-kameralari"),
-        FreeChannel("Denizli", "https://www.denizli.bel.tr/hizli-erisim/sehir-kameralari"),
-        FreeChannel("Diyarbakır", "https://www.diyarbakir.bel.tr/canli/"),
-        FreeChannel("Erzurum", "https://www.erzurum.bel.tr/canli-yayin"),
-        FreeChannel("İstanbul", "https://istanbuluseyret.ibb.gov.tr/"),
-        FreeChannel("Kahramanmaraş", "http://kamera.kahramanmaras.bel.tr"),
-        FreeChannel("Karaman", "https://www.karaman.bel.tr/SehirKameralari.aspx"),
-        FreeChannel("Kastamonu", "https://kamera.kastamonu.bel.tr/"),
-        FreeChannel("Niğde", "https://www.nigde.bel.tr/seyret-nigde"),
-        FreeChannel("Ordu", "https://www.ordu.bel.tr/sehirkameralari.html"),
-        FreeChannel("Rize", "https://www.rize.bel.tr/canli-kameralar"),
-        FreeChannel("Samsun", "https://samsun.bel.tr/canli-yayinlar"),
-        FreeChannel("Trabzon", "https://www.trabzon.bel.tr/Web/SehirKameralari"),
-        FreeChannel("Yozgat", "https://yozgat.bel.tr/sehir-kameralari"),
+        FreeChannel("Denizli, kayak merkezi", "https://www.denizli.bel.tr/hizli-erisim/sehir-kameralari#dbbBozdag"),
+        FreeChannel("Denizli, teleferik", "https://www.denizli.bel.tr/hizli-erisim/sehir-kameralari#dbbTeleferik"),
+        // Bu sayfalarda önce kamera seçilir.
+        FreeChannel("Diyarbakır, kamera seç", "https://www.diyarbakir.bel.tr/canli/"),
+        FreeChannel("İstanbul, kamera seç", "https://istanbuluseyret.ibb.gov.tr/"),
+        FreeChannel("Niğde, kamera seç", "https://www.nigde.bel.tr/seyret-nigde"),
+        FreeChannel("Trabzon, kamera seç", "https://www.trabzon.bel.tr/Web/SehirKameralari"),
     ]
 }
