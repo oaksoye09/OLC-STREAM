@@ -46,6 +46,11 @@ public struct RadioDirectory: Sendable {
         Self.playable(try await search("countrycode=\(country.percentEncoded)", limit: 2000))
     }
 
+    /// Adında arananı içeren radyolar, bütün ülkelerden.
+    public func stations(named name: String) async throws -> [RadioStation] {
+        Self.playable(try await search("name=\(name.percentEncoded)", limit: 100))
+    }
+
     /// Dünyada en çok dinlenenler. Büyük ülkeler listeyi doldurmasın diye her ülkeden en çok `perCountry` radyo alınır.
     public func worldwide(perCountry: Int) async throws -> [RadioStation] {
         var counts: [String: Int] = [:]

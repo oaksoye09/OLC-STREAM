@@ -1,3 +1,5 @@
+import Foundation
+
 extension Sequence {
     /// Kaydedilen sıraya göre dizer. Sırada olmayanlar (sonradan gelenler) kendi düzenleriyle sona kalır.
     public func arranged(by order: [String], id: (Element) -> String) -> [Element] {
@@ -7,5 +9,21 @@ extension Sequence {
             .map { (place: places[id($1)] ?? .max, offset: $0, element: $1) }
             .sorted { ($0.place, $0.offset) < ($1.place, $1.offset) }
             .map(\.element)
+    }
+}
+
+extension Collection where Element == MediaItem {
+    /// Hesaplar sırayla: her hesabın kendi sırası korunur, çok ekleyen hesap ötekileri aşağı itmez.
+    public func alternatingSources() -> [MediaItem] {
+        var order: [UUID?] = []
+        var bySource: [UUID?: [MediaItem]] = [:]
+        for item in self {
+            if bySource[item.sourceID] == nil { order.append(item.sourceID) }
+            bySource[item.sourceID, default: []].append(item)
+        }
+        let longest = bySource.values.map(\.count).max() ?? 0
+        return (0..<longest).flatMap { place in
+            order.compactMap { source in bySource[source].flatMap { place < $0.count ? $0[place] : nil } }
+        }
     }
 }

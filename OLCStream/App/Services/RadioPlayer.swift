@@ -15,6 +15,8 @@ final class RadioPlayer {
     }
 
     static let favoritesKey = "favoriRadyolar"
+    /// Widget'taki düğme de aynı oynatıcıyı kullanır.
+    static let shared = RadioPlayer(directory: RadioDirectory(http: URLSessionFetcher()))
 
     private(set) var station: RadioStation?
     private(set) var phase = Phase.stopped
@@ -139,6 +141,11 @@ final class RadioPlayer {
         guard let station else { return }
         stay()
         if phase == .stopped || phase == .failed { start(station) } else { pause() }
+    }
+
+    /// Widget'taki düğme.
+    func toggle(_ station: RadioStation) {
+        if self.station?.id == station.id { toggle() } else { play(station, in: [station]) }
     }
 
     /// Radyoyu kullanıcı kapatır.
@@ -370,6 +377,7 @@ final class RadioPlayer {
     // MARK: - Kilit ekranı
 
     private func updateLockScreen() {
+        WidgetUpdates.shared.radioChanged(self)
         guard let station else { return }
         // Kilit ekranı: şarkıcı, şarkı adı ve radyonun adı ayrı ayrı görünür.
         let artist = song.flatMap { $0.artist.isEmpty ? nil : $0.artist }

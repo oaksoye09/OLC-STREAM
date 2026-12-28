@@ -1,0 +1,102 @@
+import Foundation
+import Network
+import StreamCore
+import SwiftUI
+import WidgetKit
+
+/// Widget'ların okuyacağı içeriği hazırlar ve uygulama çalıştığı sürece telefonun içinden verir.
+@MainActor
+final class WidgetUpdates {
+    static let shared = WidgetUpdates()
+
+    private var feed = WidgetFeed()
+    private var listener: NWListener?
+    private var radioTask: Task<Void, Never>?
+
+    /// Uygulama askıya alınınca iPhone bağlantıyı kapatır, dönünce yeniden açılır.
+    func start() {
+        listener?.cancel()
+        let parameters = NWParameters.tcp
+        parameters.allowLocalEndpointReuse = true
+        guard let port = NWEndpoint.Port(rawValue: WidgetFeed.port) else { return }
+        // Yalnızca telefonun kendisi bağlanabilir.
+        parameters.requiredLocalEndpoint = .hostPort(host: "127.0.0.1", port: port)
+        guard let listener = try? NWListener(using: parameters) else { return }
+        listener.newConnectionHandler = { connection in
+            MainActor.assumeIsolated { WidgetUpdates.shared.answer(connection) }
+        }
+        listener.start(queue: .main)
+        self.listener = listener
+    }
+
+    private func answer(_ connection: NWConnection) {
+        guard let body = try? JSONEncoder().encode(feed) else { return connection.cancel() }
+        let head = "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: \(body.count)\r\nConnection: close\r\n\r\n"
+        connection.start(queue: .main)
+        connection.receive(minimumIncompleteLength: 1, maximumLength: 8192) { _, _, _, _ in
+            connection.send(content: Data(head.utf8) + body, completion: .contentProcessed { _ in connection.cancel() })
+        }
+    }
+
+    func update(_ model: AppModel) async {
+        let addons = Set(model.sources.filter { $0.kind == .addon }.map(\.id))
+        func newest(_ kind: MediaKind) async -> [WidgetFeed.Title] {
+            let items = (model.catalog(of: kind)?.newest ?? []).filter { item in !(item.sourceID.map(addons.contains) ?? false) }
+            return await titles(items.alternatingSources().prefix(24).map { ($0, nil) }, model)
+        }
+        let movies = await newest(.movie)
+        let series = await newest(.series)
+        let watching = await titles(model.continueWatching.prefix(8).map { ($0.item, $0.fraction) }, model)
+        guard !Task.isCancelled else { return }
+        (feed.movies, feed.series, feed.watching) = (movies, series, watching)
+        for kind in ["sonFilmler", "sonDiziler", "devamEt"] { WidgetCenter.shared.reloadTimelines(ofKind: kind) }
+    }
+
+    private func titles(_ items: [(MediaItem, Double?)], _ model: AppModel) async -> [WidgetFeed.Title] {
+        var titles: [WidgetFeed.Title] = []
+        for (item, progress) in items {
+            var title = WidgetFeed.Title(
+                id: item.id, name: item.name, source: model.sourceName(of: item), link: AppLinks.url(for: item), progress: progress)
+            if let url = item.artworkURL { title.picture = await WidgetPicture.load(url) }
+            titles.append(title)
+        }
+        return titles
+    }
+
+    /// Radyo başlayınca, durunca veya şarkı değişince çağrılır.
+    func radioChanged(_ radio: RadioPlayer) {
+        radioTask?.cancel()
+        radioTask = Task {
+            guard (try? await Task.sleep(for: .milliseconds(500))) != nil else { return }
+            var playing = radio.station.map {
+                WidgetFeed.Playing(station: $0, song: radio.song?.title, artist: radio.song?.artist, isOn: radio.isOn)
+            }
+            if let url = radio.picture ?? radio.station?.logo { playing?.picture = await WidgetPicture.load(url) }
+            guard !Task.isCancelled else { return }
+            feed.playing = playing
+            for kind in ["simdiCalan", "radyo"] { WidgetCenter.shared.reloadTimelines(ofKind: kind) }
+        }
+    }
+}
+
+struct WidgetContent: ViewModifier {
+    @Environment(AppModel.self) private var model
+    @Environment(\.scenePhase) private var scenePhase
+
+    func body(content: Content) -> some View {
+        content
+            .onChange(of: scenePhase, initial: true) { _, phase in
+                if phase == .active { WidgetUpdates.shared.start() }
+            }
+            .task(id: shown) {
+                // Listeler hesap hesap gelir, sonuncusu beklenir.
+                guard (try? await Task.sleep(for: .seconds(5))) != nil else { return }
+                await WidgetUpdates.shared.update(model)
+            }
+    }
+
+    private var shown: [String] {
+        [MediaKind.movie, .series].flatMap { (model.catalog(of: $0)?.newest ?? []).map(\.id) }
+            + model.continueWatching.prefix(8).map(\.id)
+    }
+}

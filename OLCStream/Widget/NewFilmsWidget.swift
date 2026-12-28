@@ -7,18 +7,24 @@ import WidgetKit
 @main
 struct OLCStreamWidgets: WidgetBundle {
     var body: some Widget {
+        AccountFilmsWidget()
+        AccountSeriesWidget()
+        ContinueWidget()
+        NowPlayingWidget()
+        RadioWidget()
+        WeatherWidget()
         NewFilmsWidget()
         ShortcutsWidget()
     }
 }
 
-/// Yeni filmler. Widget uygulamanın hesaplarına erişemez, listeler herkese açık kaynaklardan gelir.
+/// Herkese açık kaynaklardan yeni filmler, hesap gerekmez.
 struct NewFilmsWidget: Widget {
     var body: some WidgetConfiguration {
         AppIntentConfiguration(kind: "yeniFilmler", intent: FilmChoice.self, provider: FilmProvider()) { entry in
             FilmsView(entry: entry).containerBackground(Color(.secondarySystemBackground), for: .widget)
         }
-        .configurationDisplayName("Yeni filmler")
+        .configurationDisplayName("Yeni çıkan filmler")
         .description("Yapımcıların ücretsiz yayınladığı Türk filmleri veya yeni çıkan yabancı filmler.")
         .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
     }
@@ -43,64 +49,90 @@ struct FilmChoice: WidgetConfigurationIntent {
     var origin: FilmOrigin
 }
 
-struct FilmEntry: TimelineEntry {
-    struct Film: Identifiable, Sendable {
-        let id: String
-        let name: String
-        let pictureURL: URL?
-        let link: URL?
-        var picture: Data?
+/// Widget'taki ileri düğmesi: sıradaki yapımlar hemen gelir.
+struct ShowNextTitles: AppIntent {
+    static let title: LocalizedStringResource = "Sıradaki"
+    static let isDiscoverable = false
+
+    @Parameter(title: "Widget")
+    var kind: String
+
+    init() {}
+
+    init(kind: String) { self.kind = kind }
+
+    func perform() async throws -> some IntentResult {
+        UserDefaults.standard.set(Self.skipped(in: kind) + 1, forKey: Self.key(kind))
+        return .result()
     }
 
+    static func skipped(in kind: String) -> Int { UserDefaults.standard.integer(forKey: key(kind)) }
+    private static func key(_ kind: String) -> String { "atlanan-\(kind)" }
+}
+
+struct FilmEntry: TimelineEntry {
     let date: Date
-    var origin = FilmOrigin.turkish
-    let films: [Film]
+    var kind = "yeniFilmler"
+    var title = "Yeni çıkan filmler"
+    /// Yapımcıların resimleri yatay, afişler dikeydir.
+    var isWide = false
+    var films: [WidgetFeed.Title] = []
+    var emptyText = "İnternet yok"
+
+    func count(in family: WidgetFamily) -> Int {
+        switch family {
+        case .systemSmall: 1
+        case .systemLarge: isWide ? 6 : 8
+        default: isWide ? 2 : 4
+        }
+    }
+
+    /// Her dakika sıradaki yapımlar görünür, bir saat sonra liste yeniden okunur.
+    func timeline(of all: [WidgetFeed.Title], in family: WidgetFamily) -> Timeline<FilmEntry> {
+        guard !all.isEmpty else { return Timeline(entries: [self], policy: .after(.now.addingTimeInterval(30 * 60))) }
+        let count = count(in: family)
+        let pages = max(1, all.count / count)
+        let minute = Int(Date.now.timeIntervalSince1970 / 60)
+        let first = minute + ShowNextTitles.skipped(in: kind)
+        let entries = (0..<60).map { step in
+            var entry = self
+            entry.films = Array(all.dropFirst((first + step) % pages * count).prefix(count))
+            return step == 0
+                ? entry : entry.moved(to: Date(timeIntervalSince1970: Double(minute + step) * 60))
+        }
+        return Timeline(entries: entries, policy: .atEnd)
+    }
+
+    private func moved(to date: Date) -> FilmEntry {
+        FilmEntry(date: date, kind: kind, title: title, isWide: isWide, films: films, emptyText: emptyText)
+    }
 }
 
 struct FilmProvider: AppIntentTimelineProvider {
-    func placeholder(in context: Context) -> FilmEntry {
-        FilmEntry(date: .now, films: [])
-    }
+    func placeholder(in context: Context) -> FilmEntry { FilmEntry(date: .now) }
 
     func snapshot(for choice: FilmChoice, in context: Context) async -> FilmEntry {
-        let count = Self.count(for: context.family, choice.origin)
-        let films = await Self.films(choice.origin).prefix(count).withPictures()
-        return FilmEntry(date: .now, origin: choice.origin, films: films)
+        var entry = FilmEntry(date: .now, isWide: choice.origin == .turkish)
+        entry.films = await Self.films(choice.origin, limit: entry.count(in: context.family))
+        return entry
     }
 
     func timeline(for choice: FilmChoice, in context: Context) async -> Timeline<FilmEntry> {
-        let count = Self.count(for: context.family, choice.origin)
-        let all = await Self.films(choice.origin)
-        // Üç saatte bir sıradaki filmler görünür, altı saat sonra liste yenilenir.
-        var entries: [FilmEntry] = []
-        for step in 0..<2 {
-            let films = await all.dropFirst(step * count).prefix(count).withPictures()
-            guard !films.isEmpty else { continue }
-            let date = Date.now.addingTimeInterval(Double(step) * 3 * 60 * 60)
-            entries.append(FilmEntry(date: date, origin: choice.origin, films: films))
-        }
-        guard !entries.isEmpty else {
-            // İnternet yoksa yarım saat sonra yeniden denenir.
-            let entry = FilmEntry(date: .now, origin: choice.origin, films: [])
-            return Timeline(entries: [entry], policy: .after(.now.addingTimeInterval(30 * 60)))
-        }
-        return Timeline(entries: entries, policy: .after(.now.addingTimeInterval(6 * 60 * 60)))
+        let entry = FilmEntry(date: .now, isWide: choice.origin == .turkish)
+        return entry.timeline(of: await Self.films(choice.origin, limit: 24), in: context.family)
     }
 
-    /// Yapımcıların resimleri yatay, yabancı film afişleri dikeydir.
-    private static func count(for family: WidgetFamily, _ origin: FilmOrigin) -> Int {
-        switch family {
-        case .systemSmall: 1
-        case .systemLarge: origin == .turkish ? 6 : 8
-        default: origin == .turkish ? 2 : 4
+    private static func films(_ origin: FilmOrigin, limit: Int) async -> [WidgetFeed.Title] {
+        var films: [WidgetFeed.Title] = []
+        for (film, picture) in await (origin == .turkish ? turkishFilms() : foreignFilms()).prefix(limit) {
+            var film = film
+            if let picture { film.picture = await WidgetPicture.load(picture) }
+            films.append(film)
         }
+        return films
     }
 
-    private static func films(_ origin: FilmOrigin) async -> [FilmEntry.Film] {
-        origin == .turkish ? await turkishFilms() : await foreignFilms()
-    }
-
-    private static func turkishFilms() async -> [FilmEntry.Film] {
+    private static func turkishFilms() async -> [(WidgetFeed.Title, URL?)] {
         let feed = FilmFeed(http: WidgetFetcher())
         let found = await withTaskGroup(of: [FilmFeed.Film].self) { group in
             for channel in FilmFeed.producers {
@@ -111,13 +143,14 @@ struct FilmProvider: AppIntentTimelineProvider {
             return found
         }
         return found.sorted { $0.published > $1.published }.map {
-            FilmEntry.Film(
-                id: $0.id, name: $0.title, pictureURL: URL(string: "https://i.ytimg.com/vi/\($0.id)/mqdefault.jpg"),
-                link: FilmFeed.link(to: $0))
+            (
+                WidgetFeed.Title(id: $0.id, name: $0.title, source: nil, link: FilmFeed.link(to: $0)),
+                URL(string: "https://i.ytimg.com/vi/\($0.id)/mqdefault.jpg")
+            )
         }
     }
 
-    private static func foreignFilms() async -> [FilmEntry.Film] {
+    private static func foreignFilms() async -> [(WidgetFeed.Title, URL?)] {
         let year = Calendar(identifier: .gregorian).component(.year, from: .now)
         let shelf = TitleShelf.all(hasTMDBKey: false, year: year)
             .first { $0.kind == .movie && $0.content == .new(year: year) }
@@ -125,15 +158,17 @@ struct FilmProvider: AppIntentTimelineProvider {
         let titles = try? await TitleCatalog(http: WidgetFetcher(), tmdbKey: "").titles(of: shelf)
         return (titles ?? []).compactMap { title in
             guard let poster = title.posterURL else { return nil }
-            return FilmEntry.Film(
-                id: title.id, name: title.name, pictureURL: poster, link: TitleLink(id: title.id, kind: title.kind).url)
+            let link = TitleLink(id: title.id, kind: title.kind).url
+            return (WidgetFeed.Title(id: title.id, name: title.name, source: nil, link: link), poster)
         }
     }
 }
 
-private struct WidgetFetcher: HTTPFetching {
+struct WidgetFetcher: HTTPFetching {
     func data(for request: HTTPRequest) async throws -> Data {
-        let (data, response) = try await URLSession.shared.data(from: request.url)
+        var call = URLRequest(url: request.url)
+        for (name, value) in request.headers { call.setValue(value, forHTTPHeaderField: name) }
+        let (data, response) = try await URLSession.shared.data(for: call)
         guard let status = (response as? HTTPURLResponse)?.statusCode, status == 200 else {
             throw SourceError.unexpectedResponse
         }
@@ -141,25 +176,7 @@ private struct WidgetFetcher: HTTPFetching {
     }
 }
 
-extension Collection where Element == FilmEntry.Film, Self: Sendable {
-    /// Resimler widget'ın küçük bellek sınırına sığsın diye küçültülür.
-    fileprivate func withPictures() async -> [FilmEntry.Film] {
-        var films: [FilmEntry.Film] = []
-        for var film in self {
-            if let url = film.pictureURL, let (data, _) = try? await URLSession.shared.data(from: url),
-                let image = UIImage(data: data), image.size.width > 0
-            {
-                let scale = Swift.min(1, 320 / image.size.width)
-                let size = CGSize(width: image.size.width * scale, height: image.size.height * scale)
-                film.picture = await image.byPreparingThumbnail(ofSize: size)?.jpegData(compressionQuality: 0.8)
-            }
-            films.append(film)
-        }
-        return films
-    }
-}
-
-private struct FilmsView: View {
+struct FilmsView: View {
     @Environment(\.widgetFamily) private var family
     let entry: FilmEntry
 
@@ -167,18 +184,32 @@ private struct FilmsView: View {
         if entry.films.isEmpty {
             VStack(spacing: 6) {
                 Image(systemName: "film").font(.title2)
-                Text("Yeni filmler").font(.caption)
+                Text(entry.title).font(.caption.weight(.semibold))
+                Text(entry.emptyText).font(.caption2)
             }
+            .multilineTextAlignment(.center)
             .foregroundStyle(.secondary)
         } else if family == .systemSmall, let film = entry.films.first {
             VStack(alignment: .leading, spacing: 6) {
                 Poster(film: film)
-                Text(film.name).font(.caption.weight(.semibold)).lineLimit(1)
+                HStack(spacing: 4) {
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text(film.name).font(.caption.weight(.semibold))
+                        if let source = film.source { Text(source).font(.caption2).foregroundStyle(.secondary) }
+                    }
+                    .lineLimit(1)
+                    Spacer(minLength: 0)
+                    nextButton
+                }
             }
             .widgetURL(film.link)
         } else {
             VStack(alignment: .leading, spacing: 8) {
-                Text("Yeni filmler").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                HStack {
+                    Text(entry.title).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                    Spacer()
+                    nextButton
+                }
                 ForEach(rows, id: \.first?.id) { row in
                     HStack(alignment: .top, spacing: 10) {
                         ForEach(row) { film in
@@ -190,24 +221,35 @@ private struct FilmsView: View {
         }
     }
 
-    private var rows: [[FilmEntry.Film]] {
-        let columns = entry.origin == .turkish ? 2 : 4
+    private var nextButton: some View {
+        Button(intent: ShowNextTitles(kind: entry.kind)) {
+            Image(systemName: "forward.fill").font(.caption).padding(6).contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(.tint)
+        .accessibilityLabel("Sıradaki")
+    }
+
+    private var rows: [[WidgetFeed.Title]] {
+        let columns = entry.isWide ? 2 : 4
         return stride(from: 0, to: entry.films.count, by: columns).map {
             Array(entry.films[$0..<min($0 + columns, entry.films.count)])
         }
     }
 
-    private func card(_ film: FilmEntry.Film) -> some View {
-        VStack(spacing: 4) {
+    private func card(_ film: WidgetFeed.Title) -> some View {
+        VStack(spacing: 2) {
             Poster(film: film)
-            Text(film.name).font(.caption2).lineLimit(1)
+            Text(film.name).font(.caption2)
+            if let source = film.source { Text(source).font(.system(size: 9)).foregroundStyle(.secondary) }
         }
+        .lineLimit(1)
         .frame(maxWidth: .infinity)
     }
 }
 
 private struct Poster: View {
-    let film: FilmEntry.Film
+    let film: WidgetFeed.Title
 
     var body: some View {
         Color.clear
@@ -215,8 +257,11 @@ private struct Poster: View {
                 if let image = film.picture.flatMap(UIImage.init(data:)) {
                     Image(uiImage: image).resizable().scaledToFill()
                 } else {
-                    Rectangle().fill(.fill.secondary)
+                    Rectangle().fill(.fill.secondary).overlay { Image(systemName: "film").foregroundStyle(.secondary) }
                 }
+            }
+            .overlay(alignment: .bottom) {
+                if let progress = film.progress { ProgressView(value: min(max(progress, 0), 1)).padding(4) }
             }
             .clipShape(.rect(cornerRadius: 8))
             .accessibilityLabel(film.name)
