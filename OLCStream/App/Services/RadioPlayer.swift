@@ -23,6 +23,9 @@ final class RadioPlayer {
     /// Radyo gönderiyorsa o an çalan şarkı.
     private(set) var song: RadioSong?
     private(set) var favorites: [RadioStation]
+    /// Radyolar sırayla kısa kısa çalınıyor.
+    private(set) var isScanning = false
+    @ObservationIgnored private var scanning: Task<Void, Never>?
     @ObservationIgnored private let directory: RadioDirectory
     @ObservationIgnored private let player = AVPlayer()
     /// Kilit ekranındaki ileri ve geri düğmelerinin gezdiği liste.
@@ -55,13 +58,45 @@ final class RadioPlayer {
     }
 
     func play(_ station: RadioStation, in list: [RadioStation]) {
+        endScan()
+        tune(to: station, in: list)
+        Task { await directory.reportListening(to: station) }
+    }
+
+    /// Araba radyosundaki gibi: her radyoyu biraz çalıp sıradakine geçer, `endScan` ile o an çalanda kalır.
+    func scan(_ stations: [RadioStation]) {
+        endScan()
+        guard !stations.isEmpty else { return }
+        isScanning = true
+        scanning = Task { [weak self] in
+            for station in stations {
+                guard let self, !Task.isCancelled else { return }
+                tune(to: station, in: stations)
+                var heard = 0
+                // Açılmayan radyoda 8 saniyeden çok beklenmez.
+                for step in 0..<56 where heard < 40 {
+                    guard (try? await Task.sleep(for: .milliseconds(250))) != nil else { return }
+                    if phase == .playing { heard += 1 }
+                    if phase == .failed || (heard == 0 && step >= 32) { break }
+                }
+            }
+            self?.isScanning = false
+        }
+    }
+
+    func endScan() {
+        scanning?.cancel()
+        scanning = nil
+        isScanning = false
+    }
+
+    private func tune(to station: RadioStation, in list: [RadioStation]) {
         self.list = list
         self.station = station
         try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .default)
         try? AVAudioSession.sharedInstance().setActive(true)
         connectCommands()
         start(station)
-        Task { await directory.reportListening(to: station) }
     }
 
     /// Canlı yayın olduğu için duraklatmak bağlantıyı keser, sürdürmek yeniden bağlanır.
@@ -236,6 +271,7 @@ final class RadioPlayer {
     }
 
     private func pause() {
+        endScan()
         close()
         resumesAfterInterruption = false
         phase = .stopped

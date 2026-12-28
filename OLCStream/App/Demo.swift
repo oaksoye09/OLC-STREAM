@@ -14,6 +14,18 @@ enum Demo {
         string: "https://devstreaming-cdn.apple.com/videos/streaming/examples/bipbop_16x9/bipbop_16x9_variant.m3u8")!
 }
 
+/// Radyo sekmesinde tarama açıkken alttaki çubuk.
+private struct RadioScanDemo: View {
+    @Environment(RadioPlayer.self) private var radio
+
+    var body: some View {
+        RootView(tab: .radio).task {
+            let stations = (try? await RadioDirectory(http: URLSessionFetcher()).stations(in: "TR")) ?? []
+            radio.scan(Array(stations.prefix(10)))
+        }
+    }
+}
+
 struct DemoRoot: View {
     let screen: String
     @State private var model = AppModel(
@@ -33,8 +45,10 @@ struct DemoRoot: View {
         .task {
             if screen.hasPrefix("kanal") {
                 // Oynatma ekranı için bütün kanalları Apple'ın deneme yayınına bakan bir M3U listesi.
+                // "kanal-karisik-vlc" iPhone'un oynatıcısının açamadığı yayında ön izlemenin VLC'ye geçişini dener.
+                let stream = screen == "kanal-karisik-vlc" ? "http://127.0.0.1:8765/4k-hevc.m3u8" : Demo.testStream.absoluteString
                 let channels = (1...30).map {
-                    "#EXTINF:-1 group-title=\"Ulusal\",Örnek Kanal \($0)\n\(Demo.testStream.absoluteString)"
+                    "#EXTINF:-1 group-title=\"Ulusal\",Örnek Kanal \($0)\n\(stream)"
                 }
                 try? await model.addPlaylistFile(
                     Data((["#EXTM3U"] + channels).joined(separator: "\n").utf8), name: "Deneme listesi")
@@ -87,6 +101,8 @@ struct DemoRoot: View {
         case "ucretsiz-tv": NavigationStack { VideoScreen(request: PlayRequest(title: "DW English", video: .direct(OpenChannelGroup.world.channels[7].stream))) }
         case "kamera-sekme": RootView(tab: .cameras)
         case "radyo-sekme": RootView(tab: .radio)
+        case "radyo-tara": RadioScanDemo()
+        case "kanal-karisik", "kanal-karisik-vlc": RootView(tab: .live)
         case "ana": RootView(tab: .home)
         case "bildirimler": NavigationStack { NotificationSettingsView() }
         case "yol-kameralari": NavigationStack { TrafficCameraList(region: .turkey) }

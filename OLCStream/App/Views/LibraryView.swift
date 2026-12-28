@@ -103,7 +103,7 @@ struct LibraryView: View {
         case .loaded(let catalog):
             CatalogList(kind: kind, catalog: catalog, query: query)
                 .onAppear { openLive(catalog) }
-                .searchable(text: $query, prompt: "\(kind.title) ara")
+                .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "\(kind.title) ara")
                 .autocorrectionDisabled()
                 .refreshable { await model.load(kind) }
                 .toolbar {
