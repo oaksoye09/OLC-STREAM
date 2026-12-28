@@ -12,7 +12,7 @@ private struct FakeSite: HTTPFetching {
     }
 }
 
-@Suite(.disabled("geçici")) struct SiteParserTests {
+@Suite struct SiteParserTests {
     @Test(arguments: [
         ("www.hdfilmcehennemi.nl", "https://www.hdfilmcehennemi.nl"),
         (" https://filmmodu.one/ ", "https://filmmodu.one"),
