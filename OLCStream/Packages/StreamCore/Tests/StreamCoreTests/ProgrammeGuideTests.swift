@@ -74,4 +74,15 @@ struct ChannelMixTests {
         #expect(mix.map(\.id) != catalog.channelMix(round: 2, count: 12).map(\.id))
         #expect(Catalog(categories: [], items: []).channelMix(round: 1, count: 12).isEmpty)
     }
+
+    @Test func pagesChannelsInOrder() {
+        let items = (1...30).map { MediaItem(id: "\($0)", kind: .live, name: "Kanal \($0)", categoryID: "1") }
+        let catalog = Catalog(categories: [MediaCategory(id: "1", name: "Spor")], items: items)
+        let listed = catalog.sections.flatMap(\.items).map(\.id)
+        let pages = (0..<3).map { catalog.channelsInOrder(page: $0, count: 12).map(\.id) }
+        #expect(pages.map(\.count) == [12, 12, 6])
+        #expect(pages.flatMap { $0 } == listed)
+        #expect(catalog.channelsInOrder(page: 3, count: 12).map(\.id) == pages[0])
+        #expect(Catalog(categories: [], items: []).channelsInOrder(page: 2, count: 12).isEmpty)
+    }
 }

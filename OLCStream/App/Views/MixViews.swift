@@ -9,11 +9,16 @@ struct MixCarousel<Item: Identifiable, Accessory: View, Card: View>: View where 
     @State private var centered: String?
     /// Yayın açılırken ön izleme bağlantıyı bırakır, tek bağlantılı hesaplar yoksa kanalı açamaz.
     @State private var isOpening = false
+    @State private var isStopped = false
     let title: String
     let items: [Item]
     let pause: Duration
     /// Son karttan sonra çağrılır. Yeni kartlar gelmezse başa dönülür.
     var finished: () -> Void = {}
+    /// Durdur düğmesinin karttaki yeri: oynat simgesinin solu.
+    var stopAlignment = Alignment.bottomTrailing
+    var stopInsets = EdgeInsets(top: 0, leading: 0, bottom: 16, trailing: 16 + StopButton.size + 8)
+    var stopped: () -> Void = {}
     @ViewBuilder let accessory: Accessory
     /// İkinci değer kartın ortada ve ekranda olduğunu söyler, ön izleme yalnızca onda oynar.
     @ViewBuilder let card: (Item, Bool) -> Card
@@ -24,7 +29,7 @@ struct MixCarousel<Item: Identifiable, Accessory: View, Card: View>: View where 
         let ids: [String]
     }
 
-    private var isActive: Bool { isTabVisible && !isOpening && scenePhase == .active }
+    private var isActive: Bool { isTabVisible && !isOpening && !isStopped && scenePhase == .active }
 
     var body: some View {
         let ids = items.map(\.id)
@@ -39,7 +44,11 @@ struct MixCarousel<Item: Identifiable, Accessory: View, Card: View>: View where 
             .padding(.horizontal)
             BigCards {
                 ForEach(items) { item in
-                    card(item, isActive && item.id == current).modifier(BigCardFrame())
+                    card(item, isActive && item.id == current)
+                        .overlay(alignment: stopAlignment) {
+                            if item.id == current { StopButton(isStopped: $isStopped).padding(stopInsets) }
+                        }
+                        .modifier(BigCardFrame())
                 }
             }
             .scrollPosition(id: $centered)
@@ -47,6 +56,7 @@ struct MixCarousel<Item: Identifiable, Accessory: View, Card: View>: View where 
         .onAppear { isOpening = false }
         .onReceive(NotificationCenter.default.publisher(for: .channelWillOpen)) { _ in isOpening = true }
         .onChange(of: ids) { centered = ids.first }
+        .onChange(of: isStopped) { if isStopped { stopped() } }
         // Kapalı kanalın önünde beklenmez.
         .onReceive(NotificationCenter.default.publisher(for: .channelPreviewFailed)) { failed in
             if isActive, ids.count > 1, failed.object as? String == current { advance(from: current, in: ids) }
@@ -89,36 +99,61 @@ struct PreviewSoundButton: View {
     }
 }
 
-/// Basınca titrer, simgesi zıplar ve menü rengiyle dolu kalır. Her basışta yeni kartlar gelir.
+/// Kartların sırası, bütün sekmelerde ortaktır. Kapalıyken listedeki sıra izlenir.
+enum CardOrder {
+    static let key = "kartlarKarisik"
+}
+
+/// Açıkken menü rengiyle dolu kalır ve kartlar karışık gelir.
 private struct ShuffleButton: View {
-    let title: String
+    @AppStorage(CardOrder.key) private var isShuffled = false
     var isLoading = false
-    let action: () -> Void
-    @State private var taps = 0
 
     var body: some View {
-        Button {
-            taps += 1
-            action()
-        } label: {
-            Label(title, systemImage: "shuffle")
+        Button { isShuffled.toggle() } label: {
+            Label("Karışık", systemImage: "shuffle")
                 .labelStyle(.iconOnly)
-                .symbolEffect(.bounce, value: taps)
+                .symbolEffect(.bounce, value: isShuffled)
                 .opacity(isLoading ? 0 : 1)
-                .overlay { if isLoading { ProgressView().controlSize(.small).tint(.white) } }
+                .overlay { if isLoading { ProgressView().controlSize(.small) } }
         }
-        .glassButton(isLit: taps > 0 || isLoading)
+        .glassButton(isLit: isShuffled)
         .allowsHitTesting(!isLoading)
-        .sensoryFeedback(.impact, trigger: taps)
+        .sensoryFeedback(.impact, trigger: isShuffled)
+        .accessibilityAddTraits(isShuffled ? .isSelected : [])
     }
 }
 
-/// Canlı'nın en üstü: bütün hesaplardan karışık kanallar. Sıra bitince yenileri gelir.
+/// Ortadaki kartın yayınını ve kartların ilerlemesini durdurur, basınca kaldığı karttan sürer.
+struct StopButton: View {
+    static let size: CGFloat = 46
+    @Binding var isStopped: Bool
+
+    var body: some View {
+        Button { isStopped.toggle() } label: {
+            Image(systemName: isStopped ? "playpause.fill" : "pause.fill")
+                .font(.title3)
+                .foregroundStyle(isStopped ? AnyShapeStyle(.tint) : AnyShapeStyle(.white))
+                .contentTransition(.symbolEffect(.replace))
+                .frame(width: Self.size, height: Self.size)
+                .glass(in: .circle, isInteractive: true)
+                .contentShape(.circle)
+        }
+        .buttonStyle(.plain)
+        .sensoryFeedback(.impact, trigger: isStopped)
+        .accessibilityLabel(isStopped ? "Sürdür" : "Durdur")
+    }
+}
+
+/// Canlı'nın en üstü: kanallar listedeki sırasıyla, karışık açıksa bütün hesaplardan rastgele. Sıra bitince yenileri gelir.
 struct ChannelMix: View {
     @Environment(AppModel.self) private var model
     @Environment(RadioPlayer.self) private var radio
     @AppStorage(OnAirFilms.previewKey) private var showsPreview = true
     @State private var channels: [MediaItem] = []
+    @AppStorage(CardOrder.key) private var isShuffled = false
+    /// Sırayla giderken kalınan yer.
+    @AppStorage("kanalKartSayfasi") private var page = 0
     @State private var round = Int(Date.now.timeIntervalSince1970 / 60)
 
     var body: some View {
@@ -128,11 +163,11 @@ struct ChannelMix: View {
                 Color.clear.frame(height: 0)
             } else {
                 MixCarousel(title: "Kanallarda ne var?", items: channels, pause: .seconds(25)) {
-                    round += 1
+                    if isShuffled { round += 1 } else { page += 1 }
                 } accessory: {
                     HStack(spacing: 8) {
                         if showsPreview { PreviewSoundButton() }
-                        ShuffleButton(title: "Başka kanallar") { round += 1 }
+                        ShuffleButton()
                     }
                 } card: { channel, isCentered in
                     NavigationLink(value: channel) {
@@ -143,11 +178,14 @@ struct ChannelMix: View {
                 }
             }
         }
-        .task(id: "\(round)-\(model.isLoading(.live))") {
+        .onChange(of: isShuffled) { round += 1 }
+        .task(id: "\(isShuffled)-\(isShuffled ? round : page)-\(model.isLoading(.live))") {
             // Hesaplar gelirken gösterilen kanallar yerinde kalır.
             guard channels.isEmpty || !model.isLoading(.live), let catalog = model.catalog(of: .live) else { return }
-            let round = round
-            let next = await Task.detached { catalog.channelMix(round: round, count: 12) }.value
+            let (isShuffled, round, page) = (self.isShuffled, self.round, self.page)
+            let next = await Task.detached {
+                isShuffled ? catalog.channelMix(round: round, count: 12) : catalog.channelsInOrder(page: page, count: 12)
+            }.value
             if !Task.isCancelled, !next.isEmpty { channels = next }
         }
     }
@@ -160,19 +198,23 @@ struct TitleMix<Accessory: View>: View {
     @AppStorage(TitlePreview.enabledKey) private var showsPreview = true
     let title: String
     let items: [MediaItem]
-    /// Karıştır'a basınca ilk altmıştan rastgele seçilenler.
+    @AppStorage(CardOrder.key) private var isShuffled = false
+    /// Karışık açıkken baştaki yüz yirmi başlığın rastgele sırası.
     @State private var shuffled: [MediaItem]?
+    @State private var page = 0
     @ViewBuilder let accessory: Accessory
 
     var body: some View {
-        let shown = Array((shuffled ?? items).lazy.filter { model.artworkURL(of: $0) != nil }.prefix(12))
+        let all = ((isShuffled ? shuffled : nil) ?? Array(items.prefix(120))).filter { model.artworkURL(of: $0) != nil }
+        let pages = max(1, (all.count + 11) / 12)
+        let shown = Array(all.dropFirst(page % pages * 12).prefix(12))
         if !shown.isEmpty {
             MixCarousel(
-                title: title, items: shown, pause: .seconds(25), finished: {}
+                title: title, items: shown, pause: .seconds(25), finished: { page += 1 }
             ) {
                 HStack(spacing: 8) {
                     if showsPreview { PreviewSoundButton() }
-                    ShuffleButton(title: "Karıştır") { shuffled = items.prefix(60).shuffled() }
+                    ShuffleButton()
                     accessory
                 }
             } card: { item, isCentered in
@@ -180,7 +222,10 @@ struct TitleMix<Accessory: View>: View {
                     TitleMixCard(item: item, isPlaying: isCentered && showsPreview && !radio.isOn)
                 }
             }
-            .onChange(of: items.first?.id) { shuffled = nil }
+            .task(id: "\(isShuffled)-\(items.first?.id ?? "")") {
+                shuffled = isShuffled ? items.prefix(120).shuffled() : nil
+                page = 0
+            }
         }
     }
 }
@@ -198,9 +243,15 @@ private struct TitleMixCard: View {
             .overlay { if isPlaying { TitlePreview(item: item, hasSound: hasSound).id("\(item.id)-\(hasSound)").allowsHitTesting(false).accessibilityHidden(true) } }
             .overlay { LinearGradient(colors: [.clear, .black.opacity(0.85)], startPoint: .center, endPoint: .bottom) }
             .overlay(alignment: .bottomLeading) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(item.name).font(.headline).lineLimit(2).multilineTextAlignment(.leading)
-                    SourceLabel(item: item)
+                HStack {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(item.name).font(.headline).lineLimit(2).multilineTextAlignment(.leading)
+                        SourceLabel(item: item)
+                    }
+                    Spacer()
+                    // Durdur düğmesinin yeri.
+                    Color.clear.frame(width: StopButton.size + 8, height: 1)
+                    PlayBadge()
                 }
                 .foregroundStyle(.white)
                 .padding()
@@ -322,6 +373,11 @@ final class SongMix {
     /// Karıştırılan kartlar henüz gelmedi.
     private(set) var isShuffling = false
     @ObservationIgnored private(set) var stations: [RadioStation] = []
+    /// Karıştırılmamış sıra: favorilerde kullanıcınınki, dünyada en çok dinlenen başta.
+    @ObservationIgnored private var ordered: [RadioStation] = []
+    @ObservationIgnored private var isShuffled = UserDefaults.standard.bool(forKey: CardOrder.key)
+    /// Sıra değişince baştan başlanan tur.
+    @ObservationIgnored private var firstRound = 0
     /// Yalnızca favoriler, şarkı adı göndermeyenler de içinde.
     private let onlyFavorites: Bool
 
@@ -329,24 +385,33 @@ final class SongMix {
 
     func next() { round += 1 }
 
-    func shuffle() {
-        stations.shuffle()
+    func setShuffled(_ isOn: Bool) {
+        guard isOn != isShuffled else { return }
+        isShuffled = isOn
+        stations = isOn ? ordered.shuffled() : ordered
+        guard !stations.isEmpty else { return }
         isShuffling = true
         round += 1
+        firstRound = round
     }
 
-    /// Favoriler ve her ülkeden çok dinlenenler, karışık.
+    private func setStations(_ all: [RadioStation]) {
+        ordered = all
+        stations = isShuffled ? all.shuffled() : all
+    }
+
+    /// Favoriler ve her ülkeden çok dinlenenler.
     func loadStations(favorites: [RadioStation]) async {
         if onlyFavorites {
             // Karıştırılmış sıra, favoriler değişmedikçe korunur.
-            if Set(stations) != Set(favorites) { stations = favorites }
+            if Set(stations) != Set(favorites) { setStations(favorites) }
             return
         }
         guard stations.isEmpty else { return }
         let popular = (try? await RadioDirectory(http: URLSessionFetcher()).worldwide(perCountry: 12)) ?? []
         guard !Task.isCancelled, stations.isEmpty else { return }
         let liked = Set(favorites.map(\.id))
-        stations = (favorites + popular.filter { !liked.contains($0.id) }).shuffled()
+        setStations(favorites + popular.filter { !liked.contains($0.id) })
     }
 
     func load(favorites: [RadioStation]) async {
@@ -360,7 +425,7 @@ final class SongMix {
         var found: [Card] = []
         let groups = (stations.count + Self.size - 1) / Self.size
         for step in 0..<min(3, groups) {
-            let start = (round * 3 + step) % groups * Self.size
+            let start = ((round - firstRound) * 3 + step) % groups * Self.size
             let asked = Array(stations[start..<min(start + Self.size, stations.count)])
             found += await Self.cards(of: asked, includesSilent: onlyFavorites)
             guard !Task.isCancelled else { return }
@@ -395,10 +460,14 @@ struct SongCarousel: View {
 
     @Environment(RadioPlayer.self) private var radio
     @AppStorage(PreviewSound.key) private var hasSound = true
+    @AppStorage(CardOrder.key) private var isShuffled = false
     let mix: SongMix
 
     var body: some View {
-        MixCarousel(title: "Şu an çalan şarkılar", items: mix.cards, pause: .seconds(sounds ? 12 : 8), finished: mix.next) {
+        MixCarousel(
+            title: "Şu an çalan şarkılar", items: mix.cards, pause: .seconds(sounds ? 12 : 8), finished: mix.next,
+            stopAlignment: .trailing, stopInsets: EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 44), stopped: radio.leaveTour
+        ) {
             HStack(spacing: 8) {
                 Button(sounds ? "Sesi kapat" : "Sesi aç", systemImage: sounds ? "speaker.wave.2.fill" : "speaker.slash.fill") {
                     if sounds {
@@ -411,7 +480,7 @@ struct SongCarousel: View {
                 }
                 .glassButton(isLit: sounds)
                 .sensoryFeedback(.impact, trigger: sounds)
-                ShuffleButton(title: "Karıştır", isLoading: mix.isShuffling) { mix.shuffle() }
+                ShuffleButton(isLoading: mix.isShuffling)
             }
             .labelStyle(.iconOnly)
         } card: { card, isCentered in
@@ -430,6 +499,7 @@ struct SongCarousel: View {
                 }
         }
         .padding(.vertical, 8)
+        .onChange(of: isShuffled, initial: true) { mix.setShuffled(isShuffled) }
     }
 
     /// Kullanıcı bir radyo seçince kartlar sessizce dönmeyi sürdürür.
@@ -458,6 +528,8 @@ struct SongCarousel: View {
             }
             .multilineTextAlignment(.leading)
             Spacer(minLength: 0)
+            // Durdur düğmesinin yeri.
+            Color.clear.frame(width: StopButton.size, height: 1)
             Image(systemName: radio.station?.id == card.station.id ? "waveform" : "play.fill")
                 .foregroundStyle(.tint)
                 .accessibilityHidden(true)
