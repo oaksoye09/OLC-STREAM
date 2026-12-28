@@ -17,6 +17,8 @@ final class RadioPlayer {
 
     private(set) var station: RadioStation?
     private(set) var phase = Phase.stopped
+    /// Radyo gönderiyorsa o an çalan şarkı.
+    private(set) var song: RadioSong?
     private(set) var favorites: [RadioStation]
     @ObservationIgnored private let directory: RadioDirectory
     @ObservationIgnored private let player = AVPlayer()
@@ -24,6 +26,7 @@ final class RadioPlayer {
     @ObservationIgnored private var list: [RadioStation] = []
     @ObservationIgnored private var statusObservation: NSKeyValueObservation?
     @ObservationIgnored private var playerObservation: NSKeyValueObservation?
+    @ObservationIgnored private var songReader: SongReader?
     @ObservationIgnored private var hasCommands = false
 
     init(directory: RadioDirectory) {
@@ -80,7 +83,17 @@ final class RadioPlayer {
 
     private func open(_ station: RadioStation) {
         phase = .opening
+        song = nil
         let item = AVPlayerItem(url: station.url)
+        let reader = SongReader { [weak self] text in
+            guard let self, self.station == station else { return }
+            song = RadioSong(streamTitle: text, isTurkish: station.country == "TR")
+            updateLockScreen()
+        }
+        songReader = reader
+        let output = AVPlayerItemMetadataOutput(identifiers: nil)
+        output.setDelegate(reader, queue: .main)
+        item.add(output)
         statusObservation = item.observe(\.status) { [weak self] item, _ in
             guard item.status == .failed else { return }
             Task { @MainActor [weak self] in
@@ -92,10 +105,13 @@ final class RadioPlayer {
         player.replaceCurrentItem(with: item)
         player.play()
         updateLockScreen()
+        Task { if await LockScreenArtwork.load(station.logo), self.station == station { updateLockScreen() } }
     }
 
     private func pause() {
         statusObservation = nil
+        songReader = nil
+        song = nil
         player.replaceCurrentItem(with: nil)
         phase = .stopped
         updateLockScreen()
@@ -122,12 +138,15 @@ final class RadioPlayer {
 
     private func updateLockScreen() {
         guard let station else { return }
-        MPNowPlayingInfoCenter.default().nowPlayingInfo = [
-            MPMediaItemPropertyTitle: station.name,
-            MPMediaItemPropertyArtist: "\(appName) Radyo",
+        let detail = song.map { $0.artist.isEmpty ? station.name : "\($0.artist) · \(station.name)" }
+        var values: [String: Any] = [
+            MPMediaItemPropertyTitle: song?.title ?? station.name,
+            MPMediaItemPropertyArtist: detail ?? "\(appName) Radyo",
             MPNowPlayingInfoPropertyIsLiveStream: true,
             MPNowPlayingInfoPropertyPlaybackRate: phase == .playing ? 1.0 : 0.0,
         ]
+        values[MPMediaItemPropertyArtwork] = LockScreenArtwork.ready(for: station.logo)
+        MPNowPlayingInfoCenter.default().nowPlayingInfo = values
     }
 
     private func connectCommands() {
@@ -156,5 +175,33 @@ final class RadioPlayer {
         let center = MPRemoteCommandCenter.shared()
         center.nextTrackCommand.isEnabled = isEnabled
         center.previousTrackCommand.isEnabled = isEnabled
+    }
+}
+
+/// Yayının içinden gelen şarkı adını okur.
+private final class SongReader: NSObject, AVPlayerItemMetadataOutputPushDelegate {
+    private let received: @MainActor @Sendable (String) -> Void
+
+    init(received: @escaping @MainActor @Sendable (String) -> Void) {
+        self.received = received
+    }
+
+    func metadataOutput(
+        _ output: AVPlayerItemMetadataOutput, didOutputTimedMetadataGroups groups: [AVTimedMetadataGroup],
+        from track: AVPlayerItemTrack?
+    ) {
+        let items = groups.flatMap(\.items)
+        func text(_ identifier: AVMetadataIdentifier) -> String? {
+            items.last { $0.identifier == identifier }?.stringValue
+        }
+        let song: String
+        if let title = text(.icyMetadataStreamTitle) {
+            song = title
+        } else if let title = text(.id3MetadataTitleDescription) {
+            song = [text(.id3MetadataLeadPerformer), title].compactMap(\.self).joined(separator: " - ")
+        } else {
+            return
+        }
+        Task { @MainActor [received] in received(song) }
     }
 }

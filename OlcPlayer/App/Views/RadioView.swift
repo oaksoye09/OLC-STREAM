@@ -294,7 +294,7 @@ struct RadioBar: View {
                 StationLogo(station: station)
                 VStack(alignment: .leading) {
                     Text(station.name).font(.headline).lineLimit(1)
-                    Text(status).font(.caption).foregroundStyle(.secondary)
+                    Text(status).font(.caption).foregroundStyle(.secondary).lineLimit(1)
                 }
                 Spacer(minLength: 0)
                 if radio.phase == .opening { ProgressView() }
@@ -315,7 +315,7 @@ struct RadioBar: View {
         switch radio.phase {
         case .stopped: "Durdu"
         case .opening: "Açılıyor"
-        case .playing: "Canlı"
+        case .playing: radio.song.map { [$0.artist, $0.title].filter { !$0.isEmpty }.joined(separator: " - ") } ?? "Canlı"
         case .failed: "Bu radyo şu an açılmıyor"
         }
     }

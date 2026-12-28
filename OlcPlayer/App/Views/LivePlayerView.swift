@@ -154,7 +154,8 @@ struct LivePlayerView: View {
         if case .failed = playback.phase { return nil }
         let programme = programmes.first { $0.start <= .now && .now < $0.end }
         return NowPlaying.Info(
-            title: channel.name, detail: programme?.title ?? "Canlı TV", isPlaying: playback.phase == .playing)
+            title: channel.name, detail: programme?.title ?? "Canlı TV", isPlaying: playback.phase == .playing,
+            picture: channel.artworkURL)
     }
 
     private func updateChannels() {

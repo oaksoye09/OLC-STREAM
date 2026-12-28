@@ -14,6 +14,8 @@ final class NowPlaying {
         /// Canlı yayında `nil`.
         var position: Double?
         var length: Double?
+        /// Kanalın logosu.
+        var picture: URL?
     }
 
     struct Controls {
@@ -49,7 +51,15 @@ final class NowPlaying {
             values[MPNowPlayingInfoPropertyElapsedPlaybackTime] = position
             values[MPMediaItemPropertyPlaybackDuration] = length
         }
+        values[MPMediaItemPropertyArtwork] = LockScreenArtwork.ready(for: info.picture)
         MPNowPlayingInfoCenter.default().nowPlayingInfo = values
+        Task {
+            // Resim inene kadar başka bir yayına geçilmiş olabilir.
+            guard await LockScreenArtwork.load(info.picture), self.owner == owner, self.info?.picture == info.picture
+            else { return }
+            MPNowPlayingInfoCenter.default().nowPlayingInfo?[MPMediaItemPropertyArtwork] =
+                LockScreenArtwork.ready(for: info.picture)
+        }
     }
 
     /// Başka bir ekran bu arada kendi yayınını gösterdiyse ona dokunmaz.
