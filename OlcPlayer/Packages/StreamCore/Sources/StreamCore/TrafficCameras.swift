@@ -12,22 +12,23 @@ public struct TrafficCamera: Identifiable, Hashable, Sendable {
 }
 
 /// Kameralarını anahtarsız açık veriyle yayınlayan bölgeler.
+/// Görüntüsü en net olan bölge başta durur (28 Aralık 2026 ölçümü: Delaware 1280x720, Londra 352x288).
 public enum CameraRegion: String, CaseIterable, Identifiable, Sendable {
+    case delaware = "ABD: Delaware"
     case losAngeles = "ABD: Los Angeles"
-    case sanFrancisco = "ABD: San Francisco"
-    case sanDiego = "ABD: San Diego"
     case orangeCounty = "ABD: Anaheim ve Orange"
-    case riverside = "ABD: Riverside ve San Bernardino"
+    case sanDiego = "ABD: San Diego"
     case sacramento = "ABD: Sacramento"
+    case sanFrancisco = "ABD: San Francisco"
+    case riverside = "ABD: Riverside ve San Bernardino"
     case centralCoast = "ABD: Monterey ve Santa Barbara"
     case fresno = "ABD: Fresno ve Bakersfield"
     case stockton = "ABD: Stockton ve Modesto"
-    case delaware = "ABD: Delaware"
-    case iowa = "ABD: Iowa"
-    case hongKong = "Hong Kong"
-    case london = "İngiltere: Londra"
-    case iceland = "İzlanda"
     case newZealand = "Yeni Zelanda"
+    case iceland = "İzlanda"
+    case iowa = "ABD: Iowa"
+    case london = "İngiltere: Londra"
+    case hongKong = "Hong Kong"
 
     public var id: Self { self }
 
