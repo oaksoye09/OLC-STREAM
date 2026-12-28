@@ -1,0 +1,140 @@
+import Foundation
+
+/// The Movie Database. Anahtarı kullanıcı kendi üyeliğinden alıp ayarlara ekler.
+struct TMDBClient: Sendable {
+    private static let base = "https://api.themoviedb.org/3"
+    private let key: String
+    private let http: any HTTPFetching
+
+    init(key: String, http: any HTTPFetching) {
+        self.key = key
+        self.http = http
+    }
+
+    func titles(_ content: TitleShelf.Content, _ kind: MediaKind, page: Int) async throws -> [TitleInfo] {
+        let type = Self.type(kind)
+        var query = ["language": "tr-TR", "page": String(page + 1), "include_adult": "false"]
+        var path = "discover/\(type)"
+        switch content {
+        case .popular: path = "\(type)/popular"
+        case .topRated: path = "\(type)/top_rated"
+        case .new(let year):
+            query[kind == .series ? "first_air_date_year" : "primary_release_year"] = String(year)
+            query["sort_by"] = "popularity.desc"
+        case .turkish:
+            query["with_original_language"] = "tr"
+            query["sort_by"] = "popularity.desc"
+        case .genre(let genre):
+            guard let id = genre.tmdbID(kind) else { return [] }
+            query["with_genres"] = String(id)
+        case .topic(let word):
+            guard let id = try await keywordID(word) else { return [] }
+            query["with_keywords"] = String(id)
+        }
+        let answer: Page<Record> = try await get(path, query)
+        return answer.results.elements.map { $0.info(kind) }
+    }
+
+    /// Türkçe veya özgün adı birebir aynı olan film.
+    func film(named name: String, year: Int?) async throws -> TitleInfo? {
+        var query = ["language": "tr-TR", "query": name, "include_adult": "false"]
+        if let year { query["year"] = String(year) }
+        let answer: Page<Record> = try await get("search/movie", query)
+        return answer.results.elements
+            .first { [$0.title, $0.original_title].contains { $0?.titleKey == name.titleKey } }?
+            .info(.movie)
+    }
+
+    func imdbID(of id: Int, _ kind: MediaKind) async throws -> String? {
+        struct Answer: Decodable { let imdb_id: String? }
+        let answer: Answer = try await get("\(Self.type(kind))/\(id)/external_ids", [:])
+        return answer.imdb_id.flatMap { $0.hasPrefix("tt") ? $0 : nil }
+    }
+
+    /// Aynı adla başlayan başka kelimeler de döner ("zombie", "zombie apocalypse"), yalnızca birebir olan alınır.
+    private func keywordID(_ word: String) async throws -> Int? {
+        struct Keyword: Decodable {
+            let id: Int
+            let name: String
+        }
+        let answer: Page<Keyword> = try await get("search/keyword", ["query": word])
+        return answer.results.elements.first { $0.name.lowercased() == word }?.id
+    }
+
+    private func get<Answer: Decodable>(_ path: String, _ query: [String: String]) async throws -> Answer {
+        // Kısa anahtar adrese, uzun "okuma belirteci" başlığa yazılır.
+        let isToken = key.count > 40
+        var components = URLComponents(string: "\(Self.base)/\(path)")
+        components?.queryItems = (query.merging(isToken ? [:] : ["api_key": key]) { $1 })
+            .sorted { $0.key < $1.key }
+            .map { URLQueryItem(name: $0.key, value: $0.value) }
+        guard let url = components?.url else { throw SourceError.invalidAddress }
+        let headers = isToken ? ["Authorization": "Bearer \(key)"] : [:]
+        let data = try await http.data(for: HTTPRequest(url: url, headers: headers))
+        guard let answer = try? JSONDecoder().decode(Answer.self, from: data) else {
+            throw SourceError.unexpectedResponse
+        }
+        return answer
+    }
+
+    private static func type(_ kind: MediaKind) -> String {
+        kind == .series ? "tv" : "movie"
+    }
+}
+
+private struct Page<Element: Decodable>: Decodable {
+    let results: LossyList<Element>
+}
+
+private struct Record: Decodable {
+    let id: Int
+    let title: String?
+    let original_title: String?
+    let name: String?
+    let release_date: String?
+    let first_air_date: String?
+    let poster_path: String?
+    let backdrop_path: String?
+    let overview: String?
+
+    func info(_ kind: MediaKind) -> TitleInfo {
+        TitleInfo(
+            id: "tmdb:\(id)", kind: kind, name: title ?? name ?? "",
+            year: (release_date ?? first_air_date).flatMap { Int($0.prefix(4)) },
+            posterURL: image(poster_path, "w342"), backgroundURL: image(backdrop_path, "w1280"), logoURL: nil,
+            // TMDB'nin kendi puanı IMDb puanı diye gösterilmesin.
+            rating: nil, plot: overview.flatMap { $0.isEmpty ? nil : $0 }, genres: [], cast: [], runtime: nil,
+            tmdbID: id, trailerID: nil)
+    }
+
+    private func image(_ path: String?, _ size: String) -> URL? {
+        path.flatMap { URL(webAddress: "https://image.tmdb.org/t/p/\(size)\($0)") }
+    }
+}
+
+extension Genre {
+    /// Dizilerin tür listesi filmlerinkinden kısadır, bazıları birleşiktir.
+    func tmdbID(_ kind: MediaKind) -> Int? {
+        let isSeries = kind == .series
+        return switch self {
+        case .horror: isSeries ? nil : 27
+        case .thriller: isSeries ? nil : 53
+        case .action: isSeries ? 10759 : 28
+        case .comedy: 35
+        case .drama: 18
+        case .romance: isSeries ? nil : 10749
+        case .family: 10751
+        case .animation: 16
+        case .adventure: isSeries ? 10759 : 12
+        case .scienceFiction: isSeries ? 10765 : 878
+        case .fantasy: isSeries ? 10765 : 14
+        case .crime: 80
+        case .mystery: 9648
+        case .war: isSeries ? 10768 : 10752
+        case .western: 37
+        case .history: isSeries ? nil : 36
+        case .documentary: 99
+        case .music: isSeries ? nil : 10402
+        }
+    }
+}

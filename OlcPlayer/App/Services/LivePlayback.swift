@@ -1,0 +1,328 @@
+import AVFoundation
+import AVKit
+import Observation
+import StreamCore
+
+/// Canlı yayın oynatıcısı. Kanal değişince aynı `AVPlayer` kullanılır, yalnızca yayın değişir.
+@MainActor
+@Observable
+final class LivePlayback {
+    enum Phase: Equatable {
+        case opening
+        case playing
+        case paused
+        case failed(String)
+    }
+
+    private(set) var phase = Phase.opening
+    let player = AVPlayer()
+    /// iPhone'un oynatıcısı yayını açamadığında onun yerini alır.
+    private(set) var embedded: (any EmbeddedPlayback)?
+
+    private struct Attempt {
+        let engine: PlayerEngine
+        let url: URL
+    }
+
+    /// Yayınları açabilmiş gömülü oynatıcılar. Uygulama açıkken aynı yayında önce o denenir.
+    private static var knownEngines: [URL: PlayerEngine] = [:]
+
+    /// Oynarken takılmış yayınlar. Uygulama açıkken hızlı açılış yerine uzun tamponla açılırlar.
+    private static var stalledStreams: Set<URL> = []
+
+    /// Açık yayının oynarken takılma anları.
+    private(set) var stalls: [Date] = []
+
+    @ObservationIgnored private var url: URL?
+    /// Aynı yayının gömülü oynatıcıların daha kolay açtığı ham hâli.
+    @ObservationIgnored private var rawURL: URL?
+    @ObservationIgnored private var attempts: [Attempt] = []
+    @ObservationIgnored private var attempt = 0
+    @ObservationIgnored private var hasPlayed = false
+    @ObservationIgnored private var videoCheck: Task<Void, Never>?
+    @ObservationIgnored private var openLimit: Task<Void, Never>?
+    @ObservationIgnored private var lastOpen: ContinuousClock.Instant?
+    @ObservationIgnored private var pendingOpen: Task<Void, Never>?
+    @ObservationIgnored private var playerObservation: NSKeyValueObservation?
+    @ObservationIgnored private var itemObservation: NSKeyValueObservation?
+
+    init() {
+        playerObservation = player.observe(\.timeControlStatus) { [weak self] _, _ in
+            Task { @MainActor [weak self] in self?.playerChanged() }
+        }
+    }
+
+    /// Kanalı açar. Kullanıcı kanalları hızla geçiyorsa yalnızca durduğu kanala bağlanır,
+    /// çünkü çoğu hesap aynı anda tek bağlantıya izin verir.
+    func open(_ url: URL, raw rawURL: URL? = nil) {
+        self.url = url
+        self.rawURL = rawURL
+        planAttempts(for: url)
+        connect(after: flickDelay())
+    }
+
+    /// Adresi önce eklentiden istenen kanalı açar.
+    func open(resolving address: @escaping @MainActor () async throws -> URL) {
+        url = nil
+        rawURL = nil
+        release()
+        let delay = flickDelay()
+        pendingOpen = Task {
+            do {
+                if let delay { try await Task.sleep(for: delay) }
+                let url = try await address()
+                try Task.checkCancellation()
+                self.url = url
+                planAttempts(for: url)
+                start()
+            } catch {
+                if !Task.isCancelled { phase = .failed(error.userMessage) }
+            }
+        }
+    }
+
+    private func planAttempts(for url: URL) {
+        stalls = []
+        let chosen = PlayerEngine(rawValue: UserDefaults.standard.string(forKey: PlayerEngine.storageKey) ?? "")
+        var engines = PlayerEngine.order(chosen: chosen, needsEmbedded: PlaybackSupport.needsEmbeddedPlayer(url))
+        if let known = Self.knownEngines[url] ?? Self.habit(of: url), let index = engines.firstIndex(of: known) {
+            engines.insert(engines.remove(at: index), at: 0)
+        }
+        let prefersHLS = UserDefaults.standard.string(forKey: LiveSettings.format) == LiveFormat.hls.rawValue
+        let first = prefersHLS ? url : rawURL ?? url
+        let second = prefersHLS ? rawURL ?? url : url
+        attempts = engines.map { Attempt(engine: $0, url: $0 == .system ? url : first) }
+        // Bazı sunucular biçimlerden birini kapatır, bazıları eski bağlantıyı geç bırakır.
+        let last = engines.first { $0 != .system } ?? .system
+        attempts.append(Attempt(engine: last, url: last == .system ? url : second))
+        attempt = 0
+        hasPlayed = false
+    }
+
+    private var opensFast: Bool {
+        LiveSettings.isOn(LiveSettings.opensFast, default: true) && !Self.stalledStreams.contains { $0 == url }
+    }
+
+    private func flickDelay() -> Duration? {
+        let isFlicking = lastOpen.map { ContinuousClock.now - $0 < .milliseconds(700) } ?? false
+        lastOpen = .now
+        return isFlicking ? .milliseconds(300) : nil
+    }
+
+    func togglePause() {
+        if phase == .playing {
+            if let embedded { embedded.pause() } else { player.pause() }
+            phase = .paused
+        } else if let url {
+            // Duraklatılan yayın geride kaldığı için canlı ana dönülür.
+            open(url, raw: rawURL)
+        }
+    }
+
+    func stop() {
+        release()
+        url = nil
+    }
+
+    func streamEnded(_ item: AVPlayerItem?) {
+        if item === player.currentItem { retry() }
+    }
+
+    /// Önceki yayını hemen bırakır: ekran anında tepki verir ve sunucudaki bağlantı boşalır.
+    private func release() {
+        pendingOpen?.cancel()
+        videoCheck?.cancel()
+        openLimit?.cancel()
+        itemObservation = nil
+        player.replaceCurrentItem(with: nil)
+        embedded?.stop()
+        embedded = nil
+        phase = .opening
+    }
+
+    private func connect(after delay: Duration?) {
+        release()
+        guard let delay else { return start() }
+        pendingOpen = Task {
+            try? await Task.sleep(for: delay)
+            if !Task.isCancelled { start() }
+        }
+    }
+
+    private func start() {
+        guard attempts.indices.contains(attempt) else { return }
+        let current = attempts[attempt]
+        // Sessiz moddayken de ses gelsin.
+        let audio = AVAudioSession.sharedInstance()
+        try? audio.setCategory(.playback, mode: .moviePlayback)
+        try? audio.setActive(true)
+        if let embedded = current.engine.makeEmbedded(url: current.url, opensFast: opensFast) {
+            embedded.phaseChanged = { [weak self] in self?.embeddedChanged($0) }
+            self.embedded = embedded
+            return embedded.play()
+        }
+
+        let item = AVPlayerItem(url: current.url)
+        // Açılışta küçük tampon yeter. Görüntü gelince sınır kaldırılır, böylece donma artmaz.
+        item.preferredForwardBufferDuration = opensFast ? 1 : 0
+        item.startsOnFirstEligibleVariant = true
+        itemObservation = item.observe(\.status) { [weak self] _, _ in
+            Task { @MainActor [weak self] in self?.itemChanged() }
+        }
+        player.replaceCurrentItem(with: item)
+        player.play()
+        limitOpening(of: item)
+    }
+
+    /// iPhone'un oynatıcısı açamadığı yayında hata vermeden uzun süre bekleyebilir. Beklemeden sıradaki oynatıcı denenir.
+    private func limitOpening(of item: AVPlayerItem) {
+        guard attempts.indices.contains(attempt + 1), attempts[attempt + 1].engine != .system else { return }
+        openLimit = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(4))
+            guard !Task.isCancelled, let self, item === player.currentItem, phase == .opening, !hasPlayed else { return }
+            retry()
+        }
+    }
+
+    // MARK: - Hesabın alışkanlığı
+
+    private struct Habit: Codable {
+        var engine: String
+        var count: Int
+    }
+
+    private static let habitsKey = "hesapOynaticilari"
+
+    /// Bir sunucunun kanalları art arda aynı gömülü oynatıcıyla açıldıysa sonrakiler doğrudan onunla başlar.
+    private static func habit(of url: URL) -> PlayerEngine? {
+        guard let host = url.host, let habit = habits[host], habit.count >= 2 else { return nil }
+        return PlayerEngine(rawValue: habit.engine)
+    }
+
+    private static func remember(_ engine: PlayerEngine, for url: URL) {
+        knownEngines[url] = engine
+        guard let host = url.host else { return }
+        var all = habits
+        let count = all[host]?.engine == engine.rawValue ? all[host]!.count + 1 : 1
+        all[host] = Habit(engine: engine.rawValue, count: min(count, 3))
+        habits = all
+    }
+
+    private static var habits: [String: Habit] {
+        get {
+            UserDefaults.standard.data(forKey: habitsKey)
+                .flatMap { try? JSONDecoder().decode([String: Habit].self, from: $0) } ?? [:]
+        }
+        set { UserDefaults.standard.set(try? JSONEncoder().encode(newValue), forKey: habitsKey) }
+    }
+
+    private func embeddedChanged(_ state: EmbeddedPhase) {
+        switch state {
+        case .opening:
+            if phase == .playing { noteStall() }
+            phase = .opening
+        case .paused: phase = .paused
+        case .playing:
+            phase = .playing
+            hasPlayed = true
+            if let url { Self.remember(attempts[attempt].engine, for: url) }
+        case .ended, .failed: retry()
+        }
+    }
+
+    /// iPhone'un oynatıcısı bazı 4K yayınlarda hata vermeden yalnızca sesi çalar.
+    private func checkVideo(of item: AVPlayerItem) {
+        videoCheck?.cancel()
+        videoCheck = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(2.5))
+            guard !Task.isCancelled, let self, item === player.currentItem else { return }
+            guard item.presentationSize == .zero else {
+                if let url { Self.remember(.system, for: url) }
+                return
+            }
+            hasPlayed = false
+            retry()
+        }
+    }
+
+    private func itemChanged() {
+        switch player.currentItem?.status {
+        case .readyToPlay where phase == .opening && opensFast:
+            // Tamponun dolmasını beklemeden ilk görüntüyü gösterir.
+            player.playImmediately(atRate: 1)
+        case .failed:
+            retry()
+        default:
+            break
+        }
+    }
+
+    private func playerChanged() {
+        guard let item = player.currentItem, item.status != .failed else { return }
+        switch player.timeControlStatus {
+        case .playing:
+            phase = .playing
+            hasPlayed = true
+            openLimit?.cancel()
+            item.preferredForwardBufferDuration = Self.stalledStreams.contains { $0 == url } ? 10 : 0
+            checkVideo(of: item)
+        case .waitingToPlayAtSpecifiedRate where phase == .playing:
+            phase = .opening
+            // Yeniden başlamadan önce daha çok biriktirir, yoksa her birkaç saniyede bir takılır.
+            item.preferredForwardBufferDuration = 10
+            noteStall()
+        case .paused where phase == .playing:
+            // Telefon görüşmesi, kulaklığın çıkması gibi sistem kaynaklı duraklatma.
+            phase = .paused
+        default:
+            break
+        }
+    }
+
+    private func noteStall() {
+        stalls.append(.now)
+        if let url { Self.stalledStreams.insert(url) }
+    }
+
+    /// Oynarken kopan yayın aynı oynatıcıyla yeniden açılır, hiç açılmayan sıradakiyle denenir.
+    /// Aradaki bekleme, sunucunun eski bağlantıyı bırakması içindir.
+    private func retry() {
+        guard url != nil else { return }
+        if hasPlayed {
+            hasPlayed = false
+            if phase == .playing { noteStall() }
+        } else {
+            attempt += 1
+        }
+        guard attempts.indices.contains(attempt) else {
+            release()
+            phase = .failed("Kanal açılamadı. Kapalı olabilir veya hesabın başka bir cihazda kullanılıyor olabilir.")
+            return
+        }
+        connect(after: .milliseconds(attempt == 0 ? 500 : 1000))
+    }
+}
+
+/// Resim içinde resim (küçük pencere).
+@MainActor
+@Observable
+final class PictureInPicture {
+    @ObservationIgnored private var controller: AVPictureInPictureController?
+
+    let isSupported = AVPictureInPictureController.isPictureInPictureSupported()
+
+    func attach(to layer: AVPlayerLayer) {
+        guard isSupported else { return }
+        controller = AVPictureInPictureController(playerLayer: layer)
+        controller?.canStartPictureInPictureAutomaticallyFromInline = true
+    }
+
+    func toggle() {
+        guard let controller else { return }
+        if controller.isPictureInPictureActive {
+            controller.stopPictureInPicture()
+        } else {
+            controller.startPictureInPicture()
+        }
+    }
+}

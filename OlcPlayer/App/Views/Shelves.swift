@@ -1,0 +1,111 @@
+import StreamCore
+import SwiftUI
+
+/// Yana kaydırılan, başlıklı içerik sırası.
+struct Shelf<Accessory: View, Content: View>: View {
+    let title: String
+    @ViewBuilder let accessory: Accessory
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(title)
+                    .font(.title3.bold())
+                    .lineLimit(1)
+                    .accessibilityAddTraits(.isHeader)
+                Spacer()
+                accessory.font(.subheadline)
+            }
+            .padding(.horizontal)
+            ScrollView(.horizontal, showsIndicators: false) {
+                LazyHStack(alignment: .top, spacing: 12) { content }
+                    .scrollTargetLayout()
+                    .padding(.horizontal)
+            }
+            .scrollTargetBehavior(.viewAligned)
+        }
+    }
+}
+
+extension Shelf where Accessory == EmptyView {
+    init(title: String, @ViewBuilder content: () -> Content) {
+        self.init(title: title, accessory: { EmptyView() }, content: content)
+    }
+}
+
+/// Başlıklı, sade satır listesi.
+struct RowGroup<Content: View>: View {
+    let title: String
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(title)
+                .font(.headline)
+                .foregroundStyle(.secondary)
+                .accessibilityAddTraits(.isHeader)
+                .padding(.horizontal, 34)
+            LazyVStack(spacing: 0) { content }
+                .buttonStyle(.plain)
+                .background(Color(.secondarySystemBackground), in: .rect(cornerRadius: 22))
+                .padding(.horizontal)
+        }
+    }
+}
+
+struct GroupRow<Value: Hashable>: View {
+    let title: String
+    let count: Int
+    let value: Value
+
+    var body: some View {
+        NavigationLink(value: value) { RowLabel(title: title, count: count) }
+    }
+}
+
+/// `RowGroup` içindeki satırın görünümü: ad, varsa sayı ve ok.
+struct RowLabel: View {
+    let title: String
+    var count: Int?
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Text(title).multilineTextAlignment(.leading)
+            Spacer()
+            if let count { Text(count, format: .number).foregroundStyle(.secondary) }
+            Image(systemName: "chevron.right")
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(.tertiary)
+                .accessibilityHidden(true)
+        }
+        .padding(.horizontal, 18)
+        .frame(minHeight: 48)
+        .contentShape(.rect)
+        // Satır yatay dizildiği için Divider burada dikey çizilir.
+        .overlay(alignment: .bottom) { Rectangle().fill(.separator).frame(height: 0.5).padding(.leading, 18) }
+    }
+}
+
+/// Canlı kanalın küçük kartı.
+struct ChannelCard: View {
+    let item: MediaItem
+
+    var body: some View {
+        NavigationLink(value: item) {
+            VStack(spacing: 6) {
+                Artwork(item: item)
+                    .frame(width: 84, height: 84)
+                    .background(.fill.tertiary)
+                    .clipShape(.rect(cornerRadius: 18))
+                Text(item.name)
+                    .font(.caption)
+                    .multilineTextAlignment(.center)
+                    .lineLimit(2)
+            }
+            .frame(width: 84)
+        }
+        .buttonStyle(.plain)
+        .channelPreview(item)
+    }
+}

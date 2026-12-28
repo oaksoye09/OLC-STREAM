@@ -1,0 +1,316 @@
+import Foundation
+import Testing
+
+@testable import StreamCore
+
+/// Gerçek sunucu yerine `action` değerine göre hazır yanıt döner.
+private struct FakeServer: HTTPFetching {
+    var responses: [String: String]
+
+    func data(for request: HTTPRequest) async throws -> Data {
+        let query = URLComponents(url: request.url, resolvingAgainstBaseURL: false)?.queryItems ?? []
+        let action = query.first { $0.name == "action" }?.value ?? "login"
+        guard let body = responses[action] else { throw SourceError.httpStatus(404) }
+        return Data(body.utf8)
+    }
+}
+
+private func client(_ responses: [String: String]) throws -> XtreamClient {
+    XtreamClient(
+        account: try XtreamAccount(server: "http://ornek.test:8080", username: "ali", password: "gizli"),
+        http: FakeServer(responses: responses))
+}
+
+@Suite struct AccountTests {
+    @Test(arguments: [
+        ("ornek.test:8080", "https://ornek.test:8080"),
+        (" http://ornek.test:8080/ ", "http://ornek.test:8080"),
+        ("HTTP://ornek.test/player_api.php?username=x&password=y", "http://ornek.test"),
+        ("https://ornek.test/panel/", "https://ornek.test/panel"),
+    ])
+    func normalizesServer(input: String, expected: String) throws {
+        let account = try XtreamAccount(server: input, username: "ali", password: "p")
+        #expect(account.server.absoluteString == expected)
+    }
+
+    @Test(arguments: ["", "ftp://ornek.test", "http://", "iki kelime"])
+    func rejectsInvalidServer(input: String) {
+        #expect(throws: SourceError.invalidAddress) {
+            try XtreamAccount(server: input, username: "ali", password: "p")
+        }
+    }
+
+    @Test func requiresCredentials() {
+        #expect(throws: SourceError.missingCredentials) {
+            try XtreamAccount(server: "ornek.test", username: " ", password: "p")
+        }
+    }
+
+    @Test func encodesSpecialCharacters() throws {
+        let account = try XtreamAccount(server: "http://ornek.test", username: "a@b", password: "p/ş&?+#1")
+        #expect(account.liveURL(id: 7).absoluteString == "http://ornek.test/live/a%40b/p%2F%C5%9F%26%3F%2B%231/7.m3u8")
+        #expect(
+            account.apiURL(action: "x").absoluteString
+                == "http://ornek.test/player_api.php?username=a%40b&password=p%2F%C5%9F%26%3F%2B%231&action=x")
+    }
+
+    @Test func buildsStreamAddresses() throws {
+        let account = try XtreamAccount(server: "http://ornek.test:80", username: "u", password: "p")
+        #expect(account.movieURL(id: 1, fileExtension: "mp4").absoluteString == "http://ornek.test:80/movie/u/p/1.mp4")
+        #expect(account.episodeURL(id: 2, fileExtension: "mkv").absoluteString == "http://ornek.test:80/series/u/p/2.mkv")
+    }
+
+    @Test func readsAccountFromPlaylistLink() throws {
+        let link = try #require(URL(string: "http://ornek.test:8080/get.php?username=ali&password=p%26q&type=m3u_plus&output=ts"))
+        let account = try #require(XtreamAccount(playlistURL: link))
+        #expect(account.server.absoluteString == "http://ornek.test:8080")
+        #expect(account.username == "ali")
+        #expect(account.password == "p&q")
+        #expect(XtreamAccount(playlistURL: try #require(URL(string: "http://ornek.test/liste.m3u"))) == nil)
+    }
+
+    @Test func dropsEncryptionOnlyWhenAsked() throws {
+        let account = try XtreamAccount(server: "ornek.test:8080", username: "u", password: "p")
+        #expect(account.usesEncryption)
+        #expect(account.withoutEncryption?.server.absoluteString == "http://ornek.test:8080")
+    }
+
+    @Test func descriptionHidesPassword() throws {
+        let account = try XtreamAccount(server: "ornek.test", username: "ali", password: "cokgizli")
+        #expect(!"\(account)".contains("cokgizli"))
+        #expect(!String(reflecting: account).contains("cokgizli"))
+        #expect(!String(reflecting: SourceSecret.xtream(account)).contains("cokgizli"))
+    }
+}
+
+@Suite struct ClientTests {
+    @Test func acceptsActiveAccount() async throws {
+        let status = try await client([
+            "login": #"{"user_info":{"auth":"1","status":"Active","exp_date":"1800000000","max_connections":"2","active_cons":"1"},"server_info":{}}"#
+        ]).authenticate()
+        #expect(status.expiry == Date(timeIntervalSince1970: 1_800_000_000))
+        #expect(status.maxConnections == 2)
+        #expect(status.activeConnections == 1)
+    }
+
+    @Test func acceptsAccountWithoutExpiry() async throws {
+        let status = try await client([
+            "login": #"{"user_info":{"auth":1,"status":"Active","exp_date":null}}"#
+        ]).authenticate()
+        #expect(status.expiry == nil)
+    }
+
+    @Test(arguments: [
+        (#"{"user_info":{"auth":0}}"#, SourceError.invalidCredentials),
+        (#"{"user_info":[]}"#, .invalidCredentials),
+        (#"{"user_info":{"auth":1,"status":"Expired"}}"#, .accountInactive(status: "Expired")),
+        ("<html></html>", .unexpectedResponse),
+        ("{}", .unexpectedResponse),
+    ])
+    func rejectsBadLogin(body: String, expected: SourceError) async throws {
+        let client = try client(["login": body])
+        await #expect(throws: expected) { try await client.authenticate() }
+    }
+
+    @Test func loadsLiveCatalogDespiteMixedTypes() async throws {
+        let catalog = try await client([
+            "get_live_categories": #"[{"category_id":"1","category_name":"Haber"},{"category_id":2,"category_name":"Spor"},{"category_id":"3","category_name":"Boş"}]"#,
+            "get_live_streams": #"""
+                [{"stream_id":10,"name":"Kanal A","added":"1766880000","stream_icon":"https://ornek.test/a.png","category_id":"1"},
+                 {"stream_id":"11","name":"Kanal B","stream_icon":"","category_id":2},
+                 {"name":"numarasız"},
+                 {"stream_id":12,"name":null,"category_id":null}]
+                """#,
+        ]).catalog(for: .live)
+        #expect(catalog.sections.map(\.category.name) == ["Haber", "Spor", "Diğer"])
+        #expect(catalog.sections.map(\.items.count) == [1, 1, 1])
+        #expect(catalog.item(id: "live-10")?.artworkURL?.absoluteString == "https://ornek.test/a.png")
+        #expect(catalog.item(id: "live-11")?.artworkURL == nil)
+    }
+
+    @Test(arguments: ["null", "{}", "false", "[]"])
+    func treatsOddEmptyListsAsEmpty(body: String) async throws {
+        let catalog = try await client(["get_vod_categories": body, "get_vod_streams": body]).catalog(for: .movie)
+        #expect(catalog.isEmpty)
+    }
+
+    @Test func loadsMovieAndDetails() async throws {
+        let client = try client([
+            "get_vod_categories": #"[{"category_id":"5","category_name":"Belgesel"}]"#,
+            "get_vod_streams": #"{"1":{"stream_id":2,"name":"İkinci","category_id":"5","container_extension":"mkv"},"0":{"stream_id":1,"name":"Birinci","category_id":"5","container_extension":"mp4"}}"#,
+            "get_vod_info": #"{"info":{"plot":"Konu","genre":"","releasedate":"2024-01-01","duration":"01:30:00"},"movie_data":{}}"#,
+        ])
+        let catalog = try await client.catalog(for: .movie)
+        #expect(catalog.sections.first?.items.map(\.name) == ["Birinci", "İkinci"])
+        #expect(catalog.item(id: "movie-2")?.fileExtension == "mkv")
+        let details = try await client.movieDetails(id: 1)
+        #expect(details.plot == "Konu")
+        #expect(details.genre == nil)
+    }
+
+    @Test(arguments: [
+        #"{"info":{"plot":"Konu"},"episodes":{"10":[{"id":"30","episode_num":1}],"2":[{"id":"20","episode_num":"1","title":"Başlangıç","container_extension":"mp4","info":{"duration":"00:40:00"}},{"id":21,"info":[]}]}}"#,
+        #"{"info":{"plot":"Konu"},"episodes":[[{"id":"20","season":2,"episode_num":1,"title":"Başlangıç","container_extension":"mp4","info":{"duration":"00:40:00"}},{"id":"21","season":2}],[{"id":"30","season":10}]]}"#,
+    ])
+    func loadsSeasonsInOrder(body: String) async throws {
+        let details = try await client(["get_series_info": body]).seriesDetails(id: 1)
+        #expect(details.seasons.map(\.number) == [2, 10])
+        #expect(details.seasons[0].episodes.map(\.id) == [20, 21])
+        #expect(details.seasons[0].episodes[0].title == "Başlangıç")
+        #expect(details.seasons[0].episodes[0].duration == "00:40:00")
+        #expect(details.seasons[0].episodes[1].title == "2. bölüm")
+    }
+
+    @Test func decodesProgrammeTitles() async throws {
+        let title = Data("Akşam Haberleri".utf8).base64EncodedString()
+        let programmes = try await client([
+            "get_short_epg": #"{"epg_listings":[{"title":"\#(title)","start_timestamp":"200","stop_timestamp":"300"},{"title":"Düz metin!","start_timestamp":100,"stop_timestamp":200},{"title":"bozuk"}]}"#
+        ]).programmes(liveID: 1)
+        #expect(programmes.map(\.title) == ["Düz metin!", "Akşam Haberleri"])
+    }
+}
+
+@Suite struct PlaylistTests {
+    @Test func readsAttributesAndGroups() throws {
+        let text = "\u{FEFF}#EXTM3U\r\n"
+            + "#EXTINF:-1 tvg-id=\"a\" tvg-logo=\"http://ornek.test/a.png\" group-title=\"Haber, Yerel\",Kanal A, HD\r\n"
+            + "#EXTVLCOPT:http-user-agent=x\r\n"
+            + "http://ornek.test/a.m3u8\r\n"
+            + "#EXTINF:-1,Kanal B\r\n#EXTGRP:Spor\r\nhttps://ornek.test/b.m3u8\r\n"
+            + "#EXTINF:-1 tvg-name=\"Kanal C\",\r\nhttps://ornek.test/c.m3u8\r\n"
+            + "#EXTINF:-1,Yerel dosya\r\nfile:///etc/passwd\r\n"
+        let catalog = try M3UPlaylist.catalog(from: text)
+        #expect(catalog.sections.map(\.category.name) == ["Haber, Yerel", "Spor", "Diğer"])
+        #expect(catalog.sections.flatMap(\.items).map(\.name) == ["Kanal A, HD", "Kanal B", "Kanal C"])
+        #expect(catalog.sections[0].items[0].artworkURL?.absoluteString == "http://ornek.test/a.png")
+    }
+
+    @Test func givesDuplicatesDistinctIDsWithoutAddress() throws {
+        let catalog = try M3UPlaylist.catalog(
+            from: "#EXTM3U\n#EXTINF:-1,A\nhttp://x.test/live/ali/gizli/1.m3u8\n#EXTINF:-1,A\nhttp://x.test/live/ali/gizli/2.m3u8")
+        let items = catalog.sections.flatMap(\.items)
+        #expect(Set(items.map(\.id)).count == 2)
+        let saved = String(decoding: try JSONEncoder().encode(items), as: UTF8.self)
+        #expect(!saved.contains("gizli"))
+    }
+
+    @Test(arguments: ["", "<html></html>", "#EXTM3U\n#EXT-X-TARGETDURATION:6\n#EXTINF:6,\nhttps://x.test/1.ts"])
+    func rejectsOtherContent(text: String) {
+        #expect(throws: SourceError.notAPlaylist) { try M3UPlaylist.catalog(from: text) }
+    }
+
+    @Test func readsLargePlaylistQuickly() throws {
+        let entries = (0..<30_000).map {
+            "#EXTINF:-1 tvg-id=\"\($0)\" tvg-logo=\"http://x.test/\($0).png\" group-title=\"Grup \($0 % 100)\",Kanal \($0)\nhttp://x.test/\($0).m3u8"
+        }
+        let start = ContinuousClock.now
+        let catalog = try M3UPlaylist.catalog(from: Data(("#EXTM3U\n" + entries.joined(separator: "\n")).utf8))
+        #expect(catalog.sections.count == 100)
+        #expect(catalog.search("kanal 29999").count == 1)
+        #expect(ContinuousClock.now - start < .seconds(20))
+    }
+}
+
+@Suite struct CatalogTests {
+    @Test(arguments: ["istanbul", "ISTANBUL", "İstanbul", "ıstanbul", "haber istan"])
+    func searchIgnoresTurkishCase(query: String) {
+        let item = MediaItem(id: "1", kind: .live, name: "İSTANBUL Haber", categoryID: "x")
+        #expect(Catalog(categories: [], items: [item]).search(query) == [item])
+    }
+
+    private let channels = (1...3).map { MediaItem(id: "\($0)", kind: .live, name: "K\($0)", categoryID: "x") }
+
+    @Test func stepsThroughChannelsAndWraps() {
+        #expect(channels.neighbor(of: channels[0], step: 1) == channels[1])
+        #expect(channels.neighbor(of: channels[2], step: 1) == channels[0])
+        #expect(channels.neighbor(of: channels[0], step: -1) == channels[2])
+        #expect([channels[0]].neighbor(of: channels[0], step: 1) == nil)
+    }
+
+    @Test func snapshotKeepsCategoriesAndOrder() throws {
+        let other = MediaItem(id: "9", kind: .live, name: "Başka", categoryID: "yok")
+        let catalog = Catalog(categories: [MediaCategory(id: "x", name: "Haber")], items: channels + [other])
+        let data = try JSONEncoder().encode(catalog.snapshot)
+        let restored = Catalog(try JSONDecoder().decode(Catalog.Snapshot.self, from: data))
+        #expect(restored.sections.map(\.category.name) == ["Haber", "Diğer"])
+        #expect(restored.section(containing: channels[1])?.items == channels)
+        #expect(restored.section(containing: other)?.items == [other])
+    }
+
+    @Test func mergesAccountsByCategoryName() throws {
+        func catalog(_ names: [String], channel: String) -> Catalog {
+            Catalog(
+                categories: names.enumerated().map { MediaCategory(id: "\($0.offset)", name: $0.element) },
+                items: names.indices.map {
+                    MediaItem(id: "live-\($0)", kind: .live, name: channel, categoryID: "\($0)", remoteID: $0)
+                })
+        }
+        let home = UUID()
+        let work = UUID()
+        let merged = Catalog(merging: [
+            (home, catalog(["TR | SPOR", "Haber", "DE: Spor"], channel: "Kanal A")),
+            (work, catalog(["Belgesel", "[TR] Spor", "HABER ", "Spor HD"], channel: "Kanal B")),
+        ])
+        #expect(merged.sections.map(\.category.name) == ["TR | SPOR", "Haber", "DE: Spor", "Belgesel", "Spor HD"])
+        #expect(merged.sections[0].items.map(\.sourceID) == [home, work])
+        #expect(Set(merged.sections.flatMap(\.items).map(\.id)).count == 7)
+        let item = try #require(merged.item(id: "\(work)/live-1"))
+        #expect(item.remoteID == 1)
+        #expect(merged.section(containing: item)?.items.count == 2)
+    }
+
+    @Test func keepsUnreadableCategoryNamesApart() {
+        let odd = Catalog(
+            categories: [MediaCategory(id: "1", name: "★★★")],
+            items: [MediaItem(id: "a", kind: .live, name: "A", categoryID: "1")])
+        #expect(Catalog(merging: [(UUID(), odd), (UUID(), odd)]).sections.count == 2)
+    }
+
+    @Test(arguments: [
+        ("TR | ULUSAL HD", LiveGroup.national), ("Spor Kanalları", .sport), ("BEIN SPORTS", .sport),
+        ("DE: Sport", .abroad), ("Almanya", .abroad), ("YURT DIŞI", .abroad), ("ÇOCUK", .kids),
+        ("Sinema & Dizi", .movies), ("Haber - Spor", .other), ("Yerel", .other), ("4K", .other),
+    ])
+    func groupsLiveCategories(name: String, expected: LiveGroup) {
+        #expect(LiveGroup(categoryName: name) == expected)
+    }
+
+    @Test func liveGroupsKeepEveryCategory() {
+        let names = ["TR: Spor", "Bein Sports", "Radyo", "Haber"]
+        let catalog = Catalog(
+            categories: names.map { MediaCategory(id: $0, name: $0) },
+            items: names.map { MediaItem(id: $0, kind: .live, name: $0, categoryID: $0) })
+        #expect(catalog.liveSections.map(\.group) == [.sport, .news, .radio])
+        #expect(catalog.liveSections.flatMap(\.sections).count == names.count)
+    }
+
+    @Test(arguments: [
+        ("Drama, Sci-Fi & Fantasy", [Genre.drama, .scienceFiction, .fantasy]), ("Korku / Gerilim", [.horror, .thriller]),
+        ("BİLİM KURGU", [.scienceFiction]), ("Warner Bros", []), ("Netflix", []), ("Suç", [.crime]),
+    ])
+    func readsGenres(text: String, expected: [Genre]) {
+        #expect(Genre.all(in: text) == expected)
+    }
+
+    @Test func genresComeFromItemThenCategory() {
+        let catalog = Catalog(
+            categories: [MediaCategory(id: "k", name: "Korku Filmleri"), MediaCategory(id: "n", name: "Netflix")],
+            items: [
+                MediaItem(id: "1", kind: .movie, name: "A", categoryID: "k"),
+                MediaItem(id: "2", kind: .movie, name: "B", categoryID: "k", genres: [.comedy]),
+                MediaItem(id: "3", kind: .movie, name: "C", categoryID: "n"),
+            ])
+        #expect(catalog.genres.map(\.genre) == [.horror, .comedy])
+        #expect(catalog.genres.map { $0.items.map(\.id) } == [["1"], ["2"]])
+    }
+
+    @Test func blankSearchFindsNothing() {
+        let item = MediaItem(id: "1", kind: .live, name: "A", categoryID: "x")
+        #expect(Catalog(categories: [], items: [item]).search("  ").isEmpty)
+    }
+
+    @Test func flagsFormatsTheSystemPlayerCannotOpen() throws {
+        #expect(PlaybackSupport.needsEmbeddedPlayer(try #require(URL(string: "http://x.test/1.MKV?a=b"))))
+        #expect(!PlaybackSupport.needsEmbeddedPlayer(try #require(URL(string: "http://x.test/1.m3u8"))))
+    }
+}

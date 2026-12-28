@@ -1,0 +1,158 @@
+import Foundation
+
+/// Bir bölümün (canlı, film, dizi) kategorilere ayrılmış ve aranabilir içeriği.
+public struct Catalog: Sendable {
+    public struct Section: Identifiable, Sendable {
+        public var id: String { category.id }
+        public let category: MediaCategory
+        public let items: [MediaItem]
+    }
+
+    public struct GenreGroup: Identifiable, Sendable {
+        public var id: Genre { genre }
+        public let genre: Genre
+        public let items: [MediaItem]
+    }
+
+    public struct LiveSection: Identifiable, Sendable {
+        public var id: LiveGroup { group }
+        public let group: LiveGroup
+        public let sections: [Section]
+    }
+
+    public static let uncategorizedID = "_diger"
+
+    /// Sunucudaki sırayla, boş olmayan kategoriler.
+    public let sections: [Section]
+    /// Film ve diziler için türler. Bir içerik birden fazla türde yer alabilir, türü bilinmeyen hiçbirinde yer almaz.
+    public let genres: [GenreGroup]
+    /// Canlı kanallar için ana kategoriler, her birinin altında hesabın kendi kategorileri.
+    public let liveSections: [LiveSection]
+    /// Hesabın verdiği tarihe göre en son eklenenler, yeniden eskiye.
+    public let newest: [MediaItem]
+    private let searchable: [(key: String, item: MediaItem)]
+    private let itemsByID: [String: MediaItem]
+    private let variantsByID: [String: [MediaItem]]
+    /// Listede gizlenen öğenin yerine görünen öğe.
+    private let listedByID: [String: MediaItem]
+
+    /// `rows` içindeki her grup listede tek öğe olarak, grubun ilk üyesiyle görünür.
+    /// `variants`, aynı kanalın bütün kategorilerdeki karşılıklarıdır.
+    public init(
+        categories: [MediaCategory], items: [MediaItem], rows: [[MediaItem]] = [], variants: [[MediaItem]] = []
+    ) {
+        itemsByID = Dictionary(items.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        variantsByID = Dictionary(
+            variants.flatMap { group in group.map { ($0.id, group) } }, uniquingKeysWith: { first, _ in first })
+        let listed = Dictionary(
+            rows.flatMap { row in row.dropFirst().map { ($0.id, row[0]) } }, uniquingKeysWith: { first, _ in first })
+        listedByID = listed
+        // Sunucu aynı içeriği birkaç kategoride verebilir. Bir listede aynı kimlik iki kez olursa ızgarada yeri boş kalır.
+        let repeats = itemsByID.count < items.count
+        func once(_ items: [MediaItem]) -> [MediaItem] {
+            guard repeats else { return items }
+            var seen = Set<String>(minimumCapacity: items.count)
+            return items.filter { seen.insert($0.id).inserted }
+        }
+        let items = listed.isEmpty ? items : items.filter { listed[$0.id] == nil }
+
+        var seen = Set<String>()
+        let categories = categories.filter { seen.insert($0.id).inserted }
+        let grouped = Dictionary(grouping: items) {
+            seen.contains($0.categoryID) ? $0.categoryID : Self.uncategorizedID
+        }
+        sections = (categories.filter { $0.id != Self.uncategorizedID }
+            + [MediaCategory(id: Self.uncategorizedID, name: "Diğer")])
+            .compactMap { category in
+                grouped[category.id].map { Section(category: category, items: once($0)) }
+            }
+
+        var byGenre: [Genre: [MediaItem]] = [:]
+        for section in sections {
+            let sectionGenres = Genre.all(in: section.category.name)
+            for item in section.items where item.kind != .live {
+                for genre in item.genres.isEmpty ? sectionGenres : item.genres {
+                    byGenre[genre, default: []].append(item)
+                }
+            }
+        }
+        genres = Genre.allCases.compactMap { genre in byGenre[genre].map { GenreGroup(genre: genre, items: once($0)) } }
+
+        let byGroup = Dictionary(grouping: sections) { LiveGroup(categoryName: $0.category.name) }
+        liveSections = LiveGroup.allCases.compactMap { group in
+            byGroup[group].map { LiveSection(group: group, sections: $0) }
+        }
+
+        let listedOnce = once(items)
+        // Aynı film birkaç hesapta varsa en yenisi yeter.
+        var names = Set<String>()
+        var newest: [MediaItem] = []
+        let dated = listedOnce.enumerated()
+            .compactMap { offset, item in item.addedAt.map { (added: $0, offset: offset, item: item) } }
+            .filter { $0.added > 0 }
+            .sorted { ($1.added, $0.offset) < ($0.added, $1.offset) }
+        for entry in dated where names.insert(entry.item.name.searchKey).inserted {
+            newest.append(entry.item)
+            if newest.count == 60 { break }
+        }
+        self.newest = newest
+        searchable = listedOnce.map { ($0.name.searchKey, $0) }
+    }
+
+    /// Telefonda saklanan biçim. M3U adresleri içermez.
+    public struct Snapshot: Codable, Sendable {
+        let categories: [MediaCategory]
+        let items: [MediaItem]
+    }
+
+    public init(_ snapshot: Snapshot) {
+        self.init(categories: snapshot.categories, items: snapshot.items)
+    }
+
+    public var snapshot: Snapshot {
+        Snapshot(categories: sections.map(\.category), items: sections.flatMap(\.items))
+    }
+
+    public var isEmpty: Bool { searchable.isEmpty }
+
+    public func section(id: String) -> Section? {
+        sections.first { $0.id == id }
+    }
+
+    /// Öğenin bulunduğu kategori. Kanal geçişi bu kategorinin içinde yapılır.
+    public func section(containing item: MediaItem) -> Section? {
+        let item = listedByID[item.id] ?? item
+        return [item.categoryID, Self.uncategorizedID].lazy
+            .compactMap { section(id: $0) }
+            .first { $0.items.contains { $0.id == item.id } }
+    }
+
+    /// Aynı kanalın bütün hesaplardaki ve kalitelerdeki karşılıkları. Liste hiç boş olmaz.
+    public func variants(of item: MediaItem) -> [MediaItem] {
+        variantsByID[item.id] ?? [itemsByID[item.id] ?? item]
+    }
+
+    public func item(id: String) -> MediaItem? {
+        itemsByID[id]
+    }
+
+    /// Bütün kelimeleri içeren öğeler. Büyük/küçük harf ve aksan farkı gözetilmez.
+    public func search(_ query: String, limit: Int = 200) -> [MediaItem] {
+        let words = query.searchKey.split(separator: " ")
+        guard !words.isEmpty else { return [] }
+        return Array(
+            searchable.lazy
+                .filter { entry in words.allSatisfy { entry.key.contains($0) } }
+                .map(\.item)
+                .prefix(limit)
+        )
+    }
+}
+
+extension String {
+    /// "İSTANBUL", "Istanbul" ve "ıstanbul" aynı anahtarı verir.
+    public var searchKey: String {
+        replacingOccurrences(of: "ı", with: "i")
+            .folding(options: [.caseInsensitive, .diacriticInsensitive], locale: Locale(identifier: "en_US_POSIX"))
+    }
+}

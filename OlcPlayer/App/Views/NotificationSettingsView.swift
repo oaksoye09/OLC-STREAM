@@ -1,0 +1,61 @@
+import StreamCore
+import SwiftUI
+
+struct NotificationSettingsView: View {
+    @Environment(Notifier.self) private var notifier
+
+    var body: some View {
+        @Bindable var notifier = notifier
+        List {
+            Section {
+                Toggle(
+                    "Bildirimler",
+                    isOn: Binding(
+                        get: { notifier.isEnabled }, set: { isOn in Task { await notifier.setEnabled(isOn) } }))
+                if notifier.isDenied {
+                    Link("Bildirim iznini aç", destination: URL(string: UIApplication.openSettingsURLString)!)
+                }
+            } footer: {
+                Text("Yeni içerik, listeler yenilendikçe fark edilir. Uygulama kapalıyken ne zaman bakılacağına iPhone karar verir, bu yüzden bildirim birkaç saat gecikebilir.")
+            }
+            if notifier.isEnabled {
+                Section {
+                    Toggle("Dizilerin yeni bölümleri", isOn: $notifier.announcesEpisodes)
+                } footer: {
+                    Text("Favorilerindeki ve izlediğin dizilerin yeni bölümü çıktığı gün haber verir.")
+                }
+                Section {
+                    if notifier.wishes.isEmpty {
+                        Text("Beklediğin bir şey yok.").foregroundStyle(.secondary)
+                    }
+                    ForEach(notifier.wishes) { title in
+                        Text([title.name, title.year.map(String.init)].compactMap { $0 }.joined(separator: " · "))
+                            .swipeActions {
+                                Button("Sil", systemImage: "trash", role: .destructive) {
+                                    Task { await notifier.toggleWish(title) }
+                                }
+                            }
+                    }
+                } header: {
+                    Text("Gelince haber ver")
+                } footer: {
+                    Text("Ana sayfada bir film veya dizi aç. Hesabında yoksa \"Gelince haber ver\" düğmesi çıkar.")
+                }
+                Section {
+                    ForEach(Genre.allCases, id: \.self) { genre in
+                        Toggle(
+                            genre.rawValue,
+                            isOn: Binding(
+                                get: { notifier.genres.contains(genre) }, set: { notifier.setGenre(genre, isOn: $0) }))
+                    }
+                } header: {
+                    Text("Sevdiğin türler")
+                } footer: {
+                    Text("Seçtiğin türe yeni film veya dizi eklenince haber verir.")
+                }
+            }
+        }
+        .navigationTitle("Bildirimler")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}

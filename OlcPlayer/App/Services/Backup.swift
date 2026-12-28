@@ -1,0 +1,100 @@
+import CommonCrypto
+import CryptoKit
+import Foundation
+import StreamCore
+
+/// Hesaplar, favoriler ve izleme geçmişi. Hesap parolalarını da içerdiği için yalnızca şifreli yazılır.
+struct Backup: Codable {
+    struct Entry: Codable {
+        let source: Source
+        let secret: SourceSecret?
+        /// Dosyadan eklenen listenin kendisi.
+        let playlist: Data?
+    }
+
+    let entries: [Entry]
+    let favorites: [MediaItem]
+    let recents: [MediaItem]
+    /// Eski yedeklerde yoktur.
+    let orders: [String: [String]]?
+    let progress: WatchProgress?
+    /// Ayarların özellik listesi.
+    let settings: Data?
+}
+
+/// Yedeğe giren ayarlar. Liste sıraları ayrıca saklanır.
+@MainActor
+enum BackupSettings {
+    private static let keys = [
+        LiveSettings.opening, LiveSettings.startsChannel, LiveSettings.opensFast, LiveSettings.hidesFirstFrames,
+        LiveSettings.format, LiveSettings.lastCategory, LiveSettings.refreshHours, PlayerEngine.storageKey,
+        VideoScreen.playsNext, WeatherModel.clockKey, WeatherModel.weatherKey, WeatherModel.providerKey, WeatherModel.placeKey,
+        WeatherModel.openWeatherKey, AppModel.tmdbKey, AppModel.hiddenKey, RadioPlayer.favoritesKey, OpeningScene.enabledKey,
+        HomeScreenAction.storageKey, Notifier.enabledKey, Notifier.genresKey, Notifier.wishesKey, Notifier.episodesKey, "platformlar",
+        SecureDNS.storageKey, SecureDNS.customKey, AppColor.iconKey, AppColor.alwaysDarkKey, AppColor.dailyKey, AppColor.menuKey,
+    ]
+
+    static func read() throws -> Data {
+        let values = UserDefaults.standard.dictionaryRepresentation().filter { keys.contains($0.key) }
+        return try PropertyListSerialization.data(fromPropertyList: values, format: .xml, options: 0)
+    }
+
+    static func apply(_ data: Data) {
+        let values = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any]
+        for (key, value) in values ?? [:] where keys.contains(key) { UserDefaults.standard.set(value, forKey: key) }
+    }
+}
+
+enum BackupError: Error {
+    case notABackup
+    case wrongPassword
+}
+
+/// Dosya düzeni: 5 bayt imza, 16 bayt tuz, ardından AES-256-GCM ile şifrelenmiş içerik.
+enum BackupCipher {
+    private static let signature = Data("OLCY1".utf8)
+    private static let saltLength = 16
+
+    @concurrent
+    static func seal(_ backup: Backup, password: String) async throws -> Data {
+        let salt = Data((0..<saltLength).map { _ in UInt8.random(in: .min ... .max) })
+        let content = try JSONEncoder().encode(backup)
+        let box = try AES.GCM.seal(content, using: key(password: password, salt: salt), authenticating: signature)
+        guard let sealed = box.combined else { throw BackupError.notABackup }
+        return signature + salt + sealed
+    }
+
+    @concurrent
+    static func open(_ data: Data, password: String) async throws -> Backup {
+        guard data.starts(with: signature), data.count > signature.count + saltLength else {
+            throw BackupError.notABackup
+        }
+        let body = data.dropFirst(signature.count)
+        let salt = Data(body.prefix(saltLength))
+        let content: Data
+        do {
+            let box = try AES.GCM.SealedBox(combined: Data(body.dropFirst(saltLength)))
+            content = try AES.GCM.open(box, using: key(password: password, salt: salt), authenticating: signature)
+        } catch {
+            throw BackupError.wrongPassword
+        }
+        return try JSONDecoder().decode(Backup.self, from: content)
+    }
+
+    /// Paroladan anahtar üretir. Yüksek tekrar sayısı parola denemeyi yavaşlatır.
+    private static func key(password: String, salt: Data) throws -> SymmetricKey {
+        let passwordBytes = Array(password.utf8)
+        let saltBytes = Array(salt)
+        var derived = [UInt8](repeating: 0, count: kCCKeySizeAES256)
+        let status = passwordBytes.withUnsafeBytes { bytes in
+            CCKeyDerivationPBKDF(
+                CCPBKDFAlgorithm(kCCPBKDF2),
+                bytes.bindMemory(to: CChar.self).baseAddress, bytes.count,
+                saltBytes, saltBytes.count,
+                CCPseudoRandomAlgorithm(kCCPRFHmacAlgSHA256), 600_000,
+                &derived, derived.count)
+        }
+        guard status == kCCSuccess else { throw BackupError.wrongPassword }
+        return SymmetricKey(data: derived)
+    }
+}

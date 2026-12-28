@@ -1,0 +1,203 @@
+@preconcurrency import CoreLocation
+import Observation
+import StreamCore
+
+/// Bulunulan yerin hava durumu. Konum yalnızca hava açıkken ve uygulama kullanılırken istenir.
+@MainActor
+@Observable
+final class WeatherModel: NSObject {
+    static let clockKey = "yayindaSaat"
+    static let weatherKey = "havaDurumu"
+    static let providerKey = "havaKaynagi"
+    static let openWeatherKey = "openWeatherAnahtari"
+
+    private static let lastCodeKey = "sonHavaKodu"
+    private static let lastDateKey = "sonHavaZamani"
+
+    static let placeKey = "havaYeri"
+
+    /// Kullanıcının elle yazdığı yer.
+    struct Place: Codable {
+        let name: String
+        let latitude: Double
+        let longitude: Double
+    }
+
+    /// Boşsa telefonun konumu kullanılır.
+    private(set) var place: Place?
+    private(set) var weather: Weather?
+    private(set) var city: String?
+    /// Gösterilen havanın geldiği yer.
+    private(set) var provider: WeatherProvider?
+    private(set) var isDenied = false
+
+    @ObservationIgnored private let http: any HTTPFetching
+    /// Hazır içerikle açılan ekranlarda konum sorulmaz.
+    @ObservationIgnored private let isFixed: Bool
+    @ObservationIgnored private var manager: CLLocationManager?
+    @ObservationIgnored private var updated = Date.distantPast
+    /// Yer değişince önceki yerin geç gelen havası gösterilmez.
+    @ObservationIgnored private var request = 0
+
+    init(http: any HTTPFetching) {
+        self.http = http
+        isFixed = false
+        super.init()
+        place = Self.savedPlace
+    }
+
+    init(fixed weather: Weather, city: String, http: any HTTPFetching) {
+        self.http = http
+        isFixed = true
+        super.init()
+        self.weather = weather
+        self.city = city
+    }
+
+    private static var savedPlace: Place? {
+        UserDefaults.standard.data(forKey: placeKey).flatMap { try? JSONDecoder().decode(Place.self, from: $0) }
+    }
+
+    /// Yazılan il veya ilçeyi bulur, konum izni gerektirmez. Bulunamazsa `false` döner.
+    func choosePlace(_ text: String) async -> Bool {
+        guard let found = try? await CLGeocoder().geocodeAddressString(text).first, let location = found.location
+        else { return false }
+        let name = [found.subLocality, found.subAdministrativeArea, found.locality, found.administrativeArea]
+            .compactMap { $0 }.first { $0.searchKey == text.searchKey }
+        setPlace(
+            Place(
+                name: name ?? found.locality ?? text, latitude: location.coordinate.latitude,
+                longitude: location.coordinate.longitude))
+        return true
+    }
+
+    /// Telefonun konumuna döner, gerekirse izin sorar.
+    func useCurrentLocation() {
+        setPlace(nil)
+    }
+
+    /// Yedekten gelen yeri okur.
+    func reloadPlace() {
+        place = Self.savedPlace
+        reload()
+    }
+
+    private func setPlace(_ place: Place?) {
+        self.place = place
+        UserDefaults.standard.set(place.flatMap { try? JSONEncoder().encode($0) }, forKey: Self.placeKey)
+        request += 1
+        weather = nil
+        city = nil
+        provider = nil
+        UserDefaults.standard.removeObject(forKey: Self.lastDateKey)
+        reload()
+    }
+
+    /// Hava yarım saatten eskiyse yenilenir. Gerekirse konum izni sorulur.
+    func refresh() {
+        guard !isFixed, Date.now.timeIntervalSince(updated) > 30 * 60 else { return }
+        if let place {
+            Task { await load(CLLocation(latitude: place.latitude, longitude: place.longitude), name: place.name) }
+            return
+        }
+        if manager == nil {
+            let manager = CLLocationManager()
+            manager.desiredAccuracy = kCLLocationAccuracyHundredMeters
+            self.manager = manager
+            // Temsilci atanınca sistem izin durumunu hemen bildirir, istek oradan başlar.
+            manager.delegate = self
+        } else {
+            requestLocation()
+        }
+    }
+
+    /// Daha önce konum izni verildiyse yeniler, izin sormaz.
+    func refreshIfAllowed() {
+        guard !isFixed, place != nil || [.authorizedWhenInUse, .authorizedAlways].contains(CLLocationManager().authorizationStatus)
+        else { return }
+        refresh()
+    }
+
+    /// Şimdiki hava, yoksa son üç saatte öğrenilen.
+    var recentCode: Int? {
+        if let weather { return weather.code }
+        let defaults = UserDefaults.standard
+        guard let date = defaults.object(forKey: Self.lastDateKey) as? Date,
+            Date.now.timeIntervalSince(date) < 3 * 60 * 60
+        else { return nil }
+        return defaults.object(forKey: Self.lastCodeKey) as? Int
+    }
+
+    /// Kaynak veya anahtar değişince beklemeden yeniler.
+    func reload() {
+        updated = .distantPast
+        refresh()
+    }
+
+    private func requestLocation() {
+        guard let manager, place == nil else { return }
+        switch manager.authorizationStatus {
+        case .notDetermined:
+            manager.requestWhenInUseAuthorization()
+        case .authorizedWhenInUse, .authorizedAlways:
+            isDenied = false
+            manager.requestLocation()
+        default:
+            isDenied = true
+            weather = nil
+            city = nil
+        }
+    }
+
+    /// `name` verilmezse yerin adı konumdan bulunur.
+    private func load(_ location: CLLocation, name: String? = nil) async {
+        request += 1
+        let current = request
+        let coordinate = location.coordinate
+        let defaults = UserDefaults.standard
+        let report = await WeatherProvider.current(
+            latitude: coordinate.latitude, longitude: coordinate.longitude,
+            chosen: WeatherProvider(rawValue: defaults.string(forKey: Self.providerKey) ?? ""),
+            openWeatherKey: defaults.string(forKey: Self.openWeatherKey) ?? "", http: http)
+        guard current == request else { return }
+        guard let report else {
+            // Seçilen kaynak yanıt vermiyorsa eskimiş hava doğruymuş gibi durmaz.
+            if Date.now.timeIntervalSince(updated) > 3 * 60 * 60 { weather = nil; provider = nil }
+            return
+        }
+        weather = report.weather
+        provider = report.provider
+        updated = .now
+        defaults.set(report.weather.code, forKey: Self.lastCodeKey)
+        defaults.set(Date.now, forKey: Self.lastDateKey)
+        if let name {
+            city = name
+            return
+        }
+        let found = try? await CLGeocoder().reverseGeocodeLocation(location).first
+        guard current == request else { return }
+        // İl yerine ilçe gösterilir. İlçenin hangi alanda geldiği ülkeye göre değişir.
+        let province = found?.administrativeArea
+        let district = [found?.subAdministrativeArea, found?.locality, found?.subLocality]
+            .compactMap { $0 }.first { $0 != province }
+        city = district ?? province ?? city
+    }
+}
+
+// Konum yöneticisi ana iş parçacığında kurulduğu için bildirimleri de orada gelir.
+extension WeatherModel: CLLocationManagerDelegate {
+    nonisolated func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
+        MainActor.assumeIsolated { requestLocation() }
+    }
+
+    nonisolated func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
+        guard let location = locations.last else { return }
+        Task { @MainActor in
+            if place == nil { await load(location) }
+        }
+    }
+
+    nonisolated func locationManager(_ manager: CLLocationManager, didFailWithError error: any Error) {
+        // Konum bulunamadıysa eldeki hava kalır, sonraki yenilemede yeniden denenir.
+    }
+}

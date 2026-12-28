@@ -1,0 +1,140 @@
+import StreamCore
+import SwiftUI
+
+struct MediaRow: View {
+    @Environment(AppModel.self) private var model
+    let item: MediaItem
+
+    var body: some View {
+        NavigationLink(value: item) {
+            HStack(spacing: 12) {
+                Artwork(item: item)
+                    .frame(width: 48, height: item.kind == .live ? 48 : 72)
+                    .clipShape(.rect(cornerRadius: 8))
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(item.name).lineLimit(2)
+                    SourceLabel(item: item)
+                }
+                Spacer(minLength: 0)
+                if model.isFavorite(item) {
+                    Image(systemName: "star.fill")
+                        .foregroundStyle(.secondary)
+                        .accessibilityLabel("Favori")
+                }
+            }
+        }
+        .swipeActions {
+            FavoriteButton(item: item).tint(.gray)
+        }
+        .modifier(RowMenu(item: item))
+    }
+}
+
+/// Kanalda ön izleme açılır, film ve dizide yalnızca favori seçeneği.
+private struct RowMenu: ViewModifier {
+    let item: MediaItem
+
+    func body(content: Content) -> some View {
+        if item.kind == .live {
+            content.channelPreview(item)
+        } else {
+            content.contextMenu { FavoriteButton(item: item) }
+        }
+    }
+}
+
+struct PosterCell: View {
+    let item: MediaItem
+
+    var body: some View {
+        NavigationLink(value: item) {
+            VStack(alignment: .leading, spacing: 6) {
+                Color.clear
+                    .aspectRatio(2 / 3, contentMode: .fit)
+                    .overlay { Artwork(item: item) }
+                    .clipShape(.rect(cornerRadius: 10))
+                Text(item.name)
+                    .font(.caption)
+                    .multilineTextAlignment(.leading)
+                    .lineLimit(2, reservesSpace: true)
+                SourceLabel(item: item)
+            }
+        }
+        .buttonStyle(.plain)
+        .contextMenu { FavoriteButton(item: item) }
+    }
+}
+
+/// Birden fazla hesap varken içeriğin hangisinden geldiği.
+struct SourceLabel: View {
+    @Environment(AppModel.self) private var model
+    let item: MediaItem
+
+    var body: some View {
+        if let name = model.sourceNames(of: item) {
+            Text(name)
+                .font(.caption2.weight(.medium))
+                .foregroundStyle(.tint)
+                .lineLimit(1)
+        }
+    }
+}
+
+struct FavoriteButton: View {
+    @Environment(AppModel.self) private var model
+    let item: MediaItem
+
+    var body: some View {
+        let isFavorite = model.isFavorite(item)
+        Button(
+            isFavorite ? "Favorilerden çıkar" : "Favorilere ekle",
+            systemImage: isFavorite ? "star.slash" : "star"
+        ) {
+            model.toggleFavorite(item)
+        }
+    }
+}
+
+/// Afiş veya kanal logosu. Görsel yoksa adın ilk harfi gösterilir.
+struct Artwork: View {
+    @Environment(AppModel.self) private var model
+    let item: MediaItem
+
+    var body: some View {
+        AsyncImage(url: model.artworkURL(of: item)) { phase in
+            if let image = phase.image {
+                image.resizable()
+                    .aspectRatio(contentMode: item.kind == .live ? .fit : .fill)
+            } else {
+                Rectangle()
+                    .fill(.tint.opacity(0.16))
+                    .overlay {
+                        Text(item.name.prefix(1).uppercased(with: Locale(identifier: "tr_TR")))
+                            .font(.title2.bold())
+                            .foregroundStyle(.tint)
+                    }
+            }
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+extension View {
+    /// Bir öğeye dokununca açılacak ekranlar.
+    func mediaDestinations() -> some View {
+        navigationDestination(for: MediaItem.self) { item in
+            switch item.kind {
+            case .live: LivePlayerView(item: item)
+            case .movie: MovieView(item: item)
+            case .series: SeriesView(item: item)
+            }
+        }
+        .navigationDestination(for: PlayRequest.self) { request in
+            VideoScreen(request: request)
+        }
+        .navigationDestination(for: TitleInfo.self) { TitleView(title: $0) }
+        .navigationDestination(for: WatchRequest.self) { WatchView(request: $0) }
+        .navigationDestination(for: WebVideoList.self) { VideoListView(list: $0) }
+        .radioDestinations()
+    }
+}

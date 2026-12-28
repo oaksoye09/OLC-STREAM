@@ -1,0 +1,235 @@
+import AVFoundation
+import SwiftUI
+import WebKit
+
+/// YouTube'un kendi gömülü oynatıcısı. Reklamlara ve denetimlere dokunulmaz.
+struct YouTubePlayer: UIViewRepresentable {
+    let video: WebVideo
+    var isMuted = false
+    var showsControls = true
+    let onFailure: () -> Void
+    /// Oynatıcıdaki YouTube bağlantılarına dokununca çağrılır.
+    let openPage: (URL) -> Void
+
+    func makeCoordinator() -> Coordinator { Coordinator(onFailure: onFailure, openPage: openPage) }
+
+    func makeUIView(context: Context) -> WKWebView {
+        // Sessiz moddayken de ses gelsin.
+        if !isMuted { try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .moviePlayback) }
+
+        let configuration = WKWebViewConfiguration()
+        configuration.allowsInlineMediaPlayback = true
+        configuration.mediaTypesRequiringUserActionForPlayback = []
+        configuration.preferences.isElementFullscreenEnabled = true
+        configuration.userContentController.add(context.coordinator, name: Coordinator.messageName)
+
+        let view = WKWebView(frame: .zero, configuration: configuration)
+        view.navigationDelegate = context.coordinator
+        view.isOpaque = false
+        view.backgroundColor = .black
+        view.scrollView.isScrollEnabled = false
+        view.scrollView.contentInsetAdjustmentBehavior = .never
+        context.coordinator.video = video
+        view.loadHTMLString(Self.page.replacing("MUTED", with: isMuted ? "1" : "0").replacing("CONTROLS", with: showsControls ? "1" : "0"), baseURL: Coordinator.origin)
+        return view
+    }
+
+    func updateUIView(_ view: WKWebView, context: Context) {
+        guard context.coordinator.video != video else { return }
+        context.coordinator.video = video
+        context.coordinator.play(in: view)
+    }
+
+    static func dismantleUIView(_ view: WKWebView, coordinator: Coordinator) {
+        view.configuration.userContentController.removeScriptMessageHandler(forName: Coordinator.messageName)
+        view.stopLoading()
+        view.loadHTMLString("", baseURL: nil)
+    }
+
+    final class Coordinator: NSObject, WKNavigationDelegate, WKScriptMessageHandler {
+        static let messageName = "olcplayer"
+        /// YouTube gömülü oynatıcıdan, onu gösteren uygulamanın kimliğini ister.
+        static let origin = URL(string: "https://com.oaksoye09.olcplayer")!
+
+        var video: WebVideo?
+        private let onFailure: () -> Void
+        private let openPage: (URL) -> Void
+        private var isLoaded = false
+
+        init(onFailure: @escaping () -> Void, openPage: @escaping (URL) -> Void) {
+            self.onFailure = onFailure
+            self.openPage = openPage
+        }
+
+        func play(in view: WKWebView) {
+            guard isLoaded, let video else { return }
+            view.evaluateJavaScript("play('\(video.id)', '\(video.channel ?? "")')", completionHandler: nil)
+        }
+
+        func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+            isLoaded = true
+            play(in: webView)
+        }
+
+        func userContentController(
+            _ userContentController: WKUserContentController, didReceive message: WKScriptMessage
+        ) {
+            // Önceki videonun gecikmiş hatası yenisine yazılmaz.
+            guard message.body as? String == video?.id else { return }
+            onFailure()
+        }
+
+        /// Oynatıcıdaki YouTube bağlantıları oynatıcının yerine değil, uygulama içi tarayıcıda açılır.
+        func webView(
+            _ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction
+        ) async -> WKNavigationActionPolicy {
+            let leavesPlayer = navigationAction.targetFrame == nil || navigationAction.navigationType == .linkActivated
+            guard leavesPlayer else { return .allow }
+            // Tarayıcı ekranı yalnızca web adreslerini kabul eder.
+            if let url = navigationAction.request.url, ["http", "https"].contains(url.scheme?.lowercased()) {
+                openPage(url)
+            }
+            return .cancel
+        }
+    }
+
+    private static let page = """
+        <!DOCTYPE html>
+        <html>
+        <head>
+        <meta name="viewport" content="width=device-width,initial-scale=1">
+        <meta name="referrer" content="strict-origin-when-cross-origin">
+        <style>
+        html, body, #box, iframe { margin: 0; width: 100%; height: 100%; border: 0; background: #000; overflow: hidden }
+        </style>
+        </head>
+        <body>
+        <div id="box"></div>
+        <script>
+        var player = null, ready = false, wanted = "", channel = "";
+
+        function play(id, channelID) {
+            wanted = id;
+            channel = channelID;
+            if (player && ready) player.loadVideoById(id);
+            else if (window.YT && YT.Player) build("https://www.youtube.com/embed/" + id + "?");
+        }
+
+        function build(address) {
+            ready = false;
+            var started = wanted;
+            document.getElementById("box").innerHTML = '<iframe id="p" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>';
+            document.getElementById("p").src = address + "enablejsapi=1&playsinline=1&autoplay=1&mute=MUTED&controls=CONTROLS&rel=0&origin=" + encodeURIComponent(location.origin);
+            player = new YT.Player("p", { events: {
+                onReady: function (event) {
+                    ready = true;
+                    if (started !== wanted) event.target.loadVideoById(wanted);
+                    else event.target.playVideo();
+                },
+                onStateChange: function (event) {
+                    if (event.data === YT.PlayerState.ENDED && channel) useChannel();
+                },
+                onError: function () {
+                    if (channel) useChannel();
+                    else window.webkit.messageHandlers.olcplayer.postMessage(wanted);
+                }
+            } });
+        }
+
+        // Canlı yayının adresi değişmiş: kanalın o anki yayını denenir.
+        function useChannel() {
+            var address = "https://www.youtube.com/embed/live_stream?channel=" + channel + "&";
+            channel = "";
+            build(address);
+        }
+
+        function onYouTubeIframeAPIReady() {
+            if (wanted && !player) play(wanted, channel);
+        }
+        </script>
+        <script src="https://www.youtube.com/iframe_api"></script>
+        </body>
+        </html>
+        """
+}
+
+/// Üstte video, altta aynı listenin diğer yayınları.
+struct WatchView: View {
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
+    let list: WebVideoList
+    @State private var video: WebVideo
+    @State private var failed = false
+    @State private var browser: WebPage?
+
+    init(request: WatchRequest) {
+        list = request.list
+        _video = State(initialValue: request.video)
+    }
+
+    private var isLandscape: Bool { verticalSizeClass == .compact }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            YouTubePlayer(video: video, showsControls: !list.isLive) {
+                // Sahibi gömülü oynatmayı kapatmış: kendi sayfası uygulamanın içinde açılır.
+                failed = true
+                browser = WebPage(url: video.page)
+            } openPage: {
+                browser = WebPage(url: $0)
+            }
+                .overlay { if failed { failure } }
+                .aspectRatio(16 / 9, contentMode: .fit)
+                .frame(maxWidth: .infinity, maxHeight: isLandscape ? .infinity : nil)
+                .background(.black)
+            if !isLandscape { others }
+        }
+        .stopsRadio()
+        .navigationTitle(video.name)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar(isLandscape ? .hidden : .automatic, for: .tabBar)
+        .fullScreenCover(item: $browser) { page in
+            SafariView(url: page.url).ignoresSafeArea()
+        }
+    }
+
+    private var failure: some View {
+        VStack(spacing: 12) {
+            Text("Bu yayın yalnızca kendi sayfasında oynuyor.")
+                .foregroundStyle(.white)
+                .multilineTextAlignment(.center)
+            Button("Sayfasını aç") { browser = WebPage(url: video.page) }
+                .buttonStyle(.borderedProminent)
+        }
+        .padding()
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(.black)
+    }
+
+    private var others: some View {
+        ScrollViewReader { proxy in
+            List(list.videos) { other in
+                Button {
+                    failed = false
+                    video = other
+                } label: {
+                    HStack(spacing: 12) {
+                        WebPicture(url: other.picture)
+                            .frame(width: 96)
+                            .clipShape(.rect(cornerRadius: 8))
+                        Text(other.name)
+                        Spacer(minLength: 0)
+                        if other == video {
+                            Image(systemName: "waveform")
+                                .foregroundStyle(.tint)
+                                .accessibilityLabel("Şu an açık")
+                        }
+                    }
+                    .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+            }
+            .listStyle(.plain)
+            .onAppear { proxy.scrollTo(video.id, anchor: .center) }
+        }
+    }
+}

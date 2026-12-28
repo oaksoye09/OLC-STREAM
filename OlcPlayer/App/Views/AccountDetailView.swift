@@ -1,0 +1,227 @@
+import StreamCore
+import SwiftUI
+
+/// Hesap listesindeki satır: ad, sunucu, durum, bitiş tarihi, izleyen cihaz sayısı ve yanıt süresi.
+struct SourceRow: View {
+    @Environment(AppModel.self) private var model
+    let source: Source
+    @State private var report: AppModel.AccountReport?
+    @State private var failure: String?
+
+    var body: some View {
+        Label {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(source.name)
+                Text(model.account(of: source)?.server.absoluteString ?? source.kind.title)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                if let failure {
+                    Text(failure).font(.caption).foregroundStyle(.red)
+                } else if let report {
+                    details(report)
+                }
+                if !model.isShown(source) {
+                    Text("Listelerde gösterilmiyor").font(.caption).foregroundStyle(.secondary)
+                }
+            }
+        } icon: {
+            Image(systemName: source.kind.symbol)
+        }
+        .task {
+            guard source.kind == .xtream else { return }
+            do {
+                report = try await model.accountReport(of: source)
+                failure = nil
+            } catch is CancellationError {
+            } catch {
+                failure = error.userMessage
+            }
+        }
+    }
+
+    /// Dar ekranda veya büyük yazıda bilgiler iki satıra bölünür.
+    private func details(_ report: AppModel.AccountReport) -> some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 10) {
+                state(report)
+                usage(report)
+            }
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(spacing: 10) { state(report) }
+                HStack(spacing: 10) { usage(report) }
+            }
+        }
+        .font(.caption)
+        .foregroundStyle(.secondary)
+        .lineLimit(1)
+    }
+
+    @ViewBuilder
+    private func state(_ report: AppModel.AccountReport) -> some View {
+        Text("Aktif").foregroundStyle(.green)
+        if let expiry = report.status.expiry {
+            detail("calendar", expiry.formatted(.dateTime.day(.twoDigits).month(.twoDigits).year()), "Bitiş")
+        }
+    }
+
+    @ViewBuilder
+    private func usage(_ report: AppModel.AccountReport) -> some View {
+        if let devices = report.status.devices { detail("person.2", devices, "İzleyen cihaz") }
+        detail("dot.radiowaves.left.and.right", "\(report.delay) ms", "Yanıt süresi")
+    }
+
+    private func detail(_ symbol: String, _ text: String, _ label: String) -> some View {
+        HStack(spacing: 3) {
+            Image(systemName: symbol)
+            Text(text)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(label): \(text)")
+    }
+}
+
+/// Bir hesabın bilgileri, düzenlenmesi ve silinmesi.
+struct AccountDetailView: View {
+    let id: UUID
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    @State private var name = ""
+    @State private var server = ""
+    @State private var username = ""
+    @State private var password = ""
+    @State private var report: AppModel.AccountReport?
+    @State private var failure: String?
+    @State private var isWorking = false
+    @State private var asksRemoval = false
+
+    private var source: Source? { model.sources.first { $0.id == id } }
+
+    var body: some View {
+        Form {
+            if let source {
+                Section {
+                    Toggle("Listelerde göster", isOn: Binding(get: { model.isShown(source) }, set: { model.setShown($0, source) }))
+                        .disabled(model.isShown(source) && !model.canHideMore)
+                }
+                if source.kind == .xtream { information }
+                Section("Düzenle") {
+                    TextField("İsim", text: $name)
+                    if source.kind == .xtream {
+                        TextField("Sunucu", text: $server).keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
+                        TextField("Kullanıcı adı", text: $username).textInputAutocapitalization(.never).autocorrectionDisabled()
+                        SecureField("Yeni şifre (değişmediyse boş bırak)", text: $password)
+                    }
+                    Button("Kaydet") { save(source) }.disabled(name.isEmpty || isWorking)
+                }
+                if let failure { Text(failure).foregroundStyle(.red) }
+                Section {
+                    Button("Kanalları ve bilgileri yenile", systemImage: "arrow.clockwise") {
+                        work {
+                            try await loadReport(source)
+                            await model.refresh(source)
+                        }
+                    }
+                    .disabled(isWorking)
+                    Button("Hesabı sil", systemImage: "trash", role: .destructive) { asksRemoval = true }
+                        .foregroundStyle(.red)
+                }
+            }
+        }
+        .navigationTitle(source?.name ?? "Hesap")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar { if isWorking { ProgressView() } }
+        .confirmationDialog("Bu hesap silinsin mi?", isPresented: $asksRemoval, titleVisibility: .visible) {
+            Button("Sil", role: .destructive) {
+                if let source { model.remove(source) }
+                dismiss()
+            }
+        } message: {
+            Text("Bu hesabın favorileri ve izleme geçmişi de silinir.")
+        }
+        .task {
+            guard let source else { return }
+            name = source.name
+            guard let account = model.account(of: source) else { return }
+            server = account.server.absoluteString
+            username = account.username
+            do {
+                try await loadReport(source)
+            } catch is CancellationError {
+            } catch {
+                failure = error.userMessage
+            }
+        }
+    }
+
+    private var information: some View {
+        Section("Bilgiler") {
+            LabeledContent("Durum") {
+                if report != nil { Text("Aktif").foregroundStyle(.green) } else { Text(failure == nil ? "Soruluyor…" : "Bağlanamadı") }
+            }
+            if let report {
+                LabeledContent("Bitiş", value: report.status.expiry?.formatted(date: .long, time: .omitted) ?? "Sunucu bildirmiyor")
+                if let devices = report.status.devices { LabeledContent("İzleyen cihaz", value: devices) }
+                LabeledContent("Yanıt süresi", value: "\(report.delay) ms")
+            }
+        }
+    }
+
+    private func loadReport(_ source: Source) async throws {
+        guard source.kind == .xtream else { return }
+        report = nil
+        report = try await model.accountReport(of: source)
+    }
+
+    private func save(_ source: Source) {
+        work {
+            if let account = model.account(of: source) {
+                let changed = try XtreamAccount(
+                    server: server, username: username, password: password.isEmpty ? account.password : password)
+                if changed != account { try await model.update(source, account: changed) }
+            }
+            model.rename(source, to: name)
+            password = ""
+            try await loadReport(source)
+        }
+    }
+
+    private func work(_ action: @escaping @MainActor () async throws -> Void) {
+        failure = nil
+        isWorking = true
+        Task {
+            defer { isWorking = false }
+            do { try await action() } catch { failure = error.userMessage }
+        }
+    }
+}
+
+extension AccountStatus {
+    /// "0 / 1": şu an izleyen ve izin verilen cihaz sayısı.
+    fileprivate var devices: String? {
+        maxConnections.map { "\(activeConnections ?? 0) / \($0)" }
+    }
+}
+
+extension Source.Kind {
+    fileprivate var symbol: String {
+        switch self {
+        case .xtream: "tv"
+        case .playlistURL, .playlistFile: "list.bullet"
+        case .plex: "play.square.stack"
+        case .addon: "puzzlepiece.extension"
+        case .stalker: "antenna.radiowaves.left.and.right"
+        }
+    }
+
+    fileprivate var title: String {
+        switch self {
+        case .xtream: "Xtream hesabı"
+        case .playlistURL: "M3U bağlantısı"
+        case .playlistFile: "M3U dosyası"
+        case .plex: "Plex sunucusu"
+        case .addon: "Eklenti"
+        case .stalker: "Stalker portalı"
+        }
+    }
+}

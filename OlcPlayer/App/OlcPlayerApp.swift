@@ -1,0 +1,50 @@
+import StreamCore
+import SwiftUI
+
+@main
+struct OlcPlayerApp: App {
+    @UIApplicationDelegateAdaptor(AppDelegate.self) private var delegate
+    @State private var model = AppModel.live()
+    @State private var weather = WeatherModel(http: URLSessionFetcher())
+    @State private var autoBackup = AutoBackup(secrets: DeviceSecretStore(files: .live))
+    @State private var radio = RadioPlayer(directory: RadioDirectory(http: URLSessionFetcher()))
+    @State private var notifier = Notifier()
+    @Environment(\.scenePhase) private var scenePhase
+
+    init() {
+        SecureDNS.apply()
+    }
+
+    var body: some Scene {
+        WindowGroup {
+            #if DEBUG
+            if let screen = Demo.requestedScreen {
+                DemoRoot(screen: screen).modifier(MenuTint()).environment(autoBackup).environment(radio).environment(notifier)
+            } else {
+                root
+            }
+            #else
+            root
+            #endif
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { Task { await AppColor.refreshIcon() } }
+            guard phase == .background else { return }
+            autoBackup.runInBackground(model)
+            notifier.planRefresh()
+        }
+        .backgroundTask(.appRefresh(Notifier.refreshTask)) {
+            await notifier.refreshInBackground(model)
+        }
+    }
+
+    private var root: some View {
+        RootView().modifier(LinkedContent()).modifier(OpeningScene()).modifier(MenuTint()).environment(model).environment(weather).environment(autoBackup).environment(radio)
+            .environment(notifier)
+            .task(id: model.lastRefresh) {
+                // Yenileme bütün hesaplardan gelene kadar beklenir.
+                try? await Task.sleep(for: .seconds(60))
+                if !Task.isCancelled { await notifier.check(model) }
+            }
+    }
+}

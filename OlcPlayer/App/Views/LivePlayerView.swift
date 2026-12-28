@@ -1,0 +1,517 @@
+import AVKit
+import StreamCore
+import SwiftUI
+
+/// Canlı kanal ekranı. Dikeyde görüntünün altında aynı kategorinin kanalları durur.
+/// Görüntüde yukarı veya aşağı kaydırmak sonraki ya da önceki kanala geçer.
+struct LivePlayerView: View {
+    @Environment(AppModel.self) private var model
+    @Environment(Notifier.self) private var notifier
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
+    @AppStorage(PlayerEngine.storageKey) private var engine = ""
+    @AppStorage(LiveSettings.hidesFirstFrames) private var hidesFirstFrames = false
+    @State private var channel: MediaItem
+    /// Açık kanalın oynatılan hesabı. Aynı kanal birden fazla hesapta bulunabilir.
+    @State private var stream: MediaItem
+    @State private var failedStreams: Set<String> = []
+    /// Bu açılışta çok takıldığı için bırakılan yayınlar.
+    @State private var slowStreams: Set<String> = []
+    @State private var isAutomatic = true
+    /// Kanala basıldığı an. Görüntü gelince yayının hızı bununla ölçülür.
+    @State private var openedAt: ContinuousClock.Instant?
+    @State private var race: Task<Void, Never>?
+    @State private var previousChannel: MediaItem?
+    @State private var playback = LivePlayback()
+    @State private var pictureInPicture = PictureInPicture()
+    @State private var channels: [MediaItem]
+    @State private var programmes: [Programme] = []
+    @State private var showsControls = true
+    /// Temiz açılışta görüntünün ilk anları örtülür.
+    @State private var isCovered = false
+    @State private var showsChannelPanel = false
+    @State private var isMissing = false
+    /// Her dokunuşta artar, denetimlerin gizlenme süresini baştan başlatır.
+    @State private var interactions = 0
+
+    init(item: MediaItem) {
+        _channel = State(initialValue: item)
+        _stream = State(initialValue: item)
+        _channels = State(initialValue: [item])
+    }
+
+    /// Telefon yatayken görüntü bütün ekranı kaplar.
+    private var isFullscreen: Bool { verticalSizeClass == .compact }
+
+    private struct Watch: Equatable {
+        let stream: String
+        let phase: LivePlayback.Phase
+        let stalls: Int
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            video
+                .aspectRatio(isFullscreen ? nil : 16 / 9, contentMode: .fit)
+                .frame(maxWidth: .infinity, maxHeight: isFullscreen ? .infinity : nil)
+            if !isFullscreen {
+                ChannelList(channels: channels, current: channel, select: play)
+            }
+        }
+        .background { if isFullscreen { Color.black.ignoresSafeArea() } }
+        .ignoresSafeArea(edges: isFullscreen ? .all : [])
+        .navigationTitle(channel.name)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            sourcePicker
+            FavoriteButton(item: channel)
+        }
+        .toolbar(.hidden, for: .tabBar)
+        .toolbar(isFullscreen ? .hidden : .automatic, for: .navigationBar)
+        .statusBarHidden(isFullscreen)
+        .persistentSystemOverlays(isFullscreen ? .hidden : .automatic)
+        .sensoryFeedback(.selection, trigger: channel.id)
+        .stopsRadio()
+        .showsNowPlaying(nowPlaying, controls: .init(toggle: playback.togglePause, move: step))
+        .task {
+            // M3U favorisi açıldığında adres için listenin yüklenmiş olması gerekir.
+            if channel.addonID == nil, model.liveURL(for: channel) == nil { await model.loadIfNeeded(.live) }
+            open(channel)
+            updateChannels()
+            await model.loadIfNeeded(.live)
+            updateChannels()
+        }
+        .task(id: channel.id) {
+            programmes = []
+            await notifier.loadReminders()
+            // Kanallar hızla geçilirken her biri için yayın akışı istenmez.
+            try? await Task.sleep(for: .milliseconds(500))
+            guard !Task.isCancelled else { return }
+            while !Task.isCancelled {
+                programmes = await model.programmes(for: stream)
+                // Program bitince, en geç on beş dakikada bir akış yenilenir.
+                let next = programmes.map(\.end).filter { $0 > .now }.min() ?? .distantFuture
+                try? await Task.sleep(for: .seconds(min(max(next.timeIntervalSinceNow + 5, 60), 15 * 60)))
+            }
+        }
+        .onChange(of: playback.phase) { _, phase in
+            if case .failed = phase { openNextSource() }
+            if phase == .playing, let start = openedAt {
+                openedAt = nil
+                let duration = start.duration(to: .now) / .seconds(1)
+                model.updateStreamHistory { $0.opened(stream, after: duration) }
+            }
+        }
+        .onChange(of: playback.stalls) { old, stalls in
+            guard stalls.count > old.count else { return }
+            model.updateStreamHistory { $0.stalled(stream) }
+            if stalls.filter({ $0.timeIntervalSinceNow > -60 }).count >= 3 { leaveSlowSource() }
+        }
+        .task(id: Watch(stream: stream.id, phase: playback.phase, stalls: playback.stalls.count)) {
+            if playback.phase == .opening, !playback.stalls.isEmpty {
+                // Takılan görüntü kısa sürede dönmüyor.
+                try? await Task.sleep(for: .seconds(8))
+                if !Task.isCancelled { leaveSlowSource() }
+            } else if playback.phase == .opening, openedAt != nil {
+                // Uzun süre açılmayan yayın beklenmez, aynı kanalın sıradaki yayını denenir.
+                try? await Task.sleep(for: .seconds(8))
+                if !Task.isCancelled { leaveSlowSource() }
+            } else if playback.phase == .playing {
+                try? await Task.sleep(for: .seconds(3 * 60))
+                if !Task.isCancelled { model.updateStreamHistory { $0.playedWell(stream) } }
+            }
+        }
+        .task(id: playback.phase) {
+            guard hidesFirstFrames else { return isCovered = false }
+            if playback.phase == .opening {
+                isCovered = true
+            } else if playback.phase == .playing {
+                try? await Task.sleep(for: .seconds(1.5))
+                if !Task.isCancelled { isCovered = false }
+            }
+        }
+        .onChange(of: engine) { openStream(stream) }
+        .task(id: interactions) {
+            try? await Task.sleep(for: .seconds(4))
+            guard !Task.isCancelled, !showsChannelPanel else { return }
+            withAnimation { showsControls = false }
+        }
+        .onReceive(
+            NotificationCenter.default
+                .publisher(for: .AVPlayerItemFailedToPlayToEndTime)
+                .receive(on: DispatchQueue.main)
+        ) { notification in
+            playback.streamEnded(notification.object as? AVPlayerItem)
+        }
+        .onDisappear {
+            race?.cancel()
+            playback.stop()
+        }
+    }
+
+    // MARK: - Kanal geçişi
+
+    private var nowPlaying: NowPlaying.Info? {
+        if case .failed = playback.phase { return nil }
+        let programme = programmes.first { $0.start <= .now && .now < $0.end }
+        return NowPlaying.Info(
+            title: channel.name, detail: programme?.title ?? "Canlı TV", isPlaying: playback.phase == .playing)
+    }
+
+    private func updateChannels() {
+        channels = model.catalog(of: .live)?.section(containing: channel)?.items ?? [channel]
+    }
+
+    private func play(_ next: MediaItem) {
+        revealControls()
+        guard next.id != channel.id else { return }
+        previousChannel = channel
+        channel = next
+        open(next)
+    }
+
+    private func open(_ channel: MediaItem) {
+        failedStreams = []
+        slowStreams = []
+        let variants = model.variants(of: channel)
+        isAutomatic = model.streamHistory.chosen(among: variants) == nil
+        model.markWatched(channel)
+        race?.cancel()
+        let ranked = model.streamHistory.ranked(variants)
+        let best = ranked.first ?? channel
+        guard isAutomatic, ranked.count > 1, !model.streamHistory.isKnownFast(best) else { return openStream(best) }
+        // Hızlısı henüz bilinmiyor: hesaplara aynı anda sorulur, ilk yanıt veren açılır.
+        playback.stop()
+        openedAt = nil
+        isMissing = false
+        race = Task {
+            // Kanallar hızla geçilirken her biri için sorulmaz.
+            try? await Task.sleep(for: .milliseconds(150))
+            guard !Task.isCancelled else { return }
+            let fastest = await model.fastestStream(among: ranked)
+            if !Task.isCancelled { openStream(fastest ?? best) }
+        }
+    }
+
+    /// Yayın açılmadıysa aynı kanalın sıradaki kalitesini veya hesabını dener.
+    private func openNextSource() {
+        failedStreams.insert(stream.id)
+        model.updateStreamHistory { $0.failed(stream) }
+        let left = rankedVariants.filter { !failedStreams.contains($0.id) }
+        if let next = left.first(where: { !slowStreams.contains($0.id) }) ?? left.first { openStream(next) }
+    }
+
+    /// Çok takılan yayından aynı kanalın başka yayınına geçer. Hepsi denendiyse açık olanda kalır.
+    private func leaveSlowSource() {
+        guard isAutomatic else { return }
+        let tried = failedStreams.union(slowStreams).union([stream.id])
+        guard let next = rankedVariants.first(where: { !tried.contains($0.id) }) else { return }
+        if let start = openedAt {
+            let duration = start.duration(to: .now) / .seconds(1)
+            model.updateStreamHistory { $0.opened(stream, after: duration) }
+        }
+        slowStreams.insert(stream.id)
+        openStream(next)
+    }
+
+    private var rankedVariants: [MediaItem] {
+        model.streamHistory.ranked(model.variants(of: channel))
+    }
+
+    private func openStream(_ item: MediaItem) {
+        race?.cancel()
+        stream = item
+        openedAt = .now
+        if item.addonID != nil {
+            isMissing = false
+            playback.open { [model] in try await model.resolvedLiveURL(for: item) }
+        } else if let url = model.liveURL(for: item) {
+            isMissing = false
+            playback.open(url, raw: model.rawLiveURL(for: item))
+        } else {
+            isMissing = true
+        }
+    }
+
+    @ViewBuilder
+    private var sourcePicker: some View {
+        let variants = model.variants(of: channel)
+        Menu("Kalite, kaynak ve oynatıcı", systemImage: "antenna.radiowaves.left.and.right") {
+            if variants.count > 1 {
+                Picker(
+                    "Kalite ve kaynak",
+                    selection: Binding(
+                        get: { isAutomatic ? "" : stream.id },
+                        set: { id in
+                            let choice = variants.first { $0.id == id }
+                            model.updateStreamHistory { $0.choose(choice, among: variants) }
+                            isAutomatic = choice == nil
+                            failedStreams = []
+                            slowStreams = []
+                            if let choice { openStream(choice) }
+                        })
+                ) {
+                    Text("Otomatik (en iyi çalışan)").tag("")
+                    ForEach(variants) { variant in
+                        Text([model.sourceName(of: variant), variant.name].compactMap { $0 }.joined(separator: ": "))
+                            .tag(variant.id)
+                    }
+                }
+                Divider()
+            }
+            EnginePicker()
+            let upcoming = programmes.filter { $0.start > .now }
+            if !upcoming.isEmpty {
+                Section("Başlayınca hatırlat") {
+                    ForEach(upcoming, id: \.self) { programme in
+                        Toggle(
+                            "\(programme.start.formatted(date: .omitted, time: .shortened)) \(programme.title)",
+                            isOn: Binding(
+                                get: { notifier.hasReminder(programme, on: channel) },
+                                set: { _ in Task { await notifier.toggleReminder(programme, on: channel) } }))
+                    }
+                }
+            }
+        }
+    }
+
+    private func step(_ offset: Int) {
+        if let next = channels.neighbor(of: channel, step: offset) { play(next) }
+    }
+
+    private func revealControls() {
+        interactions += 1
+        withAnimation(.easeOut(duration: 0.15)) { showsControls = true }
+    }
+
+    // MARK: - Görüntü
+
+    private var video: some View {
+        ZStack {
+            Color.black
+            VideoLayer(player: playback.player, pictureInPicture: pictureInPicture)
+            if let embedded = playback.embedded {
+                EmbeddedSurface(playback: embedded)
+                    .overlay { if isCovered { Color.black } }
+            }
+            status
+            if showsControls {
+                controls
+            } else {
+                ClockWeatherBadge()
+                    .padding(.vertical, 10)
+                    .padding(.horizontal, isFullscreen ? 60 : 12)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+                    .allowsHitTesting(false)
+            }
+        }
+        .contentShape(.rect)
+        .onTapGesture {
+            if showsChannelPanel {
+                withAnimation { showsChannelPanel = false }
+            } else if showsControls {
+                withAnimation { showsControls = false }
+            } else {
+                revealControls()
+            }
+        }
+        .gesture(
+            DragGesture(minimumDistance: 30).onEnded { drag in
+                let move = drag.translation
+                guard !showsChannelPanel, abs(move.height) > abs(move.width) else { return }
+                step(move.height < 0 ? 1 : -1)
+            }
+        )
+        .overlay(alignment: .trailing) {
+            if isFullscreen, showsChannelPanel {
+                ChannelList(channels: channels, current: channel, select: play)
+                    .scrollContentBackground(.hidden)
+                    .background(.ultraThinMaterial)
+                    .frame(width: 320)
+                    .transition(.move(edge: .trailing))
+            }
+        }
+        .environment(\.colorScheme, .dark)
+        .clipped()
+    }
+
+    @ViewBuilder
+    private var status: some View {
+        if isMissing {
+            message("Kanal bulunamadı. Listeden kaldırılmış olabilir.")
+        } else {
+            switch playback.phase {
+            case .opening:
+                VStack(spacing: 10) {
+                    Artwork(item: channel)
+                        .frame(width: 56, height: 56)
+                        .clipShape(.rect(cornerRadius: 10))
+                    ProgressView().tint(.white)
+                }
+                .allowsHitTesting(false)
+            case .failed(let reason):
+                message(reason)
+            case .playing, .paused:
+                EmptyView()
+            }
+        }
+    }
+
+    private func message(_ text: String) -> some View {
+        Text(text)
+            .font(.subheadline)
+            .foregroundStyle(.white)
+            .multilineTextAlignment(.center)
+            .padding(.horizontal, 32)
+            .padding(.bottom, 24)
+    }
+
+    private var controls: some View {
+        VStack {
+            HStack(alignment: .top) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(channel.name).font(.headline).lineLimit(1)
+                    let details = [model.sourceName(of: stream), stream.quality?.rawValue].compactMap { $0 }
+                    if !details.isEmpty {
+                        Text(details.joined(separator: " · ")).font(.caption2.weight(.medium)).foregroundStyle(.tint)
+                    }
+                    ForEach(programmes.filter { $0.end > .now }.prefix(2), id: \.self) { programme in
+                        Text("\(programme.start.formatted(date: .omitted, time: .shortened)) \(programme.title)")
+                            .font(.caption)
+                            .lineLimit(1)
+                    }
+                }
+                Spacer()
+                ClockWeatherBadge()
+                if isFullscreen {
+                    HStack(spacing: 18) {
+                        sourcePicker
+                        FavoriteButton(item: channel)
+                    }
+                    .labelStyle(.iconOnly)
+                }
+            }
+            Spacer()
+            HStack(spacing: 22) {
+                control("Önceki kanal", "chevron.down") { step(-1) }
+                control("Sonraki kanal", "chevron.up") { step(1) }
+                if let previousChannel {
+                    control("Son kanal: \(previousChannel.name)", "arrow.uturn.backward") { play(previousChannel) }
+                }
+                Spacer()
+                control(
+                    playback.phase == .playing ? "Duraklat" : "Oynat",
+                    playback.phase == .playing ? "pause.fill" : "play.fill"
+                ) {
+                    revealControls()
+                    playback.togglePause()
+                }
+                if pictureInPicture.isSupported, playback.embedded == nil {
+                    control("Küçük pencere", "pip.enter") { pictureInPicture.toggle() }
+                }
+                if let embedded = playback.embedded, embedded.canFloat {
+                    control("Küçük pencere", "pip.enter") { embedded.toggleFloating() }
+                }
+                if isFullscreen {
+                    control("Kanallar", "list.bullet") {
+                        revealControls()
+                        withAnimation { showsChannelPanel = true }
+                    }
+                }
+                control(
+                    isFullscreen ? "Tam ekrandan çık" : "Tam ekran",
+                    isFullscreen ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right"
+                ) {
+                    showsChannelPanel = false
+                    Self.rotate(to: isFullscreen ? .portrait : .landscape)
+                }
+            }
+        }
+        .foregroundStyle(.white)
+        .padding(.vertical, 12)
+        .padding(.horizontal, isFullscreen ? 60 : 14)
+        .background {
+            LinearGradient(
+                colors: [.black.opacity(0.7), .clear, .clear, .black.opacity(0.7)],
+                startPoint: .top, endPoint: .bottom
+            )
+            .allowsHitTesting(false)
+        }
+        .transition(.opacity)
+    }
+
+    private func control(_ title: String, _ symbol: String, action: @escaping () -> Void) -> some View {
+        Button(title, systemImage: symbol, action: action)
+            .labelStyle(.iconOnly)
+            .font(.title3)
+            .frame(minWidth: 32, minHeight: 44)
+            .contentShape(.rect)
+    }
+
+    static func rotate(to orientations: UIInterfaceOrientationMask) {
+        let scene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first
+        scene?.requestGeometryUpdate(.iOS(interfaceOrientations: orientations))
+    }
+}
+
+/// Dokununca hemen geçilen kanal listesi. Açık kanal görünür tutulur.
+private struct ChannelList: View {
+    let channels: [MediaItem]
+    let current: MediaItem
+    let select: (MediaItem) -> Void
+
+    var body: some View {
+        ScrollViewReader { proxy in
+            List(channels) { channel in
+                let isCurrent = channel.id == current.id
+                Button { select(channel) } label: {
+                    HStack(spacing: 12) {
+                        Artwork(item: channel)
+                            .frame(width: 40, height: 40)
+                            .clipShape(.rect(cornerRadius: 8))
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(channel.name)
+                                .fontWeight(isCurrent ? .semibold : .regular)
+                                .lineLimit(2)
+                            SourceLabel(item: channel)
+                        }
+                        Spacer(minLength: 0)
+                        if isCurrent {
+                            Image(systemName: "play.circle.fill")
+                                .foregroundStyle(.secondary)
+                                .accessibilityLabel("Açık kanal")
+                        }
+                    }
+                    .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .listRowBackground(isCurrent ? Color.primary.opacity(0.1) : Color.clear)
+            }
+            .listStyle(.plain)
+            .onAppear { proxy.scrollTo(current.id, anchor: .center) }
+            .onChange(of: current.id) { _, id in
+                withAnimation { proxy.scrollTo(id) }
+            }
+        }
+    }
+}
+
+private struct VideoLayer: UIViewRepresentable {
+    final class LayerView: UIView {
+        override static var layerClass: AnyClass { AVPlayerLayer.self }
+        var playerLayer: AVPlayerLayer { layer as! AVPlayerLayer }
+    }
+
+    let player: AVPlayer
+    let pictureInPicture: PictureInPicture
+
+    func makeUIView(context: Context) -> LayerView {
+        let view = LayerView()
+        view.isUserInteractionEnabled = false
+        view.playerLayer.player = player
+        view.playerLayer.videoGravity = .resizeAspect
+        pictureInPicture.attach(to: view.playerLayer)
+        return view
+    }
+
+    func updateUIView(_ view: LayerView, context: Context) {}
+}

@@ -1,0 +1,221 @@
+#if DEBUG
+import StreamCore
+import SwiftUI
+
+/// Ekran görüntüsü için hazır içerik. Yayımlanan sürüme girmez.
+/// Örnek: `xcrun simctl launch booted com.oaksoye09.OlcPlayer -ekran canli`
+enum Demo {
+    static var requestedScreen: String? {
+        UserDefaults.standard.string(forKey: "ekran")
+    }
+
+    /// Apple'ın herkese açık HLS deneme yayını.
+    static let testStream = URL(
+        string: "https://devstreaming-cdn.apple.com/videos/streaming/examples/bipbop_16x9/bipbop_16x9_variant.m3u8")!
+}
+
+struct DemoRoot: View {
+    let screen: String
+    @State private var model = AppModel(
+        http: DemoServer(), secrets: DemoSecrets(),
+        store: LibraryStore(folder: .temporaryDirectory.appending(path: UUID().uuidString)))
+    @State private var weather = WeatherModel(
+        fixed: Weather(temperature: 12, code: 2, isDay: false), city: "İstanbul", http: DemoServer())
+    @State private var isReady = false
+    @State private var backupCheck = ""
+
+    var body: some View {
+        Group {
+            if isReady { content } else { ProgressView() }
+        }
+        .environment(model)
+        .environment(weather)
+        .task {
+            if screen.hasPrefix("kanal") {
+                // Oynatma ekranı için bütün kanalları Apple'ın deneme yayınına bakan bir M3U listesi.
+                let channels = (1...30).map {
+                    "#EXTINF:-1 group-title=\"Ulusal\",Örnek Kanal \($0)\n\(Demo.testStream.absoluteString)"
+                }
+                try? await model.addPlaylistFile(
+                    Data((["#EXTM3U"] + channels).joined(separator: "\n").utf8), name: "Deneme listesi")
+            } else if screen != "bos" {
+                for name in ["Ev", "Yazlık"] {
+                    if let account = try? XtreamAccount(
+                        server: "https://ornek.test", username: "deneme", password: "deneme")
+                    {
+                        try? await model.addAccount(account, name: name)
+                    }
+                }
+                for kind in MediaKind.allCases {
+                    await model.load(kind)
+                    model.catalog(of: kind)?.sections.first?.items.prefix(2).forEach(model.toggleFavorite)
+                }
+            }
+            await model.load(.live)
+            if screen == "yedek" { backupCheck = await checkBackup() }
+            isReady = true
+        }
+    }
+
+    /// Şifrele, yanlış parolayla dene, doğru parolayla aç.
+    private func checkBackup() async -> String {
+        do {
+            let original = try model.makeBackup()
+            let data = try await BackupCipher.seal(original, password: "deneme-parola")
+            if (try? await BackupCipher.open(data, password: "yanlis-parola")) != nil { return "HATA: yanlış parola açtı" }
+            let opened = try await BackupCipher.open(data, password: "deneme-parola")
+            let matches = opened.entries.map(\.source) == original.entries.map(\.source)
+                && opened.entries.map(\.secret) == original.entries.map(\.secret)
+                && opened.favorites == original.favorites
+            return matches ? "Yedek denemesi: tamam" : "HATA: içerik farklı"
+        } catch {
+            return "HATA: \(error)"
+        }
+    }
+
+    private static let sampleTitle = try! JSONDecoder().decode(
+        TitleInfo.self,
+        from: Data(#"{"id":"tt0133093","kind":"movie","name":"The Matrix","year":1999,"genres":[],"cast":[]}"#.utf8))
+
+    @ViewBuilder
+    private var content: some View {
+        switch screen {
+        case "canli": RootView(tab: .library(.live))
+        case "film": RootView(tab: .library(.movie))
+        case "dizi": RootView(tab: .library(.series))
+        case "ucretsiz": RootView(tab: .free)
+        case "ana": RootView(tab: .home)
+        case "bildirimler": NavigationStack { NotificationSettingsView() }
+        case "yol-kameralari": NavigationStack { TrafficCameraList(region: .losAngeles) }
+        case "radyo": NavigationStack { RadioView().mediaDestinations() }
+        case "radyo-tur":
+            let path: NavigationPath = {
+                var path = NavigationPath([DiscoverPage.radio])
+                path.append(RadioGenre.general[0])
+                return path
+            }()
+            DiscoverView(path: path)
+        case "resmi-kanal": NavigationStack { OfficialChannelView(channel: OfficialChannel.all[0]).mediaDestinations() }
+        case "acilis": FamilyScene(sky: .rain, isDay: false, time: 2.6).ignoresSafeArea()
+        case "takvim": NavigationStack { CalendarView() }
+        case "favoriler": NavigationStack { CollectionView() }
+        case "ucretsiz-film": NavigationStack { FreeFilmsView(group: FreeFilms.groups[0]) }
+        case "youtube": NavigationStack { WatchView(request: WatchRequest(video: WebVideoList.live[0].videos[0], list: WebVideoList.live[0])) }
+        case "yedek": NavigationStack { BackupView().safeAreaInset(edge: .bottom) { Text(backupCheck) } }
+        case "ekle": AddSourceView()
+        case "film-bilgisi": NavigationStack { TitleView(title: Self.sampleTitle).mediaDestinations() }
+        case "sirala":
+            if let catalog = model.catalog(of: .movie) { ArrangeView(kind: .movie, catalog: catalog, model: model) }
+        case "hesaplar": AccountsView()
+        case "hesap": NavigationStack { if let source = model.sources.first { AccountDetailView(id: source.id) } }
+        case "gorunum": NavigationStack { AppearanceView() }
+        case "kategori": detail(.live) { CategoryView(title: $0.category.name, items: $0.items.filter { $0.name.hasSuffix("1") }) }
+        case "afisler": detail { CategoryView(title: $0.category.name, items: $0.items) }
+        case "dizi-detay": detail(.series) { SeriesView(item: $0.items[0]) }
+        case "kanal-onizleme":
+            if let channel = model.catalog(of: .live)?.sections.first?.items.first {
+                SeparateWindow(content: ChannelPreview(item: channel).environment(model))
+            }
+        case "kanal", "kanal-tam":
+            NavigationStack {
+                if let channel = model.catalog(of: .live)?.sections.first?.items.dropFirst(3).first {
+                    LivePlayerView(item: channel)
+                }
+            }
+            .onAppear { if screen == "kanal-tam" { LivePlayerView.rotate(to: .landscape) } }
+        // Derleme makinesindeki küçük sunucudan 4K HEVC. İlki seçilen gömülü oynatıcıyı, ikincisi iPhone'un oynatıcısından VLC'ye geçişi dener.
+        case "ayarlar": NavigationStack { LiveSettingsView() }
+        case "vlc", "ksplayer", "mdk": NavigationStack { VideoScreen(request: PlayRequest(title: "4K film denemesi", video: .direct(URL(string: "http://127.0.0.1:8765/4k-hevc.ts")!))) }
+        case "vlc-kanal":
+            NavigationStack {
+                LivePlayerView(
+                    item: MediaItem(
+                        id: "4k", kind: .live, name: "Deneme 4K", categoryID: "4k",
+                        directURL: URL(string: "http://127.0.0.1:8765/4k-hevc.m3u8")))
+            }
+        case "oynat": NavigationStack { VideoScreen(request: PlayRequest(title: "Deneme yayını", video: .direct(Demo.testStream))) }
+        default: RootView()
+        }
+    }
+
+    private func detail(
+        _ kind: MediaKind = .movie, @ViewBuilder view: (Catalog.Section) -> some View
+    ) -> some View {
+        NavigationStack {
+            if let section = model.catalog(of: kind)?.sections.first {
+                view(section).mediaDestinations()
+            }
+        }
+    }
+}
+
+private struct DemoServer: HTTPFetching {
+    func data(for request: HTTPRequest) async throws -> Data {
+        // Ana sayfa gerçek tanıtım kataloğuyla görüntülenir.
+        if request.url.host()?.hasSuffix("strem.io") == true { return try await URLSessionFetcher().data(for: request) }
+        let query = URLComponents(url: request.url, resolvingAgainstBaseURL: false)?.queryItems ?? []
+        switch query.first(where: { $0.name == "action" })?.value {
+        case nil:
+            return Data(#"{"user_info":{"auth":1,"status":"Active","exp_date":"1830000000","active_cons":"0","max_connections":"2"}}"#.utf8)
+        case "get_live_categories":
+            return categories(["TR | Ulusal", "TR | Haber", "TR | Spor", "Bein Sports", "Çocuk"])
+        case "get_vod_categories":
+            return categories(["Yeni eklenenler", "Korku Filmleri", "Komedi Filmleri"])
+        case "get_series_categories":
+            return categories(["Yerli diziler", "Belgesel diziler"])
+        case "get_live_streams":
+            return items("stream_id", (1...60).map { $0 > 56 ? "Sinema \($0 - 56)" : "Örnek Kanal \($0)" }, categoryCount: 5)
+        case "get_short_epg":
+            let films = ["The Matrix", "The Godfather", "Gladiator (2000)", "Örnek Film"]
+            let id = query.first { $0.name == "stream_id" }?.value.flatMap(Int.init) ?? 0
+            let now = Int(Date.now.timeIntervalSince1970)
+            return Data(
+                #"{"epg_listings":[{"title":"\#(films[id % films.count])","start_timestamp":"\#(now - 1800)","stop_timestamp":"\#(now + 5400)"}]}"#.utf8)
+        case "get_vod_streams":
+            return items("stream_id", (1...36).map { "\(Self.titles[$0 % Self.titles.count]) \($0)" }, categoryCount: 3)
+        case "get_series":
+            return items("series_id", (1...20).map { "\(Self.titles[$0 % Self.titles.count]) \($0)" }, categoryCount: 2)
+        case "get_series_info":
+            let episodes = (1...8).map { #"{"id":\#($0),"episode_num":\#($0),"title":"\#($0). bölüm","info":{"duration":"00:42:00"}}"# }
+                .joined(separator: ",")
+            return Data(#"{"info":{"plot":"Örnek dizi açıklaması.","genre":"Dram"},"episodes":{"1":[\#(episodes)],"2":[\#(episodes)]}}"#.utf8)
+        default:
+            return Data("{}".utf8)
+        }
+    }
+
+    private static let titles = ["Mavi Deniz", "Uzak Yol", "Kış Bahçesi", "Son Durak", "Rüzgâr", "Eski Şehir"]
+
+    private func categories(_ names: [String]) -> Data {
+        json(names.enumerated().map { ["category_id": "\($0.offset)", "category_name": $0.element] })
+    }
+
+    private func items(_ idKey: String, _ names: [String], categoryCount: Int) -> Data {
+        json(names.enumerated().map {
+            [idKey: "\($0.offset + 1)", "name": $0.element, "category_id": "\($0.offset % categoryCount)", "added": "\(1_766_000_000 + $0.offset)"]
+        })
+    }
+
+    private func json(_ value: [[String: String]]) -> Data {
+        (try? JSONEncoder().encode(value)) ?? Data()
+    }
+}
+
+private final class DemoSecrets: SecretStore, @unchecked Sendable {
+    private let lock = NSLock()
+    private var values: [UUID: SourceSecret] = [:]
+
+    func secret(for id: UUID) -> SourceSecret? { lock.withLock { values[id] } }
+    func save(_ secret: SourceSecret, for id: UUID) { lock.withLock { values[id] = secret } }
+    func delete(id: UUID) { lock.withLock { values[id] = nil } }
+    func deleteAll() { lock.withLock { values = [:] } }
+}
+
+/// Basılı tutma ön izlemesi gibi, ekranın ortamını almadan kurulan görünüm.
+private struct SeparateWindow<Content: View>: UIViewControllerRepresentable {
+    let content: Content
+
+    func makeUIViewController(context: Context) -> UIHostingController<Content> { UIHostingController(rootView: content) }
+    func updateUIViewController(_ controller: UIHostingController<Content>, context: Context) {}
+}
+#endif

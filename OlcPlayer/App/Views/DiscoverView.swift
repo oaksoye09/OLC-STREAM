@@ -1,0 +1,410 @@
+import StreamCore
+import SwiftUI
+
+/// Keşfet'ten açılan sayfalar. Aynı yığında değerle ve doğrudan ekranla açılan bağlantılar karışınca
+/// iç sayfadaki satırlar açılmadığı için hepsi değerle açılır.
+enum DiscoverPage: Hashable {
+    case radio
+    case onlyOnSite
+    case cityCameras
+    case cameraCountries
+    case trafficCameras
+}
+
+/// "Keşfet": kullanıcının platformları ile resmi ve ücretsiz yayınlar.
+struct DiscoverView: View {
+    @State private var opened: WebPage?
+    @State private var featured = FreeFilms.featured()
+    @State private var newFilms = NewFilms.shared
+    @State private var path: NavigationPath
+
+    init(path: NavigationPath = NavigationPath()) {
+        _path = State(initialValue: path)
+    }
+
+    var body: some View {
+        NavigationStack(path: $path) {
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 28) {
+                    FeaturedFilms(films: featured)
+                    if !newFilms.films.isEmpty { VideoShelf(list: newFilms.list) }
+                    RowGroup(title: "Radyo") {
+                        NavigationLink(value: DiscoverPage.radio) { RowLabel(title: "Türkiye ve dünya radyoları") }
+                    }
+                    StreamingServices()
+                    RowGroup(title: "Ücretsiz filmler") {
+                        ForEach(FreeFilms.groups) { GroupRow(title: $0.genre, count: $0.films.count, value: $0) }
+                    }
+                    RowGroup(title: "Ücretsiz canlı yayınlar") {
+                        ForEach(WebVideoList.live.filter { !WebVideoList.cameras.contains($0) }) { VideoListRow(list: $0) }
+                        GroupRow(
+                            title: "Yalnızca kendi sitesinde", count: FreeChannel.onlyOnSite.count,
+                            value: DiscoverPage.onlyOnSite)
+                    }
+                    RowGroup(title: "Kameralar") {
+                        ForEach(WebVideoList.cameras) { list in
+                            let title = list.title.replacingOccurrences(of: "Kameralar: ", with: "").capitalizedFirst
+                            if list.title == "Kameralar: diğer ülkeler" {
+                                GroupRow(title: title, count: list.videos.count, value: DiscoverPage.cameraCountries)
+                            } else {
+                                GroupRow(title: title, count: list.videos.count, value: list)
+                            }
+                            if list.title == "Kameralar: Türkiye" {
+                                GroupRow(
+                                    title: "Türkiye, il il belediyeler", count: FreeChannel.cityCameras.count,
+                                    value: DiscoverPage.cityCameras)
+                            }
+                        }
+                        NavigationLink(value: DiscoverPage.trafficCameras) { RowLabel(title: "YouTube'suz yol kameraları") }
+                    }
+                    RowGroup(title: "Resmi YouTube kanalları") {
+                        ForEach(OfficialChannel.all) { channel in
+                            NavigationLink(value: channel) { RowLabel(title: channel.name) }
+                        }
+                    }
+                    Text("Ücretsiz yayınlar sahiplerinin YouTube'daki kendi yayınlarıdır ve uygulamanın içinde açılır. Hesap eklemen gerekmez.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .padding(.horizontal, 34)
+                }
+                .padding(.vertical)
+            }
+            .safeAreaInset(edge: .bottom) { RadioBar() }
+            .navigationTitle("Keşfet")
+            .navigationDestination(for: DiscoverPage.self) { page in
+                switch page {
+                case .radio: RadioView()
+                case .cameraCountries: CameraCountries()
+                case .trafficCameras: CameraRegions()
+                case .onlyOnSite:
+                    PageList(title: "Yalnızca kendi sitesinde", pages: FreeChannel.onlyOnSite) { opened = WebPage(url: $0) }
+                case .cityCameras:
+                    PageList(title: "Belediyeler", pages: FreeChannel.cityCameras) { opened = WebPage(url: $0) }
+                }
+            }
+            .navigationDestination(for: FreeFilms.Group.self) { group in
+                FreeFilmsView(group: group)
+            }
+            .navigationDestination(for: CameraRegion.self) { TrafficCameraList(region: $0) }
+            .navigationDestination(for: OfficialChannel.self) { OfficialChannelView(channel: $0) }
+            .mediaDestinations()
+        }
+        .fullScreenCover(item: $opened) { page in
+            SafariView(url: page.url).ignoresSafeArea()
+        }
+    }
+}
+
+extension String {
+    fileprivate var capitalizedFirst: String {
+        prefix(1).uppercased(with: Locale(identifier: "tr_TR")) + dropFirst()
+    }
+}
+
+/// Bir video listesine giden satır.
+struct VideoListRow: View {
+    let list: WebVideoList
+
+    var body: some View {
+        GroupRow(title: list.title, count: list.videos.count, value: list)
+    }
+}
+
+private struct CameraCountries: View {
+    @State private var query = ""
+
+    private var countries: [WebVideoList] {
+        let words = query.trimmingCharacters(in: .whitespaces)
+        guard !words.isEmpty else { return WebVideoList.camerasByCountry }
+        return WebVideoList.camerasByCountry.filter { country in
+            country.videos.contains { $0.name.localizedStandardContains(words) }
+        }
+    }
+
+    var body: some View {
+        List(countries) { country in
+            NavigationLink(value: country) { CountRow(title: country.title, count: country.videos.count) }
+        }
+        .listStyle(.insetGrouped)
+        .searchable(text: $query, prompt: "Ülke veya şehir ara")
+        .navigationTitle("Diğer ülkeler")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+/// Resmi sayfalar. Uygulama içindeki tarayıcıda açılır.
+private struct PageList: View {
+    let title: String
+    let pages: [FreeChannel]
+    let open: (URL) -> Void
+
+    var body: some View {
+        List(pages) { page in
+            Button(page.name) { open(page.page) }.foregroundStyle(.primary)
+        }
+        .listStyle(.insetGrouped)
+        .navigationTitle(title)
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+/// Uygulama içinde açılan ücretsiz yayınlar.
+struct VideoShelf: View {
+    private static let limit = 20
+    let list: WebVideoList
+
+    var body: some View {
+        Shelf(title: list.title) {
+            if list.videos.count > Self.limit {
+                NavigationLink("Tümü (\(list.videos.count))", value: list)
+            }
+        } content: {
+            ForEach(list.videos.prefix(Self.limit)) { video in
+                NavigationLink(value: WatchRequest(video: video, list: list)) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        WebPicture(url: video.picture).clipShape(.rect(cornerRadius: 14))
+                        Text(video.name).font(.subheadline.weight(.medium)).lineLimit(1)
+                    }
+                    .frame(width: 200)
+                }
+                .buttonStyle(.plain)
+                .videoPreview(video)
+            }
+        }
+    }
+}
+
+/// Uzun listelerin tamamı, adla aranabilir.
+struct VideoListView: View {
+    let list: WebVideoList
+    @State private var query = ""
+
+    private var videos: [WebVideo] {
+        let words = query.trimmingCharacters(in: .whitespaces)
+        return words.isEmpty ? list.videos : list.videos.filter { $0.name.localizedStandardContains(words) }
+    }
+
+    var body: some View {
+        List(videos) { video in
+            NavigationLink(value: WatchRequest(video: video, list: list)) {
+                HStack(spacing: 12) {
+                    WebPicture(url: video.picture).frame(width: 112).clipShape(.rect(cornerRadius: 8))
+                    Text(video.name)
+                }
+            }
+            .videoPreview(video)
+        }
+        .listStyle(.insetGrouped)
+        .searchable(text: $query, prompt: list.isLive ? "Kanal, ülke veya şehir ara" : "Ara")
+        .navigationTitle(list.title)
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+/// Ekranın en üstündeki büyük, yana kaydırılan ücretsiz film kartları.
+struct FeaturedFilms: View {
+    let films: [FreeFilm]
+
+    var body: some View {
+        BigCards {
+            ForEach(films) { film in
+                NavigationLink(value: WatchRequest(video: film.video, list: list)) {
+                    BigCard(picture: film.backdrop, title: film.title, facts: film.facts)
+                }
+                .modifier(BigCardFrame())
+            }
+        }
+    }
+
+    private var list: WebVideoList {
+        WebVideoList(title: "Bugünün filmleri", videos: films.map(\.video))
+    }
+}
+
+/// Canlı sekmesinin başı: kanallarda şu an oynayan filmler. Yayın akışında film bulunamazsa sinema kanalları.
+struct OnAirFilms: View {
+    @Environment(AppModel.self) private var model
+    @State private var films: [FilmOnAir] = []
+    @State private var channels: [MediaItem] = []
+
+    var body: some View {
+        Group {
+            if !films.isEmpty {
+                section("Şu an oynayan filmler") {
+                    ForEach(films.prefix(15)) { film in
+                        NavigationLink(value: film.channel) {
+                            BigCard(
+                                picture: film.info?.backgroundURL, title: film.info?.name ?? film.programme.title,
+                                facts: facts(film), info: film.info)
+                        }
+                        .modifier(BigCardFrame())
+                    }
+                }
+            } else if !channels.isEmpty {
+                section("Film kanalların") {
+                    ForEach(channels.prefix(15)) { channel in
+                        NavigationLink(value: channel) { ChannelBigCard(channel: channel) }
+                            .modifier(BigCardFrame())
+                    }
+                }
+            } else {
+                // `task` bağlanacak bir görünüm ister.
+                Color.clear.frame(height: 0)
+            }
+        }
+        .task(id: model.isLoading(.live)) {
+            channels = await model.filmChannels()
+            while !Task.isCancelled {
+                let found = await model.filmsOnAir()
+                if !Task.isCancelled { films = found }
+                try? await Task.sleep(for: .seconds(5 * 60))
+            }
+        }
+    }
+
+    private func section<Cards: View>(_ title: String, @ViewBuilder cards: () -> Cards) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(title).font(.title3.bold()).accessibilityAddTraits(.isHeader).padding(.horizontal)
+            BigCards(content: cards)
+        }
+    }
+
+    private func facts(_ film: FilmOnAir) -> String {
+        let end = film.programme.end.formatted(date: .omitted, time: .shortened)
+        return "\(film.channel.name) · bitiş \(end)"
+    }
+}
+
+private struct BigCards<Content: View>: View {
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            LazyHStack(spacing: 12) { content }
+                .scrollTargetLayout()
+                .padding(.horizontal)
+        }
+        .scrollTargetBehavior(.viewAligned)
+    }
+}
+
+private struct BigCardFrame: ViewModifier {
+    func body(content: Content) -> some View {
+        content
+            .buttonStyle(.plain)
+            .containerRelativeFrame(.horizontal) { width, _ in min(width - 48, 520) }
+    }
+}
+
+/// Kanalın logosu, adı ve hangi hesaptan geldiği.
+private struct ChannelBigCard: View {
+    @Environment(AppModel.self) private var model
+    let channel: MediaItem
+
+    var body: some View {
+        Color(.secondarySystemGroupedBackground)
+            .aspectRatio(16 / 9, contentMode: .fit)
+            .overlay {
+                Artwork(item: channel).frame(width: 96, height: 96).clipShape(.rect(cornerRadius: 18)).padding(.bottom, 44)
+            }
+            .overlay(alignment: .bottom) {
+                HStack {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(channel.name).font(.headline).lineLimit(1)
+                        if let source = model.sourceName(of: channel) {
+                            Text(source).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                        }
+                    }
+                    Spacer()
+                    Image(systemName: "play.circle.fill").font(.largeTitle).accessibilityHidden(true)
+                }
+                .padding()
+            }
+            .clipShape(.rect(cornerRadius: 22))
+    }
+}
+
+private struct BigCard: View {
+    let picture: URL?
+    let title: String
+    let facts: String
+    var info: TitleInfo?
+
+    var body: some View {
+        WebPicture(url: picture)
+            .overlay {
+                LinearGradient(colors: [.clear, .black.opacity(0.95)], startPoint: .center, endPoint: .bottom)
+            }
+            .overlay(alignment: .bottomLeading) {
+                HStack(alignment: .bottom) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(title).font(.title3.bold()).lineLimit(2)
+                        RatingLabel(info: info)
+                        Text(facts).font(.caption).opacity(0.85).lineLimit(2)
+                    }
+                    .multilineTextAlignment(.leading)
+                    Spacer()
+                    Image(systemName: "play.circle.fill").font(.largeTitle).accessibilityHidden(true)
+                }
+                .foregroundStyle(.white)
+                .padding()
+            }
+            .clipShape(.rect(cornerRadius: 22))
+    }
+}
+
+private struct FilmCard: View {
+    let film: FreeFilm
+    let list: WebVideoList
+
+    var body: some View {
+        NavigationLink(value: WatchRequest(video: film.video, list: list)) {
+            VStack(alignment: .leading, spacing: 4) {
+                WebPicture(url: film.poster).clipShape(.rect(cornerRadius: 14))
+                Text(film.title).font(.subheadline.weight(.medium)).lineLimit(1)
+                Text(film.facts).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+            }
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .videoPreview(film.video)
+    }
+}
+
+/// YouTube'daki yatay görsel.
+struct WebPicture: View {
+    let url: URL?
+
+    var body: some View {
+        Color.clear
+            .aspectRatio(16 / 9, contentMode: .fit)
+            .overlay {
+                AsyncImage(url: url) { image in
+                    image.resizable().aspectRatio(contentMode: .fill)
+                } placeholder: {
+                    Rectangle().fill(.fill.tertiary)
+                }
+            }
+            .clipped()
+            .accessibilityHidden(true)
+    }
+}
+
+extension FreeFilm {
+    fileprivate var facts: String { "\(minutes) dk · \(owner)" }
+}
+
+struct FreeFilmsView: View {
+    let group: FreeFilms.Group
+
+    var body: some View {
+        ScrollView {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 160), spacing: 12, alignment: .top)], spacing: 18) {
+                ForEach(group.films) { FilmCard(film: $0, list: group.list) }
+            }
+            .padding()
+        }
+        .navigationTitle(group.genre)
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}

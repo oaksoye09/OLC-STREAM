@@ -1,0 +1,68 @@
+import Foundation
+
+/// Bir kanalda şu an oynayan film.
+public struct FilmOnAir: Identifiable, Hashable, Sendable {
+    public var id: String { channel.id }
+    public let channel: MediaItem
+    public let programme: Programme
+    /// Filmin görseli ve puanı. Hangi film olduğundan emin olunamazsa boştur.
+    public let info: TitleInfo?
+
+    public init(channel: MediaItem, programme: Programme, info: TitleInfo?) {
+        self.channel = channel
+        self.programme = programme
+        self.info = info
+    }
+}
+
+extension Programme {
+    /// Yayın akışı türü bildirmez. Sinema kanalındaki 70 dakikadan uzun program film sayılır.
+    func isFilm(on channel: MediaItem, at date: Date) -> Bool {
+        let minutes = end.timeIntervalSince(start) / 60
+        // Akışı olmayan kanalda bazı sunucular kanalın kendi adını yazar.
+        return start <= date && end > date && (70...240).contains(minutes) && title.titleKey != channel.name.titleKey
+    }
+}
+
+extension [Programme] {
+    public func film(on channel: MediaItem, at date: Date = .now) -> Programme? {
+        first { $0.isFilm(on: channel, at: date) }
+    }
+}
+
+extension Catalog {
+    private static let filmStems = ["sinema", "film", "movie", "cine", "yesilcam"]
+
+    /// Adında sinema geçen kanallar. `preferred` (son izlenenler, favoriler) başa gelir, diğer ülkelerinkiler sona.
+    public func filmChannels(preferred: [MediaItem] = [], limit: Int = 32) -> [MediaItem] {
+        let isFilm = { (item: MediaItem) in
+            let words = item.name.searchKey.split { !($0.isLetter || $0.isNumber) }
+            return words.contains { word in Self.filmStems.contains { word.hasPrefix($0) } }
+                || zip(words, words.dropFirst()).contains { $0 == "box" && $1 == "office" }
+        }
+        let rank = { (group: LiveGroup) in group == .movies ? 0 : group == .abroad ? 2 : 1 }
+        let groups = (0...2).flatMap { place in liveSections.filter { $0.group != .radio && rank($0.group) == place } }
+        var names = Set<String>()
+        var channels: [MediaItem] = []
+        for item in preferred + groups.flatMap(\.sections).flatMap(\.items) where channels.count < limit {
+            if isFilm(item), names.insert(item.name.titleKey).inserted { channels.append(item) }
+        }
+        return channels
+    }
+}
+
+extension [FilmOnAir] {
+    /// Aynı film bir kez görünür. Önce görseli bulunanlar, aralarında puanı yüksek olan başta.
+    public var ranked: [FilmOnAir] {
+        var films = Set<String>()
+        return enumerated()
+            .sorted { first, second in
+                let (a, b) = (first.element.info, second.element.info)
+                if (a == nil) != (b == nil) { return a != nil }
+                let (x, y) = (a?.rating ?? 0, b?.rating ?? 0)
+                return x == y ? first.offset < second.offset : x > y
+            }
+            .map(\.element)
+            .filter { films.insert($0.info?.id ?? $0.programme.title.titleKey).inserted }
+    }
+}

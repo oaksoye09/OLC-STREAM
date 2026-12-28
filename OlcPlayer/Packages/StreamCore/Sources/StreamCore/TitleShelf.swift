@@ -1,0 +1,128 @@
+import Foundation
+
+/// Ana sayfadaki bir afiş sırası.
+public struct TitleShelf: Hashable, Identifiable, Sendable {
+    public enum Content: Hashable, Sendable {
+        case popular
+        case topRated
+        case new(year: Int)
+        case turkish
+        case genre(Genre)
+        /// TMDB'deki İngilizce anahtar kelime.
+        case topic(String)
+    }
+
+    public var id: String { "\(kind.rawValue)-\(title)" }
+    public let emoji: String
+    public let title: String
+    public let kind: MediaKind
+    public let content: Content
+
+    /// `hasTMDBKey` olmadan konular ve yerli yapımlar gösterilemez, çünkü anahtarsız katalog bunları ayırmaz.
+    public static func all(hasTMDBKey: Bool, year: Int) -> [TitleShelf] {
+        var shelves = [
+            TitleShelf(emoji: "🔥", title: "Popüler filmler", kind: .movie, content: .popular),
+            TitleShelf(emoji: "🔥", title: "Popüler diziler", kind: .series, content: .popular),
+            // Anahtarsız katalogdaki liste puana göre sıralı değildir.
+            TitleShelf(
+                emoji: "⭐️", title: hasTMDBKey ? "En yüksek puanlı filmler" : "Öne çıkan filmler", kind: .movie,
+                content: .topRated),
+            TitleShelf(
+                emoji: "⭐️", title: hasTMDBKey ? "En yüksek puanlı diziler" : "Öne çıkan diziler", kind: .series,
+                content: .topRated),
+            TitleShelf(emoji: "🎬", title: "Yeni çıkan filmler", kind: .movie, content: .new(year: year)),
+            TitleShelf(emoji: "🎬", title: "Yeni çıkan diziler", kind: .series, content: .new(year: year)),
+        ]
+        if hasTMDBKey {
+            shelves += [
+                TitleShelf(emoji: "🇹🇷", title: "Yerli filmler", kind: .movie, content: .turkish),
+                TitleShelf(emoji: "📺", title: "Yerli diziler", kind: .series, content: .turkish),
+            ]
+        }
+        shelves += genres.filter { hasTMDBKey || $0.1 != .music }.map {
+            TitleShelf(emoji: $0.0, title: $0.1.rawValue, kind: .movie, content: .genre($0.1))
+        }
+        if hasTMDBKey {
+            shelves += topics.map { TitleShelf(emoji: $0.0, title: $0.1, kind: .movie, content: .topic($0.2)) }
+        }
+        return shelves
+    }
+
+    /// "Tümünü gör" ekranında seçilebilen sıralar. Türler dizilerde de seçilebilir.
+    public static func choices(for kind: MediaKind, hasTMDBKey: Bool, year: Int) -> [TitleShelf] {
+        let shelves = all(hasTMDBKey: hasTMDBKey, year: year)
+        guard kind == .series else { return shelves.filter { $0.kind == kind } }
+        return shelves.filter { $0.kind == .series } + shelves.compactMap { shelf in
+            guard case .genre(let genre) = shelf.content, !hasTMDBKey || genre.tmdbID(.series) != nil else { return nil }
+            return TitleShelf(emoji: shelf.emoji, title: shelf.title, kind: .series, content: shelf.content)
+        }
+    }
+
+    private static let genres: [(String, Genre)] = [
+        ("💥", .action), ("😂", .comedy), ("🎭", .drama), ("👻", .horror), ("🕵️", .mystery), ("❤️", .romance),
+        ("🚀", .scienceFiction), ("🧙", .fantasy), ("😱", .thriller), ("🎨", .animation), ("👨‍👩‍👧", .family),
+        ("🗺️", .adventure), ("🚔", .crime), ("⚔️", .war), ("🤠", .western), ("🎥", .documentary), ("🎵", .music),
+        ("📜", .history),
+    ]
+
+    private static let topics: [(String, String, String)] = [
+        ("🧟", "Zombi", "zombie"), ("🎯", "Gerçek hikâyeler", "based on true story"), ("👽", "Uzaylılar", "alien"),
+        ("⏳", "Zaman yolculuğu", "time travel"), ("🌌", "Paralel evrenler", "parallel universe"),
+        ("🤖", "Yapay zekâ", "artificial intelligence (a.i.)"), ("💻", "Sanal gerçeklik", "virtual reality"),
+        ("🌑", "Kıyamet sonrası", "post-apocalyptic future"), ("🦠", "Salgın", "pandemic"), ("🧛", "Vampir", "vampire"),
+        ("😈", "Şeytan", "demon"), ("🔮", "Lanet", "curse"), ("🧙‍♀️", "Cadılar", "witch"), ("👹", "Canavarlar", "monster"),
+        ("🦸", "Süper kahramanlar", "superhero"), ("🏕️", "Hayatta kalma", "survival"), ("🧠", "Hafıza kaybı", "amnesia"),
+        ("🌋", "Doğal afetler", "natural disaster"), ("✈️", "Uçak kazaları", "airplane crash"),
+        ("💰", "Soygun", "heist"), ("🕴️", "Mafya", "mafia"), ("🔪", "Seri katiller", "serial killer"),
+        ("🔒", "Hapishane", "prison"), ("🥷", "Suikastçılar", "assassin"), ("🕶️", "Casuslar", "spy"),
+    ]
+}
+
+/// Ana sayfa sıralarını doldurur. Kullanıcı TMDB anahtarı eklediyse Türkçe ad ve afişler oradan gelir.
+public struct TitleCatalog: Sendable {
+    public let guide: TitleGuide
+    private let tmdb: TMDBClient?
+
+    public init(http: any HTTPFetching, tmdbKey: String) {
+        guide = TitleGuide(http: http)
+        let key = tmdbKey.trimmingCharacters(in: .whitespacesAndNewlines)
+        tmdb = key.isEmpty ? nil : TMDBClient(key: key, http: http)
+    }
+
+    public var hasTMDBKey: Bool { tmdb != nil }
+
+    /// `page` sıfırdan başlar. Liste bittiğinde boş döner.
+    public func titles(of shelf: TitleShelf, page: Int = 0) async throws -> [TitleInfo] {
+        if let tmdb { return try await tmdb.titles(shelf.content, shelf.kind, page: page) }
+        return try await guide.titles(shelf.content, shelf.kind, page: page) ?? []
+    }
+
+    /// Yayın akışında yazan filmin bilgisi. Türkçe adlar ancak TMDB anahtarıyla bulunur.
+    public func film(named name: String) async throws -> TitleInfo? {
+        let hint = TitleHint(names: [name])
+        if let tmdb, let wanted = hint.names.first, let film = try await tmdb.film(named: wanted, year: hint.year) {
+            return try await complete(film)
+        }
+        return try await guide.find(hint, kind: .movie)
+    }
+
+    /// Listedeki özet bilgiyi oyuncular, IMDb puanı ve fragmanla tamamlar.
+    public func complete(_ title: TitleInfo) async throws -> TitleInfo {
+        guard let tmdb, let id = title.tmdbID, title.id.hasPrefix("tmdb:") else {
+            return try await guide.info(title.id, kind: title.kind)
+        }
+        guard let imdbID = try await tmdb.imdbID(of: id, title.kind) else { return title }
+        return try await guide.info(imdbID, kind: title.kind).localized(by: title)
+    }
+}
+
+extension TitleInfo {
+    /// Türkçe ad, konu ve afiş korunur, kalanı bu bilgiden gelir.
+    fileprivate func localized(by title: TitleInfo) -> TitleInfo {
+        TitleInfo(
+            id: id, kind: kind, name: title.name, year: title.year ?? year, posterURL: title.posterURL ?? posterURL,
+            backgroundURL: title.backgroundURL ?? backgroundURL, logoURL: nil, rating: rating,
+            plot: title.plot ?? plot, genres: genres, cast: cast, runtime: runtime, tmdbID: title.tmdbID,
+            trailerID: trailerID, originalName: name)
+    }
+}

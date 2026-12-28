@@ -1,0 +1,171 @@
+import MetalKit
+import Observation
+import UIKit
+import swift_mdk
+
+/// MDK oynatıcısı. Olayları kendi iş parçacığından bildirdiği için durum düzenli aralıkla sorulur.
+@MainActor
+@Observable
+final class MDKPlayback: NSObject, EmbeddedPlayback, MTKViewDelegate {
+    private(set) var phase = EmbeddedPhase.opening
+    private(set) var time = 0.0
+    private(set) var length = 0.0
+    private(set) var audioTracks: [EmbeddedTrack] = []
+    private(set) var subtitles: [EmbeddedTrack] = []
+
+    @ObservationIgnored var phaseChanged: ((EmbeddedPhase) -> Void)?
+    @ObservationIgnored private let surface: MTKView
+    @ObservationIgnored private let queue: (any MTLCommandQueue)?
+    @ObservationIgnored private var core: Core?
+    @ObservationIgnored private var polling: Task<Void, Never>?
+    @ObservationIgnored private var isPrepared = false
+    @ObservationIgnored private var isPaused = false
+
+    var view: UIView { surface }
+
+    private struct Core: @unchecked Sendable {
+        let player: swift_mdk.Player
+        /// Oynatıcı görünümü sahiplenmeden kullanır, bu yüzden ondan önce silinmemelidir.
+        let surface: MTKView
+    }
+
+    /// Paketin durum adları dışarıya kapalı olduğu için değerleri burada yazılıdır.
+    private enum Status {
+        static let loaded: Int32 = 1 << 2
+        static let stalled: Int32 = 1 << 3
+        static let buffering: Int32 = 1 << 4
+        static let end: Int32 = 1 << 6
+        static let invalid: Int32 = .min
+    }
+
+    init(url: URL, opensFast: Bool) {
+        let device = MTLCreateSystemDefaultDevice()
+        surface = MTKView(frame: .zero, device: device)
+        queue = device?.makeCommandQueue()
+        super.init()
+        surface.backgroundColor = .black
+        surface.isUserInteractionEnabled = false
+        guard let queue else { return }
+        let player = swift_mdk.Player()
+        player.videoDecoders = ["VT", "FFmpeg", "dav1d"]
+        player.setRenderTarget(surface, commandQueue: queue)
+        player.setTimeout(15_000, callback: nil)
+        if opensFast { player.setBufferRange(msMin: 500, msMax: 10_000) }
+        player.media = url.absoluteString
+        core = Core(player: player, surface: surface)
+        surface.delegate = self
+    }
+
+    func play() {
+        guard let player = core?.player else { return change(to: .failed) }
+        UIApplication.shared.isIdleTimerDisabled = true
+        isPaused = false
+        player.state = .Playing
+        if phase == .paused { change(to: .playing) }
+        guard !isPrepared else { return }
+        isPrepared = true
+        polling = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .milliseconds(100))
+                guard let self, !Task.isCancelled else { return }
+                readState()
+            }
+        }
+    }
+
+    func pause() {
+        isPaused = true
+        core?.player.state = .Paused
+        UIApplication.shared.isIdleTimerDisabled = false
+        change(to: .paused)
+    }
+
+    func stop() {
+        phaseChanged = nil
+        polling?.cancel()
+        surface.delegate = nil
+        surface.isPaused = true
+        guard let core else { return }
+        self.core = nil
+        UIApplication.shared.isIdleTimerDisabled = false
+        // Kapanış ağ bağlantısını beklediği için ana iş parçacığında yapılmaz.
+        DispatchQueue.global(qos: .userInitiated).async {
+            core.player.state = .Stopped
+            _ = core.player.waitFor(.Stopped, timeout: 5_000)
+            DispatchQueue.main.async { _ = core.surface }
+        }
+    }
+
+    func seek(to seconds: Double) {
+        guard length > 0, let player = core?.player else { return }
+        time = min(max(seconds, 0), length)
+        _ = player.seek(Int64(time * 1000), callback: nil)
+    }
+
+    func selectAudio(_ id: String) {
+        guard let track = Int(id), let player = core?.player else { return }
+        player.activeAudioTracks = [track]
+        readTracks(player)
+    }
+
+    func selectSubtitle(_ id: String?) {
+        guard let player = core?.player else { return }
+        player.activeSubtitleTracks = id.flatMap { Int($0) }.map { [$0] } ?? []
+        readTracks(player)
+    }
+
+    // MARK: - Durum
+
+    private func readState() {
+        guard let player = core?.player else { return }
+        let status = player.mediaStatus.rawValue
+        if status & Status.invalid != 0 { return change(to: .failed) }
+        if status & Status.end != 0 { return change(to: .ended) }
+        guard status & Status.loaded != 0 else { return }
+        if length == 0, audioTracks.isEmpty { readTracks(player) }
+        time = Double(player.position) / 1000
+        guard !isPaused else { return }
+        let isWaiting = status & (Status.stalled | Status.buffering) != 0
+        if isWaiting {
+            change(to: .opening)
+        } else if player.position > 0 {
+            change(to: .playing)
+        }
+    }
+
+    private func readTracks(_ player: swift_mdk.Player) {
+        let info = player.mediaInfo
+        length = max(Double(info.duration) / 1000, 0)
+        audioTracks = info.audio.enumerated().map {
+            track($0, $1.metadata, isSelected: player.activeAudioTracks.contains($0))
+        }
+        subtitles = info.subtitle.enumerated().map {
+            track($0, $1.metadata, isSelected: player.activeSubtitleTracks.contains($0))
+        }
+    }
+
+    private func track(_ index: Int, _ metadata: [String: String], isSelected: Bool) -> EmbeddedTrack {
+        let name = [metadata["title"], metadata["language"]].compactMap { $0 }.joined(separator: " · ")
+        return EmbeddedTrack(id: String(index), name: name.isEmpty ? "Parça \(index + 1)" : name, isSelected: isSelected)
+    }
+
+    private func change(to next: EmbeddedPhase) {
+        guard next != phase else { return }
+        phase = next
+        phaseChanged?(next)
+    }
+
+    // MARK: - Çizim
+
+    func mtkView(_ view: MTKView, drawableSizeWillChange size: CGSize) {
+        core?.player.setVideoSurfaceSize(size.width, size.height)
+    }
+
+    func draw(in view: MTKView) {
+        guard let player = core?.player, let drawable = view.currentDrawable, player.renderVideo() >= 0,
+            let buffer = queue?.makeCommandBuffer()
+        else { return }
+        buffer.present(drawable)
+        buffer.commit()
+    }
+}

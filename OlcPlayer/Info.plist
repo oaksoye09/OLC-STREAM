@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>BGTaskSchedulerPermittedIdentifiers</key>
+	<array>
+		<string>com.oaksoye09.OlcPlayer.yenile</string>
+	</array>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>com.oaksoye09.OlcPlayer</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>olcplayer</string>
+			</array>
+		</dict>
+	</array>
+	<!-- Xtream sunucularının çoğu yalnızca http sunar ve adresi kullanıcı girdiği için önceden bilinemez. -->
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsArbitraryLoads</key>
+		<true/>
+	</dict>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Yayın sunucun ev ağındaysa ona bağlanmak için gerekir.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Bulunduğun yerin hava durumunu göstermek için kullanılır.</string>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>audio</string>
+		<string>fetch</string>
+	</array>
+</dict>
+</plist>

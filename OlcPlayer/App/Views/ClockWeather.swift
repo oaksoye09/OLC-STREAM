@@ -1,0 +1,152 @@
+import StreamCore
+import SwiftUI
+
+/// Yayının köşesindeki saat ve hava. İkisi ayrı ayrı kapatılabilir.
+struct ClockWeatherBadge: View {
+    @Environment(WeatherModel.self) private var model
+    @AppStorage(WeatherModel.clockKey) private var showsClock = true
+    @AppStorage(WeatherModel.weatherKey) private var showsWeather = true
+
+    var body: some View {
+        HStack(spacing: 8) {
+            if showsWeather, let weather = model.weather {
+                Label(weather.temperatureText, systemImage: weather.symbol)
+                    .accessibilityLabel("Hava: \(weather.temperatureText), \(weather.summary)")
+            }
+            if showsClock { ClockText() }
+        }
+        .font(.subheadline.weight(.semibold).monospacedDigit())
+        .foregroundStyle(.white)
+        .shadow(color: .black.opacity(0.8), radius: 3)
+        .allowsHitTesting(false)
+        .refreshesWeather(showsWeather)
+    }
+}
+
+/// Canlı sekmesinin üstündeki şehir, hava ve saat satırı.
+struct ClockWeatherRow: View {
+    @Environment(WeatherModel.self) private var model
+    @AppStorage(WeatherModel.clockKey) private var showsClock = true
+    @AppStorage(WeatherModel.weatherKey) private var showsWeather = true
+
+    var body: some View {
+        HStack {
+            if showsWeather, let weather = model.weather {
+                Label {
+                    Text([model.city, weather.temperatureText, weather.summary].compactMap { $0 }.joined(separator: " · "))
+                } icon: {
+                    Image(systemName: weather.symbol).symbolRenderingMode(.multicolor)
+                }
+            }
+            Spacer()
+            if showsClock { ClockText().fontWeight(.semibold).monospacedDigit() }
+        }
+        .font(.subheadline)
+        .padding(.horizontal)
+        .refreshesWeather(showsWeather)
+    }
+}
+
+struct ClockWeatherSettings: View {
+    @Environment(WeatherModel.self) private var model
+    @AppStorage(WeatherModel.clockKey) private var showsClock = true
+    @AppStorage(WeatherModel.weatherKey) private var showsWeather = true
+    @AppStorage(WeatherModel.providerKey) private var provider = ""
+    @AppStorage(WeatherModel.openWeatherKey) private var openWeatherKey = ""
+    @State private var placeText = ""
+    @State private var isSearching = false
+    @State private var placeNotFound = false
+
+    var body: some View {
+        Section {
+            Toggle("Yayında saati göster", isOn: $showsClock)
+            Toggle("Hava durumunu göster", isOn: $showsWeather)
+            if showsWeather {
+                Picker("Hava kaynağı", selection: $provider) {
+                    Text("Dinamik").tag("")
+                    ForEach(WeatherProvider.allCases) { Text($0.name).tag($0.rawValue) }
+                }
+                SecureField("OpenWeather anahtarı (isteğe bağlı)", text: $openWeatherKey)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .onSubmit { model.reload() }
+                if let provider = model.provider {
+                    LabeledContent("Şu an gösterilen", value: provider.name)
+                }
+            }
+            if showsWeather { place }
+        } header: {
+            Text("Saat ve hava durumu")
+        } footer: {
+            Text("Canlı kanalın köşesinde ve Canlı sekmesinin üstünde görünür. Dinamik, bütün kaynaklara sorar ve uçta kalanı eler. OpenWeather için openweathermap.org'dan ücretsiz anahtar alınır. Yerini elle eklersen konum izni gerekmez. Konumun yaklaşık on kilometreye yuvarlanıp sorulan kaynağa gönderilir, şehir adını Apple bulur.")
+        }
+        .onChange(of: provider) { model.reload() }
+    }
+
+    @ViewBuilder
+    private var place: some View {
+        LabeledContent("Konum", value: model.place?.name ?? model.city ?? "Telefonun konumu")
+        HStack {
+            TextField("İl veya ilçe yaz", text: $placeText)
+                .autocorrectionDisabled()
+                .onSubmit(search)
+            if isSearching {
+                ProgressView()
+            } else {
+                Button("Ekle", action: search).disabled(placeText.trimmingCharacters(in: .whitespaces).isEmpty)
+            }
+        }
+        if placeNotFound {
+            Text("Bu yer bulunamadı. İlle birlikte yazmayı dene, örneğin: Kadıköy, İstanbul.")
+                .font(.footnote)
+                .foregroundStyle(.red)
+        }
+        if model.place == nil, model.isDenied {
+            Link("Konum iznini aç", destination: URL(string: UIApplication.openSettingsURLString)!)
+        } else {
+            Button("Telefonun konumunu kullan", systemImage: "location") { model.useCurrentLocation() }
+        }
+    }
+
+    private func search() {
+        let text = placeText.trimmingCharacters(in: .whitespaces)
+        guard !text.isEmpty, !isSearching else { return }
+        isSearching = true
+        placeNotFound = false
+        Task {
+            let isFound = await model.choosePlace(text)
+            placeNotFound = !isFound
+            if isFound { placeText = "" }
+            isSearching = false
+        }
+    }
+}
+
+private struct ClockText: View {
+    var body: some View {
+        TimelineView(.everyMinute) { context in
+            Text(context.date, format: .dateTime.hour().minute())
+        }
+    }
+}
+
+private struct WeatherRefresh: ViewModifier {
+    @Environment(WeatherModel.self) private var model
+    let isOn: Bool
+
+    func body(content: Content) -> some View {
+        content.task(id: isOn) {
+            guard isOn else { return }
+            while !Task.isCancelled {
+                model.refresh()
+                try? await Task.sleep(for: .seconds(5 * 60))
+            }
+        }
+    }
+}
+
+extension View {
+    fileprivate func refreshesWeather(_ isOn: Bool) -> some View {
+        modifier(WeatherRefresh(isOn: isOn))
+    }
+}

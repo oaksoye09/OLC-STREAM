@@ -1,0 +1,150 @@
+import SwiftUI
+
+/// Gömülü oynatıcının görüntüsü.
+struct EmbeddedSurface: UIViewRepresentable {
+    let playback: any EmbeddedPlayback
+
+    func makeUIView(context: Context) -> UIView {
+        let container = UIView()
+        container.isUserInteractionEnabled = false
+        return container
+    }
+
+    func updateUIView(_ container: UIView, context: Context) {
+        let video = playback.view
+        guard video.superview !== container else { return }
+        container.subviews.forEach { $0.removeFromSuperview() }
+        video.frame = container.bounds
+        video.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        container.addSubview(video)
+    }
+}
+
+/// Film ve bölümler için gömülü oynatıcı ekranı: durdurma, sarma, ses ve altyazı seçimi.
+struct EmbeddedScreen: View {
+    let playback: any EmbeddedPlayback
+    @State private var showsControls = true
+    @State private var scrubbing: Double?
+    @State private var interactions = 0
+
+    var body: some View {
+        ZStack {
+            EmbeddedSurface(playback: playback)
+            if playback.phase == .opening { ProgressView().tint(.white) }
+            if showsControls { controls.transition(.opacity) }
+        }
+        .contentShape(.rect)
+        .onTapGesture {
+            interactions += 1
+            withAnimation { showsControls.toggle() }
+        }
+        .task(id: interactions) {
+            try? await Task.sleep(for: .seconds(4))
+            guard !Task.isCancelled, scrubbing == nil else { return }
+            withAnimation { showsControls = false }
+        }
+    }
+
+    private var controls: some View {
+        VStack {
+            HStack(spacing: 20) {
+                Spacer()
+                if playback.canFloat { button("Küçük pencere", "pip.enter") { playback.toggleFloating() } }
+                trackMenus
+            }
+            Spacer()
+            HStack(spacing: 44) {
+                button("10 saniye geri", "gobackward.10") { playback.seek(to: playback.time - 10) }
+                if playback.phase == .playing {
+                    button("Duraklat", "pause.fill") { playback.pause() }
+                } else {
+                    button("Oynat", "play.fill") { playback.play() }
+                }
+                button("10 saniye ileri", "goforward.10") { playback.seek(to: playback.time + 10) }
+            }
+            .font(.largeTitle)
+            Spacer()
+            if playback.length > 0 { timeline }
+        }
+        .foregroundStyle(.white)
+        .padding()
+        .background(.black.opacity(0.45))
+    }
+
+    private var timeline: some View {
+        HStack(spacing: 12) {
+            Text(Self.text(scrubbing ?? playback.time))
+            Slider(
+                value: Binding(get: { scrubbing ?? min(playback.time, playback.length) }, set: { scrubbing = $0 }),
+                in: 0...playback.length
+            ) { isEditing in
+                interactions += 1
+                guard !isEditing, let target = scrubbing else { return }
+                playback.seek(to: target)
+                scrubbing = nil
+            }
+            .accessibilityLabel("Konum")
+            Text(Self.text(playback.length))
+        }
+        .font(.caption.monospacedDigit())
+    }
+
+    @ViewBuilder
+    private var trackMenus: some View {
+        let audio = playback.audioTracks
+        if audio.count > 1 {
+            Menu("Ses", systemImage: "waveform") {
+                ForEach(audio) { track in choice(track) { playback.selectAudio(track.id) } }
+            }
+            .labelStyle(.iconOnly)
+        }
+        let subtitles = playback.subtitles
+        if !subtitles.isEmpty {
+            Menu("Altyazı", systemImage: "captions.bubble") {
+                Button("Kapalı") { playback.selectSubtitle(nil) }
+                ForEach(subtitles) { track in choice(track) { playback.selectSubtitle(track.id) } }
+            }
+            .labelStyle(.iconOnly)
+        }
+    }
+
+    @ViewBuilder
+    private func choice(_ track: EmbeddedTrack, select: @escaping () -> Void) -> some View {
+        if track.isSelected {
+            Button(track.name, systemImage: "checkmark", action: select)
+        } else {
+            Button(track.name, action: select)
+        }
+    }
+
+    private func button(_ title: String, _ symbol: String, action: @escaping () -> Void) -> some View {
+        Button(title, systemImage: symbol) {
+            interactions += 1
+            action()
+        }
+        .labelStyle(.iconOnly)
+        .frame(minWidth: 44, minHeight: 44)
+    }
+
+    private static func text(_ seconds: Double) -> String {
+        let duration = Duration.seconds(Int(seconds))
+        return seconds >= 3600
+            ? duration.formatted(.time(pattern: .hourMinuteSecond))
+            : duration.formatted(.time(pattern: .minuteSecond))
+    }
+}
+
+/// Oynatıcı seçimi. Boş değer otomatik demektir.
+struct EnginePicker: View {
+    @AppStorage(PlayerEngine.storageKey) private var chosen = ""
+
+    var body: some View {
+        // Eski sürümden veya yedekten kalan, artık olmayan oynatıcı otomatik sayılır.
+        Picker(selection: Binding(get: { PlayerEngine(rawValue: chosen)?.rawValue ?? "" }, set: { chosen = $0 })) {
+            Text("Otomatik").tag("")
+            ForEach(PlayerEngine.allCases) { Text($0.name).tag($0.rawValue) }
+        } label: {
+            Label("Oynatıcı", systemImage: "play.rectangle.on.rectangle")
+        }
+    }
+}

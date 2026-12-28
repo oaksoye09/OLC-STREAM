@@ -1,0 +1,351 @@
+import StreamCore
+import SwiftUI
+
+/// Bir bölümün (canlı, film, dizi) kategorileri ve araması.
+struct LibraryView: View {
+    @Environment(AppModel.self) private var model
+    let kind: MediaKind
+    @AppStorage(LiveSettings.opening) private var opening = LiveOpening.home
+    @AppStorage(LiveSettings.startsChannel) private var startsChannel = true
+    @AppStorage(LiveSettings.lastCategory) private var lastCategory = ""
+    @State private var path = NavigationPath()
+    @State private var hasOpened = false
+    @State private var query = ""
+    @State private var showsAccounts = false
+    @State private var showsAddSource = false
+    @State private var showsArrange = false
+
+    var body: some View {
+        NavigationStack(path: $path) {
+            content
+                .navigationTitle(kind.title)
+                .mediaDestinations()
+                .toolbar {
+                    accountMenu
+                }
+        }
+        .sheet(isPresented: $showsAccounts) { AccountsView() }
+        .sheet(isPresented: $showsAddSource) { AddSourceView() }
+        .task { await model.loadIfNeeded(kind) }
+    }
+
+    /// Hesapların içeriği tek dokunuşla gizlenir veya gösterilir.
+    @ViewBuilder
+    private var accountMenu: some View {
+        if model.sources.count > 1 {
+            Menu("Hesaplar", systemImage: "person.crop.circle") {
+                Section("Gösterilen hesaplar") {
+                    ForEach(model.sources) { source in
+                        Toggle(
+                            source.name,
+                            isOn: Binding(get: { model.isShown(source) }, set: { model.setShown($0, source) })
+                        )
+                        .disabled(model.isShown(source) && !model.canHideMore)
+                    }
+                }
+                .menuActionDismissBehavior(.disabled)
+                Button("Hesapları yönet", systemImage: "gearshape") { showsAccounts = true }
+                Button("Hesap ekle", systemImage: "plus") { showsAddSource = true }
+            }
+        } else {
+            Button("Hesaplar", systemImage: "person.crop.circle") { showsAccounts = true }
+        }
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        if model.supports(kind) {
+            loadedContent
+        } else if !model.sources.isEmpty {
+            ContentUnavailableView(
+                "Bu bölüm için Xtream hesabı gerekli", systemImage: kind.symbol,
+                description: Text("Eklediğin M3U listesindeki her şey Canlı sekmesinde."))
+        } else if kind == .live {
+            ScrollView {
+                VStack(spacing: 32) {
+                    FreeTelevision()
+                    addAccountPrompt
+                }
+                .padding(.vertical)
+            }
+        } else {
+            addAccountPrompt
+        }
+    }
+
+    private var addAccountPrompt: some View {
+        ContentUnavailableView {
+            Label("Hesabını ekle", systemImage: "person.badge.plus")
+        } description: {
+            Text("Diğer yayınlar kendi Xtream hesabından, M3U listenden veya eklentinden gelir.")
+        } actions: {
+            Button("Hesap ekle") { showsAddSource = true }
+                .buttonStyle(.borderedProminent)
+        }
+    }
+
+    @ViewBuilder
+    private var loadedContent: some View {
+        switch model.state(of: kind) {
+        case .idle, .loading:
+            ProgressView("Yükleniyor")
+        case .failed(let message):
+            ContentUnavailableView {
+                Label("Yüklenemedi", systemImage: "wifi.exclamationmark")
+            } description: {
+                Text(message)
+            } actions: {
+                Button("Yeniden dene") { Task { await model.load(kind) } }
+                    .buttonStyle(.borderedProminent)
+            }
+        case .loaded(let catalog):
+            CatalogList(kind: kind, catalog: catalog, query: query)
+                .onAppear { openLive(catalog) }
+                .searchable(text: $query, prompt: "\(kind.title) ara")
+                .autocorrectionDisabled()
+                .refreshable { await model.load(kind) }
+                .toolbar {
+                    ToolbarItem(placement: .topBarLeading) {
+                        Button("Sırala", systemImage: "arrow.up.arrow.down") { showsArrange = true }
+                    }
+                }
+                .sheet(isPresented: $showsArrange) { ArrangeView(kind: kind, catalog: catalog, model: model) }
+        }
+    }
+
+    /// Uygulama açılınca ayarda seçilen yere gider. Orası boşsa ana ekranda kalır.
+    private func openLive(_ catalog: Catalog) {
+        guard kind == .live, !hasOpened else { return }
+        hasOpened = true
+        var channels: [MediaItem] = []
+        switch opening {
+        case .home:
+            return
+        case .lastCategory:
+            guard let section = catalog.section(id: lastCategory) else { return }
+            path.append(section.category)
+            channels = section.items
+        case .lastChannel:
+            guard !model.recents.isEmpty else { return }
+            path.append(LiveList.recents)
+            channels = model.recents
+        case .favorites:
+            channels = model.favorites.filter { $0.kind == .live }
+            guard !channels.isEmpty else { return }
+            path.append(LiveList.favorites)
+        }
+        guard startsChannel else { return }
+        let known = Set(channels.map(\.id))
+        if let channel = model.recents.first(where: { known.contains($0.id) }) ?? channels.first {
+            path.append(channel)
+        }
+    }
+}
+
+private enum LiveList: Hashable {
+    case recents
+    case favorites
+}
+
+private struct CatalogList: View {
+    private struct Newest: Hashable {}
+
+    @Environment(AppModel.self) private var model
+    let kind: MediaKind
+    let catalog: Catalog
+    let query: String
+    @AppStorage(LiveSettings.lastCategory) private var lastCategory = ""
+
+    private var sections: [Catalog.Section] {
+        arranged(catalog.sections)
+    }
+
+    private func arranged(_ sections: [Catalog.Section]) -> [Catalog.Section] {
+        sections.arranged(by: model.order(of: .categories, in: kind), id: \.category.id)
+    }
+
+    private var isSearching: Bool {
+        !query.trimmingCharacters(in: .whitespaces).isEmpty
+    }
+
+    var body: some View {
+        if isSearching {
+            let results = catalog.search(query)
+            if results.isEmpty {
+                ContentUnavailableView.search(text: query)
+            } else {
+                List(results) { MediaRow(item: $0) }
+                    .listStyle(.insetGrouped)
+            }
+        } else if catalog.isEmpty {
+            ContentUnavailableView("Hesabında bu bölümde içerik yok", systemImage: "tray")
+        } else {
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 28) {
+                    ForEach(model.failureMessages(of: kind), id: \.self) { message in
+                        Label(message, systemImage: "exclamationmark.triangle")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                            .padding(.horizontal)
+                    }
+                    if kind == .live { liveLists } else { filmLists }
+                }
+                .padding(.vertical)
+            }
+            .navigationDestination(for: LiveGroup.self) { group in
+                List {
+                    CategoryLinks(sections: arranged(catalog.liveSections.first { $0.group == group }?.sections ?? []))
+                }
+                .navigationTitle(group.rawValue)
+                .navigationBarTitleDisplayMode(.inline)
+            }
+            .navigationDestination(for: Genre.self) { genre in
+                CategoryView(
+                    title: genre.rawValue, items: catalog.genres.first { $0.genre == genre }?.items ?? [])
+            }
+            .navigationDestination(for: Newest.self) { _ in
+                CategoryView(title: "Yeni eklenenler", items: catalog.newest)
+            }
+            .navigationDestination(for: LiveList.self) { list in
+                switch list {
+                case .recents: CategoryView(title: "Son izlenenler", items: model.recents)
+                case .favorites: CategoryView(title: "Favori kanallar", items: model.favorites.filter { $0.kind == .live })
+                }
+            }
+            .navigationDestination(for: MediaCategory.self) { category in
+                CategoryView(title: category.name, items: catalog.section(id: category.id)?.items ?? [])
+                    .onAppear { if kind == .live { lastCategory = category.id } }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var liveLists: some View {
+        OnAirFilms()
+        ClockWeatherRow()
+        if !model.recents.isEmpty {
+            Shelf(title: "Son izlenenler") {
+                NavigationLink("Tümü", value: LiveList.recents)
+            } content: {
+                ForEach(model.recents.prefix(12)) { ChannelCard(item: $0) }
+            }
+        }
+        favoriteShelf
+        newestShelf
+        RowGroup(title: "Kategoriler") {
+            ForEach(catalog.liveSections.arranged(by: model.order(of: .groups, in: kind), id: \.group.rawValue)) { group in
+                let count = group.sections.reduce(0) { $0 + $1.items.count }
+                if group.sections.count == 1 {
+                    // Altında tek kategori varsa araya boş bir adım konmaz.
+                    GroupRow(title: group.group.rawValue, count: count, value: group.sections[0].category)
+                } else {
+                    GroupRow(title: group.group.rawValue, count: count, value: group.group)
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var filmLists: some View {
+        favoriteShelf
+        newestShelf
+        if !catalog.genres.isEmpty {
+            RowGroup(title: "Türler") {
+                ForEach(catalog.genres.arranged(by: model.order(of: .groups, in: kind), id: \.genre.rawValue)) { group in
+                    GroupRow(title: group.genre.rawValue, count: group.items.count, value: group.genre)
+                }
+            }
+        }
+        RowGroup(title: "Kategoriler") {
+            ForEach(sections) { section in
+                GroupRow(title: section.category.name, count: section.items.count, value: section.category)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var newestShelf: some View {
+        if !catalog.newest.isEmpty {
+            Shelf(title: "Yeni eklenenler") {
+                NavigationLink("Tümü", value: Newest())
+            } content: {
+                ForEach(catalog.newest.prefix(12)) { item in
+                    if kind == .live {
+                        ChannelCard(item: item)
+                    } else {
+                        PosterCell(item: item).frame(width: 116)
+                    }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var favoriteShelf: some View {
+        let favorites = model.favorites.filter { $0.kind == kind }
+        if !favorites.isEmpty {
+            Shelf(title: "Favorilerin") {
+                ForEach(favorites) { item in
+                    if kind == .live {
+                        ChannelCard(item: item)
+                    } else {
+                        PosterCell(item: item).frame(width: 116)
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// Hesap gerektirmeyen televizyon kanalları. Yalnızca hesap eklenmemişken görünür, hepsi Keşfet'te de var.
+private struct FreeTelevision: View {
+    var body: some View {
+        RowGroup(title: "Ücretsiz kanallar") {
+            ForEach(WebVideoList.television) { VideoListRow(list: $0) }
+        }
+    }
+}
+
+private struct CategoryLinks: View {
+    let sections: [Catalog.Section]
+
+    var body: some View {
+        ForEach(sections) { section in
+            NavigationLink(value: section.category) {
+                CountRow(title: section.category.name, count: section.items.count)
+            }
+        }
+    }
+}
+
+struct CountRow: View {
+    let title: String
+    let count: Int
+
+    var body: some View {
+        LabeledContent(title, value: count, format: .number)
+    }
+}
+
+struct CategoryView: View {
+    let title: String
+    let items: [MediaItem]
+
+    var body: some View {
+        Group {
+            if items.first?.kind == .live {
+                List(items) { MediaRow(item: $0) }
+                    .listStyle(.insetGrouped)
+            } else {
+                ScrollView {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 104), spacing: 12, alignment: .top)], spacing: 16) {
+                        ForEach(items) { PosterCell(item: $0) }
+                    }
+                    .padding()
+                }
+            }
+        }
+        .navigationTitle(title)
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}

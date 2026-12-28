@@ -1,0 +1,149 @@
+import AVKit
+@preconcurrency import KSPlayer
+import Observation
+import UIKit
+
+/// KSPlayer'ın FFmpeg oynatıcısı. Gömülü altyazıyı kendisi çizmediği için altyazı seçimi sunmaz.
+@MainActor
+@Observable
+final class KSPlayback: EmbeddedPlayback {
+    private(set) var phase = EmbeddedPhase.opening
+    private(set) var time = 0.0
+    private(set) var length = 0.0
+
+    @ObservationIgnored let view = UIView()
+    @ObservationIgnored var phaseChanged: ((EmbeddedPhase) -> Void)?
+    @ObservationIgnored private let player: KSMEPlayer
+    @ObservationIgnored private var clock: Task<Void, Never>?
+    @ObservationIgnored private var isPaused = false
+    @ObservationIgnored private var isPrepared = false
+    @ObservationIgnored private var isStopped = false
+
+    init(url: URL, opensFast: Bool) {
+        let options = KSOptions()
+        options.isSecondOpen = opensFast
+        options.preferredForwardBufferDuration = opensFast ? 1 : 3
+        options.canStartPictureInPictureAutomaticallyFromInline = false
+        // Mikrosaniye. Yanıt vermeyen sunucuda sıradaki oynatıcıya geçilebilsin.
+        options.formatContextOptions["rw_timeout"] = 15_000_000
+        player = KSMEPlayer(url: url, options: options)
+        view.backgroundColor = .black
+        view.isUserInteractionEnabled = false
+        player.delegate = self
+        player.contentMode = .scaleAspectFit
+        if let video = player.view {
+            video.frame = view.bounds
+            video.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+            view.addSubview(video)
+        }
+    }
+
+    func play() {
+        UIApplication.shared.isIdleTimerDisabled = true
+        isPaused = false
+        guard isPrepared else {
+            isPrepared = true
+            player.prepareToPlay()
+            clock = Task { [weak self] in
+                while !Task.isCancelled {
+                    self?.updateTime()
+                    try? await Task.sleep(for: .milliseconds(500))
+                }
+            }
+            return
+        }
+        player.play()
+    }
+
+    func pause() {
+        isPaused = true
+        player.pause()
+        UIApplication.shared.isIdleTimerDisabled = false
+        change(to: .paused)
+    }
+
+    func stop() {
+        guard !isStopped else { return }
+        isStopped = true
+        phaseChanged = nil
+        clock?.cancel()
+        if player.pipController?.isPictureInPictureActive == true {
+            player.pipController?.stopPictureInPicture()
+        }
+        player.delegate = nil
+        player.shutdown()
+        UIApplication.shared.isIdleTimerDisabled = false
+    }
+
+    func seek(to seconds: Double) {
+        guard length > 0 else { return }
+        time = min(max(seconds, 0), length)
+        let resumes = !isPaused
+        // KSPlayer bunu kendi okuma iş parçacığından çağırır.
+        player.seek(time: time) { @Sendable [weak self] _ in
+            Task { @MainActor [weak self] in
+                guard let self, resumes, !isStopped, !isPaused else { return }
+                player.play()
+            }
+        }
+    }
+
+    var audioTracks: [EmbeddedTrack] {
+        player.tracks(mediaType: .audio).map { track in
+            EmbeddedTrack(
+                id: String(track.trackID), name: track.language ?? track.name, isSelected: track.isEnabled)
+        }
+    }
+    let subtitles: [EmbeddedTrack] = []
+
+    func selectAudio(_ id: String) {
+        guard let track = player.tracks(mediaType: .audio).first(where: { String($0.trackID) == id }) else { return }
+        player.select(track: track)
+    }
+
+    func selectSubtitle(_ id: String?) {}
+
+    var canFloat: Bool {
+        (phase == .playing || phase == .paused) && AVPictureInPictureController.isPictureInPictureSupported()
+    }
+
+    func toggleFloating() {
+        guard let window = player.pipController else { return }
+        if window.isPictureInPictureActive {
+            window.stopPictureInPicture()
+        } else {
+            window.startPictureInPicture()
+        }
+    }
+
+    private func updateTime() {
+        time = player.currentPlaybackTime
+        length = max(player.duration, 0)
+    }
+
+    private func change(to next: EmbeddedPhase) {
+        guard !isStopped, next != phase else { return }
+        phase = next
+        phaseChanged?(next)
+    }
+}
+
+extension KSPlayback: MediaPlayerDelegate {
+    func readyToPlay(player: some MediaPlayerProtocol) {
+        if !isStopped, !isPaused { player.play() }
+    }
+
+    func changeLoadState(player: some MediaPlayerProtocol) {
+        guard player.playbackState == .playing else { return }
+        change(to: player.loadState == .playable ? .playing : .opening)
+        // Ana ekrana dönünce küçük pencere kendiliğinden açılır.
+        self.player.pipController?.canStartPictureInPictureAutomaticallyFromInline = true
+    }
+
+    func changeBuffering(player: some MediaPlayerProtocol, progress: Int) {}
+    func playBack(player: some MediaPlayerProtocol, loopCount: Int) {}
+
+    func finish(player: some MediaPlayerProtocol, error: Error?) {
+        change(to: error == nil ? .ended : .failed)
+    }
+}

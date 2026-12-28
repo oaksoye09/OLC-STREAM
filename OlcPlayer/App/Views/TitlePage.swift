@@ -1,0 +1,223 @@
+import StreamCore
+import SwiftUI
+
+/// Film ve dizi sayfalarının ortak görünümü: büyük görsel, künye, düğmeler, konu ve oyuncular.
+struct TitlePage<Poster: View, Actions: View, Extra: View>: View {
+    let name: String
+    let info: TitleInfo?
+    /// Hesabın verdiği bilgi, tanıtım bilgisi bulunamazsa kullanılır.
+    var facts: [String] = []
+    var plot: String?
+    var cast: String?
+    @ViewBuilder let poster: Poster
+    @ViewBuilder let actions: Actions
+    @ViewBuilder let extra: Extra
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 20) {
+                if let background = info?.backgroundURL { TitleBackdrop(url: background) }
+                HStack(alignment: .top, spacing: 16) {
+                    poster
+                        .frame(width: 104, height: 156)
+                        .clipShape(.rect(cornerRadius: 12))
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text(name).font(.title2.bold())
+                        RatingLabel(info: info)
+                        Text(factLine).font(.subheadline).foregroundStyle(.secondary)
+                    }
+                }
+                .padding(.horizontal)
+                VStack(alignment: .leading, spacing: 12) {
+                    actions
+                    if let info, let trailer = info.trailer {
+                        NavigationLink(value: trailer) {
+                            Label("Fragman", systemImage: "play.rectangle").frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.bordered)
+                        .controlSize(.large)
+                    }
+                }
+                .padding(.horizontal)
+                // Hesabın konusu Türkçe olabilir, bu yüzden önce o gösterilir.
+                if let text = plot ?? info?.plot { paragraph("Konu", text) }
+                extra
+                if let text = cast ?? castLine { paragraph("Oyuncular", text) }
+                if let page = info?.page {
+                    Link("IMDb sayfası", destination: page).font(.footnote).padding(.horizontal)
+                }
+            }
+            .padding(.bottom, 32)
+        }
+        .navigationTitle(name)
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private var factLine: String {
+        guard let info else { return facts.joined(separator: " · ") }
+        let genres = info.genres.prefix(3).map(\.rawValue).joined(separator: ", ")
+        return [info.year.map(String.init), info.runtime, genres.isEmpty ? nil : genres]
+            .compactMap { $0 }.joined(separator: " · ")
+    }
+
+    private var castLine: String? {
+        guard let cast = info?.cast, !cast.isEmpty else { return nil }
+        return cast.joined(separator: ", ")
+    }
+
+    private func paragraph(_ title: String, _ text: String) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(title).font(.headline).accessibilityAddTraits(.isHeader)
+            Text(text).foregroundStyle(.secondary)
+        }
+        .padding(.horizontal)
+    }
+}
+
+/// Altı sayfaya karışan geniş görsel.
+struct TitleBackdrop: View {
+    let url: URL
+
+    var body: some View {
+        Color.clear
+            .aspectRatio(16 / 9, contentMode: .fit)
+            .overlay {
+                AsyncImage(url: url) { $0.resizable().scaledToFill() } placeholder: { Color(.secondarySystemBackground) }
+            }
+            .clipped()
+            .overlay(alignment: .bottom) {
+                LinearGradient(colors: [.clear, Color(.systemBackground)], startPoint: .top, endPoint: .bottom)
+                    .frame(height: 90)
+            }
+            .accessibilityHidden(true)
+    }
+}
+
+/// IMDb puanı. Puan bilinmiyorsa hiçbir şey göstermez.
+struct RatingLabel: View {
+    let info: TitleInfo?
+
+    var body: some View {
+        if let rating = info?.rating {
+            HStack(spacing: 6) {
+                Text("IMDb")
+                    .font(.caption.weight(.heavy))
+                    .foregroundStyle(.black)
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 2)
+                    .background(Color(red: 0.96, green: 0.77, blue: 0.09), in: .rect(cornerRadius: 4))
+                Text(rating, format: .number.precision(.fractionLength(1))).font(.subheadline.bold())
+            }
+            .accessibilityElement(children: .combine)
+        }
+    }
+}
+
+extension TitleInfo {
+    var trailer: WatchRequest? {
+        guard let trailerID else { return nil }
+        let video = WebVideo(id: trailerID, name: "Fragman: \(name)")
+        return WatchRequest(video: video, list: WebVideoList(title: "Fragman", videos: [video]))
+    }
+}
+
+/// Tanıtım sıralarındaki afiş.
+struct TitleCard: View {
+    let title: TitleInfo
+
+    var body: some View {
+        NavigationLink(value: title) {
+            VStack(alignment: .leading, spacing: 4) {
+                TitlePoster(title: title)
+                    .aspectRatio(2 / 3, contentMode: .fit)
+                    .clipShape(.rect(cornerRadius: 14))
+                Text(title.name).font(.subheadline).lineLimit(1).padding(.top, 4)
+                Text(title.year.map(String.init) ?? " ").font(.caption).foregroundStyle(.secondary)
+            }
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+struct TitlePoster: View {
+    let title: TitleInfo
+
+    var body: some View {
+        Color.clear
+            .overlay {
+                AsyncImage(url: title.posterURL) { phase in
+                    if let image = phase.image {
+                        image.resizable().scaledToFill()
+                    } else {
+                        Rectangle().fill(.fill.secondary)
+                            .overlay { Image(systemName: title.kind.symbol).foregroundStyle(.secondary) }
+                    }
+                }
+            }
+            .clipped()
+            .accessibilityHidden(true)
+    }
+}
+
+/// Tanıtım sıralarından açılan sayfa. İçerik kullanıcının hesaplarındaysa oradan izlenir.
+struct TitleView: View {
+    @Environment(AppModel.self) private var model
+    @Environment(Notifier.self) private var notifier
+    let title: TitleInfo
+    @State private var info: TitleInfo?
+    /// Aranırken boştur.
+    @State private var matches: [MediaItem]?
+
+    var body: some View {
+        TitlePage(name: title.name, info: info ?? title) {
+            TitlePoster(title: title)
+        } actions: {
+            if let matches {
+                if matches.isEmpty {
+                    Text("Hesaplarında bu adla bulunamadı. Listelerde başka bir adla kayıtlı olabilir.")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                    let isWaiting = notifier.isWaiting(for: info ?? title)
+                    Button {
+                        Task { await notifier.toggleWish(info ?? title) }
+                    } label: {
+                        Label(isWaiting ? "Gelince haber verilecek" : "Gelince haber ver", systemImage: isWaiting ? "bell.fill" : "bell")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.large)
+                } else {
+                    ForEach(matches.prefix(8)) { item in
+                        NavigationLink(value: item) {
+                            VStack {
+                                Label(title.kind == .series ? "Bölümler" : "İzle", systemImage: "play.fill").font(.headline)
+                                Text(source(of: item)).font(.caption).lineLimit(1)
+                            }
+                            .frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .controlSize(.large)
+                    }
+                }
+            } else {
+                ProgressView("Hesaplarında aranıyor").frame(maxWidth: .infinity)
+            }
+        } extra: {
+            EmptyView()
+        }
+        .task {
+            guard matches == nil else { return }
+            await model.loadIfNeeded(title.kind)
+            info = try? await model.titles.complete(title)
+            guard !Task.isCancelled else { return }
+            let wanted = info ?? title
+            let catalog = model.catalog(of: title.kind)
+            // On binlerce ad karşılaştırılabilir, ekran bu sırada donmaz.
+            matches = await Task.detached { catalog?.items(matching: wanted) ?? [] }.value
+        }
+    }
+
+    private func source(of item: MediaItem) -> String {
+        [model.sourceName(of: item), item.name].compactMap { $0 }.joined(separator: " · ")
+    }
+}

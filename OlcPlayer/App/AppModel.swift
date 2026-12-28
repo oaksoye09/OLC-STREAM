@@ -1,0 +1,779 @@
+import Foundation
+import Observation
+import StreamCore
+
+enum LoadState {
+    case idle
+    case loading
+    case loaded(Catalog)
+    case failed(String)
+}
+
+enum PlexError: Error {
+    case noServer
+}
+
+/// Oynatma ekranında açılacak video. Adresi ancak açılırken belirlenir.
+enum Video: Hashable {
+    case movie(MediaItem)
+    case episode(Episode, series: MediaItem)
+    case direct(URL)
+}
+
+/// Bütün hesapları ve onların tek düzende birleştirilmiş içeriğini tutar.
+@MainActor
+@Observable
+final class AppModel {
+    private struct Part: Hashable {
+        let sourceID: UUID
+        let kind: MediaKind
+    }
+
+    private(set) var sources: [Source]
+    private(set) var favorites: [MediaItem]
+    private(set) var recents: [MediaItem]
+    /// Film ve bölümlerde kalınan yer.
+    private(set) var progress: WatchProgress
+    private(set) var saveFailed = false
+    private(set) var lastRefresh: Date?
+    /// İçeriği listelerde gösterilmeyen hesaplar. Favoriler ve son izlenenler etkilenmez.
+    private var hidden: Set<UUID>
+    /// Kullanıcının tür ve kategorilere verdiği sıra.
+    private var orders: [String: [String]]
+    private var merged: [MediaKind: Catalog] = [:]
+    private var loading: Set<Part> = []
+    private var failures: [Part: String] = [:]
+
+    /// Bağlantısı kurulmuş Plex sunucuları.
+    private var plexClients: [UUID: PlexClient] = [:]
+
+    /// Bulunan tanıtım bilgileri. Karşılığı bulunamayanlar da yeniden aranmasın diye `nil` olarak durur.
+    @ObservationIgnored private var infos: [String: TitleInfo?] = [:]
+
+    @ObservationIgnored private var addonClients: [UUID: AddonClient] = [:]
+    @ObservationIgnored private var stalkerClients: [UUID: StalkerClient] = [:]
+
+    /// Hesapların ayrı ayrı içeriği. Ekranlar yalnızca `merged` değerini kullanır.
+    @ObservationIgnored private var parts: [Part: Catalog] = [:]
+    @ObservationIgnored private var mergeRevisions: [MediaKind: Int] = [:]
+    @ObservationIgnored private var requested: Set<MediaKind> = []
+    @ObservationIgnored private let http: any HTTPFetching
+    @ObservationIgnored private let secrets: any SecretStore
+    @ObservationIgnored private let store: LibraryStore
+
+    init(http: any HTTPFetching, secrets: any SecretStore, store: LibraryStore) {
+        self.http = http
+        self.secrets = secrets
+        self.store = store
+        let saved = store.load()
+        if saved == nil, !FileManager.default.fileExists(atPath: store.folder.path) {
+            // Keychain uygulama silinse de kalır. Yeni kurulumda eski hesaplar temizlenir.
+            secrets.deleteAll()
+        }
+        sources = saved?.sources ?? []
+        favorites = saved?.favorites ?? []
+        recents = saved?.recents ?? []
+        progress = store.loadProgress() ?? WatchProgress()
+        hidden = Self.savedHidden
+        orders = UserDefaults.standard.dictionary(forKey: Self.ordersKey) as? [String: [String]] ?? [:]
+    }
+
+    private static var savedHidden: Set<UUID> {
+        Set((UserDefaults.standard.stringArray(forKey: hiddenKey) ?? []).compactMap(UUID.init))
+    }
+
+    static func live() -> AppModel {
+        AppModel(http: URLSessionFetcher(), secrets: DeviceSecretStore(files: .live), store: .live)
+    }
+
+    // MARK: - Hesaplar
+
+    /// Hesabı sunucuda doğrular, sonra kaydeder.
+    func addAccount(_ account: XtreamAccount, name: String) async throws {
+        _ = try await XtreamClient(account: account, http: http).authenticate()
+        let source = Source(name: name.isEmpty ? defaultName : name, kind: .xtream)
+        try secrets.save(.xtream(account), for: source.id)
+        add(source)
+    }
+
+    func addPlaylist(at url: URL, name: String) async throws {
+        if let account = XtreamAccount(playlistURL: url) {
+            return try await addAccount(account, name: name)
+        }
+        let source = Source(name: name.isEmpty ? defaultName : name, kind: .playlistURL)
+        _ = try await Self.fetchPlaylist(url, http: http, store: store, id: source.id)
+        try secrets.save(.playlist(url), for: source.id)
+        add(source)
+    }
+
+    func addPlaylistFile(_ data: Data, name: String) async throws {
+        _ = try await Self.parsePlaylist(data)
+        let source = Source(name: name.isEmpty ? defaultName : name, kind: .playlistFile)
+        try store.savePlaylist(data, for: source.id)
+        add(source)
+    }
+
+    /// Tarayıcıda onaylanan Plex girişini tamamlar ve erişilebilen her sunucuyu ekler.
+    func addPlex(userToken: String, signIn: PlexSignIn, name: String) async throws {
+        let servers = try await signIn.servers(userToken: userToken)
+        guard !servers.isEmpty else { throw PlexError.noServer }
+        let baseName = name.isEmpty ? "Plex" : name
+        for server in servers {
+            let source = Source(name: servers.count == 1 ? baseName : "\(baseName) · \(server.name)", kind: .plex)
+            let access = PlexAccess(device: signIn.device, userToken: userToken, serverID: server.id)
+            try secrets.save(.plex(access), for: source.id)
+            add(source)
+        }
+    }
+
+    func addAddon(at url: URL, name: String) async throws {
+        let client = try await AddonClient.connect(url, http: http)
+        let source = Source(name: name.isEmpty ? client.name : name, kind: .addon)
+        try secrets.save(.addon(url), for: source.id)
+        addonClients[source.id] = client
+        add(source)
+    }
+
+    /// MAC adresini portalda doğrular, sonra kaydeder.
+    func addStalker(_ account: StalkerAccount, name: String) async throws {
+        let client = StalkerClient(account: account, http: http)
+        try await client.authenticate()
+        let source = Source(name: name.isEmpty ? defaultName : name, kind: .stalker)
+        try secrets.save(.stalker(account), for: source.id)
+        stalkerClients[source.id] = client
+        add(source)
+    }
+
+    func plexSignIn() -> PlexSignIn {
+        let key = "plexKimligi"
+        let clientID = UserDefaults.standard.string(forKey: key) ?? UUID().uuidString
+        UserDefaults.standard.set(clientID, forKey: key)
+        return PlexSignIn(device: PlexDevice(clientID: clientID), http: http)
+    }
+
+    func remove(_ source: Source) {
+        plexClients[source.id] = nil
+        addonClients[source.id] = nil
+        stalkerClients[source.id] = nil
+        secrets.delete(id: source.id)
+        store.deleteFiles(for: source.id)
+        sources.removeAll { $0.id == source.id }
+        setHidden(hidden.subtracting([source.id]))
+        favorites.removeAll { $0.sourceID == source.id }
+        recents.removeAll { $0.sourceID == source.id }
+        updateProgress { $0.removeAll(from: source.id) }
+        parts = parts.filter { $0.key.sourceID != source.id }
+        failures = failures.filter { $0.key.sourceID != source.id }
+        save()
+        Task { for kind in MediaKind.allCases { await merge(kind) } }
+    }
+
+    // MARK: - Gösterilen hesaplar
+
+    static let hiddenKey = "gizliHesaplar"
+
+    /// Bütün hesaplar gizlenirse, örneğin görünen son hesap silinirse, hepsi gösterilir.
+    private var shownSources: [Source] {
+        let shown = sources.filter { !hidden.contains($0.id) }
+        return shown.isEmpty ? sources : shown
+    }
+
+    func isShown(_ source: Source) -> Bool {
+        shownSources.contains { $0.id == source.id }
+    }
+
+    /// Son görünen hesap gizlenemez.
+    var canHideMore: Bool {
+        shownSources.count > 1
+    }
+
+    func setShown(_ isShown: Bool, _ source: Source) {
+        guard isShown || canHideMore else { return }
+        setHidden(isShown ? hidden.subtracting([source.id]) : hidden.union([source.id]))
+        Task {
+            for kind in MediaKind.allCases { await merge(kind) }
+            guard isShown else { return }
+            // Gizliyken yüklenmemiş olabilir.
+            for kind in requested.intersection(source.mediaKinds)
+            where parts[Part(sourceID: source.id, kind: kind)] == nil {
+                await load(kind, from: source)
+            }
+        }
+    }
+
+    private func setHidden(_ ids: Set<UUID>) {
+        hidden = ids
+        UserDefaults.standard.set(ids.map(\.uuidString), forKey: Self.hiddenKey)
+    }
+
+    struct AccountReport {
+        let status: AccountStatus
+        /// Sunucunun yanıt süresi, milisaniye.
+        let delay: Int
+    }
+
+    func accountReport(of source: Source) async throws -> AccountReport {
+        let client = try client(for: source.id)
+        let start = ContinuousClock.now
+        let status = try await client.authenticate()
+        return AccountReport(status: status, delay: Int(start.duration(to: .now) / .milliseconds(1)))
+    }
+
+    /// Yalnızca sunucu adresi ve kullanıcı adı ekranda gösterilir, parola gösterilmez.
+    func account(of source: Source) -> XtreamAccount? {
+        try? client(for: source.id).account
+    }
+
+    func rename(_ source: Source, to name: String) {
+        let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty, let index = sources.firstIndex(where: { $0.id == source.id }) else { return }
+        sources[index].name = name
+        save()
+    }
+
+    /// Yeni bilgiyi sunucuda doğrular, sonra eskisinin yerine kaydeder.
+    func update(_ source: Source, account: XtreamAccount) async throws {
+        _ = try await XtreamClient(account: account, http: http).authenticate()
+        try secrets.save(.xtream(account), for: source.id)
+        Task { await refresh(source) }
+    }
+
+    func refresh(_ source: Source) async {
+        for kind in source.mediaKinds where kind == .live || requested.contains(kind) {
+            await load(kind, from: source)
+        }
+    }
+
+    /// Öğenin hangi hesaptan geldiği. Tek hesap varken gereksiz olduğu için boştur.
+    func sourceName(of item: MediaItem) -> String? {
+        sources.count > 1 ? sources.first { $0.id == item.sourceID }?.name : nil
+    }
+
+    /// Kanal birden fazla hesapta varsa hepsinin adı, "Ev · Yazlık" biçiminde.
+    func sourceNames(of item: MediaItem) -> String? {
+        guard sources.count > 1 else { return nil }
+        let ids = Set(variants(of: item).map(\.sourceID))
+        let names = sources.filter { ids.contains($0.id) }.map(\.name)
+        return names.isEmpty ? nil : names.joined(separator: " · ")
+    }
+
+    func variants(of item: MediaItem) -> [MediaItem] {
+        catalog(of: item.kind)?.variants(of: item) ?? [item]
+    }
+
+    /// Hangi yayının sorunsuz oynadığı. Yalnızca telefonda durur.
+    @ObservationIgnored private(set) lazy var streamHistory: StreamHistory = UserDefaults.standard
+        .data(forKey: Self.historyKey)
+        .flatMap { try? JSONDecoder().decode(StreamHistory.self, from: $0) } ?? StreamHistory()
+    private static let historyKey = "yayinGecmisi"
+
+    func updateStreamHistory(_ change: (inout StreamHistory) -> Void) {
+        change(&streamHistory)
+        UserDefaults.standard.set(try? JSONEncoder().encode(streamHistory), forKey: Self.historyKey)
+    }
+
+    // MARK: - İzleme geçmişi ve tanıtım bilgisi
+
+    static let tmdbKey = "tmdbAnahtari"
+
+    @ObservationIgnored private var onAir: (checked: Date, films: [FilmOnAir])?
+
+    var titles: TitleCatalog {
+        TitleCatalog(http: http, tmdbKey: UserDefaults.standard.string(forKey: Self.tmdbKey) ?? "")
+    }
+
+    /// Favori ve izlenen diziler.
+    var followedSeries: [MediaItem] {
+        var seen = Set<String>()
+        return (favorites + progress.continueWatching.map(\.item) + progress.watched)
+            .filter { $0.kind == .series && seen.insert($0.id).inserted }
+    }
+
+    func updateProgress(_ change: (inout WatchProgress) -> Void) {
+        change(&progress)
+        try? store.saveProgress(progress)
+    }
+
+    /// IMDb puanı ve görseller. Aynı yapım olduğundan emin olunamazsa `nil` döner.
+    func info(for item: MediaItem, originalName: String? = nil, tmdbID: Int? = nil) async -> TitleInfo? {
+        if let known = infos[item.id] { return known }
+        let guide = titles.guide
+        do {
+            let info: TitleInfo?
+            if let id = item.addonID, id.hasPrefix("tt") {
+                info = try await guide.info(id, kind: item.kind)
+            } else {
+                let hint = TitleHint(names: [item.name, originalName].compactMap { $0 }, tmdbID: tmdbID)
+                info = try await guide.find(hint, kind: item.kind)
+            }
+            infos[item.id] = .some(info)
+            return info
+        } catch {
+            return nil
+        }
+    }
+
+    var defaultName: String { "IPTV \(sources.count + 1)" }
+
+    private func add(_ source: Source) {
+        sources.append(source)
+        save()
+        Task {
+            for kind in source.mediaKinds where kind == .live || requested.contains(kind) {
+                await load(kind, from: source)
+            }
+        }
+    }
+
+    // MARK: - Sıra
+
+    private static let ordersKey = "listeSirasi"
+
+    private static func orderKey(_ level: ListLevel, _ kind: MediaKind) -> String {
+        "\(kind.rawValue).\(level.rawValue)"
+    }
+
+    func order(of level: ListLevel, in kind: MediaKind) -> [String] {
+        orders[Self.orderKey(level, kind)] ?? []
+    }
+
+    func setOrder(_ order: [String], of level: ListLevel, in kind: MediaKind) {
+        orders[Self.orderKey(level, kind)] = order
+        UserDefaults.standard.set(orders, forKey: Self.ordersKey)
+    }
+
+    // MARK: - Yedek
+
+    func makeBackup() throws -> Backup {
+        Backup(
+            entries: try sources.map { source in
+                Backup.Entry(
+                    source: source,
+                    secret: try secrets.secret(for: source.id),
+                    playlist: source.kind == .playlistFile ? try store.playlist(for: source.id) : nil)
+            },
+            favorites: favorites,
+            recents: recents,
+            orders: orders,
+            progress: progress,
+            settings: try BackupSettings.read())
+    }
+
+    /// Yedektekileri var olanlara ekler, telefondaki hesap ve favorileri silmez. Ayarlar yedekteki gibi olur.
+    func restore(_ backup: Backup) throws {
+        for entry in backup.entries where !sources.contains(where: { $0.id == entry.source.id }) {
+            if let secret = entry.secret { try secrets.save(secret, for: entry.source.id) }
+            if let playlist = entry.playlist { try store.savePlaylist(playlist, for: entry.source.id) }
+            sources.append(entry.source)
+        }
+        favorites += backup.favorites.filter { !isFavorite($0) }
+        let known = Set(recents.map(\.id))
+        recents = Array((recents + backup.recents.filter { !known.contains($0.id) }).prefix(30))
+        orders.merge(backup.orders ?? [:]) { current, saved in current.isEmpty ? saved : current }
+        UserDefaults.standard.set(orders, forKey: Self.ordersKey)
+        if let saved = backup.progress { updateProgress { $0.merge(saved) } }
+        if let settings = backup.settings {
+            BackupSettings.apply(settings)
+            SecureDNS.apply()
+            hidden = Self.savedHidden
+        }
+        save()
+        Task { for kind in requested.union([.live]) { await load(kind) } }
+    }
+
+    // MARK: - İçerik
+
+    func state(of kind: MediaKind) -> LoadState {
+        if let catalog = merged[kind] { return .loaded(catalog) }
+        if loading.contains(where: { $0.kind == kind }) { return .loading }
+        let messages = failureMessages(of: kind)
+        return messages.isEmpty ? .idle : .failed(messages.joined(separator: "\n"))
+    }
+
+    func catalog(of kind: MediaKind) -> Catalog? {
+        merged[kind]
+    }
+
+    /// Yanıt vermeyen hesaplar, "Ad: sorun" biçiminde. Diğer hesaplar çalışmayı sürdürür.
+    func failureMessages(of kind: MediaKind) -> [String] {
+        shownSources.compactMap { source in
+            failures[Part(sourceID: source.id, kind: kind)].map { message in
+                sources.count > 1 ? "\(source.name): \(message)" : message
+            }
+        }
+    }
+
+    /// Listesi hâlâ gelen hesap var mı.
+    func isLoading(_ kind: MediaKind) -> Bool {
+        loading.contains { $0.kind == kind }
+    }
+
+    func supports(_ kind: MediaKind) -> Bool {
+        shownSources.contains { $0.mediaKinds.contains(kind) }
+    }
+
+    func loadIfNeeded(_ kind: MediaKind) async {
+        if requested.insert(kind).inserted { await load(kind) }
+    }
+
+    /// Bütün hesapları aynı anda yükler, her biri geldikçe ekranda birleşir.
+    func load(_ kind: MediaKind) async {
+        requested.insert(kind)
+        lastRefresh = .now
+        // Ekran kapansa da yükleme sürsün diye ayrı görevlerde çalışır.
+        let tasks = shownSources.filter { $0.mediaKinds.contains(kind) }.map { source in
+            Task { await load(kind, from: source) }
+        }
+        for task in tasks { await task.value }
+    }
+
+    /// Eskimiş listeleri yeniler. `minimum`, "her açılışta" seçiliyken açık duran uygulamanın durmadan yenilemesini önler.
+    func refreshIfStale(minimum: TimeInterval = 0) async {
+        guard let lastRefresh, lastRefresh.timeIntervalSinceNow < -max(Self.refreshInterval, minimum) else { return }
+        for kind in requested { await load(kind) }
+    }
+
+    private static var refreshInterval: TimeInterval {
+        let hours = UserDefaults.standard.object(forKey: LiveSettings.refreshHours) as? Int
+        return Double(hours ?? LiveSettings.defaultRefreshHours) * 60 * 60
+    }
+
+    /// Bütün bölümleri hemen yeniler.
+    func refreshAll() async {
+        for kind in MediaKind.allCases where supports(kind) { await load(kind) }
+    }
+
+    var allFailureMessages: [String] {
+        Set(MediaKind.allCases.flatMap(failureMessages)).sorted()
+    }
+
+    /// Telefonda kayıtlı listeyi hemen gösterir, sonra sunucudan yeniler.
+    private func load(_ kind: MediaKind, from source: Source) async {
+        let part = Part(sourceID: source.id, kind: kind)
+        guard loading.insert(part).inserted else { return }
+        defer { loading.remove(part) }
+
+        if parts[part] == nil, let saved = try? await Self.readSaved(kind, source: source, store: store) {
+            await show(saved, as: part)
+        }
+        do {
+            await show(try await fetchCatalog(kind, from: source), as: part)
+            failures[part] = nil
+        } catch {
+            if sources.contains(where: { $0.id == source.id }) { failures[part] = error.userMessage }
+        }
+    }
+
+    private func show(_ catalog: Catalog, as part: Part) async {
+        // Yükleme sürerken hesap silinmiş olabilir.
+        guard sources.contains(where: { $0.id == part.sourceID }) else { return }
+        parts[part] = catalog
+        await merge(part.kind)
+    }
+
+    private func merge(_ kind: MediaKind) async {
+        let revision = mergeRevisions[kind, default: 0] + 1
+        mergeRevisions[kind] = revision
+        let catalogs = shownSources.compactMap { source in
+            parts[Part(sourceID: source.id, kind: kind)].map { (sourceID: source.id, catalog: $0) }
+        }
+        let result = catalogs.isEmpty ? nil : await Self.merged(catalogs)
+        // Bu sırada başka bir hesap geldiyse sonucu o birleştirme verir.
+        if mergeRevisions[kind] == revision { merged[kind] = result }
+    }
+
+    func movieDetails(_ item: MediaItem) async throws -> MovieDetails {
+        if isStalker(item) { return try await stalkerClient(for: item.sourceID).movieDetails(item) }
+        if let id = item.addonID { return try await addonClient(for: item.sourceID).movieDetails(id: id) }
+        guard let id = item.remoteID else { throw SourceError.unexpectedResponse }
+        if isPlex(item) { return try await plexClient(for: item.sourceID).movieDetails(id: id) }
+        return try await client(for: item.sourceID).movieDetails(id: id)
+    }
+
+    func seriesDetails(_ item: MediaItem) async throws -> SeriesDetails {
+        if isStalker(item) { return try await stalkerClient(for: item.sourceID).seriesDetails(item) }
+        if let id = item.addonID { return try await addonClient(for: item.sourceID).seriesDetails(id: id) }
+        guard let id = item.remoteID else { throw SourceError.unexpectedResponse }
+        if isPlex(item) { return try await plexClient(for: item.sourceID).seriesDetails(id: id) }
+        return try await client(for: item.sourceID).seriesDetails(id: id)
+    }
+
+    /// Yayın akışı isteğe bağlıdır, sunucu vermezse boş döner.
+    func programmes(for item: MediaItem) async -> [Programme] {
+        guard item.kind == .live, let id = item.remoteID else { return [] }
+        if isStalker(item) {
+            return (try? await stalkerClient(for: item.sourceID).programmes(channelID: id)) ?? []
+        }
+        guard let client = try? client(for: item.sourceID) else { return [] }
+        return (try? await client.programmes(liveID: id)) ?? []
+    }
+
+    /// Hesaplardaki sinema kanalları, son izlenenler ve favoriler başta.
+    func filmChannels() async -> [MediaItem] {
+        guard let catalog = catalog(of: .live) else { return [] }
+        let preferred = recents + favorites.filter { $0.kind == .live }
+        return await Task.detached { catalog.filmChannels(preferred: preferred) }.value
+    }
+
+    /// Sinema kanallarında şu an oynayan filmler. Sunucuyu yormamak için aynı anda dört kanala sorulur.
+    func filmsOnAir() async -> [FilmOnAir] {
+        if let known = onAir, known.checked.timeIntervalSinceNow > -10 * 60 {
+            return known.films.filter { $0.programme.end > .now }
+        }
+        // Hesaplar gelirken bulunan sonuç eksiktir, saklanmaz.
+        let isComplete = !isLoading(.live)
+        let channels = await filmChannels()
+        let titles = titles
+        var waiting = channels.makeIterator()
+        var films: [FilmOnAir] = []
+        await withTaskGroup(of: FilmOnAir?.self) { group in
+            func ask() {
+                guard let channel = waiting.next() else { return }
+                group.addTask {
+                    guard let programme = await self.programmes(for: channel).film(on: channel) else { return nil }
+                    let info = try? await titles.film(named: programme.title)
+                    return FilmOnAir(channel: channel, programme: programme, info: info)
+                }
+            }
+            for _ in 0..<4 { ask() }
+            for await film in group {
+                if let film { films.append(film) }
+                ask()
+            }
+        }
+        guard !Task.isCancelled, isComplete else { return films.ranked }
+        onAir = (.now, films.ranked)
+        return films.ranked
+    }
+
+    func liveURL(for channel: MediaItem) -> URL? {
+        if let id = channel.remoteID { return try? client(for: channel.sourceID).account.liveURL(id: id) }
+        // Favorilerden açılan M3U kanallarında adres saklanmaz, listeden bulunur.
+        return channel.directURL ?? catalog(of: channel.kind)?.item(id: channel.id)?.directURL
+    }
+
+    /// Xtream kanalının gömülü oynatıcılara verilecek ham hâli.
+    func rawLiveURL(for channel: MediaItem) -> URL? {
+        guard let id = channel.remoteID else { return nil }
+        return try? client(for: channel.sourceID).account.rawLiveURL(id: id)
+    }
+
+    /// Kanala basılınca, farklı hesaplardaki yayınlardan ilk yanıt vereni bulur.
+    /// Her hesaptan yalnızca biri sorulur, çünkü çoğu hesap aynı anda tek bağlantıya izin verir.
+    func fastestStream(among ranked: [MediaItem]) async -> MediaItem? {
+        var accounts = Set<UUID?>()
+        let rivals = ranked
+            .filter { $0.addonID == nil && accounts.insert($0.sourceID).inserted }
+            .compactMap { item in liveURL(for: item).map { (item: item, url: $0) } }
+        guard rivals.count > 1 else { return nil }
+        return await StreamRace.fastest(among: rivals.map(\.url), http: http).map { rivals[$0].item }
+    }
+
+    /// Eklenti ve Stalker kanallarında yayın adresi ancak kanal açılırken istenir.
+    func resolvedLiveURL(for channel: MediaItem) async throws -> URL {
+        if isStalker(channel) { return try await stalkerClient(for: channel.sourceID).streamURL(for: channel) }
+        guard let id = channel.addonID else { throw SourceError.unexpectedResponse }
+        guard let stream = try await addonClient(for: channel.sourceID).streams(kind: .live, id: id).first else {
+            throw AddonError.noStream
+        }
+        return stream.url
+    }
+
+    func streams(for video: Video) async throws -> [StreamChoice] {
+        switch video {
+        case .movie(let item):
+            if isStalker(item) {
+                return [StreamChoice(name: "", url: try await stalkerClient(for: item.sourceID).streamURL(for: item))]
+            }
+            if let id = item.addonID {
+                return try await addonClient(for: item.sourceID).streams(kind: .movie, id: id)
+            }
+            guard let id = item.remoteID else { throw SourceError.unexpectedResponse }
+            if isPlex(item) { return [StreamChoice(name: "", url: try await plexClient(for: item.sourceID).playbackURL(id: id))] }
+            let account = try client(for: item.sourceID).account
+            return [StreamChoice(name: "", url: account.movieURL(id: id, fileExtension: item.fileExtension ?? "mp4"))]
+        case .episode(let episode, let series):
+            if isStalker(series) {
+                return [StreamChoice(name: "", url: try await stalkerClient(for: series.sourceID).streamURL(for: episode))]
+            }
+            if let id = episode.addonID {
+                return try await addonClient(for: series.sourceID).streams(kind: .series, id: id)
+            }
+            if isPlex(series) { return [StreamChoice(name: "", url: try await plexClient(for: series.sourceID).playbackURL(id: episode.id))] }
+            let account = try client(for: series.sourceID).account
+            return [StreamChoice(name: "", url: account.episodeURL(id: episode.id, fileExtension: episode.fileExtension))]
+        case .direct(let url):
+            return [StreamChoice(name: "", url: url)]
+        }
+    }
+
+    /// Plex afişleri sunucunun anahtarını ister, diğerleri olduğu gibi açılır.
+    func artworkURL(of item: MediaItem) -> URL? {
+        guard let url = item.artworkURL, let id = item.sourceID, let client = plexClients[id] else {
+            return item.artworkURL
+        }
+        return client.authorized(url)
+    }
+
+    private func isPlex(_ item: MediaItem) -> Bool {
+        sources.contains { $0.id == item.sourceID && $0.kind == .plex }
+    }
+
+    private func isStalker(_ item: MediaItem) -> Bool {
+        sources.contains { $0.id == item.sourceID && $0.kind == .stalker }
+    }
+
+    private func stalkerClient(for sourceID: UUID?) throws -> StalkerClient {
+        if let sourceID, let client = stalkerClients[sourceID] { return client }
+        guard let sourceID, case .stalker(let account)? = try secrets.secret(for: sourceID) else { throw StorageError() }
+        let client = StalkerClient(account: account, http: http)
+        stalkerClients[sourceID] = client
+        return client
+    }
+
+    private func plexClient(for sourceID: UUID?) async throws -> PlexClient {
+        if let sourceID, let client = plexClients[sourceID] { return client }
+        return try await connectPlex(sourceID)
+    }
+
+    /// Ev içi ve dışı adresler değiştiği için her yenilemede bağlantı yeniden seçilir.
+    private func connectPlex(_ sourceID: UUID?) async throws -> PlexClient {
+        guard let sourceID, case .plex(let access)? = try secrets.secret(for: sourceID) else { throw StorageError() }
+        let client = try await PlexClient.connect(access, http: http)
+        plexClients[sourceID] = client
+        return client
+    }
+
+    private func addonClient(for sourceID: UUID?) async throws -> AddonClient {
+        if let sourceID, let client = addonClients[sourceID] { return client }
+        guard let sourceID, case .addon(let url)? = try secrets.secret(for: sourceID) else { throw StorageError() }
+        let client = try await AddonClient.connect(url, http: http)
+        addonClients[sourceID] = client
+        return client
+    }
+
+    private func client(for sourceID: UUID?) throws -> XtreamClient {
+        guard let sourceID, case .xtream(let account)? = try secrets.secret(for: sourceID) else {
+            throw StorageError()
+        }
+        return XtreamClient(account: account, http: http)
+    }
+
+    private func fetchCatalog(_ kind: MediaKind, from source: Source) async throws -> Catalog {
+        switch source.kind {
+        case .xtream:
+            return try await Self.fetchAccount(kind, client: try client(for: source.id), store: store, id: source.id)
+        case .playlistURL:
+            guard case .playlist(let url)? = try secrets.secret(for: source.id) else { throw StorageError() }
+            return try await Self.fetchPlaylist(url, http: http, store: store, id: source.id)
+        case .playlistFile:
+            return try await Self.readSaved(kind, source: source, store: store)
+        case .plex:
+            let client = try await connectPlex(source.id)
+            return try await Self.fetchPlex(kind, client: client, store: store, id: source.id)
+        case .addon:
+            let client = try await addonClient(for: source.id)
+            return try await Self.fetchAddon(kind, client: client, store: store, id: source.id)
+        case .stalker:
+            return try await Self.fetchStalker(kind, client: try stalkerClient(for: source.id), store: store, id: source.id)
+        }
+    }
+
+    @concurrent
+    private nonisolated static func merged(_ catalogs: [(sourceID: UUID, catalog: Catalog)]) async -> Catalog {
+        Catalog(merging: catalogs)
+    }
+
+    // Büyük listeler arayüzü dondurmasın diye ana iş parçacığının dışında okunur ve yazılır.
+    // Önbelleğe yazılamaması içeriği göstermeye engel değildir.
+
+    @concurrent
+    private nonisolated static func fetchAccount(
+        _ kind: MediaKind, client: XtreamClient, store: LibraryStore, id: UUID
+    ) async throws -> Catalog {
+        let catalog = try await client.catalog(for: kind)
+        try? store.cache(catalog, kind, for: id)
+        return catalog
+    }
+
+    @concurrent
+    private nonisolated static func fetchPlex(
+        _ kind: MediaKind, client: PlexClient, store: LibraryStore, id: UUID
+    ) async throws -> Catalog {
+        let catalog = try await client.catalog(for: kind)
+        try? store.cache(catalog, kind, for: id)
+        return catalog
+    }
+
+    @concurrent
+    private nonisolated static func fetchAddon(
+        _ kind: MediaKind, client: AddonClient, store: LibraryStore, id: UUID
+    ) async throws -> Catalog {
+        let catalog = try await client.catalog(for: kind)
+        try? store.cache(catalog, kind, for: id)
+        return catalog
+    }
+
+    @concurrent
+    private nonisolated static func fetchStalker(
+        _ kind: MediaKind, client: StalkerClient, store: LibraryStore, id: UUID
+    ) async throws -> Catalog {
+        let catalog = try await client.catalog(for: kind)
+        try? store.cache(catalog, kind, for: id)
+        return catalog
+    }
+
+    @concurrent
+    private nonisolated static func fetchPlaylist(
+        _ url: URL, http: any HTTPFetching, store: LibraryStore, id: UUID
+    ) async throws -> Catalog {
+        let data = try await http.data(from: url)
+        let catalog = try M3UPlaylist.catalog(from: data)
+        try? store.cachePlaylist(data, for: id)
+        return catalog
+    }
+
+    @concurrent
+    private nonisolated static func parsePlaylist(_ data: Data) async throws -> Catalog {
+        try M3UPlaylist.catalog(from: data)
+    }
+
+    @concurrent
+    private nonisolated static func readSaved(
+        _ kind: MediaKind, source: Source, store: LibraryStore
+    ) async throws -> Catalog {
+        switch source.kind {
+        case .xtream, .plex, .addon, .stalker: try store.cachedCatalog(kind, for: source.id)
+        case .playlistURL, .playlistFile: try M3UPlaylist.catalog(from: store.playlist(for: source.id))
+        }
+    }
+
+    // MARK: - Favoriler ve son izlenenler
+
+    func isFavorite(_ item: MediaItem) -> Bool {
+        favorites.contains { $0.id == item.id }
+    }
+
+    func toggleFavorite(_ item: MediaItem) {
+        if isFavorite(item) {
+            favorites.removeAll { $0.id == item.id }
+        } else {
+            favorites.append(item)
+        }
+        save()
+    }
+
+    func markWatched(_ channel: MediaItem) {
+        recents = Array(([channel] + recents.filter { $0.id != channel.id }).prefix(30))
+        save()
+    }
+
+    private func save() {
+        do {
+            try store.save(SavedLibrary(sources: sources, favorites: favorites, recents: recents))
+            saveFailed = false
+        } catch {
+            saveFailed = true
+        }
+    }
+}

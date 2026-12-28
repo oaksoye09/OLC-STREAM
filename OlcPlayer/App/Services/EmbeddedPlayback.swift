@@ -1,0 +1,87 @@
+import UIKit
+
+/// Yayını açabilecek oynatıcılar, otomatik deneme sırasıyla.
+enum PlayerEngine: String, CaseIterable, Identifiable {
+    case system
+    case vlc
+    case ksplayer
+    case mdk
+
+    var id: Self { self }
+
+    var name: String {
+        switch self {
+        case .system: "AVPlayer (Yerel Sistem)"
+        case .vlc: "VLC"
+        case .ksplayer: "KSPlayer"
+        case .mdk: "MDK"
+        }
+    }
+
+    /// Ayarın saklandığı anahtar. Boş değer otomatik demektir.
+    static let storageKey = "oynatici"
+
+    /// `chosen` boşsa sırayla hepsi denenir. AVPlayer'ın hiç açamadığı biçimler doğrudan gömülülere gider.
+    static func order(chosen: PlayerEngine?, needsEmbedded: Bool) -> [PlayerEngine] {
+        if let chosen { return [chosen] }
+        return needsEmbedded ? allCases.filter { $0 != .system } : allCases
+    }
+}
+
+enum EmbeddedPhase: Equatable {
+    case opening
+    case playing
+    case paused
+    case ended
+    case failed
+}
+
+struct EmbeddedTrack: Identifiable, Hashable {
+    let id: String
+    let name: String
+    let isSelected: Bool
+}
+
+/// Uygulamaya gömülü oynatıcı. Her yayın için yenisi kurulur, böylece önceki yayının gecikmiş olayları karışmaz.
+@MainActor
+protocol EmbeddedPlayback: AnyObject {
+    var phase: EmbeddedPhase { get }
+    /// Saniye olarak. Canlı yayında uzunluk sıfırdır.
+    var time: Double { get }
+    var length: Double { get }
+    /// Görüntünün çizildiği görünüm.
+    var view: UIView { get }
+    var phaseChanged: ((EmbeddedPhase) -> Void)? { get set }
+    var audioTracks: [EmbeddedTrack] { get }
+    var subtitles: [EmbeddedTrack] { get }
+
+    func play()
+    func pause()
+    /// Sunucudaki bağlantıyı da bırakır. Sonrasında bu nesne yeniden kullanılmaz.
+    func stop()
+    func seek(to seconds: Double)
+    func selectAudio(_ id: String)
+    /// `nil` altyazıyı kapatır.
+    func selectSubtitle(_ id: String?)
+    /// Küçük pencere kullanılabiliyor mu. Görüntü gelmeden `false` olur.
+    var canFloat: Bool { get }
+    func toggleFloating()
+}
+
+extension EmbeddedPlayback {
+    var canFloat: Bool { false }
+    func toggleFloating() {}
+}
+
+extension PlayerEngine {
+    /// AVPlayer için `nil`. `opensFast` küçük tamponla başlar, canlı yayında geçişi kısaltır.
+    @MainActor
+    func makeEmbedded(url: URL, opensFast: Bool = false) -> (any EmbeddedPlayback)? {
+        switch self {
+        case .system: nil
+        case .vlc: VLCPlayback(url: url, opensFast: opensFast)
+        case .ksplayer: KSPlayback(url: url, opensFast: opensFast)
+        case .mdk: MDKPlayback(url: url, opensFast: opensFast)
+        }
+    }
+}

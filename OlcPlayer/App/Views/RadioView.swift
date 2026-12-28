@@ -1,0 +1,335 @@
+import StreamCore
+import SwiftUI
+
+/// Türkiye'nin ve dünyanın radyoları. IPTV hesabındaki radyolar Canlı sekmesinin "Radyo" satırındadır.
+struct RadioView: View {
+    private enum Part: String, CaseIterable {
+        case genres = "Türler"
+        case countries = "Ülkeler"
+        case favorites = "Favoriler"
+    }
+
+    @Environment(RadioPlayer.self) private var radio
+    @State private var part = Part.genres
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Picker("Bölüm", selection: $part) {
+                ForEach(Part.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+            }
+            .pickerStyle(.segmented)
+            .padding(.horizontal)
+            .padding(.vertical, 8)
+            switch part {
+            case .genres:
+                List {
+                    Section("Türler") {
+                        ForEach(RadioGenre.general) { genre in NavigationLink(genre.title, value: genre) }
+                    }
+                    Section("Ülke müzikleri") {
+                        ForEach(RadioGenre.ofCountries) { genre in NavigationLink(genre.title, value: genre) }
+                    }
+                }
+                .listStyle(.insetGrouped)
+            case .countries: RadioCountries()
+            case .favorites:
+                StationList(stations: radio.favorites)
+                    .overlay {
+                        if radio.favorites.isEmpty {
+                            ContentUnavailableView(
+                                "Favori radyon yok", systemImage: "star", description: Text("Radyonun yanındaki yıldıza dokun."))
+                        }
+                    }
+            }
+        }
+        .navigationTitle("Radyo")
+        .navigationBarTitleDisplayMode(.inline)
+        .safeAreaInset(edge: .bottom) { RadioBar() }
+    }
+}
+
+extension View {
+    /// Radyo listeleri `mediaDestinations` ile yığının kökünde tanımlanır. Sonradan açılan ekranda
+    /// tanımlanınca iOS dokunulan satırı açmayabiliyor.
+    func radioDestinations() -> some View {
+        navigationDestination(for: RadioCountry.self) { country in
+            CountryStations(country: country.code)
+                .navigationTitle(country.name)
+                .navigationBarTitleDisplayMode(.inline)
+                .safeAreaInset(edge: .bottom) { RadioBar() }
+        }
+        .navigationDestination(for: RadioGenre.self) { genre in
+            WorldGenreStations(genre: genre)
+                .navigationTitle(genre.title)
+                .navigationBarTitleDisplayMode(.inline)
+                .safeAreaInset(edge: .bottom) { RadioBar() }
+        }
+    }
+}
+
+extension RadioCountry {
+    var name: String { Self.name(of: code) }
+
+    private static let turkish = Locale(identifier: "tr_TR")
+
+    static func name(of code: String) -> String { turkish.localizedString(forRegionCode: code) ?? code }
+}
+
+private struct RadioCountries: View {
+    @State private var countries: [RadioCountry]?
+    @State private var failure: String?
+    @State private var query = ""
+
+    private var shown: [RadioCountry] {
+        // Türkiye en üstte, kalanı radyo sayısına göre.
+        let all = (countries ?? []).filter { $0.code == "TR" } + (countries ?? []).filter { $0.code != "TR" }
+        let words = query.trimmingCharacters(in: .whitespaces)
+        return words.isEmpty ? all : all.filter { $0.name.localizedStandardContains(words) }
+    }
+
+    var body: some View {
+        List(shown) { country in
+            NavigationLink(value: country) {
+                LabeledContent(country.name, value: country.stationCount.formatted())
+            }
+        }
+        .listStyle(.insetGrouped)
+        .searchable(text: $query, prompt: "Ülke ara")
+        .overlay { RadioLoading(isLoading: countries == nil, failure: failure) { failure = nil } }
+        .task(id: failure == nil) {
+            guard countries == nil, failure == nil else { return }
+            do {
+                countries = try await RadioDirectory(http: URLSessionFetcher()).countries()
+            } catch {
+                if !Task.isCancelled { failure = error.userMessage }
+            }
+        }
+    }
+}
+
+private struct CountryStations: View {
+    let country: String
+    @State private var stations: [RadioStation]?
+    @State private var byGenre: [RadioGenre: [RadioStation]] = [:]
+    @State private var genre: RadioGenre?
+    @State private var failure: String?
+    @State private var query = ""
+
+    private var shown: [RadioStation] {
+        let words = query.trimmingCharacters(in: .whitespaces)
+        let all = genre.map { byGenre[$0] ?? [] } ?? stations ?? []
+        return words.isEmpty ? all : all.filter { $0.name.localizedStandardContains(words) }
+    }
+
+    var body: some View {
+        StationList(stations: shown)
+            .safeAreaInset(edge: .top, spacing: 0) {
+                if !byGenre.isEmpty { GenreBar(genres: RadioGenre.allCases.filter { byGenre[$0] != nil }, chosen: $genre) }
+            }
+            .searchable(text: $query, prompt: "Radyo ara")
+            .overlay { RadioLoading(isLoading: stations == nil, failure: failure) { failure = nil } }
+            .task(id: failure == nil) {
+                guard stations == nil, failure == nil else { return }
+                do {
+                    let all = try await RadioDirectory(http: URLSessionFetcher()).stations(in: country)
+                    byGenre = await Self.grouped(all)
+                    stations = all
+                } catch {
+                    if !Task.isCancelled { failure = error.userMessage }
+                }
+            }
+    }
+
+    /// En az üç radyosu olan türler.
+    private nonisolated static func grouped(_ stations: [RadioStation]) async -> [RadioGenre: [RadioStation]] {
+        var groups: [RadioGenre: [RadioStation]] = [:]
+        for station in stations {
+            for genre in station.genres { groups[genre, default: []].append(station) }
+        }
+        return groups.filter { $0.value.count >= 3 }
+    }
+}
+
+/// Tek türün radyoları, bütün ülkeler aynı listede.
+private struct WorldGenreStations: View {
+    let genre: RadioGenre
+    @State private var stations: [RadioStation]?
+    @State private var failure: String?
+    @State private var query = ""
+
+    private var shown: [RadioStation] {
+        let words = query.trimmingCharacters(in: .whitespaces)
+        let all = stations ?? []
+        return words.isEmpty ? all : all.filter { $0.name.localizedStandardContains(words) }
+    }
+
+    var body: some View {
+        StationList(stations: shown, showsCountry: true)
+            .searchable(text: $query, prompt: "Radyo ara")
+            .overlay {
+                if stations?.isEmpty == true {
+                    ContentUnavailableView("Bu türde radyo bulunamadı", systemImage: "radio")
+                } else {
+                    RadioLoading(isLoading: stations == nil, failure: failure) { failure = nil }
+                }
+            }
+            .task(id: failure == nil) {
+                guard stations == nil, failure == nil else { return }
+                do {
+                    stations = try await RadioDirectory(http: URLSessionFetcher()).stations(of: genre)
+                } catch {
+                    if !Task.isCancelled { failure = error.userMessage }
+                }
+            }
+    }
+}
+
+/// Radyo türleri, yana kayan düğmeler.
+private struct GenreBar: View {
+    let genres: [RadioGenre]
+    @Binding var chosen: RadioGenre?
+
+    var body: some View {
+        ScrollView(.horizontal) {
+            HStack(spacing: 8) {
+                chip("Tümü", genre: nil)
+                ForEach(genres) { chip($0.title, genre: $0) }
+            }
+            .padding(.horizontal)
+            .padding(.vertical, 8)
+        }
+        .scrollIndicators(.hidden)
+        .background(.background)
+    }
+
+    private func chip(_ title: String, genre: RadioGenre?) -> some View {
+        let isChosen = chosen == genre
+        return Button(title) { chosen = genre }
+            .font(.subheadline.weight(isChosen ? .semibold : .regular))
+            .padding(.horizontal, 14)
+            .padding(.vertical, 7)
+            .foregroundStyle(isChosen ? AnyShapeStyle(.background) : AnyShapeStyle(.primary))
+            .background(isChosen ? AnyShapeStyle(.primary) : AnyShapeStyle(.fill.tertiary), in: .capsule)
+            .buttonStyle(.plain)
+            .accessibilityAddTraits(isChosen ? .isSelected : [])
+    }
+}
+
+private struct RadioLoading: View {
+    let isLoading: Bool
+    let failure: String?
+    let retry: () -> Void
+
+    var body: some View {
+        if let failure {
+            VStack(spacing: 12) {
+                Text(failure).multilineTextAlignment(.center)
+                Button("Yeniden dene", action: retry).buttonStyle(.borderedProminent)
+            }
+            .padding()
+        } else if isLoading {
+            ProgressView()
+        }
+    }
+}
+
+private struct StationList: View {
+    @Environment(RadioPlayer.self) private var radio
+    let stations: [RadioStation]
+    var showsCountry = false
+
+    var body: some View {
+        List(stations) { station in
+            HStack(spacing: 12) {
+                Button { radio.play(station, in: stations) } label: {
+                    HStack(spacing: 12) {
+                        StationLogo(station: station)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(station.name).lineLimit(2)
+                            if showsCountry, !station.country.isEmpty {
+                                Text(RadioCountry.name(of: station.country)).font(.caption).foregroundStyle(.secondary)
+                            }
+                        }
+                        Spacer(minLength: 0)
+                        if radio.station?.id == station.id {
+                            Image(systemName: "waveform").foregroundStyle(.tint).accessibilityLabel("Çalıyor")
+                        }
+                    }
+                    .contentShape(.rect)
+                }
+                let isFavorite = radio.isFavorite(station)
+                Button(
+                    isFavorite ? "Favorilerden çıkar" : "Favorilere ekle", systemImage: isFavorite ? "star.fill" : "star"
+                ) { radio.toggleFavorite(station) }
+                .labelStyle(.iconOnly)
+                .foregroundStyle(.tint)
+            }
+            .buttonStyle(.plain)
+        }
+        .listStyle(.insetGrouped)
+    }
+}
+
+private struct StationLogo: View {
+    let station: RadioStation
+
+    var body: some View {
+        AsyncImage(url: station.logo) { $0.resizable().scaledToFit() } placeholder: {
+            Image(systemName: "radio").foregroundStyle(.secondary)
+        }
+        .frame(width: 44, height: 44)
+        .background(.fill.tertiary)
+        .clipShape(.rect(cornerRadius: 8))
+        .accessibilityHidden(true)
+    }
+}
+
+/// Çalan radyo ve durdurma düğmesi. Radyo açık değilse yer kaplamaz.
+struct RadioBar: View {
+    @Environment(RadioPlayer.self) private var radio
+
+    var body: some View {
+        if let station = radio.station {
+            HStack(spacing: 12) {
+                StationLogo(station: station)
+                VStack(alignment: .leading) {
+                    Text(station.name).font(.headline).lineLimit(1)
+                    Text(status).font(.caption).foregroundStyle(.secondary)
+                }
+                Spacer(minLength: 0)
+                if radio.phase == .opening { ProgressView() }
+                let isOn = radio.phase == .playing || radio.phase == .opening
+                Button(isOn ? "Duraklat" : "Çal", systemImage: isOn ? "pause.fill" : "play.fill") { radio.toggle() }
+                    .font(.title2)
+                Button("Radyoyu kapat", systemImage: "xmark") { radio.stop() }
+            }
+            .labelStyle(.iconOnly)
+            .padding(12)
+            .background(.regularMaterial, in: .rect(cornerRadius: 18))
+            .padding(.horizontal)
+            .padding(.bottom, 8)
+        }
+    }
+
+    private var status: String {
+        switch radio.phase {
+        case .stopped: "Durdu"
+        case .opening: "Açılıyor"
+        case .playing: "Canlı"
+        case .failed: "Bu radyo şu an açılmıyor"
+        }
+    }
+}
+
+extension View {
+    /// Video açılınca radyo susar.
+    func stopsRadio() -> some View { modifier(RadioStop()) }
+}
+
+private struct RadioStop: ViewModifier {
+    @Environment(RadioPlayer.self) private var radio
+
+    func body(content: Content) -> some View {
+        content.onAppear { radio.stop() }
+    }
+}

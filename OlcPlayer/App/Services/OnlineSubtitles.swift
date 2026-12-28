@@ -1,0 +1,75 @@
+import Observation
+import StreamCore
+
+/// Açık olan film veya bölümün OpenSubtitles altyazıları.
+@MainActor
+@Observable
+final class OnlineSubtitles {
+    enum State: Equatable {
+        case idle
+        case loading
+        case ready
+        /// Altyazı bulunamadı veya indirilemedi, nedeni kullanıcıya gösterilir.
+        case unavailable(String)
+    }
+
+    private(set) var state = State.idle
+    private(set) var options: [SubtitleOption] = []
+    private(set) var selected: SubtitleOption?
+    private(set) var subtitle: Subtitle?
+    /// Artı değer yazıyı geciktirir.
+    var delay = 0.0
+
+    @ObservationIgnored private let directory = SubtitleDirectory(http: URLSessionFetcher())
+    /// Sonraki bölümde de altyazı aynı dilde açılsın diye.
+    @ObservationIgnored private var language: String?
+    /// Geç gelen yanıt, sonradan yapılan seçimin üzerine yazmasın diye.
+    @ObservationIgnored private var request = 0
+
+    func find(imdbID: String?, episode: WatchProgress.EpisodeMark?) async {
+        guard let imdbID, imdbID.hasPrefix("tt") else {
+            state = .unavailable("Bu içeriğin hangi film veya dizi olduğu bulunamadı.")
+            return
+        }
+        state = .loading
+        do {
+            let found = try await directory.options(imdbID: imdbID, episode: episode)
+            guard !Task.isCancelled else { return }
+            options = found
+            state = found.isEmpty ? .unavailable("Türkçe veya İngilizce altyazı bulunamadı.") : .ready
+        } catch {
+            guard !Task.isCancelled else { return }
+            state = .unavailable(error.userMessage)
+            return
+        }
+        if let language, let first = options.first(where: { $0.language == language }) { await select(first) }
+    }
+
+    func select(_ option: SubtitleOption?) async {
+        request += 1
+        let current = request
+        selected = option
+        subtitle = nil
+        delay = 0
+        language = option?.language
+        guard let option else { return }
+        do {
+            let loaded = try await directory.subtitle(option)
+            if current == request { subtitle = loaded }
+        } catch {
+            guard current == request else { return }
+            selected = nil
+            state = .unavailable("Altyazı indirilemedi. Başka birini dene.")
+        }
+    }
+
+    /// Yeni içerik açılınca eskisinin yazıları kalkar, dil seçimi kalır.
+    func reset() {
+        request += 1
+        options = []
+        selected = nil
+        subtitle = nil
+        delay = 0
+        state = .idle
+    }
+}

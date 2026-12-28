@@ -1,0 +1,205 @@
+import Observation
+import StreamCore
+import UIKit
+import VLCKit
+
+/// iPhone'un kendi oynatıcısının açamadığı yayınlar için VLC: HEVC taşıyan MPEG-TS, MKV, AVI ve benzerleri.
+/// Görüntüyü mümkün olduğunda yine telefonun video çipi çözer.
+@MainActor
+@Observable
+final class VLCPlayback: NSObject, EmbeddedPlayback {
+    private(set) var phase = EmbeddedPhase.opening
+    private(set) var time = 0.0
+    private(set) var length = 0.0
+
+    /// VLC görüntüyü bu görünümün içine çizer.
+    var view: UIView { screen }
+    @ObservationIgnored private let screen: VLCScreen
+    @ObservationIgnored private var floatingWindow: (any VLCPictureInPictureWindowControlling)?
+    private(set) var canFloat = false
+    @ObservationIgnored private var isFloating = false
+    @ObservationIgnored var phaseChanged: ((EmbeddedPhase) -> Void)?
+    @ObservationIgnored private let remote: VLCRemote
+    private var player: VLCMediaPlayer { remote.player }
+    @ObservationIgnored private var isStopped = false
+
+    init(url: URL, opensFast: Bool) {
+        let remote = VLCRemote(player: VLCMediaPlayer())
+        self.remote = remote
+        screen = VLCScreen(remote: remote)
+        super.init()
+        screen.windowReady = { [weak self] window in self?.attach(window) }
+        view.backgroundColor = .black
+        view.isUserInteractionEnabled = false
+        player.delegate = self
+        player.drawable = screen
+        let media = VLCMedia(url: url)
+        // Canlı yayında kısa tampon hızlı açılış, uzun tampon az donma demektir.
+        media?.addOption(":network-caching=\(opensFast ? 1000 : 3000)")
+        media?.addOption(":http-reconnect")
+        player.media = media
+    }
+
+    func play() {
+        player.play()
+        // iPhone'un oynatıcısından farklı olarak VLC ekranın kararmasını kendisi engellemez.
+        UIApplication.shared.isIdleTimerDisabled = true
+    }
+
+    func pause() {
+        player.pause()
+        UIApplication.shared.isIdleTimerDisabled = false
+    }
+
+    func stop() {
+        guard !isStopped else { return }
+        isStopped = true
+        phaseChanged = nil
+        if isFloating { floatingWindow?.stopPictureInPicture() }
+        floatingWindow = nil
+        canFloat = false
+        player.delegate = nil
+        player.stop()
+        UIApplication.shared.isIdleTimerDisabled = false
+    }
+
+    private func attach(_ window: any VLCPictureInPictureWindowControlling) {
+        guard !isStopped else { return }
+        window.stateChangeEventHandler = { [weak self] isStarted in
+            Task { @MainActor [weak self] in self?.isFloating = isStarted }
+        }
+        floatingWindow = window
+        canFloat = true
+    }
+
+    func toggleFloating() {
+        if isFloating {
+            floatingWindow?.stopPictureInPicture()
+        } else {
+            floatingWindow?.startPictureInPicture()
+        }
+    }
+
+    func seek(to seconds: Double) {
+        guard length > 0 else { return }
+        time = min(max(seconds, 0), length)
+        player.position = time / length
+    }
+
+    var audioTracks: [EmbeddedTrack] { player.audioTracks.map(\.summary) }
+    var subtitles: [EmbeddedTrack] { player.textTracks.map(\.summary) }
+
+    func selectAudio(_ id: String) {
+        player.audioTracks.first { $0.trackId == id }?.isSelectedExclusively = true
+    }
+
+    func selectSubtitle(_ id: String?) {
+        if let id {
+            player.textTracks.first { $0.trackId == id }?.isSelectedExclusively = true
+        } else {
+            player.deselectAllTextTracks()
+        }
+    }
+
+    private func update(_ state: VLCMediaPlayerState) {
+        guard !isStopped else { return }
+        let next: EmbeddedPhase? =
+            switch state {
+            case .opening: .opening
+            case .playing: .playing
+            case .paused: .paused
+            case .stopped: phase == .failed ? nil : .ended
+            case .error: .failed
+            default: nil
+            }
+        guard let next, next != phase else { return }
+        phase = next
+        floatingWindow?.invalidatePlaybackState()
+        phaseChanged?(next)
+    }
+
+    private func updateTime() {
+        guard !isStopped else { return }
+        time = Double(player.time.intValue) / 1000
+        length = Double(player.media?.length.intValue ?? 0) / 1000
+    }
+}
+
+extension VLCPlayback: VLCMediaPlayerDelegate {
+    nonisolated func mediaPlayerStateChanged(_ newState: VLCMediaPlayerState) {
+        Task { @MainActor [weak self] in self?.update(newState) }
+    }
+
+    nonisolated func mediaPlayerTimeChanged(_ aNotification: Notification) {
+        Task { @MainActor [weak self] in self?.updateTime() }
+    }
+}
+
+/// VLC'nin görüntüyü çizdiği ve küçük pencereyi sorduğu görünüm. VLC bunları kendi iş parçacığından çağırır.
+private final class VLCScreen: UIView, VLCPictureInPictureDrawable {
+    /// Oynatıcı bu görünümü sahiplenir. Güçlü bağ ikisinin de hiç silinmemesine yol açardı.
+    private nonisolated(unsafe) weak var remote: VLCRemote?
+    var windowReady: ((any VLCPictureInPictureWindowControlling) -> Void)?
+
+    init(remote: VLCRemote) {
+        self.remote = remote
+        super.init(frame: .zero)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError() }
+
+    nonisolated func mediaController() -> (any VLCPictureInPictureMediaControlling)! { remote }
+
+    nonisolated func pictureInPictureReady() -> (((any VLCPictureInPictureWindowControlling)?) -> Void)! {
+        { [weak self] window in
+            nonisolated(unsafe) let window = window
+            Task { @MainActor [weak self] in
+                if let window { self?.windowReady?(window) }
+            }
+        }
+    }
+}
+
+/// Küçük penceredeki düğmeler. VLC oynatıcısı her iş parçacığından kullanılabilir.
+///
+/// Oynatıcıya tek güçlü bağ buradadır. Silinen oynatıcı kendi iş parçacıklarının bitmesini bekler,
+/// onlar da ana iş parçacığını bekleyebilir. Ana iş parçacığında silinirse uygulama kilitlenir.
+private final class VLCRemote: NSObject, VLCPictureInPictureMediaControlling, @unchecked Sendable {
+    private(set) var player: VLCMediaPlayer!
+
+    init(player: VLCMediaPlayer) {
+        self.player = player
+    }
+
+    deinit {
+        nonisolated(unsafe) var last = player
+        player = nil
+        DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + 2) {
+            nonisolated(unsafe) let screen = last?.drawable
+            last = nil
+            // Görünüm ise yalnızca ana iş parçacığında silinebilir.
+            DispatchQueue.main.async { withExtendedLifetime(screen) {} }
+        }
+    }
+
+    func play() { player.play() }
+    func pause() { player.pause() }
+
+    func seek(by offset: Int64, completion: (() -> Void)!) {
+        let length = mediaLength()
+        if length > 0 { player.position = Double(min(max(mediaTime() + offset, 0), length)) / Double(length) }
+        completion?()
+    }
+
+    func mediaLength() -> Int64 { Int64(player.media?.length.intValue ?? 0) }
+    func mediaTime() -> Int64 { Int64(player.time.intValue) }
+    func isMediaSeekable() -> Bool { player.isSeekable }
+    func isMediaPlaying() -> Bool { player.isPlaying }
+}
+
+extension VLCMediaPlayer.Track {
+    fileprivate var summary: EmbeddedTrack {
+        EmbeddedTrack(id: trackId, name: trackName, isSelected: isSelected)
+    }
+}

@@ -1,0 +1,300 @@
+import StreamCore
+import SwiftUI
+
+/// Büyük afişler, yarım kalanlar ve tanıtım sıraları.
+struct HomeView: View {
+    private enum Page: Hashable {
+        case library
+        case calendar
+        case newest(MediaKind)
+    }
+
+    @Environment(AppModel.self) private var model
+    @AppStorage(AppModel.tmdbKey) private var tmdbKey = ""
+    @State private var rows: [TitleShelf.ID: [TitleInfo]] = [:]
+    /// Aşağı çekilince artar ve bütün sıraları yeniden ister.
+    @State private var refreshes = 0
+    @State private var showsSettings = false
+
+    private var shelves: [TitleShelf] {
+        TitleShelf.all(hasTMDBKey: model.titles.hasTMDBKey, year: Calendar.current.component(.year, from: .now))
+    }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 28) {
+                    hero
+                    continueShelf
+                    newestShelf(.movie, title: "Hesaplarına yeni eklenen filmler")
+                    newestShelf(.series, title: "Hesaplarına yeni eklenen diziler")
+                    ForEach(shelves) { shelf in
+                        TitleRow(shelf: shelf, titles: rows[shelf.id])
+                            .task(id: "\(tmdbKey)-\(refreshes)") { await load(shelf) }
+                    }
+                }
+                .padding(.bottom)
+            }
+            .refreshable {
+                rows = [:]
+                refreshes += 1
+            }
+            .navigationTitle("Ana sayfa")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItemGroup(placement: .topBarTrailing) {
+                    NavigationLink(value: Page.calendar) { Label("Takvim", systemImage: "calendar") }
+                    NavigationLink(value: Page.library) { Label("Kitaplık", systemImage: "books.vertical") }
+                    Button("Ayarlar", systemImage: "gearshape") { showsSettings = true }
+                }
+            }
+            .mediaDestinations()
+            .navigationDestination(for: TitleShelf.self) { ShelfView(shelf: $0) }
+            .navigationDestination(for: Page.self) { page in
+                switch page {
+                case .library: CollectionView()
+                case .calendar: CalendarView()
+                case .newest(let kind):
+                    CategoryView(title: "Yeni eklenenler", items: model.catalog(of: kind)?.newest ?? [])
+                }
+            }
+        }
+        .sheet(isPresented: $showsSettings) { AccountsView() }
+        // Anahtar eklenince bütün sıralar Türkçe kaynaktan yeniden gelir.
+        .onChange(of: tmdbKey) { rows = [:] }
+        .task {
+            await model.loadIfNeeded(.movie)
+            await model.loadIfNeeded(.series)
+        }
+    }
+
+    private func load(_ shelf: TitleShelf) async {
+        guard rows[shelf.id] == nil else { return }
+        do {
+            rows[shelf.id] = try await model.titles.titles(of: shelf)
+        } catch {
+            // Kaydırılıp ekrandan çıkan sıra, geri gelince yeniden denenir.
+            if !Task.isCancelled { rows[shelf.id] = [] }
+        }
+    }
+
+    @ViewBuilder
+    private var hero: some View {
+        if let shelf = shelves.first, let titles = rows[shelf.id]?.filter({ $0.backgroundURL != nil }), !titles.isEmpty {
+            TabView {
+                ForEach(titles.prefix(8)) { HeroCard(title: $0) }
+            }
+            .tabViewStyle(.page)
+            .aspectRatio(4 / 5, contentMode: .fit)
+        } else if let shelf = shelves.first, rows[shelf.id]?.isEmpty == true {
+            ContentUnavailableView(
+                "Film listeleri alınamadı", systemImage: "wifi.slash",
+                description: Text("İnternetini kontrol edip sayfayı aşağı çek."))
+        }
+    }
+
+    @ViewBuilder
+    private var continueShelf: some View {
+        let entries = model.progress.continueWatching
+        if !entries.isEmpty {
+            Shelf(title: "İzlemeye devam et") {
+                ForEach(entries.prefix(20)) { ContinueCard(entry: $0) }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func newestShelf(_ kind: MediaKind, title: String) -> some View {
+        if let items = model.catalog(of: kind)?.newest, !items.isEmpty {
+            Shelf(title: title) {
+                NavigationLink("Tümü", value: Page.newest(kind))
+            } content: {
+                ForEach(items.prefix(12)) { PosterCell(item: $0).frame(width: 116) }
+            }
+        }
+    }
+}
+
+private struct HeroCard: View {
+    let title: TitleInfo
+
+    var body: some View {
+        NavigationLink(value: title) {
+            Color.clear
+                .overlay {
+                    AsyncImage(url: title.backgroundURL) { $0.resizable().scaledToFill() } placeholder: { Color(.secondarySystemBackground) }
+                }
+                .clipped()
+                .overlay(alignment: .bottom) {
+                    VStack(spacing: 10) {
+                        Text(title.name).font(.largeTitle.bold()).multilineTextAlignment(.center).lineLimit(2)
+                        HStack(spacing: 10) {
+                            if let year = title.year { Text(String(year)) }
+                            RatingLabel(info: title)
+                        }
+                        .font(.subheadline)
+                        if let plot = title.plot {
+                            Text(plot).font(.subheadline).foregroundStyle(.secondary).lineLimit(3).multilineTextAlignment(.center)
+                        }
+                    }
+                    .padding(.horizontal, 24)
+                    // Alttaki sayfa noktalarına yer kalır.
+                    .padding(.bottom, 48)
+                    .padding(.top, 90)
+                    .frame(maxWidth: .infinity)
+                    .background(
+                        LinearGradient(colors: [.clear, Color(.systemBackground)], startPoint: .top, endPoint: .center))
+                }
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+/// Simgeli başlığı ve "tümünü gör" oku olan afiş sırası. Yüklenemeyen sıra gizlenir.
+private struct TitleRow: View {
+    let shelf: TitleShelf
+    let titles: [TitleInfo]?
+
+    var body: some View {
+        if titles?.isEmpty != true {
+            Shelf(title: "\(shelf.emoji) \(shelf.title)") {
+                NavigationLink(value: shelf) {
+                    Image(systemName: "chevron.right")
+                        .font(.footnote.bold())
+                        .frame(width: 34, height: 34)
+                        .background(.fill.tertiary, in: .circle)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("\(shelf.title), tümünü gör")
+            } content: {
+                if let titles {
+                    ForEach(titles.prefix(20)) { TitleCard(title: $0).frame(width: 124) }
+                } else {
+                    ForEach(0..<4, id: \.self) { _ in
+                        RoundedRectangle(cornerRadius: 14).fill(.fill.quaternary).frame(width: 124, height: 230)
+                    }
+                }
+            }
+        }
+    }
+}
+
+private struct ContinueCard: View {
+    @Environment(AppModel.self) private var model
+    let entry: WatchProgress.Entry
+
+    var body: some View {
+        NavigationLink(value: entry.item) {
+            VStack(alignment: .leading, spacing: 4) {
+                Color.clear
+                    .aspectRatio(2 / 3, contentMode: .fit)
+                    .overlay { Artwork(item: entry.item) }
+                    .overlay(alignment: .bottom) {
+                        if !entry.isFinished { ProgressView(value: entry.fraction).padding(8) }
+                    }
+                    .clipShape(.rect(cornerRadius: 14))
+                Text(entry.item.name).font(.subheadline).lineLimit(1).padding(.top, 4)
+                Text(detail).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+            }
+            .frame(width: 124)
+        }
+        .buttonStyle(.plain)
+        .contextMenu {
+            Button("Bu sıradan kaldır", systemImage: "xmark") {
+                model.updateProgress { $0.dismiss(entry.item) }
+            }
+        }
+    }
+
+    private var detail: String {
+        if entry.isFinished, let next = entry.next { return "Sıradaki: \(next.text)" }
+        let minutes = Int((entry.length - entry.position) / 60)
+        return [entry.episode?.text, "\(minutes) dk kaldı"].compactMap { $0 }.joined(separator: " · ")
+    }
+}
+
+extension WatchProgress.EpisodeMark {
+    var text: String { "S\(season) B\(number)" }
+}
+
+/// Bir sıranın tamamı. Film veya dizi ve sıra buradan değiştirilir, aşağı indikçe devamı gelir.
+struct ShelfView: View {
+    @Environment(AppModel.self) private var model
+    @State var shelf: TitleShelf
+    @State private var titles: [TitleInfo] = []
+    @State private var page = 0
+    @State private var isFinished = false
+    @State private var failure: String?
+
+    var body: some View {
+        ScrollView {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 104), spacing: 12, alignment: .top)], spacing: 16) {
+                ForEach(titles) { TitleCard(title: $0) }
+            }
+            .padding(.horizontal)
+            if let failure {
+                VStack(spacing: 12) {
+                    Text(failure)
+                    Button("Yeniden dene") { self.failure = nil }
+                }
+                .padding()
+            } else if isFinished, titles.isEmpty {
+                ContentUnavailableView("Bu sırada içerik yok", systemImage: "film")
+            } else if !isFinished {
+                // Sayfa değiştikçe görev yeniden başlar ve sonraki sayfayı ister.
+                LazyVStack { ProgressView().padding().task(id: "\(shelf.id)-\(page)") { await loadNext() } }
+            }
+        }
+        .safeAreaInset(edge: .top) { filters }
+        .navigationTitle(shelf.title)
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private var choices: [TitleShelf] { options(for: shelf.kind) }
+
+    private func options(for kind: MediaKind) -> [TitleShelf] {
+        TitleShelf.choices(
+            for: kind, hasTMDBKey: model.titles.hasTMDBKey, year: Calendar.current.component(.year, from: .now))
+    }
+
+    private var filters: some View {
+        HStack {
+            Picker("Tür", selection: Binding(get: { shelf.kind }, set: { kind in
+                let options = self.options(for: kind)
+                if let match = options.first(where: { $0.content == shelf.content }) ?? options.first { open(match) }
+            })) {
+                Text("Film").tag(MediaKind.movie)
+                Text("Dizi").tag(MediaKind.series)
+            }
+            .pickerStyle(.segmented)
+            Picker("Sıra", selection: Binding(get: { shelf }, set: { open($0) })) {
+                ForEach(choices) { Text("\($0.emoji) \($0.title)").tag($0) }
+            }
+        }
+        .padding(.horizontal)
+        .padding(.vertical, 8)
+        .background(.bar)
+    }
+
+    private func open(_ shelf: TitleShelf) {
+        titles = []
+        page = 0
+        isFinished = false
+        failure = nil
+        self.shelf = shelf
+    }
+
+    private func loadNext() async {
+        let requested = shelf
+        do {
+            let next = try await model.titles.titles(of: requested, page: page)
+            guard requested == shelf, !Task.isCancelled else { return }
+            let known = Set(titles.map(\.id))
+            let new = next.filter { !known.contains($0.id) }
+            titles += new
+            if new.isEmpty { isFinished = true } else { page += 1 }
+        } catch {
+            if !Task.isCancelled { failure = error.userMessage }
+        }
+    }
+}
