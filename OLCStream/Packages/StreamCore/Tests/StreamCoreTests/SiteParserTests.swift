@@ -54,19 +54,27 @@ private struct FakeSite: HTTPFetching {
         #expect(movies[0].addonID == "https://www.hdfilmcehennemi.nl/film/aaaa-izle")
     }
 
+    @Test(arguments: [("filmler", true), ("diziler", true), ("film/bir", false), ("dizipal/dizi/x", false), ("hakkimizda", false)])
+    func menuLinkPath(path: String, expected: Bool) {
+        #expect(ScraperSite.isMenuLink("/" + path) == expected)
+    }
+
     @Test func buildsSectionsFromCategories() async throws {
         let home = """
             <a href="/filmler">Filmler</a>
             <a href="/diziler">Diziler</a>
+            <a href="/dizipal/dizi/ev-dizisi">Ev Dizisi</a>
+            <a href="/film/top">Ana Sayfa Filmi</a>
             <a href="/filmler">Filmler</a>
-            <a href="/hakkimizda">Hakkımızda</a>
             """
         let movies = """
             <a href="/film/bir">Bir</a>
             <a href="/film/iki">İki</a>
+            <a href="/diziler">Diziler</a>
             """
         let series = """
             <a href="/dizi/uc">Üç</a>
+            <a href="/filmler">Filmler</a>
             """
         let page = URL(string: "https://site.test")!
         let client = ScraperSiteClient(
@@ -78,13 +86,21 @@ private struct FakeSite: HTTPFetching {
             ]))
         let movieCatalog = try await client.catalog(for: .movie)
         #expect(movieCatalog.sections.map(\.category.name) == ["Ana sayfa", "Filmler"])
-        #expect(movieCatalog.sections[0].items.map(\.name) == ["Hakkımızda"])
+        #expect(movieCatalog.sections[0].items.map(\.name) == ["Ana Sayfa Filmi"])
         #expect(movieCatalog.sections[0].items.allSatisfy { $0.categoryID == "site" })
         #expect(movieCatalog.sections[1].items.map(\.name) == ["Bir", "İki"])
         #expect(movieCatalog.sections[1].items.allSatisfy { $0.categoryID == "https://site.test/filmler" })
-        #expect(movieCatalog.sections.flatMap(\.items).map(\.name) == ["Hakkımızda", "Bir", "İki"])
         let seriesCatalog = try await client.catalog(for: .series)
-        #expect(seriesCatalog.sections.map(\.category.name) == ["Diziler"])
-        #expect(seriesCatalog.sections[0].items.map(\.name) == ["Üç"])
+        #expect(seriesCatalog.sections.map(\.category.name) == ["Ana sayfa", "Diziler"])
+        #expect(seriesCatalog.sections[0].items.map(\.name) == ["Ev Dizisi"])
+        #expect(seriesCatalog.sections[0].items.allSatisfy { $0.categoryID == "site" })
+        #expect(seriesCatalog.sections[1].items.map(\.name) == ["Üç"])
+        #expect(seriesCatalog.sections[1].items.allSatisfy { $0.categoryID == "https://site.test/diziler" })
+        // Menü bağlantıları hiçbir içerik listesinde içerik olarak görünmez.
+        for catalog in [movieCatalog, seriesCatalog] {
+            for section in catalog.sections {
+                #expect(!section.items.contains { ["Filmler", "Diziler"].contains($0.name) })
+            }
+        }
     }
 }

@@ -18,9 +18,15 @@ public struct ScraperSiteClient: Sendable {
     public func catalog(for kind: MediaKind) async throws -> Catalog {
         let home = try await text(at: base)
         let categories = categories(in: home)
-        // Menüdeki kategori sayfaları (/filmler, /diziler) ana sayfa listesinde film/dizi sayılmaz.
+        // Menü bağlantıları (/filmler, /diziler) ve kategorilere ait sayfa yolları içerik sayılmaz.
         let categoryPaths = Set(categories.compactMap { URL(string: $0.id)?.path.lowercased() })
-        let links = ScraperSite.items(fromHTML: home, base: base, excludedPaths: categoryPaths)
+        let links = ScraperSite.items(fromHTML: home, base: base).filter { item in
+            guard let url = URL(string: item.addonID ?? ""),
+                case let path = url.path.lowercased(),
+                !path.isEmpty, path != "/"
+            else { return true }
+            return !ScraperSite.isMenuLink(path) && !categoryPaths.contains(path)
+        }
         var sections: [Catalog.Section] = []
         var covered = Set<String>()
 
@@ -29,7 +35,11 @@ public struct ScraperSiteClient: Sendable {
             do {
                 let page = try await text(at: url)
                 let items = ScraperSite.items(fromHTML: page, base: base, categoryID: category.id)
-                    .filter { $0.kind == kind }
+                    .filter { item in
+                        guard item.kind == kind else { return false }
+                        guard let url = URL(string: item.addonID ?? "") else { return true }
+                        return !ScraperSite.isMenuLink(url.path.lowercased())
+                    }
                 guard !items.isEmpty else { continue }
                 sections.append(Catalog.Section(category: category, items: items))
                 items.forEach { covered.insert($0.id) }
