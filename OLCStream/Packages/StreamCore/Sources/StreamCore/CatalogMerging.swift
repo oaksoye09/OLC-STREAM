@@ -36,7 +36,8 @@ extension Catalog {
             }
         }
         guard items.first?.kind == .live else {
-            self.init(categories: categories, items: items)
+            let groups = items.sameTitles
+            self.init(categories: categories, items: items, rows: items.rows(from: groups), variants: groups)
             return
         }
         let sorted = items.sortedByChannelName

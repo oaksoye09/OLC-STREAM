@@ -166,10 +166,13 @@ extension Catalog {
         return [title.name, title.originalName].compactMap { $0 }.flatMap { name in
             search(name).filter { item in
                 let own = ProviderTitle(item.name)
-                guard own.name.titleKey == name.titleKey, seen.insert(item.id).inserted else { return false }
+                guard own.name.titleKey == name.titleKey else { return false }
                 guard let year = own.year, let expected = title.year else { return true }
                 return abs(year - expected) <= 1
             }
+            // Listede tek satırda birleşen diğer hesaplar.
+            .flatMap { variants(of: $0) }
+            .filter { seen.insert($0.id).inserted }
         }
     }
 }
@@ -199,6 +202,14 @@ struct ProviderTitle: Equatable {
         "bluray", "brrip", "bdrip", "webrip", "webdl", "dublaj", "dublajli", "dual", "altyazi", "altyazili", "imax",
     ]
 
+    private static func year(_ text: Substring) -> Int? {
+        let digits = text.drop(while: \.isWhitespace).prefix { !$0.isWhitespace }
+        guard digits.utf8.count == 4, digits.hasPrefix("19") || digits.hasPrefix("20"), let year = Int(digits),
+            text[digits.endIndex...].allSatisfy(\.isWhitespace)
+        else { return nil }
+        return year
+    }
+
     init(_ raw: String) {
         var text = raw
         // "TR | Ad", "NF: Ad", "[TR] Ad". Uzun bölümler adın parçasıdır ("Dune: Part Two").
@@ -208,14 +219,26 @@ struct ProviderTitle: Equatable {
             guard isLabel || Self.noise.contains(label.searchKey) else { break }
             text = String(text[text.index(after: mark)...])
         }
-        var year: Int?
         // Yıl ayraç içinde veya en sonda yazar. "2012" ve "Blade Runner 2049" adın kendisidir.
-        for match in text.matches(of: /[\(\[]\s*((?:19|20)\d{2})\s*[\)\]]/) { year = Int(match.1) }
-        if year == nil, let match = text.firstMatch(of: /\s[-–]\s*((?:19|20)\d{2})\s*$/) {
-            year = Int(match.1)
-            text.removeSubrange(match.range)
+        // On binlerce ad ayıklandığı için düzenli ifade kullanılmaz.
+        var year: Int?
+        var plain = ""
+        var rest = text[...]
+        while let open = rest.firstIndex(where: { $0 == "(" || $0 == "[" }),
+            let close = rest[open...].firstIndex(where: { $0 == ")" || $0 == "]" })
+        {
+            year = Self.year(rest[rest.index(after: open)..<close]) ?? year
+            plain += rest[..<open] + " "
+            rest = rest[rest.index(after: close)...]
         }
-        text.replace(/[\(\[][^\)\]]*[\)\]]/, with: " ")
+        plain += rest
+        if year == nil, let dash = plain.lastIndex(where: { $0 == "-" || $0 == "–" }), dash > plain.startIndex,
+            plain[plain.index(before: dash)].isWhitespace, let last = Self.year(plain[plain.index(after: dash)...])
+        {
+            year = last
+            plain = String(plain[..<dash])
+        }
+        text = plain
         var words = text.split(separator: " ")
         while let last = words.last,
             words.count > 1, Self.noise.contains(String(last).searchKey) || !last.contains(where: { $0.isLetter || $0.isNumber })

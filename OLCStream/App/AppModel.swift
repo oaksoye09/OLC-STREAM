@@ -272,16 +272,20 @@ final class AppModel {
         sources.count > 1 ? sources.first { $0.id == item.sourceID }?.name : nil
     }
 
-    /// Kanal birden fazla hesapta varsa hepsinin adı, "Ev · Yazlık" biçiminde.
-    func sourceNames(of item: MediaItem) -> String? {
-        guard sources.count > 1 else { return nil }
+    /// İçeriğin bulunduğu bütün hesapların adları. Tek hesap varken boştur.
+    func sourceNames(of item: MediaItem) -> [String] {
+        guard sources.count > 1 else { return [] }
         let ids = Set(variants(of: item).map(\.sourceID))
-        let names = sources.filter { ids.contains($0.id) }.map(\.name)
-        return names.isEmpty ? nil : names.joined(separator: " · ")
+        return sources.filter { ids.contains($0.id) }.map(\.name)
     }
 
     func variants(of item: MediaItem) -> [MediaItem] {
         catalog(of: item.kind)?.variants(of: item) ?? [item]
+    }
+
+    /// Film veya dizinin açılacak karşılığı: en son izlenen, hiç izlenmediyse listede görünen.
+    func preferredVariant(of item: MediaItem) -> MediaItem {
+        variants(of: item).compactMap { progress.latest(of: $0) }.max { $0.date < $1.date }?.item ?? item
     }
 
     /// Hangi yayının sorunsuz oynadığı. Yalnızca telefonda durur.
@@ -839,12 +843,14 @@ final class AppModel {
     // MARK: - Favoriler ve son izlenenler
 
     func isFavorite(_ item: MediaItem) -> Bool {
-        favorites.contains { $0.id == item.id }
+        let ids = Set(variants(of: item).map(\.id)).union([item.id])
+        return favorites.contains { ids.contains($0.id) }
     }
 
     func toggleFavorite(_ item: MediaItem) {
         if isFavorite(item) {
-            favorites.removeAll { $0.id == item.id }
+            let ids = Set(variants(of: item).map(\.id)).union([item.id])
+            favorites.removeAll { ids.contains($0.id) }
         } else {
             favorites.append(item)
         }

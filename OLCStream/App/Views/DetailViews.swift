@@ -3,9 +3,15 @@ import SwiftUI
 
 struct MovieView: View {
     @Environment(AppModel.self) private var model
-    let item: MediaItem
+    /// Birden fazla hesapta varsa izlenecek olan.
+    @State private var item: MediaItem
     @State private var details: MovieDetails?
+    @State private var loadedID: String?
     @State private var info: TitleInfo?
+
+    init(item: MediaItem) {
+        _item = State(initialValue: item)
+    }
 
     var body: some View {
         TitlePage(
@@ -23,7 +29,7 @@ struct MovieView: View {
             .mainButton()
             .controlSize(.large)
             if let fraction = model.progress.fraction(item) { ProgressView(value: fraction) }
-            SourceLabel(item: item)
+            SourcePicker(item: $item)
         } extra: {
             EmptyView()
         }
@@ -32,9 +38,14 @@ struct MovieView: View {
             FavoriteButton(item: item)
         }
         // Ayrıntı gelmese de film izlenebilir, bu yüzden hata gösterilmez.
-        .task {
-            guard details == nil else { return }
-            details = try? await model.movieDetails(item)
+        .onAppear { if details == nil { item = model.preferredVariant(of: item) } }
+        .task(id: item.id) {
+            guard loadedID != item.id else { return }
+            let found = try? await model.movieDetails(item)
+            guard !Task.isCancelled else { return }
+            loadedID = item.id
+            details = found ?? details
+            guard info == nil else { return }
             info = await model.info(for: item, originalName: details?.originalName, tmdbID: details?.tmdbID)
         }
     }
@@ -42,11 +53,17 @@ struct MovieView: View {
 
 struct SeriesView: View {
     @Environment(AppModel.self) private var model
-    let item: MediaItem
+    /// Birden fazla hesapta varsa izlenecek olan.
+    @State private var item: MediaItem
     @State private var details: SeriesDetails?
     @State private var info: TitleInfo?
     @State private var failure: String?
     @State private var seasonNumber: Int?
+    @State private var loadedID: String?
+
+    init(item: MediaItem) {
+        _item = State(initialValue: item)
+    }
 
     private var season: Season? {
         let number = seasonNumber ?? nextEpisode?.season
@@ -77,12 +94,13 @@ struct SeriesView: View {
                 .mainButton()
                 .controlSize(.large)
             }
-            SourceLabel(item: item)
+            SourcePicker(item: $item)
         } extra: {
             episodes
         }
         .toolbar { FavoriteButton(item: item) }
-        .task { if details == nil { await load() } }
+        .onAppear { if details == nil { item = model.preferredVariant(of: item) } }
+        .task(id: item.id) { if loadedID != item.id { await load() } }
     }
 
     @ViewBuilder
@@ -130,12 +148,60 @@ struct SeriesView: View {
 
     private func load() async {
         failure = nil
+        // Bölümlerin adresleri hesaba özeldir, öncekinin bölümleri kalmamalı.
+        details = nil
         do {
-            details = try await model.seriesDetails(item)
+            let found = try await model.seriesDetails(item)
+            guard !Task.isCancelled else { return }
+            details = found
+            loadedID = item.id
         } catch {
+            guard !Task.isCancelled else { return }
             failure = error.userMessage
         }
+        guard info == nil else { return }
         info = await model.info(for: item, originalName: details?.originalName, tmdbID: details?.tmdbID)
+    }
+}
+
+/// Yapımın bulunduğu hesaplar. Birden fazlaysa hangisinden izleneceği seçilir.
+private struct SourcePicker: View {
+    @Environment(AppModel.self) private var model
+    @Binding var item: MediaItem
+
+    var body: some View {
+        let variants = model.variants(of: item)
+        if variants.count > 1 {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Hangi IPTV'den izlensin?").font(.headline).accessibilityAddTraits(.isHeader)
+                VStack(spacing: 0) {
+                    ForEach(variants) { variant in
+                        let isChosen = variant.id == item.id
+                        Button { item = variant } label: {
+                            HStack(spacing: 12) {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    if let source = model.sourceName(of: variant) { Text(source).fontWeight(.medium) }
+                                    Text(variant.name).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                                }
+                                Spacer(minLength: 0)
+                                if isChosen { Image(systemName: "checkmark").fontWeight(.semibold).foregroundStyle(.tint) }
+                            }
+                            .padding(.horizontal, 16)
+                            .frame(minHeight: 54)
+                            .contentShape(.rect)
+                        }
+                        .buttonStyle(.row)
+                        .accessibilityAddTraits(isChosen ? .isSelected : [])
+                        if variant.id != variants.last?.id { Divider().padding(.leading, 16) }
+                    }
+                }
+                .background(Color(.secondarySystemBackground), in: .rect(cornerRadius: 22))
+                .clipShape(.rect(cornerRadius: 22))
+            }
+            .padding(.top, 8)
+        } else {
+            SourceLabel(item: item)
+        }
     }
 }
 

@@ -56,8 +56,8 @@ struct PosterCell: View {
                 Text(item.name)
                     .font(.caption)
                     .multilineTextAlignment(.leading)
-                    .lineLimit(2, reservesSpace: true)
-                SourceLabel(item: item)
+                    .lineLimit(2)
+                SourceLabel(item: item, isStacked: true)
             }
         }
         .buttonStyle(.card)
@@ -65,17 +65,30 @@ struct PosterCell: View {
     }
 }
 
-/// Birden fazla hesap varken içeriğin hangisinden geldiği.
+/// Birden fazla hesap varken içeriğin hangilerinde bulunduğu.
 struct SourceLabel: View {
+    private static let limit = 4
+
     @Environment(AppModel.self) private var model
     let item: MediaItem
+    /// Dar afişlerde adlar alt alta yazılır.
+    var isStacked = false
 
     var body: some View {
-        if let name = model.sourceNames(of: item) {
-            Text(name)
-                .font(.caption2.weight(.medium))
-                .foregroundStyle(.tint)
-                .lineLimit(1)
+        let names = model.sourceNames(of: item)
+        if !names.isEmpty {
+            Group {
+                if isStacked {
+                    VStack(alignment: .leading, spacing: 2) {
+                        ForEach(names.prefix(Self.limit), id: \.self) { Text($0).lineLimit(1) }
+                        if names.count > Self.limit { Text("+\(names.count - Self.limit) hesap daha") }
+                    }
+                } else {
+                    Text(names.joined(separator: " · ")).lineLimit(2)
+                }
+            }
+            .font(.caption2.weight(.medium))
+            .foregroundStyle(.tint)
         }
     }
 }

@@ -42,8 +42,20 @@ public struct Catalog: Sendable {
         categories: [MediaCategory], items: [MediaItem], rows: [[MediaItem]] = [], variants: [[MediaItem]] = []
     ) {
         itemsByID = Dictionary(items.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        variantsByID = Dictionary(
+        let variantsByID = Dictionary(
             variants.flatMap { group in group.map { ($0.id, group) } }, uniquingKeysWith: { first, _ in first })
+        self.variantsByID = variantsByID
+        // Film ve dizilerde ortak olanlar öne alınır. Kanallar alfabetik kalır.
+        func mixed(_ items: [MediaItem]) -> [MediaItem] {
+            guard items.first?.kind != .live else { return items }
+            return items.mixed { item in variantsByID[item.id].map { Set($0.map(\.sourceID)).count } ?? 1 }
+        }
+        /// Farklı kategorilerdeki karşılıklardan yalnızca ilki kalır.
+        func onePerTitle(_ items: [MediaItem]) -> [MediaItem] {
+            guard !variantsByID.isEmpty else { return items }
+            var seen = Set<String>()
+            return items.filter { seen.insert(variantsByID[$0.id]?.first?.id ?? $0.id).inserted }
+        }
         let listed = Dictionary(
             rows.flatMap { row in row.dropFirst().map { ($0.id, row[0]) } }, uniquingKeysWith: { first, _ in first })
         listedByID = listed
@@ -64,7 +76,7 @@ public struct Catalog: Sendable {
         sections = (categories.filter { $0.id != Self.uncategorizedID }
             + [MediaCategory(id: Self.uncategorizedID, name: "Diğer")])
             .compactMap { category in
-                grouped[category.id].map { Section(category: category, items: once($0)) }
+                grouped[category.id].map { Section(category: category, items: mixed(once($0))) }
             }
 
         var byGenre: [Genre: [MediaItem]] = [:]
@@ -76,7 +88,7 @@ public struct Catalog: Sendable {
                 }
             }
         }
-        genres = Genre.allCases.compactMap { genre in byGenre[genre].map { GenreGroup(genre: genre, items: once($0)) } }
+        genres = Genre.allCases.compactMap { genre in byGenre[genre].map { GenreGroup(genre: genre, items: mixed(onePerTitle(once($0)))) } }
 
         let byGroup = Dictionary(grouping: sections) { LiveGroup(categoryName: $0.category.name) }
         liveSections = LiveGroup.allCases.compactMap { group in
@@ -91,7 +103,9 @@ public struct Catalog: Sendable {
             .compactMap { offset, item in item.addedAt.map { (added: $0, offset: offset, item: item) } }
             .filter { $0.added > 0 }
             .sorted { ($1.added, $0.offset) < ($0.added, $1.offset) }
-        for entry in dated where names.insert(entry.item.name.searchKey).inserted {
+        for entry in dated {
+            let group = entry.item.kind == .live ? nil : variantsByID[entry.item.id]?.first?.id
+            guard names.insert(group ?? entry.item.name.searchKey).inserted else { continue }
             newest.append(entry.item)
             if newest.count == 60 { break }
         }
@@ -130,6 +144,12 @@ public struct Catalog: Sendable {
     /// Aynı kanalın bütün hesaplardaki ve kalitelerdeki karşılıkları. Liste hiç boş olmaz.
     public func variants(of item: MediaItem) -> [MediaItem] {
         variantsByID[item.id] ?? [itemsByID[item.id] ?? item]
+    }
+
+    /// Aynı yapım farklı kategorilerde birkaç kez geçiyorsa ilki kalır.
+    public func oncePerTitle(_ items: [MediaItem]) -> [MediaItem] {
+        var seen = Set<String>()
+        return items.filter { seen.insert(variantsByID[$0.id]?.first?.id ?? $0.id).inserted }
     }
 
     public func item(id: String) -> MediaItem? {

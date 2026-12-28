@@ -22,7 +22,7 @@ struct Shelf<Accessory: View, Content: View>: View {
             }
             .padding(.horizontal)
             ScrollView(.horizontal, showsIndicators: false) {
-                LazyHStack(alignment: .top, spacing: 14) { content }
+                HStack(alignment: .top, spacing: 14) { content }
                     .scrollTargetLayout()
                     .padding(.horizontal)
             }

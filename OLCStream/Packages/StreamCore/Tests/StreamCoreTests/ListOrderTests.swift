@@ -34,9 +34,11 @@ import Testing
         let merged = Catalog(merging: [(UUID(), first), (UUID(), second)])
 
         #expect(merged.newest.map(\.name) == ["Dangal", "Banker"])
-        #expect(merged.sections.map(\.items.count) == [3, 1, 1])
-        #expect(merged.genres.first { $0.genre == .drama }?.items.count == 3)
-        #expect(merged.search("dangal").count == 2)
+        #expect(merged.sections.map(\.items.count) == [2, 1, 1])
+        // İki hesaptaki aynı film tek afiştir, ikisi de seçilebilir.
+        #expect(merged.genres.first { $0.genre == .drama }?.items.count == 2)
+        #expect(merged.search("dangal").count == 1)
+        #expect(merged.search("dangal").first.map { Set(merged.variants(of: $0).map(\.sourceID)).count } == 2)
     }
 }
 

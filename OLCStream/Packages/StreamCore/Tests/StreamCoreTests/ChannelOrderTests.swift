@@ -80,8 +80,34 @@ import Testing
         #expect(StreamQuality(name: name) == quality)
     }
 
-    @Test func filmsKeepTheirOrder() {
-        #expect(names(merged([["B", "A"], ["B"]], kind: .movie)) == ["B", "A", "B"])
+    @Test func filmsOfOneAccountKeepTheirOrder() {
+        #expect(names(merged([["B", "A", "C"]], kind: .movie)) == ["B", "A", "C"])
+    }
+
+    @Test func sharedFilmsComeFirstAndAccountsAlternate() throws {
+        let catalog = merged(
+            [["Alfa 1", "Alfa 2", "TR | Zor Ölüm (1988) 1080p"], ["Beta 1", "Zor Ölüm - 1988", "Beta 2"], ["ZOR ÖLÜM", "Zor Ölüm (2013)"]],
+            kind: .movie)
+        // Yılı uzak olan başka filmdir, yılı yazmayan ise hangisi olduğu belli olmadığı için ayrı kalır.
+        #expect(names(catalog) == ["TR | Zor Ölüm (1988) 1080p", "Alfa 1", "Beta 1", "ZOR ÖLÜM", "Alfa 2", "Beta 2", "Zor Ölüm (2013)"])
+        let shared = try #require(catalog.sections.first?.items.first)
+        #expect(catalog.variants(of: shared).map(\.name) == ["TR | Zor Ölüm (1988) 1080p", "Zor Ölüm - 1988"])
+        #expect(catalog.oncePerTitle(catalog.search("zor olum")).count == 3)
+    }
+
+    @Test func undatedFilmJoinsTheOnlyMatch() {
+        let catalog = merged([["Klaus (2019)"], ["Klaus"], ["Klaus - 2020"]], kind: .series)
+        #expect(names(catalog) == ["Klaus (2019)"])
+        #expect(catalog.variants(of: catalog.sections[0].items[0]).count == 3)
+    }
+
+    @Test func mergesLargeFilmListsQuickly() {
+        let lists = (0..<2).map { account in (0..<30_000).map { "TR | Film Adı K\($0 * 2 + account * 3) (\(1950 + $0 % 70)) 1080p" } }
+        let start = ContinuousClock.now
+        _ = merged(lists, kind: .movie)
+        let elapsed = ContinuousClock.now - start
+        print("60.000 film: \(elapsed)")
+        #expect(elapsed < .seconds(60))
     }
 
     @Test func sortsLargeListsQuickly() {

@@ -170,7 +170,7 @@ private struct CatalogList: View {
 
     var body: some View {
         if isSearching {
-            let results = catalog.search(query)
+            let results = catalog.oncePerTitle(catalog.search(query))
             if results.isEmpty {
                 ContentUnavailableView.search(text: query)
             } else {
