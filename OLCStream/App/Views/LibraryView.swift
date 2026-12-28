@@ -218,7 +218,7 @@ private struct CatalogList: View {
             }
             .navigationDestination(for: LiveList.self) { list in
                 switch list {
-                case .recents: CategoryView(title: "Son izlenenler", items: model.recents)
+                case .recents: CategoryView(title: "Son izlenen kanallar", items: model.recents)
                 case .favorites: CategoryView(title: "Favori kanallar", items: model.favorites.filter { $0.kind == .live })
                 }
             }
@@ -232,15 +232,9 @@ private struct CatalogList: View {
     @ViewBuilder
     private var liveLists: some View {
         ChannelMix()
+        recentShelf
         ClockWeatherRow()
         OnAirFilms(allowsPreview: false)
-        if !model.recents.isEmpty {
-            Shelf(title: "Son izlenenler") {
-                NavigationLink("Tümü", value: LiveList.recents)
-            } content: {
-                ForEach(model.recents.prefix(12)) { ChannelCard(item: $0) }
-            }
-        }
         favoriteShelf
         newestShelf
         RowGroup(title: "Kategoriler") {
@@ -251,6 +245,32 @@ private struct CatalogList: View {
                     GroupRow(title: group.group.rawValue, count: count, value: group.sections[0].category)
                 } else {
                     GroupRow(title: group.group.rawValue, count: count, value: group.group)
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var recentShelf: some View {
+        if !model.recents.isEmpty {
+            Shelf(title: "Son izlenen kanallar") {
+                NavigationLink("Tümü", value: LiveList.recents)
+            } content: {
+                ForEach(model.recents.prefix(12)) { channel in
+                    ChannelCard(item: channel)
+                        .overlay(alignment: .topTrailing) {
+                            Button("\(channel.name) kanalını listeden çıkar", systemImage: "xmark") {
+                                withAnimation { model.removeRecent(channel) }
+                            }
+                            .labelStyle(.iconOnly)
+                            .font(.caption2.bold())
+                            .foregroundStyle(.white)
+                            .frame(width: 24, height: 24)
+                            .background(.black.opacity(0.55), in: .circle)
+                            .frame(width: 40, height: 40)
+                            .contentShape(.rect)
+                            .offset(x: 6, y: -6)
+                        }
                 }
             }
         }

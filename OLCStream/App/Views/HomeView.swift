@@ -6,7 +6,6 @@ struct HomeView: View {
     private enum Page: Hashable {
         case library
         case calendar
-        case recents
         case newest(MediaKind)
         case genre(Genre)
         case addonList(MediaKind, String)
@@ -77,7 +76,6 @@ struct HomeView: View {
                 switch page {
                 case .library: CollectionView()
                 case .calendar: CalendarView()
-                case .recents: CategoryView(title: "Son izlenen kanallar", items: model.recents)
                 case .newest(let kind):
                     CategoryView(title: "Yeni eklenenler", items: fromAccounts(model.catalog(of: kind)?.newest ?? []))
                 case .genre(let genre):
@@ -107,7 +105,6 @@ struct HomeView: View {
         case .standard(.featured): featured
         case .standard(.categories): HomeCategories(value: Page.category)
         case .standard(.continuing): continueShelf
-        case .standard(.recents): recentShelf
         case .standard(.favoriteChannels): favoriteChannelShelf
         case .standard(.favoriteMovies): favoriteShelf(.movie, title: "Favori filmlerin")
         case .standard(.favoriteSeries): favoriteShelf(.series, title: "Favori dizilerin")
@@ -248,32 +245,6 @@ struct HomeView: View {
         if !entries.isEmpty {
             Shelf(title: "İzlemeye devam et") {
                 ForEach(entries.prefix(20)) { ContinueCard(entry: $0) }
-            }
-        }
-    }
-
-    @ViewBuilder
-    private var recentShelf: some View {
-        if !model.recents.isEmpty {
-            Shelf(title: "Son izlenen kanallar") {
-                NavigationLink("Tümü", value: Page.recents)
-            } content: {
-                ForEach(model.recents.prefix(12)) { channel in
-                    ChannelCard(item: channel)
-                        .overlay(alignment: .topTrailing) {
-                            Button("\(channel.name) kanalını listeden çıkar", systemImage: "xmark") {
-                                withAnimation { model.removeRecent(channel) }
-                            }
-                            .labelStyle(.iconOnly)
-                            .font(.caption2.bold())
-                            .foregroundStyle(.white)
-                            .frame(width: 24, height: 24)
-                            .background(.black.opacity(0.55), in: .circle)
-                            .frame(width: 40, height: 40)
-                            .contentShape(.rect)
-                            .offset(x: 6, y: -6)
-                        }
-                }
             }
         }
     }
