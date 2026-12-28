@@ -1,7 +1,7 @@
 import StreamCore
 import SwiftUI
 
-/// Türkiye'nin ve dünyanın radyoları. IPTV hesabındaki radyolar Canlı sekmesinin "Radyo" satırındadır.
+/// Üstte IPTV hesaplarındaki radyolar, altında Türkiye'nin ve dünyanın radyoları.
 struct RadioView: View {
     private enum Part: String, CaseIterable {
         case genres = "Türler"
@@ -9,6 +9,7 @@ struct RadioView: View {
         case favorites = "Favoriler"
     }
 
+    @Environment(AppModel.self) private var model
     @Environment(RadioPlayer.self) private var radio
     @State private var part = Part.genres
 
@@ -23,7 +24,17 @@ struct RadioView: View {
             switch part {
             case .genres:
                 List {
-                    Section("Türler") {
+                    let accounts = model.catalog(of: .live)?.liveSections.first { $0.group == .radio }?.sections ?? []
+                    if !accounts.isEmpty {
+                        Section("IPTV radyoların") {
+                            ForEach(accounts) { section in
+                                NavigationLink(value: AccountRadio(id: section.id)) {
+                                    CountRow(title: section.category.name, count: section.items.count)
+                                }
+                            }
+                        }
+                    }
+                    Section("Dünya radyoları") {
                         ForEach(RadioGenre.general) { genre in NavigationLink(genre.title, value: genre) }
                     }
                     Section("Ülke müzikleri") {
@@ -45,6 +56,22 @@ struct RadioView: View {
         .navigationTitle("Radyo")
         .navigationBarTitleDisplayMode(.inline)
         .safeAreaInset(edge: .bottom) { RadioBar() }
+        .task { await model.loadIfNeeded(.live) }
+    }
+}
+
+/// Hesaptaki bir radyo kategorisi.
+private struct AccountRadio: Hashable {
+    let id: String
+}
+
+private struct AccountRadioView: View {
+    @Environment(AppModel.self) private var model
+    let radio: AccountRadio
+
+    var body: some View {
+        let section = model.catalog(of: .live)?.section(id: radio.id)
+        CategoryView(title: section?.category.name ?? "Radyo", items: section?.items ?? [])
     }
 }
 
@@ -52,7 +79,8 @@ extension View {
     /// Radyo listeleri `mediaDestinations` ile yığının kökünde tanımlanır. Sonradan açılan ekranda
     /// tanımlanınca iOS dokunulan satırı açmayabiliyor.
     func radioDestinations() -> some View {
-        navigationDestination(for: RadioCountry.self) { country in
+        navigationDestination(for: AccountRadio.self) { AccountRadioView(radio: $0) }
+        .navigationDestination(for: RadioCountry.self) { country in
             CountryStations(country: country.code)
                 .navigationTitle(country.name)
                 .navigationBarTitleDisplayMode(.inline)

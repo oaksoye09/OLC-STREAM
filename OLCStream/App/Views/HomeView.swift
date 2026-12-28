@@ -14,6 +14,7 @@ struct HomeView: View {
     }
 
     @Environment(AppModel.self) private var model
+    @AppStorage(MainTab.storageKey) private var savedTabs = ""
     @AppStorage(HomeRow.storageKey) private var savedRows = ""
     @AppStorage(HomeRow.hiddenKey) private var savedHidden = ""
     @AppStorage(AppModel.tmdbKey) private var tmdbKey = ""
@@ -55,6 +56,12 @@ struct HomeView: View {
             .navigationTitle("Ana sayfa")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
+                // Keşfet sekme çubuğunda değilse buradan açılır.
+                if !MainTab.tabs(from: savedTabs).contains(.discover) {
+                    ToolbarItem(placement: .topBarLeading) {
+                        Button("Keşfet", systemImage: MainTab.discover.symbol) { AppLinks.shared.requestsDiscover = true }
+                    }
+                }
                 ToolbarItemGroup(placement: .topBarTrailing) {
                     NavigationLink(value: Page.calendar) { Label("Takvim", systemImage: "calendar") }
                     NavigationLink(value: Page.library) { Label("Kitaplık", systemImage: "books.vertical") }

@@ -29,6 +29,11 @@ struct RootView: View {
             tab = MainTab(requested)
             links.requestedTab = nil
         }
+        .onChange(of: links.requestsDiscover, initial: true) { _, isRequested in
+            guard isRequested else { return }
+            tab = .discover
+            links.requestsDiscover = false
+        }
         .task(id: scenePhase) {
             // Uygulama uzun süre açık kalırsa da listeler eskimez.
             while scenePhase == .active, !Task.isCancelled {
