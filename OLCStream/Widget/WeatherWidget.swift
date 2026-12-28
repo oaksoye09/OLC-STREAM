@@ -189,9 +189,14 @@ private struct WeatherSky: ViewModifier {
             case (1...2, false): (0x131A38, 0x3A4468)
             default: weather.isDay ? (0x4A5D73, 0x6E8093) : (0x1E2630, 0x3D4957)
             }
-        return [top, bottom].map {
-            Color(red: Double($0 >> 16 & 0xFF) / 255, green: Double($0 >> 8 & 0xFF) / 255, blue: Double($0 & 0xFF) / 255)
-        }
+        return [color(top), color(bottom)]
+    }
+
+    private static func color(_ hex: UInt32) -> Color {
+        let red = Double((hex >> 16) & 0xFF) / 255
+        let green = Double((hex >> 8) & 0xFF) / 255
+        let blue = Double(hex & 0xFF) / 255
+        return Color(red: red, green: green, blue: blue)
     }
 }
 
