@@ -566,17 +566,18 @@ struct SongCarousel: View {
             stopAlignment: .trailing, stopInsets: EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 44), stopped: radio.leaveTour
         ) {
             HStack(spacing: 8) {
-                Button(sounds ? "Sesi kapat" : "Sesi aç", systemImage: sounds ? "speaker.wave.2.fill" : "speaker.slash.fill") {
-                    if sounds {
+                Button(isAudible ? "Sesi kapat" : "Sesi aç", systemImage: isAudible ? "speaker.wave.2.fill" : "speaker.slash.fill") {
+                    if isAudible {
                         hasSound = false
-                        radio.leaveTour()
+                        // Kullanıcının seçtiği radyo da susar.
+                        radio.stop()
                     } else {
                         hasSound = true
                         radio.resumeTour()
                     }
                 }
-                .glassButton(isLit: sounds)
-                .sensoryFeedback(.impact, trigger: sounds)
+                .glassButton(isLit: isAudible)
+                .sensoryFeedback(.impact, trigger: isAudible)
                 ShuffleButton(isLoading: mix.isShuffling)
             }
             .labelStyle(.iconOnly)
@@ -604,6 +605,8 @@ struct SongCarousel: View {
 
     /// Kullanıcı bir radyo seçince kartlar sessizce dönmeyi sürdürür.
     private var sounds: Bool { hasSound && !radio.isHeld }
+    /// Seçilen radyo çalarken de ses açıktır, hoparlör çizili görünmez.
+    private var isAudible: Bool { sounds || (radio.isHeld && radio.isOn) }
 
     private func place(of station: RadioStation) -> String {
         if station.isFromAccount { return station.tags ?? "" }
