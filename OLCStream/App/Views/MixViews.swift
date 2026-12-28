@@ -65,6 +65,28 @@ struct MixCarousel<Item: Identifiable, Accessory: View, Card: View>: View where 
     }
 }
 
+/// Sekmelerin başındaki kartların sesi. Açık gelir, kartın yanındaki hoparlörle kapanır.
+enum PreviewSound {
+    static let key = "onIzlemeSesi"
+
+    /// Telefon sessiz moddayken de ses gelsin.
+    static func activate() {
+        try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .moviePlayback)
+        try? AVAudioSession.sharedInstance().setActive(true)
+    }
+}
+
+struct PreviewSoundButton: View {
+    @AppStorage(PreviewSound.key) private var hasSound = true
+
+    var body: some View {
+        Button(hasSound ? "Sesi kapat" : "Sesi aç", systemImage: hasSound ? "speaker.wave.2.fill" : "speaker.slash.fill") {
+            hasSound.toggle()
+        }
+        .labelStyle(.iconOnly)
+    }
+}
+
 /// Canlı'nın en üstü: bütün hesaplardan karışık kanallar. Sıra bitince yenileri gelir.
 struct ChannelMix: View {
     @Environment(AppModel.self) private var model
@@ -82,7 +104,10 @@ struct ChannelMix: View {
                 MixCarousel(title: "Kanallarda ne var?", items: channels, pause: .seconds(25)) {
                     round += 1
                 } accessory: {
-                    Button("Başka kanallar", systemImage: "shuffle") { round += 1 }.labelStyle(.iconOnly)
+                    HStack(spacing: 8) {
+                        if showsPreview { PreviewSoundButton() }
+                        Button("Başka kanallar", systemImage: "shuffle") { round += 1 }.labelStyle(.iconOnly)
+                    }
                 } card: { channel, isCentered in
                     NavigationLink(value: channel) {
                         ChannelBigCard(
@@ -102,7 +127,7 @@ struct ChannelMix: View {
     }
 }
 
-/// Film ve Dizi'nin en üstü: en son eklenenler. Ortadakinden sessiz bir bölüm oynar.
+/// Film ve Dizi'nin en üstü: en son eklenenler. Ortadakinin içinden bir bölüm oynar.
 struct TitleMix<Accessory: View>: View {
     @Environment(AppModel.self) private var model
     @Environment(RadioPlayer.self) private var radio
@@ -117,7 +142,10 @@ struct TitleMix<Accessory: View>: View {
             MixCarousel(
                 title: kind == .movie ? "Yeni eklenen filmler" : "Yeni eklenen diziler", items: shown, pause: .seconds(25), finished: {}
             ) {
-                accessory
+                HStack(spacing: 8) {
+                    if showsPreview { PreviewSoundButton() }
+                    accessory
+                }
             } card: { item, isCentered in
                 NavigationLink(value: item) {
                     TitleMixCard(item: item, isPlaying: isCentered && showsPreview && !radio.isOn)
@@ -128,6 +156,7 @@ struct TitleMix<Accessory: View>: View {
 }
 
 private struct TitleMixCard: View {
+    @AppStorage(PreviewSound.key) private var hasSound = true
     let item: MediaItem
     let isPlaying: Bool
 
@@ -136,7 +165,7 @@ private struct TitleMixCard: View {
             .aspectRatio(16 / 9, contentMode: .fit)
             .overlay { Artwork(item: item).blur(radius: 24).opacity(0.6) }
             .overlay { Artwork(item: item).aspectRatio(2 / 3, contentMode: .fit).padding(.vertical, 10) }
-            .overlay { if isPlaying { TitlePreview(item: item).id(item.id).allowsHitTesting(false).accessibilityHidden(true) } }
+            .overlay { if isPlaying { TitlePreview(item: item, hasSound: hasSound).id("\(item.id)-\(hasSound)").allowsHitTesting(false).accessibilityHidden(true) } }
             .overlay { LinearGradient(colors: [.clear, .black.opacity(0.85)], startPoint: .center, endPoint: .bottom) }
             .overlay(alignment: .bottomLeading) {
                 VStack(alignment: .leading, spacing: 2) {
@@ -151,14 +180,15 @@ private struct TitleMixCard: View {
     }
 }
 
-/// Filmin veya dizinin ilk bölümünün içinden sessiz görüntü. Açılamazsa afiş görünmeye devam eder.
+/// Filmin veya dizinin ilk bölümünün içinden görüntü. Açılamazsa afiş görünmeye devam eder.
 struct TitlePreview: View {
     static let enabledKey = "filmOnIzleme"
 
     @Environment(AppModel.self) private var model
     let item: MediaItem
-    /// Tarama ekranı sesi açar.
     var hasSound = false
+    /// Kendiliğinden başlayan ön izleme, başka uygulamada çalan müziği durdurmaz.
+    var yieldsToMusic = true
     var onReady: () -> Void = {}
     var onFailure: () -> Void = {}
     @State private var player = AVPlayer()
@@ -170,12 +200,13 @@ struct TitlePreview: View {
             if let embedded { EmbeddedSurface(playback: embedded).opacity(embedded.time > 0 ? 1 : 0) }
         }
         .task {
-            // Kaydırırken geçilen her filme bağlanılmaz. Sessiz de olsa oynatmak başka uygulamadaki müziği durdurabilir.
-            if !hasSound {
+            // Kaydırırken geçilen her filme bağlanılmaz.
+            if yieldsToMusic {
                 guard (try? await Task.sleep(for: .seconds(1.5))) != nil,
                     !AVAudioSession.sharedInstance().isOtherAudioPlaying
                 else { return }
             }
+            if hasSound { PreviewSound.activate() }
             if let url = await address(), !Task.isCancelled, await play(url) { return onReady() }
             guard !Task.isCancelled else { return }
             close()
@@ -261,13 +292,13 @@ final class SongMix {
         round += 1
     }
 
-    /// Favoriler ve Türkiye'de en çok dinlenenler.
+    /// Favoriler ve her ülkeden çok dinlenenler, karışık.
     func loadStations(favorites: [RadioStation]) async {
         guard stations.isEmpty else { return }
-        let popular = (try? await RadioDirectory(http: URLSessionFetcher()).stations(in: "TR")) ?? []
+        let popular = (try? await RadioDirectory(http: URLSessionFetcher()).worldwide(perCountry: 12)) ?? []
         guard !Task.isCancelled, stations.isEmpty else { return }
         let liked = Set(favorites.map(\.id))
-        stations = favorites + popular.prefix(80).filter { !liked.contains($0.id) }
+        stations = (favorites + popular.filter { !liked.contains($0.id) }).shuffled()
     }
 
     func load(favorites: [RadioStation]) async {
@@ -305,17 +336,54 @@ final class SongMix {
 }
 
 struct SongCarousel: View {
+    private struct Turn: Equatable {
+        let isPlaying: Bool
+        let requests: Int
+    }
+
     @Environment(RadioPlayer.self) private var radio
+    @AppStorage(PreviewSound.key) private var hasSound = true
     let mix: SongMix
 
     var body: some View {
-        MixCarousel(title: "Şu an çalan şarkılar", items: mix.cards, pause: .seconds(8), finished: mix.next) {
-            Button("Karıştır", systemImage: "shuffle") { mix.shuffle() }.labelStyle(.iconOnly)
-        } card: { card, _ in
+        MixCarousel(title: "Şu an çalan şarkılar", items: mix.cards, pause: .seconds(sounds ? 12 : 8), finished: mix.next) {
+            HStack(spacing: 8) {
+                Button(sounds ? "Sesi kapat" : "Sesi aç", systemImage: sounds ? "speaker.wave.2.fill" : "speaker.slash.fill") {
+                    if sounds {
+                        hasSound = false
+                        radio.leaveTour()
+                    } else {
+                        hasSound = true
+                        radio.resumeTour()
+                    }
+                }
+                Button("Karıştır", systemImage: "shuffle") { mix.shuffle() }
+            }
+            .labelStyle(.iconOnly)
+        } card: { card, isCentered in
             Button { radio.play(card.station, in: mix.cards.map(\.station)) } label: { label(card) }
                 .accessibilityHint("Radyoyu açar")
+                .onChange(of: Turn(isPlaying: isCentered && sounds, requests: radio.tourRequests), initial: true) { _, turn in
+                    // Başka uygulamada müzik çalarken ses ancak kullanıcı isterse açılır.
+                    guard turn.isPlaying, turn.requests > 0 || radio.isOn || !AVAudioSession.sharedInstance().isOtherAudioPlaying
+                    else { return }
+                    radio.tour(card.station, in: mix.cards.map(\.station))
+                }
+                .onChange(of: radio.phase) { _, phase in
+                    // Açılmayan radyonun önünde beklenmez.
+                    guard phase == .failed, isCentered, radio.isTouring else { return }
+                    NotificationCenter.default.post(name: .channelPreviewFailed, object: card.id)
+                }
         }
         .padding(.vertical, 8)
+    }
+
+    /// Kullanıcı bir radyo seçince kartlar sessizce dönmeyi sürdürür.
+    private var sounds: Bool { hasSound && !radio.isHeld }
+
+    private func place(of station: RadioStation) -> String {
+        let country = Locale(identifier: "tr").localizedString(forRegionCode: station.country)
+        return [station.name, country].compactMap { $0 }.joined(separator: " · ")
     }
 
     private func label(_ card: SongMix.Card) -> some View {
@@ -330,7 +398,7 @@ struct SongCarousel: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(card.song.title).font(.headline).lineLimit(2)
                 Text(card.song.artist).font(.subheadline).lineLimit(1)
-                Text(card.station.name).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                Text(place(of: card.station)).font(.caption).foregroundStyle(.secondary).lineLimit(1)
             }
             .multilineTextAlignment(.leading)
             Spacer(minLength: 0)

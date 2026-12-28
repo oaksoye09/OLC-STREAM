@@ -46,6 +46,15 @@ public struct RadioDirectory: Sendable {
         Self.playable(try await search("countrycode=\(country.percentEncoded)", limit: 2000))
     }
 
+    /// Dünyada en çok dinlenenler. Büyük ülkeler listeyi doldurmasın diye her ülkeden en çok `perCountry` radyo alınır.
+    public func worldwide(perCountry: Int) async throws -> [RadioStation] {
+        var counts: [String: Int] = [:]
+        return Self.playable(try await search("is_https=true", limit: 1000)).filter { station in
+            counts[station.country, default: 0] += 1
+            return counts[station.country, default: 0] <= perCountry
+        }
+    }
+
     /// Bütün ülkelerden bir türün radyoları tek listede: önce Türkiye'dekiler, her bölümde en çok dinlenen başta.
     public func stations(of genre: RadioGenre) async throws -> [RadioStation] {
         // Dünya sıralamasında geride kalan Türk radyoları da listeye girsin.

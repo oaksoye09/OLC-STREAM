@@ -39,6 +39,16 @@ struct RadioDirectoryTests {
         #expect(stations.map { $0.logo?.lastPathComponent } == ["v.png", "v.png", nil])
     }
 
+    @Test func limitsCountriesWorldwide() async throws {
+        let body = """
+            [{"stationuuid":"a","name":"Bir","url":"https://r.test/a","countrycode":"DE","codec":"MP3"},
+             {"stationuuid":"b","name":"İki","url":"https://r.test/b","countrycode":"DE","codec":"MP3"},
+             {"stationuuid":"c","name":"Üç","url":"https://r.test/c","countrycode":"TR","codec":"MP3"}]
+            """
+        let stations = try await RadioDirectory(http: RadioServer(body: body)).worldwide(perCountry: 1)
+        #expect(stations.map(\.id) == ["a", "c"])
+    }
+
     @Test func triesNextServer() async throws {
         let server = RadioServer(body: list, failingHost: "de1.api.radio-browser.info")
         #expect(try await RadioDirectory(http: server).stations(in: "TR").count == 1)

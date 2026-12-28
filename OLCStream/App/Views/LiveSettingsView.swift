@@ -10,6 +10,7 @@ struct LiveSettingsView: View {
     @AppStorage(OnAirFilms.previewKey) private var showsPreview = true
     @AppStorage(TitlePreview.enabledKey) private var previewsTitles = true
     @AppStorage(SongMix.enabledKey) private var showsSongs = true
+    @AppStorage(PreviewSound.key) private var previewsHaveSound = true
     @AppStorage(LiveSettings.format) private var format = LiveFormat.transportStream
     @AppStorage(LiveSettings.floating) private var floatsByItself = true
     @AppStorage(LiveSettings.controlSeconds) private var controlSeconds = LiveSettings.defaultControlSeconds
@@ -103,10 +104,11 @@ struct LiveSettingsView: View {
                 Toggle("Canlı'da kanal ön izlemesi", isOn: $showsPreview)
                 Toggle("Film ve Dizi'de ön izleme", isOn: $previewsTitles)
                 Toggle("Radyoda çalan şarkılar", isOn: $showsSongs)
+                Toggle("Ön izlemelerin sesi", isOn: $previewsHaveSound)
             } header: {
                 Text("Ön izleme")
             } footer: {
-                Text("Sekmelerin en üstündeki kartlarda kanal, film ve dizi sessizce oynar. Mobil internet harcar ve hesabının bir bağlantısını kullanır. Kapalıyken kartlarda resim görünür. Şarkı kartları ses çalmaz.")
+                Text("Sekmelerin en üstündeki kartlarda kanal, film ve dizi oynar, radyolar sırayla çalar. Mobil internet harcar ve hesabının bir bağlantısını kullanır. Kapalıyken kartlarda resim görünür. Sesi kartların yanındaki hoparlörden de kapatabilirsin.")
             }
             Section {
                 Toggle("Hızlı kanal açılışı", isOn: $opensFast).disabled(buffer > 0)

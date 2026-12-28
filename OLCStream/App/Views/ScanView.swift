@@ -152,9 +152,9 @@ struct ScanView: View {
     private func player(of item: ScanItem) -> some View {
         switch item {
         case .media(let media) where media.kind == .live:
-            SilentChannel(item: media, hasSound: true, onReady: ready, onFailure: advance)
+            SilentChannel(item: media, hasSound: true, yieldsToMusic: false, onReady: ready, onFailure: advance)
         case .media(let media):
-            TitlePreview(item: media, hasSound: true, onReady: ready, onFailure: advance)
+            TitlePreview(item: media, hasSound: true, yieldsToMusic: false, onReady: ready, onFailure: advance)
         case .video(let video, let list):
             // YouTube başladığını bildirmez, açılması için kısa bir süre tanınır.
             YouTubePlayer(
