@@ -34,7 +34,8 @@ public enum PublicDomainCinema {
 
     private static func films(in category: MediaCategory, http: any HTTPFetching, now: Date) async throws -> [MediaItem] {
         let url = account.apiURL(action: "get_vod_streams", parameters: [("category_id", category.id)])
-        guard let records = try? JSONDecoder().decode([Attempt].self, from: try await http.data(from: url)) else {
+        let data = try await http.data(from: url)
+        guard let records = try? JSONDecoder().decode([Attempt].self, from: data) else {
             throw SourceError.unexpectedResponse
         }
         return records.compactMap(\.film).filter { includes($0, now: now) }.map { film in
