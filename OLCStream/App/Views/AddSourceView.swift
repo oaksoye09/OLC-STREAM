@@ -1,6 +1,5 @@
 import StreamCore
 import SwiftUI
-import UniformTypeIdentifiers
 
 struct AddSourceView: View {
     enum Method: String, CaseIterable {
@@ -85,7 +84,7 @@ struct AddSourceView: View {
             }
             .onChange(of: dns) { SecureDNS.apply() }
             .onChange(of: customDNS) { SecureDNS.apply() }
-            .fileImporter(isPresented: $picksFile, allowedContentTypes: Self.playlistTypes, onCompletion: importFile)
+            .picksFile(isPresented: $picksFile) { importFile(.success($0)) }
             .alert(
                 "Şifresiz bağlanılsın mı?",
                 isPresented: Binding(
@@ -362,8 +361,6 @@ struct AddSourceView: View {
         }
     }
 
-    private static let playlistTypes: [UTType] =
-        [.m3uPlaylist, UTType(filenameExtension: "m3u8"), .plainText].compactMap { $0 }
 }
 
 extension View {

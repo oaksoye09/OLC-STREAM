@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 import UniformTypeIdentifiers
 
 /// Şifreli yedeği Dosyalar üzerinden kaydeder ve geri yükler. Kullanıcı iCloud Drive'ı seçebilir,
@@ -18,9 +19,16 @@ struct BackupView: View {
     @State private var showsExporter = false
     @State private var showsImporter = false
     @State private var imported: Data?
+    /// Uygulamanın Dosyalar'daki klasörüne konan yedekler.
+    @State private var found: [URL] = []
     @State private var restorePassword = ""
     @State private var isWorking = false
     @State private var message: String?
+
+    /// `imported`, Dosyalar'dan uygulamaya gönderilen yedektir.
+    init(imported: Data? = nil) {
+        _imported = State(initialValue: imported)
+    }
 
     var body: some View {
         Form {
@@ -51,7 +59,11 @@ struct BackupView: View {
             }
             Section {
                 Button("Yedek dosyası seç", systemImage: "folder") { showsImporter = true }
+                ForEach(found, id: \.self) { file in
+                    Button(file.lastPathComponent, systemImage: "doc") { read(file) }
+                }
                 if imported != nil {
+                    Label("Yedek seçildi, parolasını yaz", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
                     SecureField("Yedeğin parolası", text: $restorePassword)
                     Button("Geri yükle", systemImage: "arrow.down.circle", action: restore)
                         .disabled(restorePassword.isEmpty)
@@ -59,7 +71,7 @@ struct BackupView: View {
             } header: {
                 Text("Geri yükle")
             } footer: {
-                Text("Yedektekiler eklenir, telefondaki hesapların silinmez. Ayarlar yedekteki gibi olur.")
+                Text("Yedektekiler eklenir, telefondaki hesapların silinmez. Ayarlar yedekteki gibi olur. Dosyayı seçemezsen Dosyalar uygulamasında iPhone'umda > \(appName) klasörüne taşı, burada görünür.")
             }
             if isWorking { ProgressView().frame(maxWidth: .infinity) }
             if let message { Text(message) }
@@ -79,15 +91,16 @@ struct BackupView: View {
                 message = "Yedek kaydedilemedi."
             }
         }
-        // Dosya türü sistemde tanımlı olmadığı için her dosya seçilebilir, içerik açılırken denetlenir.
-        .fileImporter(isPresented: $showsImporter, allowedContentTypes: [.data]) { result in
-            message = nil
-            guard let file = try? result.get() else { return }
-            let hasAccess = file.startAccessingSecurityScopedResource()
-            defer { if hasAccess { file.stopAccessingSecurityScopedResource() } }
-            imported = try? Data(contentsOf: file)
-            if imported == nil { message = "Dosya okunamadı." }
+        .picksFile(isPresented: $showsImporter) { read($0) }
+        .onAppear { found = BackupFolder.files() }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
+            found = BackupFolder.files()
         }
+    }
+
+    private func read(_ file: URL) {
+        imported = BackupFolder.read(file)
+        message = imported == nil ? "Dosya okunamadı." : nil
     }
 
     /// Düğme neden kapalı.
