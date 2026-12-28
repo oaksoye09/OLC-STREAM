@@ -40,9 +40,9 @@ public enum ScraperSite {
         let key = path.lowercased()
         guard key.hasPrefix("/"), !key.dropFirst().contains("/") else { return false }
         let only = String(key.dropFirst())
-        return ["filmler", "diziler"].contains(only)
-            || only.hasSuffix("filmler") || only.hasSuffix("diziler")
-            || categoryPaths.contains(key)
+        if categoryPaths.contains(key) { return true }
+        if ["filmler", "diziler"].contains(only) || only.hasSuffix("filmler") || only.hasSuffix("diziler") { return true }
+        return false
     }
 
     /// Ana sayfa veya bir kategori sayfasından bağlantıları ve başlıkları çıkarır.
