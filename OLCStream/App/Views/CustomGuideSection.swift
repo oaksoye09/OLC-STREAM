@@ -18,10 +18,7 @@ struct CustomGuideSection: View {
             if text.trimmingCharacters(in: .whitespacesAndNewlines) != guide.address {
                 Button(text.isEmpty ? "Adresi kaldır" : "Kaydet ve indir", action: save)
             } else if !guide.address.isEmpty {
-                Picker("Yenileme sıklığı", selection: $hours) {
-                    ForEach([6, 12], id: \.self) { Text("\($0) saatte bir").tag($0) }
-                    Text("Günde bir").tag(24)
-                }
+                RefreshPicker(title: "Yenileme sıklığı", hours: $hours)
                 Button("Şimdi yenile") { Task { await guide.refresh() } }.disabled(guide.isLoading)
             }
             if guide.isLoading {
