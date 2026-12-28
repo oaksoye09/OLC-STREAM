@@ -24,6 +24,14 @@ struct ContinueWidget: Widget {
     }
 }
 
+/// Hesaplardaki filmlerden ve dizilerden rastgele öneriler.
+struct WhatToWatchWidget: Widget {
+    var body: some WidgetConfiguration {
+        AccountTitles.configuration(kind: "neIzlemeli", title: "Ne izlemeli?") { $0.picks ?? [] }
+            .description("IPTV'lerinden rastgele film ve dizi önerileri. Birkaç dakikada bir değişir, dokununca açılır.")
+    }
+}
+
 private enum AccountTitles {
     @MainActor
     static func configuration(
@@ -33,7 +41,7 @@ private enum AccountTitles {
             FilmsView(entry: entry).containerBackground(Color(.secondarySystemBackground), for: .widget)
         }
         .configurationDisplayName(title)
-        .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
+        .supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .accessoryRectangular, .accessoryInline])
     }
 }
 
@@ -76,6 +84,8 @@ extension WidgetFeed {
                 if !feed.movies.isEmpty { kept.movies = feed.movies }
                 if !feed.series.isEmpty { kept.series = feed.series }
                 if !feed.movies.isEmpty || !feed.series.isEmpty || !feed.watching.isEmpty { kept.watching = feed.watching }
+                if let picks = feed.picks, !picks.isEmpty { kept.picks = picks }
+                if let airings = feed.airings { kept.airings = airings }
                 kept.playing = feed.playing ?? stopped(kept.playing)
                 try? JSONEncoder().encode(kept).write(to: file, options: .atomic)
                 return kept

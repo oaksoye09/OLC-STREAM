@@ -30,6 +30,7 @@ final class AppLinks {
     /// Geçilmesi istenen sekme.
     var requestedTab: MediaKind?
     var requestsDiscover = false
+    var requestsCameras = false
 
     /// Widget'tan içeriğe giden adres. Yalnızca hesapta zaten bulunan içerik açılır.
     nonisolated static func url(for item: MediaItem) -> URL? {
@@ -131,6 +132,9 @@ final class AppLinks {
         if let tab = action.tab {
             destination = nil
             requestedTab = tab
+        } else if action == .cameras {
+            destination = nil
+            requestsCameras = true
         } else {
             destination = .page(action)
         }
@@ -149,6 +153,9 @@ enum HomeScreenAction: String, CaseIterable, Identifiable {
     case calendar = "takvim"
     case library = "kitaplik"
     case favorites = "favoriKanallar"
+    case cameras = "kameralar"
+    case suggestions = "neIzlesem"
+    case followed = "takip"
 
     static let storageKey = "simgeMenusu"
     static let limit = 4
@@ -167,6 +174,9 @@ enum HomeScreenAction: String, CaseIterable, Identifiable {
         case .calendar: "Takvim"
         case .library: "Kitaplık"
         case .favorites: "Favori kanallar"
+        case .cameras: "Kameralar"
+        case .suggestions: "Ne izlesem?"
+        case .followed: "Takip ettiklerim"
         }
     }
 
@@ -182,6 +192,9 @@ enum HomeScreenAction: String, CaseIterable, Identifiable {
         case .calendar: "calendar"
         case .library: "books.vertical"
         case .favorites: "star"
+        case .cameras: "video"
+        case .suggestions: "sparkles.tv"
+        case .followed: "bell.badge"
         }
     }
 
@@ -289,6 +302,8 @@ struct LinkedContent: ViewModifier {
                         case .page(.radio): RadioView()
                         case .page(.newest): NewestPage()
                         case .page(.calendar): CalendarView()
+                        case .page(.suggestions): SuggestionsView()
+                        case .page(.followed): FollowedProgrammesView()
                         case .page: CollectionView()
                         case .item(let item):
                             switch item.kind {

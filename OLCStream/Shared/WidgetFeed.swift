@@ -24,10 +24,23 @@ struct WidgetFeed: Codable, Sendable {
         var picture: Data?
     }
 
+    /// Takip edilen bir maç veya programın yayını.
+    struct Airing: Codable, Identifiable, Sendable {
+        let id: String
+        let title: String
+        let channel: String
+        let start: Date
+        let end: Date
+        let link: URL?
+    }
+
     var movies: [Title] = []
     var series: [Title] = []
     var watching: [Title] = []
     var playing: Playing?
+    /// Eski sürümden kalan kayıtta bulunmadıkları için boş olabilirler.
+    var picks: [Title]?
+    var airings: [Airing]?
 
     static let port: UInt16 = 47_811
 }

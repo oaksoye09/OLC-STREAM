@@ -212,8 +212,12 @@ final class Notifier {
 
     // MARK: - Takip edilen programlar
 
+    static let clubs = ["gs": "Galatasaray", "fb": "Fenerbahçe", "bjk": "Beşiktaş", "ts": "Trabzonspor"]
+
     func follow(_ name: String) async {
-        let name = name.trimmingCharacters(in: .whitespaces)
+        let typed = name.trimmingCharacters(in: .whitespaces)
+        // Takımların kısa adları yayın akışında geçmez.
+        let name = Self.clubs[typed.searchKey] ?? typed
         guard name.count >= 3, !followed.contains(where: { $0.searchKey == name.searchKey }) else { return }
         if !isEnabled { await setEnabled(true) }
         followed.append(name)
@@ -234,10 +238,14 @@ final class Notifier {
         defer { isScanning = false }
         var found: [Match] = []
         if !keys.isEmpty {
-            let national = model.catalog(of: .live)?.liveSections.first { $0.group == .national }?.sections.flatMap(\.items) ?? []
+            func channels(of group: LiveGroup) -> [MediaItem] {
+                model.catalog(of: .live)?.liveSections.first { $0.group == group }?.sections.flatMap(\.items) ?? []
+            }
+            // Maçlar çoğunlukla spor kanallarındadır.
+            let (sport, national) = (channels(of: .sport), channels(of: .national))
             var seen = Set<String>()
-            let channels = (model.favorites.filter { $0.kind == .live } + model.recents + national)
-                .filter { seen.insert($0.name.searchKey).inserted }.prefix(60)
+            let channels = (model.favorites.filter { $0.kind == .live } + model.recents + sport.prefix(40) + national)
+                .filter { seen.insert($0.name.searchKey).inserted }.prefix(90)
             // Sunucuyu yormamak için aynı anda dört kanala sorulur.
             for start in stride(from: 0, to: channels.count, by: 4) {
                 let tasks = channels[start..<min(start + 4, channels.count)].map { channel in
@@ -245,7 +253,7 @@ final class Notifier {
                 }
                 for task in tasks {
                     let (channel, programmes) = await task.value
-                    for programme in programmes where programme.start > .now {
+                    for programme in programmes where programme.end > .now {
                         let title = programme.title.searchKey
                         if keys.contains(where: title.contains) { found.append(Match(programme: programme, channel: channel)) }
                     }
@@ -254,7 +262,9 @@ final class Notifier {
             }
             lastScan = .now
         }
-        upcoming = Array(found.sorted { $0.programme.start < $1.programme.start }.prefix(12))
+        found.sort { $0.programme.start < $1.programme.start }
+        WidgetUpdates.shared.airingsChanged(Array(found.prefix(12)))
+        upcoming = Array(found.filter { $0.programme.start > .now }.prefix(12))
         let old = await center.pendingNotificationRequests().map(\.identifier).filter { $0.hasPrefix(Self.followPrefix) }
         center.removePendingNotificationRequests(withIdentifiers: old)
         guard isEnabled else { return }

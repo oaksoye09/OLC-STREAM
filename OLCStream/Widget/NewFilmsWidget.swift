@@ -16,6 +16,7 @@ struct OLCStreamWidgets: WidgetBundle {
         CalendarWidget()
         NewFilmsWidget()
         ShortcutsWidget()
+        LockScreenWidgets().body
     }
 }
 
@@ -82,7 +83,7 @@ struct FilmEntry: TimelineEntry {
 
     func count(in family: WidgetFamily) -> Int {
         switch family {
-        case .systemSmall: 1
+        case .systemSmall, .accessoryRectangular, .accessoryInline: 1
         case .systemLarge: isWide ? 6 : 8
         default: isWide ? 2 : 4
         }
@@ -100,6 +101,8 @@ struct FilmEntry: TimelineEntry {
         let entries = (0..<20).map { step in
             var entry = self
             entry.films = Array(all.dropFirst((first + step) % pages * count).prefix(count))
+            // Kilit ekranında resim görünmez, widget'ın belleğini doldurmasın.
+            if family == .accessoryRectangular || family == .accessoryInline { entry.films = entry.films.map(\.withoutPicture) }
             return step == 0
                 ? entry : entry.moved(to: Date(timeIntervalSince1970: Double(turn + step) * interval))
         }
@@ -179,12 +182,31 @@ struct WidgetFetcher: HTTPFetching {
     }
 }
 
+extension WidgetFeed.Title {
+    fileprivate var withoutPicture: Self {
+        var title = self
+        title.picture = nil
+        return title
+    }
+}
+
 struct FilmsView: View {
     @Environment(\.widgetFamily) private var family
     let entry: FilmEntry
 
     var body: some View {
-        if entry.films.isEmpty {
+        if family == .accessoryInline {
+            Label(entry.films.first?.name ?? entry.title, systemImage: "film").widgetURL(entry.films.first?.link)
+        } else if family == .accessoryRectangular {
+            VStack(alignment: .leading) {
+                Label(entry.title, systemImage: "film").font(.caption2).foregroundStyle(.secondary)
+                Text(entry.films.first?.name ?? entry.emptyText).font(.headline)
+                if let source = entry.films.first?.source { Text(source).font(.caption) }
+            }
+            .lineLimit(1)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .widgetURL(entry.films.first?.link)
+        } else if entry.films.isEmpty {
             VStack(spacing: 6) {
                 Image(systemName: "film").font(.title2)
                 Text(entry.title).font(.caption.weight(.semibold))

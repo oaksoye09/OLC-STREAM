@@ -50,11 +50,38 @@ final class WidgetUpdates {
         let movies = await newest(.movie)
         let series = await newest(.series)
         let watching = await titles(model.continueWatching.prefix(8).map { ($0.item, $0.fraction) }, model)
+        let picks = await titles(Self.picks(model, without: addons).map { ($0, nil) }, model)
         guard !Task.isCancelled else { return }
         AppLinks.keep(listed)
         listed = []
-        (feed.movies, feed.series, feed.watching) = (movies, series, watching)
-        for kind in ["sonFilmler", "sonDiziler", "devamEt"] { WidgetCenter.shared.reloadTimelines(ofKind: kind) }
+        (feed.movies, feed.series, feed.watching, feed.picks) = (movies, series, watching, picks)
+        for kind in ["sonFilmler", "sonDiziler", "devamEt", "neIzlemeli"] { WidgetCenter.shared.reloadTimelines(ofKind: kind) }
+    }
+
+    /// Rastgele türlerden rastgele film ve diziler.
+    private static func picks(_ model: AppModel, without addons: Set<UUID>) -> [MediaItem] {
+        var picks: [MediaItem] = []
+        for kind in [MediaKind.movie, .series] {
+            let genres = (model.catalog(of: kind)?.genres ?? []).filter { !$0.items.isEmpty }
+            for _ in 0..<24 where picks.count < (kind == .movie ? 10 : 16) {
+                guard let item = genres.randomElement()?.items.randomElement(), item.artworkURL != nil,
+                    !(item.sourceID.map(addons.contains) ?? false), !picks.contains(where: { $0.id == item.id })
+                else { continue }
+                picks.append(item)
+            }
+        }
+        return picks.shuffled()
+    }
+
+    /// Takip edilenlerin süren ve sıradaki yayınları değişince çağrılır.
+    func airingsChanged(_ matches: [Notifier.Match]) {
+        AppLinks.keep(matches.map(\.channel))
+        feed.airings = matches.map {
+            WidgetFeed.Airing(
+                id: $0.id, title: $0.programme.title, channel: $0.channel.name, start: $0.programme.start, end: $0.programme.end,
+                link: AppLinks.url(for: $0.channel))
+        }
+        WidgetCenter.shared.reloadTimelines(ofKind: "mac")
     }
 
     private func titles(_ items: [(MediaItem, Double?)], _ model: AppModel) async -> [WidgetFeed.Title] {

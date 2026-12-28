@@ -79,6 +79,7 @@ struct PlacedClockWeather: View {
 struct ClockWeatherBadge: View {
     @Environment(WeatherModel.self) private var model
     @AppStorage(WeatherModel.clockKey) private var showsClock = true
+    @AppStorage(WeatherModel.dateKey) private var showsDate = true
     @AppStorage(WeatherModel.weatherKey) private var showsWeather = true
     @AppStorage(PlayerWeatherSpot.storageKey) private var spot = PlayerWeatherSpot.automatic
 
@@ -88,7 +89,7 @@ struct ClockWeatherBadge: View {
                 Label(weather.temperatureText, systemImage: weather.symbol)
                     .accessibilityLabel("Hava: \(weather.temperatureText), \(weather.summary)")
             }
-            if spot != .hidden, showsClock { ClockText() }
+            if spot != .hidden { DateClock(showsDate: showsDate, showsClock: showsClock) }
         }
         .font(.subheadline.weight(.semibold).monospacedDigit())
         .foregroundStyle(.white)
@@ -189,6 +190,7 @@ struct ClockWeatherRow: View {
     @AppStorage(PageWeatherSpot.storageKey) private var spot = PageWeatherSpot.aboveBar
     @Environment(WeatherModel.self) private var model
     @AppStorage(WeatherModel.clockKey) private var showsClock = true
+    @AppStorage(WeatherModel.dateKey) private var showsDate = true
     @AppStorage(WeatherModel.weatherKey) private var showsWeather = true
 
     private var weather: Weather? { showsWeather ? model.weather : nil }
@@ -204,7 +206,7 @@ struct ClockWeatherRow: View {
 
     var body: some View {
         Group {
-            if isHere, weather != nil || showsClock {
+            if isHere, weather != nil || showsClock || showsDate {
                 HStack {
                     if let weather {
                         Label {
@@ -220,14 +222,19 @@ struct ClockWeatherRow: View {
                         }
                     }
                     Spacer()
-                    if showsClock { ClockText().fontWeight(.semibold).monospacedDigit() }
+                    DateClock(showsDate: showsDate, showsClock: showsClock).fontWeight(.semibold).monospacedDigit().layoutPriority(1)
                 }
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
                 .font(.subheadline)
                 .padding(.horizontal, 16)
                 .padding(.vertical, 9)
                 .glass(in: .capsule)
                 .contentShape(.capsule)
                 .contextMenu {
+                    Toggle("Saat", isOn: $showsClock)
+                    Toggle("Tarih", isOn: $showsDate)
+                    Toggle("Hava durumu", isOn: $showsWeather)
                     Picker("Yeri", selection: $spot) {
                         ForEach(PageWeatherSpot.allCases) { Text($0.name).tag($0) }
                     }
@@ -246,6 +253,7 @@ struct ClockWeatherRow: View {
 struct ClockWeatherSettings: View {
     @Environment(WeatherModel.self) private var model
     @AppStorage(WeatherModel.clockKey) private var showsClock = true
+    @AppStorage(WeatherModel.dateKey) private var showsDate = true
     @AppStorage(WeatherModel.weatherKey) private var showsWeather = true
     @AppStorage(WeatherModel.providerKey) private var provider = ""
     @AppStorage(WeatherModel.openWeatherKey) private var openWeatherKey = ""
@@ -259,6 +267,7 @@ struct ClockWeatherSettings: View {
     var body: some View {
         Section {
             Toggle("Saati göster", isOn: $showsClock)
+            Toggle("Tarihi göster", isOn: $showsDate)
             Toggle("Hava durumunu göster", isOn: $showsWeather)
             Picker("Sayfalardaki yeri", selection: $pageSpot) {
                 ForEach(PageWeatherSpot.allCases) { Text($0.name).tag($0) }
@@ -279,7 +288,7 @@ struct ClockWeatherSettings: View {
             }
             if showsWeather { place }
         } footer: {
-            Text("Sayfalardaki satıra basılı tutunca da yeri değişir. İzlerken düğmeler görününce yazı onlara yer açar. YouTube yayınlarında görüntünün üstüne konmaz. Dinamik, bütün kaynaklara sorar ve uçta kalanı eler. OpenWeather ve Foreca için openweathermap.org ve developer.foreca.com'dan ücretsiz anahtar alınır. Yerini elle eklersen konum izni gerekmez. Konumun yaklaşık on kilometreye yuvarlanıp sorulan kaynağa gönderilir, şehir adını Apple bulur.")
+            Text("Sayfalardaki satıra basılı tutunca da açılıp kapanır ve yeri değişir. İzlerken düğmeler görününce yazı onlara yer açar. YouTube yayınlarında görüntünün üstüne konmaz. Dinamik, bütün kaynaklara sorar ve uçta kalanı eler. OpenWeather ve Foreca için openweathermap.org ve developer.foreca.com'dan ücretsiz anahtar alınır. Yerini elle eklersen konum izni gerekmez. Konumun yaklaşık on kilometreye yuvarlanıp sorulan kaynağa gönderilir, şehir adını Apple bulur.")
         }
         .onChange(of: provider) { model.reload() }
     }
@@ -330,10 +339,18 @@ struct ClockWeatherSettings: View {
     }
 }
 
-private struct ClockText: View {
+private struct DateClock: View {
+    let showsDate: Bool
+    let showsClock: Bool
+
     var body: some View {
-        TimelineView(.everyMinute) { context in
-            Text(context.date, format: .dateTime.hour().minute())
+        if showsDate || showsClock {
+            TimelineView(.everyMinute) { context in
+                HStack(spacing: 8) {
+                    if showsDate { Text(context.date, format: .dateTime.day().month(.abbreviated).weekday(.abbreviated)) }
+                    if showsClock { Text(context.date, format: .dateTime.hour().minute()) }
+                }
+            }
         }
     }
 }
