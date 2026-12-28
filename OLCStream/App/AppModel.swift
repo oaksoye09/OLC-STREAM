@@ -339,6 +339,12 @@ final class AppModel {
         save()
     }
 
+    /// Son izlenen kanalların hepsini listeden çıkarır. Kalınan yerler ve favoriler kalır.
+    func removeAllRecents() {
+        allRecents = []
+        save()
+    }
+
     /// Son izlenen kanallar, kalınan yerler ve izlendi işaretleri. Hesaplar ve favoriler kalır.
     func clearHistory() {
         updateProgress { $0 = WatchProgress() }

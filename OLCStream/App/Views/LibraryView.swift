@@ -221,7 +221,9 @@ private struct CatalogList: View {
             }
             .navigationDestination(for: LiveList.self) { list in
                 switch list {
-                case .recents: CategoryView(title: "Son izlenen kanallar", items: model.recents)
+                case .recents:
+                    CategoryView(title: "Son izlenen kanallar", items: model.recents)
+                        .toolbar { if !model.recents.isEmpty { ClearRecentsButton() } }
                 case .favorites: CategoryView(title: "Favori kanallar", items: model.favorites.filter { $0.kind == .live })
                 }
             }
@@ -262,7 +264,10 @@ private struct CatalogList: View {
     private var recentShelf: some View {
         if !model.recents.isEmpty {
             Shelf(title: "Son izlenen kanallar") {
-                NavigationLink("Tümü", value: LiveList.recents)
+                HStack(spacing: 12) {
+                    ClearRecentsButton()
+                    NavigationLink("Tümü", value: LiveList.recents)
+                }
             } content: {
                 ForEach(model.recents.prefix(12)) { channel in
                     ChannelCard(item: channel)
@@ -397,5 +402,21 @@ struct CategoryView: View {
                 await ActorPortraits.shared.load(items.map(\.name))
             }
         }
+    }
+}
+
+/// Son izlenen kanalların hepsini, sorduktan sonra siler.
+private struct ClearRecentsButton: View {
+    @Environment(AppModel.self) private var model
+    @State private var asks = false
+
+    var body: some View {
+        Button("Temizle") { asks = true }
+            .accessibilityHint("Son izlenen kanalların hepsini siler")
+            .confirmationDialog("Son izlenen kanalların hepsi silinsin mi?", isPresented: $asks, titleVisibility: .visible) {
+                Button("Tümünü sil", role: .destructive) { withAnimation { model.removeAllRecents() } }
+            } message: {
+                Text("Favorilerin ve kaldığın yerler kalır.")
+            }
     }
 }
