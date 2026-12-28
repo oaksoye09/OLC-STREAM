@@ -114,13 +114,19 @@ public struct AddonClient: Sendable {
         }
         let loaded = results.compactMap { try? $0.get() }
         if loaded.isEmpty, let first = results.first { _ = try first.get() }
+        let media = loaded.flatMap { $0 }
+        // Karışık listede bu türden içerik olmayabilir, boş kategori gösterilmez.
+        let filled = Set(media.map(\.categoryID))
         return Catalog(
-            categories: catalogs.map { MediaCategory(id: $0.id, name: $0.name ?? name) },
-            items: loaded.flatMap { $0 })
+            categories: catalogs.filter { !$0.isMixed || filled.contains($0.categoryID) }
+                .map { MediaCategory(id: $0.categoryID, name: $0.title ?? name) },
+            items: media)
     }
 
     private func catalogs(for kind: MediaKind) -> [AddonManifest.Catalog] {
-        manifest.catalogs.filter { $0.type == kind.addonType && $0.requiredExtras.isEmpty }
+        manifest.catalogs.filter {
+            $0.requiredExtras.isEmpty && ($0.type == kind.addonType || $0.isMixed && kind != .live)
+        }
     }
 
     private func items(in catalog: AddonManifest.Catalog, kind: MediaKind) async throws -> [MediaItem] {
@@ -129,21 +135,24 @@ public struct AddonClient: Sendable {
         for page in 0..<Self.maximumPages {
             let metas: [AddonMeta]
             do {
-                let extra = page == 0 ? nil : "skip=\(known.count)"
+                let extras = [
+                    catalog.defaultGenre.map { "genre=\($0.percentEncoded)" }, page == 0 ? nil : "skip=\(known.count)",
+                ].compactMap { $0 }
+                let extra = extras.isEmpty ? nil : extras.joined(separator: "&")
                 let answer: AddonMetas = try await fetch("catalog", catalog.type, catalog.id, extra: extra)
                 metas = answer.metas
             } catch where page > 0 {
                 break
             }
             let fresh = metas.filter { known.insert($0.id).inserted }
-            items += fresh.map { meta in
+            items += fresh.filter { !catalog.isMixed || $0.type == kind.addonType }.map { meta in
                 MediaItem(
                     // Aynı film eklentinin birden fazla listesinde bulunabilir.
-                    id: "\(kind.rawValue)-\(catalog.id)/\(meta.id)",
+                    id: "\(kind.rawValue)-\(catalog.categoryID)/\(meta.id)",
                     kind: kind,
                     name: meta.name,
                     artworkURL: meta.poster,
-                    categoryID: catalog.id,
+                    categoryID: catalog.categoryID,
                     genres: Genre.all(in: meta.genres.joined(separator: ", ")),
                     addonID: meta.id
                 )
@@ -151,6 +160,15 @@ public struct AddonClient: Sendable {
             if fresh.isEmpty || !catalog.supportsPaging { break }
         }
         return items
+    }
+
+    /// İçeriği başka hesaplarda aramaya yetecek bilgi. Kimlik biliniyorsa IMDb'ninkidir.
+    public func title(kind: MediaKind, id: String) async throws -> TitleInfo {
+        let meta = try await meta(kind, id: id)
+        return TitleInfo(
+            id: meta.imdbID ?? id, kind: kind, name: meta.name, year: meta.year.flatMap { Int($0.prefix(4)) },
+            posterURL: meta.poster, backgroundURL: nil, logoURL: nil, rating: nil, plot: meta.plot, genres: [],
+            cast: meta.cast, runtime: meta.runtime, tmdbID: nil, trailerID: nil)
     }
 
     public func movieDetails(id: String) async throws -> MovieDetails {
@@ -249,7 +267,10 @@ private struct AddonManifest: Decodable, Sendable {
         private struct Extra: Decodable {
             let name: String
             let isRequired: Bool?
+            let options: [String]?
         }
+
+        private static let standardTypes: Set<String> = ["movie", "series", "tv", "channel", "events"]
 
         let type: String
         let id: String
@@ -257,6 +278,14 @@ private struct AddonManifest: Decodable, Sendable {
         let supportsPaging: Bool
         /// Arama metni gibi, verilmeden listenin açılmadığı bilgiler.
         let requiredExtras: [String]
+        /// Tür seçmeden açılmayan listede ilk seçenek ("Tümü").
+        let defaultGenre: String?
+
+        /// "Türkçe" gibi eklentinin kendi bölümü: içinde hem film hem dizi olabilir.
+        /// YouTube bölümleri dışarıda kalır, onların videosunu açacak adres listede bulunmaz.
+        var isMixed: Bool { !Self.standardTypes.contains(type) && !type.lowercased().contains("youtube") }
+        var categoryID: String { isMixed ? "\(type)/\(id)" : id }
+        var title: String? { isMixed && name != type ? [type, name].compactMap { $0 }.joined(separator: ": ") : name }
 
         private enum CodingKeys: String, CodingKey { case type, id, name, extra, extraSupported, extraRequired }
 
@@ -267,8 +296,10 @@ private struct AddonManifest: Decodable, Sendable {
             name = values.text(.name)
             let extras = values.list(.extra, of: Extra.self)
             supportsPaging = (extras.map(\.name) + values.list(.extraSupported, of: String.self)).contains("skip")
-            requiredExtras =
-                extras.filter { $0.isRequired == true }.map(\.name) + values.list(.extraRequired, of: String.self)
+            let required = extras.filter { $0.isRequired == true }.map(\.name) + values.list(.extraRequired, of: String.self)
+            defaultGenre = required.contains("genre") ? extras.first { $0.name == "genre" }?.options?.first : nil
+            let hasDefault = defaultGenre != nil
+            requiredExtras = required.filter { $0 != "genre" || !hasDefault }
         }
     }
 
@@ -329,6 +360,8 @@ private struct AddonMeta: Decodable {
     }
 
     let id: String
+    let type: String?
+    let imdbID: String?
     let name: String
     let poster: URL?
     let genres: [String]
@@ -341,13 +374,16 @@ private struct AddonMeta: Decodable {
     var genreText: String? { genres.isEmpty ? nil : genres.joined(separator: ", ") }
 
     private enum CodingKeys: String, CodingKey {
-        case id, name, poster, genres, genre, description, releaseInfo, runtime, cast, videos
+        case id, type, name, poster, genres, genre, description, releaseInfo, runtime, cast, videos
+        case imdbID = "imdb_id"
     }
 
     init(from decoder: any Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
         id = try values.decode(String.self, forKey: .id)
         name = try values.decode(String.self, forKey: .name)
+        type = values.text(.type)
+        imdbID = values.text(.imdbID).flatMap { $0.hasPrefix("tt") ? $0 : nil }
         poster = values.webURL(.poster)
         let genres = values.list(.genres, of: String.self)
         self.genres = genres.isEmpty ? values.list(.genre, of: String.self) : genres

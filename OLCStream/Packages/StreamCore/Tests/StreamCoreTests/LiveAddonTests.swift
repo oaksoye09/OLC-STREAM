@@ -13,6 +13,9 @@ struct LiveAddonTests {
         let movies = try await client.catalog(for: .movie).sections.flatMap(\.items)
         print("Film: \(movies.count)")
         let movie = try #require(movies.first?.addonID)
+        print("Bölümler: \(try await client.catalog(for: .movie).sections.map(\.category.name))")
+        print("Kimlik: \(try await client.title(kind: .movie, id: movie))")
+        guard client.hasStreams else { return }
         print("Yayın: \(try await client.streams(kind: .movie, id: movie))")
 
         let series = try #require(try await client.catalog(for: .series).sections.first?.items.first?.addonID)

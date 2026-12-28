@@ -25,6 +25,27 @@ private let manifest = #"""
     """#
 
 @Suite struct AddonTests {
+    @Test func readsMixedSectionsAndDefaultGenre() async throws {
+        let sections = #"""
+            {"id":"m","name":"Karışık","resources":["catalog","meta"],"catalogs":[
+              {"type":"Türkçe","id":"son","name":"Filmler","extra":[{"name":"genre","isRequired":true,"options":["Tümü","Dublaj"]}]},
+              {"type":"YouTube","id":"yt","name":"Videolar"}]}
+            """#
+        let client = try await connect(
+            [
+                "catalog/T%C3%BCrk%C3%A7e/son/genre=T%C3%BCm%C3%BC":
+                    #"{"metas":[{"id":"tmdb:1","type":"movie","name":"Film"},{"id":"tmdb:2","type":"series","name":"Dizi"}]}"#,
+                "meta/movie/tmdb%3A1": #"{"meta":{"id":"tmdb:1","imdb_id":"tt5","name":"Film","releaseInfo":"2026"}}"#,
+                "meta/movie/tmdb:1": #"{"meta":{"id":"tmdb:1","imdb_id":"tt5","name":"Film","releaseInfo":"2026"}}"#,
+            ], manifest: sections)
+        let movies = try await client.catalog(for: .movie)
+        #expect(movies.sections.map(\.category.name) == ["Türkçe: Filmler"])
+        #expect(movies.sections.flatMap(\.items).map(\.name) == ["Film"])
+        #expect(try await client.catalog(for: .series).sections.flatMap(\.items).map(\.name) == ["Dizi"])
+        let title = try await client.title(kind: .movie, id: "tmdb:1")
+        #expect(title.id == "tt5" && title.year == 2026)
+    }
+
     private func connect(_ responses: [String: String] = [:], manifest: String = manifest) async throws -> AddonClient {
         let all = Dictionary(uniqueKeysWithValues: responses.map { ("\(base)/\($0.key).json", $0.value) })
             .merging(["\(base)/manifest.json": manifest]) { $1 }

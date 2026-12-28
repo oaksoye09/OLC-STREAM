@@ -647,12 +647,23 @@ final class AppModel {
         }
     }
 
+    /// Hesaplar filmi Türkçe veya özgün adıyla yazabilir, ikisi de aranır.
+    private func title(ofAddonItem item: MediaItem) async -> TitleInfo? {
+        guard let id = item.addonID, let addon = try? await addonClient(for: item.sourceID),
+            var title = try? await addon.title(kind: item.kind, id: id)
+        else { return await info(for: item) }
+        if title.id.hasPrefix("tt"), let known = try? await titles.guide.info(title.id, kind: item.kind) {
+            title.originalName = known.name
+        }
+        return title
+    }
+
     /// Yalnızca liste veren eklentideki bir içeriği kullanıcının kendi hesaplarında bulur.
     private func streamsInAccounts(
         of item: MediaItem, open: (MediaItem) async throws -> [StreamChoice]
     ) async throws -> [StreamChoice] {
         await loadIfNeeded(item.kind)
-        guard let title = await info(for: item), let catalog = self.catalog(of: item.kind) else {
+        guard let title = await title(ofAddonItem: item), let catalog = self.catalog(of: item.kind) else {
             throw AddonError.notInAccounts
         }
         let copies = await Task.detached { catalog.items(matching: title) }.value
