@@ -479,17 +479,18 @@ struct ChannelBigCard: View {
     }
 }
 
-/// Kartın arkasında oynayan sessiz kanal. Üstündeki yazı okunsun diye altı kararır.
+/// Kartın arkasında oynayan kanal. Üstündeki yazı okunsun diye altı kararır.
 struct LiveBackdrop: View {
+    @AppStorage(PreviewSound.key) private var hasSound = true
     let channel: MediaItem?
 
     var body: some View {
         if let channel {
-            SilentChannel(item: channel, delay: .seconds(1))
+            SilentChannel(item: channel, delay: .seconds(1), hasSound: hasSound)
                 .overlay {
                     LinearGradient(colors: [.clear, .black.opacity(0.7)], startPoint: .center, endPoint: .bottom)
                 }
-                .id(channel.id)
+                .id("\(channel.id)-\(hasSound)")
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
         }

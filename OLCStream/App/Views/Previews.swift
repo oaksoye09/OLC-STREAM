@@ -67,15 +67,16 @@ struct ChannelPreview: View {
     }
 }
 
-/// Kanalın sessiz görüntüsü. Görüntü gelene kadar saydamdır, ekrandan kalkınca bağlantı bırakılır.
+/// Kanalın ön izlemesi, istenmedikçe sessizdir. Görüntü gelene kadar saydamdır, ekrandan kalkınca bağlantı bırakılır.
 /// iPhone'un oynatıcısı yayını açamazsa VLC denenir, o da açamazsa `channelPreviewFailed` gönderilir.
 struct SilentChannel: View {
     @Environment(AppModel.self) private var model
     let item: MediaItem
     /// Kaydırırken geçilen her kanala bağlanmamak için beklenen süre.
     var delay: Duration = .zero
-    /// Tarama ekranı sesi açar.
     var hasSound = false
+    /// Kendiliğinden başlayan ön izleme, başka uygulamada çalan müziği durdurmaz.
+    var yieldsToMusic = true
     var onReady: () -> Void = {}
     var onFailure: () -> Void = {}
     @State private var player = AVPlayer()
@@ -90,9 +91,10 @@ struct SilentChannel: View {
         .task {
             guard (try? await Task.sleep(for: delay)) != nil else { return }
             // Sessiz de olsa oynatmak başka uygulamadaki müziği durdurur.
-            while !hasSound, AVAudioSession.sharedInstance().isOtherAudioPlaying {
+            while yieldsToMusic, AVAudioSession.sharedInstance().isOtherAudioPlaying {
                 guard (try? await Task.sleep(for: .seconds(3))) != nil else { return }
             }
+            if hasSound { PreviewSound.activate() }
             for attempt in 0..<2 {
                 // Sunucunun eski bağlantıyı bırakması beklenir, çoğu hesap tek bağlantıya izin verir.
                 if attempt > 0 { guard (try? await Task.sleep(for: .seconds(1))) != nil else { return } }

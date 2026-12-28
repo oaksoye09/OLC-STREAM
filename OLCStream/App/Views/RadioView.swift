@@ -13,6 +13,9 @@ struct RadioView: View {
     @Environment(RadioPlayer.self) private var radio
     @State private var part = Part.genres
     @State private var songs = SongMix()
+    @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.isTabVisible) private var isTabVisible
+    @AppStorage(PreviewSound.key) private var hasSound = true
     @AppStorage(SongMix.enabledKey) private var showsSongs = true
 
     var body: some View {
@@ -66,16 +69,24 @@ struct RadioView: View {
         .navigationTitle("Radyo")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            Button(radio.isScanning ? "Burada kal" : "Tara") {
-                if radio.isScanning { return radio.endScan() }
+            let isMoving = radio.isScanning || radio.isTouring
+            Button(isMoving ? "Burada kal" : "Tara") {
+                if isMoving { return radio.stay() }
+                // Kartlar görünüyorsa tarama onlarla yapılır.
+                if part == .genres, showsSongs, !songs.cards.isEmpty {
+                    hasSound = true
+                    return radio.resumeTour()
+                }
                 Task {
                     await songs.loadStations(favorites: radio.favorites)
                     radio.scan(songs.stations.shuffled())
                 }
             }
-            .accessibilityHint(radio.isScanning ? "Çalan radyoda kalır" : "Radyoları sırayla onar saniye çalar")
+            .accessibilityHint(isMoving ? "Çalan radyoda kalır" : "Radyoları sırayla onar saniye çalar")
         }
         .safeAreaInset(edge: .bottom) { RadioBar() }
+        .onChange(of: isTabVisible) { if !isTabVisible { radio.leaveTour() } }
+        .onChange(of: scenePhase) { if scenePhase == .background { radio.leaveTour() } }
         .task { await model.loadIfNeeded(.live) }
         .task(id: "\(showsSongs)-\(songs.round)") { if showsSongs { await songs.load(favorites: radio.favorites) } }
     }
@@ -370,15 +381,15 @@ struct RadioBar: View {
                 }
                 Spacer(minLength: 0)
                 if radio.phase == .opening { ProgressView() }
-                if radio.isScanning {
-                    Button("Burada kal") { radio.endScan() }
+                if radio.isScanning || radio.isTouring {
+                    Button("Burada kal") { radio.stay() }
                         .font(.subheadline.weight(.semibold))
                         .labelStyle(.titleOnly)
                 }
                 let isOn = radio.isOn
                 Button(isOn ? "Duraklat" : "Çal", systemImage: isOn ? "pause.fill" : "play.fill") { radio.toggle() }
                     .font(.title2)
-                Button("Radyoyu kapat", systemImage: "xmark") { radio.stop() }
+                Button("Radyoyu kapat", systemImage: "xmark") { radio.close() }
             }
             .labelStyle(.iconOnly)
             .padding(12)

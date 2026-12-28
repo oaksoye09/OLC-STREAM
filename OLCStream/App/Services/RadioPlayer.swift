@@ -25,6 +25,12 @@ final class RadioPlayer {
     private(set) var favorites: [RadioStation]
     /// Radyolar sırayla kısa kısa çalınıyor.
     private(set) var isScanning = false
+    /// Radyo sekmesinin başındaki kartlar değiştikçe radyo da değişiyor.
+    private(set) var isTouring = false
+    /// Kullanıcı bir radyo seçti, durdurdu veya birinde kaldı. Kartlar artık radyoyu değiştirmez.
+    private(set) var isHeld = false
+    /// Kullanıcı kartların sesini her istediğinde artar.
+    private(set) var tourRequests = 0
     @ObservationIgnored private var scanning: Task<Void, Never>?
     @ObservationIgnored private let directory: RadioDirectory
     @ObservationIgnored private let player = AVPlayer()
@@ -60,14 +66,14 @@ final class RadioPlayer {
     }
 
     func play(_ station: RadioStation, in list: [RadioStation]) {
-        endScan()
+        stay()
         tune(to: station, in: list)
         Task { await directory.reportListening(to: station) }
     }
 
-    /// Araba radyosundaki gibi: her radyoyu biraz çalıp sıradakine geçer, `endScan` ile o an çalanda kalır.
+    /// Araba radyosundaki gibi: her radyoyu biraz çalıp sıradakine geçer, `stay` ile o an çalanda kalır.
     func scan(_ stations: [RadioStation]) {
-        endScan()
+        stay()
         guard !stations.isEmpty else { return }
         isScanning = true
         scanning = Task { [weak self] in
@@ -86,10 +92,37 @@ final class RadioPlayer {
         }
     }
 
-    func endScan() {
+    /// O an çalan radyoda kalır.
+    func stay() {
+        endScan()
+        isHeld = true
+    }
+
+    /// Öne gelen kartın radyosunu çalar.
+    func tour(_ station: RadioStation, in list: [RadioStation]) {
+        guard !isHeld else { return }
+        if self.station != station || !isOn {
+            endScan()
+            tune(to: station, in: list)
+        }
+        isTouring = true
+    }
+
+    func resumeTour() {
+        isHeld = false
+        tourRequests += 1
+    }
+
+    /// Sekmeden çıkınca kartların açtığı radyo susar, kullanıcının seçtiği çalmayı sürdürür.
+    func leaveTour() {
+        if isTouring { stop() }
+    }
+
+    private func endScan() {
         scanning?.cancel()
         scanning = nil
         isScanning = false
+        isTouring = false
     }
 
     private func tune(to station: RadioStation, in list: [RadioStation]) {
@@ -104,13 +137,22 @@ final class RadioPlayer {
     /// Canlı yayın olduğu için duraklatmak bağlantıyı keser, sürdürmek yeniden bağlanır.
     func toggle() {
         guard let station else { return }
+        stay()
         if phase == .stopped || phase == .failed { start(station) } else { pause() }
+    }
+
+    /// Radyoyu kullanıcı kapatır.
+    func close() {
+        stop()
+        isHeld = true
     }
 
     /// Başka bir video açılınca çağrılır.
     func stop() {
         guard station != nil else { return }
+        let wasHeld = isHeld
         pause()
+        isHeld = wasHeld
         station = nil
         MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
         setCommandsEnabled(false)
@@ -193,7 +235,7 @@ final class RadioPlayer {
         recovery?.cancel()
         guard let station else { return }
         guard attempts < (hasPlayed ? 10 : 3) else {
-            close()
+            disconnect()
             phase = .failed
             updateLockScreen()
             return
@@ -273,14 +315,14 @@ final class RadioPlayer {
     }
 
     private func pause() {
-        endScan()
-        close()
+        stay()
+        disconnect()
         resumesAfterInterruption = false
         phase = .stopped
         updateLockScreen()
     }
 
-    private func close() {
+    private func disconnect() {
         recovery?.cancel()
         isReconnecting = false
         allowSleep()
