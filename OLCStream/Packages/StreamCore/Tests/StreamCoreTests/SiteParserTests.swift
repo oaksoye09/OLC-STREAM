@@ -20,6 +20,36 @@ private final class FakeSite: HTTPFetching, @unchecked Sendable {
     }
 }
 
+private final class SwitchSite: HTTPFetching, @unchecked Sendable {
+    let before: String
+    let after: String
+    var requests: [HTTPRequest] = []
+
+    init(before: String, after: String) {
+        self.before = before
+        self.after = after
+    }
+
+    func data(for request: HTTPRequest) async throws -> Data {
+        requests.append(request)
+        let body = request.headers["Cookie"] == nil ? before : after
+        return Data(body.utf8)
+    }
+}
+
+private final class FakeSolver: SiteChallengeSolving, @unchecked Sendable {
+    var solved = 0
+
+    func solve(_ base: URL) async -> Bool {
+        solved += 1
+        return true
+    }
+
+    func cookie(for url: URL) async -> String? {
+        "cf_clearance=abc"
+    }
+}
+
 @Suite struct SiteParserTests {
     @Test(arguments: [
         ("www.hdfilmcehennemi.nl", "https://www.hdfilmcehennemi.nl"),
@@ -84,13 +114,13 @@ private final class FakeSite: HTTPFetching, @unchecked Sendable {
         #expect(!ScraperSiteClient.isChallenge("<a href=\"/film/bir\">Bir</a>"))
     }
 
-    @Test func cloudflareChallengeFailsAsCloudflare() async {
+    @Test func cloudflareChallengeFailsWithoutSolver() async {
         let http = FakeSite(pages: ["https://www.hdfilmcehennemi.is": "<title>Just a moment...</title>"])
         let client = ScraperSiteClient(url: URL(string: "https://www.hdfilmcehennemi.is")!, http: http)
         await #expect(throws: SourceError.cloudflare) {
             _ = try await client.catalog(for: .movie)
         }
-        #expect(http.requests.count == 4)
+        #expect(http.requests.count == 1)
         #expect(http.requests.allSatisfy { $0.headers["User-Agent"]?.contains("Chrome") == true })
     }
 
@@ -100,6 +130,20 @@ private final class FakeSite: HTTPFetching, @unchecked Sendable {
         await #expect(throws: SourceError.cloudflare) {
             _ = try await client.catalog(for: .movie)
         }
+    }
+
+    @Test func solverPassesCloudflareAndRetriesWithCookie() async throws {
+        let base = URL(string: "https://site.test")!
+        let home = "<a href=\"/film/bir\">Bir</a>"
+        let http = SwitchSite(before: "<title>Just a moment...</title>", after: home)
+        let solver = FakeSolver()
+        let client = ScraperSiteClient(url: base, http: http, challenge: solver)
+        let catalog = try await client.catalog(for: .movie)
+        #expect(catalog.sections.flatMap(\.items).map(\.name) == ["Bir"])
+        #expect(solver.solved == 1)
+        #expect(http.requests.first?.headers["Cookie"] == nil)
+        #expect(http.requests.last?.headers["Cookie"] == "cf_clearance=abc")
+        #expect(http.requests.count == 2)
     }
 
     @Test func buildsSectionsFromCategories() async throws {
