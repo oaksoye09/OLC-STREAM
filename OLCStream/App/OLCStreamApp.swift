@@ -29,8 +29,9 @@ struct OLCStreamApp: App {
             #endif
         }
         .onChange(of: scenePhase) { _, phase in
-            if phase == .active { Task { await AppColor.refreshIcon() } }
+            if phase == .active { Task { await AppColor.applyIcon() } }
             guard phase == .background else { return }
+            AppColor.shuffleIcon()
             autoBackup.runInBackground(model)
             notifier.planRefresh()
         }

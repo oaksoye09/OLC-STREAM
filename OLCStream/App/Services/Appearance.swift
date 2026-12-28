@@ -60,25 +60,85 @@ enum AppColor: String, CaseIterable, Identifiable {
     /// Seçilen simgeyi telefona uygular. Simge zaten oysa iPhone uyarısı çıkmaz.
     @MainActor
     static func applyIcon() async {
-        let name = icon.iconName(alwaysDark: UserDefaults.standard.bool(forKey: alwaysDarkKey))
+        let name = IconTheme.chosen?.iconName ?? icon.iconName(alwaysDark: UserDefaults.standard.bool(forKey: alwaysDarkKey))
         let app = UIApplication.shared
         guard app.supportsAlternateIcons, app.alternateIconName != name else { return }
         try? await app.setAlternateIconName(name)
     }
 
-    /// Uygulama açılınca çağrılır: yedekten gelen seçimi uygular, "Her gün başka renk" açıksa
-    /// günün ilk açılışında sıradaki renge geçer.
+    /// Uygulamadan çıkınca çağrılır: "Günlük karışık" açıksa günde bir kez başka simge seçer.
+    /// iPhone arka planda değişikliğe izin vermezse seçim saklı kalır, uygulama açılınca uygulanır.
     @MainActor
-    static func refreshIcon(now: Date = .now) async {
+    static func shuffleIcon(now: Date = .now) {
         let defaults = UserDefaults.standard
         let today = Calendar.current.startOfDay(for: now)
-        let last = defaults.object(forKey: dayKey) as? Date ?? .distantPast
-        if defaults.bool(forKey: dailyKey), last < today {
-            defaults.set(today, forKey: dayKey)
-            let next = (allCases.firstIndex(of: icon)! + 1) % allCases.count
-            defaults.set(allCases[next].rawValue, forKey: iconKey)
+        guard defaults.bool(forKey: dailyKey), defaults.object(forKey: dayKey) as? Date ?? .distantPast < today else { return }
+        defaults.set(today, forKey: dayKey)
+        let theme = IconTheme.chosen
+        // Temalar ve renkler aynı torbadan çekilir, bugünkü simge torbaya girmez.
+        let themes = IconTheme.allCases.filter { $0 != theme }.map { (theme: IconTheme?.some($0), color: icon) }
+        let colors = allCases.filter { theme != nil || $0 != icon }.map { (theme: IconTheme?.none, color: $0) }
+        guard let next = (themes + colors).randomElement() else { return }
+        defaults.set(next.theme?.rawValue ?? "", forKey: IconTheme.storageKey)
+        defaults.set(next.color.rawValue, forKey: iconKey)
+        let task = UIApplication.shared.beginBackgroundTask()
+        Task {
+            await applyIcon()
+            UIApplication.shared.endBackgroundTask(task)
         }
-        await applyIcon()
+    }
+}
+
+/// Çizimli simgeler. Kaynakları Tasarim/temalar klasöründedir.
+enum IconTheme: String, CaseIterable, Identifiable {
+    case crescentPlay = "ayplay"
+    case flag = "ayyildiz"
+    case crescent = "hilal"
+    case cappadocia = "kapadokya"
+    case bosphorus = "bogaz"
+    case maidensTower = "kizkulesi"
+    case aurora = "kutup"
+    case lighthouse = "fener"
+    case spring = "bahar"
+    case curtain = "perde"
+    case popcorn = "misir"
+    case television = "retrotv"
+    case neon
+    case space = "uzay"
+    case record = "plak"
+
+    /// Boşsa renkli simge kullanılır.
+    static let storageKey = "simgeTemasi"
+
+    static let views: [IconTheme] = [.crescentPlay, .flag, .crescent, .cappadocia, .bosphorus, .maidensTower, .aurora, .lighthouse, .spring]
+    static let screen: [IconTheme] = [.curtain, .popcorn, .television, .neon, .space, .record]
+
+    static var chosen: IconTheme? {
+        UserDefaults.standard.string(forKey: storageKey).flatMap(IconTheme.init)
+    }
+
+    var id: String { rawValue }
+    var iconName: String { "AppIcon-tema-\(rawValue)" }
+    var picture: String { "simge-tema-\(rawValue)" }
+
+    var name: String {
+        switch self {
+        case .crescentPlay: "Ay play"
+        case .flag: "Ay yıldız"
+        case .crescent: "Hilal"
+        case .cappadocia: "Kapadokya"
+        case .bosphorus: "Boğaz"
+        case .maidensTower: "Kız Kulesi"
+        case .aurora: "Kutup ışığı"
+        case .lighthouse: "Deniz feneri"
+        case .spring: "Bahar"
+        case .curtain: "Perde"
+        case .popcorn: "Mısır"
+        case .television: "Eski TV"
+        case .neon: "Neon"
+        case .space: "Uzay"
+        case .record: "Plak"
+        }
     }
 }
 

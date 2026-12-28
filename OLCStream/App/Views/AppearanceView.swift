@@ -3,7 +3,7 @@ import SwiftUI
 /// Uygulama simgesi ve menü rengi.
 struct AppearanceView: View {
     @AppStorage(AppColor.iconKey) private var icon = AppColor.purple
-    @AppStorage(AppColor.alwaysDarkKey) private var alwaysDark = false
+    @AppStorage(IconTheme.storageKey) private var theme = ""
     @AppStorage(AppColor.dailyKey) private var daily = false
     @AppStorage(AppColor.menuKey) private var menu = ""
     @AppStorage(ColorMode.storageKey) private var mode = ColorMode.system
@@ -23,23 +23,11 @@ struct AppearanceView: View {
                 Picker("Dizi bölümleri", selection: $episodes) { ForEach(EpisodeLayout.allCases) { Text($0.name).tag($0) } }
             }
             Section {
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 72), spacing: 12)], spacing: 16) {
-                    ForEach(AppColor.allCases) { color in
-                        Button { choose(color) } label: { IconChoice(color: color, isChosen: color == icon, alwaysDark: alwaysDark) }
-                            .buttonStyle(.plain)
-                    }
-                }
-                .padding(.vertical, 8)
-                Toggle("Her zaman koyu", isOn: $alwaysDark)
-                Toggle("Her gün başka renk", isOn: $daily)
-            } header: {
-                Text("Uygulama simgesi")
-            } footer: {
-                Text("Telefon koyu moda geçince simge de koyu haline geçer. \"Her gün başka renk\" açıkken simge o gün uygulamayı ilk açtığında değişir ve iPhone bunu bildirir.")
+                NavigationLink { AppIconView() } label: { LabeledContent("Uygulama simgesi", value: daily ? "Günlük karışık" : iconName) }
             }
             Section {
                 Picker("Menü rengi", selection: $menu) {
-                    Text("Simgeyle aynı").tag("")
+                    Text("Simge rengiyle aynı").tag("")
                     ForEach(AppColor.allCases) { Text($0.name).tag($0.rawValue) }
                     ForEach(PlainColor.allCases) { Text($0.name).tag($0.rawValue) }
                 }
@@ -47,26 +35,90 @@ struct AppearanceView: View {
                 Text("Alttaki seçili sekmenin ve düğmelerin rengi.")
             }
         }
-        .onChange(of: alwaysDark) { Task { await AppColor.applyIcon() } }
         .navigationTitle("Görünüm")
         .navigationBarTitleDisplayMode(.inline)
     }
 
+    private var iconName: String { IconTheme(rawValue: theme)?.name ?? icon.name }
+}
+
+/// Simge seçimi: çizimli temalar, renkler ve günlük karışık.
+struct AppIconView: View {
+    @AppStorage(AppColor.iconKey) private var icon = AppColor.purple
+    @AppStorage(IconTheme.storageKey) private var theme = ""
+    @AppStorage(AppColor.alwaysDarkKey) private var alwaysDark = false
+    @AppStorage(AppColor.dailyKey) private var daily = false
+
+    var body: some View {
+        List {
+            Section {
+                Toggle(isOn: $daily) { Label("Günlük karışık", systemImage: "shuffle") }
+            } footer: {
+                Text("Simge günde bir kez, uygulamadan çıkınca kendiliğinden değişir. iPhone o anda izin vermezse uygulamayı bir sonraki açışında değişir ve bunu bildirir.")
+            }
+            themes("Manzaralar", IconTheme.views)
+            themes("Ekran ve müzik", IconTheme.screen)
+            Section {
+                grid {
+                    ForEach(AppColor.allCases) { color in
+                        Button { choose(color) } label: {
+                            IconChoice(picture: color.picture, name: color.name, isChosen: theme.isEmpty && color == icon, alwaysDark: alwaysDark)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                Toggle("Her zaman koyu", isOn: $alwaysDark)
+            } header: {
+                Text("Renkler")
+            } footer: {
+                Text("Telefon koyu moda geçince renkli simgeler de koyu haline geçer.")
+            }
+        }
+        .onChange(of: alwaysDark) { Task { await AppColor.applyIcon() } }
+        .navigationTitle("Uygulama simgesi")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private func themes(_ title: String, _ items: [IconTheme]) -> some View {
+        Section(title) {
+            grid {
+                ForEach(items) { item in
+                    Button { choose(item) } label: {
+                        IconChoice(picture: item.picture, name: item.name, isChosen: theme == item.rawValue, alwaysDark: false)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
+    }
+
+    private func grid(@ViewBuilder _ content: () -> some View) -> some View {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 72), spacing: 12, alignment: .top)], spacing: 16, content: content)
+            .padding(.vertical, 8)
+    }
+
     private func choose(_ color: AppColor) {
         icon = color
+        theme = ""
+        Task { await AppColor.applyIcon() }
+    }
+
+    private func choose(_ item: IconTheme) {
+        theme = item.rawValue
         Task { await AppColor.applyIcon() }
     }
 }
 
 private struct IconChoice: View {
-    let color: AppColor
+    let picture: String
+    let name: String
     let isChosen: Bool
     let alwaysDark: Bool
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         VStack(spacing: 6) {
-            Image(color.picture)
+            Image(picture)
                 .resizable()
                 .scaledToFit()
                 .environment(\.colorScheme, alwaysDark ? .dark : scheme)
@@ -76,10 +128,10 @@ private struct IconChoice: View {
                     if isChosen { RoundedRectangle(cornerRadius: 19).strokeBorder(.primary, lineWidth: 2.5) }
                 }
                 .frame(width: 72, height: 72)
-            Text(color.name).font(.caption)
+            Text(name).font(.caption).multilineTextAlignment(.center)
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(color.name)
+        .accessibilityLabel(name)
         .accessibilityAddTraits(isChosen ? .isSelected : [])
     }
 }
