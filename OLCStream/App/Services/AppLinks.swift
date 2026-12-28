@@ -29,6 +29,7 @@ final class AppLinks {
     var destination: Destination?
     /// Geçilmesi istenen sekme.
     var requestedTab: MediaKind?
+    var requestsDiscover = false
 
     /// Öğenin yayın adresi saklanmaz, açılırken hesaptan bulunur.
     nonisolated static func info(for item: MediaItem) -> [String: Data] {

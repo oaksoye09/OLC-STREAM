@@ -1,4 +1,5 @@
 import AVFoundation
+import Observation
 import StreamCore
 import UIKit
 
@@ -86,8 +87,10 @@ final class LandscapeStart {
     }
 }
 
-/// Ekranda açık oynatıcı sayısı. İzlerken üstüne pencere açılmaz.
+/// Ekranda açık oynatıcı sayısı. İzlerken üstüne pencere açılmaz, sekme çubuğu gizlenir.
 @MainActor
-enum PlayerPresence {
-    static var openPlayers = 0
+@Observable
+final class PlayerPresence {
+    static let shared = PlayerPresence()
+    var openPlayers = 0
 }

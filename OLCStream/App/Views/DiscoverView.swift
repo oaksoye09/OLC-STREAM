@@ -22,36 +22,20 @@ struct DiscoverView: View {
     @State private var newFilms = NewFilms.shared
     @State private var path: NavigationPath
 
-    init(path: NavigationPath = NavigationPath()) {
+    private let showsOnlyCameras: Bool
+
+    /// `showsOnlyCameras`, Kamera sekmesidir: aynı sayfalar, başında kameralar.
+    init(path: NavigationPath = NavigationPath(), showsOnlyCameras: Bool = false) {
+        self.showsOnlyCameras = showsOnlyCameras
         _path = State(initialValue: path)
     }
 
     var body: some View {
         NavigationStack(path: $path) {
-            ScrollView {
-                LazyVStack(alignment: .leading, spacing: 28) {
-                    FeaturedFilms(films: featured)
-                    if !newFilms.films.isEmpty { VideoShelf(list: newFilms.list) }
-                    RowGroup(title: "İzle") {
-                        GroupRow(
-                            title: "Ücretsiz filmler", symbol: "film",
-                            count: Set(FreeFilms.groups.flatMap(\.films).map(\.id)).count, value: DiscoverPage.films)
-                        row("Ücretsiz canlı TV", "tv", .openChannels)
-                        row("YouTube canlı yayınları", "dot.radiowaves.left.and.right", .youTubeLive)
-                        GroupRow(
-                            title: "Resmi YouTube kanalları", symbol: "play.rectangle", count: OfficialChannel.all.count,
-                            value: DiscoverPage.officialChannels)
-                    }
-                    RowGroup(title: "Dinle ve gez") {
-                        row("Radyo", "radio", .radio)
-                        row("Kameralar", "video", .cameras)
-                    }
-                    StreamingServices()
-                }
-                .padding(.vertical)
+            Group {
+                if showsOnlyCameras { CameraMenu() } else { overview }
             }
             .safeAreaInset(edge: .bottom) { RadioBar() }
-            .navigationTitle("Keşfet")
             .navigationDestination(for: DiscoverPage.self) { page in
                 switch page {
                 case .radio: RadioView()
@@ -114,6 +98,32 @@ struct DiscoverView: View {
 }
 
 extension DiscoverView {
+    private var overview: some View {
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 28) {
+                FeaturedFilms(films: featured)
+                if !newFilms.films.isEmpty { VideoShelf(list: newFilms.list) }
+                RowGroup(title: "İzle") {
+                    GroupRow(
+                        title: "Ücretsiz filmler", symbol: "film",
+                        count: Set(FreeFilms.groups.flatMap(\.films).map(\.id)).count, value: DiscoverPage.films)
+                    row("Ücretsiz canlı TV", "tv", .openChannels)
+                    row("YouTube canlı yayınları", "dot.radiowaves.left.and.right", .youTubeLive)
+                    GroupRow(
+                        title: "Resmi YouTube kanalları", symbol: "play.rectangle", count: OfficialChannel.all.count,
+                        value: DiscoverPage.officialChannels)
+                }
+                RowGroup(title: "Dinle ve gez") {
+                    row("Radyo", "radio", .radio)
+                    row("Kameralar", "video", .cameras)
+                }
+                StreamingServices()
+            }
+            .padding(.vertical)
+        }
+        .navigationTitle("Keşfet")
+    }
+
     private func row(_ title: String, _ symbol: String, _ page: DiscoverPage) -> some View {
         NavigationLink(value: page) { RowLabel(title: title, symbol: symbol) }
     }
@@ -315,6 +325,7 @@ struct OnAirFilms: View {
     /// Kanal açılırken ön izleme bağlantıyı bırakır, tek bağlantılı hesaplar yoksa kanalı açamaz.
     @State private var isOpening = false
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.isTabVisible) private var isTabVisible
     @Environment(RadioPlayer.self) private var radio
     @AppStorage(OnAirFilms.previewKey) private var showsPreview = true
 
@@ -327,7 +338,7 @@ struct OnAirFilms: View {
     /// Liste yenilenince ortadaki kart listeden çıkmış olabilir, o zaman baştaki oynar.
     private func preview(_ channel: MediaItem, id: String, in ids: [String]) -> MediaItem? {
         let playing = centered.flatMap { ids.contains($0) ? $0 : nil } ?? ids.first
-        guard allowsPreview, showsPreview, playing == id, !isOpening, !radio.isOn, scenePhase == .active else { return nil }
+        guard allowsPreview, showsPreview, playing == id, !isOpening, isTabVisible, !radio.isOn, scenePhase == .active else { return nil }
         return channel
     }
 
