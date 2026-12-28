@@ -287,19 +287,16 @@ final class RadioPlayer {
 
     private func updateLockScreen() {
         guard let station else { return }
-        // Kilit ekranı: şarkıcı ve şarkı adı üstte, radyonun adı altta.
+        // Kilit ekranı: şarkıcı, şarkı adı ve radyonun adı ayrı ayrı görünür.
+        let artist = song.flatMap { $0.artist.isEmpty ? nil : $0.artist }
+        let title = song?.title ?? station.name
         var values: [String: Any] = [
-            MPMediaItemPropertyTitle: song?.title ?? station.name,
+            MPMediaItemPropertyTitle: title,
+            MPMediaItemPropertyArtist: artist ?? station.name,
+            MPMediaItemPropertyAlbumTitle: station.name,
             MPNowPlayingInfoPropertyIsLiveStream: true,
             MPNowPlayingInfoPropertyPlaybackRate: phase == .playing ? 1.0 : 0.0,
         ]
-        if let song {
-            values[MPMediaItemPropertyArtist] = song.artist.isEmpty ? station.name : song.artist
-            values[MPMediaItemPropertyAlbumTitle] = station.name
-            values[MPMediaItemPropertyAlbumArtist] = station.name
-        } else {
-            values[MPMediaItemPropertyArtist] = station.name
-        }
         values[MPMediaItemPropertyArtwork] = LockScreenArtwork.ready(for: station.logo)
         MPNowPlayingInfoCenter.default().nowPlayingInfo = values
     }
