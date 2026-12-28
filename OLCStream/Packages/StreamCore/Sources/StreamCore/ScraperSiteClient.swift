@@ -18,17 +18,19 @@ public struct ScraperSiteClient: Sendable {
 
     /// Sayfayı okur. Cloudflare doğrulaması çıkarsa verilen çözücüyle bir kez aşmayı dener, sonra yeniden okur.
     private func page(at url: URL, solved: Bool) async throws -> String {
+        // Önce saklanan çerezle dene; çerezler doğrulamadan sonra hazır olur.
         if let html = try await attempt(url, solved: solved, withCookie: true) { return html }
         if solved { throw SourceError.cloudflare }
-        // İlk sayfa 403/451 alıp doğrulama sayfası dönüyorsa çerez yoksa bile doğrulama açılır.
         guard let challenge else { throw SourceError.cloudflare }
-        // İlk denemede tarayıcı isteğiyle açılır; doğrulama çerezle geçilebilir.
+        // Doğrulama sayfasında JS çalıştırılır; tarayıcı sayfasının yanıtından doğrudan alınamaz.
         guard await challenge.solve(base) else { throw SourceError.cloudflare }
         // Doğrulama penceresi çerezi hemen kaydetmemiş olabilir; birkaç kez daha dene.
         for pass in 0..<3 {
             if pass > 0 { try? await Task.sleep(for: .milliseconds(250)) }
             if let html = try await attempt(url, solved: true, withCookie: true) { return html }
         }
+        // Çerez yine istemciye geçmemişse doğrulama penceresinin sayfa içeriğini doğrudan al.
+        if let html = await challenge.pageHTML(for: url), !Self.isChallenge(html) { return html }
         throw SourceError.cloudflare
     }
 
@@ -94,7 +96,8 @@ public struct ScraperSiteClient: Sendable {
     }
 
     /// Menüdeki film/dizi kategorisi bağlantıları: aynı yol bir kez, en fazla 12.
-    private func categories(in html: String) -> [MediaCategory] {
+    /// Site menüsünde görünen kategorilerin adları (Filmler, Diziler, Yerli Filmler...) bölüm adı olur.
+    public static func categories(inHTML html: String, base: URL, maximum: Int = 12) -> [MediaCategory] {
         let linkPattern = #"<a[^>]+href=["']([^"']+)["'][^>]*>([\s\S]*?)</a>"#
         guard let regex = try? NSRegularExpression(pattern: linkPattern, options: [.caseInsensitive]) else { return [] }
         let ns = html as NSString
@@ -113,9 +116,13 @@ public struct ScraperSiteClient: Sendable {
             let key = path.lowercased()
             guard seen.insert(key).inserted else { continue }
             result.append(MediaCategory(id: link.absoluteString, name: name))
-            if result.count >= 12 { break }
+            if result.count >= maximum { break }
         }
         return result
+    }
+
+    private func categories(in html: String) -> [MediaCategory] {
+        Self.categories(inHTML: html, base: base)
     }
 
     /// Cloudflare arkasındaki siteler tarayıcı isteği ister; düz isteğe 403 verip "Just a moment..." sayfası gönderir.
@@ -149,4 +156,6 @@ public protocol SiteChallengeSolving: Sendable {
     func solve(_ base: URL) async -> Bool
     /// Adres için doğrulamadan kalan çerez başlığı.
     func cookie(for url: URL) async -> String?
+    /// Doğrulama penceresinin o anki sayfa içeriği (çerez istemciye geçemediyse kullanılır).
+    func pageHTML(for url: URL) async -> String?
 }

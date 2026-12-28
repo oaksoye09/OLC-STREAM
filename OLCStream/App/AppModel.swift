@@ -217,7 +217,8 @@ final class AppModel {
         return shown.isEmpty ? sources : shown
     }
 
-    /// Kurulu ve açık eklentiler ve siteler. Listeleri ana sayfada ayrı durur.
+    /// Kurulu ve açık eklentiler. Listeleri ana sayfada ayrı durur; site kategorileri eklentiler gibi
+    /// sitedeki adlarıyla ayrı bölümler olur (bkz. addonLists).
     var shownAddons: Set<UUID> {
         Set(shownSources.filter { $0.kind == .addon || $0.kind == .site }.map(\.id))
     }
@@ -533,6 +534,7 @@ final class AppModel {
     private func show(_ catalog: Catalog, as part: Part) async {
         // Yükleme sürerken hesap silinmiş olabilir.
         guard sources.contains(where: { $0.id == part.sourceID }) else { return }
+        // Site bölümleri eklenti gibi menüdeki kategorileri başlık olur.
         parts[part] = catalog
         await merge(part.kind)
     }
@@ -549,7 +551,8 @@ final class AppModel {
         guard mergeRevisions[kind] == revision else { return }
         let addons = shownAddons
         let lists = catalogs.filter { addons.contains($0.sourceID) }
-        addonMerged[kind] = lists.isEmpty ? nil : Catalog(merging: lists)
+        let mergedAddons = lists.isEmpty ? nil : Catalog(merging: lists)
+        addonMerged[kind] = mergedAddons
         merged[kind] = result?.catalog
         categories[kind] = result?.categories ?? []
     }

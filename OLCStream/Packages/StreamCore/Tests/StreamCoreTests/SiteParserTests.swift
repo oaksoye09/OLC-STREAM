@@ -48,6 +48,10 @@ private final class FakeSolver: SiteChallengeSolving, @unchecked Sendable {
     func cookie(for url: URL) async -> String? {
         "cf_clearance=abc"
     }
+
+    func pageHTML(for url: URL) async -> String? {
+        nil
+    }
 }
 
 @Suite struct SiteParserTests {

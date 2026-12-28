@@ -18,6 +18,8 @@ final class SiteChallenge: NSObject, SiteChallengeSolving, WKNavigationDelegate 
     private var startedAt: Date?
     private var timer: Timer?
     private var window: UIWindow?
+    /// Doğrulama geçildikten sonra pencerede kalan sayfanın HTML'i.
+    private var captured: String?
     /// Doğrulama tamamlanınca URLSession ile aynı çerezleri kullanmak için uygulamanın ortak deposu.
     private let store = WKWebsiteDataStore.default()
     private lazy var web: WKWebView = {
@@ -33,10 +35,28 @@ final class SiteChallenge: NSObject, SiteChallengeSolving, WKNavigationDelegate 
     private override init() {
         super.init()
         cookies = (UserDefaults.standard.dictionary(forKey: Self.storageKey) as? [String: [String]]) ?? [:]
+        Self.sharedBox.replace(cookies)
+        // Doğrulamanın kullandığı çerezler URLSessionFetcher'ın ortak URLSession çerez deposuna da yazılır.
+        for (host, lines) in cookies {
+            let domain = host.contains(".") ? host : host + ".local"
+            for line in lines {
+                let first = line.split(separator: ";", maxSplits: 1, omittingEmptySubsequences: false).first ?? ""
+                let text = first.trimmingCharacters(in: .whitespaces)
+                let parts = text.split(separator: "=", maxSplits: 1, omittingEmptySubsequences: false)
+                guard parts.count == 2,
+                    let cookie = HTTPCookie(properties: [
+                        .domain: "." + domain, .path: "/", .name: String(parts[0]), .value: String(parts[1]),
+                        .secure: "TRUE", .expires: Date().addingTimeInterval(7 * 24 * 60 * 60),
+                    ])
+                else { continue }
+                HTTPCookieStorage.shared.setCookie(cookie)
+            }
+        }
     }
 
     private func saveCookies() {
         UserDefaults.standard.set(cookies, forKey: Self.storageKey)
+        Self.sharedBox.replace(cookies)
     }
 
     /// Sitenin ana sayfası doğrulamayı geçene kadar bekler. Geçemediyse false.
@@ -46,6 +66,11 @@ final class SiteChallenge: NSObject, SiteChallengeSolving, WKNavigationDelegate 
 
     nonisolated func cookie(for url: URL) async -> String? {
         await cookieHeader(for: url)
+    }
+
+    /// Doğrulaması geçilmiş sayfanın HTML'i: çerez istemciye geçemediyse site bu sayfayla okunur.
+    nonisolated func pageHTML(for url: URL) async -> String? {
+        await captured
     }
 
     /// Çerezle açık: doğrulama tartışmasız geçer; yeni çerezler de toplanır.
@@ -63,8 +88,9 @@ final class SiteChallenge: NSObject, SiteChallengeSolving, WKNavigationDelegate 
     }
 
     /// Bir adres için saklanan çerezler.
-    func cookieHeader(for url: URL) -> String? {
-        guard let host = url.host()?.lowercased(), let lines = cookies[Self.key(host)] else { return nil }
+    nonisolated func cookieHeader(for url: URL) -> String? {
+        let host = (url.host() ?? "").lowercased()
+        let lines = Self.box().read(host: Self.key(host))
         let pairs = lines.compactMap { line -> String? in
             let first = line.split(separator: ";", maxSplits: 1, omittingEmptySubsequences: false).first ?? ""
             let text = first.trimmingCharacters(in: .whitespaces)
@@ -73,11 +99,45 @@ final class SiteChallenge: NSObject, SiteChallengeSolving, WKNavigationDelegate 
         return pairs.isEmpty ? nil : pairs.joined(separator: "; ")
     }
 
-    private static func key(_ host: String) -> String {
+    private func syncToHTTPCookieStorage(host: String, lines: [String]) {
+        let domain = host.lowercased().replacingOccurrences(of: "www.", with: "")
+        for line in lines {
+            let first = line.split(separator: ";", maxSplits: 1, omittingEmptySubsequences: false).first ?? ""
+            let parts = first.trimmingCharacters(in: .whitespaces).split(separator: "=", maxSplits: 1, omittingEmptySubsequences: false)
+            guard parts.count == 2,
+                let cookie = HTTPCookie(properties: [
+                    .domain: "." + domain, .path: "/", .name: String(parts[0]), .value: String(parts[1]),
+                    .secure: "TRUE", .expires: Date().addingTimeInterval(7 * 24 * 60 * 60),
+                ])
+            else { continue }
+            HTTPCookieStorage.shared.setCookie(cookie)
+        }
+    }
+
+    /// Çerez kutusu: ağ iş parçacığından da okunabilir (NSLock).
+    nonisolated final class Box: @unchecked Sendable {
+        private let lock = NSLock()
+        private var saved: [String: [String]] = [:]
+
+        func read(host: String) -> [String] {
+            lock.lock(); defer { lock.unlock() }
+            return saved[host] ?? []
+        }
+
+        func replace(_ next: [String: [String]]) {
+            lock.lock(); defer { lock.unlock() }
+            saved = next
+        }
+    }
+
+    nonisolated private static let sharedBox = Box()
+    nonisolated private static func box() -> Box { sharedBox }
+
+    nonisolated private static func key(_ host: String) -> String {
         host.lowercased().replacingOccurrences(of: "www.", with: "")
     }
 
-    private func name(of line: String) -> String {
+    nonisolated private func name(of line: String) -> String {
         String(line.split(separator: "=", maxSplits: 1, omittingEmptySubsequences: false).first ?? "")
     }
 
@@ -86,6 +146,7 @@ final class SiteChallenge: NSObject, SiteChallengeSolving, WKNavigationDelegate 
         let item = waiting.removeFirst()
         pending = item
         startedAt = Date()
+        captured = nil
         showWindow()
         var request = URLRequest(url: item.url)
         if let cookie = item.cookie { request.setValue(cookie, forHTTPHeaderField: "Cookie") }
@@ -133,6 +194,7 @@ final class SiteChallenge: NSObject, SiteChallengeSolving, WKNavigationDelegate 
                     }
                     self.cookies[key] = existing
                     self.saveCookies()
+                    self.syncToHTTPCookieStorage(host: host, lines: lines)
                 }
             }
         }
@@ -141,6 +203,8 @@ final class SiteChallenge: NSObject, SiteChallengeSolving, WKNavigationDelegate 
         item.done(ok)
         step()
     }
+
+    /// Doğrulama penceresinin son halini saklar (HTML), çerez geçmezse yedek olarak kullanılır.
 
     private func showWindow() {
         guard window == nil else { return }
@@ -175,6 +239,8 @@ extension SiteChallenge {
                 let lower = title.lowercased()
                 let challenge = lower.contains("just a moment") || lower.contains("attention required")
                 if !challenge {
+                    // Sayfanın son HTML'i çerez geçmezse yedek olarak saklanır.
+                    self.captured = (try? await webView.evaluateJavaScript("document.documentElement.outerHTML")) as? String
                     self.finish(ok: true)
                 } else if let startedAt = self.startedAt, Date().timeIntervalSince(startedAt) > 20 {
                     self.finish(ok: false)
@@ -198,6 +264,7 @@ extension SiteChallenge {
                 let title = (try? await self.web.evaluateJavaScript("document.title")) as? String ?? ""
                 let lower = title.lowercased()
                 if !lower.contains("just a moment") && !lower.contains("attention required") {
+                    self.captured = (try? await self.web.evaluateJavaScript("document.documentElement.outerHTML")) as? String
                     self.finish(ok: true)
                     return
                 }
