@@ -82,6 +82,7 @@ struct WeatherEntry: TimelineEntry {
     let date: Date
     var place: String?
     var weather: Weather?
+    var rain: RainForecast?
     var emptyText = "Uzun bas, Widget'ı Düzenle'den yerini yaz"
 }
 
@@ -118,6 +119,8 @@ struct WeatherWidgetProvider: AppIntentTimelineProvider {
             latitude: location.coordinate.latitude, longitude: location.coordinate.longitude, chosen: nil, keys: [:],
             http: WidgetFetcher())?.weather
         if entry.weather == nil { entry.emptyText = "Hava alınamadı" }
+        entry.rain = try? await RainForecast.load(
+            latitude: location.coordinate.latitude, longitude: location.coordinate.longitude, http: WidgetFetcher())
     }
 
     /// Uygulamadaki gibi il yerine ilçe.
@@ -136,8 +139,10 @@ private struct WeatherSky: ViewModifier {
         if let weather {
             content
                 .environment(\.colorScheme, .dark)
-                .containerBackground(
-                    LinearGradient(colors: Self.colors(of: weather), startPoint: .top, endPoint: .bottom), for: .widget)
+                .containerBackground(for: .widget) {
+                    LinearGradient(colors: Self.colors(of: weather), startPoint: .top, endPoint: .bottom)
+                        .overlay { WeatherScene(weather: weather) }
+                }
         } else {
             content.containerBackground(Color(.secondarySystemBackground), for: .widget)
         }
@@ -182,13 +187,33 @@ private struct WeatherWidgetView: View {
                 Image(systemName: entry.weather?.symbol ?? "cloud.sun").font(.title2)
                 VStack(alignment: .leading) {
                     Text([entry.weather?.temperatureText, entry.weather?.summary].compactMap { $0 }.joined(separator: " ")).font(.headline)
-                    Text(entry.place ?? "Yerini yaz").foregroundStyle(.secondary)
+                    Text([entry.place ?? "Yerini yaz", rainText].compactMap { $0 }.joined(separator: " · ")).foregroundStyle(.secondary)
                 }
                 Spacer(minLength: 0)
             }
             .lineLimit(1)
         case .systemMedium, .systemLarge: wide
         default: small
+        }
+    }
+
+    private var rainText: String? { entry.rain?.chance.map { "Yağış %\($0)" } }
+
+    /// Saat saat yağış olasılığı.
+    @ViewBuilder
+    private var rainHours: some View {
+        if let hours = entry.rain?.hours.prefix(6), !hours.isEmpty {
+            HStack {
+                Image(systemName: "umbrella.fill").accessibilityLabel("Yağış olasılığı")
+                ForEach(hours) { hour in
+                    VStack(spacing: 1) {
+                        Text("%\(hour.chance)").fontWeight(.semibold)
+                        Text(hour.start, format: .dateTime.hour(.twoDigits(amPM: .omitted)).minute()).foregroundStyle(.white.opacity(0.85))
+                    }
+                    .frame(maxWidth: .infinity)
+                }
+            }
+            .font(.caption2)
         }
     }
 
@@ -210,6 +235,7 @@ private struct WeatherWidgetView: View {
                 }
                 if isLarge { Text(weather.summary).font(.title) }
                 Spacer(minLength: 0)
+                rainHours
             }
             .lineLimit(1)
             .minimumScaleFactor(0.6)
@@ -228,6 +254,7 @@ private struct WeatherWidgetView: View {
                 Text(weather.temperatureText).font(.system(size: 36, weight: .semibold))
                 Text(weather.summary).font(.caption)
                 Text(place).font(.caption).foregroundStyle(.white.opacity(0.85))
+                if let rainText { Text(rainText).font(.caption.weight(.semibold)) }
             }
             .lineLimit(1)
             .frame(maxWidth: .infinity, alignment: .leading)
