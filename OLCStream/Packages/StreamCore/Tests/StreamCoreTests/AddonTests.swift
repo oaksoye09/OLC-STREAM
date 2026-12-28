@@ -115,11 +115,16 @@ private let manifest = #"""
 
     @Test(arguments: [
         ("<html>", AddonError.notAnAddon),
-        (#"{"id":"a","name":"A","resources":["catalog","meta"],"catalogs":[{"type":"movie","id":"x"}]}"#, .notStandalone),
-        (#"{"id":"a","name":"A","resources":["stream"],"catalogs":[]}"#, .notStandalone),
+        (#"{"id":"a","name":"A","resources":["stream"],"catalogs":[]}"#, .noCatalog),
         (#"{"id":"a","name":"A","resources":["stream"],"catalogs":[],"behaviorHints":{"configurationRequired":true}}"#, .needsConfiguration),
     ])
     func rejectsUnusableAddons(manifest: String, expected: AddonError) async throws {
         await #expect(throws: expected) { try await connect(manifest: manifest) }
+    }
+
+    @Test func acceptsAddonsWithoutStreams() async throws {
+        let listsOnly = #"{"id":"a","name":"A","resources":["catalog","meta"],"catalogs":[{"type":"movie","id":"x"}]}"#
+        #expect(try await !connect(manifest: listsOnly).hasStreams)
+        #expect(try await connect().hasStreams)
     }
 }

@@ -5,8 +5,10 @@ public enum AddonError: Error, Equatable, Sendable {
     case notAnAddon
     /// Eklentinin adresi, kendi ayar sayfasında tamamlanmadan çalışmaz.
     case needsConfiguration
-    /// Eklenti içerik listesi veya yayın adresi vermiyor, tek başına kullanılamaz.
-    case notStandalone
+    /// Eklentide gösterilecek bir liste yok.
+    case noCatalog
+    /// Eklenti yalnızca liste veriyor ve içerik kullanıcının hesaplarında bulunmuyor.
+    case notInAccounts
     case noStream
     case torrentOnly
     /// Yayın yalnızca YouTube'da veya kendi sayfasında izlenebilir.
@@ -66,11 +68,14 @@ public struct AddonClient: Sendable {
         let client = AddonClient(
             name: manifest.name, manifest: manifest,
             base: String(manifestURL.absoluteString.dropLast("manifest.json".count)), http: http)
-        guard manifest.resources.contains(where: { $0.name == "stream" }),
-            MediaKind.allCases.contains(where: { !client.catalogs(for: $0).isEmpty })
-        else { throw AddonError.notStandalone }
+        guard MediaKind.allCases.contains(where: { !client.catalogs(for: $0).isEmpty }) else {
+            throw AddonError.noCatalog
+        }
         return client
     }
+
+    /// Yalnızca liste veren eklentilerde `false`: içerik kullanıcının kendi hesaplarından oynatılır.
+    public var hasStreams: Bool { manifest.resources.contains { $0.name == "stream" } }
 
     // MARK: - İçerik
 

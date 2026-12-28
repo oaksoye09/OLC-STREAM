@@ -586,7 +586,13 @@ final class AppModel {
                 return [StreamChoice(name: "", url: try await stalkerClient(for: item.sourceID).streamURL(for: item))]
             }
             if let id = item.addonID {
-                return try await addonClient(for: item.sourceID).streams(kind: .movie, id: id)
+                let addon = try await addonClient(for: item.sourceID)
+                guard addon.hasStreams else {
+                    return try await streamsInAccounts(of: item) { [self] copy in
+                        try await streams(for: .movie(copy))
+                    }
+                }
+                return try await addon.streams(kind: .movie, id: id)
             }
             guard let id = item.remoteID else { throw SourceError.unexpectedResponse }
             if isPlex(item) { return [StreamChoice(name: "", url: try await plexClient(for: item.sourceID).playbackURL(id: id))] }
@@ -597,7 +603,15 @@ final class AppModel {
                 return [StreamChoice(name: "", url: try await stalkerClient(for: series.sourceID).streamURL(for: episode))]
             }
             if let id = episode.addonID {
-                return try await addonClient(for: series.sourceID).streams(kind: .series, id: id)
+                let addon = try await addonClient(for: series.sourceID)
+                guard addon.hasStreams else {
+                    return try await streamsInAccounts(of: series) { [self] copy in
+                        let episodes = try await seriesDetails(copy).seasons.flatMap(\.episodes)
+                        guard let same = episodes.first(where: { $0.mark == episode.mark }) else { return [] }
+                        return try await streams(for: .episode(same, series: copy))
+                    }
+                }
+                return try await addon.streams(kind: .series, id: id)
             }
             if isPlex(series) { return [StreamChoice(name: "", url: try await plexClient(for: series.sourceID).playbackURL(id: episode.id))] }
             let account = try client(for: series.sourceID).account
@@ -605,6 +619,28 @@ final class AppModel {
         case .direct(let url):
             return [StreamChoice(name: "", url: url)]
         }
+    }
+
+    /// Yalnızca liste veren eklentideki bir içeriği kullanıcının kendi hesaplarında bulur.
+    private func streamsInAccounts(
+        of item: MediaItem, open: (MediaItem) async throws -> [StreamChoice]
+    ) async throws -> [StreamChoice] {
+        await loadIfNeeded(item.kind)
+        guard let title = await info(for: item), let catalog = self.catalog(of: item.kind) else {
+            throw AddonError.notInAccounts
+        }
+        let copies = await Task.detached { catalog.items(matching: title) }.value
+        var choices: [StreamChoice] = []
+        for copy in copies {
+            let isAddon = sources.contains { $0.id == copy.sourceID && $0.kind == .addon }
+            if isAddon, (try? await addonClient(for: copy.sourceID).hasStreams) != true { continue }
+            // Bir hesabın yanıt vermemesi diğerlerini engellemez.
+            guard let found = try? await open(copy) else { continue }
+            let source = [sourceName(of: copy), copy.name].compactMap { $0 }.joined(separator: " · ")
+            choices += found.map { StreamChoice(name: $0.name.isEmpty ? source : "\(source) · \($0.name)", url: $0.url) }
+        }
+        guard !choices.isEmpty else { throw AddonError.notInAccounts }
+        return choices
     }
 
     /// Plex afişleri sunucunun anahtarını ister, diğerleri olduğu gibi açılır.

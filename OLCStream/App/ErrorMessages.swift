@@ -18,8 +18,10 @@ extension Error {
         case .notAnAddon: return "Bu adreste çalışan bir eklenti bulunamadı. Adres genelde manifest.json ile biter."
         case .needsConfiguration:
             return "Bu eklenti önce ayar istiyor. Eklentinin kendi sayfasında ayarlarını yap, sonra verdiği adresi buraya yapıştır."
-        case .notStandalone:
-            return "Bu eklenti kendi içerik listesini ve yayınlarını birlikte vermiyor, tek başına çalışmaz."
+        case .noCatalog:
+            return "Bu eklentide film, dizi veya kanal listesi yok, eklense de ekranda bir şey görünmez."
+        case .notInAccounts:
+            return "Bu eklenti yalnızca liste veriyor ve bu içerik eklediğin hesaplarda bulunamadı."
         case .noStream: return "Eklenti bu içerik için açılabilecek bir yayın vermedi."
         case .torrentOnly: return "Eklenti bu içerik için yalnızca torrent veriyor. \(appName) torrent açmaz."
         case .onlyOnPage: return "Bu içerik yalnızca kendi sayfasında izlenebiliyor."

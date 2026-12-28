@@ -223,7 +223,7 @@ struct AddSourceView: View {
                 .keyboardType(.URL)
                 .plainInput()
         } footer: {
-            Text("Stremio biçimindeki eklentiler çalışır. Torrent ve MKV yayınlar açılmaz. Eklenti ne izlediğini görebilir, yalnızca güvendiğin ve izleme hakkın olan içerik sunan eklentileri ekle.")
+            Text("Stremio biçimindeki eklentiler çalışır. Yalnızca liste veren eklentilerde film, eklediğin hesaplarda varsa oradan açılır. Torrent yayınlar açılmaz. Eklenti ne izlediğini görebilir, yalnızca güvendiğin ve izleme hakkın olan içerik sunan eklentileri ekle.")
         }
     }
 
