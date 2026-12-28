@@ -62,6 +62,9 @@ struct HomeView: View {
                         Button("Keşfet", systemImage: MainTab.discover.symbol) { AppLinks.shared.requestsDiscover = true }
                     }
                 }
+                ToolbarItem(placement: .topBarLeading) {
+                    NavigationLink("Tara", value: Scan.everything)
+                }
                 ToolbarItemGroup(placement: .topBarTrailing) {
                     NavigationLink(value: Page.calendar) { Label("Takvim", systemImage: "calendar") }
                     NavigationLink(value: Page.library) { Label("Kitaplık", systemImage: "books.vertical") }

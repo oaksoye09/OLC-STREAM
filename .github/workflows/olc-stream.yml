@@ -76,10 +76,10 @@ jobs:
           xcrun simctl install "$device" build/Build/Products/Debug-iphonesimulator/OLCStream.app
           mkdir -p goruntu
           python3 -m http.server 8765 --bind 127.0.0.1 --directory Deneme >/dev/null 2>&1 &
-          for screen in bos acilis resmi-kanal ana film-bilgisi film-detay oyuncu takvim radyo radyo-tur yol-kameralari bildirimler canli kategori film afisler dizi-detay ucretsiz ucretsiz-tv eklentiler ucretsiz-film youtube yedek favoriler ekle hesaplar hesap-listesi kesfet-tv kesfet-kamera hesap gorunum kanal kanal-tam kanal-onizleme oynat vlc vlc-kanal ksplayer mdk ayarlar altyazi sekmeler ana-ayar kategoriler kamera-sekme radyo-sekme kanal-coklu sirala radyo-tara kanal-karisik kanal-karisik-vlc kanal-tara; do
+          for screen in bos acilis resmi-kanal ana film-bilgisi film-detay oyuncu takvim radyo radyo-tur yol-kameralari bildirimler canli kategori film afisler dizi-detay ucretsiz ucretsiz-tv eklentiler ucretsiz-film youtube yedek favoriler ekle hesaplar hesap-listesi kesfet-tv kesfet-kamera hesap gorunum kanal kanal-tam kanal-onizleme oynat vlc vlc-kanal ksplayer mdk ayarlar altyazi sekmeler ana-ayar kategoriler kamera-sekme radyo-sekme kanal-coklu sirala radyo-tara kanal-karisik kanal-karisik-vlc kanal-tara kamera-tara; do
             case "$screen" in vlc|ksplayer|mdk) extra="-oynatici $screen" ;; *) extra="" ;; esac
             limit 60 xcrun simctl launch --terminate-running-process "$device" com.oaksoye09.OlcStream -ekran "$screen" $extra || continue
-            case "$screen" in oyuncu|kanal-karisik-vlc) sleep 20 ;; bos|ana|film-bilgisi|film-detay|radyo-tur|yol-kameralari|ucretsiz-tv) sleep 10 ;; kanal*|oynat|youtube|vlc|ksplayer|mdk) sleep 8 ;; vlc-kanal|radyo-tara) sleep 14 ;; *) sleep 4 ;; esac
+            case "$screen" in oyuncu|kanal-karisik-vlc) sleep 20 ;; bos|ana|film-bilgisi|film-detay|radyo-tur|yol-kameralari|ucretsiz-tv) sleep 10 ;; kanal*|oynat|youtube|vlc|ksplayer|mdk) sleep 8 ;; vlc-kanal|radyo-tara|kamera-tara) sleep 14 ;; *) sleep 4 ;; esac
             limit 30 xcrun simctl io "$device" screenshot "goruntu/$screen.png" || true
           done
           xcrun simctl ui "$device" appearance dark || true
