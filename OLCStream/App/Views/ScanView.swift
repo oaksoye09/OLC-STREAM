@@ -115,6 +115,11 @@ struct ScanView: View {
             if items.isEmpty { items = await pick() }
             isLoading = false
         }
+        // Yayını kapalı kamera ya da kanal hata bildirmeyebilir, önünde beklenmez.
+        .task(id: Wait(index: index, isWaiting: !isLoading && !isPlaying && !isPaused)) {
+            guard !isLoading, !isPlaying, !isPaused, !items.isEmpty else { return }
+            if (try? await Task.sleep(for: .seconds(8))) != nil { advance() }
+        }
         .task(id: Turn(index: index, isPlaying: isPlaying, isPaused: isPaused, seconds: seconds)) {
             guard isPlaying, !isPaused else { return }
             // Süre değişince çubuk baştan dolar.
@@ -161,11 +166,10 @@ struct ScanView: View {
         case .media(let media):
             TitlePreview(item: media, hasSound: true, yieldsToMusic: false, onReady: ready, onFailure: advance)
         case .video(let video, let list):
-            // YouTube başladığını bildirmez, açılması için kısa bir süre tanınır.
             YouTubePlayer(
-                video: video, isMuted: WebVideoList.cameras.contains(list), showsControls: false, onFailure: advance, openPage: { _ in }
+                video: video, isMuted: WebVideoList.cameras.contains(list), showsControls: false, onFailure: advance, openPage: { _ in },
+                onPlaying: ready
             )
-            .task { if (try? await Task.sleep(for: .seconds(3))) != nil { ready() } }
         case .camera(let camera):
             if let stream = camera.stream {
                 SilentChannel(
@@ -181,6 +185,11 @@ struct ScanView: View {
                 }
             }
         }
+    }
+
+    private struct Wait: Equatable {
+        let index: Int
+        let isWaiting: Bool
     }
 
     private func ready() { isPlaying = true }
