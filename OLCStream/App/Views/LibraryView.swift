@@ -34,8 +34,8 @@ struct LibraryView: View {
     /// Hesapların içeriği tek dokunuşla gizlenir veya gösterilir.
     @ViewBuilder
     private var accountMenu: some View {
-        // Eklentiler Ayarlar > Eklentiler'de açılıp kapanır.
-        let accounts = model.sources.filter { $0.kind != .addon }
+        // Yalnızca IPTV hesapları. Ötekiler Ayarlar'da kendi sayfalarından açılıp kapanır.
+        let accounts = model.sources.filter { ![.addon, .site, .plex].contains($0.kind) }
         if accounts.count > 1 {
             Menu("Hesaplar", systemImage: "person.crop.circle") {
                 Section("Gösterilen hesaplar") {
