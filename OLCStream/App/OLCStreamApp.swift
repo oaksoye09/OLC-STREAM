@@ -40,7 +40,7 @@ struct OLCStreamApp: App {
     }
 
     private var root: some View {
-        RootView().modifier(NewContentNotice()).modifier(LinkedContent()).modifier(WidgetContent()).modifier(OpeningScene()).modifier(AppStyle()).environment(model).environment(weather).environment(autoBackup).environment(radio)
+        RootView().modifier(NewContentNotice()).modifier(LinkedContent()).modifier(OpenedBackup()).modifier(WidgetContent()).modifier(OpeningScene()).modifier(AppStyle()).environment(model).environment(weather).environment(autoBackup).environment(radio)
             .environment(notifier)
             .task(id: model.lastRefresh) {
                 // Yenileme bütün hesaplardan gelene kadar beklenir.

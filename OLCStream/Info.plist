@@ -31,6 +31,44 @@
 	<string>Yayın sunucun ev ağındaysa ona bağlanmak için gerekir.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Bulunduğun yerin hava durumunu göstermek için kullanılır.</string>
+	<!-- Yedek, Dosyalar'da uygulamanın klasörüne konabilsin ve oradan açılabilsin. -->
+	<key>UIFileSharingEnabled</key>
+	<true/>
+	<key>LSSupportsOpeningDocumentsInPlace</key>
+	<true/>
+	<key>UTExportedTypeDeclarations</key>
+	<array>
+		<dict>
+			<key>UTTypeIdentifier</key>
+			<string>com.oaksoye09.olcyedek</string>
+			<key>UTTypeDescription</key>
+			<string>OLC STREAM yedeği</string>
+			<key>UTTypeConformsTo</key>
+			<array>
+				<string>public.data</string>
+			</array>
+			<key>UTTypeTagSpecification</key>
+			<dict>
+				<key>public.filename-extension</key>
+				<array>
+					<string>olcyedek</string>
+				</array>
+			</dict>
+		</dict>
+	</array>
+	<key>CFBundleDocumentTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeName</key>
+			<string>OLC STREAM yedeği</string>
+			<key>LSHandlerRank</key>
+			<string>Owner</string>
+			<key>LSItemContentTypes</key>
+			<array>
+				<string>com.oaksoye09.olcyedek</string>
+			</array>
+		</dict>
+	</array>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>audio</string>

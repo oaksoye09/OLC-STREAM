@@ -1,6 +1,5 @@
 import StreamCore
 import SwiftUI
-import UniformTypeIdentifiers
 
 /// Oynayan içeriğin ekranda gösterilen bilgisi.
 struct PlayingTitle {
@@ -206,11 +205,7 @@ private struct SubtitleChoices: View {
         .id(changes)
         .navigationTitle("Altyazı")
         .navigationBarTitleDisplayMode(.inline)
-        .fileImporter(
-            isPresented: $picksFile,
-            allowedContentTypes: ["srt", "vtt"].compactMap { UTType(filenameExtension: $0) } + [.plainText]
-        ) { result in
-            guard let file = try? result.get() else { return }
+        .picksFile(isPresented: $picksFile) { file in
             if subtitles.load(file) { embedded?.selectSubtitle(nil) } else { isUnreadable = true }
         }
         .alert("Bu dosyada altyazı bulunamadı", isPresented: $isUnreadable) {}
