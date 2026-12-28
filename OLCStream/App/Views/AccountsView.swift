@@ -20,8 +20,10 @@ struct AccountsView: View {
                     NavigationLink { AddonsView() } label: {
                         CountLabel(title: "Eklentiler", symbol: "puzzlepiece.extension", count: count { $0 == .addon })
                     }
-                    NavigationLink { SiteListView() } label: {
-                        CountLabel(title: "Siteler", symbol: "globe", count: count { $0 == .site })
+                    if count({ $0 == .site }) > 0 {
+                        NavigationLink { SiteListView() } label: {
+                            CountLabel(title: "Siteler", symbol: "globe", count: count { $0 == .site })
+                        }
                     }
                 }
                 Section("İzleme") {
@@ -130,7 +132,6 @@ struct AccountListView: View {
 
 private struct SiteListView: View {
     @Environment(AppModel.self) private var model
-    @State private var showsAddSite = false
 
     var body: some View {
         List {
@@ -141,16 +142,14 @@ private struct SiteListView: View {
                         Button("Sil", systemImage: "trash", role: .destructive) { model.remove(source) }
                     }
                 }
-                Button("Site ekle", systemImage: "globe") { showsAddSite = true }
             } header: {
                 Text("Siteler")
             } footer: {
-                Text("Film ve dizi sitelerinin kategorileri ve listeleri çekilir, Film ve Dizi sekmelerine eklenir.")
+                Text("Bu sürüm siteleri okumaz. Eski kaydı sola kaydırıp silebilirsin.")
             }
         }
         .navigationTitle("Siteler")
         .navigationBarTitleDisplayMode(.inline)
-        .sheet(isPresented: $showsAddSite) { AddSourceView(method: .site) }
     }
 }
 

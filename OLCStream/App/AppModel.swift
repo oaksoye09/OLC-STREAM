@@ -136,15 +136,6 @@ final class AppModel {
         add(source)
     }
 
-    /// Film/dizi sitesi ekler. Girilen adresin ana sayfası ve kategorileri okunur.
-    func addSite(at url: URL, name: String) async throws {
-        let client = ScraperSiteClient(url: url, http: http, challenge: SiteChallenge.shared)
-        _ = try await client.catalog(for: .movie)
-        let source = Source(name: name.isEmpty ? client.name : name, kind: .site)
-        try secrets.save(.site(url), for: source.id)
-        add(source)
-    }
-
     func siteURL(of source: Source) -> URL? {
         guard case .site(let url)? = try? secrets.secret(for: source.id) else { return nil }
         return url
@@ -801,8 +792,8 @@ final class AppModel {
         case .stalker:
             return try await Self.fetchStalker(kind, client: try stalkerClient(for: source.id), store: store, id: source.id)
         case .site:
-            guard case .site(let url)? = try secrets.secret(for: source.id) else { throw StorageError() }
-            return try await Self.fetchSite(kind, url: url, http: http, challenge: SiteChallenge.shared, store: store, id: source.id)
+            // Bu sürüm siteleri okumaz, eski kayıt yalnızca silinebilsin diye tanınır.
+            return Catalog(sections: [])
         }
     }
 
@@ -837,16 +828,6 @@ final class AppModel {
         _ kind: MediaKind, client: AddonClient, store: LibraryStore, id: UUID
     ) async throws -> Catalog {
         let catalog = try await client.catalog(for: kind)
-        try? store.cache(catalog, kind, for: id)
-        return catalog
-    }
-
-    @concurrent
-    private nonisolated static func fetchSite(
-        _ kind: MediaKind, url: URL, http: any HTTPFetching, challenge: any SiteChallengeSolving,
-        store: LibraryStore, id: UUID
-    ) async throws -> Catalog {
-        let catalog = try await ScraperSiteClient(url: url, http: http, challenge: challenge).catalog(for: kind)
         try? store.cache(catalog, kind, for: id)
         return catalog
     }
