@@ -40,7 +40,7 @@ struct DiscoverView: View {
     var body: some View {
         NavigationStack(path: $path) {
             Group {
-                if showsOnlyCameras { CameraMenu() } else { overview }
+                Group { if showsOnlyCameras { CameraMenu() } else { overview } }.weatherOnTop()
             }
             .toolbar {
                 if isWindow {

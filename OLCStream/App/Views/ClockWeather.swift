@@ -23,7 +23,63 @@ struct ClockWeatherBadge: View {
     }
 }
 
-/// Canlı sekmesinin üstündeki şehir, hava ve saat satırı.
+extension View {
+    /// Sekmelerin en üstünde, arama alanının da üstünde duran hava ve saat.
+    func weatherOnTop() -> some View {
+        safeAreaInset(edge: .top, spacing: 0) { ClockWeatherRow() }
+    }
+
+    /// Büyük sayfa adı hava satırının altında durur, sistemin başlığı hep en üstte kalırdı.
+    func weatherOnTop(above title: String) -> some View {
+        modifier(WeatherAndTitle(title: title))
+    }
+}
+
+private struct WeatherAndTitle: ViewModifier {
+    let title: String
+    /// Kaydırınca ad kapanır, listeye yer açılır.
+    @State private var isScrolled = false
+
+    func body(content: Content) -> some View {
+        scrolling(content)
+            .safeAreaInset(edge: .top, spacing: 0) {
+                VStack(alignment: .leading, spacing: 0) {
+                    ClockWeatherRow()
+                    if !isScrolled {
+                        Text(title)
+                            .font(.largeTitle.bold())
+                            .accessibilityAddTraits(.isHeader)
+                            .padding(.horizontal, 20)
+                            .padding(.top, 4)
+                            .transition(.opacity)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .navigationTitle(title)
+            .navigationBarTitleDisplayMode(.inline)
+            // Ad iki kez yazmasın.
+            .toolbar { ToolbarItem(placement: .principal) { Text(verbatim: "").accessibilityHidden(true) } }
+    }
+
+    @ViewBuilder
+    private func scrolling(_ content: Content) -> some View {
+        if #available(iOS 18, *) {
+            content.onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.y + $0.contentInsets.top } action: { _, offset in
+                // Ad kapanınca kaydırma payı da değişir, iki sınır arasındaki boşluk gidip gelmeyi önler.
+                if offset > 90, !isScrolled {
+                    withAnimation(.snappy) { isScrolled = true }
+                } else if offset < 8, isScrolled {
+                    withAnimation(.snappy) { isScrolled = false }
+                }
+            }
+        } else {
+            content
+        }
+    }
+}
+
+/// Sekmelerin üstündeki şehir, hava ve saat satırı.
 struct ClockWeatherRow: View {
     @Environment(WeatherModel.self) private var model
     @AppStorage(WeatherModel.clockKey) private var showsClock = true
@@ -47,9 +103,10 @@ struct ClockWeatherRow: View {
                 }
                 .font(.subheadline)
                 .padding(.horizontal, 16)
-                .padding(.vertical, 12)
+                .padding(.vertical, 9)
                 .glass(in: .capsule)
                 .padding(.horizontal)
+                .padding(.vertical, 4)
             } else {
                 // Hava isteği bağlanacak bir görünüm ister.
                 Color.clear.frame(height: 0)

@@ -152,6 +152,7 @@ private struct PlayerSurface: View {
     let ended: () -> Void
     @AppStorage(PlayerEngine.storageKey) private var engine = ""
     @AppStorage(PictureRatio.storageKey) private var ratio = PictureRatio.fit
+    @Environment(WeatherModel.self) private var weather
     @State private var playback = Playback()
     @State private var showsSettings = false
 
@@ -234,6 +235,11 @@ private struct PlayerSurface: View {
     /// Altyazı ve durdurunca çıkan bilgi, iPhone'un oynatıcısının kendi katmanına konur.
     private var overlay: some View {
         ZStack {
+            // Oynatıcının kendi düğmeleri köşelerdedir. Bu katman uygulamanın ortamını almaz, hava elden verilir.
+            ClockWeatherBadge()
+                .environment(weather)
+                .padding(10)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             if playback.showsPauseInfo { PauseInfo(about: about).transition(.opacity) }
             if let subtitles { CaptionView(subtitles: subtitles) { playback.player.currentTime().seconds } }
         }

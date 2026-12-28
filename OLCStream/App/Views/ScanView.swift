@@ -92,6 +92,7 @@ struct ScanView: View {
                 ContentUnavailableView("Taranacak içerik yok", systemImage: "tray")
             }
         }
+        .weatherOnTop()
         .navigationTitle("Tara")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.hidden, for: .tabBar)

@@ -13,6 +13,7 @@ struct OLCStreamWidgets: WidgetBundle {
         NowPlayingWidget()
         RadioWidget()
         WeatherWidget()
+        CalendarWidget()
         NewFilmsWidget()
         ShortcutsWidget()
     }

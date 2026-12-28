@@ -39,7 +39,8 @@ public struct Catalog: Sendable {
     /// `rows` içindeki her grup listede tek öğe olarak, grubun ilk üyesiyle görünür.
     /// `variants`, aynı kanalın bütün kategorilerdeki karşılıklarıdır.
     public init(
-        categories: [MediaCategory], items: [MediaItem], rows: [[MediaItem]] = [], variants: [[MediaItem]] = []
+        categories: [MediaCategory], items: [MediaItem], rows: [[MediaItem]] = [], variants: [[MediaItem]] = [],
+        seriesGenres: SeriesGenres = SeriesGenres()
     ) {
         itemsByID = Dictionary(items.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         let variantsByID = Dictionary(
@@ -83,7 +84,11 @@ public struct Catalog: Sendable {
         for section in sections {
             let sectionGenres = Genre.all(in: section.category.name)
             for item in section.items where item.kind != .live {
-                for genre in item.genres.isEmpty ? sectionGenres : item.genres {
+                var genres = item.genres.isEmpty ? sectionGenres : item.genres
+                if item.kind == .series {
+                    genres += sectionGenres.filter(SeriesGenres.missing.contains) + seriesGenres.genres(of: item.name)
+                }
+                for genre in Set(genres) {
                     byGenre[genre, default: []].append(item)
                 }
             }

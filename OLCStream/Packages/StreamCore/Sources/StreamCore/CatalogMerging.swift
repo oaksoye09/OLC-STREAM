@@ -4,7 +4,9 @@ extension Catalog {
     /// Bütün hesapların içeriğini tek düzende toplar. Aynı adlı kategoriler tek kategori olur,
     /// her öğe geldiği hesabı `sourceID` ile taşır.
     /// `hidden` içindeki kategorilerin içeriği hiçbir listeye ve aramaya girmez.
-    public init(merging catalogs: [(sourceID: UUID, catalog: Catalog)], hiding hidden: Set<String> = []) {
+    public init(merging catalogs: [(sourceID: UUID, catalog: Catalog)], hiding hidden: Set<String> = [],
+        seriesGenres: SeriesGenres = SeriesGenres()
+    ) {
         var categories: [MediaCategory] = []
         var known: Set<String> = [Self.uncategorizedID]
         var items: [MediaItem] = []
@@ -36,7 +38,8 @@ extension Catalog {
         }
         guard items.first?.kind == .live else {
             let groups = items.sameTitles
-            self.init(categories: categories, items: items, rows: items.rows(from: groups), variants: groups)
+            self.init(
+                categories: categories, items: items, rows: items.rows(from: groups), variants: groups, seriesGenres: seriesGenres)
             return
         }
         let sorted = items.sortedByChannelName

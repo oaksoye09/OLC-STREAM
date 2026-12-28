@@ -53,6 +53,7 @@ struct HomeView: View {
                 refreshes += 1
                 await model.refreshAll()
             }
+            .weatherOnTop()
             .navigationTitle("Ana sayfa")
             .navigationBarTitleDisplayMode(.inline)
             // Düğmelerden yer kalmayınca "Ana..." diye kesiliyordu, adı alt çubukta da yazıyor.

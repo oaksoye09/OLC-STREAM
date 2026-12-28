@@ -118,6 +118,7 @@ struct RadioView: View {
                 .listStyle(.insetGrouped)
             }
         }
+        .weatherOnTop()
         .navigationTitle("Radyo")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {

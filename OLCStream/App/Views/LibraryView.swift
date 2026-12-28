@@ -18,7 +18,7 @@ struct LibraryView: View {
     var body: some View {
         NavigationStack(path: $path) {
             content
-                .navigationTitle(kind.title)
+                .weatherOnTop(above: kind.title)
                 .mediaDestinations()
                 .navigationDestination(for: MultiScreen.self) { _ in MultiScreenView() }
                 .toolbar {
@@ -34,10 +34,12 @@ struct LibraryView: View {
     /// Hesapların içeriği tek dokunuşla gizlenir veya gösterilir.
     @ViewBuilder
     private var accountMenu: some View {
-        if model.sources.count > 1 {
+        // Yalnızca IPTV hesapları. Ötekiler Ayarlar'da kendi sayfalarından açılıp kapanır.
+        let accounts = model.sources.filter { ![.addon, .site, .plex].contains($0.kind) }
+        if accounts.count > 1 {
             Menu("Hesaplar", systemImage: "person.crop.circle") {
                 Section("Gösterilen hesaplar") {
-                    ForEach(model.sources) { source in
+                    ForEach(accounts) { source in
                         Toggle(
                             source.name,
                             isOn: Binding(get: { model.isShown(source) }, set: { model.setShown($0, source) })
@@ -46,6 +48,8 @@ struct LibraryView: View {
                     }
                 }
                 .menuActionDismissBehavior(.disabled)
+                // Menüde anahtar değil onay işareti görünür.
+                .toggleStyle(.automatic)
                 Button("Hesapları yönet", systemImage: "gearshape") { showsAccounts = true }
                 Button("Hesap ekle", systemImage: "plus") { showsAddSource = true }
             }
@@ -236,7 +240,6 @@ private struct CatalogList: View {
 
     @ViewBuilder
     private var liveLists: some View {
-        ClockWeatherRow()
         ChannelMix()
         recentShelf
         OnAirFilms(allowsPreview: false)

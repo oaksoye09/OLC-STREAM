@@ -256,6 +256,7 @@ struct ChannelMix: View {
 
 /// Ana sayfa, Film ve Dizi'nin en üstü. Ortadakinin içinden bir bölüm oynar, süre dolunca sıradakine geçer.
 struct TitleMix<Accessory: View>: View {
+    @Environment(\.isTabVisible) private var isTabVisible
     @Environment(AppModel.self) private var model
     @Environment(RadioPlayer.self) private var radio
     @AppStorage(TitlePreview.enabledKey) private var showsPreview = true
@@ -288,6 +289,13 @@ struct TitleMix<Accessory: View>: View {
             .task(id: "\(isShuffled)-\(items.first?.id ?? "")") {
                 shuffled = isShuffled ? items.prefix(120).shuffled() : nil
                 page = 0
+            }
+            .task(id: "\(isTabVisible)-\(shown.map(\.id))") {
+                guard isTabVisible, showsPreview else { return }
+                for series in shown where series.kind == .series {
+                    if Task.isCancelled { return }
+                    _ = await FirstEpisodes.episode(of: series, model: model)
+                }
             }
         }
     }
@@ -353,12 +361,18 @@ struct TitlePreview: View {
                 else { return }
             }
             if hasSound { PreviewSound.activate() }
-            let isReady = if let url = await address(), !Task.isCancelled { await play(url) } else { false }
-            guard !Task.isCancelled else { return }
-            // Açılamayanın afişi de seçilen süre kadar görünür.
-            NotificationCenter.default.post(name: .previewStarted, object: item.id)
-            if isReady { return onReady() }
-            close()
+            let start = ContinuousClock.now
+            for copy in copies {
+                // Açılmayan başlığın önünde uzun beklenmez.
+                guard start.duration(to: .now) < .seconds(12) else { break }
+                if let url = await address(of: copy), !Task.isCancelled, await play(url) {
+                    NotificationCenter.default.post(name: .previewStarted, object: item.id)
+                    return onReady()
+                }
+                close()
+                if Task.isCancelled { return }
+            }
+            NotificationCenter.default.post(name: .channelPreviewFailed, object: item.id)
             onFailure()
         }
         .onDisappear(perform: close)
@@ -370,10 +384,16 @@ struct TitlePreview: View {
         embedded = nil
     }
 
-    private func address() async -> URL? {
-        if item.kind == .movie { return try? await model.streams(for: .movie(item)).first?.url }
-        guard let episode = try? await model.seriesDetails(item).seasons.first?.episodes.first else { return nil }
-        return try? await model.streams(for: .episode(episode, series: item)).first?.url
+    /// Aynı başlığın hesaplardaki karşılıkları, hesap başına bir tane. Biri açılmazsa sıradaki denenir.
+    private var copies: [MediaItem] {
+        var known: Set<UUID?> = []
+        return ([item] + model.variants(of: item)).filter { known.insert($0.sourceID).inserted }
+    }
+
+    private func address(of copy: MediaItem) async -> URL? {
+        if copy.kind == .movie { return try? await model.streams(for: .movie(copy)).first?.url }
+        guard let episode = await FirstEpisodes.episode(of: copy, model: model) else { return nil }
+        return try? await model.streams(for: .episode(episode, series: copy)).first?.url
     }
 
     /// Jenerik yerine filmin içinden bir yer gösterilir. Görüntü gelince `true` döner.
@@ -401,7 +421,7 @@ struct TitlePreview: View {
         embedded = playback
         playback.play()
         let hasFailed = { playback.phase == .failed || playback.phase == .ended }
-        guard await waits(12, for: { playback.time > 0 && playback.length > 0 }, orUntil: hasFailed) else {
+        guard await waits(8, for: { playback.time > 0 && playback.length > 0 }, orUntil: hasFailed) else {
             return playback.time > 0
         }
         if triesSystem { Self.embeddedHosts.insert(host) }
