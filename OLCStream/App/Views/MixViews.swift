@@ -153,23 +153,26 @@ struct ChannelMix: View {
     }
 }
 
-/// Film ve Dizi'nin en üstü: en son eklenenler. Ortadakinin içinden bir bölüm oynar.
+/// Ana sayfa, Film ve Dizi'nin en üstü. Ortadakinin içinden bir bölüm oynar, süre dolunca sıradakine geçer.
 struct TitleMix<Accessory: View>: View {
     @Environment(AppModel.self) private var model
     @Environment(RadioPlayer.self) private var radio
     @AppStorage(TitlePreview.enabledKey) private var showsPreview = true
-    let kind: MediaKind
+    let title: String
     let items: [MediaItem]
+    /// Karıştır'a basınca ilk altmıştan rastgele seçilenler.
+    @State private var shuffled: [MediaItem]?
     @ViewBuilder let accessory: Accessory
 
     var body: some View {
-        let shown = Array(items.lazy.filter { model.artworkURL(of: $0) != nil }.prefix(12))
+        let shown = Array((shuffled ?? items).lazy.filter { model.artworkURL(of: $0) != nil }.prefix(12))
         if !shown.isEmpty {
             MixCarousel(
-                title: kind == .movie ? "Yeni eklenen filmler" : "Yeni eklenen diziler", items: shown, pause: .seconds(25), finished: {}
+                title: title, items: shown, pause: .seconds(25), finished: {}
             ) {
                 HStack(spacing: 8) {
                     if showsPreview { PreviewSoundButton() }
+                    ShuffleButton(title: "Karıştır") { shuffled = items.prefix(60).shuffled() }
                     accessory
                 }
             } card: { item, isCentered in
@@ -177,6 +180,7 @@ struct TitleMix<Accessory: View>: View {
                     TitleMixCard(item: item, isPlaying: isCentered && showsPreview && !radio.isOn)
                 }
             }
+            .onChange(of: items.first?.id) { shuffled = nil }
         }
     }
 }
@@ -219,6 +223,8 @@ struct TitlePreview: View {
     var onFailure: () -> Void = {}
     @State private var player = AVPlayer()
     @State private var embedded: VLCPlayback?
+    /// iPhone'un oynatıcısının açamadığı sunucular, dosya türüne göre. Sonraki filmler beklemeden VLC ile başlar.
+    @MainActor private static var embeddedHosts: Set<String> = []
 
     var body: some View {
         ZStack {
@@ -228,7 +234,7 @@ struct TitlePreview: View {
         .task {
             // Kaydırırken geçilen her filme bağlanılmaz.
             if yieldsToMusic {
-                guard (try? await Task.sleep(for: .seconds(1.5))) != nil,
+                guard (try? await Task.sleep(for: .milliseconds(400))) != nil,
                     !AVAudioSession.sharedInstance().isOtherAudioPlaying
                 else { return }
             }
@@ -255,13 +261,15 @@ struct TitlePreview: View {
 
     /// Jenerik yerine filmin içinden bir yer gösterilir. Görüntü gelince `true` döner.
     private func play(_ url: URL) async -> Bool {
-        if !PlaybackSupport.needsEmbeddedPlayer(url) {
+        let host = "\(url.host ?? "") \(url.pathExtension)"
+        let triesSystem = !PlaybackSupport.needsEmbeddedPlayer(url) && !Self.embeddedHosts.contains(host)
+        if triesSystem {
             let stream = StreamIdentity.item(url: url)
             stream.preferredPeakBitRate = hasSound ? 4_000_000 : 1_500_000
             player.isMuted = !hasSound
             player.replaceCurrentItem(with: stream)
             player.play()
-            if await waits(8, for: { stream.presentationSize != .zero }, orUntil: { stream.status == .failed }) {
+            if await waits(5, for: { stream.presentationSize != .zero }, orUntil: { stream.status == .failed }) {
                 let length = stream.duration.seconds
                 if length.isFinite, length > 0 {
                     await player.seek(to: CMTime(seconds: length * 0.15, preferredTimescale: 600))
@@ -270,23 +278,24 @@ struct TitlePreview: View {
             }
             // iPhone'un oynatıcısı açamadı, bağlantı bırakılınca VLC denenir.
             player.replaceCurrentItem(with: nil)
-            guard (try? await Task.sleep(for: .seconds(1))) != nil else { return false }
+            guard (try? await Task.sleep(for: .milliseconds(400))) != nil else { return false }
         }
-        let playback = VLCPlayback(url: url, opensFast: true, buffer: 0, isSilent: !hasSound)
+        let playback = VLCPlayback(url: url, opensFast: true, buffer: 0, isSilent: !hasSound, caching: 700)
         embedded = playback
         playback.play()
         let hasFailed = { playback.phase == .failed || playback.phase == .ended }
         guard await waits(12, for: { playback.time > 0 && playback.length > 0 }, orUntil: hasFailed) else {
             return playback.time > 0
         }
+        if triesSystem { Self.embeddedHosts.insert(host) }
         playback.seek(to: playback.length * 0.15)
         return true
     }
 
     private func waits(_ seconds: Int, for isReady: () -> Bool, orUntil hasFailed: () -> Bool) async -> Bool {
-        for _ in 0..<(seconds * 5) {
+        for _ in 0..<(seconds * 10) {
             if isReady() { return true }
-            guard !hasFailed(), (try? await Task.sleep(for: .milliseconds(200))) != nil else { return false }
+            guard !hasFailed(), (try? await Task.sleep(for: .milliseconds(100))) != nil else { return false }
         }
         return isReady()
     }

@@ -21,6 +21,7 @@ struct HomeView: View {
     /// Aşağı çekilince artar ve bütün sıraları yeniden ister.
     @State private var refreshes = 0
     @State private var showsSettings = false
+    @Environment(\.isTabVisible) private var isTabVisible
 
     private var shelves: [TitleShelf] {
         TitleShelf.all(hasTMDBKey: model.titles.hasTMDBKey, year: Calendar.current.component(.year, from: .now))
@@ -93,6 +94,7 @@ struct HomeView: View {
                 }
             }
         }
+        .environment(\.isTabVisible, isTabVisible && !showsSettings)
         .sheet(isPresented: $showsSettings) { AccountsView() }
         // Anahtar eklenince bütün sıralar Türkçe kaynaktan yeniden gelir.
         .onChange(of: tmdbKey) { rows = [:] }
@@ -122,17 +124,7 @@ struct HomeView: View {
     /// Hesaplardaki film ve dizilerden her gün değişen öneriler.
     @ViewBuilder
     private var featured: some View {
-        let items = suggestions
-        if !items.isEmpty {
-            VStack(alignment: .leading, spacing: 10) {
-                Text("Ne izlemeli?").font(.title2.bold()).padding(.horizontal).accessibilityAddTraits(.isHeader)
-                TabView {
-                    ForEach(items) { FeaturedCard(item: $0) }
-                }
-                .tabViewStyle(.page)
-                .aspectRatio(1, contentMode: .fit)
-            }
-        }
+        TitleMix(title: "Ne izlemeli?", items: suggestions) { EmptyView() }
     }
 
     private var suggestions: [MediaItem] {
@@ -144,10 +136,10 @@ struct HomeView: View {
             // Gün değişince listenin başka bir yerinden başlar.
             let start = day * 4 % newest.count
             let turned = newest[start...] + newest[..<start]
-            return Array(turned.lazy.filter { !isFrom(addons, $0) && model.artworkURL(of: $0) != nil }.prefix(4))
+            return Array(turned.lazy.filter { !isFrom(addons, $0) && model.artworkURL(of: $0) != nil }.prefix(30))
         }
         let films = picks(.movie), series = picks(.series)
-        return (0..<4).flatMap { index in [films, series].compactMap { $0.indices.contains(index) ? $0[index] : nil } }
+        return (0..<30).flatMap { index in [films, series].compactMap { $0.indices.contains(index) ? $0[index] : nil } }
     }
 
     @ViewBuilder
@@ -306,27 +298,6 @@ struct HomeView: View {
 
     private func posters(_ items: [MediaItem]) -> some View {
         ForEach(items) { PosterCell(item: $0).posterWidth() }
-    }
-}
-
-private struct FeaturedCard: View {
-    @Environment(AppModel.self) private var model
-    let item: MediaItem
-
-    var body: some View {
-        NavigationLink(value: item) {
-            ZStack(alignment: .bottom) {
-                Color.clear.overlay { Artwork(item: item).blur(radius: 30) }.clipped()
-                VStack(spacing: 10) {
-                    Artwork(item: item).aspectRatio(2 / 3, contentMode: .fit).cardShape()
-                    Text(item.name).font(.headline).lineLimit(1).foregroundStyle(.white).shadow(radius: 4)
-                }
-                .padding(.top, 16)
-                // Sayfa noktalarına yer kalır.
-                .padding(.bottom, 44)
-            }
-        }
-        .buttonStyle(.plain)
     }
 }
 

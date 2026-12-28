@@ -497,7 +497,7 @@ struct LiveBackdrop: View {
 
     var body: some View {
         if let channel {
-            SilentChannel(item: channel, delay: .seconds(1), hasSound: hasSound)
+            SilentChannel(item: channel, delay: .milliseconds(300), hasSound: hasSound)
                 .overlay {
                     LinearGradient(colors: [.clear, .black.opacity(0.7)], startPoint: .center, endPoint: .bottom)
                 }

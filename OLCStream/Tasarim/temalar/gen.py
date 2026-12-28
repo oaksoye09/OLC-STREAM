@@ -68,7 +68,7 @@ for k in ('ayyildiz','ayplay'):
 # --- Sanat: telif süresi dolmuş tablolar. (merkez x, merkez y, kenar) resmin genişliğine göre oran.
 from PIL import Image
 import io
-ART={'inci':(.50,.56,.98),'monalisa':(.51,.45,.72),'vangogh':(.50,.55,.96),'yildizli':(.56,.40,.79),'kargalar':(.50,.24,.47),'gundogumu':(.52,.36,.70),'semsiye':(.50,.44,.88),'dalga':(.40,.335,.66),'ciglik':(.50,.83,.84),'kaplumbaga':(.52,.80,.98),'aycicek':(.50,.52,.98),'opucuk':(.50,.36,.70)}
+ART={'ataturk':(.52,.26,.80),'fatih':(.47,.42,.74),'inci':(.50,.56,.98),'monalisa':(.51,.45,.72),'vangogh':(.50,.55,.96),'yildizli':(.56,.40,.79),'kargalar':(.50,.24,.47),'gundogumu':(.52,.36,.70),'semsiye':(.50,.44,.88),'dalga':(.40,.335,.66),'ciglik':(.50,.83,.84),'kaplumbaga':(.52,.80,.98),'aycicek':(.50,.52,.98),'opucuk':(.50,.36,.70)}
 def art(k):
     m=Image.open(f'sanat/{k}.jpg').convert('RGB');w,h=m.size;x,y,s=ART[k];x*=w;y*=w;s=min(s*w,w,h)/2
     x=min(max(x,s),w-s);y=min(max(y,s),h-s)

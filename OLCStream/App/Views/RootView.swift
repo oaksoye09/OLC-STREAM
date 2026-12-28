@@ -44,6 +44,7 @@ struct RootView: View {
             links.requestsDiscover = false
             if tabs.contains(.discover) { tab = .discover } else { showsDiscover = true }
         }
+        .environment(\.isTabVisible, !showsDiscover)
         .fullScreenCover(isPresented: $showsDiscover) { DiscoverView(isWindow: true) }
         .task(id: scenePhase) {
             // Uygulama uzun süre açık kalırsa da listeler eskimez.
