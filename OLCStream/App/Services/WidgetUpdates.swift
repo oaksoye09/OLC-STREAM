@@ -42,16 +42,16 @@ final class WidgetUpdates {
 
     /// Widget ayarında seçilmiş türler. Yalnızca onların yapımları hazırlanır.
     private static func chosenGenres() async -> [(kind: String, genre: Genre)] {
-        let widgets = await withCheckedContinuation { (continuation: CheckedContinuation<[WidgetInfo], Never>) in
-            WidgetCenter.shared.getCurrentConfigurations { continuation.resume(returning: (try? $0.get()) ?? []) }
+        // WidgetInfo iş parçacıkları arasında taşınamaz, yalnızca metinler alınır.
+        let chosen = await withCheckedContinuation { (continuation: CheckedContinuation<[[String]], Never>) in
+            WidgetCenter.shared.getCurrentConfigurations { result in
+                let widgets = (try? result.get()) ?? []
+                continuation.resume(returning: widgets.compactMap { widget in
+                    widget.widgetConfigurationIntent(of: TitleChoice.self)?.genre.map { [widget.kind, $0.id] }
+                })
+            }
         }
-        var seen = Set<String>()
-        return widgets.compactMap { widget in
-            guard let id = widget.widgetConfigurationIntent(of: TitleChoice.self)?.genre?.id, let genre = Genre(rawValue: id),
-                seen.insert(TitleChoice.key(kind: widget.kind, genre: id)).inserted
-            else { return nil }
-            return (widget.kind, genre)
-        }
+        return Set(chosen).compactMap { pair in Genre(rawValue: pair[1]).map { (kind: pair[0], genre: $0) } }
     }
 
     /// Widget'ta yeni bir tür seçildiyse uygulamaya dönünce hazırlanır.
