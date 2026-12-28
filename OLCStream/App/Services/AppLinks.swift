@@ -46,7 +46,7 @@ final class AppLinks {
             case .favorites: nil
             case .lastChannel: model.recents.first.map { shortcut(to: $0, title: action.name, subtitle: $0.name, symbol: action.symbol) }
             case .continueWatching:
-                model.progress.continueWatching.first.map {
+                model.continueWatching.first.map {
                     shortcut(to: $0.item, title: action.name, subtitle: $0.item.name, symbol: action.symbol)
                 }
             default:
@@ -268,7 +268,7 @@ struct LinkedContent: ViewModifier {
                     case .lastChannel:
                         if let channel = model.recents.first { links.destination = .item(channel) }
                     case .continueWatching:
-                        if let entry = model.progress.continueWatching.first {
+                        if let entry = model.continueWatching.first {
                             links.destination = .item(entry.item)
                         } else {
                             links.open(.library)

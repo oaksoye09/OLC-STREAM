@@ -3,17 +3,16 @@ import Foundation
 extension Catalog {
     /// Bütün hesapların içeriğini tek düzende toplar. Aynı adlı kategoriler tek kategori olur,
     /// her öğe geldiği hesabı `sourceID` ile taşır.
-    public init(merging catalogs: [(sourceID: UUID, catalog: Catalog)]) {
+    /// `hidden` içindeki kategorilerin içeriği hiçbir listeye ve aramaya girmez.
+    public init(merging catalogs: [(sourceID: UUID, catalog: Catalog)], hiding hidden: Set<String> = []) {
         var categories: [MediaCategory] = []
         var known: Set<String> = [Self.uncategorizedID]
         var items: [MediaItem] = []
 
         for (sourceID, catalog) in catalogs {
             for section in catalog.sections {
-                let id =
-                    section.id == Self.uncategorizedID
-                    ? Self.uncategorizedID
-                    : section.category.name.categoryKey ?? "\(sourceID)/\(section.id)"
+                let id = Self.mergedID(of: section, in: sourceID)
+                if hidden.contains(id) { continue }
                 if known.insert(id).inserted {
                     categories.append(MediaCategory(id: id, name: section.category.name))
                 }
@@ -50,6 +49,20 @@ extension Catalog {
             categories: categories, items: sorted,
             rows: sorted.sameChannels { [$0.categoryID, account($0)] },
             variants: sorted.sameChannels { [countries[$0.categoryID] ?? "", account($0)] })
+    }
+
+    /// Bütün hesapların kategorileri, birleşmiş kimlikleriyle. Gizlenenler de içindedir.
+    public static func categories(merging catalogs: [(sourceID: UUID, catalog: Catalog)]) -> [MediaCategory] {
+        var known = Set<String>()
+        return catalogs.flatMap { sourceID, catalog in
+            catalog.sections.map { MediaCategory(id: mergedID(of: $0, in: sourceID), name: $0.category.name) }
+        }
+        .filter { known.insert($0.id).inserted }
+    }
+
+    private static func mergedID(of section: Section, in sourceID: UUID) -> String {
+        section.id == uncategorizedID
+            ? uncategorizedID : section.category.name.categoryKey ?? "\(sourceID)/\(section.id)"
     }
 }
 
@@ -141,5 +154,32 @@ extension String {
             .split { !($0.isLetter || $0.isNumber || $0 == "+" || $0 == "&") }
         if words.count > 1, words.first == "tr" { words.removeFirst() }
         return words.isEmpty ? nil : words.joined()
+    }
+}
+
+extension MediaCategory {
+    private static let otherCodes: Set<String> = ["UK", "EN", "EX", "AR", "EXYU", "USA", "LATAM"]
+    private static let countryNames: Set<String> = [
+        "almanya", "almanca", "deutschland", "germany", "german", "avusturya", "austria", "fransa", "france", "french",
+        "ingiltere", "england", "english", "amerika", "america", "arap", "arapca", "arabic", "arabia", "rusya", "russia",
+        "russian", "hollanda", "netherlands", "nederland", "belcika", "belgium", "italya", "italy", "italia", "ispanya",
+        "spain", "espana", "portekiz", "portugal", "brezilya", "brazil", "brasil", "yunanistan", "greece", "bulgaristan",
+        "bulgaria", "romanya", "romania", "arnavutluk", "albania", "polonya", "poland", "polska", "iran", "irak", "iraq",
+        "hindistan", "india", "indian", "pakistan", "isvicre", "switzerland", "isvec", "sweden", "norvec", "norway",
+        "danimarka", "denmark", "finlandiya", "finland", "ukrayna", "ukraine", "sirbistan", "serbia", "hirvatistan", "croatia",
+    ]
+
+    /// Adı başka bir ülkeyle başlayan kategori: "DE | Sport", "[FR] Cinéma", "Almanya Spor".
+    /// "TV Dizileri" ve "AT Yarışı" ülke kodu sayılmasın diye kodun ardından ayraç aranır.
+    public var isForeign: Bool {
+        let words = name.split { !($0.isLetter || $0.isNumber) }
+        guard let first = words.first else { return false }
+        if Self.countryNames.contains(String(first).searchKey) { return true }
+        let separators: Set<Character> = ["|", ":", "-", "]", ")", "/", "•", "┃", "➤", "★"]
+        let next = name[first.endIndex...].first { !$0.isWhitespace }
+        guard let next, separators.contains(next), first.allSatisfy({ $0.isASCII && $0.isUppercase }) else { return false }
+        let code = String(first)
+        guard code != "TR", code != "TV" else { return false }
+        return Self.otherCodes.contains(code) || (code.count == 2 && Locale.Region.isoRegions.contains { $0.identifier == code })
     }
 }

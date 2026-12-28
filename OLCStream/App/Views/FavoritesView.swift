@@ -15,8 +15,8 @@ struct CollectionView: View {
     private var items: [MediaItem] {
         switch part {
         case .favorites: model.favorites
-        case .unfinished: model.progress.continueWatching.map(\.item)
-        case .watched: model.progress.watched
+        case .unfinished: model.continueWatching.map(\.item)
+        case .watched: model.watched
         }
     }
 

@@ -17,6 +17,9 @@ struct AccountsView: View {
                             title: "Hesaplar", symbol: "person.2", count: count { $0 != .addon && $0 != .site },
                             hasProblem: !model.allFailureMessages.isEmpty)
                     }
+                    NavigationLink { CategorySettingsView() } label: {
+                        Label("Kategoriler", systemImage: "square.grid.2x2")
+                    }
                     NavigationLink { AddonsView() } label: {
                         CountLabel(title: "Eklentiler", symbol: "puzzlepiece.extension", count: count { $0 == .addon })
                     }

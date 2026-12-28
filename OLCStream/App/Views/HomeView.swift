@@ -241,7 +241,7 @@ struct HomeView: View {
 
     @ViewBuilder
     private var continueShelf: some View {
-        let entries = model.progress.continueWatching
+        let entries = model.continueWatching
         if !entries.isEmpty {
             Shelf(title: "İzlemeye devam et") {
                 ForEach(entries.prefix(20)) { ContinueCard(entry: $0) }
