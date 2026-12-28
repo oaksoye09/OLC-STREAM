@@ -87,6 +87,29 @@ struct PreviewSoundButton: View {
     }
 }
 
+/// Basınca titrer ve zıplar, yeni kartlar gelene kadar döner.
+private struct ShuffleButton: View {
+    let title: String
+    var isLoading = false
+    let action: () -> Void
+    @State private var taps = 0
+
+    var body: some View {
+        Button {
+            taps += 1
+            action()
+        } label: {
+            Label(title, systemImage: "shuffle")
+                .labelStyle(.iconOnly)
+                .symbolEffect(.bounce, value: taps)
+                .opacity(isLoading ? 0 : 1)
+                .overlay { if isLoading { ProgressView().controlSize(.small) } }
+        }
+        .disabled(isLoading)
+        .sensoryFeedback(.impact, trigger: taps)
+    }
+}
+
 /// Canlı'nın en üstü: bütün hesaplardan karışık kanallar. Sıra bitince yenileri gelir.
 struct ChannelMix: View {
     @Environment(AppModel.self) private var model
@@ -106,7 +129,7 @@ struct ChannelMix: View {
                 } accessory: {
                     HStack(spacing: 8) {
                         if showsPreview { PreviewSoundButton() }
-                        Button("Başka kanallar", systemImage: "shuffle") { round += 1 }.labelStyle(.iconOnly)
+                        ShuffleButton(title: "Başka kanallar") { round += 1 }
                     }
                 } card: { channel, isCentered in
                     NavigationLink(value: channel) {
@@ -283,12 +306,15 @@ final class SongMix {
     private(set) var cards: [Card] = []
     /// Değişince sıradaki radyolara sorulur.
     private(set) var round = 0
+    /// Karıştırılan kartlar henüz gelmedi.
+    private(set) var isShuffling = false
     @ObservationIgnored private(set) var stations: [RadioStation] = []
 
     func next() { round += 1 }
 
     func shuffle() {
         stations.shuffle()
+        isShuffling = true
         round += 1
     }
 
@@ -302,6 +328,7 @@ final class SongMix {
     }
 
     func load(favorites: [RadioStation]) async {
+        defer { if !Task.isCancelled { isShuffling = false } }
         await loadStations(favorites: favorites)
         guard !stations.isEmpty else { return }
         // Şarkı adı göndermeyen radyolar çok, yeterince kart çıkana kadar birkaç grup denenir.
@@ -357,7 +384,7 @@ struct SongCarousel: View {
                         radio.resumeTour()
                     }
                 }
-                Button("Karıştır", systemImage: "shuffle") { mix.shuffle() }
+                ShuffleButton(title: "Karıştır", isLoading: mix.isShuffling) { mix.shuffle() }
             }
             .labelStyle(.iconOnly)
         } card: { card, isCentered in
