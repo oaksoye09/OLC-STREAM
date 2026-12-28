@@ -9,6 +9,12 @@ enum AppColor: String, CaseIterable, Identifiable {
     case orange = "turuncu"
     case pink = "pembe"
     case gold = "altin"
+    case turquoise = "turkuaz"
+    case navy = "lacivert"
+    case burgundy = "bordo"
+    case lilac = "lila"
+    case silver = "gumus"
+    case black = "siyah"
 
     static let iconKey = "simgeRengi"
     static let alwaysDarkKey = "simgeHepKoyu"
@@ -27,6 +33,12 @@ enum AppColor: String, CaseIterable, Identifiable {
         case .orange: "Turuncu"
         case .pink: "Pembe"
         case .gold: "Altın"
+        case .turquoise: "Turkuaz"
+        case .navy: "Lacivert"
+        case .burgundy: "Bordo"
+        case .lilac: "Lila"
+        case .silver: "Gümüş"
+        case .black: "Siyah"
         }
     }
 
@@ -41,6 +53,12 @@ enum AppColor: String, CaseIterable, Identifiable {
             case .orange: (0xB84A00, 0xFFA040)
             case .pink: (0xCB1478, 0xFF77BE)
             case .gold: (0x8A6100, 0xF5CC4A)
+            case .turquoise: (0x007A78, 0x3FE0D4)
+            case .navy: (0x1B3A9E, 0x8FA8FF)
+            case .burgundy: (0x8E0F2E, 0xFF7A99)
+            case .lilac: (0x7A4BC8, 0xD3B5FF)
+            case .silver: (0x5A6272, 0xC9CFDB)
+            case .black: (0x1C1C1E, 0xF2F2F7)
             }
         return Color(uiColor: UIColor { UIColor(rgb: $0.userInterfaceStyle == .dark ? dark : light) })
     }
@@ -60,25 +78,185 @@ enum AppColor: String, CaseIterable, Identifiable {
     /// Seçilen simgeyi telefona uygular. Simge zaten oysa iPhone uyarısı çıkmaz.
     @MainActor
     static func applyIcon() async {
-        let name = icon.iconName(alwaysDark: UserDefaults.standard.bool(forKey: alwaysDarkKey))
+        let name = IconTheme.chosen?.iconName ?? icon.iconName(alwaysDark: UserDefaults.standard.bool(forKey: alwaysDarkKey))
         let app = UIApplication.shared
         guard app.supportsAlternateIcons, app.alternateIconName != name else { return }
         try? await app.setAlternateIconName(name)
     }
 
-    /// Uygulama açılınca çağrılır: yedekten gelen seçimi uygular, "Her gün başka renk" açıksa
-    /// günün ilk açılışında sıradaki renge geçer.
+    /// Uygulamadan çıkınca çağrılır: "Günlük karışık" açıksa günde bir kez başka simge seçer.
+    /// iPhone arka planda değişikliğe izin vermezse seçim saklı kalır, uygulama açılınca uygulanır.
     @MainActor
-    static func refreshIcon(now: Date = .now) async {
+    static func shuffleIcon(now: Date = .now) {
         let defaults = UserDefaults.standard
         let today = Calendar.current.startOfDay(for: now)
-        let last = defaults.object(forKey: dayKey) as? Date ?? .distantPast
-        if defaults.bool(forKey: dailyKey), last < today {
-            defaults.set(today, forKey: dayKey)
-            let next = (allCases.firstIndex(of: icon)! + 1) % allCases.count
-            defaults.set(allCases[next].rawValue, forKey: iconKey)
+        guard defaults.bool(forKey: dailyKey), defaults.object(forKey: dayKey) as? Date ?? .distantPast < today else { return }
+        defaults.set(today, forKey: dayKey)
+        let theme = IconTheme.chosen
+        // Açık grupların simgeleri aynı torbadan çekilir, bugünkü simge torbaya girmez.
+        let groups = IconGroup.shuffled
+        let themes = groups.flatMap(\.themes).filter { $0 != theme }.map { (theme: IconTheme?.some($0), color: icon) }
+        let colors = groups.contains(.colors)
+            ? allCases.filter { theme != nil || $0 != icon }.map { (theme: IconTheme?.none, color: $0) } : []
+        guard let next = (themes + colors).randomElement() else { return }
+        defaults.set(next.theme?.rawValue ?? "", forKey: IconTheme.storageKey)
+        defaults.set(next.color.rawValue, forKey: iconKey)
+        let task = UIApplication.shared.beginBackgroundTask()
+        Task {
+            await applyIcon()
+            UIApplication.shared.endBackgroundTask(task)
         }
-        await applyIcon()
+    }
+}
+
+/// Çizimli simgeler. Kaynakları Tasarim/temalar klasöründedir.
+enum IconTheme: String, CaseIterable, Identifiable {
+    case crescentPlay = "ayplay"
+    case flag = "ayyildiz"
+    case purpleCrescentPlay = "ayplaymor"
+    case purpleFlag = "ayyildizmor"
+    case crescent = "hilal"
+    case cappadocia = "kapadokya"
+    case bosphorus = "bogaz"
+    case maidensTower = "kizkulesi"
+    case aurora = "kutup"
+    case lighthouse = "fener"
+    case spring = "bahar"
+    case curtain = "perde"
+    case popcorn = "misir"
+    case television = "retrotv"
+    case neon
+    case space = "uzay"
+    case record = "plak"
+    case pearlEarring = "inci"
+    case monaLisa = "monalisa"
+    case tortoiseTrainer = "kaplumbaga"
+    case starryNight = "yildizli"
+    case vanGogh = "vangogh"
+    case sunflowers = "aycicek"
+    case wheatfield = "kargalar"
+    case greatWave = "dalga"
+    case sunrise = "gundogumu"
+    case parasol = "semsiye"
+    case scream = "ciglik"
+    case kiss = "opucuk"
+    case moon = "ay"
+    case sun = "gunes"
+    case stars = "yildizlar"
+    case daylight = "aydinlik"
+    case forest = "orman"
+    case desert = "col"
+    case sailboat = "yelkenli"
+    case snow = "karli"
+
+    /// Boşsa renkli simge kullanılır.
+    static let storageKey = "simgeTemasi"
+
+    static let moons: [IconTheme] = [.crescentPlay, .flag, .purpleCrescentPlay, .purpleFlag, .crescent]
+    static let views: [IconTheme] = [.cappadocia, .bosphorus, .maidensTower, .aurora, .lighthouse, .spring]
+    static let screen: [IconTheme] = [.curtain, .popcorn, .television, .neon, .space, .record]
+
+    /// Telif süresi dolmuş tablolar.
+    static let art: [IconTheme] = [
+        .pearlEarring, .monaLisa, .tortoiseTrainer, .starryNight, .vanGogh, .sunflowers,
+        .wheatfield, .greatWave, .sunrise, .parasol, .scream, .kiss,
+    ]
+    static let classic: [IconTheme] = [.moon, .sun, .stars, .daylight, .forest, .desert, .sailboat, .snow]
+
+    static var chosen: IconTheme? {
+        UserDefaults.standard.string(forKey: storageKey).flatMap(IconTheme.init)
+    }
+
+    var id: String { rawValue }
+    var iconName: String { "AppIcon-tema-\(rawValue)" }
+    var picture: String { "simge-tema-\(rawValue)" }
+
+    var name: String {
+        switch self {
+        case .crescentPlay: "Ay play"
+        case .flag: "Ay yıldız"
+        case .purpleCrescentPlay: "Mor ay play"
+        case .purpleFlag: "Mor ay yıldız"
+        case .crescent: "Hilal"
+        case .cappadocia: "Kapadokya"
+        case .bosphorus: "Boğaz"
+        case .maidensTower: "Kız Kulesi"
+        case .aurora: "Kutup ışığı"
+        case .lighthouse: "Deniz feneri"
+        case .spring: "Bahar"
+        case .curtain: "Perde"
+        case .popcorn: "Mısır"
+        case .television: "Eski TV"
+        case .neon: "Neon"
+        case .space: "Uzay"
+        case .record: "Plak"
+        case .pearlEarring: "İnci Küpeli Kız"
+        case .monaLisa: "Mona Lisa"
+        case .tortoiseTrainer: "Kaplumbağa Terbiyecisi"
+        case .starryNight: "Yıldızlı Gece"
+        case .vanGogh: "Van Gogh"
+        case .sunflowers: "Ayçiçekleri"
+        case .wheatfield: "Buğday Tarlası"
+        case .greatWave: "Büyük Dalga"
+        case .sunrise: "Gün Doğumu"
+        case .parasol: "Şemsiyeli Kadın"
+        case .scream: "Çığlık"
+        case .kiss: "Öpücük"
+        case .moon: "Ay"
+        case .sun: "Güneş"
+        case .stars: "Yıldızlar"
+        case .daylight: "Aydınlık"
+        case .forest: "Orman"
+        case .desert: "Çöl"
+        case .sailboat: "Yelkenli"
+        case .snow: "Karlı köy"
+        }
+    }
+}
+
+/// Simge sayfasının başlıkları. "Günlük karışık" yalnızca açık bırakılan gruplardan seçer.
+enum IconGroup: String, CaseIterable, Identifiable {
+    case art = "sanat"
+    case classic = "klasik"
+    case moons = "ay"
+    case views = "manzara"
+    case screen = "ekran"
+    case colors = "renk"
+
+    /// Karışığa girmeyen gruplar, virgülle ayrılır.
+    static let skippedKey = "simgeKarisikDisi"
+
+    static var shuffled: [IconGroup] {
+        let skipped = parse(UserDefaults.standard.string(forKey: skippedKey) ?? "")
+        return allCases.filter { !skipped.contains($0) }
+    }
+
+    static func parse(_ text: String) -> Set<IconGroup> {
+        Set(text.split(separator: ",").compactMap { IconGroup(rawValue: String($0)) })
+    }
+
+    var id: String { rawValue }
+
+    var name: String {
+        switch self {
+        case .art: "Sanat"
+        case .classic: "Klasik"
+        case .moons: "Ay ve yıldız"
+        case .views: "Manzaralar"
+        case .screen: "Ekran ve müzik"
+        case .colors: "Renkler"
+        }
+    }
+
+    var themes: [IconTheme] {
+        switch self {
+        case .art: IconTheme.art
+        case .classic: IconTheme.classic
+        case .moons: IconTheme.moons
+        case .views: IconTheme.views
+        case .screen: IconTheme.screen
+        case .colors: []
+        }
     }
 }
 

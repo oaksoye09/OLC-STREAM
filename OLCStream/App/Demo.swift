@@ -146,6 +146,7 @@ struct DemoRoot: View {
         case "kesfet-kamera": DiscoverView(path: NavigationPath([DiscoverPage.cameras]))
         case "hesap": NavigationStack { if let source = model.sources.first { AccountDetailView(id: source.id) } }
         case "gorunum": NavigationStack { AppearanceView() }
+        case "simgeler": NavigationStack { AppIconView() }
         case "kategoriler": NavigationStack { CategorySettingsView() }
         case "ana-ayar": NavigationStack { HomeSettingsView() }
         case "kanal-coklu": detail(.live) { MultiScreenView(channels: Array($0.items.prefix(4))) }

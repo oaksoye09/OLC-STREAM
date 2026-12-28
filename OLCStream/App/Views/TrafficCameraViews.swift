@@ -36,7 +36,7 @@ struct TrafficCameraList: View {
             }
         }
         .listStyle(.insetGrouped)
-        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Semt veya yol ara")
+        .topSearch(text: $query, prompt: "Semt veya yol ara")
         .overlay {
             if let failure {
                 ContentUnavailableView {
