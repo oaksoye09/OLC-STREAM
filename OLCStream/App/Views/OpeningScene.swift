@@ -128,7 +128,7 @@ struct FamilyScene: View {
         drawName(in: title)
     }
 
-    /// Uygulamanın adı. "OLC" sözcüğünün C harfi kırmızı bir ay yıldızdır.
+    /// Uygulamanın adı. "OLC" sözcüğünün C harfi mor kutu içinde beyaz ay yıldızdır.
     private func drawName(in context: GraphicsContext) {
         func text(_ string: String) -> GraphicsContext.ResolvedText {
             context.resolve(Text(string).font(.system(size: 38, weight: .bold)).foregroundStyle(.white))
@@ -140,17 +140,24 @@ struct FamilyScene: View {
         let after = text(String(parts[1]))
         let unlimited = CGSize(width: 1000, height: 1000)
         let beforeWidth = before.measure(in: unlimited).width
-        let radius = 14.0
+        let side = 34.0
         let gap = 3.0
-        let moonWidth = 2 * (radius + gap)
-        var x = middle.x - (beforeWidth + moonWidth + after.measure(in: unlimited).width) / 2
+        let boxWidth = side + 2 * gap
+        var x = middle.x - (beforeWidth + boxWidth + after.measure(in: unlimited).width) / 2
         context.draw(before, at: CGPoint(x: x, y: middle.y), anchor: .leading)
-        x += beforeWidth + gap + radius
-        let red = GraphicsContext.Shading.color(Color(hex: 0xFF2D3A))
-        let hollow = circle(x + 0.34 * radius, middle.y, 0.81 * radius)
-        context.fill(circle(x, middle.y, radius).subtracting(hollow), with: red)
-        context.fill(star(at: CGPoint(x: x + 0.44 * radius, y: middle.y), radius: 0.5 * radius), with: red)
-        context.draw(after, at: CGPoint(x: x + radius + gap, y: middle.y), anchor: .leading)
+        x += beforeWidth + gap
+        let box = CGRect(x: x, y: middle.y - side / 2, width: side, height: side)
+        context.fill(
+            Path(roundedRect: box, cornerRadius: 8),
+            with: .linearGradient(
+                Gradient(colors: [Color(hex: 0xB45CFF), Color(hex: 0x7A2BE0)]),
+                startPoint: CGPoint(x: box.midX, y: box.minY), endPoint: CGPoint(x: box.midX, y: box.maxY)))
+        let radius = 11.5
+        let hollow = circle(box.midX + 0.34 * radius, box.midY, 0.81 * radius)
+        context.fill(circle(box.midX, box.midY, radius).subtracting(hollow), with: .color(.white))
+        let starCenter = CGPoint(x: box.midX + 0.44 * radius, y: box.midY)
+        context.fill(star(at: starCenter, radius: 0.5 * radius), with: .color(.white))
+        context.draw(after, at: CGPoint(x: box.maxX + gap, y: middle.y), anchor: .leading)
     }
 
     private func circle(_ x: Double, _ y: Double, _ radius: Double) -> Path {
