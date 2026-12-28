@@ -25,8 +25,8 @@ public struct ScraperSiteClient: Sendable {
         // İlk denemede tarayıcı isteğiyle açılır; doğrulama çerezle geçilebilir.
         guard await challenge.solve(base) else { throw SourceError.cloudflare }
         // Doğrulama penceresi çerezi hemen kaydetmemiş olabilir; birkaç kez daha dene.
-        for attempt in 0..<3 {
-            if attempt > 0 { try? await Task.sleep(for: .milliseconds(250)) }
+        for pass in 0..<3 {
+            if pass > 0 { try? await Task.sleep(for: .milliseconds(250)) }
             if let html = try await attempt(url, solved: true, withCookie: true) { return html }
         }
         throw SourceError.cloudflare
