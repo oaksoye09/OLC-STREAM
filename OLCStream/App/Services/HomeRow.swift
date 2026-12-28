@@ -4,7 +4,6 @@ import StreamCore
 enum HomeRow: Hashable, Identifiable {
     enum Standard: String, CaseIterable {
         case featured = "gorsel"
-        case categories = "kategoriler"
         case continuing = "devam"
         case newestMovies = "yeniFilm"
         case newestSeries = "yeniDizi"
@@ -59,7 +58,6 @@ extension HomeRow.Standard {
     var title: String {
         switch self {
         case .featured: "Ne izlemeli?"
-        case .categories: "IPTV kategorilerin"
         case .continuing: "İzlemeye devam et"
         case .favoriteChannels: "Favori kanallar"
         case .favoriteMovies: "Favori filmler"
