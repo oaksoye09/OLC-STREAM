@@ -4,22 +4,25 @@ import WebKit
 
 /// Sitelerin Cloudflare doğrulamasını ("Just a moment...") uygulama içi gizli bir web görünümüyle aşar.
 /// Doğrulama sayfası JS ister; HTTP istemcisi geçemez. Doğrulanınca alınan çerezler toplanır ve
-/// site bu çerezlerle okunur. Çerezler hesap başına saklanır, bir sonraki açılışta yeniden doğrulama gerekmez.
+/// site bu çerezlerle okunur. Çerezler host başına saklanır, bir sonraki istekte yeniden doğrulama gerekmez.
 @MainActor
 final class SiteChallenge: NSObject, SiteChallengeSolving, WKNavigationDelegate {
     static let shared = SiteChallenge()
 
     private static let storageKey = "siteCloudflareCookies"
 
-    /// Host başına geçerli çerez satırları (Set-Cookie biçiminden ad=değer...). Sayfa okurken kullanılır.
+    /// Host başına geçerli çerez satırları (Set-Cookie biçiminden ad=değer...).
     private var cookies: [String: [String]] = [:]
     private var waiting: [(url: URL, cookie: String?, done: (Bool) -> Void)] = []
     private var pending: (url: URL, cookie: String?, done: (Bool) -> Void)?
     private var startedAt: Date?
     private var timer: Timer?
     private var window: UIWindow?
+    /// Doğrulama tamamlanınca URLSession ile aynı çerezleri kullanmak için uygulamanın ortak deposu.
+    private let store = WKWebsiteDataStore.default()
     private lazy var web: WKWebView = {
         let configuration = WKWebViewConfiguration()
+        configuration.websiteDataStore = store
         configuration.allowsInlineMediaPlayback = true
         let view = WKWebView(frame: CGRect(x: 0, y: 0, width: 390, height: 844), configuration: configuration)
         view.navigationDelegate = self
@@ -70,20 +73,6 @@ final class SiteChallenge: NSObject, SiteChallengeSolving, WKNavigationDelegate 
         return pairs.isEmpty ? nil : pairs.joined(separator: "; ")
     }
 
-    /// Sunucunun Set-Cookie satırlarını saklar (örneğin doğrulamadan sonra gelir).
-    func store(setCookies: [String], for host: String) {
-        guard !setCookies.isEmpty else { return }
-        let key = Self.key(host)
-        var lines = cookies[key] ?? []
-        for line in setCookies {
-            let name = name(of: line)
-            lines.removeAll { self.name(of: $0) == name }
-            lines.append(line)
-        }
-        cookies[key] = lines
-        saveCookies()
-    }
-
     private static func key(_ host: String) -> String {
         host.lowercased().replacingOccurrences(of: "www.", with: "")
     }
@@ -128,15 +117,14 @@ final class SiteChallenge: NSObject, SiteChallengeSolving, WKNavigationDelegate 
         }
         tries = 0
         if ok {
-            let store = web.configuration.websiteDataStore.httpCookieStore
             let host = item.url.host()?.lowercased() ?? ""
-            store.getAllCookies { [weak self] all in
-                let lines = all
-                    .filter { host.hasSuffix($0.domain.replacingOccurrences(of: ".", with: "")) }
-                    .map { "\($0.name)=\($0.value); Path=\($0.path); Secure" }
-                guard !lines.isEmpty else { return }
+            store.httpCookieStore.getAllCookies { [weak self] all in
+                var lines: [String] = []
+                for cookie in all where host.hasSuffix(cookie.domain.replacingOccurrences(of: ".", with: "")) {
+                    lines.append("\(cookie.name)=\(cookie.value); Path=\(cookie.path); Secure")
+                }
                 DispatchQueue.main.async {
-                    guard let self else { return }
+                    guard let self, !lines.isEmpty else { return }
                     let key = Self.key(host)
                     var existing = self.cookies[key] ?? []
                     for line in lines {
@@ -222,10 +210,17 @@ extension SiteChallenge {
     }
 
     nonisolated func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
-        Task { @MainActor in self.finish(ok: false) }
+        Task { @MainActor in
+            // Yönlendirmeleri beklerken sayfa yüklenemedi; asıl hata değil.
+            guard (error as NSError).code != NSURLErrorCancelled else { return }
+            self.finish(ok: false)
+        }
     }
 
     nonisolated func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
-        Task { @MainActor in self.finish(ok: false) }
+        Task { @MainActor in
+            guard (error as NSError).code != NSURLErrorCancelled else { return }
+            self.finish(ok: false)
+        }
     }
 }

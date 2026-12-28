@@ -20,11 +20,15 @@ public struct ScraperSiteClient: Sendable {
     private func page(at url: URL, solved: Bool) async throws -> String {
         if let html = try await attempt(url, solved: solved, withCookie: true) { return html }
         if solved { throw SourceError.cloudflare }
+        // İlk sayfa 403/451 alıp doğrulama sayfası dönüyorsa çerez yoksa bile doğrulama açılır.
         guard let challenge else { throw SourceError.cloudflare }
         // İlk denemede tarayıcı isteğiyle açılır; doğrulama çerezle geçilebilir.
         guard await challenge.solve(base) else { throw SourceError.cloudflare }
-        // Attempt with the cookie: the verification window may save the cookie asynchronously.
-        if let html = try await attempt(url, solved: true, withCookie: true) { return html }
+        // Doğrulama penceresi çerezi hemen kaydetmemiş olabilir; birkaç kez daha dene.
+        for attempt in 0..<3 {
+            if attempt > 0 { try? await Task.sleep(for: .milliseconds(250)) }
+            if let html = try await attempt(url, solved: true, withCookie: true) { return html }
+        }
         throw SourceError.cloudflare
     }
 
@@ -116,10 +120,15 @@ public struct ScraperSiteClient: Sendable {
 
     /// Cloudflare arkasındaki siteler tarayıcı isteği ister; düz isteğe 403 verip "Just a moment..." sayfası gönderir.
     public static func siteRequest(_ url: URL, cookie: String? = nil) -> HTTPRequest {
+        // Hdfilmcehennemi gibi siteler Cloudflare'de tarayıcı isteği ister; düz istekte JS doğrulamasına düşer.
         var headers = [
-            "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+            "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1",
             "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
             "Accept-Language": "tr-TR,tr;q=0.9,en;q=0.8",
+            "Sec-Fetch-Dest": "document",
+            "Sec-Fetch-Mode": "navigate",
+            "Sec-Fetch-Site": "none",
+            "Upgrade-Insecure-Requests": "1",
         ]
         if let cookie { headers["Cookie"] = cookie }
         return HTTPRequest(
