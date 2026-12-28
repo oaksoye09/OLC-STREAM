@@ -19,8 +19,8 @@ struct RadioView: View {
     @AppStorage(PreviewSound.key) private var hasSound = true
     @AppStorage(SongMix.enabledKey) private var showsSongs = true
 
-    /// Favorilerde kendi radyoların gezilir, henüz favori yoksa dünyadan karışık.
-    private var shownSongs: SongMix { part == .favorites && !radio.favorites.isEmpty ? favoriteSongs : songs }
+    /// Favorilerde yalnızca kendi radyoların gezilir.
+    private var shownSongs: SongMix { part == .favorites ? favoriteSongs : songs }
 
     private var favoritesTurn: [String] {
         part == .favorites && showsSongs ? ["\(favoriteSongs.round)"] + radio.favorites.map(\.id) : []
@@ -59,12 +59,12 @@ struct RadioView: View {
             case .countries: RadioCountries(songs: songs)
             case .favorites:
                 List {
-                    SongSection(mix: shownSongs)
                     if radio.favorites.isEmpty {
                         ContentUnavailableView(
                             "Favori radyon yok", systemImage: "star", description: Text("Radyonun yanındaki yıldıza dokun."))
                             .listRowBackground(Color.clear)
                     } else {
+                        SongSection(mix: favoriteSongs)
                         Section { StationRows(stations: radio.favorites) }
                     }
                 }
@@ -88,6 +88,7 @@ struct RadioView: View {
                     radio.scan(mix.stations.shuffled())
                 }
             }
+            .disabled(!isMoving && part == .favorites && radio.favorites.isEmpty)
             .accessibilityHint(isMoving ? "Çalan radyoda kalır" : "Radyoları sırayla onar saniye çalar")
         }
         .safeAreaInset(edge: .bottom) { RadioBar() }
