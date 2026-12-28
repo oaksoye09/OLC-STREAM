@@ -39,7 +39,7 @@ struct ClockWeatherRow: View {
                         Label {
                             Text([model.city, weather.temperatureText, weather.summary].compactMap { $0 }.joined(separator: " · "))
                         } icon: {
-                            Image(systemName: weather.symbol).symbolRenderingMode(.multicolor)
+                            Image(systemName: weather.symbol)
                         }
                     }
                     Spacer()
