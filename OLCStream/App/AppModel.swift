@@ -621,22 +621,8 @@ final class AppModel {
                 return [StreamChoice(name: "", url: try await stalkerClient(for: item.sourceID).streamURL(for: item))]
             }
             if let id = item.addonID {
-                let addon = try await addonClient(for: item.sourceID)
-                guard addon.hasStreams else {
-                    return try await streamsInAccounts(of: item) { [self] copy in
-                        try await streams(for: .movie(copy))
-                    }
-                }
-                do {
-                    return try await addon.streams(kind: .movie, id: id)
-                } catch let error as AddonError {
-                    // Eklenti bu filmi açamıyorsa kullanıcının hesaplarına bakılır.
-                    let own = try? await streamsInAccounts(of: item) { [self] copy in
-                        guard copy.sourceID != item.sourceID else { return [] }
-                        return try await streams(for: .movie(copy))
-                    }
-                    guard let own else { throw error }
-                    return own
+                return try await addonStreams(of: item, id: id) { [self] copy in
+                    try await streams(for: .movie(copy))
                 }
             }
             guard let id = item.remoteID else { throw SourceError.unexpectedResponse }
@@ -648,15 +634,11 @@ final class AppModel {
                 return [StreamChoice(name: "", url: try await stalkerClient(for: series.sourceID).streamURL(for: episode))]
             }
             if let id = episode.addonID {
-                let addon = try await addonClient(for: series.sourceID)
-                guard addon.hasStreams else {
-                    return try await streamsInAccounts(of: series) { [self] copy in
-                        let episodes = try await seriesDetails(copy).seasons.flatMap(\.episodes)
-                        guard let same = episodes.first(where: { $0.mark == episode.mark }) else { return [] }
-                        return try await streams(for: .episode(same, series: copy))
-                    }
+                return try await addonStreams(of: series, id: id) { [self] copy in
+                    let episodes = try await seriesDetails(copy).seasons.flatMap(\.episodes)
+                    guard let same = episodes.first(where: { $0.mark == episode.mark }) else { return [] }
+                    return try await streams(for: .episode(same, series: copy))
                 }
-                return try await addon.streams(kind: .series, id: id)
             }
             if isPlex(series) { return [StreamChoice(name: "", url: try await plexClient(for: series.sourceID).playbackURL(id: episode.id))] }
             let account = try client(for: series.sourceID).account
@@ -664,6 +646,33 @@ final class AppModel {
         case .direct(let url):
             return [StreamChoice(name: "", url: url)]
         }
+    }
+
+    /// Eklentinin yayını. Eklenti yayın vermiyorsa veya veremiyorsa içerik kullanıcının hesaplarında aranır.
+    private func addonStreams(
+        of item: MediaItem, id: String, open: (MediaItem) async throws -> [StreamChoice]
+    ) async throws -> [StreamChoice] {
+        let failure: any Error
+        do {
+            let addon = try await addonClient(for: item.sourceID)
+            guard addon.hasStreams else { return try await streamsInAccounts(of: item, open: open) }
+            return try await addon.streams(kind: item.kind, id: id)
+        } catch AddonError.notInAccounts {
+            throw AddonError.notInAccounts
+        } catch SourceError.httpStatus(404) {
+            // Çoğu eklenti, yayını olmayan içerikte bu yanıtı verir.
+            failure = AddonError.noStream
+        } catch {
+            failure = error
+        }
+        try Task.checkCancellation()
+        // Yayınsız iki eklenti birbirini yeniden sormasın diye burada yalnızca hesaplara bakılır.
+        let own = try? await streamsInAccounts(of: item) { [self] copy in
+            guard copy.addonID == nil || isStalker(copy) else { return [] }
+            return try await open(copy)
+        }
+        guard let own else { throw failure }
+        return own
     }
 
     /// Hesaplar filmi Türkçe veya özgün adıyla yazabilir, ikisi de aranır.

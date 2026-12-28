@@ -22,7 +22,7 @@ extension Error {
             return "Bu eklentide film, dizi veya kanal listesi yok, eklense de ekranda bir şey görünmez."
         case .notInAccounts:
             return "Bu eklenti yalnızca liste veriyor ve bu içerik eklediğin hesaplarda bulunamadı."
-        case .noStream: return "Eklenti bu içerik için açılabilecek bir yayın vermedi."
+        case .noStream: return "Eklenti bu içerik için yayın vermedi, eklediğin hesaplarda da bulunamadı."
         case .torrentOnly: return "Eklenti bu içerik için yalnızca torrent veriyor. \(appName) torrent açmaz."
         case .onlyOnPage: return "Bu içerik yalnızca kendi sayfasında izlenebiliyor."
         case nil: break
