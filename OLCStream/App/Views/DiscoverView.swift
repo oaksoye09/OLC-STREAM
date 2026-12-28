@@ -22,10 +22,14 @@ struct DiscoverView: View {
     @State private var newFilms = NewFilms.shared
     @State private var path: NavigationPath
 
+    @Environment(\.dismiss) private var dismiss
     private let showsOnlyCameras: Bool
+    private let isWindow: Bool
 
     /// `showsOnlyCameras`, Kamera sekmesidir: aynı sayfalar, başında kameralar.
-    init(path: NavigationPath = NavigationPath(), showsOnlyCameras: Bool = false) {
+    /// `isWindow`, Ana sayfadan ayrı pencerede açılınca kapatma düğmesi ekler.
+    init(path: NavigationPath = NavigationPath(), showsOnlyCameras: Bool = false, isWindow: Bool = false) {
+        self.isWindow = isWindow
         self.showsOnlyCameras = showsOnlyCameras
         _path = State(initialValue: path)
     }
@@ -34,6 +38,11 @@ struct DiscoverView: View {
         NavigationStack(path: $path) {
             Group {
                 if showsOnlyCameras { CameraMenu() } else { overview }
+            }
+            .toolbar {
+                if isWindow {
+                    ToolbarItem(placement: .cancellationAction) { Button("Kapat", systemImage: "xmark") { dismiss() } }
+                }
             }
             .safeAreaInset(edge: .bottom) { RadioBar() }
             .navigationDestination(for: DiscoverPage.self) { page in

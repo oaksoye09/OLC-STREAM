@@ -7,6 +7,8 @@ struct RootView: View {
     @State var tab = Self.first
     @AppStorage(MainTab.storageKey) private var savedTabs = ""
     @State private var links = AppLinks.shared
+    /// Keşfet, sekme çubuğunda yokken ayrı pencerede açılır.
+    @State private var showsDiscover = false
 
     /// "Canlı TV açılışı" ayarı seçiliyse uygulama doğrudan Canlı'da açılır.
     private static var first: MainTab {
@@ -34,13 +36,15 @@ struct RootView: View {
         .onChange(of: links.requestedTab, initial: true) { _, requested in
             guard let requested else { return }
             tab = MainTab(requested)
+            showsDiscover = false
             links.requestedTab = nil
         }
         .onChange(of: links.requestsDiscover, initial: true) { _, isRequested in
             guard isRequested else { return }
-            tab = .discover
             links.requestsDiscover = false
+            if tabs.contains(.discover) { tab = .discover } else { showsDiscover = true }
         }
+        .fullScreenCover(isPresented: $showsDiscover) { DiscoverView(isWindow: true) }
         .task(id: scenePhase) {
             // Uygulama uzun süre açık kalırsa da listeler eskimez.
             while scenePhase == .active, !Task.isCancelled {

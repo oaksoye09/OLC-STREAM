@@ -302,7 +302,7 @@ final class RadioPlayer {
             MPNowPlayingInfoPropertyPlaybackRate: phase == .playing ? 1.0 : 0.0,
         ]
         // Şarkıcının resmi varsa o görünür; yoksa radyo logosu, o da yoksa uygulama simgesi.
-        let artwork = artist.flatMap { artistArtwork[Self.artworkKey(artist)] } ?? station.logo
+        let artwork = artist.flatMap { artistArtwork[Self.artworkKey($0)] } ?? station.logo
         values[MPMediaItemPropertyArtwork] = LockScreenArtwork.ready(for: artwork)
         MPNowPlayingInfoCenter.default().nowPlayingInfo = values
     }

@@ -1,4 +1,5 @@
 import MediaPlayer
+import StreamCore
 import UIKit
 
 /// Kilit ekranında oynayanın yanındaki resim.
