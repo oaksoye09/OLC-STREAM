@@ -170,8 +170,10 @@ final class RadioPlayer {
 
     /// Radyoyu kullanıcı kapatır.
     func close() {
-        stop()
+        // Önce tutulur, yoksa kartlar aynı anda yeni radyo açabilir.
         isHeld = true
+        stop()
+        player.pause()
     }
 
     /// Başka bir video açılınca çağrılır.
