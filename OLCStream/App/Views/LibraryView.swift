@@ -34,10 +34,12 @@ struct LibraryView: View {
     /// Hesapların içeriği tek dokunuşla gizlenir veya gösterilir.
     @ViewBuilder
     private var accountMenu: some View {
-        if model.sources.count > 1 {
+        // Eklentiler Ayarlar > Eklentiler'de açılıp kapanır.
+        let accounts = model.sources.filter { $0.kind != .addon }
+        if accounts.count > 1 {
             Menu("Hesaplar", systemImage: "person.crop.circle") {
                 Section("Gösterilen hesaplar") {
-                    ForEach(model.sources) { source in
+                    ForEach(accounts) { source in
                         Toggle(
                             source.name,
                             isOn: Binding(get: { model.isShown(source) }, set: { model.setShown($0, source) })
