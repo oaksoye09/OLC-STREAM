@@ -1,0 +1,104 @@
+import StreamCore
+import SwiftUI
+
+/// Hesaptaki bir radyo kategorisi.
+struct AccountRadio: Hashable {
+    let id: String
+}
+
+/// Dokunulan radyo sayfadan çıkmadan çalar, çalan radyo listenin üstünde durur.
+struct AccountRadioView: View {
+    @Environment(AppModel.self) private var model
+    @Environment(RadioPlayer.self) private var radio
+    let category: AccountRadio
+    /// Son dokunulan radyo ve aynı radyonun henüz denenmemiş hesapları.
+    @State private var opened: MediaItem?
+    @State private var left: [MediaItem] = []
+    /// Hiçbir hesap radyonun adresini vermedi.
+    @State private var hasNoAddress = false
+    @State private var opening: Task<Void, Never>?
+
+    var body: some View {
+        let section = model.catalog(of: .live)?.section(id: category.id)
+        let title = section?.category.name ?? "Radyo"
+        let items = section?.items ?? []
+        VStack(spacing: 0) {
+            RadioBar().padding(.top, 8)
+            if let opened, hasNoAddress || (radio.phase == .failed && left.isEmpty && isCurrent(opened)) {
+                NavigationLink("TV oynatıcısında dene", value: opened).glassButton().padding(.bottom, 8)
+            }
+            List(items) { item in
+                Button { play(item, in: items, title: title) } label: { row(item) }
+                    .buttonStyle(.plain)
+                    .swipeActions { FavoriteButton(item: item).tint(.gray) }
+                    .contextMenu { FavoriteButton(item: item) }
+            }
+            .listStyle(.insetGrouped)
+        }
+        .background(Color(.systemGroupedBackground))
+        .animation(.default, value: radio.station == nil)
+        .navigationTitle(title)
+        .navigationBarTitleDisplayMode(.inline)
+        .sensoryFeedback(.selection, trigger: opened?.id)
+        // Radyo bu hesapta açılmadıysa öteki hesaptaki denenir.
+        .onChange(of: radio.phase) { _, phase in
+            if phase == .failed, let opened, isCurrent(opened), !left.isEmpty { openNext(opened, in: items, title: title) }
+        }
+        .onDisappear { opening?.cancel() }
+    }
+
+    private func isCurrent(_ item: MediaItem) -> Bool {
+        guard let station = radio.station else { return false }
+        return station.isFromAccount && station.id == RadioStation(item, url: station.url, category: "").id
+    }
+
+    private func play(_ item: MediaItem, in items: [MediaItem], title: String) {
+        // Çalan radyoya yeniden dokunmak yayını baştan başlatmaz.
+        if isCurrent(item), radio.isOn { return radio.stay() }
+        opened = item
+        hasNoAddress = false
+        left = model.streamHistory.ranked(model.variants(of: item))
+        if left.isEmpty { left = [item] }
+        model.markWatched(item)
+        openNext(item, in: items, title: title)
+    }
+
+    private func openNext(_ item: MediaItem, in items: [MediaItem], title: String) {
+        let variant = left.removeFirst()
+        opening?.cancel()
+        opening = Task {
+            var url = variant.addonID == nil ? model.liveURL(for: variant) : nil
+            if url == nil { url = try? await model.resolvedLiveURL(for: variant) }
+            guard !Task.isCancelled else { return }
+            guard let url else {
+                if left.isEmpty { hasNoAddress = true } else { openNext(item, in: items, title: title) }
+                return
+            }
+            let station = RadioStation(item, url: url, category: title)
+            // Kilit ekranındaki ileri ve geri düğmeleri bu listede gezer.
+            let list = items.compactMap { other -> RadioStation? in
+                if other.id == item.id { return station }
+                guard other.addonID == nil, let url = model.liveURL(for: other) else { return nil }
+                return RadioStation(other, url: url, category: title)
+            }
+            radio.play(station, in: list)
+        }
+    }
+
+    private func row(_ item: MediaItem) -> some View {
+        let isPlaying = isCurrent(item)
+        return HStack(spacing: 12) {
+            Artwork(item: item).frame(width: 48, height: 48).clipShape(.rect(cornerRadius: 12))
+            VStack(alignment: .leading, spacing: 2) {
+                Text(item.name).fontWeight(isPlaying ? .semibold : .regular).lineLimit(2)
+                SourceLabel(item: item)
+            }
+            Spacer(minLength: 0)
+            if model.isFavorite(item) {
+                Image(systemName: "star.fill").foregroundStyle(.secondary).accessibilityLabel("Favori")
+            }
+            if isPlaying { Image(systemName: "waveform").foregroundStyle(.tint).accessibilityLabel("Çalıyor") }
+        }
+        .contentShape(.rect)
+    }
+}

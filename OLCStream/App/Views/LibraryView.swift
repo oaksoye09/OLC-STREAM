@@ -222,7 +222,13 @@ private struct CatalogList: View {
                 }
             }
             .navigationDestination(for: MediaCategory.self) { category in
-                CategoryView(title: category.name, items: catalog.section(id: category.id)?.items ?? [])
+                Group {
+                    if catalog.liveSections.first(where: { $0.group == .radio })?.sections.contains(where: { $0.id == category.id }) == true {
+                        AccountRadioView(category: AccountRadio(id: category.id))
+                    } else {
+                        CategoryView(title: category.name, items: catalog.section(id: category.id)?.items ?? [])
+                    }
+                }
                     .onAppear { if kind == .live { lastCategory = category.id } }
             }
         }

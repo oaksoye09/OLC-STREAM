@@ -158,26 +158,11 @@ struct RadioView: View {
     }
 }
 
-/// Hesaptaki bir radyo kategorisi.
-private struct AccountRadio: Hashable {
-    let id: String
-}
-
-private struct AccountRadioView: View {
-    @Environment(AppModel.self) private var model
-    let radio: AccountRadio
-
-    var body: some View {
-        let section = model.catalog(of: .live)?.section(id: radio.id)
-        CategoryView(title: section?.category.name ?? "Radyo", items: section?.items ?? [])
-    }
-}
-
 extension View {
     /// Radyo listeleri `mediaDestinations` ile yığının kökünde tanımlanır. Sonradan açılan ekranda
     /// tanımlanınca iOS dokunulan satırı açmayabiliyor.
     func radioDestinations() -> some View {
-        navigationDestination(for: AccountRadio.self) { AccountRadioView(radio: $0) }
+        navigationDestination(for: AccountRadio.self) { AccountRadioView(category: $0) }
         .navigationDestination(for: RadioCountry.self) { country in
             CountryStations(country: country.code)
                 .navigationTitle(country.name)
