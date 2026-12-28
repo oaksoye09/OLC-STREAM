@@ -93,6 +93,24 @@ struct SourceLabel: View {
     }
 }
 
+/// Kendiliğinden değişen kartlarda oynayan yayının hesabı ve kategorisi.
+struct PlayingSourceLabel: View {
+    @Environment(AppModel.self) private var model
+    let item: MediaItem
+
+    var body: some View {
+        let category = model.catalog(of: item.kind)?.section(id: item.categoryID)?.category.name
+        let names = [model.sourceName(of: item), category].compactMap(\.self)
+        if !names.isEmpty {
+            Label(names.joined(separator: " · "), systemImage: "antenna.radiowaves.left.and.right")
+                .labelStyle(.titleAndIcon)
+                .font(.caption.weight(.medium))
+                .foregroundStyle(.tint)
+                .lineLimit(1)
+        }
+    }
+}
+
 struct FavoriteButton: View {
     @Environment(AppModel.self) private var model
     let item: MediaItem

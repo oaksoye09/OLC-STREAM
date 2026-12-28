@@ -470,7 +470,9 @@ struct ChannelBigCard: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(channel.name).font(.headline).lineLimit(1)
                         if let programme { Text(programme.title).font(.subheadline).lineLimit(1) }
-                        if let source = model.sourceName(of: channel) {
+                        if showsProgramme {
+                            PlayingSourceLabel(item: channel)
+                        } else if let source = model.sourceName(of: channel) {
                             Text(source).font(.caption).foregroundStyle(.secondary).lineLimit(1)
                         }
                     }
