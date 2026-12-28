@@ -138,7 +138,7 @@ final class AppModel {
 
     /// Film/dizi sitesi ekler. Girilen adresin ana sayfası ve kategorileri okunur.
     func addSite(at url: URL, name: String) async throws {
-        let client = ScraperSiteClient(url: url, http: http)
+        let client = ScraperSiteClient(url: url, http: http, challenge: SiteChallenge.shared)
         _ = try await client.catalog(for: .movie)
         let source = Source(name: name.isEmpty ? client.name : name, kind: .site)
         try secrets.save(.site(url), for: source.id)
@@ -795,7 +795,7 @@ final class AppModel {
             return try await Self.fetchStalker(kind, client: try stalkerClient(for: source.id), store: store, id: source.id)
         case .site:
             guard case .site(let url)? = try secrets.secret(for: source.id) else { throw StorageError() }
-            return try await Self.fetchSite(kind, url: url, http: http, store: store, id: source.id)
+            return try await Self.fetchSite(kind, url: url, http: http, challenge: SiteChallenge.shared, store: store, id: source.id)
         }
     }
 
@@ -836,9 +836,10 @@ final class AppModel {
 
     @concurrent
     private nonisolated static func fetchSite(
-        _ kind: MediaKind, url: URL, http: any HTTPFetching, store: LibraryStore, id: UUID
+        _ kind: MediaKind, url: URL, http: any HTTPFetching, challenge: any SiteChallengeSolving,
+        store: LibraryStore, id: UUID
     ) async throws -> Catalog {
-        let catalog = try await ScraperSiteClient(url: url, http: http).catalog(for: kind)
+        let catalog = try await ScraperSiteClient(url: url, http: http, challenge: challenge).catalog(for: kind)
         try? store.cache(catalog, kind, for: id)
         return catalog
     }
