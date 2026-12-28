@@ -4,11 +4,22 @@ public struct RadioStation: Codable, Hashable, Identifiable, Sendable {
     public let id: String
     public let name: String
     public let url: URL
-    public let logo: URL?
+    public internal(set) var logo: URL?
     /// İki harfli ülke kodu.
     public let country: String
     /// Virgülle ayrılmış tür etiketleri. Eski favorilerde yoktur.
     public var tags: String?
+}
+
+extension RadioStation {
+    private static let commonWords: Set<String> = ["fm", "radyo", "radio", "turkiye", "turkey", "tr", "canli", "live"]
+
+    /// Ülkesi ve adının ayırt edici kısmı. Geriye anlamlı bir ad kalmıyorsa `nil`.
+    fileprivate var logoKey: String? {
+        let words = name.searchKey.split { !$0.isLetter && !$0.isNumber }.map(String.init)
+        let own = words.filter { !Self.commonWords.contains($0) }.joined(separator: " ")
+        return own.count < 3 ? nil : "\(country) \(own)"
+    }
 }
 
 public struct RadioCountry: Hashable, Identifiable, Sendable {
@@ -59,12 +70,19 @@ public struct RadioDirectory: Sendable {
     }
 
     private static func playable(_ answers: [Station]) -> [RadioStation] {
+        // Aynı radyonun listedeki başka bir kaydında logo olabilir: "VİRGİN RADYO" ile "Virgin Radio Türkiye".
+        var logos: [String: URL] = [:]
+        for station in answers.map(\.station) {
+            if let logo = station.logo, let key = station.logoKey, logos[key] == nil { logos[key] = logo }
+        }
         var known = Set<String>()
         return answers.compactMap { answer in
             guard !unsupportedCodecs.contains(where: answer.codec.contains),
                 known.insert(answer.station.name.searchKey).inserted
             else { return nil }
-            return answer.station
+            var station = answer.station
+            if station.logo == nil, let key = station.logoKey { station.logo = logos[key] }
+            return station
         }
     }
 

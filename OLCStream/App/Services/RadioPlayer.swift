@@ -35,7 +35,9 @@ final class RadioPlayer {
     @ObservationIgnored private var songReader: SongReader?
     @ObservationIgnored private var hasCommands = false
     /// Çalan şarkıcının resmi (iTunes). Şarkı değişince yeniden aranır.
-    @ObservationIgnored private var artistArtwork: [String: URL] = [:]
+    private var artistArtwork: [String: URL] = [:]
+    /// Çalan şarkının resmi, bulunduysa.
+    var picture: URL? { song.flatMap { artistArtwork[Self.artworkKey($0.artist)] } }
     @ObservationIgnored private var artworkTask: Task<Void, Never>?
     /// Takılan yayını izleyen ve gerekince yeniden bağlanan iş. Aynı anda yalnızca biri çalışır.
     @ObservationIgnored private var recovery: Task<Void, Never>?
