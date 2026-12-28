@@ -122,7 +122,7 @@ public struct ScraperSiteClient: Sendable {
             "Accept-Language": "tr-TR,tr;q=0.9,en;q=0.8",
         ]
         if let cookie { headers["Cookie"] = cookie }
-        HTTPRequest(
+        return HTTPRequest(
             url: url,
             headers: headers)
     }
