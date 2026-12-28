@@ -113,6 +113,9 @@ struct DemoRoot: View {
         case "sirala":
             if let catalog = model.catalog(of: .movie) { ArrangeView(kind: .movie, catalog: catalog, model: model) }
         case "hesaplar": AccountsView()
+        case "hesap-listesi": NavigationStack { AccountListView() }
+        case "kesfet-tv": DiscoverView(path: NavigationPath([DiscoverPage.openChannels]))
+        case "kesfet-kamera": DiscoverView(path: NavigationPath([DiscoverPage.cameras]))
         case "hesap": NavigationStack { if let source = model.sources.first { AccountDetailView(id: source.id) } }
         case "gorunum": NavigationStack { AppearanceView() }
         case "eklentiler": NavigationStack { AddonsView() }

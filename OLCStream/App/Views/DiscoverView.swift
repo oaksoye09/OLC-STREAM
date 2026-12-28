@@ -5,6 +5,11 @@ import SwiftUI
 /// iç sayfadaki satırlar açılmadığı için hepsi değerle açılır.
 enum DiscoverPage: Hashable {
     case radio
+    case films
+    case openChannels
+    case youTubeLive
+    case officialChannels
+    case cameras
     case onlyOnSite
     case cityCameras
     case cameraCountries
@@ -27,49 +32,21 @@ struct DiscoverView: View {
                 LazyVStack(alignment: .leading, spacing: 28) {
                     FeaturedFilms(films: featured)
                     if !newFilms.films.isEmpty { VideoShelf(list: newFilms.list) }
-                    RowGroup(title: "Radyo") {
-                        NavigationLink(value: DiscoverPage.radio) { RowLabel(title: "Türkiye ve dünya radyoları") }
+                    RowGroup(title: "İzle") {
+                        GroupRow(
+                            title: "Ücretsiz filmler", symbol: "film",
+                            count: Set(FreeFilms.groups.flatMap(\.films).map(\.id)).count, value: DiscoverPage.films)
+                        row("Ücretsiz canlı TV", "tv", .openChannels)
+                        row("YouTube canlı yayınları", "dot.radiowaves.left.and.right", .youTubeLive)
+                        GroupRow(
+                            title: "Resmi YouTube kanalları", symbol: "play.rectangle", count: OfficialChannel.all.count,
+                            value: DiscoverPage.officialChannels)
+                    }
+                    RowGroup(title: "Dinle ve gez") {
+                        row("Radyo", "radio", .radio)
+                        row("Kameralar", "video", .cameras)
                     }
                     StreamingServices()
-                    RowGroup(title: "Ücretsiz filmler") {
-                        ForEach(FreeFilms.groups) { GroupRow(title: $0.genre, count: $0.films.count, value: $0) }
-                    }
-                    RowGroup(title: "Ücretsiz canlı TV") {
-                        OpenChannelRows()
-                        GroupRow(
-                            title: "Yalnızca kendi sitesinde", count: FreeChannel.onlyOnSite.count,
-                            value: DiscoverPage.onlyOnSite)
-                    }
-                    RowGroup(title: "YouTube canlı yayınları") {
-                        ForEach(WebVideoList.live.filter { !WebVideoList.cameras.contains($0) }) { VideoListRow(list: $0) }
-                    }
-                    RowGroup(title: "Kameralar") {
-                        ForEach(CameraRegion.allCases) { region in
-                            NavigationLink(value: region) { RowLabel(title: region.rawValue) }
-                        }
-                        GroupRow(
-                            title: "Türkiye: belediyelerin kendi sitesi", count: FreeChannel.cityCameras.count,
-                            value: DiscoverPage.cityCameras)
-                    }
-                    RowGroup(title: "YouTube kameraları") {
-                        ForEach(WebVideoList.cameras) { list in
-                            let title = list.title.replacingOccurrences(of: "Kameralar: ", with: "").capitalizedFirst
-                            if list.title == "Kameralar: diğer ülkeler" {
-                                GroupRow(title: title, count: list.videos.count, value: DiscoverPage.cameraCountries)
-                            } else {
-                                GroupRow(title: title, count: list.videos.count, value: list)
-                            }
-                        }
-                    }
-                    RowGroup(title: "Resmi YouTube kanalları") {
-                        ForEach(OfficialChannel.all) { channel in
-                            NavigationLink(value: channel) { RowLabel(title: channel.name) }
-                        }
-                    }
-                    Text("Ücretsiz TV kanalları yayıncının kendi adresinden, YouTube yayınları sahiplerinin kendi kanalından açılır. Hesap eklemen gerekmez. Ülke kameraları yol idarelerinin kendi adresindendir: Caltrans, DelDOT, Iowa DOT, data.gov.hk, Vegagerðin, NZ Transport Agency. Powered by TfL Open Data.")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                        .padding(.horizontal, 34)
                 }
                 .padding(.vertical)
             }
@@ -78,6 +55,43 @@ struct DiscoverView: View {
             .navigationDestination(for: DiscoverPage.self) { page in
                 switch page {
                 case .radio: RadioView()
+                case .films:
+                    GroupPage(title: "Ücretsiz filmler") {
+                        RowGroup(title: "Türler") {
+                            ForEach(FreeFilms.groups) { GroupRow(title: $0.genre, count: $0.films.count, value: $0) }
+                        }
+                    }
+                case .openChannels:
+                    GroupPage(
+                        title: "Ücretsiz canlı TV",
+                        note: "Kanallar yayıncının kendi adresinden açılır. Hesap eklemen gerekmez."
+                    ) {
+                        RowGroup(title: "Kanallar") {
+                            OpenChannelRows()
+                            GroupRow(
+                                title: "Yalnızca kendi sitesinde", count: FreeChannel.onlyOnSite.count,
+                                value: DiscoverPage.onlyOnSite)
+                        }
+                    }
+                case .youTubeLive:
+                    GroupPage(
+                        title: "YouTube canlı yayınları", note: "Yayınlar sahiplerinin kendi YouTube kanalından açılır."
+                    ) {
+                        RowGroup(title: "Yayınlar") {
+                            ForEach(WebVideoList.live.filter { !WebVideoList.cameras.contains($0) }) {
+                                VideoListRow(list: $0)
+                            }
+                        }
+                    }
+                case .officialChannels:
+                    GroupPage(title: "Resmi YouTube kanalları") {
+                        RowGroup(title: "Kanallar") {
+                            ForEach(OfficialChannel.all) { channel in
+                                NavigationLink(value: channel) { RowLabel(title: channel.name) }
+                            }
+                        }
+                    }
+                case .cameras: CameraMenu()
                 case .cameraCountries: CameraCountries()
                 case .onlyOnSite:
                     PageList(title: "Yalnızca kendi sitesinde", pages: FreeChannel.onlyOnSite) { opened = WebPage(url: $0) }
@@ -95,6 +109,61 @@ struct DiscoverView: View {
         }
         .fullScreenCover(item: $opened) { page in
             SafariView(url: page.url).ignoresSafeArea()
+        }
+    }
+}
+
+extension DiscoverView {
+    private func row(_ title: String, _ symbol: String, _ page: DiscoverPage) -> some View {
+        NavigationLink(value: page) { RowLabel(title: title, symbol: symbol) }
+    }
+}
+
+/// Keşfet'in bir konusunun sayfası.
+private struct GroupPage<Content: View>: View {
+    let title: String
+    var note: String?
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 28) {
+                content
+                if let note {
+                    Text(note).font(.footnote).foregroundStyle(.secondary).padding(.horizontal, 34)
+                }
+            }
+            .padding(.vertical)
+        }
+        .navigationTitle(title)
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+private struct CameraMenu: View {
+    var body: some View {
+        GroupPage(
+            title: "Kameralar",
+            note: "Ülke kameraları yol idarelerinin kendi adresindendir: Caltrans, DelDOT, Iowa DOT, data.gov.hk, Vegagerðin, NZ Transport Agency. Powered by TfL Open Data."
+        ) {
+            RowGroup(title: "Kameralar") {
+                ForEach(CameraRegion.allCases) { region in
+                    NavigationLink(value: region) { RowLabel(title: region.rawValue) }
+                }
+                GroupRow(
+                    title: "Türkiye: belediyelerin kendi sitesi", count: FreeChannel.cityCameras.count,
+                    value: DiscoverPage.cityCameras)
+            }
+            RowGroup(title: "YouTube kameraları") {
+                ForEach(WebVideoList.cameras) { list in
+                    let title = list.title.replacingOccurrences(of: "Kameralar: ", with: "").capitalizedFirst
+                    if list.title == "Kameralar: diğer ülkeler" {
+                        GroupRow(title: title, count: list.videos.count, value: DiscoverPage.cameraCountries)
+                    } else {
+                        GroupRow(title: title, count: list.videos.count, value: list)
+                    }
+                }
+            }
         }
     }
 }

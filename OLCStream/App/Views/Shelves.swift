@@ -65,21 +65,24 @@ struct RowGroup<Content: View>: View {
 
 struct GroupRow<Value: Hashable>: View {
     let title: String
+    var symbol: String?
     let count: Int
     let value: Value
 
     var body: some View {
-        NavigationLink(value: value) { RowLabel(title: title, count: count) }
+        NavigationLink(value: value) { RowLabel(title: title, symbol: symbol, count: count) }
     }
 }
 
 /// `RowGroup` içindeki satırın görünümü: ad, varsa sayı ve ok.
 struct RowLabel: View {
     let title: String
+    var symbol: String?
     var count: Int?
 
     var body: some View {
         HStack(spacing: 10) {
+            if let symbol { Image(systemName: symbol).foregroundStyle(.tint).frame(width: 30).accessibilityHidden(true) }
             Text(title).multilineTextAlignment(.leading)
             Spacer()
             if let count { Text(count, format: .number).foregroundStyle(.secondary) }
@@ -92,7 +95,7 @@ struct RowLabel: View {
         .frame(minHeight: 52)
         .contentShape(.rect)
         // Satır yatay dizildiği için Divider burada dikey çizilir.
-        .overlay(alignment: .bottom) { Rectangle().fill(.separator).frame(height: 0.5).padding(.leading, 18) }
+        .overlay(alignment: .bottom) { Rectangle().fill(.separator).frame(height: 0.5).padding(.leading, symbol == nil ? 18 : 58) }
     }
 }
 

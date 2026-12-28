@@ -1,63 +1,38 @@
 import StreamCore
 import SwiftUI
 
+/// Ayarlar'ın ana sayfası: her konu tek satır, ayrıntısı kendi sayfasında.
 struct AccountsView: View {
     @Environment(AppModel.self) private var model
     @Environment(AutoBackup.self) private var autoBackup
     @Environment(\.dismiss) private var dismiss
-    @State private var showsAddSource = false
-    @State private var showsAddSite = false
-
-    private static let version =
-        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
-
-    private var addonCount: Int { model.sources.count { $0.kind == .addon } }
 
     var body: some View {
         NavigationStack {
             List {
-                Section {
-                    ForEach(model.sources.filter { $0.kind != .addon && $0.kind != .site }) { source in
-                        NavigationLink { AccountDetailView(id: source.id) } label: { SourceRow(source: source) }
-                        .swipeActions {
-                            Button("Sil", systemImage: "trash", role: .destructive) { model.remove(source) }
-                        }
+                Section("Kaynaklar") {
+                    NavigationLink { AccountListView() } label: {
+                        CountLabel(
+                            title: "Hesaplar", symbol: "person.2", count: count { $0 != .addon && $0 != .site },
+                            hasProblem: !model.allFailureMessages.isEmpty)
                     }
-                    Button("Hesap ekle", systemImage: "plus") { showsAddSource = true }
-                } header: {
-                    Text("Hesaplar")
-                } footer: {
-                    Text("Bütün hesapların kanalları aynı kategorilerde birleşir. Parolan yalnızca bu telefonda saklanır ve sadece kendi sunucuna gönderilir. Düzenlemek için hesaba dokun, silmek için sola kaydır.")
-                }
-                Section {
                     NavigationLink { AddonsView() } label: {
-                        LabeledContent {
-                            if addonCount > 0 { Text(addonCount, format: .number) }
-                        } label: {
-                            Label("Eklentiler", systemImage: "puzzlepiece.extension")
-                        }
+                        CountLabel(title: "Eklentiler", symbol: "puzzlepiece.extension", count: count { $0 == .addon })
                     }
-                } footer: {
-                    Text("Eklenti kurma, sıralama, kapatma ve silme burada.")
-                }
-                Section {
-                    ForEach(model.sources.filter { $0.kind == .site }) { source in
-                        NavigationLink { AccountDetailView(id: source.id) } label: { SourceRow(source: source) }
-                        .swipeActions {
-                            Button("Sil", systemImage: "trash", role: .destructive) { model.remove(source) }
-                        }
+                    NavigationLink { SiteListView() } label: {
+                        CountLabel(title: "Siteler", symbol: "globe", count: count { $0 == .site })
                     }
-                    Button("Site ekle", systemImage: "globe") { showsAddSite = true }
-                } header: {
-                    Text("Siteler")
-                } footer: {
-                    Text("Film ve dizi sitelerinin kategorileri ve listeleri çekilir, Film ve Dizi sekmelerine eklenir.")
                 }
-                Section {
+                Section("İzleme") {
                     EnginePicker()
                     NavigationLink { LiveSettingsView() } label: {
                         Label("Oynatma ve Canlı TV", systemImage: "play.tv")
                     }
+                    NavigationLink { TitleSettingsView() } label: {
+                        Label("Film bilgisi", systemImage: "film")
+                    }
+                }
+                Section("Kişiselleştirme") {
                     NavigationLink { AppearanceView() } label: {
                         Label("Görünüm", systemImage: "paintpalette")
                     }
@@ -67,30 +42,17 @@ struct AccountsView: View {
                     NavigationLink { NotificationSettingsView() } label: {
                         Label("Bildirimler", systemImage: "bell")
                     }
-                    NavigationLink { TitleSettingsView() } label: {
-                        Label("Film bilgisi", systemImage: "film")
-                    }
+                }
+                Section("Uygulama") {
                     NavigationLink { BackupView() } label: {
                         Label("Yedekle ve geri yükle", systemImage: "externaldrive")
                     }
                     if autoBackup.hasFailed {
                         Text("Otomatik yedek yazılamadı.").font(.footnote).foregroundStyle(.red)
                     }
-                }
-                UpdateSection()
-                Section("Hakkında") {
-                    LabeledContent("Geliştiren", value: "01cay")
-                    LabeledContent("Sürüm", value: Self.version)
-                    // TMDB'nin istediği açıklama, sözcükleri değiştirilmez.
-                    Text("This product uses the TMDB API but is not endorsed or certified by TMDB.").font(.footnote)
-                    Link("Film bilgisi: TMDB", destination: URL(string: "https://www.themoviedb.org/")!)
-                    Link("Hava: Open-Meteo (CC BY 4.0)", destination: URL(string: "https://open-meteo.com/")!)
-                    Link("Hava: MET Norway (CC BY 4.0)", destination: URL(string: "https://www.met.no/en")!)
-                    Link("Hava: OpenWeather", destination: URL(string: "https://openweathermap.org/")!)
-                    Link("KSPlayer (GPL 3)", destination: URL(string: "https://github.com/kingslay/KSPlayer")!)
-                    Link("FFmpeg (GPL 3)", destination: URL(string: "https://github.com/kingslay/FFmpegKit")!)
-                    Link("MDK (ticari olmayan kullanım)", destination: URL(string: "https://github.com/wang-bin/mdk-sdk")!)
-                    Link("VLCKit (LGPL 2.1)", destination: URL(string: "https://code.videolan.org/videolan/VLCKit")!)
+                    NavigationLink { AboutView() } label: {
+                        Label("Hakkında", systemImage: "info.circle")
+                    }
                 }
                 if model.saveFailed {
                     Text("Değişiklikler telefona kaydedilemedi. Boş alanı kontrol et.")
@@ -100,8 +62,112 @@ struct AccountsView: View {
             .navigationTitle("Ayarlar")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { Button("Bitti") { dismiss() } }
-            .sheet(isPresented: $showsAddSource) { AddSourceView() }
-            .sheet(isPresented: $showsAddSite) { AddSourceView(method: .site) }
         }
+    }
+
+    private func count(_ matches: (Source.Kind) -> Bool) -> Int {
+        model.sources.count { matches($0.kind) }
+    }
+}
+
+private struct CountLabel: View {
+    let title: String
+    let symbol: String
+    let count: Int
+    var hasProblem = false
+
+    var body: some View {
+        LabeledContent {
+            HStack(spacing: 6) {
+                if hasProblem {
+                    Image(systemName: "exclamationmark.triangle.fill")
+                        .foregroundStyle(.orange)
+                        .accessibilityLabel("Güncellenemeyen hesap var")
+                }
+                if count > 0 { Text(count, format: .number) }
+            }
+        } label: {
+            Label(title, systemImage: symbol)
+        }
+    }
+}
+
+/// Hesaplar ve listelerinin güncellenmesi.
+struct AccountListView: View {
+    @Environment(AppModel.self) private var model
+    @State private var showsAddSource = false
+
+    var body: some View {
+        List {
+            Section {
+                ForEach(model.sources.filter { $0.kind != .addon && $0.kind != .site }) { source in
+                    NavigationLink { AccountDetailView(id: source.id) } label: { SourceRow(source: source) }
+                        .swipeActions {
+                            Button("Sil", systemImage: "trash", role: .destructive) { model.remove(source) }
+                        }
+                }
+                Button("Hesap ekle", systemImage: "plus") { showsAddSource = true }
+            } footer: {
+                Text("Bütün hesapların kanalları aynı kategorilerde birleşir. Parolan yalnızca bu telefonda saklanır ve sadece kendi sunucuna gönderilir. Düzenlemek için hesaba dokun, silmek için sola kaydır.")
+            }
+            UpdateSection()
+        }
+        .navigationTitle("Hesaplar")
+        .navigationBarTitleDisplayMode(.inline)
+        .sheet(isPresented: $showsAddSource) { AddSourceView() }
+    }
+}
+
+private struct SiteListView: View {
+    @Environment(AppModel.self) private var model
+    @State private var showsAddSite = false
+
+    var body: some View {
+        List {
+            Section {
+                ForEach(model.sources.filter { $0.kind == .site }) { source in
+                    NavigationLink { AccountDetailView(id: source.id) } label: { SourceRow(source: source) }
+                    .swipeActions {
+                        Button("Sil", systemImage: "trash", role: .destructive) { model.remove(source) }
+                    }
+                }
+                Button("Site ekle", systemImage: "globe") { showsAddSite = true }
+            } header: {
+                Text("Siteler")
+            } footer: {
+                Text("Film ve dizi sitelerinin kategorileri ve listeleri çekilir, Film ve Dizi sekmelerine eklenir.")
+            }
+        }
+        .navigationTitle("Siteler")
+        .navigationBarTitleDisplayMode(.inline)
+        .sheet(isPresented: $showsAddSite) { AddSourceView(method: .site) }
+    }
+}
+
+private struct AboutView: View {
+    private static let version =
+        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
+
+    var body: some View {
+        List {
+            Section {
+                LabeledContent("Geliştiren", value: "01cay")
+                LabeledContent("Sürüm", value: Self.version)
+            }
+            Section("Kaynaklar ve lisanslar") {
+                // TMDB'nin istediği açıklama, sözcükleri değiştirilmez.
+                Text("This product uses the TMDB API but is not endorsed or certified by TMDB.").font(.footnote)
+                Link("Film bilgisi: TMDB", destination: URL(string: "https://www.themoviedb.org/")!)
+                Link("Hava: Open-Meteo (CC BY 4.0)", destination: URL(string: "https://open-meteo.com/")!)
+                Link("Hava: MET Norway (CC BY 4.0)", destination: URL(string: "https://www.met.no/en")!)
+                Link("Hava: OpenWeather", destination: URL(string: "https://openweathermap.org/")!)
+                Link("KSPlayer (GPL 3)", destination: URL(string: "https://github.com/kingslay/KSPlayer")!)
+                Link("FFmpeg (GPL 3)", destination: URL(string: "https://github.com/kingslay/FFmpegKit")!)
+                Link("MDK (ticari olmayan kullanım)", destination: URL(string: "https://github.com/wang-bin/mdk-sdk")!)
+                Link("VLCKit (LGPL 2.1)", destination: URL(string: "https://code.videolan.org/videolan/VLCKit")!)
+            }
+        }
+        .navigationTitle("Hakkında")
+        .navigationBarTitleDisplayMode(.inline)
     }
 }
