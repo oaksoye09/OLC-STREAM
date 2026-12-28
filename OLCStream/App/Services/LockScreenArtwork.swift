@@ -1,18 +1,25 @@
 import MediaPlayer
+import UIKit
 
 /// Kilit ekranında oynayanın yanındaki resim.
 @MainActor
 enum LockScreenArtwork {
-    private static let cache = NSCache<NSURL, UIImage>()
+    nonisolated(unsafe) private static let cache = NSCache<NSURL, UIImage>()
 
     /// Resim inene kadar veya hiç yokken uygulamanın seçilen simgesi görünür.
     static func ready(for url: URL?) -> MPMediaItemArtwork? {
         guard let image = url.flatMap({ cache.object(forKey: $0 as NSURL) }) ?? UIImage(named: AppColor.icon.picture) else {
             return nil
         }
-        // iPhone resmi arka planda ister.
-        return MPMediaItemArtwork(boundsSize: image.size) { @Sendable _ in image }
+        return mediaItem(for: image)
     }
+
+    /// Radyo: kendi logosu inene kadar uygulamanın simgesi görünür; logo hiç yoksa simgesi kalır.
+    static func mediaItem(for image: UIImage) -> MPMediaItemArtwork {
+        // iPhone resmi arka planda ister.
+        MPMediaItemArtwork(boundsSize: image.size) { @Sendable _ in image }
+    }
+
 
     /// Resim yeni indiyse `true` döner.
     static func load(_ url: URL?) async -> Bool {
@@ -20,6 +27,22 @@ enum LockScreenArtwork {
             let data = try? await URLSession.shared.data(from: url).0, let image = UIImage(data: data)
         else { return false }
         cache.setObject(image, forKey: url as NSURL)
+        return true
+    }
+}
+
+extension LockScreenArtwork {
+    /// Radyo logosu indiriliyorsa ikinci istek yapılmaz.
+    private static var loadingStation = Set<URL>()
+
+    /// Radyo logosunu kilit ekranı resmi olarak indirir; indiydse true döner.
+    static func loadRadio(_ station: RadioStation) async -> Bool {
+        guard let logo = station.logo, cache.object(forKey: logo as NSURL) == nil,
+            loadingStation.insert(logo).inserted
+        else { return false }
+        defer { loadingStation.remove(logo) }
+        guard let data = try? await URLSession.shared.data(from: logo).0, let image = UIImage(data: data) else { return false }
+        cache.setObject(image, forKey: logo as NSURL)
         return true
     }
 }

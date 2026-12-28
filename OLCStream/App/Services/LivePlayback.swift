@@ -189,13 +189,14 @@ final class LivePlayback {
             return
         }
 
-        let item = AVPlayerItem(url: current.url)
+        let item = StreamIdentity.item(url: current.url)
         // Açılışta küçük tampon yeter. Görüntü gelince sınır kaldırılır, böylece donma artmaz.
         item.preferredForwardBufferDuration = opensFast ? 1 : Double(LiveSettings.bufferSeconds)
         item.startsOnFirstEligibleVariant = true
         itemObservation = item.observe(\.status) { [weak self] _, _ in
             Task { @MainActor [weak self] in self?.itemChanged() }
         }
+        AudioLanguage.apply(to: player)
         player.replaceCurrentItem(with: item)
         player.play()
         limitOpening(of: item)
@@ -251,6 +252,7 @@ final class LivePlayback {
         case .paused: phase = .paused
         case .playing:
             phase = .playing
+            if !hasPlayed, let embedded { AudioLanguage.apply(to: embedded) }
             hasPlayed = true
             if let url { Self.remember(attempts[attempt].engine, for: url) }
         case .ended, .failed: retry()

@@ -152,6 +152,12 @@ public struct Catalog: Sendable {
         return items.filter { seen.insert(variantsByID[$0.id]?.first?.id ?? $0.id).inserted }
     }
 
+    /// Verilen andan (Unix saniyesi) sonra eklenenler, yeniden eskiye. Aynı yapım bir kez sayılır.
+    public func added(after date: Int) -> [MediaItem] {
+        let new = searchable.lazy.map(\.item).filter { ($0.addedAt ?? 0) > date }
+        return oncePerTitle(new.sorted { ($0.addedAt ?? 0) > ($1.addedAt ?? 0) })
+    }
+
     public func item(id: String) -> MediaItem? {
         itemsByID[id]
     }

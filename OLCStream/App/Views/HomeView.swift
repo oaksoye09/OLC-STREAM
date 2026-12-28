@@ -10,9 +10,12 @@ struct HomeView: View {
         case newest(MediaKind)
         case genre(Genre)
         case addonList(MediaKind, String)
+        case category(MediaKind, String)
     }
 
     @Environment(AppModel.self) private var model
+    @AppStorage(HomeRow.storageKey) private var savedRows = ""
+    @AppStorage(HomeRow.hiddenKey) private var savedHidden = ""
     @AppStorage(AppModel.tmdbKey) private var tmdbKey = ""
     @State private var rows: [TitleShelf.ID: [TitleInfo]] = [:]
     /// Aşağı çekilince artar ve bütün sıraları yeniden ister.
@@ -31,14 +34,8 @@ struct HomeView: View {
                 LazyVStack(alignment: .leading, spacing: 28) {
                     if hasAddons { hero }
                     accountState
-                    OnAirFilms(allowsPreview: false)
-                    continueShelf
-                    channelShelves
-                    favoriteShelf(.movie, title: "Favori filmlerin")
-                    favoriteShelf(.series, title: "Favori dizilerin")
-                    newestShelf(.movie, title: "Yeni eklenen filmler")
-                    newestShelf(.series, title: "Yeni eklenen diziler")
-                    genreShelves
+                    let hidden = HomeRow.hidden(from: savedHidden)
+                    ForEach(HomeRow.rows(from: savedRows).filter { !hidden.contains($0.id) }) { row(for: $0) }
                     if hasAddons {
                         addonShelves(.movie)
                         addonShelves(.series)
@@ -77,6 +74,9 @@ struct HomeView: View {
                     CategoryView(
                         title: genre.rawValue,
                         items: fromAccounts(model.catalog(of: .movie)?.genres.first { $0.genre == genre }?.items ?? []))
+                case .category(let kind, let id):
+                    let section = model.catalog(of: kind)?.sections.first { $0.id == id }
+                    CategoryView(title: section?.category.name ?? "", items: section?.items ?? [])
                 case .addonList(let kind, let id):
                     let list = model.addonLists(of: kind).first { $0.id == id }
                     CategoryView(title: list?.category.name ?? "", items: list?.items ?? [])
@@ -88,6 +88,82 @@ struct HomeView: View {
         .onChange(of: tmdbKey) { rows = [:] }
         .task {
             for kind in MediaKind.allCases { await model.loadIfNeeded(kind) }
+        }
+    }
+
+    @ViewBuilder
+    private func row(for row: HomeRow) -> some View {
+        switch row {
+        case .standard(.featured): if !hasAddons { featured }
+        case .standard(.boxes): boxes
+        case .standard(.onAir): OnAirFilms(allowsPreview: false)
+        case .standard(.continuing): continueShelf
+        case .standard(.recents): recentShelf
+        case .standard(.favoriteChannels): favoriteChannelShelf
+        case .standard(.favoriteMovies): favoriteShelf(.movie, title: "Favori filmlerin")
+        case .standard(.favoriteSeries): favoriteShelf(.series, title: "Favori dizilerin")
+        case .standard(.newestMovies): newestShelf(.movie, title: "Yeni eklenen filmler")
+        case .standard(.newestSeries): newestShelf(.series, title: "Yeni eklenen diziler")
+        case .standard(.newestEpisodes):
+            let series = firstItems(model.catalog(of: .series)?.newest ?? [])
+            if !series.isEmpty { NewEpisodesShelf(series: series) }
+        case .standard(.genres): genreShelves
+        case .category(let kind, let id): categoryShelf(kind, id)
+        }
+    }
+
+    /// Hesaba en son eklenen filmlerin büyük afişleri.
+    @ViewBuilder
+    private var featured: some View {
+        let films = firstItems(model.catalog(of: .movie)?.newest ?? []).filter { model.artworkURL(of: $0) != nil }
+        if !films.isEmpty {
+            TabView {
+                ForEach(films.prefix(8)) { FeaturedCard(item: $0) }
+            }
+            .tabViewStyle(.page)
+            .aspectRatio(1, contentMode: .fit)
+        }
+    }
+
+    @ViewBuilder
+    private var boxes: some View {
+        if MediaKind.allCases.contains(where: { model.catalog(of: $0) != nil }) {
+            HStack(spacing: 12) {
+                ForEach(MediaKind.allCases, id: \.self) { kind in
+                    Button { AppLinks.shared.requestedTab = kind } label: {
+                        VStack(spacing: 6) {
+                            Image(systemName: kind.symbol).font(.title2).foregroundStyle(.tint).frame(height: 30)
+                            Text(kind.title).font(.subheadline.weight(.medium))
+                            Text(count(of: kind), format: .number).font(.caption).foregroundStyle(.secondary)
+                        }
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 14)
+                        .background(Color(.secondarySystemBackground), in: .rect(cornerRadius: 22))
+                    }
+                    .buttonStyle(.card)
+                    .accessibilityElement(children: .combine)
+                }
+            }
+            .padding(.horizontal)
+        }
+    }
+
+    private func count(of kind: MediaKind) -> Int {
+        model.catalog(of: kind)?.sections.reduce(0) { $0 + $1.items.count } ?? 0
+    }
+
+    @ViewBuilder
+    private func categoryShelf(_ kind: MediaKind, _ id: String) -> some View {
+        if let section = model.catalog(of: kind)?.sections.first(where: { $0.id == id }), !section.items.isEmpty {
+            Shelf(title: section.category.name) {
+                NavigationLink("Tümü", value: Page.category(kind, id))
+            } content: {
+                if kind == .live {
+                    ForEach(section.items.prefix(12)) { ChannelCard(item: $0) }
+                } else {
+                    posters(Array(section.items.prefix(12)))
+                }
+            }
         }
     }
 
@@ -168,7 +244,7 @@ struct HomeView: View {
 
     @ViewBuilder
     private var continueShelf: some View {
-        let entries = model.progress.continueWatching
+        let entries = model.continueWatching
         if !entries.isEmpty {
             Shelf(title: "İzlemeye devam et") {
                 ForEach(entries.prefix(20)) { ContinueCard(entry: $0) }
@@ -177,14 +253,33 @@ struct HomeView: View {
     }
 
     @ViewBuilder
-    private var channelShelves: some View {
+    private var recentShelf: some View {
         if !model.recents.isEmpty {
             Shelf(title: "Son izlenen kanallar") {
                 NavigationLink("Tümü", value: Page.recents)
             } content: {
-                ForEach(model.recents.prefix(12)) { ChannelCard(item: $0) }
+                ForEach(model.recents.prefix(12)) { channel in
+                    ChannelCard(item: channel)
+                        .overlay(alignment: .topTrailing) {
+                            Button("\(channel.name) kanalını listeden çıkar", systemImage: "xmark") {
+                                withAnimation { model.removeRecent(channel) }
+                            }
+                            .labelStyle(.iconOnly)
+                            .font(.caption2.bold())
+                            .foregroundStyle(.white)
+                            .frame(width: 24, height: 24)
+                            .background(.black.opacity(0.55), in: .circle)
+                            .frame(width: 40, height: 40)
+                            .contentShape(.rect)
+                            .offset(x: 6, y: -6)
+                        }
+                }
             }
         }
+    }
+
+    @ViewBuilder
+    private var favoriteChannelShelf: some View {
         let favorites = model.favorites.filter { $0.kind == .live }
         if !favorites.isEmpty {
             Shelf(title: "Favori kanalların") {
@@ -239,6 +334,27 @@ struct HomeView: View {
 
     private func posters(_ items: [MediaItem]) -> some View {
         ForEach(items) { PosterCell(item: $0).posterWidth() }
+    }
+}
+
+private struct FeaturedCard: View {
+    @Environment(AppModel.self) private var model
+    let item: MediaItem
+
+    var body: some View {
+        NavigationLink(value: item) {
+            ZStack(alignment: .bottom) {
+                Color.clear.overlay { Artwork(item: item).blur(radius: 30) }.clipped()
+                VStack(spacing: 10) {
+                    Artwork(item: item).aspectRatio(2 / 3, contentMode: .fit).cardShape()
+                    Text(item.name).font(.headline).lineLimit(1).foregroundStyle(.white).shadow(radius: 4)
+                }
+                .padding(.top, 16)
+                // Sayfa noktalarına yer kalır.
+                .padding(.bottom, 44)
+            }
+        }
+        .buttonStyle(.plain)
     }
 }
 

@@ -21,6 +21,7 @@ struct LibraryView: View {
                 .navigationTitle(kind.title)
                 .mediaDestinations()
                 .toolbar {
+                    CategoryLockButton()
                     accountMenu
                 }
         }

@@ -30,8 +30,14 @@ final class AppModel {
     }
 
     private(set) var sources: [Source]
-    private(set) var favorites: [MediaItem]
-    private(set) var recents: [MediaItem]
+    private var allFavorites: [MediaItem]
+    private var allRecents: [MediaItem]
+    private(set) var categoryRules = CategoryRules.saved
+    /// Kilitli kategoriler bu açılışta şifreyle açıldı mı.
+    private var isUnlocked = false
+    private(set) var hasLockCode = false
+    /// Gizlenenler de içinde, bütün kategoriler.
+    private var categories: [MediaKind: [MediaCategory]] = [:]
     /// Film ve bölümlerde kalınan yer.
     private(set) var progress: WatchProgress
     private(set) var saveFailed = false
@@ -73,10 +79,11 @@ final class AppModel {
             secrets.deleteAll()
         }
         sources = saved?.sources ?? []
-        favorites = saved?.favorites ?? []
-        recents = saved?.recents ?? []
+        allFavorites = saved?.favorites ?? []
+        allRecents = saved?.recents ?? []
         progress = store.loadProgress() ?? WatchProgress()
         hidden = Self.savedHidden
+        hasLockCode = (try? DeviceSecretStore(files: .live).text(for: Self.lockCodeID)) != nil
         orders = UserDefaults.standard.dictionary(forKey: Self.ordersKey) as? [String: [String]] ?? [:]
     }
 
@@ -182,8 +189,8 @@ final class AppModel {
         store.deleteFiles(for: source.id)
         sources.removeAll { $0.id == source.id }
         setHidden(hidden.subtracting([source.id]))
-        favorites.removeAll { $0.sourceID == source.id }
-        recents.removeAll { $0.sourceID == source.id }
+        allFavorites.removeAll { $0.sourceID == source.id }
+        allRecents.removeAll { $0.sourceID == source.id }
         updateProgress { $0.removeAll(from: source.id) }
         parts = parts.filter { $0.key.sourceID != source.id }
         failures = failures.filter { $0.key.sourceID != source.id }
@@ -317,7 +324,7 @@ final class AppModel {
     /// Favori ve izlenen diziler.
     var followedSeries: [MediaItem] {
         var seen = Set<String>()
-        return (favorites + progress.continueWatching.map(\.item) + progress.watched)
+        return (allFavorites + progress.continueWatching.map(\.item) + progress.watched)
             .filter { $0.kind == .series && seen.insert($0.id).inserted }
     }
 
@@ -326,10 +333,15 @@ final class AppModel {
         try? store.saveProgress(progress)
     }
 
+    func removeRecent(_ channel: MediaItem) {
+        allRecents.removeAll { $0.id == channel.id }
+        save()
+    }
+
     /// Son izlenen kanallar, kalınan yerler ve izlendi işaretleri. Hesaplar ve favoriler kalır.
     func clearHistory() {
         updateProgress { $0 = WatchProgress() }
-        recents = []
+        allRecents = []
         save()
     }
 
@@ -391,8 +403,8 @@ final class AppModel {
                     secret: try secrets.secret(for: source.id),
                     playlist: source.kind == .playlistFile ? try store.playlist(for: source.id) : nil)
             },
-            favorites: favorites,
-            recents: recents,
+            favorites: allFavorites,
+            recents: allRecents,
             orders: orders,
             progress: progress,
             settings: try BackupSettings.read())
@@ -405,9 +417,9 @@ final class AppModel {
             if let playlist = entry.playlist { try store.savePlaylist(playlist, for: entry.source.id) }
             sources.append(entry.source)
         }
-        favorites += backup.favorites.filter { !isFavorite($0) }
-        let known = Set(recents.map(\.id))
-        recents = Array((recents + backup.recents.filter { !known.contains($0.id) }).prefix(30))
+        allFavorites += backup.favorites.filter { !isFavorite($0) }
+        let known = Set(allRecents.map(\.id))
+        allRecents = Array((allRecents + backup.recents.filter { !known.contains($0.id) }).prefix(30))
         orders.merge(backup.orders ?? [:]) { current, saved in current.isEmpty ? saved : current }
         UserDefaults.standard.set(orders, forKey: Self.ordersKey)
         if let saved = backup.progress { updateProgress { $0.merge(saved) } }
@@ -415,6 +427,8 @@ final class AppModel {
             BackupSettings.apply(settings)
             SecureDNS.apply()
             hidden = Self.savedHidden
+            categoryRules = .saved
+            remergeAll()
         }
         save()
         Task { for kind in requested.union([.live]) { await load(kind) } }
@@ -520,14 +534,85 @@ final class AppModel {
         let catalogs = shownSources.compactMap { source in
             parts[Part(sourceID: source.id, kind: kind)].map { (sourceID: source.id, catalog: $0) }
         }
-        let result = catalogs.isEmpty ? nil : await Self.merged(catalogs)
+        let hiding = categoryRules.hidden(in: kind).union(isLocked ? categoryRules.locked(in: kind) : [])
+        let result = catalogs.isEmpty ? nil : await Self.merged(catalogs, hiding: hiding)
         // Bu sırada başka bir hesap geldiyse sonucu o birleştirme verir.
         guard mergeRevisions[kind] == revision else { return }
         let addons = shownAddons
         let lists = catalogs.filter { addons.contains($0.sourceID) }
         addonMerged[kind] = lists.isEmpty ? nil : Catalog(merging: lists)
-        merged[kind] = result
+        merged[kind] = result?.catalog
+        categories[kind] = result?.categories ?? []
     }
+
+    // MARK: - Gizli ve kilitli kategoriler
+
+    var favorites: [MediaItem] { allFavorites.filter(isAllowed) }
+    var recents: [MediaItem] { allRecents.filter(isAllowed) }
+    var continueWatching: [WatchProgress.Entry] { progress.continueWatching.filter { isAllowed($0.item) } }
+    var watched: [MediaItem] { progress.watched.filter(isAllowed) }
+
+    /// Şifresi olmayan kilit açılamayacağı için uygulanmaz.
+    var isLocked: Bool { categoryRules.hasLocks && hasLockCode && !isUnlocked }
+
+    private func isAllowed(_ item: MediaItem) -> Bool {
+        !isLocked || !categoryRules.locked(in: item.kind).contains(item.categoryID)
+    }
+
+    func allCategories(of kind: MediaKind) -> [MediaCategory] { categories[kind] ?? [] }
+
+    func setHiddenCategories(_ ids: Set<String>, in kind: MediaKind) {
+        changeRules { $0.setHidden(ids, in: kind) }
+    }
+
+    func setLocked(_ isLocked: Bool, _ category: MediaCategory, in kind: MediaKind) {
+        var ids = categoryRules.locked(in: kind)
+        if isLocked { ids.insert(category.id) } else { ids.remove(category.id) }
+        // Kilitleyen kişi sayfada kalabilsin diye kilit hemen kapanmaz.
+        isUnlocked = true
+        changeRules { $0.setLocked(ids, in: kind) }
+    }
+
+    func setLockCode(_ code: String) -> Bool {
+        do {
+            try lockStore.saveText(code, for: Self.lockCodeID)
+            hasLockCode = true
+        } catch {
+            hasLockCode = false
+        }
+        return hasLockCode
+    }
+
+    func unlockCategories(_ code: String) -> Bool {
+        guard let saved = try? lockStore.text(for: Self.lockCodeID), saved == code else { return false }
+        isUnlocked = true
+        remergeAll()
+        return true
+    }
+
+    func lockCategories() {
+        isUnlocked = false
+        remergeAll()
+    }
+
+    func removeCategoryLocks() {
+        lockStore.delete(id: Self.lockCodeID)
+        hasLockCode = false
+        changeRules { $0.removeLocks() }
+    }
+
+    private func changeRules(_ change: (inout CategoryRules) -> Void) {
+        change(&categoryRules)
+        categoryRules.save()
+        remergeAll()
+    }
+
+    private func remergeAll() {
+        Task { for kind in requested { await merge(kind) } }
+    }
+
+    private static let lockCodeID = UUID(uuidString: "6B1F2C54-3E0B-4B7C-9B0E-0C5D0A7E9A11")!
+    private var lockStore: DeviceSecretStore { DeviceSecretStore(files: .live) }
 
     func movieDetails(_ item: MediaItem) async throws -> MovieDetails {
         if isStalker(item) { return try await stalkerClient(for: item.sourceID).movieDetails(item) }
@@ -547,6 +632,13 @@ final class AppModel {
 
     /// Yayın akışı isteğe bağlıdır, sunucu vermezse boş döner.
     func programmes(for item: MediaItem) async -> [Programme] {
+        let shift = Double(UserDefaults.standard.integer(forKey: LiveSettings.guideShift)) * 60 * 60
+        let programmes = await unshiftedProgrammes(for: item)
+        guard shift != 0 else { return programmes }
+        return programmes.map { Programme(title: $0.title, start: $0.start + shift, end: $0.end + shift) }
+    }
+
+    private func unshiftedProgrammes(for item: MediaItem) async -> [Programme] {
         guard item.kind == .live, let id = item.remoteID else { return [] }
         if isStalker(item) {
             return (try? await stalkerClient(for: item.sourceID).programmes(channelID: id)) ?? []
@@ -558,7 +650,7 @@ final class AppModel {
     /// Hesaplardaki sinema kanalları, son izlenenler ve favoriler başta.
     func filmChannels() async -> [MediaItem] {
         guard let catalog = catalog(of: .live) else { return [] }
-        let preferred = recents + favorites.filter { $0.kind == .live }
+        let preferred = allRecents + allFavorites.filter { $0.kind == .live }
         return await Task.detached { catalog.filmChannels(preferred: preferred) }.value
     }
 
@@ -798,8 +890,10 @@ final class AppModel {
     }
 
     @concurrent
-    private nonisolated static func merged(_ catalogs: [(sourceID: UUID, catalog: Catalog)]) async -> Catalog {
-        Catalog(merging: catalogs)
+    private nonisolated static func merged(
+        _ catalogs: [(sourceID: UUID, catalog: Catalog)], hiding hidden: Set<String>
+    ) async -> (catalog: Catalog, categories: [MediaCategory]) {
+        (Catalog(merging: catalogs, hiding: hidden), Catalog.categories(merging: catalogs))
     }
 
     // Büyük listeler arayüzü dondurmasın diye ana iş parçacığının dışında okunur ve yazılır.
@@ -870,27 +964,27 @@ final class AppModel {
 
     func isFavorite(_ item: MediaItem) -> Bool {
         let ids = Set(variants(of: item).map(\.id)).union([item.id])
-        return favorites.contains { ids.contains($0.id) }
+        return allFavorites.contains { ids.contains($0.id) }
     }
 
     func toggleFavorite(_ item: MediaItem) {
         if isFavorite(item) {
             let ids = Set(variants(of: item).map(\.id)).union([item.id])
-            favorites.removeAll { ids.contains($0.id) }
+            allFavorites.removeAll { ids.contains($0.id) }
         } else {
-            favorites.append(item)
+            allFavorites.append(item)
         }
         save()
     }
 
     func markWatched(_ channel: MediaItem) {
-        recents = Array(([channel] + recents.filter { $0.id != channel.id }).prefix(30))
+        allRecents = Array(([channel] + allRecents.filter { $0.id != channel.id }).prefix(30))
         save()
     }
 
     private func save() {
         do {
-            try store.save(SavedLibrary(sources: sources, favorites: favorites, recents: recents))
+            try store.save(SavedLibrary(sources: sources, favorites: allFavorites, recents: allRecents))
             saveFailed = false
         } catch {
             saveFailed = true

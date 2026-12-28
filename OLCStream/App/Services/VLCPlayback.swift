@@ -37,6 +37,7 @@ final class VLCPlayback: NSObject, EmbeddedPlayback {
         // Canlı yayında kısa tampon hızlı açılış, uzun tampon az donma demektir.
         media?.addOption(":network-caching=\(buffer > 0 ? buffer * 1000 : opensFast ? 1000 : 3000)")
         media?.addOption(":http-reconnect")
+        if let userAgent = StreamIdentity.userAgent { media?.addOption(":http-user-agent=\(userAgent)") }
         player.media = media
     }
 

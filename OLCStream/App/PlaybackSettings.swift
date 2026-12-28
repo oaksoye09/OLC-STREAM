@@ -15,6 +15,10 @@ enum LiveSettings {
     /// Ana ekrana dönünce video küçük pencerede sürsün mü.
     static var floatsByItself: Bool { UserDefaults.standard.object(forKey: floating) as? Bool ?? true }
     static let defaultControlSeconds = 4
+    static let skip = "atlamaSuresi"
+    static let defaultSkip = 10
+    /// Yayın akışının saati, sunucunun saati yanlışsa saat olarak kaydırılır.
+    static let guideShift = "yayinAkisiKaydirma"
     static let decoder = "kodCozucu"
 
     /// Kanal açılmadan önce biriktirilecek saniye. Sıfır, uygulama kendisi ayarlar demektir.

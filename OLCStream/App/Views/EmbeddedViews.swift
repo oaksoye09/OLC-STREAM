@@ -25,6 +25,7 @@ struct EmbeddedScreen: View {
     let playback: any EmbeddedPlayback
     let toggleFloating: () -> Void
     @AppStorage(LiveSettings.controlSeconds) private var controlSeconds = LiveSettings.defaultControlSeconds
+    @AppStorage(LiveSettings.skip) private var skip = LiveSettings.defaultSkip
     @State private var showsControls = true
     @State private var scrubbing: Double?
     @State private var interactions = 0
@@ -65,13 +66,13 @@ struct EmbeddedScreen: View {
             }
             Spacer()
             HStack(spacing: 44) {
-                button("10 saniye geri", "gobackward.10") { playback.seek(to: playback.time - 10) }
+                button("\(skip) saniye geri", "gobackward.\(skip)") { playback.seek(to: playback.time - Double(skip)) }
                 if playback.phase == .playing {
                     button("Duraklat", "pause.fill") { playback.pause() }
                 } else {
                     button("Oynat", "play.fill") { playback.play() }
                 }
-                button("10 saniye ileri", "goforward.10") { playback.seek(to: playback.time + 10) }
+                button("\(skip) saniye ileri", "goforward.\(skip)") { playback.seek(to: playback.time + Double(skip)) }
             }
             .font(.largeTitle)
             Spacer()
