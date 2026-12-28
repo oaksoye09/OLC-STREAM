@@ -31,6 +31,15 @@ public struct Subtitle: Equatable, Sendable {
         self.cues = cues.sorted { $0.start < $1.start }
     }
 
+    /// SRT veya VTT dosyası. Eski Türkçe altyazılar UTF-8 yerine Windows kodlamasıyla kaydedilmiştir.
+    public init?(file data: Data) {
+        guard let text = String(data: data, encoding: .utf8) ?? String(data: data, encoding: .windowsCP1254) else {
+            return nil
+        }
+        self.init(srt: text)
+        if cues.isEmpty { return nil }
+    }
+
     /// O anda görünen yazı. Üst üste binen bölümlerden en son başlayanı gösterilir.
     public func text(at time: Double) -> String? {
         var low = 0
@@ -55,8 +64,9 @@ public struct Subtitle: Equatable, Sendable {
         // Saatin ardından ekrandaki yeri yazılmış olabilir.
         guard let clock = text.split(separator: " ").first else { return nil }
         let parts = clock.replacingOccurrences(of: ",", with: ".").split(separator: ":").map { Double($0) }
-        guard parts.count == 3, let hours = parts[0], let minutes = parts[1], let seconds = parts[2] else { return nil }
-        return hours * 3600 + minutes * 60 + seconds
+        // VTT dosyasında saat yazılmayabilir.
+        guard parts.count == 2 || parts.count == 3, !parts.contains(nil) else { return nil }
+        return parts.compactMap { $0 }.reduce(0) { $0 * 60 + $1 }
     }
 
     /// `<i>` ve `{\an8}` gibi biçim işaretlerini siler.
@@ -98,8 +108,9 @@ public struct SubtitleDirectory: Sendable {
     }
 
     public func subtitle(_ option: SubtitleOption) async throws -> Subtitle {
-        let subtitle = Subtitle(srt: String(decoding: try await http.data(from: option.url), as: UTF8.self))
-        guard !subtitle.cues.isEmpty else { throw SourceError.unexpectedResponse }
+        guard let subtitle = Subtitle(file: try await http.data(from: option.url)) else {
+            throw SourceError.unexpectedResponse
+        }
         return subtitle
     }
 

@@ -1,0 +1,308 @@
+import StreamCore
+import SwiftUI
+import UniformTypeIdentifiers
+
+/// Oynayan içeriğin ekranda gösterilen bilgisi.
+struct PlayingTitle {
+    let title: String
+    /// Dizide "Sezon 1, Bölüm 2".
+    var episode: String?
+    var info: TitleInfo?
+}
+
+/// Oynatıcının bütün seçimleri tek pencerede.
+struct PlayerSettingsView: View {
+    static let speeds: [Float] = [0.5, 0.75, 1, 1.25, 1.5, 2]
+
+    let about: PlayingTitle
+    /// Film veya dizi değilse `nil`.
+    let subtitles: OnlineSubtitles?
+    /// iPhone'un oynatıcısı kullanılıyorsa `nil`.
+    let embedded: (any EmbeddedPlayback)?
+    let badges: [String]
+    let choices: [StreamChoice]
+    @Binding var stream: URL?
+    @Binding var speed: Float
+    @AppStorage(PauseInfo.enabledKey) private var showsPauseInfo = true
+    @Environment(\.dismiss) private var dismiss
+    /// Oynatıcının parçaları değişince liste yeniden okunur.
+    @State private var changes = 0
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section {
+                    NavigationLink { TitleFactsView(about: about, badges: badges) } label: {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Label("İçerik bilgisi", systemImage: "info.circle")
+                            if !badges.isEmpty { FormatBadges(badges: badges) }
+                        }
+                    }
+                }
+                Section {
+                    if let subtitles {
+                        NavigationLink { SubtitleChoices(subtitles: subtitles, embedded: embedded) } label: {
+                            LabeledContent {
+                                Text(subtitles.ownFile ?? (subtitles.subtitle == nil ? "Kapalı" : "Açık")).lineLimit(1)
+                            } label: {
+                                Label("Altyazı", systemImage: "captions.bubble")
+                            }
+                        }
+                        NavigationLink { SubtitleSettingsView() } label: {
+                            Label("Altyazı görünümü", systemImage: "textformat.size")
+                        }
+                    }
+                    if let embedded, embedded.audioTracks.count > 1 {
+                        Picker(selection: audio(embedded)) {
+                            ForEach(embedded.audioTracks) { Text($0.name).tag($0.id) }
+                        } label: {
+                            Label("Ses", systemImage: "waveform")
+                        }
+                        .id(changes)
+                    }
+                }
+                Section {
+                    Picker(selection: $speed) {
+                        ForEach(Self.speeds, id: \.self) { Text(Self.name(of: $0)).tag($0) }
+                    } label: {
+                        Label("Oynatma hızı", systemImage: "gauge.with.dots.needle.67percent")
+                    }
+                    PictureRatioPicker(isSystemPlayer: embedded == nil)
+                    if choices.count > 1 {
+                        Picker(selection: $stream) {
+                            ForEach(choices, id: \.self) { Text($0.name).tag(Optional($0.url)) }
+                        } label: {
+                            Label("Yayın", systemImage: "list.triangle")
+                        }
+                    }
+                    EnginePicker()
+                } footer: {
+                    Text("Oynatıcı değişince video kaldığın yerden sürer. HDR için AVPlayer veya KSPlayer, Dolby Atmos için AVPlayer gerekir. \"Otomatik\" uygun olanı kendisi seçer.")
+                }
+                Section {
+                    Toggle("Durdurunca film bilgisini göster", isOn: $showsPauseInfo)
+                }
+            }
+            .pickerStyle(.navigationLink)
+            .navigationTitle("Ayarlar")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { Button("Bitti") { dismiss() } }
+        }
+        .presentationDetents([.medium, .large])
+    }
+
+    private func audio(_ embedded: any EmbeddedPlayback) -> Binding<String> {
+        Binding(
+            get: { embedded.audioTracks.first { $0.isSelected }?.id ?? "" },
+            set: {
+                embedded.selectAudio($0)
+                changes += 1
+            })
+    }
+
+    static func name(of speed: Float) -> String {
+        speed == 1 ? "Normal (1x)" : "\(speed.formatted())x"
+    }
+}
+
+/// "4K", "HDR10", "Dolby Atmos" etiketleri.
+struct FormatBadges: View {
+    let badges: [String]
+
+    var body: some View {
+        HStack(spacing: 6) {
+            ForEach(badges, id: \.self) { badge in
+                Text(badge)
+                    .font(.caption2.weight(.bold))
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 2)
+                    .overlay { RoundedRectangle(cornerRadius: 4).strokeBorder(.secondary) }
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+private struct TitleFactsView: View {
+    let about: PlayingTitle
+    let badges: [String]
+
+    var body: some View {
+        List {
+            Section {
+                Text(about.info?.name ?? about.title).font(.title3.bold())
+                if let episode = about.episode { Text(episode) }
+                if !badges.isEmpty { FormatBadges(badges: badges) }
+            }
+            if let info = about.info {
+                if let plot = info.plot { Section("Özet") { Text(plot) } }
+                Section {
+                    fact("IMDb puanı", info.rating?.formatted(.number.precision(.fractionLength(1))))
+                    fact("Yıl", info.year.map(String.init))
+                    fact("Süre", info.runtime?.replacingOccurrences(of: "min", with: "dk"))
+                    fact("Tür", info.genres.map(\.rawValue).joined(separator: ", "))
+                    fact("Yönetmen", info.directors?.joined(separator: ", "))
+                }
+                if !info.cast.isEmpty { Section("Oyuncular") { ForEach(info.cast, id: \.self) { Text($0) } } }
+            }
+        }
+        .navigationTitle("İçerik bilgisi")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    @ViewBuilder
+    private func fact(_ name: String, _ value: String?) -> some View {
+        if let value, !value.isEmpty { LabeledContent(name, value: value) }
+    }
+}
+
+/// Altyazı kaynağı: videonun içindekiler, OpenSubtitles ve kullanıcının kendi dosyası.
+private struct SubtitleChoices: View {
+    let subtitles: OnlineSubtitles
+    let embedded: (any EmbeddedPlayback)?
+    @State private var picksFile = false
+    @State private var isUnreadable = false
+    @State private var changes = 0
+
+    var body: some View {
+        List {
+            Section {
+                row("Kapalı", isSelected: subtitles.subtitle == nil && !(embedded?.subtitles.contains(where: \.isSelected) ?? false)) {
+                    embedded?.selectSubtitle(nil)
+                    Task { await subtitles.select(nil) }
+                }
+                Button("Kendi altyazını yükle", systemImage: "folder") { picksFile = true }
+                if let file = subtitles.ownFile { row(file, isSelected: true) {} }
+            } footer: {
+                Text("Dosyalar'dan SRT veya VTT seçebilirsin.")
+            }
+            if subtitles.subtitle != nil {
+                Section("Zamanlama") {
+                    @Bindable var subtitles = subtitles
+                    Stepper(
+                        "Kayma: \(subtitles.delay.formatted(.number.precision(.fractionLength(1)))) sn",
+                        value: $subtitles.delay, in: -60...60, step: 0.5)
+                }
+            }
+            if let embedded, !embedded.subtitles.isEmpty {
+                Section("Videonun içindekiler") {
+                    ForEach(embedded.subtitles) { track in
+                        row(track.name, isSelected: track.isSelected) {
+                            Task { await subtitles.select(nil) }
+                            embedded.selectSubtitle(track.id)
+                        }
+                    }
+                }
+            }
+            switch subtitles.state {
+            case .idle, .loading: Section("OpenSubtitles") { ProgressView() }
+            case .unavailable(let reason): Section("OpenSubtitles") { Text(reason).foregroundStyle(.secondary) }
+            case .ready: EmptyView()
+            }
+            language("Türkçe", code: "tur")
+            language("İngilizce", code: "eng")
+        }
+        // Videonun kendi altyazı seçimi haber vermeden değişir.
+        .id(changes)
+        .navigationTitle("Altyazı")
+        .navigationBarTitleDisplayMode(.inline)
+        .fileImporter(
+            isPresented: $picksFile,
+            allowedContentTypes: ["srt", "vtt"].compactMap { UTType(filenameExtension: $0) } + [.plainText]
+        ) { result in
+            guard let file = try? result.get() else { return }
+            if subtitles.load(file) { embedded?.selectSubtitle(nil) } else { isUnreadable = true }
+        }
+        .alert("Bu dosyada altyazı bulunamadı", isPresented: $isUnreadable) {}
+    }
+
+    @ViewBuilder
+    private func language(_ name: String, code: String) -> some View {
+        let options = subtitles.options.filter { $0.language == code }
+        if !options.isEmpty {
+            Section("OpenSubtitles, \(name)") {
+                ForEach(Array(options.enumerated()), id: \.element.id) { index, option in
+                    row(
+                        option.release.isEmpty ? "\(name) \(index + 1)" : option.release,
+                        isSelected: option == subtitles.selected
+                    ) {
+                        embedded?.selectSubtitle(nil)
+                        Task { await subtitles.select(option) }
+                    }
+                }
+            }
+        }
+    }
+
+    private func row(_ title: String, isSelected: Bool, action: @escaping () -> Void) -> some View {
+        Button {
+            action()
+            changes += 1
+        } label: {
+            HStack {
+                Text(title).foregroundStyle(Color.primary)
+                Spacer(minLength: 0)
+                if isSelected { Image(systemName: "checkmark").foregroundStyle(.tint) }
+            }
+            .contentShape(.rect)
+        }
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+}
+
+/// Video durdurulunca görüntünün üstünde filmin bilgisi.
+struct PauseInfo: View {
+    static let enabledKey = "durduruncaBilgi"
+
+    let about: PlayingTitle
+    @AppStorage(PauseInfo.enabledKey) private var isEnabled = true
+
+    var body: some View {
+        if isEnabled, let info = about.info {
+            GeometryReader { screen in
+                let isSmall = screen.size.height < 300
+                HStack(alignment: .bottom, spacing: 16) {
+                    if screen.size.width > 500, let poster = info.posterURL {
+                        AsyncImage(url: poster) { $0.resizable().scaledToFit() } placeholder: { Color.clear }
+                            .frame(maxHeight: screen.size.height * 0.6)
+                            .clipShape(.rect(cornerRadius: 12))
+                            .fixedSize(horizontal: true, vertical: false)
+                    }
+                    VStack(alignment: .leading, spacing: 6) {
+                        if let episode = about.episode { Text(episode).font(.caption).foregroundStyle(.white.opacity(0.7)) }
+                        Text(info.name).font(isSmall ? .headline : .title2.bold()).lineLimit(2)
+                        HStack(spacing: 10) {
+                            RatingLabel(info: info)
+                            Text(facts(info)).font(.caption).foregroundStyle(.white.opacity(0.7)).lineLimit(1)
+                        }
+                        if let plot = info.plot { Text(plot).font(.footnote).lineLimit(isSmall ? 2 : 4) }
+                        if !isSmall {
+                            credit("Yönetmen", info.directors ?? [])
+                            credit("Oyuncular", Array(info.cast.prefix(5)))
+                        }
+                    }
+                    Spacer(minLength: 0)
+                    TimelineView(.everyMinute) { Text($0.date, format: .dateTime.hour().minute()).font(.title3.monospacedDigit()) }
+                }
+                .foregroundStyle(.white)
+                .padding(isSmall ? 16 : 32)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+            }
+            .background(LinearGradient(colors: [.black.opacity(0.35), .black.opacity(0.9)], startPoint: .top, endPoint: .bottom))
+            .allowsHitTesting(false)
+        }
+    }
+
+    private func facts(_ info: TitleInfo) -> String {
+        let genres = info.genres.prefix(3).map(\.rawValue).joined(separator: ", ")
+        return [info.year.map(String.init), info.runtime?.replacingOccurrences(of: "min", with: "dk"), genres.isEmpty ? nil : genres]
+            .compactMap { $0 }.joined(separator: " · ")
+    }
+
+    @ViewBuilder
+    private func credit(_ role: String, _ names: [String]) -> some View {
+        if !names.isEmpty {
+            Text("\(role): \(names.joined(separator: ", "))").font(.caption).foregroundStyle(.white.opacity(0.7)).lineLimit(1)
+        }
+    }
+}

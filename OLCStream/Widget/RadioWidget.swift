@@ -12,7 +12,7 @@ struct RadioWidget: Widget {
         }
         .configurationDisplayName("Radyo")
         .description("Uygulamayı açmadan radyo çalar. Radyoyu değiştirmek için widget'a uzun bas.")
-        .supportedFamilies([.systemSmall, .systemMedium])
+        .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
     }
 }
 
@@ -73,7 +73,7 @@ struct NowPlayingWidget: Widget {
         }
         .configurationDisplayName("Şimdi çalan")
         .description("Radyoda çalan şarkı ve şarkıcı. Buradan durdurup yeniden çalabilirsin.")
-        .supportedFamilies([.systemSmall, .systemMedium])
+        .supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .accessoryRectangular, .accessoryInline])
     }
 }
 
@@ -145,8 +145,27 @@ private struct RadioProvider: AppIntentTimelineProvider {
 
 private struct RadioWidgetView: View {
     let entry: RadioEntry
+    @Environment(\.widgetFamily) private var family
 
     var body: some View {
+        switch family {
+        case .accessoryInline:
+            Label(entry.song ?? entry.station?.name ?? "Radyo", systemImage: "radio")
+        case .accessoryRectangular:
+            VStack(alignment: .leading) {
+                Text(entry.song ?? entry.station?.name ?? "Radyo").font(.headline)
+                if let artist = entry.artist { Text(artist) }
+                if entry.song != nil, let station = entry.station { Text(station.name).foregroundStyle(.secondary) }
+            }
+            .lineLimit(1)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .widgetURL(URL(string: "olcstream://sayfa/radyo"))
+        default: card
+        }
+    }
+
+    @ViewBuilder
+    private var card: some View {
         if let station = entry.station {
             VStack(alignment: .leading, spacing: 4) {
                 HStack(alignment: .top) {
@@ -176,12 +195,14 @@ private struct RadioWidgetView: View {
         }
     }
 
+    private var pictureSize: CGFloat { family == .systemLarge ? 190 : 52 }
+
     @ViewBuilder
     private var picture: some View {
         if let image = entry.picture.flatMap(UIImage.init(data:)) {
-            Image(uiImage: image).resizable().scaledToFit().frame(width: 52, height: 52).clipShape(.rect(cornerRadius: 10))
+            Image(uiImage: image).resizable().scaledToFit().frame(width: pictureSize, height: pictureSize).clipShape(.rect(cornerRadius: 10))
         } else {
-            Image(systemName: "radio").font(.title).foregroundStyle(.tint).frame(width: 52, height: 52)
+            Image(systemName: "radio").font(.title).foregroundStyle(.tint).frame(width: pictureSize, height: pictureSize)
         }
     }
 }

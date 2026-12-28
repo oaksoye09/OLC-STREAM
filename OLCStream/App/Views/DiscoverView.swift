@@ -13,6 +13,9 @@ enum DiscoverPage: Hashable {
     case onlyOnSite
     case cityCameras
     case cameraCountries
+    case suggestions
+    case stats
+    case followed
 }
 
 /// "Keşfet": kullanıcının platformları ile resmi ve ücretsiz yayınlar.
@@ -52,6 +55,9 @@ struct DiscoverView: View {
             .navigationDestination(for: DiscoverPage.self) { page in
                 switch page {
                 case .radio: RadioView()
+                case .suggestions: SuggestionsView()
+                case .stats: WatchStatsView()
+                case .followed: FollowedProgrammesView()
                 case .films:
                     GroupPage(title: "Ücretsiz filmler") {
                         RowGroup(title: "Türler") {
@@ -113,6 +119,11 @@ extension DiscoverView {
     private var overview: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 28) {
+                RowGroup(title: "Sana özel") {
+                    row("Ne izlesem?", "sparkles.tv", .suggestions)
+                    row("Takip ettiklerim", "bell.badge", .followed)
+                    row("İzleme istatistiklerim", "chart.bar", .stats)
+                }
                 FeaturedFilms(films: featured)
                 if !newFilms.films.isEmpty { VideoShelf(list: newFilms.list) }
                 RowGroup(title: "İzle") {

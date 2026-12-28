@@ -118,6 +118,14 @@ struct DemoRoot: View {
             DiscoverView(path: path)
         case "resmi-kanal": NavigationStack { OfficialChannelView(channel: OfficialChannel.all[0]).mediaDestinations() }
         case "acilis": FamilyScene(sky: .rain, isDay: false, icon: .blue, time: 2.6).ignoresSafeArea()
+        case "ne-izlesem": NavigationStack { SuggestionsView().mediaDestinations() }
+        case "takip": NavigationStack { FollowedProgrammesView().mediaDestinations() }
+        case "istatistik": NavigationStack { WatchStatsView() }.onAppear { WatchCounter.shared.show(.sample) }
+        case "durdurunca": PauseInfo(about: PlayingTitle(title: "Film", episode: "Sezon 1, Bölüm 2", info: Self.sampleTitle)).background(.gray)
+        case "oynatici-ayar":
+            PlayerSettingsView(
+                about: PlayingTitle(title: "Film", info: Self.sampleTitle), subtitles: OnlineSubtitles(), embedded: nil,
+                badges: ["4K", "HDR10", "Dolby Atmos"], choices: [], stream: .constant(nil), speed: .constant(1))
         case "takvim": NavigationStack { CalendarView() }
         case "favoriler": NavigationStack { CollectionView() }
         case "ucretsiz-film": NavigationStack { FreeFilmsView(group: FreeFilms.groups[0]) }
@@ -263,5 +271,18 @@ private struct SeparateWindow<Content: View>: UIViewControllerRepresentable {
 
     func makeUIViewController(context: Context) -> UIHostingController<Content> { UIHostingController(rootView: content) }
     func updateUIViewController(_ controller: UIHostingController<Content>, context: Context) {}
+}
+extension WatchStats {
+    /// Ekran görüntüsü için uydurulmuş izleme.
+    fileprivate static var sample: WatchStats {
+        var stats = WatchStats()
+        for day in 0..<24 where day % 5 != 3 {
+            let date = Date.now.addingTimeInterval(Double(-day * 86_400))
+            stats.add(Double(1200 + day * 130), kind: .live, name: "Deneme kanalı", at: date)
+            stats.add(Double(day % 3) * 2600, kind: .movie, name: "Deneme filmi \(day % 4)", at: date)
+            stats.add(Double(day % 4) * 1500, kind: .series, name: "Deneme dizisi", at: date.addingTimeInterval(-9000))
+        }
+        return stats
+    }
 }
 #endif

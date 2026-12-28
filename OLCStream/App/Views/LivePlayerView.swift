@@ -124,6 +124,7 @@ struct LivePlayerView: View {
                 if !Task.isCancelled { model.updateStreamHistory { $0.playedWell(stream) } }
             }
         }
+        .countsWatching(.live, name: channel.name) { playback.phase == .playing }
         .task(id: playback.phase) {
             guard hidesFirstFrames else { return isCovered = false }
             if playback.phase == .opening {
@@ -266,7 +267,8 @@ struct LivePlayerView: View {
                 }
                 Divider()
             }
-            EnginePicker()
+            EnginePicker().pickerStyle(.menu)
+            PictureRatioPicker().pickerStyle(.menu)
             let upcoming = programmes.filter { $0.start > .now }
             if !upcoming.isEmpty {
                 Section("Başlayınca hatırlat") {
@@ -296,9 +298,11 @@ struct LivePlayerView: View {
     private var video: some View {
         ZStack {
             Color.black
-            VideoLayer(player: playback.player, pictureInPicture: pictureInPicture)
+            PictureFrame { playback.player.currentItem?.presentationSize ?? .zero } content: {
+                VideoLayer(player: playback.player, pictureInPicture: pictureInPicture)
+            }
             if let embedded = playback.embedded {
-                EmbeddedSurface(playback: embedded)
+                PictureFrame { embedded.videoSize } content: { EmbeddedSurface(playback: embedded) }
                     .overlay { if isCovered { Color.black } }
             }
             status
@@ -381,6 +385,8 @@ struct LivePlayerView: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(channel.name).font(.headline).lineLimit(1)
                     let details = [model.sourceName(of: stream), stream.quality?.rawValue].compactMap { $0 }
+                        + (playback.embedded?.badges ?? StreamFormat.badges(of: playback.player.currentItem))
+                        .filter { $0 != stream.quality?.rawValue }
                     if !details.isEmpty {
                         Text(details.joined(separator: " · ")).font(.caption2.weight(.medium)).foregroundStyle(.tint)
                     }

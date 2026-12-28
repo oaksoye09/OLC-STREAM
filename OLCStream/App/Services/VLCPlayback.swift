@@ -27,6 +27,17 @@ final class VLCPlayback: NSObject, EmbeddedPlayback {
         didSet { player.audio?.isMuted = isMuted }
     }
 
+    @ObservationIgnored var speed: Float = 1 {
+        didSet { if phase != .opening { player.rate = speed } }
+    }
+    private var picture: VLCMedia.VideoTrack? { player.videoTracks.first { $0.isSelected }?.video }
+    var videoSize: CGSize { picture.map { CGSize(width: Int($0.width), height: Int($0.height)) } ?? .zero }
+    var badges: [String] {
+        let audio = player.audioTracks.first { $0.isSelected }
+        let sound = audio.flatMap { StreamFormat.sound(codec: $0.dolbyName, channels: Int($0.audio?.channelsNumber ?? 0)) }
+        return [StreamFormat.size(videoSize), sound].compactMap { $0 }
+    }
+
     /// `isSilent` ön izleme içindir: ses hiç açılmaz ve ekranın kararması engellenmez.
     init(url: URL, opensFast: Bool, buffer: Int, isSilent: Bool = false) {
         self.isSilent = isSilent
@@ -124,7 +135,10 @@ final class VLCPlayback: NSObject, EmbeddedPlayback {
         guard let next, next != phase else { return }
         phase = next
         // VLC sesi ancak yayın açılınca kurar, öncesinde verilen değer kaybolur.
-        if next == .playing { player.audio?.isMuted = isMuted }
+        if next == .playing {
+            player.audio?.isMuted = isMuted
+            if speed != 1 { player.rate = speed }
+        }
         floatingWindow?.invalidatePlaybackState()
         phaseChanged?(next)
     }
@@ -210,6 +224,18 @@ private final class VLCRemote: NSObject, VLCPictureInPictureMediaControlling, @u
 }
 
 extension VLCMediaPlayer.Track {
+    fileprivate var dolbyName: String? {
+        // Dört harfli kod küçük baştan yazılır: "a52 ", "eac3", "mlpa", "dts ".
+        let code = String(decoding: (0..<4).map { UInt8(truncatingIfNeeded: codec >> (8 * $0)) }, as: UTF8.self)
+        switch code.trimmingCharacters(in: .whitespaces) {
+        case "a52": return "Dolby Digital"
+        case "eac3": return "Dolby Digital Plus"
+        case "mlp", "mlpa", "trhd": return "Dolby TrueHD"
+        case "dts": return "DTS"
+        default: return nil
+        }
+    }
+
     fileprivate var summary: EmbeddedTrack {
         EmbeddedTrack(id: trackId, name: trackName, isSelected: isSelected)
     }
