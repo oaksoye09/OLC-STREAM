@@ -140,7 +140,7 @@ struct FamilyScene: View {
         let after = text(String(parts[1]))
         let unlimited = CGSize(width: 1000, height: 1000)
         let beforeWidth = before.measure(in: unlimited).width
-        let side = 30.0
+        let side = 34.0
         let gap = 3.0
         let boxWidth = side + 2 * gap
         var x = middle.x - (beforeWidth + boxWidth + after.measure(in: unlimited).width) / 2
@@ -148,11 +148,11 @@ struct FamilyScene: View {
         x += beforeWidth + gap
         let box = CGRect(x: x, y: middle.y - side / 2, width: side, height: side)
         context.fill(
-            Path(roundedRect: box, cornerRadius: 7),
+            Path(roundedRect: box, cornerRadius: 8),
             with: .linearGradient(
                 Gradient(colors: [Color(hex: 0xB45CFF), Color(hex: 0x7A2BE0)]),
                 startPoint: CGPoint(x: box.midX, y: box.minY), endPoint: CGPoint(x: box.midX, y: box.maxY)))
-        let radius = 10.0
+        let radius = 12.5
         let hollow = circle(box.midX + 0.34 * radius, box.midY, 0.81 * radius)
         context.fill(circle(box.midX, box.midY, radius).subtracting(hollow), with: .color(.white))
         let starCenter = CGPoint(x: box.midX + 0.44 * radius, y: box.midY)
