@@ -40,6 +40,9 @@ struct DiscoverView: View {
                             title: "Yalnızca kendi sitesinde", count: FreeChannel.onlyOnSite.count,
                             value: DiscoverPage.onlyOnSite)
                     }
+                    RowGroup(title: "YouTube canlı yayınları") {
+                        ForEach(WebVideoList.live.filter { !WebVideoList.cameras.contains($0) }) { VideoListRow(list: $0) }
+                    }
                     RowGroup(title: "Kameralar") {
                         GroupRow(
                             title: "Türkiye, il il belediyeler", count: FreeChannel.cityCameras.count,
@@ -47,9 +50,6 @@ struct DiscoverView: View {
                         ForEach(CameraRegion.allCases) { region in
                             NavigationLink(value: region) { RowLabel(title: region.rawValue) }
                         }
-                    }
-                    RowGroup(title: "YouTube canlı yayınları") {
-                        ForEach(WebVideoList.live.filter { !WebVideoList.cameras.contains($0) }) { VideoListRow(list: $0) }
                     }
                     RowGroup(title: "YouTube kameraları") {
                         ForEach(WebVideoList.cameras) { list in
