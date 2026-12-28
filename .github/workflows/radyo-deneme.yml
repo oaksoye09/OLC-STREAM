@@ -1,0 +1,20 @@
+name: Radyo denemesi
+on:
+  push:
+    paths: [.github/radyo-deneme.swift, .github/workflows/radyo-deneme.yml]
+permissions:
+  contents: read
+jobs:
+  deneme:
+    runs-on: macos-15
+    timeout-minutes: 20
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@v4
+      - name: iPhone benzetimi
+        run: |
+          device=$(xcrun simctl list devices available -j | jq -r '[.devices[][] | select(.name | startswith("iPhone 17"))][0].udid')
+          xcrun -sdk iphonesimulator swiftc -swift-version 5 -target arm64-apple-ios18.0-simulator .github/radyo-deneme.swift -o radyo
+          xcrun simctl bootstatus "$device" -b >/dev/null
+          xcrun simctl spawn "$device" "$PWD/radyo"
