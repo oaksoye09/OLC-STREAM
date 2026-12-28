@@ -210,9 +210,9 @@ final class AppModel {
         return shown.isEmpty ? sources : shown
     }
 
-    /// Kurulu ve açık eklentiler.
+    /// Kurulu ve açık eklentiler ve siteler. Listeleri ana sayfada ayrı durur.
     var shownAddons: Set<UUID> {
-        Set(shownSources.filter { $0.kind == .addon }.map(\.id))
+        Set(shownSources.filter { $0.kind == .addon || $0.kind == .site }.map(\.id))
     }
 
     func isShown(_ source: Source) -> Bool {
@@ -713,6 +713,8 @@ final class AppModel {
         for copy in copies {
             let isAddon = sources.contains { $0.id == copy.sourceID && $0.kind == .addon }
             if isAddon, (try? await addonClient(for: copy.sourceID).hasStreams) != true { continue }
+            // Siteler yayın adresi vermez, yalnızca listede durur.
+            if sources.contains(where: { $0.id == copy.sourceID && $0.kind == .site }) { continue }
             // Bir hesabın yanıt vermemesi diğerlerini engellemez.
             guard let found = try? await open(copy) else { continue }
             let source = [sourceName(of: copy), copy.name].compactMap { $0 }.joined(separator: " · ")

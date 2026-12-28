@@ -127,7 +127,7 @@ struct HomeView: View {
     /// Hesap yokken, listeler gelirken veya gelemediğinde görünür.
     @ViewBuilder
     private var accountState: some View {
-        if model.sources.allSatisfy({ $0.kind == .addon }) {
+        if model.sources.allSatisfy({ $0.kind == .addon || $0.kind == .site }) {
             ContentUnavailableView {
                 Label("Henüz hesap yok", systemImage: "tv")
             } description: {
