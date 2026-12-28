@@ -50,13 +50,17 @@ struct RadioView: View {
                 .listStyle(.insetGrouped)
             case .countries: RadioCountries(songs: songs)
             case .favorites:
-                StationList(stations: radio.favorites)
-                    .overlay {
-                        if radio.favorites.isEmpty {
-                            ContentUnavailableView(
-                                "Favori radyon yok", systemImage: "star", description: Text("Radyonun yanındaki yıldıza dokun."))
-                        }
+                List {
+                    SongSection(mix: songs)
+                    if radio.favorites.isEmpty {
+                        ContentUnavailableView(
+                            "Favori radyon yok", systemImage: "star", description: Text("Radyonun yanındaki yıldıza dokun."))
+                            .listRowBackground(Color.clear)
+                    } else {
+                        Section { StationRows(stations: radio.favorites) }
                     }
+                }
+                .listStyle(.insetGrouped)
             }
         }
         .navigationTitle("Radyo")
@@ -66,7 +70,7 @@ struct RadioView: View {
             Button(isMoving ? "Burada kal" : "Tara") {
                 if isMoving { return radio.stay() }
                 // Kartlar görünüyorsa tarama onlarla yapılır.
-                if part != .favorites, showsSongs, !songs.cards.isEmpty {
+                if showsSongs, !songs.cards.isEmpty {
                     hasSound = true
                     return radio.resumeTour()
                 }
@@ -310,13 +314,22 @@ private struct RadioLoading: View {
 }
 
 private struct StationList: View {
+    let stations: [RadioStation]
+    var showsCountry = false
+
+    var body: some View {
+        List { StationRows(stations: stations, showsCountry: showsCountry) }.listStyle(.insetGrouped)
+    }
+}
+
+private struct StationRows: View {
     @Environment(RadioPlayer.self) private var radio
     @AppStorage(SongMix.enabledKey) private var showsSongs = true
     let stations: [RadioStation]
     var showsCountry = false
 
     var body: some View {
-        List(stations) { station in
+        ForEach(stations) { station in
             HStack(spacing: 12) {
                 Button { radio.play(station, in: stations) } label: {
                     HStack(spacing: 12) {
@@ -347,7 +360,6 @@ private struct StationList: View {
             .buttonStyle(.plain)
             .task(id: showsSongs) { if showsSongs { await StationSongs.shared.follow(station) } }
         }
-        .listStyle(.insetGrouped)
     }
 
     private func song(of station: RadioStation) -> RadioSong? {
