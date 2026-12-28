@@ -54,6 +54,8 @@ extension Error {
             return "Plex oynatmaya izin vermedi. Ev dışındaysan Plex Pass veya Remote Watch Pass gerekir. (\(reason))"
         case .notAPlaylist:
             return "Bu bir M3U kanal listesi değil."
+        case .cloudflare:
+            return "Site Cloudflare doğrulaması gösterdi, içerik okunamadı. Biraz sonra yeniden dene."
         case nil:
             return "Beklenmeyen bir sorun oluştu. Yeniden dene."
         }

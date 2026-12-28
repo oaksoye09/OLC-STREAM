@@ -39,6 +39,8 @@ public enum SourceError: Error, Equatable, Sendable {
     case missingCredentials
     /// Sunucu oynatmayı kabul etmedi, örneğin Plex'in uzaktan izleme üyeliği yok.
     case playbackRefused(reason: String)
+    /// Sitenin Cloudflare doğrulaması geçilemedi; sayfa içeriği gelmedi.
+    case cloudflare
 }
 
 public struct URLSessionFetcher: HTTPFetching {
