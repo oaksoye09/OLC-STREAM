@@ -123,7 +123,7 @@ final class RadioPlayer {
         }
         player.replaceCurrentItem(with: item)
         player.play()
-        reconnect(ifSilentFor: 12)
+        reconnect(ifSilentFor: 3)
         updateLockScreen()
         Task {
             if await LockScreenArtwork.loadRadio(station), self.station == station { updateLockScreen() }
