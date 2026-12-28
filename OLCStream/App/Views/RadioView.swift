@@ -150,7 +150,7 @@ struct RadioView: View {
         .onChange(of: isTabVisible) { if isTabVisible { radio.releaseIfIdle() } else { radio.leaveTour() } }
         // Seçilen radyo açılmazsa kartlar sessiz kalmaz, gezmeyi sürdürür.
         .onChange(of: radio.phase) { if radio.phase == .failed, isShown, isTabVisible { radio.releaseIfIdle() } }
-        .onChange(of: scenePhase) { if scenePhase == .background { radio.leaveTour() } }
+        .onChange(of: scenePhase) { if scenePhase == .background, !LockSection.radio.isOn { radio.leaveTour() } }
         .task {
             await model.loadIfNeeded(.live)
             // Hesabında radyo olmayan boş sayfayla karşılaşmasın.

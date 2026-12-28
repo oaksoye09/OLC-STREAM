@@ -58,6 +58,13 @@ final class RadioPlayer {
     private(set) var tourRequests = 0
     @ObservationIgnored private var scanning: Task<Void, Never>?
     @ObservationIgnored private var skipsStation = false
+    /// Kartlar ekran kilitliyken veya uygulama arka plandayken sesle sürüyor.
+    @ObservationIgnored private(set) var isLockTour = false
+    @ObservationIgnored private var lockTracks: [LockTrack] = []
+    @ObservationIgnored private var lockSection = LockSection.radio
+    @ObservationIgnored private var lockIndex = 0
+    @ObservationIgnored private var lockStep = 1
+    @ObservationIgnored private var heldBeforeLock = false
     @ObservationIgnored private let directory: RadioDirectory
     @ObservationIgnored private let player = AVPlayer()
     /// Kilit ekranındaki ileri ve geri düğmelerinin gezdiği liste.
@@ -143,6 +150,7 @@ final class RadioPlayer {
 
     /// Öne gelen kartın radyosunu çalar.
     func tour(_ station: RadioStation, in list: [RadioStation]) {
+        if isLockTour { endLockTour() }
         guard !isHeld else { return }
         if self.station != station || !isOn {
             endScan()
@@ -166,6 +174,83 @@ final class RadioPlayer {
         if isTouring { stop() }
     }
 
+    // MARK: - Kilit ekranında geçiş
+
+    /// Uygulama arka plana geçince kartların sırası yalnızca sesle sürer.
+    func startLockTour(_ tour: LockTour, from id: String?) {
+        guard !isLockTour, tour.isAudible, tour.section.isOn, tour.section == .radio || !isOn else { return }
+        lockTracks = tour.tracks()
+        guard !lockTracks.isEmpty else { return }
+        isLockTour = true
+        lockSection = tour.section
+        heldBeforeLock = isHeld
+        runLockTour(from: lockTracks.firstIndex { $0.id == id } ?? 0)
+    }
+
+    /// Uygulamaya dönülünce kartlar kendileri sürer.
+    func endLockTour() {
+        guard isLockTour else { return }
+        // Kilit ekranında susturulan radyo, sayfaya dönünce kendiliğinden başlamaz.
+        let staysSilent = lockSection == .radio && !isScanning
+        isLockTour = false
+        lockTracks = []
+        endScan()
+        stop()
+        isHeld = staysSilent || heldBeforeLock
+    }
+
+    private func runLockTour(from first: Int) {
+        endScan()
+        isScanning = true
+        stayAwake()
+        scanning = Task { [weak self] in
+            var index = first
+            var misses = 0
+            while true {
+                guard let self, !Task.isCancelled, lockTracks.indices.contains(index) else { return }
+                // Arka arkaya hiçbiri açılmıyorsa internet yoktur.
+                guard misses < min(lockTracks.count, 15) else { break }
+                lockIndex = index
+                lockStep = 1
+                skipsStation = false
+                let track = lockTracks[index]
+                stayAwake()
+                let next = await track.station()
+                guard !Task.isCancelled else { return }
+                var heard = 0
+                if let next {
+                    // Kilitlenirken çalan radyo kesilmez.
+                    if station?.id != next.id || !isOn { tune(to: next, in: [next]) }
+                    let wanted = Int(CardDuration.seconds(or: lockSection == .radio ? 12 : 25) * 4)
+                    for step in 0..<(wanted + 56) where heard < wanted {
+                        guard (try? await Task.sleep(for: .milliseconds(250))) != nil else { return }
+                        if phase == .playing {
+                            heard += 1
+                            if heard == 1, track.startsInside { await seekInside() }
+                        }
+                        if skipsStation || phase == .failed || (heard == 0 && step >= 56) { break }
+                    }
+                }
+                misses = heard > 0 || skipsStation ? 0 : misses + 1
+                index = (index + lockStep + lockTracks.count) % lockTracks.count
+            }
+            self?.isScanning = false
+            self?.allowSleep()
+        }
+    }
+
+    private func seekInside() async {
+        for _ in 0..<8 {
+            if let vlc {
+                if vlc.length > 0 { return vlc.seek(to: vlc.length * 0.15) }
+            } else if let length = player.currentItem?.duration.seconds, length.isFinite, length > 0 {
+                await player.seek(to: CMTime(seconds: length * 0.15, preferredTimescale: 600))
+                return
+            }
+            guard (try? await Task.sleep(for: .milliseconds(250))) != nil else { return }
+        }
+    }
+
     private func endScan() {
         scanning?.cancel()
         scanning = nil
@@ -185,6 +270,8 @@ final class RadioPlayer {
     /// Canlı yayın olduğu için duraklatmak bağlantıyı keser, sürdürmek yeniden bağlanır.
     func toggle() {
         guard let station else { return }
+        // Kilit ekranında durdurulan sıra kaldığı yerden sürer.
+        if isLockTour, !isOn { return runLockTour(from: lockIndex) }
         stay()
         if phase == .stopped || phase == .failed { start(station) } else { pause() }
     }
@@ -296,7 +383,7 @@ final class RadioPlayer {
 
     private func openInVLC(_ station: RadioStation) {
         player.replaceCurrentItem(with: nil)
-        let vlc = VLCPlayback(url: station.rawURL ?? station.url, opensFast: true, buffer: 0, caching: 500)
+        let vlc = VLCPlayback(url: station.rawURL ?? station.url, opensFast: true, buffer: 0, caching: 500, isAudioOnly: true)
         self.vlc = vlc
         vlc.phaseChanged = { [weak self, weak vlc] next in
             guard let self, let vlc, self.vlc === vlc else { return }
@@ -427,6 +514,7 @@ final class RadioPlayer {
         case .ended:
             guard resumesAfterInterruption, shouldResume, phase == .stopped, let station else { return }
             try? AVAudioSession.sharedInstance().setActive(true)
+            if isLockTour { return runLockTour(from: lockIndex) }
             start(station)
         default: break
         }
@@ -489,6 +577,12 @@ final class RadioPlayer {
     }
 
     private func move(_ step: Int) {
+        if isLockTour {
+            lockStep = step
+            skipsStation = true
+            if !isScanning { runLockTour(from: (lockIndex + step + lockTracks.count) % max(1, lockTracks.count)) }
+            return
+        }
         guard let station, let index = list.firstIndex(of: station) else { return }
         play(list[(index + step + list.count) % list.count], in: list)
     }

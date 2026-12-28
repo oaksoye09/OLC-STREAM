@@ -25,6 +25,8 @@ struct MixCarousel<Item: Identifiable, Accessory: View, Card: View>: View where 
     var stopAlignment = Alignment.bottomTrailing
     var stopInsets = EdgeInsets(top: 0, leading: 0, bottom: 16, trailing: 16 + StopButton.size + 8)
     var stopped: () -> Void = {}
+    /// Ekran kilitlenince sesle sürebilen bölümde verilir.
+    var lockTour: LockTour?
     @ViewBuilder let accessory: Accessory
     /// İkinci değer kartın ortada ve ekranda olduğunu söyler, ön izleme yalnızca onda oynar.
     @ViewBuilder let card: (Item, Bool) -> Card
@@ -47,7 +49,7 @@ struct MixCarousel<Item: Identifiable, Accessory: View, Card: View>: View where 
                 Text(title).font(.title2.bold()).lineLimit(1).minimumScaleFactor(0.7).accessibilityAddTraits(.isHeader)
                 Spacer()
                 HStack(spacing: 8) {
-                    DurationMenu()
+                    DurationMenu(section: lockTour?.section)
                     accessory.glassButton()
                 }
                 .font(.subheadline.weight(.medium))
@@ -71,6 +73,11 @@ struct MixCarousel<Item: Identifiable, Accessory: View, Card: View>: View where 
         .onChange(of: isStopped) { if isStopped { stopped() } }
         .onChange(of: current) { started = nil }
         .onChange(of: isActive) { started = nil }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { RadioPlayer.shared.endLockTour() }
+            guard phase == .background, let lockTour, isTabVisible, !isOpening, !isStopped else { return }
+            RadioPlayer.shared.startLockTour(lockTour, from: current)
+        }
         .onReceive(NotificationCenter.default.publisher(for: .previewStarted)) { ready in
             if ready.object as? String == current { started = current }
         }
@@ -154,6 +161,8 @@ enum CardDuration {
 
 /// Seçili süreyi gösteren saat simgeli menü. Süre seçiliyken renkli kalır.
 struct DurationMenu: View {
+    /// Verilirse menüde "arka planda sürsün" anahtarı da bulunur.
+    var section: LockSection?
     @AppStorage(CardDuration.key) private var seconds = CardDuration.automatic
 
     var body: some View {
@@ -161,6 +170,7 @@ struct DurationMenu: View {
             Picker("Geçiş süresi", selection: $seconds) {
                 ForEach([CardDuration.automatic] + CardDuration.choices, id: \.self) { Text(CardDuration.title($0)).tag($0) }
             }
+            if let section { LockToggle("Kilitliyken ve arka planda sürsün", section: section) }
         } label: {
             Label("Geçiş süresi", systemImage: "timer").labelStyle(.iconOnly)
         }
@@ -215,6 +225,7 @@ struct ChannelMix: View {
     @Environment(AppModel.self) private var model
     @Environment(RadioPlayer.self) private var radio
     @AppStorage(OnAirFilms.previewKey) private var showsPreview = true
+    @AppStorage(PreviewSound.key) private var hasSound = true
     @State private var channels: [MediaItem] = []
     @AppStorage(CardOrder.key) private var isShuffled = false
     /// Sırayla giderken kalınan yer.
@@ -227,9 +238,9 @@ struct ChannelMix: View {
                 // `task` bağlanacak bir görünüm ister.
                 Color.clear.frame(height: 0)
             } else {
-                MixCarousel(title: "Kanallarda ne var?", items: channels, pause: .seconds(25), waitsForPlayback: showsPreview && !radio.isOn) {
+                MixCarousel(title: "Kanallarda ne var?", items: channels, pause: .seconds(25), waitsForPlayback: showsPreview && !radio.isOn, finished: {
                     if isShuffled { round += 1 } else { page += 1 }
-                } accessory: {
+                }, lockTour: LockTour(section: .live, isAudible: showsPreview && hasSound, tracks: lockTracks)) {
                     HStack(spacing: 8) {
                         if showsPreview { PreviewSoundButton() }
                         ShuffleButton()
@@ -256,14 +267,28 @@ struct ChannelMix: View {
     }
 }
 
+extension ChannelMix {
+    /// Görünen kanallar, ardından sıradakiler.
+    private func lockTracks() -> [LockTrack] {
+        guard let catalog = model.catalog(of: .live) else { return [] }
+        let more = isShuffled
+            ? catalog.channelMix(round: round + 1, count: 100)
+            : (1...8).flatMap { catalog.channelsInOrder(page: page + $0, count: 12) }
+        var seen = Set<String>()
+        return (channels + more).filter { seen.insert($0.id).inserted }.map { LockTrack($0, model: model) }
+    }
+}
+
 /// Ana sayfa, Film ve Dizi'nin en üstü. Ortadakinin içinden bir bölüm oynar, süre dolunca sıradakine geçer.
 struct TitleMix<Accessory: View>: View {
     @Environment(\.isTabVisible) private var isTabVisible
     @Environment(AppModel.self) private var model
     @Environment(RadioPlayer.self) private var radio
     @AppStorage(TitlePreview.enabledKey) private var showsPreview = true
+    @AppStorage(PreviewSound.key) private var hasSound = true
     let title: String
     let items: [MediaItem]
+    let section: LockSection
     @AppStorage(CardOrder.key) private var isShuffled = false
     /// Karışık açıkken baştaki yüz yirmi başlığın rastgele sırası.
     @State private var shuffled: [MediaItem]?
@@ -276,7 +301,8 @@ struct TitleMix<Accessory: View>: View {
         let shown = Array(all.dropFirst(page % pages * 12).prefix(12))
         if !shown.isEmpty {
             MixCarousel(
-                title: title, items: shown, pause: .seconds(25), waitsForPlayback: showsPreview && !radio.isOn, finished: { page += 1 }
+                title: title, items: shown, pause: .seconds(25), waitsForPlayback: showsPreview && !radio.isOn, finished: { page += 1 },
+                lockTour: LockTour(section: section, isAudible: showsPreview && hasSound) { all.map { LockTrack($0, model: model) } }
             ) {
                 HStack(spacing: 8) {
                     if showsPreview { PreviewSoundButton() }
@@ -565,7 +591,8 @@ struct SongCarousel: View {
     var body: some View {
         MixCarousel(
             title: mix.kind == .account ? "IPTV radyoların" : "Şu an çalan şarkılar", items: mix.cards, pause: .seconds(sounds ? 12 : 8), waitsForPlayback: sounds, finished: mix.next,
-            stopAlignment: .trailing, stopInsets: EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 44), stopped: radio.leaveTour
+            stopAlignment: .trailing, stopInsets: EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 44), stopped: radio.leaveTour,
+            lockTour: LockTour(section: .radio, isAudible: sounds) { mix.stations.map { LockTrack($0) } }
         ) {
             HStack(spacing: 8) {
                 Button(isAudible ? "Sesi kapat" : "Sesi aç", systemImage: isAudible ? "speaker.wave.2.fill" : "speaker.slash.fill") {

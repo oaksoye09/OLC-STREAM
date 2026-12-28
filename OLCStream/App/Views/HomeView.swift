@@ -125,7 +125,7 @@ struct HomeView: View {
     /// Hesaplardaki film ve dizilerden her gün değişen öneriler.
     @ViewBuilder
     private var featured: some View {
-        TitleMix(title: "Ne izlemeli?", items: suggestions) { EmptyView() }
+        TitleMix(title: "Ne izlemeli?", items: suggestions, section: .home) { EmptyView() }
     }
 
     private var suggestions: [MediaItem] {
