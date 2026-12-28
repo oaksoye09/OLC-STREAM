@@ -81,6 +81,8 @@ struct SilentChannel: View {
     var onFailure: () -> Void = {}
     @State private var player = AVPlayer()
     @State private var embedded: VLCPlayback?
+    /// iPhone'un oynatıcısının açamadığı sunucular. Sonraki kanalları beklemeden VLC ile başlar.
+    @MainActor private static var embeddedHosts: Set<String> = []
 
     var body: some View {
         ZStack {
@@ -119,7 +121,9 @@ struct SilentChannel: View {
         var address = model.liveURL(for: item)
         if item.addonID != nil { address = try? await model.resolvedLiveURL(for: item) }
         guard let url = address, !Task.isCancelled else { return false }
-        if !LivePlayback.startsEmbedded(url) {
+        let host = url.host ?? ""
+        let triesSystem = !LivePlayback.startsEmbedded(url) && !Self.embeddedHosts.contains(host)
+        if triesSystem {
             let stream = StreamIdentity.item(url: url)
             stream.preferredForwardBufferDuration = 1
             // Küçük görüntü için en düşük kalite yeter, mobil internet harcanmaz.
@@ -128,20 +132,23 @@ struct SilentChannel: View {
             player.replaceCurrentItem(with: stream)
             player.play()
             // Bazı yayınlarda hata vermeden bekler veya yalnızca sesi çalar, görüntünün boyutu gelmez.
-            if await waits(5, for: { stream.presentationSize != .zero }, orUntil: { stream.status == .failed }) { return true }
+            if await waits(3, for: { stream.presentationSize != .zero }, orUntil: { stream.status == .failed }) { return true }
             player.replaceCurrentItem(with: nil)
-            guard (try? await Task.sleep(for: .seconds(1))) != nil else { return false }
+            guard (try? await Task.sleep(for: .milliseconds(400))) != nil else { return false }
         }
-        let playback = VLCPlayback(url: model.rawLiveURL(for: item) ?? url, opensFast: true, buffer: 0, isSilent: !hasSound)
+        let playback = VLCPlayback(url: model.rawLiveURL(for: item) ?? url, opensFast: true, buffer: 0, isSilent: !hasSound, caching: 500)
         embedded = playback
         playback.play()
-        return await waits(8, for: { playback.time > 0 }, orUntil: { playback.phase == .failed || playback.phase == .ended })
+        guard await waits(8, for: { playback.time > 0 }, orUntil: { playback.phase == .failed || playback.phase == .ended })
+        else { return false }
+        if triesSystem { Self.embeddedHosts.insert(host) }
+        return true
     }
 
     private func waits(_ seconds: Int, for isReady: () -> Bool, orUntil hasFailed: () -> Bool) async -> Bool {
-        for _ in 0..<(seconds * 5) {
+        for _ in 0..<(seconds * 10) {
             if isReady() { return true }
-            guard !hasFailed(), (try? await Task.sleep(for: .milliseconds(200))) != nil else { return false }
+            guard !hasFailed(), (try? await Task.sleep(for: .milliseconds(100))) != nil else { return false }
         }
         return isReady()
     }

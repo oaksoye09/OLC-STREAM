@@ -128,6 +128,8 @@ enum IconTheme: String, CaseIterable, Identifiable {
     case neon
     case space = "uzay"
     case record = "plak"
+    case ataturk
+    case fatih
     case pearlEarring = "inci"
     case monaLisa = "monalisa"
     case tortoiseTrainer = "kaplumbaga"
@@ -156,9 +158,9 @@ enum IconTheme: String, CaseIterable, Identifiable {
     static let views: [IconTheme] = [.cappadocia, .bosphorus, .maidensTower, .aurora, .lighthouse, .spring]
     static let screen: [IconTheme] = [.curtain, .popcorn, .television, .neon, .space, .record]
 
-    /// Telif süresi dolmuş tablolar.
+    /// Telif süresi dolmuş tablolar ve Atatürk'ün kamu malı bir fotoğrafı.
     static let art: [IconTheme] = [
-        .pearlEarring, .monaLisa, .tortoiseTrainer, .starryNight, .vanGogh, .sunflowers,
+        .ataturk, .fatih, .pearlEarring, .monaLisa, .tortoiseTrainer, .starryNight, .vanGogh, .sunflowers,
         .wheatfield, .greatWave, .sunrise, .parasol, .scream, .kiss,
     ]
     static let classic: [IconTheme] = [.moon, .sun, .stars, .daylight, .forest, .desert, .sailboat, .snow]
@@ -190,6 +192,8 @@ enum IconTheme: String, CaseIterable, Identifiable {
         case .neon: "Neon"
         case .space: "Uzay"
         case .record: "Plak"
+        case .ataturk: "Atatürk"
+        case .fatih: "Fatih Sultan Mehmet"
         case .pearlEarring: "İnci Küpeli Kız"
         case .monaLisa: "Mona Lisa"
         case .tortoiseTrainer: "Kaplumbağa Terbiyecisi"

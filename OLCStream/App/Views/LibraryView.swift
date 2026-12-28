@@ -277,7 +277,7 @@ private struct CatalogList: View {
 
     @ViewBuilder
     private var filmLists: some View {
-        TitleMix(kind: kind, items: catalog.newest) { NavigationLink("Tümü", value: Newest()) }
+        TitleMix(title: kind == .movie ? "Yeni eklenen filmler" : "Yeni eklenen diziler", items: catalog.newest) { NavigationLink("Tümü", value: Newest()) }
         favoriteShelf
         if !catalog.genres.isEmpty {
             RowGroup(title: "Türler") {

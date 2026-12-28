@@ -9,6 +9,8 @@ extension EnvironmentValues {
 struct WideTabView<Page: View>: View {
     @Binding var selection: MainTab
     let tabs: [MainTab]
+    /// Üstünde ayrı pencere açıkken yanlıştır, sekmedeki ön izleme susar.
+    @Environment(\.isTabVisible) private var isUncovered
     @ViewBuilder let page: (MainTab) -> Page
     /// Bir kez açılan sekme, dönünce kaldığı yerde olsun diye açık tutulur.
     @State private var opened: Set<MainTab> = []
@@ -23,7 +25,7 @@ struct WideTabView<Page: View>: View {
                 let isSelected = tab == selection
                 BarInset(height: showsBar ? Self.barHeight : 0, page: page(tab))
                     .ignoresSafeArea()
-                    .environment(\.isTabVisible, isSelected)
+                    .environment(\.isTabVisible, isSelected && isUncovered)
                     .opacity(isSelected ? 1 : 0)
                     .allowsHitTesting(isSelected)
                     .accessibilityHidden(!isSelected)
