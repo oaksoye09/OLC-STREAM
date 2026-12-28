@@ -53,6 +53,12 @@ struct FreeCard: Identifiable, Hashable {
         isSilent = true
     }
 
+    /// Sesi çalınabilen kanal.
+    var station: RadioStation? {
+        guard case .stream(let url) = source, !isSilent else { return nil }
+        return RadioStation(id: id, name: title, url: url, logo: picture, country: "", tags: nil)
+    }
+
     var video: WebVideo? {
         if case .youTube(let video, _) = source { video } else { nil }
     }
@@ -75,6 +81,7 @@ struct FreeMix: View {
     /// Üstüne başka sayfa açılınca oynatıcı kapanır.
     @State private var isShown = true
     @State private var browser: WebPage?
+    @AppStorage(PreviewSound.key) private var hasSound = true
 
     private var plays: Bool { (isLive ? previewsLive : previewsFilms) && !radio.isOn }
 
@@ -86,7 +93,8 @@ struct FreeMix: View {
             let list = WebVideoList(title: title, videos: shown.compactMap(\.video))
             MixCarousel(
                 title: title, items: shown, pause: .seconds(25), waitsForPlayback: plays, finished: { page += 1 },
-                stopInsets: EdgeInsets(top: 0, leading: 0, bottom: 12, trailing: 16 + StopButton.size + 8)
+                stopInsets: EdgeInsets(top: 0, leading: 0, bottom: 12, trailing: 16 + StopButton.size + 8),
+                lockTour: lockTour(all)
             ) {
                 HStack(spacing: 8) {
                     if plays, shown.contains(where: { !$0.isSilent }) { PreviewSoundButton() }
@@ -104,6 +112,14 @@ struct FreeMix: View {
             }
             .fullScreenCover(item: $browser) { SafariView(url: $0.url).ignoresSafeArea() }
         }
+    }
+}
+
+extension FreeMix {
+    /// Yalnızca yayıncının kendi adresinden açılan kanallar. YouTube, ekran kapalıyken çalmaya izin vermez.
+    private func lockTour(_ cards: [FreeCard]) -> LockTour? {
+        guard cards.contains(where: { $0.station != nil }) else { return nil }
+        return LockTour(section: .discover, isAudible: plays && hasSound) { cards.compactMap(\.station).map { LockTrack($0) } }
     }
 }
 

@@ -57,6 +57,13 @@ struct LiveSettingsView: View {
                 Text("Açıkken ekranı kilitlersen kanalın veya filmin sesi devam eder. Kapalıyken video durur. Sonraki açtığın videoda geçerli olur.")
             }
             Section {
+                ForEach(LockSection.allCases) { LockToggle($0.title, section: $0) }
+            } header: {
+                Text("Otomatik geçiş kilitliyken sürsün")
+            } footer: {
+                Text("Açık olan bölümde kartlar geçerken ekranı kilitlersen veya başka uygulamaya geçersen, sıra yalnızca sesle sürer. Kilit ekranındaki düğmelerle durdurulur ve değiştirilir. Kartların sesi kapalıysa başlamaz. YouTube yayınlarında çalışmaz.")
+            }
+            Section {
                 Picker("Düğmeler ve kanal bilgisi", selection: $controlSeconds) {
                     ForEach([2, 3, 4, 5, 8, 10], id: \.self) { Text("\($0) saniye").tag($0) }
                 }

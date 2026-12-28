@@ -36,7 +36,7 @@ enum BackupSettings {
         LiveSettings.floating, MainTab.storageKey, ColorMode.storageKey, TextStyle.storageKey, TextScale.storageKey, PosterSize.storageKey,
         EpisodeLayout.storageKey, HomeRow.storageKey, HomeRow.hiddenKey, CategoryRules.hiddenKey, LiveSettings.skip, LiveSettings.guideShift, LiveSettings.background, OnAirFilms.previewKey, TitlePreview.enabledKey, SongMix.enabledKey, PreviewSound.key, PreviewSound.radioKey, CardOrder.key, CardDuration.key,
         LandscapeStart.storageKey, AudioLanguage.storageKey, StreamIdentity.storageKey, NewContentNotice.enabledKey, PictureRatio.storageKey, PauseInfo.enabledKey, Notifier.followedKey,
-    ]
+    ] + LockSection.allCases.map(\.key)
 
     static func read() throws -> Data {
         let values = UserDefaults.standard.dictionaryRepresentation().filter { keys.contains($0.key) }

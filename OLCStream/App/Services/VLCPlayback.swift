@@ -39,7 +39,7 @@ final class VLCPlayback: NSObject, EmbeddedPlayback {
     }
 
     /// `isSilent` ön izleme içindir: ses hiç açılmaz ve ekranın kararması engellenmez.
-    init(url: URL, opensFast: Bool, buffer: Int, isSilent: Bool = false, caching: Int? = nil) {
+    init(url: URL, opensFast: Bool, buffer: Int, isSilent: Bool = false, caching: Int? = nil, isAudioOnly: Bool = false) {
         self.isSilent = isSilent
         let remote = VLCRemote(player: VLCMediaPlayer())
         self.remote = remote
@@ -55,6 +55,7 @@ final class VLCPlayback: NSObject, EmbeddedPlayback {
         media?.addOption(":network-caching=\(caching ?? (buffer > 0 ? buffer * 1000 : opensFast ? 1000 : 3000))")
         media?.addOption(":http-reconnect")
         if isSilent { media?.addOption(":no-audio") }
+        if isAudioOnly { media?.addOption(":no-video") }
         if let userAgent = StreamIdentity.userAgent { media?.addOption(":http-user-agent=\(userAgent)") }
         player.media = media
     }
