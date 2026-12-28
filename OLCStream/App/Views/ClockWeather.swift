@@ -65,6 +65,7 @@ struct ClockWeatherSettings: View {
     @AppStorage(WeatherModel.weatherKey) private var showsWeather = true
     @AppStorage(WeatherModel.providerKey) private var provider = ""
     @AppStorage(WeatherModel.openWeatherKey) private var openWeatherKey = ""
+    @AppStorage(WeatherModel.forecaKey) private var forecaKey = ""
     @State private var placeText = ""
     @State private var isSearching = false
     @State private var placeNotFound = false
@@ -78,10 +79,8 @@ struct ClockWeatherSettings: View {
                     Text("Dinamik").tag("")
                     ForEach(WeatherProvider.allCases) { Text($0.name).tag($0.rawValue) }
                 }
-                SecureField("OpenWeather anahtarı (isteğe bağlı)", text: $openWeatherKey)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                    .onSubmit { model.reload() }
+                keyField("OpenWeather anahtarı (isteğe bağlı)", text: $openWeatherKey)
+                keyField("Foreca anahtarı (isteğe bağlı)", text: $forecaKey)
                 if let provider = model.provider {
                     LabeledContent("Şu an gösterilen", value: provider.name)
                 }
@@ -90,9 +89,16 @@ struct ClockWeatherSettings: View {
         } header: {
             Text("Saat ve hava durumu")
         } footer: {
-            Text("Canlı kanalın köşesinde ve Canlı sekmesinin üstünde görünür. Dinamik, bütün kaynaklara sorar ve uçta kalanı eler. OpenWeather için openweathermap.org'dan ücretsiz anahtar alınır. Yerini elle eklersen konum izni gerekmez. Konumun yaklaşık on kilometreye yuvarlanıp sorulan kaynağa gönderilir, şehir adını Apple bulur.")
+            Text("Canlı kanalın köşesinde ve Canlı sekmesinin üstünde görünür. Dinamik, bütün kaynaklara sorar ve uçta kalanı eler. OpenWeather ve Foreca için openweathermap.org ve developer.foreca.com'dan ücretsiz anahtar alınır. Yerini elle eklersen konum izni gerekmez. Konumun yaklaşık on kilometreye yuvarlanıp sorulan kaynağa gönderilir, şehir adını Apple bulur.")
         }
         .onChange(of: provider) { model.reload() }
+    }
+
+    private func keyField(_ title: String, text: Binding<String>) -> some View {
+        SecureField(title, text: text)
+            .textInputAutocapitalization(.never)
+            .autocorrectionDisabled()
+            .onSubmit { model.reload() }
     }
 
     @ViewBuilder
