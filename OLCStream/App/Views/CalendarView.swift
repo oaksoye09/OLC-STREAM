@@ -1,3 +1,4 @@
+import EventKit
 import StreamCore
 import SwiftUI
 
@@ -13,6 +14,12 @@ struct CalendarView: View {
     @State private var airings: [String: [Airing]]?
     @State private var month = Date.now
     @State private var selected = Self.key(.now)
+    @State private var phone = PhoneCalendar()
+    /// Bilgisi alınamayan dizi varsa takvimdeki eski kayıtlar silinmez.
+    @State private var isComplete = false
+    @State private var writeFailed = false
+    @AppStorage(PhoneCalendar.addsEpisodesKey) private var addsEpisodes = false
+    @Environment(\.scenePhase) private var scenePhase
 
     private static let calendar: Calendar = {
         var calendar = Calendar(identifier: .gregorian)
@@ -46,6 +53,22 @@ struct CalendarView: View {
                     ProgressView().frame(maxWidth: .infinity)
                 }
             }
+            if let entries = phone.entries[selected] {
+                Section("iPhone takvimin") {
+                    ForEach(entries) { entry in
+                        HStack(spacing: 12) {
+                            Circle().fill(entry.color).frame(width: 10, height: 10)
+                            VStack(alignment: .leading) {
+                                Text(entry.title)
+                                Text([entry.time ?? "Bütün gün", entry.calendar].filter { !$0.isEmpty }.joined(separator: " · "))
+                                    .font(.caption).foregroundStyle(.secondary)
+                            }
+                        }
+                        .accessibilityElement(children: .combine)
+                    }
+                }
+            }
+            phoneSection
             if model.followedSeries.isEmpty {
                 Text("Takvim, favorilere eklediğin ve izlediğin dizilerden oluşur.").foregroundStyle(.secondary)
             }
@@ -53,6 +76,63 @@ struct CalendarView: View {
         .navigationTitle("Takvim")
         .navigationBarTitleDisplayMode(.inline)
         .task { if airings == nil { await load() } }
+        .onChange(of: month, initial: true) { loadPhone() }
+        .onChange(of: scenePhase) {
+            guard scenePhase == .active else { return }
+            phone.refreshStatus()
+            loadPhone()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .EKEventStoreChanged).receive(on: RunLoop.main)) { _ in loadPhone() }
+    }
+
+    @ViewBuilder private var phoneSection: some View {
+        Section {
+            if phone.isAllowed {
+                Toggle("Yeni bölümleri iPhone takvimine ekle", isOn: $addsEpisodes)
+                    .onChange(of: addsEpisodes) { writeEpisodes() }
+            } else if phone.canAsk {
+                Button("iPhone takvimine izin ver", systemImage: "calendar.badge.plus") {
+                    Task {
+                        await phone.ask()
+                        loadPhone()
+                    }
+                }
+            } else {
+                Link("Takvim iznini aç", destination: URL(string: UIApplication.openSettingsURLString)!)
+            }
+        } footer: {
+            if writeFailed {
+                Text("Takvime yazılamadı. Biraz sonra yeniden dene.")
+            } else if phone.isAllowed {
+                Text("Bölümler ayrı bir OLC STREAM takvimine yazılır ve bu sayfa açıldıkça yenilenir. Kapatınca o takvim silinir, öteki takvimlerine dokunulmaz.")
+            } else {
+                Text("İzin verirsen bütün takvimlerindeki kayıtlar da burada görünür. Kayıtların telefonundan çıkmaz.")
+            }
+        }
+    }
+
+    private func loadPhone() {
+        guard let interval = Self.calendar.dateInterval(of: .month, for: month) else { return }
+        phone.load(interval, calendar: Self.calendar, key: Self.key)
+    }
+
+    private func writeEpisodes() {
+        do {
+            if !addsEpisodes {
+                try phone.removeOwnCalendar()
+            } else if let airings {
+                let episodes = airings.values.joined().map { airing in
+                    let parts = airing.episode.day.split(separator: "-").compactMap { Int($0) }
+                    return PhoneCalendar.Episode(
+                        title: "\(airing.series.name) \(airingMark(airing))",
+                        day: DateComponents(year: parts.first, month: parts.dropFirst().first, day: parts.dropFirst(2).first))
+                }
+                try phone.write(episodes, isComplete: isComplete, calendar: Self.calendar)
+            }
+            writeFailed = false
+        } catch {
+            writeFailed = true
+        }
     }
 
     private func airingMark(_ airing: Airing) -> String {
@@ -111,13 +191,19 @@ struct CalendarView: View {
             VStack(spacing: 3) {
                 Text(Self.calendar.component(.day, from: date), format: .number)
                     .fontWeight(Self.calendar.isDateInToday(date) ? .bold : .regular)
-                Circle().fill(hasEpisode ? AnyShapeStyle(.tint) : AnyShapeStyle(.clear)).frame(width: 6, height: 6)
+                HStack(spacing: 3) {
+                    if hasEpisode { Circle().fill(.tint).frame(width: 6, height: 6) }
+                    if let entry = phone.entries[key]?.first { Circle().fill(entry.color).frame(width: 6, height: 6) }
+                }
+                .frame(height: 6)
             }
             .frame(maxWidth: .infinity, minHeight: 40)
             .background(selected == key ? AnyShapeStyle(.fill.secondary) : AnyShapeStyle(.clear), in: .rect(cornerRadius: 10))
         }
         .buttonStyle(.plain)
-        .accessibilityValue(hasEpisode ? "Yeni bölüm var" : "")
+        .accessibilityValue(
+            [hasEpisode ? "Yeni bölüm var" : nil, phone.entries[key].map { "\($0.count) takvim kaydı" }]
+                .compactMap { $0 }.joined(separator: ", "))
     }
 
     /// Ayın günleri, başında haftanın boş günleriyle.
@@ -137,12 +223,19 @@ struct CalendarView: View {
 
     private func load() async {
         var found: [String: [Airing]] = [:]
+        var isComplete = true
         for series in model.followedSeries.prefix(40) {
             guard let info = await model.info(for: series),
                 let episodes = try? await model.titles.guide.episodeDates(of: info.id)
-            else { continue }
+            else {
+                isComplete = false
+                continue
+            }
             for episode in episodes { found[episode.day, default: []].append(Airing(series: series, episode: episode)) }
         }
-        if !Task.isCancelled { airings = found }
+        guard !Task.isCancelled else { return }
+        airings = found
+        self.isComplete = isComplete
+        if addsEpisodes { writeEpisodes() }
     }
 }
