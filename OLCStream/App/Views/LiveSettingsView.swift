@@ -15,8 +15,20 @@ struct LiveSettingsView: View {
     @AppStorage(LiveSettings.decoder) private var decoder = VideoDecoder.automatic
     @AppStorage(LiveSettings.deinterlacing) private var deinterlacing = Deinterlacing.smooth
 
+    @AppStorage(LiveSettings.skip) private var skip = LiveSettings.defaultSkip
+    @AppStorage(LiveSettings.guideShift) private var guideShift = 0
+    @AppStorage(LandscapeStart.storageKey) private var startsLandscape = false
+    @AppStorage(AudioLanguage.storageKey) private var audioLanguage = AudioLanguage.original
+    @AppStorage(StreamIdentity.storageKey) private var userAgent = ""
+    @AppStorage(NewContentNotice.enabledKey) private var showsNewContent = true
+
     var body: some View {
         List {
+            Section {
+                Toggle("Yeni içerik penceresi", isOn: $showsNewContent)
+            } footer: {
+                Text("Uygulama açılınca, son bakışından sonra hesaplarına eklenen film ve dizileri gösterir.")
+            }
             Section {
                 Toggle("Açılış animasyonu", isOn: $showsOpening)
             } footer: {
@@ -42,6 +54,31 @@ struct LiveSettingsView: View {
             } footer: {
                 Text("Görüntünün üstündeki kanal adı, program ve düğmeler bu süre sonra gizlenir. Ekrana dokununca hemen gelir veya gider.")
             }
+            Section {
+                Picker("Atlama süresi", selection: $skip) {
+                    ForEach([5, 10, 15, 30, 60], id: \.self) { Text("\($0) saniye").tag($0) }
+                }
+                Toggle("Oynatıcıyı yatay başlat", isOn: $startsLandscape)
+                Picker("Varsayılan ses dili", selection: $audioLanguage) {
+                    ForEach(AudioLanguage.allCases) { Text($0.name).tag($0) }
+                }
+            } footer: {
+                Text("Atlama süresi VLC, KSPlayer ve MDK düğmelerinde geçerlidir. Ses dili, videoda o dil varsa seçilir.")
+            }
+            Section {
+                Stepper(value: $guideShift, in: -12...12) {
+                    LabeledContent("Yayın akışı saati", value: guideShift == 0 ? "Olduğu gibi" : guideShift.formatted(.number.sign(strategy: .always())) + " saat")
+                }
+            } footer: {
+                Text("Program saatleri kanalda yanlış görünüyorsa ileri veya geri al.")
+            }
+            Section {
+                TextField("User-Agent (isteğe bağlı)", text: $userAgent)
+                    .autocorrectionDisabled()
+                    .textInputAutocapitalization(.never)
+            } footer: {
+                Text("Hesabını verenler özel bir User-Agent istediyse buraya yaz. Boşsa oynatıcının kendi adı gider.")
+            }
             ClockWeatherSettings()
             Section {
                 Picker("Canlı TV açılışı", selection: $opening) {
@@ -62,7 +99,7 @@ struct LiveSettingsView: View {
                 Toggle("Hızlı kanal açılışı", isOn: $opensFast).disabled(buffer > 0)
                 Picker("Başlangıç tamponu", selection: $buffer) {
                     Text("Otomatik").tag(0)
-                    ForEach([3, 5, 10, 20], id: \.self) { Text("\($0) sn").tag($0) }
+                    ForEach([3, 5, 10, 20, 30], id: \.self) { Text("\($0) sn").tag($0) }
                 }
             } footer: {
                 Text("Hızlı açılış kanal geçişini kısaltır. Yayın takılıyorsa tamponu artır: kanal bu kadar geç açılır ve canlının gerisinden gelir ama daha az donar.")

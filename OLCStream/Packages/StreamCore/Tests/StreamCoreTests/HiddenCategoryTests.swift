@@ -34,3 +34,22 @@ struct HiddenCategoryTests {
         #expect(MediaCategory(id: "x", name: name).isForeign == isForeign)
     }
 }
+
+struct AddedContentTests {
+    @Test func countsOnlyLaterTitlesOnce() {
+        let account = UUID(), other = UUID()
+        func catalog(_ films: [(String, Int?)]) -> Catalog {
+            Catalog(
+                categories: [MediaCategory(id: "1", name: "Film")],
+                items: films.enumerated().map {
+                    MediaItem(id: "\($0)", kind: .movie, name: $1.0, categoryID: "1", addedAt: $1.1)
+                })
+        }
+        let merged = Catalog(merging: [
+            (sourceID: account, catalog: catalog([("Eski (2001)", 10), ("Yeni (2020)", 30), ("Tarihsiz", nil)])),
+            (sourceID: other, catalog: catalog([("Yeni (2020)", 25), ("Orta (2010)", 21)])),
+        ])
+        #expect(merged.added(after: 20).map(\.name) == ["Yeni (2020)", "Orta (2010)"])
+        #expect(merged.added(after: 30).isEmpty)
+    }
+}

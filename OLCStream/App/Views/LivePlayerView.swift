@@ -23,6 +23,7 @@ struct LivePlayerView: View {
     @State private var race: Task<Void, Never>?
     @State private var previousChannel: MediaItem?
     @State private var playback = LivePlayback()
+    @State private var landscape = LandscapeStart()
     @State private var pictureInPicture = PictureInPicture()
     @State private var channels: [MediaItem]
     @State private var programmes: [Programme] = []
@@ -72,6 +73,7 @@ struct LivePlayerView: View {
         .persistentSystemOverlays(isFullscreen ? .hidden : .automatic)
         .sensoryFeedback(.selection, trigger: channel.id)
         .stopsRadio()
+        .onAppear { landscape.begin() }
         .showsNowPlaying(nowPlaying, controls: .init(toggle: playback.togglePause, move: step))
         .task {
             NotificationCenter.default.post(name: .channelWillOpen, object: nil)

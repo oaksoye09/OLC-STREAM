@@ -641,6 +641,13 @@ final class AppModel {
 
     /// Yayın akışı isteğe bağlıdır, sunucu vermezse boş döner.
     func programmes(for item: MediaItem) async -> [Programme] {
+        let shift = Double(UserDefaults.standard.integer(forKey: LiveSettings.guideShift)) * 60 * 60
+        let programmes = await unshiftedProgrammes(for: item)
+        guard shift != 0 else { return programmes }
+        return programmes.map { Programme(title: $0.title, start: $0.start + shift, end: $0.end + shift) }
+    }
+
+    private func unshiftedProgrammes(for item: MediaItem) async -> [Programme] {
         guard item.kind == .live, let id = item.remoteID else { return [] }
         if isStalker(item) {
             return (try? await stalkerClient(for: item.sourceID).programmes(channelID: id)) ?? []

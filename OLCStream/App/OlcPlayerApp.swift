@@ -39,7 +39,7 @@ struct OlcPlayerApp: App {
     }
 
     private var root: some View {
-        RootView().modifier(LinkedContent()).modifier(OpeningScene()).modifier(AppStyle()).environment(model).environment(weather).environment(autoBackup).environment(radio)
+        RootView().modifier(NewContentNotice()).modifier(LinkedContent()).modifier(OpeningScene()).modifier(AppStyle()).environment(model).environment(weather).environment(autoBackup).environment(radio)
             .environment(notifier)
             .task(id: model.lastRefresh) {
                 // Yenileme bütün hesaplardan gelene kadar beklenir.

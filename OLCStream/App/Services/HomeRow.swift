@@ -13,6 +13,7 @@ enum HomeRow: Hashable, Identifiable {
         case favoriteSeries = "favoriDizi"
         case newestMovies = "yeniFilm"
         case newestSeries = "yeniDizi"
+        case newestEpisodes = "yeniBolum"
         case genres = "turler"
     }
 
@@ -69,6 +70,7 @@ extension HomeRow.Standard {
         case .favoriteSeries: "Favori diziler"
         case .newestMovies: "Yeni eklenen filmler"
         case .newestSeries: "Yeni eklenen diziler"
+        case .newestEpisodes: "Yeni eklenen bölümler"
         case .genres: "Film türleri"
         }
     }

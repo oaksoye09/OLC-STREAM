@@ -330,6 +330,11 @@ private struct RadioStop: ViewModifier {
     @Environment(RadioPlayer.self) private var radio
 
     func body(content: Content) -> some View {
-        content.onAppear { radio.stop() }
+        content
+            .onAppear {
+                radio.stop()
+                PlayerPresence.openPlayers += 1
+            }
+            .onDisappear { PlayerPresence.openPlayers = max(0, PlayerPresence.openPlayers - 1) }
     }
 }

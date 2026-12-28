@@ -39,6 +39,7 @@ struct VideoScreen: View {
     @State private var opened: PlayRequest?
 
     @State private var subtitles = OnlineSubtitles()
+    @State private var landscape = LandscapeStart()
 
     init(request: PlayRequest) {
         _request = State(initialValue: request)
@@ -66,6 +67,7 @@ struct VideoScreen: View {
             }
         }
         .stopsRadio()
+        .onAppear { landscape.begin() }
         .task(id: request) {
             guard opened != request else { return }
             failure = nil
@@ -293,7 +295,7 @@ private final class Playback {
     }
 
     private func openSystem(_ url: URL) {
-        let item = AVPlayerItem(url: url)
+        let item = StreamIdentity.item(url: url)
         item.setTitle(title)
         statusObservation = item.observe(\.status) { [weak self] item, _ in
             let status = item.status
@@ -307,6 +309,7 @@ private final class Playback {
                 }
             }
         }
+        AudioLanguage.apply(to: player)
         player.replaceCurrentItem(with: item)
         player.play()
     }
@@ -321,8 +324,13 @@ private final class Playback {
         }
         hasStarted = true
         guard let next = engines.removeFirst().makeEmbedded(url: url) else { return openSystem(url) }
+        var hasChosenAudio = false
         next.phaseChanged = { [weak self, weak next] phase in
             guard let self else { return }
+            if phase == .playing, !hasChosenAudio, let next {
+                hasChosenAudio = true
+                AudioLanguage.apply(to: next)
+            }
             switch phase {
             case .failed: openNext(url)
             case .ended: finish()

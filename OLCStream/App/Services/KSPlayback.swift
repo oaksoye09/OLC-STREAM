@@ -39,6 +39,7 @@ final class KSPlayback: EmbeddedPlayback {
         options.canStartPictureInPictureAutomaticallyFromInline = false
         // Mikrosaniye. Yanıt vermeyen sunucuda sıradaki oynatıcıya geçilebilsin.
         options.formatContextOptions["rw_timeout"] = 15_000_000
+        if let userAgent = StreamIdentity.userAgent { options.userAgent = userAgent }
         player = KSMEPlayer(url: url, options: options)
         view.backgroundColor = .black
         view.isUserInteractionEnabled = false

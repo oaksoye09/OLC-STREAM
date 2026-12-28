@@ -104,6 +104,9 @@ struct HomeView: View {
         case .standard(.favoriteSeries): favoriteShelf(.series, title: "Favori dizilerin")
         case .standard(.newestMovies): newestShelf(.movie, title: "Yeni eklenen filmler")
         case .standard(.newestSeries): newestShelf(.series, title: "Yeni eklenen diziler")
+        case .standard(.newestEpisodes):
+            let series = firstItems(model.catalog(of: .series)?.newest ?? [])
+            if !series.isEmpty { NewEpisodesShelf(series: series) }
         case .standard(.genres): genreShelves
         case .category(let kind, let id): categoryShelf(kind, id)
         }
