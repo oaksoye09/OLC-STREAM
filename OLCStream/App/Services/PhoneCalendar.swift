@@ -1,5 +1,6 @@
 import EventKit
 import SwiftUI
+import WidgetKit
 
 /// iPhone'daki bütün takvimler. Kayıtlar yalnızca ekranda gösterilir, hiçbir yere gönderilmez.
 @MainActor
@@ -36,6 +37,7 @@ final class PhoneCalendar {
         // İzinden önce açılan depo takvimleri görmeyebilir.
         store = EKEventStore()
         refreshStatus()
+        WidgetCenter.shared.reloadTimelines(ofKind: "takvim")
     }
 
     func refreshStatus() { status = EKEventStore.authorizationStatus(for: .event) }

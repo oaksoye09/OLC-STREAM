@@ -1,6 +1,7 @@
 import EventKit
 import StreamCore
 import SwiftUI
+import WidgetKit
 
 /// Favori ve izlenen dizilerin yeni bölümlerinin yayın günleri.
 struct CalendarView: View {
@@ -68,7 +69,10 @@ struct CalendarView: View {
             phone.refreshStatus()
             loadPhone()
         }
-        .onReceive(NotificationCenter.default.publisher(for: .EKEventStoreChanged).receive(on: RunLoop.main)) { _ in loadPhone() }
+        .onReceive(NotificationCenter.default.publisher(for: .EKEventStoreChanged).receive(on: RunLoop.main)) { _ in
+            loadPhone()
+            WidgetCenter.shared.reloadTimelines(ofKind: "takvim")
+        }
     }
 
     @ViewBuilder private var phoneSection: some View {
