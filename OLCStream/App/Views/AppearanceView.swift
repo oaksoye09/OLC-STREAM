@@ -35,6 +35,7 @@ struct AppearanceView: View {
                 Text("Alttaki seçili sekmenin ve düğmelerin rengi.")
             }
         }
+        .modifier(MenuTint())
         .navigationTitle("Görünüm")
         .navigationBarTitleDisplayMode(.inline)
     }

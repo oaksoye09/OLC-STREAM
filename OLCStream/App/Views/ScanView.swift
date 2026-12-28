@@ -53,6 +53,8 @@ struct ScanView: View {
     @AppStorage(CardDuration.key) private var chosenSeconds = CardDuration.automatic
     private var seconds: Double { chosenSeconds > 0 ? Double(chosenSeconds) : 12 }
 
+    private static let sender = "tara"
+
     private struct Turn: Equatable {
         let index: Int
         let isPlaying: Bool
@@ -97,7 +99,7 @@ struct ScanView: View {
         .stopsRadio()
         .onAppear {
             // Alttaki sayfanın ön izlemesi bağlantısını bıraksın.
-            NotificationCenter.default.post(name: .channelWillOpen, object: nil)
+            NotificationCenter.default.post(name: .channelWillOpen, object: Self.sender)
             isPaused = false
             UIApplication.shared.isIdleTimerDisabled = true
             // Sessiz moddayken de ses gelsin.
@@ -110,7 +112,10 @@ struct ScanView: View {
             progress = 0
             UIApplication.shared.isIdleTimerDisabled = false
         }
-        .onReceive(NotificationCenter.default.publisher(for: .channelWillOpen)) { _ in isPaused = true }
+        .onReceive(NotificationCenter.default.publisher(for: .channelWillOpen)) { opening in
+            // Kendi haberi, sayfa açıldıktan sonra ulaşır ve taramayı başlamadan durdururdu.
+            if opening.object as? String != Self.sender { isPaused = true }
+        }
         .task {
             if items.isEmpty { items = await pick() }
             isLoading = false
@@ -152,10 +157,15 @@ struct ScanView: View {
                     Artwork(item: media).frame(width: 110, height: 110).clipShape(.rect(cornerRadius: 18))
                 }
             }
-            .overlay { if !isPaused { player(of: item).id(index) } }
+            .overlay { if !isPaused { player(of: item).id(playerID(of: item)) } }
             .overlay { if !isPlaying { ProgressView().tint(.white).frame(maxHeight: .infinity, alignment: .bottom).padding() } }
             .overlay(alignment: .bottom) { ProgressView(value: progress).opacity(isPlaying ? 1 : 0) }
             .clipped()
+    }
+
+    /// Art arda gelen YouTube yayınları aynı oynatıcıda değişir, her birinde baştan kurulmaz.
+    private func playerID(of item: ScanItem) -> String {
+        if case .video(_, let list) = item { "youtube-\(WebVideoList.cameras.contains(list))" } else { "\(index)" }
     }
 
     @ViewBuilder

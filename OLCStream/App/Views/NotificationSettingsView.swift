@@ -20,6 +20,11 @@ struct NotificationSettingsView: View {
             }
             if notifier.isEnabled {
                 Section {
+                    Toggle("Yeni eklenen filmler", isOn: $notifier.announcesFilms)
+                } footer: {
+                    Text("Hesaplarına film eklenince tek bildirimde kaç film geldiğini ve ilk üçünün adını yazar.")
+                }
+                Section {
                     Toggle("Dizilerin yeni bölümleri", isOn: $notifier.announcesEpisodes)
                 } footer: {
                     Text("Favorilerindeki ve izlediğin dizilerin yeni bölümü çıktığı gün haber verir.")
@@ -51,7 +56,7 @@ struct NotificationSettingsView: View {
                 } header: {
                     Text("Sevdiğin türler")
                 } footer: {
-                    Text("Seçtiğin türe yeni film veya dizi eklenince haber verir.")
+                    Text(notifier.announcesFilms ? "Seçtiğin türe yeni dizi eklenince haber verir. Bu türlerdeki filmler yeni film bildiriminde başta yazar." : "Seçtiğin türe yeni film veya dizi eklenince haber verir.")
                 }
             }
         }

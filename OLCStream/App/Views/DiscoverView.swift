@@ -21,7 +21,6 @@ enum DiscoverPage: Hashable {
 /// "Keşfet": kullanıcının platformları ile resmi ve ücretsiz yayınlar.
 struct DiscoverView: View {
     @State private var opened: WebPage?
-    @State private var featured = FreeFilms.featured()
     @State private var newFilms = NewFilms.shared
     @State private var path: NavigationPath
 
@@ -60,6 +59,7 @@ struct DiscoverView: View {
                 case .followed: FollowedProgrammesView()
                 case .films:
                     GroupPage(title: "Ücretsiz filmler") {
+                        FreeMix(title: "Bugünün filmleri", cards: FreeCard.films)
                         RowGroup(title: "Türler") {
                             ForEach(FreeFilms.groups) { GroupRow(title: $0.genre, count: $0.films.count, value: $0) }
                         }
@@ -69,6 +69,7 @@ struct DiscoverView: View {
                         title: "Ücretsiz canlı TV",
                         note: "Kanallar yayıncının kendi adresinden açılır. Hesap eklemen gerekmez."
                     ) {
+                        FreeMix(title: "Kanallarda ne var?", cards: FreeCard.openChannels, isLive: true)
                         RowGroup(title: "Kanallar") {
                             OpenChannelRows()
                             GroupRow(
@@ -80,6 +81,7 @@ struct DiscoverView: View {
                     GroupPage(
                         title: "YouTube canlı yayınları", note: "Yayınlar sahiplerinin kendi YouTube kanalından açılır."
                     ) {
+                        FreeMix(title: "Şu an yayında", cards: FreeCard.live, isLive: true)
                         RowGroup(title: "Yayınlar") {
                             ForEach(WebVideoList.live.filter { !WebVideoList.cameras.contains($0) }) {
                                 VideoListRow(list: $0)
@@ -124,7 +126,7 @@ extension DiscoverView {
                     row("Takip ettiklerim", "bell.badge", .followed)
                     row("İzleme istatistiklerim", "chart.bar", .stats)
                 }
-                FeaturedFilms(films: featured)
+                FreeMix(title: "Ücretsiz filmler", cards: FreeCard.films)
                 if !newFilms.films.isEmpty { VideoShelf(list: newFilms.list) }
                 RowGroup(title: "İzle") {
                     GroupRow(
@@ -183,6 +185,7 @@ private struct CameraMenu: View {
             title: "Kameralar",
             note: "Ülke kameraları yol idarelerinin kendi adresindendir: Caltrans, DelDOT, Iowa DOT, data.gov.hk, Vegagerðin, NZ Transport Agency. Powered by TfL Open Data."
         ) {
+            FreeMix(title: "Kameralarda ne var?", cards: FreeCard.cameras, isLive: true)
             // Dokununca hemen oynayanlar üstte, kendi sitesinde açılanlar altta.
             RowGroup(title: "Türkiye") {
                 ForEach(WebVideoList.cameras.filter { $0.title == Self.turkey }) { list in
@@ -304,39 +307,22 @@ struct VideoListView: View {
     }
 
     var body: some View {
-        List(videos) { video in
-            NavigationLink(value: WatchRequest(video: video, list: list)) {
-                HStack(spacing: 12) {
-                    WebPicture(url: video.picture).frame(width: 112).clipShape(.rect(cornerRadius: 8))
-                    Text(video.name)
+        List {
+            if query.isEmpty { FreeMixRow(title: list.isLive ? "Şu an yayında" : "Göz at", cards: FreeCard.cards(list), isLive: list.isLive) }
+            ForEach(videos) { video in
+                NavigationLink(value: WatchRequest(video: video, list: list)) {
+                    HStack(spacing: 12) {
+                        WebPicture(url: video.picture).frame(width: 112).clipShape(.rect(cornerRadius: 8))
+                        Text(video.name)
+                    }
                 }
+                .videoPreview(video)
             }
-            .videoPreview(video)
         }
         .listStyle(.insetGrouped)
         .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: list.isLive ? "Kanal, ülke veya şehir ara" : "Ara")
         .navigationTitle(list.title)
         .navigationBarTitleDisplayMode(.inline)
-    }
-}
-
-/// Ekranın en üstündeki büyük, yana kaydırılan ücretsiz film kartları.
-struct FeaturedFilms: View {
-    let films: [FreeFilm]
-
-    var body: some View {
-        BigCards {
-            ForEach(films) { film in
-                NavigationLink(value: WatchRequest(video: film.video, list: list)) {
-                    BigCard(picture: film.backdrop, title: film.title, facts: film.facts)
-                }
-                .modifier(BigCardFrame())
-            }
-        }
-    }
-
-    private var list: WebVideoList {
-        WebVideoList(title: "Bugünün filmleri", videos: films.map(\.video))
     }
 }
 
@@ -589,6 +575,7 @@ struct FreeFilmsView: View {
 
     var body: some View {
         ScrollView {
+            FreeMix(title: "Göz at", cards: group.films.map { FreeCard($0) }).padding(.top)
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 160), spacing: 12, alignment: .top)], spacing: 18) {
                 ForEach(group.films) { FilmCard(film: $0, list: group.list) }
             }

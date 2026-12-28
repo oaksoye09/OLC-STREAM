@@ -7,6 +7,8 @@ struct YouTubePlayer: UIViewRepresentable {
     let video: WebVideo
     var isMuted = false
     var showsControls = true
+    /// Videonun başlayacağı saniye.
+    var startsAt = 0
     let onFailure: () -> Void
     /// Oynatıcıdaki YouTube bağlantılarına dokununca çağrılır.
     let openPage: (URL) -> Void
@@ -32,7 +34,7 @@ struct YouTubePlayer: UIViewRepresentable {
         view.scrollView.isScrollEnabled = false
         view.scrollView.contentInsetAdjustmentBehavior = .never
         context.coordinator.video = video
-        view.loadHTMLString(Self.page.replacing("MUTED", with: isMuted ? "1" : "0").replacing("CONTROLS", with: showsControls ? "1" : "0"), baseURL: Coordinator.origin)
+        view.loadHTMLString(Self.page.replacing("MUTED", with: isMuted ? "1" : "0").replacing("CONTROLS", with: showsControls ? "1" : "0").replacing("STARTS", with: startsAt > 0 ? "&start=\(startsAt)" : ""), baseURL: Coordinator.origin)
         return view
     }
 
@@ -124,7 +126,7 @@ struct YouTubePlayer: UIViewRepresentable {
             ready = false;
             var started = wanted;
             document.getElementById("box").innerHTML = '<iframe id="p" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>';
-            document.getElementById("p").src = address + "enablejsapi=1&playsinline=1&autoplay=1&mute=MUTED&controls=CONTROLS&rel=0&origin=" + encodeURIComponent(location.origin);
+            document.getElementById("p").src = address + "enablejsapi=1&playsinline=1&autoplay=1&mute=MUTED&controls=CONTROLS&rel=0STARTS&origin=" + encodeURIComponent(location.origin);
             player = new YT.Player("p", { events: {
                 onReady: function (event) {
                     ready = true;
