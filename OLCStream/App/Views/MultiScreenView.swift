@@ -41,8 +41,8 @@ struct MultiScreenView: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        // Kanalların düğmeleri üstte olduğu için altta durur.
-        .overlay(alignment: .bottom) { ClockWeatherBadge().padding(8) }
+        // Kanalların düğmeleri üstte olduğu için yer seçilmediyse altta durur.
+        .overlay { PlacedClockWeather(usual: .bottom) }
         .background { Color.black.ignoresSafeArea() }
         .environment(\.colorScheme, .dark)
         .navigationTitle("Çoklu ekran")

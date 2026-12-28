@@ -89,7 +89,6 @@ struct LiveSettingsView: View {
             } footer: {
                 Text("Hesabını verenler özel bir User-Agent istediyse buraya yaz. Boşsa oynatıcının kendi adı gider.")
             }
-            ClockWeatherSettings()
             Section {
                 Picker("Canlı TV açılışı", selection: $opening) {
                     ForEach(LiveOpening.allCases) { Text($0.name).tag($0) }

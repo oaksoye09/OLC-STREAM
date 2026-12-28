@@ -309,11 +309,7 @@ struct LivePlayerView: View {
             if showsControls {
                 controls
             } else {
-                ClockWeatherBadge()
-                    .padding(.vertical, 10)
-                    .padding(.horizontal, isFullscreen ? 60 : 12)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
-                    .allowsHitTesting(false)
+                PlacedClockWeather(usual: .topTrailing, sideSpace: isFullscreen ? 60 : 12)
             }
         }
         .contentShape(.rect)

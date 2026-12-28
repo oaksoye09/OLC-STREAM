@@ -236,10 +236,7 @@ private struct PlayerSurface: View {
     private var overlay: some View {
         ZStack {
             // Oynatıcının kendi düğmeleri köşelerdedir. Bu katman uygulamanın ortamını almaz, hava elden verilir.
-            ClockWeatherBadge()
-                .environment(weather)
-                .padding(10)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            PlacedClockWeather(usual: .top, bottomSpace: 70).environment(weather)
             if playback.showsPauseInfo { PauseInfo(about: about).transition(.opacity) }
             if let subtitles { CaptionView(subtitles: subtitles) { playback.player.currentTime().seconds } }
         }
