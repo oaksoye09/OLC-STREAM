@@ -56,6 +56,8 @@ extension Error {
             return "Bu bir M3U kanal listesi değil."
         case .cloudflare:
             return "Site Cloudflare doğrulaması gösterdi, içerik okunamadı. Biraz sonra yeniden dene."
+        case .siteUnavailable(let status):
+            return "Site şu an yanıt vermiyor (kod \(status)). Biraz sonra yeniden dene."
         case nil:
             return "Beklenmeyen bir sorun oluştu. Yeniden dene."
         }

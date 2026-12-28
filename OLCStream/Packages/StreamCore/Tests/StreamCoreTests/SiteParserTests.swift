@@ -5,15 +5,17 @@ import Testing
 
 private final class FakeSite: HTTPFetching, @unchecked Sendable {
     let pages: [String: String]
+    let statuses: [Int]
     var requests: [HTTPRequest] = []
 
-    init(pages: [String: String]) {
+    init(pages: [String: String], statuses: [Int] = []) {
         self.pages = pages
+        self.statuses = statuses
     }
 
     func data(for request: HTTPRequest) async throws -> Data {
         requests.append(request)
-        guard let body = pages[request.url.absoluteString] else { throw SourceError.httpStatus(404) }
+        guard let body = pages[request.url.absoluteString] else { throw SourceError.httpStatus(statuses.first ?? 404) }
         return Data(body.utf8)
     }
 }
@@ -88,7 +90,16 @@ private final class FakeSite: HTTPFetching, @unchecked Sendable {
         await #expect(throws: SourceError.cloudflare) {
             _ = try await client.catalog(for: .movie)
         }
+        #expect(http.requests.count == 4)
         #expect(http.requests.allSatisfy { $0.headers["User-Agent"]?.contains("Chrome") == true })
+    }
+
+    @Test func cloudflareStatusOnHomeIsCloudflare() async {
+        let http = FakeSite(pages: [:], statuses: [451])
+        let client = ScraperSiteClient(url: URL(string: "https://www.hdfilmcehennemi.is")!, http: http)
+        await #expect(throws: SourceError.cloudflare) {
+            _ = try await client.catalog(for: .movie)
+        }
     }
 
     @Test func buildsSectionsFromCategories() async throws {
