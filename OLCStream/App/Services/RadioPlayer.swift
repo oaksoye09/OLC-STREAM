@@ -501,7 +501,7 @@ final class RadioPlayer {
                 .flatMap(AVAudioSession.RouteChangeReason.init)
             guard reason == .oldDeviceUnavailable else { return }
             MainActor.assumeIsolated {
-                if let self, isOn { pauseForSystem() }
+                if let self, self.isOn { self.pauseForSystem() }
             }
         }
     }
