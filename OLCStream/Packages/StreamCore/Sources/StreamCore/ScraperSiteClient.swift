@@ -23,14 +23,20 @@ public struct ScraperSiteClient: Sendable {
         var covered = Set<String>()
 
         if !categories.isEmpty {
+            let site = self
+            let http = self.http
             let results = await withTaskGroup(of: (Int, Result<Catalog.Section, any Error>).self) { group in
                 for (index, category) in categories.enumerated() {
                     guard let url = URL(string: category.id) else { continue }
+                    let path = category.id
+                    let name = category.name
                     group.addTask {
                         do {
-                            let page = try await html(at: url)
-                            let items = ScraperSite.items(fromHTML: page, base: base).filter { $0.kind == kind }
-                            let section = Catalog.Section(category: category, items: items)
+                            let page = try await site.html(at: url, http: http)
+                            let items = ScraperSite.items(fromHTML: page, base: site.base)
+                                .filter { $0.kind == kind }
+                            let section = Catalog.Section(
+                                category: MediaCategory(id: path, name: name), items: items)
                             return (index, .success(section))
                         } catch {
                             return (index, .failure(error))
@@ -85,6 +91,10 @@ public struct ScraperSiteClient: Sendable {
     }
 
     private func html(at url: URL) async throws -> String {
+        try await html(at: url, http: http)
+    }
+
+    private func html(at url: URL, http: any HTTPFetching) async throws -> String {
         let data = try await http.data(from: url)
         return String(decoding: data, as: UTF8.self)
     }
