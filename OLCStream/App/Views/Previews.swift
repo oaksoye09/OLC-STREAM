@@ -74,6 +74,10 @@ struct SilentChannel: View {
     let item: MediaItem
     /// Kaydırırken geçilen her kanala bağlanmamak için beklenen süre.
     var delay: Duration = .zero
+    /// Tarama ekranı sesi açar.
+    var hasSound = false
+    var onReady: () -> Void = {}
+    var onFailure: () -> Void = {}
     @State private var player = AVPlayer()
     @State private var embedded: VLCPlayback?
 
@@ -86,17 +90,18 @@ struct SilentChannel: View {
         .task {
             guard (try? await Task.sleep(for: delay)) != nil else { return }
             // Sessiz de olsa oynatmak başka uygulamadaki müziği durdurur.
-            while AVAudioSession.sharedInstance().isOtherAudioPlaying {
+            while !hasSound, AVAudioSession.sharedInstance().isOtherAudioPlaying {
                 guard (try? await Task.sleep(for: .seconds(3))) != nil else { return }
             }
             for attempt in 0..<2 {
                 // Sunucunun eski bağlantıyı bırakması beklenir, çoğu hesap tek bağlantıya izin verir.
                 if attempt > 0 { guard (try? await Task.sleep(for: .seconds(1))) != nil else { return } }
-                if await open() { return }
+                if await open() { return onReady() }
                 close()
                 if Task.isCancelled { return }
             }
             NotificationCenter.default.post(name: .channelPreviewFailed, object: item.id)
+            onFailure()
         }
         .onDisappear(perform: close)
     }
@@ -116,8 +121,8 @@ struct SilentChannel: View {
             let stream = StreamIdentity.item(url: url)
             stream.preferredForwardBufferDuration = 1
             // Küçük görüntü için en düşük kalite yeter, mobil internet harcanmaz.
-            stream.preferredPeakBitRate = 1_500_000
-            player.isMuted = true
+            stream.preferredPeakBitRate = hasSound ? 4_000_000 : 1_500_000
+            player.isMuted = !hasSound
             player.replaceCurrentItem(with: stream)
             player.play()
             // Bazı yayınlarda hata vermeden bekler veya yalnızca sesi çalar, görüntünün boyutu gelmez.
@@ -125,7 +130,7 @@ struct SilentChannel: View {
             player.replaceCurrentItem(with: nil)
             guard (try? await Task.sleep(for: .seconds(1))) != nil else { return false }
         }
-        let playback = VLCPlayback(url: model.rawLiveURL(for: item) ?? url, opensFast: true, buffer: 0, isSilent: true)
+        let playback = VLCPlayback(url: model.rawLiveURL(for: item) ?? url, opensFast: true, buffer: 0, isSilent: !hasSound)
         embedded = playback
         playback.play()
         return await waits(8, for: { playback.time > 0 }, orUntil: { playback.phase == .failed || playback.phase == .ended })

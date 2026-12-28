@@ -157,26 +157,37 @@ struct TitlePreview: View {
 
     @Environment(AppModel.self) private var model
     let item: MediaItem
+    /// Tarama ekranı sesi açar.
+    var hasSound = false
+    var onReady: () -> Void = {}
+    var onFailure: () -> Void = {}
     @State private var player = AVPlayer()
     @State private var embedded: VLCPlayback?
 
     var body: some View {
         ZStack {
             PreviewLayer(player: player)
-            if let embedded { EmbeddedSurface(playback: embedded).opacity(embedded.phase == .playing ? 1 : 0) }
+            if let embedded { EmbeddedSurface(playback: embedded).opacity(embedded.time > 0 ? 1 : 0) }
         }
         .task {
-            // Kaydırırken geçilen her filme bağlanılmaz. Oynatmak başka uygulamadaki müziği durdurabilir.
-            guard (try? await Task.sleep(for: .seconds(1.5))) != nil,
-                !AVAudioSession.sharedInstance().isOtherAudioPlaying, let url = await address(), !Task.isCancelled
-            else { return }
-            await play(url)
+            // Kaydırırken geçilen her filme bağlanılmaz. Sessiz de olsa oynatmak başka uygulamadaki müziği durdurabilir.
+            if !hasSound {
+                guard (try? await Task.sleep(for: .seconds(1.5))) != nil,
+                    !AVAudioSession.sharedInstance().isOtherAudioPlaying
+                else { return }
+            }
+            if let url = await address(), !Task.isCancelled, await play(url) { return onReady() }
+            guard !Task.isCancelled else { return }
+            close()
+            onFailure()
         }
-        .onDisappear {
-            player.replaceCurrentItem(with: nil)
-            embedded?.stop()
-            embedded = nil
-        }
+        .onDisappear(perform: close)
+    }
+
+    private func close() {
+        player.replaceCurrentItem(with: nil)
+        embedded?.stop()
+        embedded = nil
     }
 
     private func address() async -> URL? {
@@ -185,31 +196,42 @@ struct TitlePreview: View {
         return try? await model.streams(for: .episode(episode, series: item)).first?.url
     }
 
-    /// Jenerik yerine filmin içinden bir yer gösterilir.
-    private func play(_ url: URL) async {
-        if PlaybackSupport.needsEmbeddedPlayer(url) {
-            let playback = VLCPlayback(url: url, opensFast: true, buffer: 0, isSilent: true)
-            embedded = playback
-            playback.play()
-            await whenKnown { playback.length } then: { playback.seek(to: $0 * 0.15) }
-        } else {
+    /// Jenerik yerine filmin içinden bir yer gösterilir. Görüntü gelince `true` döner.
+    private func play(_ url: URL) async -> Bool {
+        if !PlaybackSupport.needsEmbeddedPlayer(url) {
             let stream = StreamIdentity.item(url: url)
-            stream.preferredPeakBitRate = 1_500_000
-            player.isMuted = true
+            stream.preferredPeakBitRate = hasSound ? 4_000_000 : 1_500_000
+            player.isMuted = !hasSound
             player.replaceCurrentItem(with: stream)
             player.play()
-            await whenKnown { stream.duration.seconds } then: {
-                player.seek(to: CMTime(seconds: $0 * 0.15, preferredTimescale: 600))
+            if await waits(8, for: { stream.presentationSize != .zero }, orUntil: { stream.status == .failed }) {
+                let length = stream.duration.seconds
+                if length.isFinite, length > 0 {
+                    await player.seek(to: CMTime(seconds: length * 0.15, preferredTimescale: 600))
+                }
+                return !Task.isCancelled
             }
+            // iPhone'un oynatıcısı açamadı, bağlantı bırakılınca VLC denenir.
+            player.replaceCurrentItem(with: nil)
+            guard (try? await Task.sleep(for: .seconds(1))) != nil else { return false }
         }
+        let playback = VLCPlayback(url: url, opensFast: true, buffer: 0, isSilent: !hasSound)
+        embedded = playback
+        playback.play()
+        let hasFailed = { playback.phase == .failed || playback.phase == .ended }
+        guard await waits(12, for: { playback.time > 0 && playback.length > 0 }, orUntil: hasFailed) else {
+            return playback.time > 0
+        }
+        playback.seek(to: playback.length * 0.15)
+        return true
     }
 
-    private func whenKnown(_ length: () -> Double, then seek: (Double) -> Void) async {
-        for _ in 0..<40 {
-            guard (try? await Task.sleep(for: .milliseconds(500))) != nil else { return }
-            let length = length()
-            if length.isFinite, length > 0 { return seek(length) }
+    private func waits(_ seconds: Int, for isReady: () -> Bool, orUntil hasFailed: () -> Bool) async -> Bool {
+        for _ in 0..<(seconds * 5) {
+            if isReady() { return true }
+            guard !hasFailed(), (try? await Task.sleep(for: .milliseconds(200))) != nil else { return false }
         }
+        return isReady()
     }
 }
 
@@ -239,13 +261,17 @@ final class SongMix {
         round += 1
     }
 
+    /// Favoriler ve Türkiye'de en çok dinlenenler.
+    func loadStations(favorites: [RadioStation]) async {
+        guard stations.isEmpty else { return }
+        let popular = (try? await RadioDirectory(http: URLSessionFetcher()).stations(in: "TR")) ?? []
+        guard !Task.isCancelled, stations.isEmpty else { return }
+        let liked = Set(favorites.map(\.id))
+        stations = favorites + popular.prefix(80).filter { !liked.contains($0.id) }
+    }
+
     func load(favorites: [RadioStation]) async {
-        if stations.isEmpty {
-            let popular = (try? await RadioDirectory(http: URLSessionFetcher()).stations(in: "TR")) ?? []
-            guard !Task.isCancelled else { return }
-            let liked = Set(favorites.map(\.id))
-            stations = favorites + popular.prefix(80).filter { !liked.contains($0.id) }
-        }
+        await loadStations(favorites: favorites)
         guard !stations.isEmpty else { return }
         // Şarkı adı göndermeyen radyolar çok, yeterince kart çıkana kadar birkaç grup denenir.
         var found: [Card] = []
@@ -284,13 +310,7 @@ struct SongCarousel: View {
 
     var body: some View {
         MixCarousel(title: "Şu an çalan şarkılar", items: mix.cards, pause: .seconds(8), finished: mix.next) {
-            HStack(spacing: 8) {
-                Button(radio.isScanning ? "Burada kal" : "Tara", systemImage: radio.isScanning ? "checkmark" : "forward") {
-                    if radio.isScanning { radio.endScan() } else { radio.scan(mix.stations.shuffled()) }
-                }
-                .accessibilityHint(radio.isScanning ? "Çalan radyoda kalır" : "Radyoları sırayla onar saniye çalar")
-                Button("Karıştır", systemImage: "shuffle") { mix.shuffle() }.labelStyle(.iconOnly)
-            }
+            Button("Karıştır", systemImage: "shuffle") { mix.shuffle() }.labelStyle(.iconOnly)
         } card: { card, _ in
             Button { radio.play(card.station, in: mix.cards.map(\.station)) } label: { label(card) }
                 .accessibilityHint("Radyoyu açar")
