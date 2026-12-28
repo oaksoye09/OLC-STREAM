@@ -65,6 +65,16 @@ struct RadioView: View {
         }
         .navigationTitle("Radyo")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            Button(radio.isScanning ? "Burada kal" : "Tara") {
+                if radio.isScanning { return radio.endScan() }
+                Task {
+                    await songs.loadStations(favorites: radio.favorites)
+                    radio.scan(songs.stations.shuffled())
+                }
+            }
+            .accessibilityHint(radio.isScanning ? "Çalan radyoda kalır" : "Radyoları sırayla onar saniye çalar")
+        }
         .safeAreaInset(edge: .bottom) { RadioBar() }
         .task { await model.loadIfNeeded(.live) }
         .task(id: "\(showsSongs)-\(songs.round)") { if showsSongs { await songs.load(favorites: radio.favorites) } }

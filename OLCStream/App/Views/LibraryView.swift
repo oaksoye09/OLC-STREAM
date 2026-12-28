@@ -21,6 +21,7 @@ struct LibraryView: View {
                 .navigationTitle(kind.title)
                 .mediaDestinations()
                 .navigationDestination(for: MultiScreen.self) { _ in MultiScreenView() }
+                .navigationDestination(for: Scan.self) { ScanView(kind: $0.kind) }
                 .toolbar {
                     CategoryLockButton()
                     accountMenu
@@ -109,6 +110,9 @@ struct LibraryView: View {
                 .toolbar {
                     ToolbarItem(placement: .topBarLeading) {
                         Button("Sırala", systemImage: "arrow.up.arrow.down") { showsArrange = true }
+                    }
+                    if !catalog.isEmpty {
+                        ToolbarItem(placement: .topBarTrailing) { NavigationLink("Tara", value: Scan(kind: kind)) }
                     }
                     if kind == .live {
                         ToolbarItem(placement: .topBarLeading) {
