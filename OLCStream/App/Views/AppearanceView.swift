@@ -52,12 +52,19 @@ struct AppIconView: View {
     var body: some View {
         List {
             Section {
-                Toggle(isOn: $daily) { Label("Günlük karışık", systemImage: "shuffle") }
+                Toggle(isOn: $daily) {
+                    Label {
+                        Text("Günlük karışık")
+                        Text("Günde bir kez, uygulamadan çıkınca başka simgeye geçer.").font(.footnote).foregroundStyle(.secondary)
+                    } icon: {
+                        Image(systemName: "shuffle")
+                    }
+                }
             } footer: {
-                Text("Simge günde bir kez, uygulamadan çıkınca kendiliğinden değişir. iPhone o anda izin vermezse uygulamayı bir sonraki açışında değişir ve bunu bildirir.")
+                Text("iPhone o anda izin vermezse simge bir sonraki açışında değişir.")
             }
-            themes("Manzaralar", IconTheme.views)
-            themes("Ekran ve müzik", IconTheme.screen)
+            themes("Manzaralar", "Kapadokya'dan Boğaz'a.", IconTheme.views)
+            themes("Ekran ve müzik", "Sinema, televizyon ve plak.", IconTheme.screen)
             Section {
                 grid {
                     ForEach(AppColor.allCases) { color in
@@ -79,8 +86,8 @@ struct AppIconView: View {
         .navigationBarTitleDisplayMode(.inline)
     }
 
-    private func themes(_ title: String, _ items: [IconTheme]) -> some View {
-        Section(title) {
+    private func themes(_ title: String, _ subtitle: String, _ items: [IconTheme]) -> some View {
+        Section {
             grid {
                 ForEach(items) { item in
                     Button { choose(item) } label: {
@@ -89,6 +96,12 @@ struct AppIconView: View {
                     .buttonStyle(.plain)
                 }
             }
+        } header: {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(.title3.bold()).foregroundStyle(.primary)
+                Text(subtitle).font(.footnote)
+            }
+            .textCase(nil)
         }
     }
 
@@ -124,8 +137,13 @@ private struct IconChoice: View {
                 .environment(\.colorScheme, alwaysDark ? .dark : scheme)
                 .clipShape(.rect(cornerRadius: 15))
                 .padding(4)
-                .overlay {
-                    if isChosen { RoundedRectangle(cornerRadius: 19).strokeBorder(.primary, lineWidth: 2.5) }
+                .overlay(alignment: .topTrailing) {
+                    if isChosen {
+                        Image(systemName: "checkmark.circle.fill")
+                            .font(.title3)
+                            .symbolRenderingMode(.palette)
+                            .foregroundStyle(.black, .yellow)
+                    }
                 }
                 .frame(width: 72, height: 72)
             Text(name).font(.caption).multilineTextAlignment(.center)
