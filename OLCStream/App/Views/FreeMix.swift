@@ -59,6 +59,12 @@ struct FreeCard: Identifiable, Hashable {
         return RadioStation(id: id, name: title, url: url, logo: picture, country: "", tags: nil)
     }
 
+    /// Küçük pencerede açılabilen yayın. YouTube buna izin vermez.
+    @MainActor var track: LockTrack? {
+        guard case .stream(let url) = source else { return nil }
+        return LockTrack(RadioStation(id: id, name: title, url: url, logo: picture, country: "", tags: nil), isSilent: isSilent)
+    }
+
     var video: WebVideo? {
         if case .youTube(let video, _) = source { video } else { nil }
     }
@@ -94,7 +100,7 @@ struct FreeMix: View {
             MixCarousel(
                 title: title, items: shown, pause: .seconds(25), waitsForPlayback: plays, finished: { page += 1 },
                 stopInsets: EdgeInsets(top: 0, leading: 0, bottom: 12, trailing: 16 + StopButton.size + 8),
-                lockTour: lockTour(all)
+                lockTour: lockTour(all), floatingTour: floatingTour(all)
             ) {
                 HStack(spacing: 8) {
                     if plays, shown.contains(where: { !$0.isSilent }) { PreviewSoundButton() }
@@ -120,6 +126,13 @@ extension FreeMix {
     private func lockTour(_ cards: [FreeCard]) -> LockTour? {
         guard cards.contains(where: { $0.station != nil }) else { return nil }
         return LockTour(section: .discover, isAudible: plays && hasSound) { cards.compactMap(\.station).map { LockTrack($0) } }
+    }
+}
+
+extension FreeMix {
+    private func floatingTour(_ cards: [FreeCard]) -> LockTour? {
+        guard cards.contains(where: { $0.track != nil }) else { return nil }
+        return LockTour(section: .discover, isAudible: hasSound) { cards.compactMap { $0.track } }
     }
 }
 

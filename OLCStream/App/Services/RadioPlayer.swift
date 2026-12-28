@@ -259,6 +259,7 @@ final class RadioPlayer {
     }
 
     private func tune(to station: RadioStation, in list: [RadioStation]) {
+        FloatingTour.shared.stop()
         self.list = list
         self.station = station
         try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .default)
