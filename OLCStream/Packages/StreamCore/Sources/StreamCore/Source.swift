@@ -9,6 +9,8 @@ public struct Source: Identifiable, Hashable, Codable, Sendable {
         case plex
         case addon
         case stalker
+        /// Uygulamayla gelen telifsiz sinema arşivi. Kullanıcının hesabı yoktur.
+        case publicDomain
     }
 
     public let id: UUID
@@ -25,6 +27,7 @@ public struct Source: Identifiable, Hashable, Codable, Sendable {
         switch kind {
         case .xtream, .addon, .stalker: MediaKind.allCases
         case .plex: [.movie, .series]
+        case .publicDomain: [.movie]
         case .playlistURL, .playlistFile: [.live]
         }
     }

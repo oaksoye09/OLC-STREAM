@@ -10,13 +10,13 @@ struct AccountsView: View {
     private static let version =
         Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
 
-    private var addonCount: Int { model.sources.count { $0.kind == .addon } }
+    private var addonCount: Int { model.sources.count { $0.kind == .addon || $0.kind == .publicDomain } }
 
     var body: some View {
         NavigationStack {
             List {
                 Section {
-                    ForEach(model.sources.filter { $0.kind != .addon }) { source in
+                    ForEach(model.sources.filter { $0.kind != .addon && $0.kind != .publicDomain }) { source in
                         NavigationLink { AccountDetailView(id: source.id) } label: { SourceRow(source: source) }
                         .swipeActions {
                             Button("Sil", systemImage: "trash", role: .destructive) { model.remove(source) }

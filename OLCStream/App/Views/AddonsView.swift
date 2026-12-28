@@ -42,6 +42,7 @@ struct AddonsView: View {
             } footer: {
                 Text("Adresi kopyalayıp Yapıştır'a dokunursan eklenti hemen kurulur. Stremio biçimindeki, listesi olan eklentiler çalışır. Yayın vermeyen eklentide film, eklediğin hesaplarda varsa oradan açılır. Yalnızca güvendiğin ve izleme hakkın olan içerik sunan eklentileri kur.")
             }
+            PublicDomainSection()
             Section("Kurulu eklentiler") {
                 if addons.isEmpty { Text("Henüz kurulu eklenti yok").foregroundStyle(.secondary) }
                 ForEach(addons) { addon in
@@ -67,6 +68,33 @@ struct AddonsView: View {
             } catch {
                 failure = error.userMessage
             }
+        }
+    }
+}
+
+/// Uygulamayla gelen telifsiz sinema arşivi: açma kapama, silme ve geri ekleme.
+private struct PublicDomainSection: View {
+    @Environment(AppModel.self) private var model
+
+    private var source: Source? { model.sources.first { $0.kind == .publicDomain } }
+
+    var body: some View {
+        Section {
+            if let source {
+                let isShown = model.isShown(source)
+                Toggle(isOn: Binding(get: { isShown }, set: { model.setShown($0, source) })) {
+                    Label(source.name, systemImage: "film.stack")
+                }
+                .disabled(isShown && !model.canHideMore)
+                Button("Sil", systemImage: "trash", role: .destructive) { model.remove(source) }
+            } else {
+                Button("\(PublicDomainCinema.name) ekle", systemImage: "plus") { model.addPublicDomain() }
+            }
+            Link("Kaynak: Archive Watch", destination: PublicDomainCinema.website)
+        } header: {
+            Text("Hazır eklenti")
+        } footer: {
+            Text("Internet Archive'daki eski filmler, hesap istemez. Yalnızca ABD'de telif süresi yaşından dolayı dolmuş veya telifsiz olduğu ayrıca bilinen filmler listelenir. Başka ülkelerde koruma sürüyor olabilir. Çoğu sessiz veya İngilizce.")
         }
     }
 }

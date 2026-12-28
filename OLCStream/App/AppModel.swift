@@ -85,7 +85,9 @@ final class AppModel {
     }
 
     static func live() -> AppModel {
-        AppModel(http: URLSessionFetcher(), secrets: DeviceSecretStore(files: .live), store: .live)
+        let model = AppModel(http: URLSessionFetcher(), secrets: DeviceSecretStore(files: .live), store: .live)
+        model.addPublicDomainOnce()
+        return model
     }
 
     // MARK: - Hesaplar
@@ -134,6 +136,19 @@ final class AppModel {
         try secrets.save(.addon(url), for: source.id)
         addonClients[source.id] = client
         add(source)
+    }
+
+    /// Telifsiz arşiv ilk açılışta kendiliğinden eklenir. Kullanıcı silerse geri gelmez.
+    private func addPublicDomainOnce() {
+        let key = "telifsizSinemaEklendi"
+        guard !UserDefaults.standard.bool(forKey: key) else { return }
+        UserDefaults.standard.set(true, forKey: key)
+        addPublicDomain()
+    }
+
+    func addPublicDomain() {
+        guard !sources.contains(where: { $0.kind == .publicDomain }) else { return }
+        add(Source(id: PublicDomainCinema.sourceID, name: PublicDomainCinema.name, kind: .publicDomain))
     }
 
     func addonDetails(of source: Source, renewing: Bool) async throws -> AddonDetails {
@@ -340,7 +355,7 @@ final class AppModel {
         }
     }
 
-    var defaultName: String { "IPTV \(sources.count + 1)" }
+    var defaultName: String { "IPTV \(sources.count { $0.kind != .publicDomain } + 1)" }
 
     private func add(_ source: Source) {
         sources.append(source)
@@ -754,6 +769,9 @@ final class AppModel {
     }
 
     private func client(for sourceID: UUID?) throws -> XtreamClient {
+        if sourceID == PublicDomainCinema.sourceID {
+            return XtreamClient(account: PublicDomainCinema.account, http: http)
+        }
         guard let sourceID, case .xtream(let account)? = try secrets.secret(for: sourceID) else {
             throw StorageError()
         }
@@ -775,6 +793,8 @@ final class AppModel {
         case .addon:
             let client = try await addonClient(for: source.id)
             return try await Self.fetchAddon(kind, client: client, store: store, id: source.id)
+        case .publicDomain:
+            return try await Self.fetchPublicDomain(http: http, store: store, id: source.id)
         case .stalker:
             return try await Self.fetchStalker(kind, client: try stalkerClient(for: source.id), store: store, id: source.id)
         }
@@ -816,6 +836,15 @@ final class AppModel {
     }
 
     @concurrent
+    private nonisolated static func fetchPublicDomain(
+        http: any HTTPFetching, store: LibraryStore, id: UUID
+    ) async throws -> Catalog {
+        let catalog = try await PublicDomainCinema.catalog(http: http)
+        try? store.cache(catalog, .movie, for: id)
+        return catalog
+    }
+
+    @concurrent
     private nonisolated static func fetchStalker(
         _ kind: MediaKind, client: StalkerClient, store: LibraryStore, id: UUID
     ) async throws -> Catalog {
@@ -844,7 +873,7 @@ final class AppModel {
         _ kind: MediaKind, source: Source, store: LibraryStore
     ) async throws -> Catalog {
         switch source.kind {
-        case .xtream, .plex, .addon, .stalker: try store.cachedCatalog(kind, for: source.id)
+        case .xtream, .plex, .addon, .stalker, .publicDomain: try store.cachedCatalog(kind, for: source.id)
         case .playlistURL, .playlistFile: try M3UPlaylist.catalog(from: store.playlist(for: source.id))
         }
     }
