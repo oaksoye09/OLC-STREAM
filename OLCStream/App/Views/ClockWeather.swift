@@ -3,7 +3,7 @@ import SwiftUI
 
 /// Sayfalardaki hava ve saat satırının yeri.
 enum PageWeatherSpot: String, CaseIterable, Identifiable {
-    case top, bottom, hidden
+    case aboveBar, top, bottom, hidden
 
     static let storageKey = "havaSayfaYeri"
 
@@ -11,7 +11,8 @@ enum PageWeatherSpot: String, CaseIterable, Identifiable {
 
     var name: String {
         switch self {
-        case .top: "En üstte"
+        case .aboveBar: "En üstte"
+        case .top: "Üst düğmelerin altında"
         case .bottom: "En altta"
         case .hidden: "Kapalı"
         }
@@ -97,7 +98,17 @@ struct ClockWeatherBadge: View {
     }
 }
 
+extension EnvironmentValues {
+    /// Sayfanın düğmelerinin üstünde, bütün sekmeler için ortak hava satırı duruyor mu.
+    @Entry var hasSharedWeatherRow = false
+}
+
 extension View {
+    /// Hava satırını sayfaların kendi düğmelerinin de üstüne koyar. Oynatıcıda ve yan çevrilince yer kaplamaz.
+    func weatherAboveBars() -> some View {
+        modifier(WeatherAboveBars())
+    }
+
     /// Sekmelerin en üstünde (arama alanının da üstünde) veya en altında duran hava ve saat.
     func weatherOnTop() -> some View {
         safeAreaInset(edge: .top, spacing: 0) { ClockWeatherRow(edge: .top) }
@@ -107,6 +118,21 @@ extension View {
     /// Büyük sayfa adı hava satırının altında durur, sistemin başlığı hep en üstte kalırdı.
     func weatherOnTop(above title: String) -> some View {
         modifier(WeatherAndTitle(title: title))
+    }
+}
+
+private struct WeatherAboveBars: ViewModifier {
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
+    @AppStorage(PageWeatherSpot.storageKey) private var spot = PageWeatherSpot.aboveBar
+    @State private var presence = PlayerPresence.shared
+
+    func body(content: Content) -> some View {
+        let isShown = spot == .aboveBar && presence.openPlayers == 0 && verticalSizeClass != .compact
+        VStack(spacing: 0) {
+            if isShown { ClockWeatherRow(edge: nil) }
+            content.environment(\.hasSharedWeatherRow, isShown)
+        }
+        .background { Color(.systemBackground).ignoresSafeArea() }
     }
 }
 
@@ -157,17 +183,28 @@ private struct WeatherAndTitle: ViewModifier {
 
 /// Sekmelerdeki şehir, hava ve saat satırı. Seçilen yer bu kenar değilse yer kaplamaz.
 struct ClockWeatherRow: View {
-    let edge: VerticalEdge
-    @AppStorage(PageWeatherSpot.storageKey) private var spot = PageWeatherSpot.top
+    /// Sayfanın içindeki kenar. Bütün sekmelerin üstündeki ortak satırda boştur.
+    let edge: VerticalEdge?
+    @Environment(\.hasSharedWeatherRow) private var hasSharedRow
+    @AppStorage(PageWeatherSpot.storageKey) private var spot = PageWeatherSpot.aboveBar
     @Environment(WeatherModel.self) private var model
     @AppStorage(WeatherModel.clockKey) private var showsClock = true
     @AppStorage(WeatherModel.weatherKey) private var showsWeather = true
 
     private var weather: Weather? { showsWeather ? model.weather : nil }
 
+    private var isHere: Bool {
+        switch edge {
+        case nil: true
+        // Ortak satırın olmadığı pencerelerde ve oynatıcı sayfalarında satır sayfanın içinde durur.
+        case .top: spot == .top || (spot == .aboveBar && !hasSharedRow)
+        case .bottom: spot == .bottom
+        }
+    }
+
     var body: some View {
         Group {
-            if spot == (edge == .top ? .top : .bottom), weather != nil || showsClock {
+            if isHere, weather != nil || showsClock {
                 HStack {
                     if let weather {
                         Label {
@@ -213,7 +250,7 @@ struct ClockWeatherSettings: View {
     @AppStorage(WeatherModel.providerKey) private var provider = ""
     @AppStorage(WeatherModel.openWeatherKey) private var openWeatherKey = ""
     @AppStorage(WeatherModel.forecaKey) private var forecaKey = ""
-    @AppStorage(PageWeatherSpot.storageKey) private var pageSpot = PageWeatherSpot.top
+    @AppStorage(PageWeatherSpot.storageKey) private var pageSpot = PageWeatherSpot.aboveBar
     @AppStorage(PlayerWeatherSpot.storageKey) private var playerSpot = PlayerWeatherSpot.automatic
     @State private var placeText = ""
     @State private var isSearching = false
