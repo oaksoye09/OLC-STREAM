@@ -29,14 +29,7 @@ struct RadioView: View {
             switch part {
             case .genres:
                 List {
-                    if showsSongs, !songs.cards.isEmpty {
-                        Section {
-                            SongCarousel(mix: songs)
-                                .listRowInsets(EdgeInsets())
-                                .listRowBackground(Color.clear)
-                                .listRowSeparator(.hidden)
-                        }
-                    }
+                    SongSection(mix: songs)
                     let accounts = model.catalog(of: .live)?.liveSections.first { $0.group == .radio }?.sections ?? []
                     if !accounts.isEmpty {
                         Section("IPTV radyoların") {
@@ -55,7 +48,7 @@ struct RadioView: View {
                     }
                 }
                 .listStyle(.insetGrouped)
-            case .countries: RadioCountries()
+            case .countries: RadioCountries(songs: songs)
             case .favorites:
                 StationList(stations: radio.favorites)
                     .overlay {
@@ -73,7 +66,7 @@ struct RadioView: View {
             Button(isMoving ? "Burada kal" : "Tara") {
                 if isMoving { return radio.stay() }
                 // Kartlar görünüyorsa tarama onlarla yapılır.
-                if part == .genres, showsSongs, !songs.cards.isEmpty {
+                if part != .favorites, showsSongs, !songs.cards.isEmpty {
                     hasSound = true
                     return radio.resumeTour()
                 }
@@ -135,7 +128,25 @@ extension RadioCountry {
     static func name(of code: String) -> String { turkish.localizedString(forRegionCode: code) ?? code }
 }
 
+/// Listelerin başındaki, o an çalan şarkıların kartları.
+private struct SongSection: View {
+    @AppStorage(SongMix.enabledKey) private var isShown = true
+    let mix: SongMix
+
+    var body: some View {
+        if isShown, !mix.cards.isEmpty {
+            Section {
+                SongCarousel(mix: mix)
+                    .listRowInsets(EdgeInsets())
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
+            }
+        }
+    }
+}
+
 private struct RadioCountries: View {
+    let songs: SongMix
     @State private var countries: [RadioCountry]?
     @State private var failure: String?
     @State private var query = ""
@@ -148,9 +159,14 @@ private struct RadioCountries: View {
     }
 
     var body: some View {
-        List(shown) { country in
-            NavigationLink(value: country) {
-                LabeledContent(country.name, value: country.stationCount.formatted())
+        List {
+            if query.isEmpty { SongSection(mix: songs) }
+            Section {
+                ForEach(shown) { country in
+                    NavigationLink(value: country) {
+                        LabeledContent(country.name, value: country.stationCount.formatted())
+                    }
+                }
             }
         }
         .listStyle(.insetGrouped)
