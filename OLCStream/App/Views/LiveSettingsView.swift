@@ -147,23 +147,35 @@ struct LiveSettingsView: View {
     }
 }
 
-/// Listelerin yenilenme sıklığı ve elle güncelleme.
+struct RefreshPicker: View {
+    let title: String
+    @Binding var hours: Int
+
+    var body: some View {
+        Picker(title, selection: $hours) {
+            Text("Her açılışta").tag(0)
+            Text("Her saat").tag(1)
+            ForEach([2, 3, 6, 12], id: \.self) { Text("\($0) saatte bir").tag($0) }
+            Text("Günde bir").tag(24)
+        }
+    }
+}
+
+/// Listelerin ve yayın akışının yenilenme sıklığı ve elle güncelleme.
 struct UpdateSection: View {
     @Environment(AppModel.self) private var model
     @AppStorage(LiveSettings.refreshHours) private var hours = LiveSettings.defaultRefreshHours
+    @AppStorage(CustomGuide.hoursKey) private var guideHours = CustomGuide.defaultHours
     @State private var isUpdating = false
 
     var body: some View {
         Section {
-            Picker("Listeleri yenile", selection: $hours) {
-                Text("Her açılışta").tag(0)
-                Text("Her saat").tag(1)
-                ForEach([2, 3, 6, 12], id: \.self) { Text("\($0) saatte bir").tag($0) }
-                Text("Günde bir").tag(24)
-            }
+            RefreshPicker(title: "Listeleri yenile", hours: $hours)
+            RefreshPicker(title: "Yayın akışını (EPG) yenile", hours: $guideHours)
             Button {
                 isUpdating = true
                 Task {
+                    await model.refreshGuide()
                     await model.refreshAll()
                     isUpdating = false
                 }
@@ -178,13 +190,16 @@ struct UpdateSection: View {
             if let date = model.lastRefresh {
                 LabeledContent("Son güncelleme", value: date.formatted(date: .omitted, time: .shortened))
             }
+            if let date = model.lastGuideRefresh {
+                LabeledContent("Son EPG güncellemesi", value: date.formatted(date: .omitted, time: .shortened))
+            }
             ForEach(model.allFailureMessages, id: \.self) { message in
                 Label(message, systemImage: "exclamationmark.triangle").font(.footnote)
             }
         } header: {
             Text("Güncelleme")
         } footer: {
-            Text("Uygulama tamamen kapanıp açıldığında listeler her zaman yenilenir. Her açılışta seçeneği, arkadan öne her gelişinde de yeniler. Yayın akışı kanal açılınca alınır, izlerken yenilenir.")
+            Text("Uygulama tamamen kapanıp açıldığında listeler her zaman yenilenir. Her açılışta seçeneği, arkadan öne her gelişinde de yeniler. Yayın akışı kanal açılınca alınır ve seçtiğin süre boyunca saklanır. Şimdi güncelle ikisini de yeniler.")
         }
     }
 }

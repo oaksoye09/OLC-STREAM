@@ -487,6 +487,7 @@ final class AppModel {
 
     /// Eskimiş listeleri yeniler. `minimum`, "her açılışta" seçiliyken açık duran uygulamanın durmadan yenilemesini önler.
     func refreshIfStale(minimum: TimeInterval = 0) async {
+        await refreshGuideIfStale(minimum: minimum)
         guard let lastRefresh, lastRefresh.timeIntervalSinceNow < -max(Self.refreshInterval, minimum) else { return }
         for kind in requested { await load(kind) }
     }
@@ -633,6 +634,25 @@ final class AppModel {
         return try await client(for: item.sourceID).seriesDetails(id: id)
     }
 
+    /// Hesaplardan alınan yayın akışları. Seçilen süre dolana kadar sunucuya yeniden sorulmaz.
+    @ObservationIgnored private var guideCache: [String: (date: Date, programmes: [Programme])] = [:]
+    private(set) var lastGuideRefresh: Date?
+
+    /// Saklanan akışları bırakır, kendi XMLTV adresini hemen indirir. Kanalların akışı açılınca yeniden gelir.
+    func refreshGuide() async {
+        guideCache = [:]
+        onAir = nil
+        lastGuideRefresh = .now
+        await CustomGuide.shared.refresh()
+    }
+
+    /// "Her açılışta" seçiliyken uygulama öne gelince, diğerlerinde süre dolunca yeniler.
+    private func refreshGuideIfStale(minimum: TimeInterval) async {
+        let last = max(lastGuideRefresh ?? .distantPast, CustomGuide.shared.lastUpdate ?? .distantPast)
+        guard last.timeIntervalSinceNow < -max(Double(CustomGuide.hours) * 60 * 60, minimum) else { return }
+        await refreshGuide()
+    }
+
     /// Yayın akışı isteğe bağlıdır, sunucu vermezse boş döner.
     func programmes(for item: MediaItem) async -> [Programme] {
         let shift = Double(UserDefaults.standard.integer(forKey: LiveSettings.guideShift)) * 60 * 60
@@ -644,11 +664,23 @@ final class AppModel {
 
     private func unshiftedProgrammes(for item: MediaItem) async -> [Programme] {
         guard item.kind == .live, let id = item.remoteID else { return [] }
-        if isStalker(item) {
-            return (try? await stalkerClient(for: item.sourceID).programmes(channelID: id)) ?? []
+        // Sunucu yalnızca sıradaki birkaç programı verir. Sonuncusu başlayınca süre dolmasa da yenisi istenir.
+        if let known = guideCache[item.id], known.date.timeIntervalSinceNow > -CustomGuide.maximumAge,
+            known.programmes.contains(where: { $0.start > .now }) {
+            return known.programmes
         }
-        guard let client = try? client(for: item.sourceID) else { return [] }
-        return (try? await client.programmes(liveID: id)) ?? []
+        let programmes: [Programme]
+        if isStalker(item) {
+            programmes = (try? await stalkerClient(for: item.sourceID).programmes(channelID: id)) ?? []
+        } else {
+            guard let client = try? client(for: item.sourceID) else { return [] }
+            programmes = (try? await client.programmes(liveID: id)) ?? []
+        }
+        if !programmes.isEmpty {
+            guideCache[item.id] = (.now, programmes)
+            if lastGuideRefresh == nil { lastGuideRefresh = .now }
+        }
+        return programmes
     }
 
     /// Hesaplardaki sinema kanalları, son izlenenler ve favoriler başta.

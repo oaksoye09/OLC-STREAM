@@ -9,6 +9,10 @@ final class CustomGuide {
     static let shared = CustomGuide()
     static let hoursKey = "yayinAkisiYenileme"
     static let defaultHours = 12
+    /// Yayın akışının yenilenme sıklığı, hesapların akışı için de geçerlidir. 0: her açılışta.
+    static var hours: Int { UserDefaults.standard.object(forKey: hoursKey) as? Int ?? defaultHours }
+    /// "Her açılışta" seçiliyken yenilemeyi uygulamanın öne gelişi başlatır, izlerken bir gün geçerlidir.
+    static var maximumAge: TimeInterval { Double(hours == 0 ? 24 : hours) * 60 * 60 }
 
     /// Adreste kullanıcı adı ve parola bulunabildiği için gizli bilgilerle birlikte saklanır.
     private static let addressID = UUID(uuidString: "9D3C7A10-52E4-4B0C-8F6D-7E1B0A2C4D55")!
@@ -76,8 +80,7 @@ final class CustomGuide {
     func programmes(for channel: String) async -> [Programme] {
         guard !address.isEmpty else { return [] }
         if guide == nil, lastUpdate != nil { await readSaved() }
-        let hours = UserDefaults.standard.object(forKey: Self.hoursKey) as? Int ?? Self.defaultHours
-        let isOld = lastUpdate.map { $0.timeIntervalSinceNow < -Double(hours) * 60 * 60 } ?? true
+        let isOld = lastUpdate.map { $0.timeIntervalSinceNow < -Self.maximumAge } ?? true
         // Yanıt vermeyen adres her kanalda yeniden denenmez.
         if isOld, (lastFailure?.timeIntervalSinceNow ?? -.infinity) < -10 * 60 {
             // Eldeki akış varken kanal yenisini beklemez.
