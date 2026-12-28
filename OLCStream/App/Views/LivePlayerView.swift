@@ -417,8 +417,8 @@ struct LivePlayerView: View {
                     if pictureInPicture.isSupported, playback.embedded == nil {
                         control("Küçük pencere", "pip.enter") { pictureInPicture.toggle() }
                     }
-                    if let embedded = playback.embedded, embedded.canFloat {
-                        control("Küçük pencere", "pip.enter") { embedded.toggleFloating() }
+                    if let embedded = playback.embedded, embedded.offersFloating {
+                        control("Küçük pencere", "pip.enter") { playback.toggleFloating() }
                     }
                     if isFullscreen {
                         control("Kanallar", "list.bullet") {

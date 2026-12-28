@@ -18,6 +18,7 @@ final class KSPlayback: EmbeddedPlayback {
     @ObservationIgnored private var isPaused = false
     @ObservationIgnored private var isPrepared = false
     @ObservationIgnored private var isStopped = false
+    @ObservationIgnored private var floating: Task<Void, Never>?
 
     init(url: URL, opensFast: Bool) {
         let options = KSOptions()
@@ -67,6 +68,7 @@ final class KSPlayback: EmbeddedPlayback {
         isStopped = true
         phaseChanged = nil
         clock?.cancel()
+        floating?.cancel()
         if player.pipController?.isPictureInPictureActive == true {
             player.pipController?.stopPictureInPicture()
         }
@@ -108,11 +110,26 @@ final class KSPlayback: EmbeddedPlayback {
     }
 
     func toggleFloating() {
-        guard let window = player.pipController else { return }
-        if window.isPictureInPictureActive {
-            window.stopPictureInPicture()
+        if isFloating {
+            player.pipController?.stopPictureInPicture()
         } else {
-            window.startPictureInPicture()
+            floatWhenPossible()
+        }
+    }
+
+    var isFloating: Bool { player.pipController?.isPictureInPictureActive == true }
+
+    /// Pencere ilk görüntüden sonra açılabilir, o yüzden kısa süre beklenir.
+    func floatWhenPossible() {
+        floating?.cancel()
+        floating = Task { [weak self] in
+            for _ in 0..<75 {
+                guard !Task.isCancelled, let self, !isFloating else { return }
+                if phase == .playing, let window = player.pipController, window.isPictureInPicturePossible {
+                    return window.startPictureInPicture()
+                }
+                try? await Task.sleep(for: .milliseconds(200))
+            }
         }
     }
 

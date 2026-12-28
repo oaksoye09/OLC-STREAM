@@ -82,6 +82,19 @@ jobs:
             sleep 10
             limit 30 xcrun simctl io "$device" screenshot "goruntu/$screen-koyu.png" || true
           done
+          # Küçük pencere iPhone simülatöründe yok, iPad'inkinde denenir: uygulamadan çıkınca pencere görünmelidir.
+          limit 60 xcrun simctl shutdown "$device" || true
+          pad=$(xcrun simctl list devices available -j | jq -r '[.devices[][] | select(.name | startswith("iPad"))][0].udid')
+          limit 240 xcrun simctl bootstatus "$pad" -b || true
+          limit 60 xcrun simctl install "$pad" build/Build/Products/Debug-iphonesimulator/OlcPlayer.app || true
+          for screen in ksplayer vlc mdk; do
+            limit 60 xcrun simctl launch --terminate-running-process "$pad" com.oaksoye09.OlcPlayer -ekran "$screen" -oynatici "$screen" -kucukPencere YES || continue
+            sleep 18
+            limit 30 xcrun simctl io "$pad" screenshot "goruntu/pip-$screen-acik.png" || true
+            limit 30 xcrun simctl launch "$pad" com.apple.Preferences || true
+            sleep 4
+            limit 30 xcrun simctl io "$pad" screenshot "goruntu/pip-$screen.png" || true
+          done
           # Kapanan ekranların nedeni ekran görüntülerinin yanına konur.
           sleep 10
           cp ~/Library/Logs/DiagnosticReports/OlcPlayer*.ips goruntu/ 2>/dev/null || true

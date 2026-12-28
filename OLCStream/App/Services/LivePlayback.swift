@@ -39,6 +39,9 @@ final class LivePlayback {
     @ObservationIgnored private var attempts: [Attempt] = []
     @ObservationIgnored private var attempt = 0
     @ObservationIgnored private var hasPlayed = false
+    @ObservationIgnored private var floating: Task<Void, Never>?
+    /// Açılan yayın hemen küçük pencereye geçsin mi.
+    @ObservationIgnored private var floatsNext = false
     @ObservationIgnored private var videoCheck: Task<Void, Never>?
     @ObservationIgnored private var openLimit: Task<Void, Never>?
     @ObservationIgnored private var lastOpen: ContinuousClock.Instant?
@@ -97,6 +100,8 @@ final class LivePlayback {
         attempts.append(Attempt(engine: last, url: last == .system ? url : second))
         attempt = 0
         hasPlayed = false
+        floating?.cancel()
+        floatsNext = false
     }
 
     private var opensFast: Bool {
@@ -107,6 +112,23 @@ final class LivePlayback {
         let isFlicking = lastOpen.map { ContinuousClock.now - $0 < .milliseconds(700) } ?? false
         lastOpen = .now
         return isFlicking ? .milliseconds(300) : nil
+    }
+
+    /// Gömülü oynatıcının küçük penceresi. Açılamazsa aynı yayın, penceresi olan KSPlayer'da sürer.
+    func toggleFloating() {
+        guard let current = embedded else { return }
+        if current.isFloating { return current.toggleFloating() }
+        floating?.cancel()
+        floating = Task {
+            if await current.float() { return }
+            guard !Task.isCancelled, embedded === current, !(current is KSPlayback),
+                attempts.indices.contains(attempt)
+            else { return }
+            attempts.insert(Attempt(engine: .ksplayer, url: attempts[attempt].url), at: attempt)
+            hasPlayed = false
+            floatsNext = true
+            connect(after: .milliseconds(500))
+        }
     }
 
     func togglePause() {
@@ -120,6 +142,7 @@ final class LivePlayback {
     }
 
     func stop() {
+        floating?.cancel()
         release()
         url = nil
     }
@@ -159,7 +182,10 @@ final class LivePlayback {
         if let embedded = current.engine.makeEmbedded(url: current.url, opensFast: opensFast) {
             embedded.phaseChanged = { [weak self] in self?.embeddedChanged($0) }
             self.embedded = embedded
-            return embedded.play()
+            embedded.play()
+            if floatsNext { (embedded as? KSPlayback)?.floatWhenPossible() }
+            floatsNext = false
+            return
         }
 
         let item = AVPlayerItem(url: current.url)

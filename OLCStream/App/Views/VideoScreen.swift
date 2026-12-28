@@ -150,7 +150,7 @@ private struct PlayerSurface: View {
                 }
                 .padding()
             } else if let embedded = playback.embedded {
-                EmbeddedScreen(playback: embedded)
+                EmbeddedScreen(playback: embedded, toggleFloating: playback.toggleFloating)
                 CaptionView(subtitles: subtitles) { embedded.time }
             } else {
                 SystemPlayer(player: playback.player, subtitles: subtitles)
@@ -212,6 +212,8 @@ private final class Playback {
     /// AVPlayer videoyu açamadığında onun yerini alır.
     private(set) var embedded: (any EmbeddedPlayback)?
     @ObservationIgnored private var engines: [PlayerEngine] = []
+    @ObservationIgnored private var url: URL?
+    @ObservationIgnored private var floating: Task<Void, Never>?
     private(set) var hasStarted = false
     var title = "" {
         didSet { player.currentItem?.setTitle(title) }
@@ -253,6 +255,23 @@ private final class Playback {
         if embedded.phase == .playing { embedded.pause() } else { embedded.play() }
     }
 
+    /// Gömülü oynatıcının küçük penceresi. Açılamazsa video, penceresi olan KSPlayer'da kaldığı yerden sürer.
+    func toggleFloating() {
+        guard let current = embedded else { return }
+        if current.isFloating { return current.toggleFloating() }
+        floating?.cancel()
+        floating = Task {
+            if await current.float() { return }
+            guard !Task.isCancelled, embedded === current, !(current is KSPlayback), let url else { return }
+            // KSPlayer açamazsa önceki oynatıcıya dönülür.
+            let previous: PlayerEngine = current is VLCPlayback ? .vlc : .mdk
+            pendingStart = current.time
+            engines = [.ksplayer, previous] + engines
+            openNext(url)
+            (embedded as? KSPlayback)?.floatWhenPossible()
+        }
+    }
+
     func finish() {
         endings += 1
     }
@@ -262,6 +281,8 @@ private final class Playback {
         lastPosition = position
         hasStarted = true
         failure = nil
+        self.url = url
+        floating?.cancel()
         // Sessiz moddayken de ses gelsin.
         let audio = AVAudioSession.sharedInstance()
         try? audio.setCategory(.playback, mode: .moviePlayback)

@@ -17,7 +17,7 @@ final class VLCPlayback: NSObject, EmbeddedPlayback {
     @ObservationIgnored private let screen: VLCScreen
     @ObservationIgnored private var floatingWindow: (any VLCPictureInPictureWindowControlling)?
     private(set) var canFloat = false
-    @ObservationIgnored private var isFloating = false
+    private(set) var isFloating = false
     @ObservationIgnored var phaseChanged: ((EmbeddedPhase) -> Void)?
     @ObservationIgnored private let remote: VLCRemote
     private var player: VLCMediaPlayer { remote.player }
@@ -192,7 +192,7 @@ private final class VLCRemote: NSObject, VLCPictureInPictureMediaControlling, @u
         completion?()
     }
 
-    func mediaLength() -> Int64 { Int64(player.media?.length.intValue ?? 0) }
+    func mediaLength() -> Int64 { max(Int64(player.media?.length.intValue ?? 0), 0) }
     func mediaTime() -> Int64 { Int64(player.time.intValue) }
     func isMediaSeekable() -> Bool { player.isSeekable }
     func isMediaPlaying() -> Bool { player.isPlaying }

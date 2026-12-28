@@ -23,6 +23,7 @@ struct EmbeddedSurface: UIViewRepresentable {
 /// Film ve bölümler için gömülü oynatıcı ekranı: durdurma, sarma, ses ve altyazı seçimi.
 struct EmbeddedScreen: View {
     let playback: any EmbeddedPlayback
+    let toggleFloating: () -> Void
     @State private var showsControls = true
     @State private var scrubbing: Double?
     @State private var interactions = 0
@@ -38,6 +39,15 @@ struct EmbeddedScreen: View {
             interactions += 1
             withAnimation { showsControls.toggle() }
         }
+        #if DEBUG
+        .task {
+            // Derleme işi küçük pencereyi dokunmadan dener.
+            guard UserDefaults.standard.bool(forKey: "kucukPencere") else { return }
+            while playback.phase != .playing, !Task.isCancelled { try? await Task.sleep(for: .milliseconds(200)) }
+            try? await Task.sleep(for: .seconds(2))
+            if !Task.isCancelled, !(playback is KSPlayback && playback.isFloating) { toggleFloating() }
+        }
+        #endif
         .task(id: interactions) {
             try? await Task.sleep(for: .seconds(4))
             guard !Task.isCancelled, scrubbing == nil else { return }
@@ -49,7 +59,7 @@ struct EmbeddedScreen: View {
         VStack {
             HStack(spacing: 20) {
                 Spacer()
-                if playback.canFloat { button("Küçük pencere", "pip.enter") { playback.toggleFloating() } }
+                if playback.offersFloating { button("Küçük pencere", "pip.enter", action: toggleFloating) }
                 trackMenus
             }
             Spacer()

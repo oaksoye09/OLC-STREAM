@@ -1,3 +1,4 @@
+import AVKit
 import UIKit
 
 /// Yayını açabilecek oynatıcılar, otomatik deneme sırasıyla.
@@ -65,12 +66,30 @@ protocol EmbeddedPlayback: AnyObject {
     func selectSubtitle(_ id: String?)
     /// Küçük pencere kullanılabiliyor mu. Görüntü gelmeden `false` olur.
     var canFloat: Bool { get }
+    var isFloating: Bool { get }
     func toggleFloating()
 }
 
 extension EmbeddedPlayback {
     var canFloat: Bool { false }
+    var isFloating: Bool { false }
     func toggleFloating() {}
+
+    /// Küçük pencere düğmesi gösterilsin mi. Kendi penceresi olmayan oynatıcıda yayın KSPlayer'a geçer.
+    var offersFloating: Bool {
+        canFloat || (phase == .playing && AVPictureInPictureController.isPictureInPictureSupported())
+    }
+
+    /// Küçük pencereyi açar. Bu oynatıcıda açılamıyorsa `false` döner.
+    func float() async -> Bool {
+        guard canFloat else { return false }
+        toggleFloating()
+        for _ in 0..<25 {
+            if isFloating { return true }
+            try? await Task.sleep(for: .milliseconds(100))
+        }
+        return isFloating
+    }
 }
 
 extension PlayerEngine {
