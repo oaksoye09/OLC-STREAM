@@ -408,7 +408,7 @@ final class RadioPlayer {
                 .flatMap(AVAudioSession.RouteChangeReason.init)
             guard reason == .oldDeviceUnavailable else { return }
             MainActor.assumeIsolated {
-                if let self, self.phase == .playing || self.phase == .opening { self.pause() }
+                if let self, isOn { pauseForSystem() }
             }
         }
     }
@@ -416,8 +416,8 @@ final class RadioPlayer {
     private func interruptionChanged(_ type: AVAudioSession.InterruptionType?, shouldResume: Bool) {
         switch type {
         case .began:
-            guard phase == .playing || phase == .opening else { return }
-            pause()
+            guard isOn else { return }
+            pauseForSystem()
             resumesAfterInterruption = true
         case .ended:
             guard resumesAfterInterruption, shouldResume, phase == .stopped, let station else { return }
@@ -425,6 +425,13 @@ final class RadioPlayer {
             start(station)
         default: break
         }
+    }
+
+    /// Sesi iPhone kesti, kullanıcı değil: kartların sesi kapanmış sayılmaz.
+    private func pauseForSystem() {
+        let (wasHeld, wasTouring) = (isHeld, isTouring)
+        pause()
+        (isHeld, isTouring) = (wasHeld, wasTouring)
     }
 
     private func pause() {
