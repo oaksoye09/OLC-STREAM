@@ -10,6 +10,7 @@ final class WeatherModel: NSObject {
     static let weatherKey = "havaDurumu"
     static let providerKey = "havaKaynagi"
     static let openWeatherKey = "openWeatherAnahtari"
+    static let forecaKey = "forecaAnahtari"
 
     private static let lastCodeKey = "sonHavaKodu"
     private static let lastDateKey = "sonHavaZamani"
@@ -158,7 +159,10 @@ final class WeatherModel: NSObject {
         let report = await WeatherProvider.current(
             latitude: coordinate.latitude, longitude: coordinate.longitude,
             chosen: WeatherProvider(rawValue: defaults.string(forKey: Self.providerKey) ?? ""),
-            openWeatherKey: defaults.string(forKey: Self.openWeatherKey) ?? "", http: http)
+            keys: [
+                .openWeather: defaults.string(forKey: Self.openWeatherKey) ?? "",
+                .foreca: defaults.string(forKey: Self.forecaKey) ?? "",
+            ], http: http)
         guard current == request else { return }
         guard let report else {
             // Seçilen kaynak yanıt vermiyorsa eskimiş hava doğruymuş gibi durmaz.

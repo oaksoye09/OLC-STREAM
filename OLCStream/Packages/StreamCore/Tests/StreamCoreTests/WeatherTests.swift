@@ -21,9 +21,9 @@ private let met = #"{"properties":{"timeseries":[{"time":"2026-01-01T00:00:00Z",
 private let openWeather = #"{"weather":[{"id":803,"icon":"04n"}],"main":{"temp":5.2}}"#
 
 @Suite struct WeatherTests {
-    private func current(_ server: WeatherServer, chosen: WeatherProvider? = nil, key: String = "") async -> WeatherProvider.Report? {
+    private func current(_ server: WeatherServer, chosen: WeatherProvider? = nil, key: String = "", foreca: String = "") async -> WeatherProvider.Report? {
         await WeatherProvider.current(
-            latitude: 41.03712, longitude: 28.98534, chosen: chosen, openWeatherKey: key, http: server)
+            latitude: 41.03712, longitude: 28.98534, chosen: chosen, keys: [.openWeather: key, .foreca: foreca], http: server)
     }
 
     @Test func dynamicTakesTheMiddleAnswer() async {
@@ -56,5 +56,15 @@ private let openWeather = #"{"weather":[{"id":803,"icon":"04n"}],"main":{"temp":
         #expect(await current(server, chosen: .metNorway)?.provider == .metNorway)
         #expect(await server.asked.count == 1)
         #expect(await current(server, chosen: .openWeather) == nil)
+    }
+
+    @Test func forecaReadsSymbolsAndNeedsAKey() async {
+        let answer = #"{"current":{"time":"2026-12-28T22:27+03:00","symbol":"n432","symbolPhrase":"snow","temperature":-1.6}}"#
+        let server = WeatherServer(["weatherapi.foreca.net": answer])
+        #expect(await current(server, chosen: .foreca) == nil)
+        let report = await current(server, chosen: .foreca, foreca: "anahtar")
+        #expect(report == .init(provider: .foreca, weather: Weather(temperature: -1.6, code: 71, isDay: false)))
+        // Boylam önce yazılır, anahtar adreste görünmez.
+        #expect(await server.asked == ["https://weatherapi.foreca.net/api/v1/current/29.0,41.0?tempunit=C"])
     }
 }

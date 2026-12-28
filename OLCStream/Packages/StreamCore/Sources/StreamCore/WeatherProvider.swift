@@ -5,6 +5,7 @@ public enum WeatherProvider: String, CaseIterable, Identifiable, Sendable {
     case openMeteo
     case metNorway
     case openWeather
+    case foreca
 
     public struct Report: Equatable, Sendable {
         public let provider: WeatherProvider
@@ -18,19 +19,24 @@ public enum WeatherProvider: String, CaseIterable, Identifiable, Sendable {
         case .openMeteo: "Open-Meteo"
         case .metNorway: "MET Norveç"
         case .openWeather: "OpenWeather"
+        case .foreca: "Foreca"
         }
     }
+
+    /// Kullanıcının kendi ücretsiz anahtarını ister.
+    public var needsKey: Bool { self == .openWeather || self == .foreca }
 
     /// `chosen` boşsa bütün kaynaklara sorar ve sıcaklığı ortada kalanı alır. İki yanıt varsa sıradaki ilk kaynak seçilir.
     /// Konum onda bir dereceye (yaklaşık on kilometre) yuvarlanır, tam yer gönderilmez.
     public static func current(
-        latitude: Double, longitude: Double, chosen: WeatherProvider?, openWeatherKey: String, http: any HTTPFetching
+        latitude: Double, longitude: Double, chosen: WeatherProvider?, keys: [WeatherProvider: String], http: any HTTPFetching
     ) async -> Report? {
-        let key = openWeatherKey.trimmingCharacters(in: .whitespacesAndNewlines)
-        let providers = (chosen.map { [$0] } ?? allCases).filter { $0 != .openWeather || !key.isEmpty }
+        let keys = keys.mapValues { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+        let providers = (chosen.map { [$0] } ?? allCases).filter { !$0.needsKey || keys[$0]?.isEmpty == false }
         let place = (latitude: rounded(latitude), longitude: rounded(longitude))
         let reports = await withTaskGroup(of: Report?.self) { group in
             for provider in providers {
+                let key = keys[provider] ?? ""
                 group.addTask {
                     let request = provider.request(latitude: place.latitude, longitude: place.longitude, key: key)
                     guard let data = try? await http.data(for: request), let weather = try? provider.weather(from: data)
@@ -73,6 +79,11 @@ public enum WeatherProvider: String, CaseIterable, Identifiable, Sendable {
                 URLQueryItem(name: "lat", value: latitude), URLQueryItem(name: "lon", value: longitude),
                 URLQueryItem(name: "units", value: "metric"), URLQueryItem(name: "appid", value: key),
             ]
+        case .foreca:
+            // Yer "boylam,enlem" sırasıyla yazılır.
+            address = "https://weatherapi.foreca.net/api/v1/current/\(longitude),\(latitude)"
+            items = [URLQueryItem(name: "tempunit", value: "C")]
+            headers["Authorization"] = "Bearer \(key)"
         }
         var parts = URLComponents(string: address)!
         parts.queryItems = items
@@ -100,6 +111,11 @@ public enum WeatherProvider: String, CaseIterable, Identifiable, Sendable {
             guard let sky = answer.weather.first else { throw SourceError.unexpectedResponse }
             return Weather(
                 temperature: answer.main.temp, code: Self.code(openWeather: sky.id), isDay: !sky.icon.hasSuffix("n"))
+        case .foreca:
+            let current = try decoder.decode(ForecaAnswer.self, from: data).current
+            return Weather(
+                temperature: current.temperature, code: Self.code(foreca: current.symbol),
+                isDay: !current.symbol.hasPrefix("n"))
         }
     }
 
@@ -114,6 +130,26 @@ public enum WeatherProvider: String, CaseIterable, Identifiable, Sendable {
         case "fair", "partlycloudy": return 2
         case "fog": return 45
         case "cloudy": return 3
+        default: return -1
+        }
+    }
+
+    /// "d432": gündüz, bulutluluk (6 sis), yağış (2 sağanak, 4 gök gürültüsü), yağışın türü (0 yağmur, 1 sulu kar, 2 kar).
+    private static func code(foreca symbol: String) -> Int {
+        let digits = symbol.dropFirst().compactMap(\.wholeNumberValue)
+        guard digits.count == 3 else { return -1 }
+        let isSnow = digits[2] > 0
+        switch digits[1] {
+        case 4: return 95
+        case 2: return isSnow ? 85 : 80
+        case 1, 3: return isSnow ? 71 : 61
+        default: break
+        }
+        switch digits[0] {
+        case 0: return 0
+        case 1, 2, 5: return 2
+        case 3, 4: return 3
+        case 6: return 45
         default: return -1
         }
     }
@@ -158,6 +194,14 @@ private struct MetAnswer: Decodable {
         let next_1_hours: Next?
     }
     let properties: Properties
+}
+
+private struct ForecaAnswer: Decodable {
+    struct Current: Decodable {
+        let symbol: String
+        let temperature: Double
+    }
+    let current: Current
 }
 
 private struct OpenWeatherAnswer: Decodable {

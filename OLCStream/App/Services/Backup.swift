@@ -29,7 +29,7 @@ enum BackupSettings {
         LiveSettings.opening, LiveSettings.startsChannel, LiveSettings.opensFast, LiveSettings.hidesFirstFrames,
         LiveSettings.format, LiveSettings.buffer, LiveSettings.controlSeconds, LiveSettings.decoder, LiveSettings.deinterlacing, LiveSettings.lastCategory, LiveSettings.refreshHours, PlayerEngine.storageKey,
         VideoScreen.playsNext, WeatherModel.clockKey, WeatherModel.weatherKey, WeatherModel.providerKey, WeatherModel.placeKey,
-        WeatherModel.openWeatherKey, AppModel.tmdbKey, AppModel.hiddenKey, RadioPlayer.favoritesKey, OpeningScene.enabledKey,
+        WeatherModel.openWeatherKey, WeatherModel.forecaKey, AppModel.tmdbKey, AppModel.hiddenKey, RadioPlayer.favoritesKey, OpeningScene.enabledKey,
         HomeScreenAction.storageKey, Notifier.enabledKey, Notifier.genresKey, Notifier.wishesKey, Notifier.episodesKey, "platformlar",
         SecureDNS.storageKey, SecureDNS.customKey, AppColor.iconKey, AppColor.alwaysDarkKey, AppColor.dailyKey, AppColor.menuKey,
         SubtitleStyle.colorKey, SubtitleStyle.backgroundKey, SubtitleStyle.sizeKey, SubtitleStyle.weightKey, SubtitleStyle.fontKey, SubtitleStyle.edgeKey, SubtitleStyle.positionKey, SubtitleStyle.languageKey,
