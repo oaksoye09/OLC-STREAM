@@ -168,7 +168,7 @@ struct DurationMenu: View {
 }
 
 /// Açıkken menü rengiyle dolu kalır ve kartlar karışık gelir.
-private struct ShuffleButton: View {
+struct ShuffleButton: View {
     @AppStorage(CardOrder.key) private var isShuffled = false
     var isLoading = false
 
