@@ -146,6 +146,9 @@ struct LivePlayerView: View {
         ) { notification in
             playback.streamEnded(notification.object as? AVPlayerItem)
         }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.didEnterBackgroundNotification)) { _ in
+            playback.enteredBackground()
+        }
         .onDisappear {
             race?.cancel()
             playback.stop()

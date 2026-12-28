@@ -12,6 +12,8 @@ struct RadioView: View {
     @Environment(AppModel.self) private var model
     @Environment(RadioPlayer.self) private var radio
     @State private var part = Part.genres
+    @State private var songs = SongMix()
+    @AppStorage(SongMix.enabledKey) private var showsSongs = true
 
     var body: some View {
         VStack(spacing: 0) {
@@ -24,6 +26,14 @@ struct RadioView: View {
             switch part {
             case .genres:
                 List {
+                    if showsSongs, !songs.cards.isEmpty {
+                        Section {
+                            SongCarousel(mix: songs)
+                                .listRowInsets(EdgeInsets())
+                                .listRowBackground(Color.clear)
+                                .listRowSeparator(.hidden)
+                        }
+                    }
                     let accounts = model.catalog(of: .live)?.liveSections.first { $0.group == .radio }?.sections ?? []
                     if !accounts.isEmpty {
                         Section("IPTV radyoların") {
@@ -57,6 +67,7 @@ struct RadioView: View {
         .navigationBarTitleDisplayMode(.inline)
         .safeAreaInset(edge: .bottom) { RadioBar() }
         .task { await model.loadIfNeeded(.live) }
+        .task(id: "\(showsSongs)-\(songs.round)") { if showsSongs { await songs.load(favorites: radio.favorites) } }
     }
 }
 
@@ -298,7 +309,7 @@ private struct StationList: View {
     }
 }
 
-private struct StationLogo: View {
+struct StationLogo: View {
     let station: RadioStation
 
     var body: some View {

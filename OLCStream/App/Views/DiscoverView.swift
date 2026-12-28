@@ -397,7 +397,7 @@ struct OnAirFilms: View {
     }
 }
 
-private struct BigCards<Content: View>: View {
+struct BigCards<Content: View>: View {
     @ViewBuilder let content: Content
 
     var body: some View {
@@ -411,7 +411,7 @@ private struct BigCards<Content: View>: View {
     }
 }
 
-private struct BigCardFrame: ViewModifier {
+struct BigCardFrame: ViewModifier {
     func body(content: Content) -> some View {
         content
             .buttonStyle(.card)
@@ -424,10 +424,12 @@ private struct BigCardFrame: ViewModifier {
 }
 
 /// Kanalın logosu, adı ve hangi hesaptan geldiği.
-private struct ChannelBigCard: View {
+struct ChannelBigCard: View {
     @Environment(AppModel.self) private var model
     let channel: MediaItem
     let live: MediaItem?
+    var showsProgramme = false
+    @State private var programme: Programme?
 
     var body: some View {
         Color(.secondarySystemGroupedBackground)
@@ -440,6 +442,7 @@ private struct ChannelBigCard: View {
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(channel.name).font(.headline).lineLimit(1)
+                        if let programme { Text(programme.title).font(.subheadline).lineLimit(1) }
                         if let source = model.sourceName(of: channel) {
                             Text(source).font(.caption).foregroundStyle(.secondary).lineLimit(1)
                         }
@@ -451,11 +454,17 @@ private struct ChannelBigCard: View {
                 .padding()
             }
             .cardShape(26)
+            .task(id: channel.id) {
+                programme = nil
+                guard showsProgramme, (try? await Task.sleep(for: .milliseconds(500))) != nil else { return }
+                let found = await model.programmes(for: channel).first { $0.start <= .now && .now < $0.end }
+                if !Task.isCancelled { programme = found }
+            }
     }
 }
 
 /// Kartın arkasında oynayan sessiz kanal. Üstündeki yazı okunsun diye altı kararır.
-private struct LiveBackdrop: View {
+struct LiveBackdrop: View {
     let channel: MediaItem?
 
     var body: some View {

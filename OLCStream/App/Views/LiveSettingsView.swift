@@ -8,6 +8,8 @@ struct LiveSettingsView: View {
     @AppStorage(LiveSettings.opensFast) private var opensFast = true
     @AppStorage(LiveSettings.hidesFirstFrames) private var hidesFirstFrames = false
     @AppStorage(OnAirFilms.previewKey) private var showsPreview = true
+    @AppStorage(TitlePreview.enabledKey) private var previewsTitles = true
+    @AppStorage(SongMix.enabledKey) private var showsSongs = true
     @AppStorage(LiveSettings.format) private var format = LiveFormat.transportStream
     @AppStorage(LiveSettings.floating) private var floatsByItself = true
     @AppStorage(LiveSettings.controlSeconds) private var controlSeconds = LiveSettings.defaultControlSeconds
@@ -17,6 +19,7 @@ struct LiveSettingsView: View {
 
     @AppStorage(LiveSettings.skip) private var skip = LiveSettings.defaultSkip
     @AppStorage(LiveSettings.guideShift) private var guideShift = 0
+    @AppStorage(LiveSettings.background) private var playsInBackground = true
     @AppStorage(LandscapeStart.storageKey) private var startsLandscape = false
     @AppStorage(AudioLanguage.storageKey) private var audioLanguage = AudioLanguage.original
     @AppStorage(StreamIdentity.storageKey) private var userAgent = ""
@@ -48,6 +51,11 @@ struct LiveSettingsView: View {
                 Text("Açıkken izlerken ana ekrana dönersen video küçük pencerede sürer. Kapalıyken yalnızca oynatıcıdaki düğmeyle açılır.")
             }
             Section {
+                Toggle("Ekran kilitliyken ses sürsün", isOn: $playsInBackground)
+            } footer: {
+                Text("Açıkken ekranı kilitlersen kanalın veya filmin sesi devam eder. Kapalıyken video durur. Sonraki açtığın videoda geçerli olur.")
+            }
+            Section {
                 Picker("Düğmeler ve kanal bilgisi", selection: $controlSeconds) {
                     ForEach([2, 3, 4, 5, 8, 10], id: \.self) { Text("\($0) saniye").tag($0) }
                 }
@@ -72,6 +80,7 @@ struct LiveSettingsView: View {
             } footer: {
                 Text("Program saatleri kanalda yanlış görünüyorsa ileri veya geri al.")
             }
+            CustomGuideSection()
             Section {
                 TextField("User-Agent (isteğe bağlı)", text: $userAgent)
                     .autocorrectionDisabled()
@@ -92,8 +101,12 @@ struct LiveSettingsView: View {
             }
             Section {
                 Toggle("Canlı'da kanal ön izlemesi", isOn: $showsPreview)
+                Toggle("Film ve Dizi'de ön izleme", isOn: $previewsTitles)
+                Toggle("Radyoda çalan şarkılar", isOn: $showsSongs)
+            } header: {
+                Text("Ön izleme")
             } footer: {
-                Text("Canlı sekmesinin başındaki büyük kartta kanal sessizce oynar. Mobil internet harcar ve hesabının bir bağlantısını kullanır.")
+                Text("Sekmelerin en üstündeki kartlarda kanal, film ve dizi sessizce oynar. Mobil internet harcar ve hesabının bir bağlantısını kullanır. Kapalıyken kartlarda resim görünür. Şarkı kartları ses çalmaz.")
             }
             Section {
                 Toggle("Hızlı kanal açılışı", isOn: $opensFast).disabled(buffer > 0)

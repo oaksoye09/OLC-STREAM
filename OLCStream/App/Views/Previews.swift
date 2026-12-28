@@ -107,7 +107,7 @@ struct SilentChannel: View {
     }
 }
 
-private struct PreviewLayer: UIViewRepresentable {
+struct PreviewLayer: UIViewRepresentable {
     final class LayerView: UIView {
         override static var layerClass: AnyClass { AVPlayerLayer.self }
         var playerLayer: AVPlayerLayer { layer as! AVPlayerLayer }

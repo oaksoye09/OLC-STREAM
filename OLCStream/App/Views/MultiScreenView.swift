@@ -1,0 +1,269 @@
+import AVFoundation
+import StreamCore
+import SwiftUI
+
+/// Çoklu ekrana giden bağlantının değeri.
+struct MultiScreen: Hashable {}
+
+/// Aynı anda 2 veya 4 kanal. Yalnızca seçili ekranın sesi açıktır.
+struct MultiScreenView: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
+    @AppStorage("cokluEkranSayisi") private var savedCount = 2
+    @AppStorage(LiveSettings.controlSeconds) private var controlSeconds = LiveSettings.defaultControlSeconds
+    @State private var screens = (0..<4).map { _ in ChannelScreen() }
+    @State private var active: ChannelScreen.ID?
+    @State private var choosing: ChannelScreen?
+    @State private var showsControls = true
+    /// Her dokunuşta artar, düğmelerin gizlenme süresini baştan başlatır.
+    @State private var interactions = 0
+    /// Ekran açılınca başlayacak kanallar.
+    var channels: [MediaItem] = []
+
+    private var isLandscape: Bool { verticalSizeClass == .compact }
+    private var count: Int { savedCount == 4 ? 4 : 2 }
+
+    var body: some View {
+        GeometryReader { space in
+            let columns = isLandscape ? 2 : 1
+            let rows = count / columns
+            let spacing = 2.0
+            let width = (space.size.width - spacing * Double(columns - 1)) / Double(columns)
+            let height = min(width * 9 / 16, (space.size.height - spacing * Double(rows - 1)) / Double(rows))
+            VStack(spacing: spacing) {
+                ForEach(0..<rows, id: \.self) { row in
+                    HStack(spacing: spacing) {
+                        ForEach(0..<columns, id: \.self) { column in
+                            cell(screens[row * columns + column]).frame(width: width, height: height)
+                        }
+                    }
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+        .background { Color.black.ignoresSafeArea() }
+        .environment(\.colorScheme, .dark)
+        .navigationTitle("Çoklu ekran")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            Picker("Ekran sayısı", selection: $savedCount) {
+                Text("2").tag(2)
+                Text("4").tag(4)
+            }
+            .pickerStyle(.segmented)
+            .frame(width: 100)
+        }
+        .toolbar(.hidden, for: .tabBar)
+        .toolbar(isLandscape && !showsControls ? .hidden : .automatic, for: .navigationBar)
+        .statusBarHidden(isLandscape)
+        .persistentSystemOverlays(isLandscape ? .hidden : .automatic)
+        .stopsRadio()
+        .sheet(item: $choosing) { screen in
+            ChannelPicker { open($0, on: screen) }
+        }
+        .task {
+            NotificationCenter.default.post(name: .channelWillOpen, object: nil)
+            await model.loadIfNeeded(.live)
+            guard !channels.isEmpty, screens.allSatisfy({ $0.channel == nil }) else { return }
+            if channels.count > 2 { savedCount = 4 }
+            for (screen, channel) in zip(screens, channels) { open(channel, on: screen) }
+            select(screens[0])
+        }
+        .onChange(of: savedCount) {
+            for screen in screens.dropFirst(count) { screen.close() }
+            if !screens.prefix(count).contains(where: { $0.id == active }) { select(screens.first { $0.channel != nil }) }
+        }
+        .task(id: interactions) {
+            try? await Task.sleep(for: .seconds(controlSeconds))
+            if !Task.isCancelled { withAnimation { showsControls = false } }
+        }
+        .onReceive(
+            NotificationCenter.default
+                .publisher(for: .AVPlayerItemFailedToPlayToEndTime)
+                .receive(on: DispatchQueue.main)
+        ) { notification in
+            let item = notification.object as? AVPlayerItem
+            for screen in screens where screen.channel != nil { screen.playback.streamEnded(item) }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.didEnterBackgroundNotification)) { _ in
+            for screen in screens { screen.playback.enteredBackground() }
+        }
+        .onDisappear {
+            for screen in screens { screen.close() }
+        }
+    }
+
+    @ViewBuilder
+    private func cell(_ screen: ChannelScreen) -> some View {
+        if let channel = screen.channel {
+            let isActive = screen.id == active
+            ZStack {
+                Color.black
+                PreviewLayer(player: screen.playback.player)
+                if let embedded = screen.playback.embedded { EmbeddedSurface(playback: embedded) }
+                switch screen.playback.phase {
+                case .opening: ProgressView().tint(.white)
+                case .failed: Text("Kanal açılamadı").font(.footnote).foregroundStyle(.white)
+                case .playing, .paused: EmptyView()
+                }
+            }
+            .contentShape(.rect)
+            .onTapGesture {
+                if isActive, showsControls {
+                    withAnimation { showsControls = false }
+                } else {
+                    select(screen)
+                }
+            }
+            .overlay(alignment: .top) {
+                if showsControls { controls(of: screen, channel: channel, isActive: isActive).transition(.opacity) }
+            }
+            .overlay { if isActive { Rectangle().strokeBorder(.tint, lineWidth: 2).allowsHitTesting(false) } }
+            .clipped()
+            .onChange(of: screen.playback.phase) { _, phase in
+                if case .failed = phase { openNextSource(on: screen) }
+            }
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel(isActive ? "\(channel.name), sesi açık" : channel.name)
+        } else {
+            Button { choosing = screen } label: {
+                Label("Kanal seç", systemImage: "plus.circle.fill")
+                    .font(.headline)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(Color(white: 0.12))
+                    .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+        }
+    }
+
+    private func controls(of screen: ChannelScreen, channel: MediaItem, isActive: Bool) -> some View {
+        HStack(spacing: 4) {
+            Image(systemName: isActive ? "speaker.wave.2.fill" : "speaker.slash.fill").font(.caption)
+            VStack(alignment: .leading, spacing: 0) {
+                Text(channel.name).font(.caption.bold()).lineLimit(1)
+                if let source = screen.stream.flatMap({ model.sourceName(of: $0) }) { Text(source).font(.caption2).lineLimit(1) }
+            }
+            Spacer(minLength: 0)
+            Button("Kanalı değiştir", systemImage: "list.bullet") { choosing = screen }.frame(width: 40, height: 40)
+            Button("Kanalı kapat", systemImage: "xmark") {
+                screen.close()
+                if isActive { select(screens.prefix(count).first { $0.channel != nil }) }
+            }
+            .frame(width: 40, height: 40)
+        }
+        .labelStyle(.iconOnly)
+        .foregroundStyle(.white)
+        .padding(.leading, 10)
+        .background(LinearGradient(colors: [.black.opacity(0.7), .clear], startPoint: .top, endPoint: .bottom))
+    }
+
+    /// Sesi yalnızca bu ekrana verir.
+    private func select(_ screen: ChannelScreen?) {
+        active = screen?.id
+        for other in screens { other.playback.isMuted = other.id != active }
+        interactions += 1
+        withAnimation { showsControls = true }
+    }
+
+    private func open(_ channel: MediaItem, on screen: ChannelScreen) {
+        screen.failed = []
+        screen.channel = channel
+        select(screen)
+        start(channel, on: screen)
+    }
+
+    /// Çoğu hesap tek bağlantıya izin verir, bu yüzden önce öbür ekranlarda kullanılmayan hesap seçilir.
+    private func start(_ channel: MediaItem, on screen: ChannelScreen) {
+        let busy = Set(screens.filter { $0.id != screen.id && $0.channel != nil }.compactMap { $0.stream?.sourceID })
+        let left = model.streamHistory.ranked(model.variants(of: channel)).filter { !screen.failed.contains($0.id) }
+        let choice = left.first { stream in stream.sourceID.map { !busy.contains($0) } ?? true } ?? left.first
+        guard let choice else { return }
+        screen.stream = choice
+        if choice.addonID != nil {
+            screen.playback.open { [model] in try await model.resolvedLiveURL(for: choice) }
+        } else if let url = model.liveURL(for: choice) {
+            screen.playback.open(url, raw: model.rawLiveURL(for: choice))
+        }
+    }
+
+    private func openNextSource(on screen: ChannelScreen) {
+        guard let channel = screen.channel, let stream = screen.stream else { return }
+        screen.failed.insert(stream.id)
+        start(channel, on: screen)
+    }
+}
+
+/// Çoklu ekranın bir gözü.
+@MainActor
+@Observable
+private final class ChannelScreen: Identifiable {
+    nonisolated let id = UUID()
+    let playback = LivePlayback()
+    var channel: MediaItem?
+    /// Kanalın oynatılan hesabı.
+    var stream: MediaItem?
+    @ObservationIgnored var failed: Set<String> = []
+
+    func close() {
+        playback.stop()
+        channel = nil
+        stream = nil
+    }
+}
+
+private struct ChannelPicker: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    @State private var query = ""
+    let select: (MediaItem) -> Void
+
+    var body: some View {
+        let catalog = model.catalog(of: .live)
+        let isSearching = !query.trimmingCharacters(in: .whitespaces).isEmpty
+        NavigationStack {
+            List {
+                if isSearching {
+                    rows(catalog?.search(query) ?? [])
+                } else {
+                    let favorites = model.favorites.filter { $0.kind == .live }
+                    if !favorites.isEmpty { Section("Favori kanallar") { rows(favorites) } }
+                    if !model.recents.isEmpty { Section("Son izlenenler") { rows(Array(model.recents.prefix(6))) } }
+                    Section("Kategoriler") {
+                        ForEach(catalog?.sections ?? []) { section in
+                            NavigationLink {
+                                List { rows(section.items) }
+                                    .navigationTitle(section.category.name)
+                                    .navigationBarTitleDisplayMode(.inline)
+                            } label: {
+                                CountRow(title: section.category.name, count: section.items.count)
+                            }
+                        }
+                    }
+                }
+            }
+            .searchable(text: $query, prompt: "Kanal ara")
+            .autocorrectionDisabled()
+            .navigationTitle("Kanal seç")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Vazgeç") { dismiss() } } }
+        }
+    }
+
+    private func rows(_ channels: [MediaItem]) -> some View {
+        ForEach(channels) { channel in
+            Button {
+                select(channel)
+                dismiss()
+            } label: {
+                HStack(spacing: 12) {
+                    Artwork(item: channel).frame(width: 40, height: 40).clipShape(.rect(cornerRadius: 10))
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(channel.name).foregroundStyle(Color.primary).lineLimit(2)
+                        SourceLabel(item: channel)
+                    }
+                }
+            }
+        }
+    }
+}

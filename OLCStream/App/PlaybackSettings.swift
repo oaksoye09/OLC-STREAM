@@ -20,6 +20,9 @@ enum LiveSettings {
     /// Yayın akışının saati, sunucunun saati yanlışsa saat olarak kaydırılır.
     static let guideShift = "yayinAkisiKaydirma"
     static let decoder = "kodCozucu"
+    static let background = "kilitliykenSes"
+    /// Ekran kilitlenince veya uygulamadan çıkınca videonun sesi sürsün mü.
+    static var playsInBackground: Bool { isOn(background, default: true) }
 
     /// Kanal açılmadan önce biriktirilecek saniye. Sıfır, uygulama kendisi ayarlar demektir.
     static var bufferSeconds: Int { UserDefaults.standard.integer(forKey: buffer) }

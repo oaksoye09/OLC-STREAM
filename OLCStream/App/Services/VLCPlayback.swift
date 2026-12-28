@@ -22,8 +22,14 @@ final class VLCPlayback: NSObject, EmbeddedPlayback {
     @ObservationIgnored private let remote: VLCRemote
     private var player: VLCMediaPlayer { remote.player }
     @ObservationIgnored private var isStopped = false
+    @ObservationIgnored private let isSilent: Bool
+    @ObservationIgnored var isMuted = false {
+        didSet { player.audio?.isMuted = isMuted }
+    }
 
-    init(url: URL, opensFast: Bool, buffer: Int) {
+    /// `isSilent` ön izleme içindir: ses hiç açılmaz ve ekranın kararması engellenmez.
+    init(url: URL, opensFast: Bool, buffer: Int, isSilent: Bool = false) {
+        self.isSilent = isSilent
         let remote = VLCRemote(player: VLCMediaPlayer())
         self.remote = remote
         screen = VLCScreen(remote: remote)
@@ -37,12 +43,14 @@ final class VLCPlayback: NSObject, EmbeddedPlayback {
         // Canlı yayında kısa tampon hızlı açılış, uzun tampon az donma demektir.
         media?.addOption(":network-caching=\(buffer > 0 ? buffer * 1000 : opensFast ? 1000 : 3000)")
         media?.addOption(":http-reconnect")
+        if isSilent { media?.addOption(":no-audio") }
         if let userAgent = StreamIdentity.userAgent { media?.addOption(":http-user-agent=\(userAgent)") }
         player.media = media
     }
 
     func play() {
         player.play()
+        guard !isSilent else { return }
         // iPhone'un oynatıcısından farklı olarak VLC ekranın kararmasını kendisi engellemez.
         UIApplication.shared.isIdleTimerDisabled = true
     }
@@ -61,7 +69,7 @@ final class VLCPlayback: NSObject, EmbeddedPlayback {
         canFloat = false
         player.delegate = nil
         player.stop()
-        UIApplication.shared.isIdleTimerDisabled = false
+        if !isSilent { UIApplication.shared.isIdleTimerDisabled = false }
     }
 
     private func attach(_ window: any VLCPictureInPictureWindowControlling) {
@@ -115,6 +123,8 @@ final class VLCPlayback: NSObject, EmbeddedPlayback {
             }
         guard let next, next != phase else { return }
         phase = next
+        // VLC sesi ancak yayın açılınca kurar, öncesinde verilen değer kaybolur.
+        if next == .playing { player.audio?.isMuted = isMuted }
         floatingWindow?.invalidatePlaybackState()
         phaseChanged?(next)
     }

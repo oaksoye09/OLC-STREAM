@@ -4,16 +4,17 @@ import StreamCore
 enum HomeRow: Hashable, Identifiable {
     enum Standard: String, CaseIterable {
         case featured = "gorsel"
-        case boxes = "kutular"
-        case onAir = "oynayan"
+        case categories = "kategoriler"
         case continuing = "devam"
+        case newestMovies = "yeniFilm"
+        case newestSeries = "yeniDizi"
+        case newestEpisodes = "yeniBolum"
         case recents = "sonKanallar"
         case favoriteChannels = "favoriKanal"
         case favoriteMovies = "favoriFilm"
         case favoriteSeries = "favoriDizi"
-        case newestMovies = "yeniFilm"
-        case newestSeries = "yeniDizi"
-        case newestEpisodes = "yeniBolum"
+        case onAir = "oynayan"
+        case boxes = "kutular"
         case genres = "turler"
     }
 
@@ -60,7 +61,8 @@ enum HomeRow: Hashable, Identifiable {
 extension HomeRow.Standard {
     var title: String {
         switch self {
-        case .featured: "Büyük film görseli"
+        case .featured: "Ne izlemeli?"
+        case .categories: "IPTV kategorilerin"
         case .boxes: "Canlı TV, Film ve Dizi kutuları"
         case .onAir: "Şu an oynayan filmler"
         case .continuing: "İzlemeye devam et"

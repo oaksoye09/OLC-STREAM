@@ -208,7 +208,8 @@ final class AppModel {
         return shown.isEmpty ? sources : shown
     }
 
-    /// Kurulu ve açık eklentiler ve siteler. Listeleri ana sayfada ayrı durur.
+    /// Kurulu ve açık eklentiler. Listeleri ana sayfada ayrı durur; site kategorileri eklentiler gibi
+    /// sitedeki adlarıyla ayrı bölümler olur (bkz. addonLists).
     var shownAddons: Set<UUID> {
         Set(shownSources.filter { $0.kind == .addon || $0.kind == .site }.map(\.id))
     }
@@ -524,6 +525,7 @@ final class AppModel {
     private func show(_ catalog: Catalog, as part: Part) async {
         // Yükleme sürerken hesap silinmiş olabilir.
         guard sources.contains(where: { $0.id == part.sourceID }) else { return }
+        // Site bölümleri eklenti gibi menüdeki kategorileri başlık olur.
         parts[part] = catalog
         await merge(part.kind)
     }
@@ -540,7 +542,8 @@ final class AppModel {
         guard mergeRevisions[kind] == revision else { return }
         let addons = shownAddons
         let lists = catalogs.filter { addons.contains($0.sourceID) }
-        addonMerged[kind] = lists.isEmpty ? nil : Catalog(merging: lists)
+        let mergedAddons = lists.isEmpty ? nil : Catalog(merging: lists)
+        addonMerged[kind] = mergedAddons
         merged[kind] = result?.catalog
         categories[kind] = result?.categories ?? []
     }
@@ -633,7 +636,8 @@ final class AppModel {
     /// Yayın akışı isteğe bağlıdır, sunucu vermezse boş döner.
     func programmes(for item: MediaItem) async -> [Programme] {
         let shift = Double(UserDefaults.standard.integer(forKey: LiveSettings.guideShift)) * 60 * 60
-        let programmes = await unshiftedProgrammes(for: item)
+        var programmes = await unshiftedProgrammes(for: item)
+        if programmes.isEmpty, item.kind == .live { programmes = await CustomGuide.shared.programmes(for: item.name) }
         guard shift != 0 else { return programmes }
         return programmes.map { Programme(title: $0.title, start: $0.start + shift, end: $0.end + shift) }
     }

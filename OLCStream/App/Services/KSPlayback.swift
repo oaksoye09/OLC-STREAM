@@ -26,6 +26,10 @@ final class KSPlayback: EmbeddedPlayback {
     @ObservationIgnored var phaseChanged: ((EmbeddedPhase) -> Void)?
     @ObservationIgnored private let player: KSMEPlayer
     @ObservationIgnored private var clock: Task<Void, Never>?
+    var isMuted: Bool {
+        get { player.isMuted }
+        set { player.isMuted = newValue }
+    }
     @ObservationIgnored private var isPaused = false
     @ObservationIgnored private var isPrepared = false
     @ObservationIgnored private var isStopped = false
