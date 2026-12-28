@@ -19,6 +19,8 @@ struct RadioView: View {
     @State private var favoriteSongs = SongMix(.favorites)
     /// Ülkeler'in kartları, bölüm ilk açılınca yüklenir.
     @State private var hasSeenCountries = false
+    /// Üstüne başka sayfa açılmadı.
+    @State private var isShown = false
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.isTabVisible) private var isTabVisible
     @AppStorage(PreviewSound.key) private var hasSound = true
@@ -140,7 +142,14 @@ struct RadioView: View {
             .accessibilityHint(isMoving ? "Çalan radyoda kalır" : "Radyoları sırayla kısa kısa çalar")
         }
         .safeAreaInset(edge: .bottom) { RadioBar() }
-        .onChange(of: isTabVisible) { if !isTabVisible { radio.leaveTour() } }
+        .onAppear {
+            isShown = true
+            radio.releaseIfIdle()
+        }
+        .onDisappear { isShown = false }
+        .onChange(of: isTabVisible) { if isTabVisible { radio.releaseIfIdle() } else { radio.leaveTour() } }
+        // Seçilen radyo açılmazsa kartlar sessiz kalmaz, gezmeyi sürdürür.
+        .onChange(of: radio.phase) { if radio.phase == .failed, isShown, isTabVisible { radio.releaseIfIdle() } }
         .onChange(of: scenePhase) { if scenePhase == .background { radio.leaveTour() } }
         .task {
             await model.loadIfNeeded(.live)
@@ -151,7 +160,10 @@ struct RadioView: View {
         .task(id: "\(showsSongs && part == .account)-\(accountSongs.round)-\(model.isLoading(.live))") {
             if showsSongs, part == .account { await accountSongs.load(own: accountStations) }
         }
-        .onChange(of: part) { if part == .countries { hasSeenCountries = true } }
+        .onChange(of: part) {
+            radio.releaseIfIdle()
+            if part == .countries { hasSeenCountries = true }
+        }
         .task(id: "\(showsSongs && hasSeenCountries)-\(countrySongs.round)") {
             if showsSongs, hasSeenCountries { await countrySongs.load() }
         }

@@ -73,6 +73,9 @@ final class RadioPlayer {
     /// Bu radyo açıldıktan sonra en az bir kez ses verdi.
     @ObservationIgnored private var hasPlayed = false
     @ObservationIgnored private var resumesAfterInterruption = false
+    /// iPhone'un oynatıcısının açamadığı hesap radyosunu VLC çalar.
+    @ObservationIgnored private var vlc: VLCPlayback?
+    @ObservationIgnored private var needsVLC: Set<String> = []
     @ObservationIgnored private var backgroundTask = UIBackgroundTaskIdentifier.invalid
 
     init(directory: RadioDirectory) {
@@ -140,6 +143,11 @@ final class RadioPlayer {
             tune(to: station, in: list)
         }
         isTouring = true
+    }
+
+    /// Çalan radyo yokken sayfaya veya başka bölüme gelinince kartlar yeniden sesli gezer.
+    func releaseIfIdle() {
+        if !isOn { isHeld = false }
     }
 
     func resumeTour() {
@@ -251,6 +259,8 @@ final class RadioPlayer {
         isReconnecting = false
         phase = .opening
         song = nil
+        closeVLC()
+        if needsVLC.contains(station.id) { return openInVLC(station) }
         let item = station.isFromAccount ? StreamIdentity.item(url: station.url) : AVPlayerItem(url: station.url)
         let reader = SongReader { [weak self] text in
             guard let self, self.station == station else { return }
@@ -269,11 +279,48 @@ final class RadioPlayer {
         }
         player.replaceCurrentItem(with: item)
         player.play()
-        reconnect(ifSilentFor: 3)
+        reconnect(ifSilentFor: station.isFromAccount ? 4 : 3)
         updateLockScreen()
         Task {
             if await LockScreenArtwork.loadRadio(station), self.station == station { updateLockScreen() }
         }
+    }
+
+    private func openInVLC(_ station: RadioStation) {
+        player.replaceCurrentItem(with: nil)
+        // Bazı hesaplar radyoyu yalnızca ham yayın olarak verir.
+        let isLive = station.url.pathExtension == "m3u8" && station.url.pathComponents.contains("live")
+        let url = isLive ? station.url.deletingPathExtension().appendingPathExtension("ts") : station.url
+        let vlc = VLCPlayback(url: url, opensFast: true, buffer: 0)
+        self.vlc = vlc
+        vlc.phaseChanged = { [weak self, weak vlc] next in
+            guard let self, let vlc, self.vlc === vlc else { return }
+            switch next {
+            case .playing:
+                phase = .playing
+                hasPlayed = true
+                attempts = 0
+                allowSleep()
+                recovery?.cancel()
+                updateLockScreen()
+            case .failed, .ended: reconnect()
+            default: break
+            }
+        }
+        vlc.play()
+        // Radyo çalarken ekran kararabilir.
+        UIApplication.shared.isIdleTimerDisabled = false
+        recovery?.cancel()
+        recovery = Task { [weak self] in
+            guard (try? await Task.sleep(for: .seconds(7))) != nil, let self, phase != .playing else { return }
+            reconnect()
+        }
+        updateLockScreen()
+    }
+
+    private func closeVLC() {
+        vlc?.stop()
+        vlc = nil
     }
 
     // MARK: - Yeniden bağlanma
@@ -297,7 +344,10 @@ final class RadioPlayer {
     private func reconnect() {
         recovery?.cancel()
         guard let station else { return }
-        guard attempts < (hasPlayed ? 10 : 3) else {
+        if station.isFromAccount, !hasPlayed, needsVLC.insert(station.id).inserted { return open(station) }
+        guard attempts < (hasPlayed ? 10 : station.isFromAccount ? 0 : 3) else {
+            // Sonraki dokunuşta iki oynatıcı da yeniden denenir.
+            if !hasPlayed { needsVLC.remove(station.id) }
             disconnect()
             phase = .failed
             updateLockScreen()
@@ -392,6 +442,7 @@ final class RadioPlayer {
         statusObservation = nil
         songReader = nil
         song = nil
+        closeVLC()
         player.replaceCurrentItem(with: nil)
     }
 
