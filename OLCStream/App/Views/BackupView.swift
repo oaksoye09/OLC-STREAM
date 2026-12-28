@@ -42,7 +42,8 @@ struct BackupView: View {
                 SecureField("Parola tekrar", text: $repeatedPassword)
                 Toggle("Otomatik güncel tut", isOn: $keepsUpdated)
                 Button("Yedek al", systemImage: "square.and.arrow.up", action: export)
-                    .disabled(password.count < Self.minimumPasswordLength || password != repeatedPassword)
+                    .disabled(passwordProblem != nil)
+                if let passwordProblem { Text(passwordProblem).font(.footnote).foregroundStyle(.secondary) }
             } header: {
                 Text("Yedek al")
             } footer: {
@@ -87,6 +88,14 @@ struct BackupView: View {
             imported = try? Data(contentsOf: file)
             if imported == nil { message = "Dosya okunamadı." }
         }
+    }
+
+    /// Düğme neden kapalı.
+    private var passwordProblem: String? {
+        if password.count < Self.minimumPasswordLength {
+            return "Önce en az \(Self.minimumPasswordLength) karakterlik bir parola yaz (şu an \(password.count))."
+        }
+        return password == repeatedPassword ? nil : "İki kutuya aynı parolayı yaz."
     }
 
     private func export() {
