@@ -16,7 +16,11 @@ public struct ScraperSiteClient: Sendable {
 
     /// Ana sayfa ve menüdeki kategori sayfalarında bulunan filmler ve diziler.
     public func catalog(for kind: MediaKind) async throws -> Catalog {
-        let home = try await text(at: base)
+        let home = try await page(at: base)
+        if ScraperSite.items(fromHTML: home, base: base).isEmpty, Self.isChallenge(home) {
+            // Cloudflare doğrulaması geçmedi; kullanıcıya bunun doğrulama sayfası olduğu söylenebilsin.
+            throw SourceError.cloudflare
+        }
         let categories = categories(in: home)
         // Menü bağlantıları (/filmler, /diziler) ve kategorilere ait sayfa yolları içerik sayılmaz.
         let categoryPaths = Set(categories.compactMap { URL(string: $0.id)?.path.lowercased() })
@@ -33,8 +37,8 @@ public struct ScraperSiteClient: Sendable {
         for category in categories {
             guard let url = URL(string: category.id) else { continue }
             do {
-                let page = try await text(at: url)
-                let items = ScraperSite.items(fromHTML: page, base: base, categoryID: category.id)
+                let html = try await page(at: url)
+                let items = ScraperSite.items(fromHTML: html, base: base, categoryID: category.id)
                     .filter { item in
                         guard item.kind == kind else { return false }
                         guard let url = URL(string: item.addonID ?? "") else { return true }
@@ -87,8 +91,30 @@ public struct ScraperSiteClient: Sendable {
         return result
     }
 
-    private func text(at url: URL) async throws -> String {
-        let data = try await http.data(from: url)
-        return String(decoding: data, as: UTF8.self)
+    /// Sayfayı okur; Cloudflare "Just a moment..." doğrulaması döndüyse kısa bir beklemeden sonra yeniden dener.
+    private func page(at url: URL) async throws -> String {
+        var html = String(decoding: try await http.data(for: Self.siteRequest(url)), as: UTF8.self)
+        if Self.isChallenge(html) {
+            try? await Task.sleep(for: .seconds(2))
+            html = String(decoding: try await http.data(for: Self.siteRequest(url)), as: UTF8.self)
+        }
+        return html
+    }
+
+    /// Cloudflare arkasındaki siteler tarayıcı isteği ister; düz isteğe 403 verip "Just a moment..." sayfası gönderir.
+    public static func siteRequest(_ url: URL) -> HTTPRequest {
+        HTTPRequest(
+            url: url,
+            headers: [
+                "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+                "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+                "Accept-Language": "tr-TR,tr;q=0.9,en;q=0.8",
+            ])
+    }
+
+    /// Cloudflare doğrulama sayfası: sayfada içerik bağlantısı yoktur, içerik gelmedi.
+    public static func isChallenge(_ html: String) -> Bool {
+        let lower = html.lowercased()
+        return lower.contains("<title>just a moment") || lower.contains("cf-challenge")
     }
 }

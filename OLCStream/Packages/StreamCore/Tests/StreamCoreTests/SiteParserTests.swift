@@ -3,10 +3,16 @@ import Testing
 
 @testable import StreamCore
 
-private struct FakeSite: HTTPFetching {
+private final class FakeSite: HTTPFetching, @unchecked Sendable {
     let pages: [String: String]
+    var requests: [HTTPRequest] = []
+
+    init(pages: [String: String]) {
+        self.pages = pages
+    }
 
     func data(for request: HTTPRequest) async throws -> Data {
+        requests.append(request)
         guard let body = pages[request.url.absoluteString] else { throw SourceError.httpStatus(404) }
         return Data(body.utf8)
     }
@@ -62,6 +68,27 @@ private struct FakeSite: HTTPFetching {
     @Test func menuLinkMatchesCategoryPage() {
         #expect(ScraperSite.isMenuLink("/film-arsivi", categoryPaths: ["/film-arsivi"]))
         #expect(!ScraperSite.isMenuLink("/film-arsivi"))
+    }
+
+    @Test func siteRequestLooksLikeBrowser() {
+        let request = ScraperSiteClient.siteRequest(URL(string: "https://www.hdfilmcehennemi.is")!)
+        #expect(request.headers["User-Agent"]?.contains("Chrome") == true)
+        #expect(request.headers["Accept"]?.contains("text/html") == true)
+    }
+
+    @Test func recognizesCloudflareChallenge() {
+        #expect(ScraperSiteClient.isChallenge("<title>Just a moment...</title>"))
+        #expect(ScraperSiteClient.isChallenge("<title>Just a moment...</title>\n<script>//cf-challenge</script>"))
+        #expect(!ScraperSiteClient.isChallenge("<a href=\"/film/bir\">Bir</a>"))
+    }
+
+    @Test func cloudflareChallengeFailsAsCloudflare() async {
+        let http = FakeSite(pages: ["https://www.hdfilmcehennemi.is": "<title>Just a moment...</title>"])
+        let client = ScraperSiteClient(url: URL(string: "https://www.hdfilmcehennemi.is")!, http: http)
+        await #expect(throws: SourceError.cloudflare) {
+            _ = try await client.catalog(for: .movie)
+        }
+        #expect(http.requests.allSatisfy { $0.headers["User-Agent"]?.contains("Chrome") == true })
     }
 
     @Test func buildsSectionsFromCategories() async throws {
