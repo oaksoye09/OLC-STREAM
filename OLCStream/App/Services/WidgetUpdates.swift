@@ -11,6 +11,8 @@ final class WidgetUpdates {
 
     private var feed = WidgetFeed()
     private var listener: NWListener?
+    /// Widget'a verilen içerik, dokununca hemen açılabilsin diye telefonda tutulur.
+    private var listed: [MediaItem] = []
     private var radioTask: Task<Void, Never>?
 
     /// Uygulama askıya alınınca iPhone bağlantıyı kapatır, dönünce yeniden açılır.
@@ -39,6 +41,7 @@ final class WidgetUpdates {
     }
 
     func update(_ model: AppModel) async {
+        listed = []
         let addons = Set(model.sources.filter { $0.kind == .addon }.map(\.id))
         func newest(_ kind: MediaKind) async -> [WidgetFeed.Title] {
             let items = (model.catalog(of: kind)?.newest ?? []).filter { item in !(item.sourceID.map(addons.contains) ?? false) }
@@ -48,12 +51,15 @@ final class WidgetUpdates {
         let series = await newest(.series)
         let watching = await titles(model.continueWatching.prefix(8).map { ($0.item, $0.fraction) }, model)
         guard !Task.isCancelled else { return }
+        AppLinks.keep(listed)
+        listed = []
         (feed.movies, feed.series, feed.watching) = (movies, series, watching)
         for kind in ["sonFilmler", "sonDiziler", "devamEt"] { WidgetCenter.shared.reloadTimelines(ofKind: kind) }
     }
 
     private func titles(_ items: [(MediaItem, Double?)], _ model: AppModel) async -> [WidgetFeed.Title] {
         var titles: [WidgetFeed.Title] = []
+        listed += items.map(\.0)
         for (item, progress) in items {
             var title = WidgetFeed.Title(
                 id: item.id, name: item.name, source: model.sourceName(of: item), link: AppLinks.url(for: item), progress: progress)

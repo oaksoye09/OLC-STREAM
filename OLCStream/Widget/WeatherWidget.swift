@@ -2,6 +2,7 @@ import AppIntents
 @preconcurrency import CoreLocation
 import StreamCore
 import SwiftUI
+import UIKit
 import WidgetKit
 
 /// Bulunulan veya yazılan yerin şimdiki havası.
@@ -131,7 +132,7 @@ struct WeatherWidgetProvider: AppIntentTimelineProvider {
     }
 }
 
-/// Havaya ve gündüz geceye göre değişen zemin. Üstündeki yazı hep beyazdır.
+/// Havaya ve gündüz geceye göre değişen gökyüzü resmi (Tasarim/hava/sky.py üretir). Üstündeki yazı hep beyazdır.
 private struct WeatherSky: ViewModifier {
     let weather: Weather?
 
@@ -139,13 +140,38 @@ private struct WeatherSky: ViewModifier {
         if let weather {
             content
                 .environment(\.colorScheme, .dark)
+                .shadow(color: .black.opacity(0.45), radius: 3)
                 .containerBackground(for: .widget) {
                     LinearGradient(colors: Self.colors(of: weather), startPoint: .top, endPoint: .bottom)
-                        .overlay { WeatherScene(weather: weather) }
+                        .overlay(alignment: .top) {
+                            if let picture = Self.picture(of: weather) {
+                                // Güneş ve ay üsttedir, geniş boyda kırpılmasın.
+                                GeometryReader { space in
+                                    Image(uiImage: picture).resizable().scaledToFill()
+                                        .frame(width: space.size.width, height: space.size.height, alignment: .top).clipped()
+                                }
+                            }
+                        }
+                        .accessibilityHidden(true)
                 }
         } else {
             content.containerBackground(Color(.secondarySystemBackground), for: .widget)
         }
+    }
+
+    private static func picture(of weather: Weather) -> UIImage? {
+        let name =
+            switch weather.code {
+            case 0: "acik"
+            case 1, 2: "parcali"
+            case 45, 48: "sis"
+            case 51...67, 80...82: "yagmur"
+            case 71...77, 85, 86: "kar"
+            case 95...99: "firtina"
+            default: "bulutlu"
+            }
+        let file = name == "firtina" ? "hava-firtina" : "hava-\(name)-\(weather.isDay ? "gunduz" : "gece")"
+        return Bundle.main.path(forResource: file, ofType: "jpg").flatMap(UIImage.init(contentsOfFile:))
     }
 
     private static func colors(of weather: Weather) -> [Color] {
@@ -229,7 +255,6 @@ private struct WeatherWidgetView: View {
                 }
                 Spacer(minLength: 0)
                 HStack(spacing: 16) {
-                    Image(systemName: weather.symbol).symbolRenderingMode(.multicolor).font(.system(size: isLarge ? 110 : 52))
                     Text(weather.temperatureText).font(.system(size: isLarge ? 96 : 56, weight: .semibold))
                     if !isLarge { Text(weather.summary).font(.headline) }
                 }
@@ -249,7 +274,6 @@ private struct WeatherWidgetView: View {
     private var small: some View {
         if let weather = entry.weather, let place = entry.place {
             VStack(alignment: .leading, spacing: 2) {
-                Image(systemName: weather.symbol).symbolRenderingMode(.multicolor).font(.largeTitle)
                 Spacer(minLength: 0)
                 Text(weather.temperatureText).font(.system(size: 36, weight: .semibold))
                 Text(weather.summary).font(.caption)
