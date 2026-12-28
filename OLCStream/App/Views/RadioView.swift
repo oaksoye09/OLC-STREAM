@@ -4,15 +4,15 @@ import SwiftUI
 /// Dünyanın radyoları türe ve ülkeye göre, hesaplardaki radyolar ve favoriler.
 struct RadioView: View {
     private enum Part: String, CaseIterable {
+        case account = "IPTV"
         case genres = "Türler"
         case countries = "Ülkeler"
-        case account = "IPTV"
         case favorites = "Favoriler"
     }
 
     @Environment(AppModel.self) private var model
     @Environment(RadioPlayer.self) private var radio
-    @State private var part = Part.genres
+    @State private var part = Part.account
     @State private var songs = SongMix(.genres)
     @State private var countrySongs = SongMix(.countries)
     @State private var accountSongs = SongMix(.account)
@@ -141,7 +141,11 @@ struct RadioView: View {
         .safeAreaInset(edge: .bottom) { RadioBar() }
         .onChange(of: isTabVisible) { if !isTabVisible { radio.leaveTour() } }
         .onChange(of: scenePhase) { if scenePhase == .background { radio.leaveTour() } }
-        .task { await model.loadIfNeeded(.live) }
+        .task {
+            await model.loadIfNeeded(.live)
+            // Hesabında radyo olmayan boş sayfayla karşılaşmasın.
+            if part == .account, accounts.isEmpty, !Task.isCancelled { part = .genres }
+        }
         .task(id: favoritesTurn) { if !favoritesTurn.isEmpty { await favoriteSongs.load(own: radio.favorites) } }
         .task(id: "\(showsSongs && part == .account)-\(accountSongs.round)-\(model.isLoading(.live))") {
             if showsSongs, part == .account { await accountSongs.load(own: accountStations) }
