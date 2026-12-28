@@ -84,15 +84,18 @@ struct PreviewSoundButton: View {
             hasSound.toggle()
         }
         .labelStyle(.iconOnly)
+        .glassButton(isLit: hasSound)
+        .sensoryFeedback(.impact, trigger: hasSound)
     }
 }
 
-/// Basınca titrer ve zıplar, yeni kartlar gelene kadar döner.
+/// Basınca titrer ve menü rengiyle dolar, yeni kartlar gelene kadar öyle kalıp döner.
 private struct ShuffleButton: View {
     let title: String
     var isLoading = false
     let action: () -> Void
     @State private var taps = 0
+    @State private var isLit = false
 
     var body: some View {
         Button {
@@ -101,12 +104,18 @@ private struct ShuffleButton: View {
         } label: {
             Label(title, systemImage: "shuffle")
                 .labelStyle(.iconOnly)
-                .symbolEffect(.bounce, value: taps)
                 .opacity(isLoading ? 0 : 1)
-                .overlay { if isLoading { ProgressView().controlSize(.small) } }
+                .overlay { if isLoading { ProgressView().controlSize(.small).tint(.white) } }
         }
-        .disabled(isLoading)
+        .glassButton(isLit: isLit || isLoading)
+        .allowsHitTesting(!isLoading)
+        .animation(.easeOut(duration: 0.25), value: isLit || isLoading)
         .sensoryFeedback(.impact, trigger: taps)
+        .task(id: taps) {
+            guard taps > 0 else { return }
+            isLit = true
+            if (try? await Task.sleep(for: .seconds(0.7))) != nil { isLit = false }
+        }
     }
 }
 
@@ -384,6 +393,8 @@ struct SongCarousel: View {
                         radio.resumeTour()
                     }
                 }
+                .glassButton(isLit: sounds)
+                .sensoryFeedback(.impact, trigger: sounds)
                 ShuffleButton(title: "Karıştır", isLoading: mix.isShuffling) { mix.shuffle() }
             }
             .labelStyle(.iconOnly)
