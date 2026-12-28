@@ -308,10 +308,10 @@ struct MenuTint: ViewModifier {
         let plain = PlainColor(rawValue: menu)
         let color = AppColor(rawValue: menu) ?? icon
         let tint = plain?.tint ?? color.tint
-        // Koyu görünümde beyaza dönen renklerde açık anahtar göz alıyor, topuzu da seçilmiyordu.
+        // Koyu görünümde beyaza dönen renklerde açık anahtar göz alıyor, açık mı kapalı mı belli olmuyordu.
         let isPale = plain.map { $0 == .mono } ?? [.black, .silver].contains(color)
         content
             .tint(tint)
-            .toggleStyle(SwitchToggleStyle(tint: isPale ? Color(.systemGray) : tint))
+            .toggleStyle(SwitchToggleStyle(tint: isPale ? .green : tint))
     }
 }
