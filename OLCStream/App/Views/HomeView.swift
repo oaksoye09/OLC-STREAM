@@ -106,8 +106,6 @@ struct HomeView: View {
         switch row {
         case .standard(.featured): featured
         case .standard(.categories): HomeCategories(value: Page.category)
-        case .standard(.boxes): boxes
-        case .standard(.onAir): OnAirFilms(allowsPreview: false)
         case .standard(.continuing): continueShelf
         case .standard(.recents): recentShelf
         case .standard(.favoriteChannels): favoriteChannelShelf
@@ -152,33 +150,6 @@ struct HomeView: View {
         }
         let films = picks(.movie), series = picks(.series)
         return (0..<4).flatMap { index in [films, series].compactMap { $0.indices.contains(index) ? $0[index] : nil } }
-    }
-
-    @ViewBuilder
-    private var boxes: some View {
-        if MediaKind.allCases.contains(where: { model.catalog(of: $0) != nil }) {
-            HStack(spacing: 12) {
-                ForEach(MediaKind.allCases, id: \.self) { kind in
-                    Button { AppLinks.shared.requestedTab = kind } label: {
-                        VStack(spacing: 6) {
-                            Image(systemName: kind.symbol).font(.title2).foregroundStyle(.tint).frame(height: 30)
-                            Text(kind.title).font(.subheadline.weight(.medium))
-                            Text(count(of: kind), format: .number).font(.caption).foregroundStyle(.secondary)
-                        }
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 14)
-                        .background(Color(.secondarySystemBackground), in: .rect(cornerRadius: 22))
-                    }
-                    .buttonStyle(.card)
-                    .accessibilityElement(children: .combine)
-                }
-            }
-            .padding(.horizontal)
-        }
-    }
-
-    private func count(of kind: MediaKind) -> Int {
-        model.catalog(of: kind)?.sections.reduce(0) { $0 + $1.items.count } ?? 0
     }
 
     @ViewBuilder
