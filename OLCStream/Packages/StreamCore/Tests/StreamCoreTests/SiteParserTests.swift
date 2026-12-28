@@ -82,7 +82,7 @@ private struct FakeSite: HTTPFetching {
         #expect(movieCatalog.sections[0].items.allSatisfy { $0.categoryID == "site" })
         #expect(movieCatalog.sections[1].items.map(\.name) == ["Bir", "İki"])
         #expect(movieCatalog.sections[1].items.allSatisfy { $0.categoryID == "https://site.test/filmler" })
-        #expect(movieCatalog.items.map(\.name) == ["Hakkımızda", "Bir", "İki"])
+        #expect(movieCatalog.sections.flatMap(\.items).map(\.name) == ["Hakkımızda", "Bir", "İki"])
         let seriesCatalog = try await client.catalog(for: .series)
         #expect(seriesCatalog.sections.map(\.category.name) == ["Diziler"])
         #expect(seriesCatalog.sections[0].items.map(\.name) == ["Üç"])
