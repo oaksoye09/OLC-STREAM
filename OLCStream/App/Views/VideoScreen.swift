@@ -252,22 +252,44 @@ private struct PlayerSurface: View {
     }
 
     private func open(at position: Double) {
-        if let url { playback.start(url, at: position, prefersHDR: prefersHDR) }
+        if let url { playback.start(url, at: position, prefersHDR: prefersHDR, isCamera: about.camera != nil) }
     }
 
     /// Altyazı ve durdurunca çıkan bilgi, iPhone'un oynatıcısının kendi katmanına konur.
     private var overlay: some View {
         ZStack {
+            if let camera = about.camera, !playback.hasPlayed { CameraPoster(camera: camera) }
             // Oynatıcının kendi düğmeleri köşelerdedir. Bu katman uygulamanın ortamını almaz, hava elden verilir.
             PlacedClockWeather(usual: .top, bottomSpace: 70).environment(weather)
             if playback.showsPauseInfo { PauseInfo(about: about).transition(.opacity) }
             if let subtitles { CaptionView(subtitles: subtitles) { playback.player.currentTime().seconds } }
         }
         .animation(.easeInOut, value: playback.showsPauseInfo)
+        .animation(.easeOut(duration: 0.2), value: playback.hasPlayed)
     }
 
     private func report() {
         if let (position, length) = playback.position { note(position, length) }
+    }
+}
+
+/// Canlı görüntü gelene kadar kameranın son fotoğrafı.
+private struct CameraPoster: View {
+    let camera: TrafficCamera
+
+    var body: some View {
+        ZStack(alignment: .bottom) {
+            AsyncImage(url: camera.picture) { $0.resizable().scaledToFit() } placeholder: { Color.clear }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            Text("Canlı görüntü geliyor")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.white)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 6)
+                .background(.black.opacity(0.6), in: .capsule)
+                .padding(.bottom, 80)
+        }
+        .transition(.opacity)
     }
 }
 
@@ -282,6 +304,9 @@ private final class Playback {
     @ObservationIgnored private var url: URL?
     @ObservationIgnored private var floating: Task<Void, Never>?
     private(set) var hasStarted = false
+    /// Bu yayın hiç oynamaya başladı mı.
+    private(set) var hasPlayed = false
+    @ObservationIgnored private var isCamera = false
     var title = "" {
         didSet { player.currentItem?.setTitle(title) }
     }
@@ -321,6 +346,11 @@ private final class Playback {
 
     private func pauseChanged() {
         pauseDelay?.cancel()
+        if player.timeControlStatus == .playing {
+            hasPlayed = true
+            // Görüntü gelince tampon sınırı kalkar, yayın takılmaz.
+            if isCamera { player.currentItem?.preferredForwardBufferDuration = 0 }
+        }
         guard player.timeControlStatus == .paused, player.currentItem?.status == .readyToPlay else {
             showsPauseInfo = false
             return
@@ -381,7 +411,9 @@ private final class Playback {
         endings += 1
     }
 
-    func start(_ url: URL, at position: Double, prefersHDR: Bool = false) {
+    func start(_ url: URL, at position: Double, prefersHDR: Bool = false, isCamera: Bool = false) {
+        self.isCamera = isCamera
+        hasPlayed = false
         player.audiovisualBackgroundPlaybackPolicy = LiveSettings.playsInBackground ? .continuesIfPossible : .pauses
         pendingStart = position
         lastPosition = position
@@ -401,11 +433,17 @@ private final class Playback {
     private func openSystem(_ url: URL) {
         let item = StreamIdentity.item(url: url)
         item.setTitle(title)
+        if isCamera {
+            // Kameraların görüntü parçaları on saniyeliktir, ilki inince oynatılır.
+            item.preferredForwardBufferDuration = 1
+            item.startsOnFirstEligibleVariant = true
+        }
         statusObservation = item.observe(\.status) { [weak self] item, _ in
             let status = item.status
             Task { @MainActor [weak self] in
                 guard let self, player.currentItem === item else { return }
                 if status == .failed { openNext(url) }
+                if status == .readyToPlay, isCamera, !hasPlayed { player.playImmediately(atRate: 1) }
                 if status == .readyToPlay, pendingStart > 0 {
                     let target = CMTime(seconds: pendingStart, preferredTimescale: 600)
                     pendingStart = 0

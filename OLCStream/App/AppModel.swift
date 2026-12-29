@@ -949,6 +949,14 @@ final class AppModel {
         sources.contains { $0.id == item.sourceID && $0.kind == .plex }
     }
 
+    /// Yalnızca kullanıcının Plex sunucusundaki dosyalar indirilir.
+    func canDownload(_ item: MediaItem) -> Bool { isPlex(item) }
+
+    func plexFile(of item: MediaItem, episode: Episode?) async throws -> PlexFile {
+        guard let id = episode?.id ?? item.remoteID else { throw SourceError.unexpectedResponse }
+        return try await plexClient(for: item.sourceID).file(id: id)
+    }
+
     private func isStalker(_ item: MediaItem) -> Bool {
         sources.contains { $0.id == item.sourceID && $0.kind == .stalker }
     }

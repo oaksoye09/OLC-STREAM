@@ -57,11 +57,13 @@ struct TrafficCameraList: View {
             }
         }
         .task(id: failure == nil) {
-            guard failure == nil, cameras == nil else { return }
+            guard failure == nil else { return }
+            if cameras == nil { cameras = await CameraLists.shared.known(region) }
             do {
-                cameras = try await region.cameras(http: http)
+                let latest = try await CameraLists.shared.latest(region)
+                if latest != cameras { cameras = latest }
             } catch {
-                if !Task.isCancelled { failure = error.userMessage }
+                if !Task.isCancelled, cameras == nil { failure = error.userMessage }
             }
         }
         .navigationTitle(region.rawValue)

@@ -1,12 +1,13 @@
 import StreamCore
 import SwiftUI
 
-/// Kitaplık: favoriler, yarım kalanlar ve izlenenler.
+/// Kitaplık: favoriler, yarım kalanlar, izlenenler ve telefondaki videolar.
 struct CollectionView: View {
     private enum Part: String, CaseIterable {
         case favorites = "Favoriler"
         case unfinished = "Devam et"
         case watched = "İzlediklerim"
+        case downloads = "İndirilenler"
     }
 
     @Environment(AppModel.self) private var model
@@ -17,6 +18,7 @@ struct CollectionView: View {
         case .favorites: model.favorites
         case .unfinished: model.continueWatching.map(\.item)
         case .watched: model.watched
+        case .downloads: []
         }
     }
 
@@ -28,6 +30,7 @@ struct CollectionView: View {
             .pickerStyle(.segmented)
             .listRowBackground(Color.clear)
             .listRowInsets(EdgeInsets())
+            if part == .downloads { DownloadRows() }
             ForEach(MediaKind.allCases, id: \.self) { kind in
                 let items = items.filter { $0.kind == kind }
                 if !items.isEmpty {
@@ -37,11 +40,12 @@ struct CollectionView: View {
                 }
             }
         }
-        .overlay { if items.isEmpty { empty } }
+        .overlay { if items.isEmpty, part != .downloads { empty } }
         .navigationTitle("Kitaplık")
         .navigationBarTitleDisplayMode(.inline)
     }
 
+    @ViewBuilder
     private var empty: some View {
         switch part {
         case .favorites:
@@ -56,6 +60,8 @@ struct CollectionView: View {
             ContentUnavailableView(
                 "Henüz bitirdiğin yok", systemImage: "checkmark.circle",
                 description: Text("Sonuna kadar izlediğin film ve diziler burada durur."))
+        case .downloads:
+            EmptyView()
         }
     }
 }

@@ -287,7 +287,7 @@ struct ScanView: View {
         let direct = await withTaskGroup(of: [TrafficCamera].self) { group in
             for region in regions {
                 group.addTask {
-                    let all = (try? await region.cameras(http: URLSessionFetcher())) ?? []
+                    let all = (try? await CameraLists.shared.latest(region)) ?? []
                     return Array(all.shuffled().prefix(12))
                 }
             }

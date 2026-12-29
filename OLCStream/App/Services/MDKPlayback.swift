@@ -1,5 +1,6 @@
 import MetalKit
 import Observation
+import StreamCore
 import UIKit
 import swift_mdk
 
