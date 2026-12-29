@@ -30,7 +30,11 @@
 		<true/>
 	</dict>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>Yayın sunucun ev ağındaysa ona bağlanmak için gerekir.</string>
+	<string>Yayını evdeki televizyona göndermek ve ev ağındaki sunucuna bağlanmak için gerekir.</string>
+	<key>NSBonjourServices</key>
+	<array>
+		<string>_googlecast._tcp</string>
+	</array>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Bulunduğun yerin hava durumunu göstermek için kullanılır.</string>
 	<!-- Yedek, Dosyalar'da uygulamanın klasörüne konabilsin ve oradan açılabilsin. -->

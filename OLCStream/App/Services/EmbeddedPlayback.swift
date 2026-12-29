@@ -30,6 +30,14 @@ enum PlayerEngine: String, CaseIterable, Identifiable {
         let order: [PlayerEngine] = prefersHDR ? [.system, .ksplayer, .vlc, .mdk] : allCases
         return needsEmbedded ? order.filter { $0 != .system } : order
     }
+
+    /// Yayın televizyondayken geçerli sıra: Chromecast'e yalnızca VLC, AirPlay'e görüntüyü yalnızca AVPlayer gönderir.
+    @MainActor
+    static func orderForTV(_ order: [PlayerEngine], needsEmbedded: Bool) -> [PlayerEngine] {
+        if TVOutput.shared.chosen != nil { return [.vlc] }
+        guard TVOutput.shared.isAirPlay, !needsEmbedded else { return order }
+        return [.system] + order.filter { $0 != .system }
+    }
 }
 
 enum EmbeddedPhase: Equatable {
@@ -116,11 +124,12 @@ extension EmbeddedPlayback {
 extension PlayerEngine {
     /// AVPlayer için `nil`. `opensFast` küçük tamponla başlar, canlı yayında geçişi kısaltır.
     /// `buffer` kullanıcının seçtiği tampondur, sıfırsa oynatıcının kendi değeri kullanılır.
+    /// `sendsToTV` verilirse VLC, seçilen Chromecast'e gönderir.
     @MainActor
-    func makeEmbedded(url: URL, opensFast: Bool = false, buffer: Int = 0) -> (any EmbeddedPlayback)? {
+    func makeEmbedded(url: URL, opensFast: Bool = false, buffer: Int = 0, sendsToTV: Bool = false) -> (any EmbeddedPlayback)? {
         switch self {
         case .system: nil
-        case .vlc: VLCPlayback(url: url, opensFast: opensFast, buffer: buffer)
+        case .vlc: VLCPlayback(url: url, opensFast: opensFast, buffer: buffer, renderer: sendsToTV ? TVOutput.shared.chosen : nil)
         case .ksplayer: KSPlayback(url: url, opensFast: opensFast, buffer: buffer)
         case .mdk: MDKPlayback(url: url, opensFast: opensFast, buffer: buffer)
         }
