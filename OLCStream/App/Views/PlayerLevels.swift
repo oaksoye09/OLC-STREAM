@@ -164,7 +164,8 @@ private struct PlayerLevelsModifier: ViewModifier {
     func body(content: Content) -> some View {
         content
             .onGeometryChange(for: CGSize.self) { $0.size } action: { size = $0 }
-            .gesture(swipe, including: hasOwnGesture ? .subviews : .all)
+            // Parmak bir tuşun üstünden başlasa da kaydırma çalışır.
+            .simultaneousGesture(swipe, including: hasOwnGesture ? .subviews : .all)
             .background { VolumeSlider().frame(width: 1, height: 1).accessibilityHidden(true) }
             .overlay {
                 HStack {
