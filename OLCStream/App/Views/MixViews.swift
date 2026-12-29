@@ -62,7 +62,7 @@ struct MixCarousel<Item: Identifiable, Accessory: View, Card: View>: View where 
         let current = centered.flatMap { ids.contains($0) ? $0 : nil } ?? ids.first
         VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Text(title).font(.title2.bold()).lineLimit(1).minimumScaleFactor(0.7).accessibilityAddTraits(.isHeader)
+                Text(title).font(.title2.bold()).lineLimit(2).minimumScaleFactor(0.7).accessibilityAddTraits(.isHeader)
                 Spacer()
                 HStack(spacing: 8) {
                     DurationMenu(section: lockTour?.section)

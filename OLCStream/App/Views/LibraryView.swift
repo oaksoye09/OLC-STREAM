@@ -206,8 +206,10 @@ private struct CatalogList: View {
                 .padding(.vertical)
             }
             .navigationDestination(for: LiveGroup.self) { group in
+                let sections = arranged(catalog.liveSections.first { $0.group == group }?.sections ?? [])
                 List {
-                    CategoryLinks(sections: arranged(catalog.liveSections.first { $0.group == group }?.sections ?? []))
+                    NewestRow(channels: sections.flatMap(\.items))
+                    CategoryLinks(sections: sections)
                 }
                 .navigationTitle(group.rawValue)
                 .navigationBarTitleDisplayMode(.inline)
@@ -232,7 +234,7 @@ private struct CatalogList: View {
                     if catalog.liveSections.first(where: { $0.group == .radio })?.sections.contains(where: { $0.id == category.id }) == true {
                         AccountRadioView(category: AccountRadio(id: category.id))
                     } else {
-                        CategoryView(title: category.name, items: catalog.section(id: category.id)?.items ?? [])
+                        CategoryView(title: category.name, items: catalog.section(id: category.id)?.items ?? [], showsNewest: true)
                     }
                 }
                     .onAppear { if kind == .live { lastCategory = category.id } }
@@ -246,7 +248,6 @@ private struct CatalogList: View {
         recentShelf
         OnAirFilms(allowsPreview: false)
         favoriteShelf
-        newestShelf
         RowGroup(title: "Kategoriler") {
             ForEach(catalog.liveSections.arranged(by: model.order(of: .groups, in: kind), id: \.group.rawValue)) { group in
                 let count = group.sections.reduce(0) { $0 + $1.items.count }
@@ -291,7 +292,7 @@ private struct CatalogList: View {
 
     @ViewBuilder
     private var filmLists: some View {
-        TitleMix(title: kind == .movie ? "Yeni filmler" : "Yeni diziler", items: catalog.newest, section: kind == .movie ? .movie : .series) { NavigationLink("Tümü", value: Newest()) }
+        TitleMix(title: kind == .movie ? "Yeni eklenen filmler" : "Yeni eklenen diziler", items: catalog.newest, section: kind == .movie ? .movie : .series) { NavigationLink("Tümü", value: Newest()) }
         favoriteShelf
         if !catalog.genres.isEmpty {
             RowGroup(title: "Türler") {
@@ -303,23 +304,6 @@ private struct CatalogList: View {
         RowGroup(title: "Kategoriler") {
             ForEach(sections) { section in
                 GroupRow(title: section.category.name, count: section.items.count, value: section.category)
-            }
-        }
-    }
-
-    @ViewBuilder
-    private var newestShelf: some View {
-        if !catalog.newest.isEmpty {
-            Shelf(title: "Yeni eklenenler") {
-                NavigationLink("Tümü", value: Newest())
-            } content: {
-                ForEach(catalog.newest.prefix(12)) { item in
-                    if kind == .live {
-                        ChannelCard(item: item)
-                    } else {
-                        PosterCell(item: item).posterWidth()
-                    }
-                }
             }
         }
     }
@@ -371,14 +355,46 @@ struct CountRow: View {
     }
 }
 
+/// Kategorinin kendi yeni kanalları, listenin başında. Eskiden Canlı'nın başında hepsi karışık dururdu.
+private struct NewestRow: View {
+    let channels: [MediaItem]
+
+    var body: some View {
+        let items = newest
+        // Kategorideki kanalların hepsi yeniyse aynı liste iki kez görünmez.
+        if !items.isEmpty, items.count < channels.count {
+            Section {
+                Shelf(title: "Yeni eklenenler") {
+                    EmptyView()
+                } content: {
+                    ForEach(items) { ChannelCard(item: $0) }
+                }
+                .listRowInsets(EdgeInsets())
+                .listRowBackground(Color.clear)
+                .listRowSeparator(.hidden)
+            }
+        }
+    }
+
+    /// Son bir ayda eklenenler.
+    private var newest: [MediaItem] {
+        let start = Int(Date.now.timeIntervalSince1970) - 30 * 24 * 3600
+        var seen = Set<String>()
+        return channels.filter { ($0.addedAt ?? 0) > start && seen.insert($0.id).inserted }
+            .sorted { ($0.addedAt ?? 0) > ($1.addedAt ?? 0) }.prefix(12).map { $0 }
+    }
+}
+
 struct CategoryView: View {
     let title: String
     let items: [MediaItem]
+    var showsNewest = false
 
     var body: some View {
         Group {
             if items.first?.kind == .live {
                 List {
+                    if showsNewest { NewestRow(channels: items) }
                     Section {
                         ForEach(items) { MediaRow(item: $0) }
                     } footer: {
