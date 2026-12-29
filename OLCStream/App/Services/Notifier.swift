@@ -49,6 +49,7 @@ final class Notifier {
         }
     }
     static let warningsKey = "havaUyarilari"
+    static let warningLeadKey = "havaUyarisiKacDakikaOnce"
     private static let warningPrefix = "hava-uyari-"
     private static let warningDatesKey = "havaUyariSaatleri"
     /// Fırtına, don ve sis gibi uyarılar.
@@ -58,7 +59,6 @@ final class Notifier {
             Task { await scheduleWarnings() }
         }
     }
-    /// Yağıştan kaç dakika önce haber verileceği.
     /// Yağmurdan ne kadar önce haber verileceği.
     enum RainLead: String, CaseIterable, Identifiable {
         case quarterHour, halfHour, hour, twoHours, threeHours, sixHours
@@ -85,6 +85,16 @@ final class Notifier {
     }
     private static var savedRainLead: RainLead {
         UserDefaults.standard.string(forKey: rainLeadKey).flatMap(RainLead.init) ?? .hour
+    }
+    /// Şiddetli havadan ne kadar önce haber verileceği.
+    var warningLead: RainLead {
+        didSet {
+            defaults.set(warningLead.rawValue, forKey: Self.warningLeadKey)
+            Task { await scheduleWarnings() }
+        }
+    }
+    private static var savedWarningLead: RainLead {
+        UserDefaults.standard.string(forKey: warningLeadKey).flatMap(RainLead.init) ?? .hour
     }
     /// Takip edilen bir programın yaklaşan yayını.
     struct Match: Identifiable {
@@ -114,6 +124,7 @@ final class Notifier {
         announcesRain = defaults.object(forKey: Self.rainKey) as? Bool ?? true
         announcesWarnings = defaults.object(forKey: Self.warningsKey) as? Bool ?? true
         rainLead = Self.savedRainLead
+        warningLead = Self.savedWarningLead
         genres = Self.savedGenres
         wishes = Self.savedWishes
         followed = defaults.stringArray(forKey: Self.followedKey) ?? []
@@ -181,6 +192,7 @@ final class Notifier {
         announcesFilms = defaults.object(forKey: Self.filmsKey) as? Bool ?? true
         announcesRain = defaults.object(forKey: Self.rainKey) as? Bool ?? true
         rainLead = Self.savedRainLead
+        warningLead = Self.savedWarningLead
         await setEnabled(defaults.bool(forKey: Self.enabledKey))
         if isDenied {
             isEnabled = false
@@ -426,7 +438,7 @@ final class Notifier {
         defaults.set(alerts, forKey: Self.rainAlertsKey)
     }
 
-    /// Fırtına, don, sis: başlamadan üç saat önce. Aynı uyarı bir buçuk gün yinelenmez.
+    /// Fırtına, dolu, sis: seçilen süre kadar önce. Aynı uyarı bir buçuk gün yinelenmez.
     func scheduleWarnings() async {
         let isOn = isEnabled && announcesWarnings
         var warnings: [WeatherDetails.Warning] = []
@@ -443,7 +455,7 @@ final class Notifier {
         var sent = (defaults.dictionary(forKey: Self.warningDatesKey) as? [String: Date] ?? [:])
             .filter { $0.value <= now && $0.value > now.addingTimeInterval(-36 * 60 * 60) }
         for warning in warnings where sent[warning.kind.rawValue] == nil {
-            let date = max(now.addingTimeInterval(1), warning.start.addingTimeInterval(-3 * 60 * 60))
+            let date = max(now.addingTimeInterval(1), warning.start.addingTimeInterval(-warningLead.minutes * 60))
             let time = warning.start > now ? "Saat \(warning.start.formatted(date: .omitted, time: .shortened)) civarında bekleniyor." : "Şu an etkili."
             let measure = warning.measure.map { $0 + "." }
             let content = UNMutableNotificationContent()

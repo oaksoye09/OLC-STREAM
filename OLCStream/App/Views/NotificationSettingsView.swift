@@ -41,8 +41,13 @@ struct NotificationSettingsView: View {
                 }
                 Section {
                     Toggle("Şiddetli hava uyarıları", isOn: $notifier.announcesWarnings)
+                    if notifier.announcesWarnings {
+                        Picker("Ne zaman", selection: $notifier.warningLead) {
+                            ForEach(Notifier.RainLead.allCases) { Text($0.title).tag($0) }
+                        }
+                    }
                 } footer: {
-                    Text("Dolu, fırtına, kuvvetli rüzgâr, gök gürültüsü, şiddetli yağmur, yoğun kar, buzlanma, don, aşırı sıcak ve sis beklenince üç saat önce haber verir. Resmî uyarı değildir, tahminden çıkarılır.")
+                    Text("Dolu, fırtına, kuvvetli rüzgâr, gök gürültüsü, şiddetli yağmur, yoğun kar, buzlanma, don, aşırı sıcak ve sis beklenince haber verir. Resmî uyarı değildir, tahminden çıkarılır.")
                 }
                 Section {
                     if notifier.wishes.isEmpty {
