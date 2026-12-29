@@ -299,6 +299,8 @@ struct ClockWeatherRow: View {
 }
 
 struct ClockWeatherSettings: View {
+    /// Hava sayfasında saat ve tarih anahtarları yer almaz.
+    var showsClockRows = true
     @Environment(WeatherModel.self) private var model
     @AppStorage(WeatherModel.clockKey) private var showsClock = true
     @AppStorage(WeatherModel.dateKey) private var showsDate = true
@@ -314,8 +316,10 @@ struct ClockWeatherSettings: View {
 
     var body: some View {
         Section {
-            Toggle("Saati göster", isOn: $showsClock)
-            Toggle("Tarihi göster", isOn: $showsDate)
+            if showsClockRows {
+                Toggle("Saati göster", isOn: $showsClock)
+                Toggle("Tarihi göster", isOn: $showsDate)
+            }
             Toggle("Hava durumunu göster", isOn: $showsWeather)
             Picker("Sayfalardaki yeri", selection: $pageSpot) {
                 ForEach(PageWeatherSpot.allCases) { Text($0.name).tag($0) }
