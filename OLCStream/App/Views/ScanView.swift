@@ -117,7 +117,7 @@ struct ScanView: View {
             }
             DurationMenu(cards: section)
         }
-        .stopsRadio()
+        .stopsRadio(keepsWeatherRow: true)
         .onAppear {
             // Alttaki sayfanın ön izlemesi bağlantısını bıraksın.
             NotificationCenter.default.post(name: .channelWillOpen, object: Self.sender)
@@ -138,8 +138,15 @@ struct ScanView: View {
             if opening.object as? String != Self.sender { isPaused = true }
         }
         .task {
-            if items.isEmpty { items = await pick() }
+            let isFirst = items.isEmpty
+            if isFirst { items = await pick() }
             isLoading = false
+            // Yurt dışının listeleri yavaş gelir. Beklenmez, gelince sıradakilerin arasına karışır.
+            if isFirst, scan == .cameras {
+                let abroad = await camerasAbroad()
+                let shown = min(index + 1, items.count)
+                items = Array(items.prefix(shown)) + (Array(items.dropFirst(shown)) + abroad).shuffled()
+            }
         }
         // Yayını kapalı kamera ya da kanal hata bildirmeyebilir, önünde beklenmez.
         .task(id: Wait(index: index, isWaiting: !isLoading && !isPlaying && !isPaused)) {
@@ -252,7 +259,7 @@ struct ScanView: View {
             for kind in MediaKind.allCases { mix += await media(kind, count: 25) }
             return mix.shuffled()
         case .cameras:
-            return await cameras()
+            return (turkishCameras(20) + CameraRegion.turkishViews.map(ScanItem.camera)).shuffled()
         case .discover:
             let live = WebVideoList.live.filter { !WebVideoList.cameras.contains($0) }
                 .flatMap { list in list.videos.map { ScanItem.video($0, list) } }
@@ -274,9 +281,9 @@ struct ScanView: View {
             .shuffled().prefix(count).map { $0 }
     }
 
-    /// Türkiye'nin kameraları ve rastgele üç yabancı bölge. Yurt dışında YouTube kullanılmaz, doğrudan yayınlar daha nettir.
-    private func cameras() async -> [ScanItem] {
-        let regions: [CameraRegion] = [.turkey] + CameraRegion.allCases.filter { $0 != .turkey }.shuffled().prefix(3)
+    /// Rastgele üç yabancı bölge. Yurt dışında YouTube kullanılmaz, doğrudan yayınlar daha nettir.
+    private func camerasAbroad() async -> [ScanItem] {
+        let regions = CameraRegion.allCases.filter { $0 != .turkey }.shuffled().prefix(3)
         let direct = await withTaskGroup(of: [TrafficCamera].self) { group in
             for region in regions {
                 group.addTask {
@@ -288,6 +295,6 @@ struct ScanView: View {
             for await cameras in group { found += cameras }
             return found
         }
-        return (turkishCameras(20) + direct.map(ScanItem.camera)).shuffled()
+        return direct.map(ScanItem.camera)
     }
 }

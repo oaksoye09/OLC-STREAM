@@ -122,18 +122,50 @@ extension View {
     }
 }
 
+/// Sayfa açılırken ekranın boyu değişirse iPhone başlığı eski yerinde, saatin ve şebekenin üstünde bırakabilir.
+@MainActor
+private enum NavigationBarRepair {
+    static func run() {
+        for case let scene as UIWindowScene in UIApplication.shared.connectedScenes {
+            for window in scene.windows where window.safeAreaInsets.top > 0 {
+                window.rootViewController.map { visit($0, in: window) }
+            }
+        }
+    }
+
+    private static func visit(_ controller: UIViewController, in window: UIWindow) {
+        if let navigation = controller as? UINavigationController { repair(navigation, in: window) }
+        controller.children.forEach { visit($0, in: window) }
+        controller.presentedViewController.map { visit($0, in: window) }
+    }
+
+    private static func repair(_ navigation: UINavigationController, in window: UIWindow) {
+        let bar = navigation.navigationBar
+        guard navigation.view.window === window, !navigation.isNavigationBarHidden, navigation.transitionCoordinator == nil,
+            bar.convert(bar.bounds, to: window).minY < window.safeAreaInsets.top - 8
+        else { return }
+        navigation.setNavigationBarHidden(true, animated: false)
+        navigation.setNavigationBarHidden(false, animated: false)
+    }
+}
+
 private struct WeatherAboveBars: ViewModifier {
     @Environment(\.verticalSizeClass) private var verticalSizeClass
     @AppStorage(PageWeatherSpot.storageKey) private var spot = PageWeatherSpot.aboveBar
     @State private var presence = PlayerPresence.shared
 
     func body(content: Content) -> some View {
-        let isShown = spot == .aboveBar && presence.openPlayers == 0 && verticalSizeClass != .compact
+        let isShown = spot == .aboveBar && !presence.hidesWeatherRow && verticalSizeClass != .compact
         VStack(spacing: 0) {
             if isShown { ClockWeatherRow(edge: nil) }
             content.environment(\.hasSharedWeatherRow, isShown)
         }
         .background { Color(.systemBackground).ignoresSafeArea() }
+        .task(id: isShown) {
+            // Satır, sayfa açılırken kalkıp gelir. Geçiş bitince başlığın yeri denetlenir.
+            guard (try? await Task.sleep(for: .seconds(0.8))) != nil else { return }
+            NavigationBarRepair.run()
+        }
     }
 }
 

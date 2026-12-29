@@ -522,19 +522,26 @@ struct RadioBar: View {
 
 extension View {
     /// Video açılınca radyo susar.
-    func stopsRadio() -> some View { modifier(RadioStop()) }
+    func stopsRadio(keepsWeatherRow: Bool = false) -> some View { modifier(RadioStop(keepsWeatherRow: keepsWeatherRow)) }
 }
 
 private struct RadioStop: ViewModifier {
     @Environment(RadioPlayer.self) private var radio
+    let keepsWeatherRow: Bool
 
     func body(content: Content) -> some View {
         content
             .onAppear {
                 radio.stop()
                 FloatingTour.shared.stop()
-                PlayerPresence.shared.openPlayers += 1
+                let presence = PlayerPresence.shared
+                if keepsWeatherRow { presence.pagesWithRow += 1 }
+                presence.openPlayers += 1
             }
-            .onDisappear { PlayerPresence.shared.openPlayers = max(0, PlayerPresence.shared.openPlayers - 1) }
+            .onDisappear {
+                let presence = PlayerPresence.shared
+                presence.openPlayers = max(0, presence.openPlayers - 1)
+                if keepsWeatherRow { presence.pagesWithRow = max(0, presence.pagesWithRow - 1) }
+            }
     }
 }
