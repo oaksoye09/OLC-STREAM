@@ -106,7 +106,7 @@ struct DemoRoot: View {
         case "kanal-tara": NavigationStack { ScanView(scan: .media(.live)).mediaDestinations() }
         case "kamera-tara": NavigationStack { ScanView(scan: .cameras).mediaDestinations() }
         case "ana": RootView(tab: .home)
-        case "hava": RootView(tab: .weather)
+        case "hava": WeatherView()
         case "hava-radar": NavigationStack { RadarView(latitude: 41, longitude: 29) }
         case "hava-aylik": NavigationStack { ClimateView(latitude: 41, longitude: 29) }
         case "hava-ayar": NavigationStack { WeatherSettingsView() }
