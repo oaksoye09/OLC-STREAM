@@ -381,6 +381,16 @@ final class RadioPlayer {
         await start(tour, step: 0)
     }
 
+    /// Radyo çalarken "Widget'ı Düzenle"de başka liste veya geçiş seçildi: hemen yeni seçimle sürer.
+    func widgetChoiceChanged(to tour: RadioTour) async {
+        guard isOn, !isVideoSound else { return }
+        if tour.list == tourList, let station, tourStations.contains(where: { $0.id == station.id }), isScanning != tour.isFixed {
+            if isScanning { update(tour) }
+            return
+        }
+        await start(tour, step: 0)
+    }
+
     /// Önceki veya sonraki radyo. Radyo çalmıyorsa widget'ın seçiminden başlatır.
     func skip(_ step: Int, tour: RadioTour?, station chosen: RadioStation?) async {
         if isOn, !isVideoSound {

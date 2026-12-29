@@ -48,16 +48,17 @@ struct WidgetFeed: Codable, Sendable {
     var channels: [Title]?
     /// Widget ayarında seçilen türlerin yapımları.
     var genres: [String: [Title]]?
-    /// Widget'tan en son başlatılan veya çalarken değiştirilen radyo gezmesi.
+    /// Widget, "Widget'ı Düzenle"de değişen radyo seçimini isteğinde bu adla bildirir.
+    static let choiceKey = "secim"
 
     static let port: UInt16 = 47_811
 }
 
 enum WidgetPicture {
     /// Resimler widget'ın küçük bellek sınırına sığsın diye küçültülür.
-    static func load(_ url: URL, width: CGFloat = 240) async -> Data? {
+    static func load(_ url: URL, width: CGFloat = 240, timeout: TimeInterval = 8) async -> Data? {
         // Yanıt vermeyen logo sunucusu widget'ı bekletmesin.
-        guard let (data, _) = try? await URLSession.shared.data(for: URLRequest(url: url, timeoutInterval: 8)) else { return nil }
+        guard let (data, _) = try? await URLSession.shared.data(for: URLRequest(url: url, timeoutInterval: timeout)) else { return nil }
         return shrink(data, width: width)
     }
 

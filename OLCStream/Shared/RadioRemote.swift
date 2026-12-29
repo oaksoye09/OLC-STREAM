@@ -96,6 +96,9 @@ struct RadioTour: Codable, Equatable, Sendable {
 
     var isFixed: Bool { stays ?? true }
 
+    /// Aynı seçim hep aynı metni verir, `code` vermeyebilir.
+    var signature: String { "\(list)|\(isShuffled)|\(seconds)|\(isFixed)" }
+
     /// Düğmelerde tek bir metin olarak taşınır.
     var code: String? { (try? JSONEncoder().encode(self))?.base64EncodedString() }
 

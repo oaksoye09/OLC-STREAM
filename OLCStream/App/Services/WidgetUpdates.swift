@@ -40,9 +40,20 @@ final class WidgetUpdates {
         guard let body = try? JSONEncoder().encode(feed) else { return connection.cancel() }
         let head = "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: \(body.count)\r\nConnection: close\r\n\r\n"
         connection.start(queue: .main)
-        connection.receive(minimumIncompleteLength: 1, maximumLength: 8192) { _, _, _, _ in
+        connection.receive(minimumIncompleteLength: 1, maximumLength: 8192) { request, _, _, _ in
+            if let tour = request.flatMap(Self.choice) { Task { @MainActor in await RadioPlayer.shared.widgetChoiceChanged(to: tour) } }
             connection.send(content: Data(head.utf8) + body, completion: .contentProcessed { _ in connection.cancel() })
         }
+    }
+
+    /// "Widget'ı Düzenle"de değişen radyo seçimi. İstek `GET /?secim=... HTTP/1.1` ile başlar.
+    private nonisolated static func choice(in request: Data) -> RadioTour? {
+        let line = String(decoding: request, as: UTF8.self).prefix { !$0.isNewline }.split(separator: " ")
+        guard line.count > 1, let items = URLComponents(string: String(line[1]))?.queryItems,
+            let code = items.first(where: { $0.name == WidgetFeed.choiceKey })?.value, let tour = RadioTour(code: code),
+            RadioTour.title(of: tour.list) != nil
+        else { return nil }
+        return tour
     }
 
     /// Widget ayarında seçilmiş türler. Yalnızca onların yapımları hazırlanır.
