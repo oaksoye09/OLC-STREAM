@@ -225,6 +225,15 @@ public struct PlexClient: Sendable {
         return url
     }
 
+    /// Sunucunun bulduğu jenerikler. Plex bunları yalnızca Plex Pass'li sunucularda çıkarır.
+    public func skips(id: Int) async -> [SkipSpan] {
+        guard let answer: PlexContainer<PlexMarkers> = try? await fetch("/library/metadata/\(id)?includeMarkers=1") else { return [] }
+        return answer.content.markers.compactMap { marker in
+            guard let kind: SkipSpan.Kind = ["intro": .intro, "credits": .credits][marker.type] else { return nil }
+            return SkipSpan(kind: kind, start: Double(marker.startTimeOffset) / 1000, end: Double(marker.endTimeOffset) / 1000)
+        }
+    }
+
     /// Filmin veya bölümün sunucudaki dosyası. Anahtar adreste değil başlıkta taşınır.
     public func file(id: Int) async throws -> PlexFile {
         guard let part = try await record(id: id).parts.first, let url = address(path: part.key + "?download=1") else {
@@ -313,6 +322,26 @@ private struct PlexRecords: Decodable {
         let values = try decoder.container(keyedBy: CodingKeys.self)
         totalSize = values.integer(.totalSize)
         records = values.list(.records, of: PlexRecord.self)
+    }
+}
+
+private struct PlexMarkers: Decodable {
+    struct Marker: Decodable {
+        let type: String
+        let startTimeOffset: Int
+        let endTimeOffset: Int
+    }
+    private struct Record: Decodable {
+        let Marker: LossyList<Marker>?
+    }
+
+    let markers: [Marker]
+
+    private enum CodingKeys: String, CodingKey { case Metadata }
+
+    init(from decoder: any Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        markers = try values.decode(LossyList<Record>.self, forKey: .Metadata).elements.flatMap { $0.Marker?.elements ?? [] }
     }
 }
 

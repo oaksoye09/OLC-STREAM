@@ -142,9 +142,10 @@ struct AccountListView: View {
                             Button("Sil", systemImage: "trash", role: .destructive) { model.remove(source) }
                         }
                 }
+                .onMove { model.moveAccounts(from: $0, to: $1) }
                 Button("Hesap ekle", systemImage: "plus") { showsAddSource = true }
             } footer: {
-                Text("Bütün hesapların kanalları aynı kategorilerde birleşir. Parolan yalnızca bu telefonda saklanır ve sadece kendi sunucuna gönderilir. Düzenlemek için hesaba dokun, silmek için sola kaydır.")
+                Text("Bütün hesapların kanalları aynı kategorilerde birleşir. Parolan yalnızca bu telefonda saklanır ve sadece kendi sunucuna gönderilir. Düzenlemek için hesaba dokun, silmek için sola kaydır. Sıralamak için basılı tutup sürükle: aynı kanal birkaç hesaptaysa üstteki hesabın adı ve resmi görünür.")
             }
             UpdateSection()
         }

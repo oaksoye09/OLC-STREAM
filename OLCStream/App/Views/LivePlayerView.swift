@@ -62,7 +62,7 @@ struct LivePlayerView: View {
         VStack(spacing: 0) {
             VideoBox(fillsSpace: isFullscreen) { video }
             if !isFullscreen {
-                info.padding(.horizontal).padding(.vertical, 12)
+                info(isOverVideo: false).padding(.horizontal).padding(.vertical, 12)
                 Divider()
                 // Listenin üstünde açıldıysa altında zaten o liste durur.
                 if follows == nil { ChannelList(channels: channels, current: channel, select: play) }
@@ -407,11 +407,12 @@ struct LivePlayerView: View {
             .padding(.bottom, 24)
     }
 
-    private var info: some View {
+    private func info(isOverVideo: Bool) -> some View {
         ChannelInfo(
             channel: channel, number: channels.count > 1 ? channels.firstIndex { $0.id == channel.id }.map { $0 + 1 } : nil,
             details: [model.sourceName(of: stream), categoryName].compactMap { $0 }, programmes: programmes,
-            facts: { playback.embedded?.facts ?? StreamFormat.facts(of: playback.player.currentItem) })
+            facts: { playback.embedded?.facts ?? StreamFormat.facts(of: playback.player.currentItem) },
+            isOverVideo: isOverVideo)
     }
 
     private var controls: some View {
@@ -429,7 +430,7 @@ struct LivePlayerView: View {
             }
             Spacer()
             // Dikeyde bu bilgiler görüntünün altında durur.
-            if isFullscreen { info.frame(maxWidth: 560).frame(maxWidth: .infinity, alignment: .leading) }
+            if isFullscreen { info(isOverVideo: true).frame(maxWidth: .infinity, alignment: .leading) }
             HStack {
                 HStack(spacing: 16) {
                     control("Önceki kanal", "chevron.down") { step(-1) }

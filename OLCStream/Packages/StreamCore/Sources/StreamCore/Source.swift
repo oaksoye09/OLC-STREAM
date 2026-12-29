@@ -9,6 +9,8 @@ public struct Source: Identifiable, Hashable, Codable, Sendable {
         case plex
         case addon
         case stalker
+        /// Kullanıcının kendi Jellyfin veya Emby sunucusu.
+        case mediaServer
         /// Kullanıcının eklediği film/dizi sitesi. Sayfaları uygulama kendisi okur.
         case site
     }
@@ -26,7 +28,7 @@ public struct Source: Identifiable, Hashable, Codable, Sendable {
     public var mediaKinds: [MediaKind] {
         switch kind {
         case .xtream, .addon, .stalker: MediaKind.allCases
-        case .plex, .site: [.movie, .series]
+        case .plex, .mediaServer, .site: [.movie, .series]
         case .playlistURL, .playlistFile: [.live]
         }
     }
@@ -40,6 +42,7 @@ public enum SourceSecret: Hashable, Codable, Sendable {
     /// Eklentinin adresi. Bazı eklentiler ayarları ve anahtarları adresin içinde taşır.
     case addon(URL)
     case stalker(StalkerAccount)
+    case mediaServer(MediaServerAccess)
     case site(URL)
 }
 

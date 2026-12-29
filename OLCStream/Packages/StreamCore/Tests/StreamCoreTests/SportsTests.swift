@@ -70,3 +70,31 @@ import Testing
         #expect(!SportsMatch.isMatch(title: "Diş hekimi", calendar: "Ev", teams: [team]))
     }
 }
+
+private struct OneAnswer: HTTPFetching {
+    let body: String
+    func data(for request: HTTPRequest) async throws -> Data { Data(body.utf8) }
+}
+
+@Suite struct RaceTests {
+    @Test func readsRacesWithoutTeams() async throws {
+        let body = #"""
+            {"events":[{"idEvent":"1","strTimestamp":"2027-03-14T13:00:00","strEvent":"Bahrain Grand Prix","strSport":"Motorsport","idLeague":"4370","strSeason":"2027","intRound":"0","strHomeTeam":null,"strAwayTeam":null},
+            {"idEvent":"2","strTimestamp":"2027-03-12T00:00:00","strEvent":"Bahrain Practice","idLeague":"4370","strSeason":"2027","intRound":"0","strHomeTeam":"","strAwayTeam":""}]}
+            """#
+        let races = try await SportsDirectory(http: OneAnswer(body: body)).nextAndLast(of: "x")
+        #expect(races.map(\.title) == ["Bahrain Practice", "Bahrain Grand Prix"])
+        #expect(races.map(\.hasClock) == [false, true])
+        #expect(races.allSatisfy { $0.kind == .motor && !$0.hasSides })
+        let race = races[1]
+        #expect(race.isShown(by: Programme(title: "Formula 1 Yarış", start: race.start, end: race.start + 7200)))
+        #expect(!race.isShown(by: Programme(title: "Ana Haber", start: race.start, end: race.start + 7200)))
+        #expect(races[0].state(at: races[0].start + 3600) == .waiting)
+    }
+
+    @Test func groupsCoverEveryLeague() {
+        #expect(SportsGroup.allCases.flatMap(\.leagues).count == SportsLeague.all.count)
+        #expect(Set(SportsLeague.all.map(\.id)).count == SportsLeague.all.count)
+        #expect(SportsLeague.Preset.turkey.leagues.contains("4339"))
+    }
+}

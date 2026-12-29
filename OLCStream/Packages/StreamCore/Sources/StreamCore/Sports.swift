@@ -18,27 +18,104 @@ public struct SportsTeam: Codable, Hashable, Identifiable, Sendable {
     }
 }
 
+/// Spor dalı. Sayfanın üstündeki seçim ve kartların rengi buna bakar.
+public enum SportsKind: String, Codable, CaseIterable, Identifiable, Sendable {
+    case football, basketball, motor, tennis
+
+    public var id: Self { self }
+
+    public var name: String {
+        switch self {
+        case .football: "Futbol"
+        case .basketball: "Basketbol"
+        case .motor: "Motor sporları"
+        case .tennis: "Tenis"
+        }
+    }
+}
+
+/// Lig seçimi sayfasındaki başlıklar.
+public enum SportsGroup: String, CaseIterable, Identifiable, Sendable {
+    case turkey = "Türkiye"
+    case europe = "Avrupa kupaları ve milli takımlar"
+    case big = "Büyük ligler"
+    case other = "Diğer ligler"
+    case basketball = "Basketbol"
+    case motor = "Motor sporları"
+    case tennis = "Tenis"
+
+    public var id: Self { self }
+    public var leagues: [SportsLeague] { SportsLeague.all.filter { $0.group == self } }
+}
+
 public struct SportsLeague: Hashable, Identifiable, Sendable {
     public let id: String
     public let name: String
-    public let isBasketball: Bool
+    public let group: SportsGroup
+    public let kind: SportsKind
+
+    init(_ id: String, _ name: String, _ group: SportsGroup, _ kind: SportsKind = .football) {
+        self.id = id
+        self.name = name
+        self.group = group
+        self.kind = kind
+    }
+
+    public var isBasketball: Bool { kind == .basketball }
+    /// Yarış ve teniste favori olacak takım yoktur.
+    public var hasTeams: Bool { kind == .football || kind == .basketball }
 
     public static let all: [SportsLeague] = [
-        SportsLeague(id: "4339", name: "Süper Lig", isBasketball: false),
-        SportsLeague(id: "4960", name: "Türkiye Kupası", isBasketball: false),
-        SportsLeague(id: "4676", name: "1. Lig", isBasketball: false),
-        SportsLeague(id: "4480", name: "Şampiyonlar Ligi", isBasketball: false),
-        SportsLeague(id: "4481", name: "Avrupa Ligi", isBasketball: false),
-        SportsLeague(id: "5071", name: "Konferans Ligi", isBasketball: false),
-        SportsLeague(id: "4328", name: "Premier Lig", isBasketball: false),
-        SportsLeague(id: "4335", name: "La Liga", isBasketball: false),
-        SportsLeague(id: "4331", name: "Bundesliga", isBasketball: false),
-        SportsLeague(id: "4332", name: "Serie A", isBasketball: false),
-        SportsLeague(id: "4334", name: "Ligue 1", isBasketball: false),
-        SportsLeague(id: "4475", name: "Basketbol Süper Ligi", isBasketball: true),
-        SportsLeague(id: "4546", name: "EuroLeague", isBasketball: true),
-        SportsLeague(id: "4387", name: "NBA", isBasketball: true),
+        SportsLeague("4339", "Süper Lig", .turkey),
+        SportsLeague("4960", "Türkiye Kupası", .turkey),
+        SportsLeague("4676", "1. Lig", .turkey),
+        SportsLeague("4480", "Şampiyonlar Ligi", .europe),
+        SportsLeague("4481", "Avrupa Ligi", .europe),
+        SportsLeague("5071", "Konferans Ligi", .europe),
+        SportsLeague("4490", "Uluslar Ligi", .europe),
+        SportsLeague("4429", "Dünya Kupası", .europe),
+        SportsLeague("4328", "Premier Lig", .big),
+        SportsLeague("4335", "La Liga", .big),
+        SportsLeague("4331", "Bundesliga", .big),
+        SportsLeague("4332", "Serie A", .big),
+        SportsLeague("4334", "Ligue 1", .big),
+        SportsLeague("4482", "İngiltere Federasyon Kupası", .big),
+        SportsLeague("4483", "İspanya Kral Kupası", .big),
+        SportsLeague("4337", "Eredivisie", .other),
+        SportsLeague("4344", "Portekiz Ligi", .other),
+        SportsLeague("4338", "Belçika Ligi", .other),
+        SportsLeague("4330", "İskoçya Ligi", .other),
+        SportsLeague("4336", "Yunanistan Ligi", .other),
+        SportsLeague("4668", "Suudi Arabistan Ligi", .other),
+        SportsLeague("4351", "Brezilya Ligi", .other),
+        SportsLeague("4406", "Arjantin Ligi", .other),
+        SportsLeague("4346", "MLS", .other),
+        SportsLeague("4329", "Championship", .other),
+        SportsLeague("4475", "Basketbol Süper Ligi", .basketball, .basketball),
+        SportsLeague("4546", "EuroLeague", .basketball, .basketball),
+        SportsLeague("4387", "NBA", .basketball, .basketball),
+        SportsLeague("4370", "Formula 1", .motor, .motor),
+        SportsLeague("4407", "MotoGP", .motor, .motor),
+        SportsLeague("4464", "ATP (erkekler)", .tennis, .tennis),
+        SportsLeague("4517", "WTA (kadınlar)", .tennis, .tennis),
     ]
+
+    /// Tek dokunuşla seçilen takımlar.
+    public enum Preset: String, CaseIterable, Identifiable, Sendable {
+        case all = "Hepsi"
+        case big = "Büyük ligler"
+        case turkey = "Yalnız Türkiye"
+
+        public var id: Self { self }
+
+        public var leagues: [String] {
+            switch self {
+            case .all: SportsLeague.all.map(\.id)
+            case .big: SportsLeague.all.filter { [.turkey, .europe, .big, .basketball].contains($0.group) }.map(\.id)
+            case .turkey: SportsLeague.all.filter { $0.group == .turkey }.map(\.id) + ["4475"]
+            }
+        }
+    }
 
     public static func known(_ id: String) -> SportsLeague? { all.first { $0.id == id } }
 }
@@ -65,10 +142,17 @@ public struct SportsMatch: Codable, Hashable, Identifiable, Sendable {
     let status: String
     let isPostponed: Bool
     let isBasketballGame: Bool
+    /// Yarış gibi iki tarafı olmayan karşılaşmanın adı.
+    var event: String? = nil
 
     public var league: String { SportsLeague.known(leagueID)?.name ?? leagueName }
     public var isBasketball: Bool { isBasketballGame }
-    public var title: String { "\(home.name) – \(away.name)" }
+    public var kind: SportsKind { SportsLeague.known(leagueID)?.kind ?? (isBasketball ? .basketball : .football) }
+    /// İki takım arasında mı. Yarış ve tenis tek adla gelir.
+    public var hasSides: Bool { event == nil }
+    public var title: String { event ?? "\(home.name) – \(away.name)" }
+    /// Kaynak, saati belli olmayan yarışlara gece yarısını yazar.
+    public var hasClock: Bool { hasSides || Int(start.timeIntervalSince1970) % (24 * 60 * 60) != 0 }
 
     public func hasTeam(_ id: String) -> Bool { home.id == id || away.id == id }
 
@@ -76,6 +160,8 @@ public struct SportsMatch: Codable, Hashable, Identifiable, Sendable {
         if isPostponed { return .postponed }
         if ["FT", "AET", "PEN", "AP", "AOT", "MATCH FINISHED"].contains(status.uppercased()) { return .finished }
         if date < start { return .waiting }
+        // Saati bilinmeyen yarış, günü bitene kadar beklenir.
+        if !hasClock { return date < start.addingTimeInterval(24 * 60 * 60) ? .waiting : .finished }
         // Kaynak sonucu geç yazabilir, üç saatten sonra maç sürmüyordur.
         return date < start.addingTimeInterval(3 * 60 * 60) ? .playing : .finished
     }
@@ -191,23 +277,25 @@ public struct SportsDirectory: Sendable {
         let match: SportsMatch
 
         private enum CodingKeys: String, CodingKey {
-            case idEvent, idLeague, strLeague, strSeason, intRound, strTimestamp, strStatus, strPostponed, strSport
+            case idEvent, idLeague, strLeague, strSeason, intRound, strTimestamp, strStatus, strPostponed, strSport, strEvent
             case idHomeTeam, strHomeTeam, strHomeTeamBadge, intHomeScore, idAwayTeam, strAwayTeam, strAwayTeamBadge, intAwayScore
         }
 
         init(from decoder: any Decoder) throws {
             let values = try decoder.container(keyedBy: CodingKeys.self)
             // Saat evrensel saattir, sonunda bölge yazmaz.
-            guard let id = values.text(.idEvent), let home = values.text(.strHomeTeam), let away = values.text(.strAwayTeam),
+            let sides = [values.text(.strHomeTeam), values.text(.strAwayTeam)].compactMap { $0 }.filter { !$0.isEmpty }
+            let event = sides.count == 2 ? nil : values.text(.strEvent)
+            guard let id = values.text(.idEvent), sides.count == 2 || !(event ?? "").isEmpty,
                 let time = values.text(.strTimestamp), let start = try? Date(String(time.prefix(19)) + "Z", strategy: .iso8601)
             else { throw SourceError.unexpectedResponse }
             match = SportsMatch(
                 id: id, leagueID: values.text(.idLeague) ?? "", leagueName: values.text(.strLeague) ?? "",
                 season: values.text(.strSeason) ?? "", round: values.integer(.intRound) ?? 0, start: start,
-                home: .init(id: values.text(.idHomeTeam) ?? "", name: home, badge: values.webURL(.strHomeTeamBadge), score: values.integer(.intHomeScore)),
-                away: .init(id: values.text(.idAwayTeam) ?? "", name: away, badge: values.webURL(.strAwayTeamBadge), score: values.integer(.intAwayScore)),
+                home: .init(id: values.text(.idHomeTeam) ?? "", name: sides.count == 2 ? sides[0] : event ?? "", badge: values.webURL(.strHomeTeamBadge), score: values.integer(.intHomeScore)),
+                away: .init(id: values.text(.idAwayTeam) ?? "", name: sides.count == 2 ? sides[1] : "", badge: values.webURL(.strAwayTeamBadge), score: values.integer(.intAwayScore)),
                 status: values.text(.strStatus) ?? "", isPostponed: values.text(.strPostponed) == "yes",
-                isBasketballGame: values.text(.strSport) == "Basketball")
+                isBasketballGame: values.text(.strSport) == "Basketball", event: event)
         }
     }
 }
@@ -232,6 +320,16 @@ extension SportsMatch {
     public func isShown(by programme: Programme) -> Bool {
         guard programme.start < start.addingTimeInterval(30 * 60), programme.end > start.addingTimeInterval(15 * 60) else { return false }
         let title = programme.title.searchKey
+        guard hasSides else {
+            // Yarış ve tenis yayın akışında takım adıyla değil dalın adıyla geçer.
+            let words: [String] =
+                switch leagueID {
+                case "4370": ["formula 1", "f1"]
+                case "4407": ["motogp", "moto gp"]
+                default: ["tenis", "atp", "wta"]
+                }
+            return hasClock && words.contains(where: title.contains)
+        }
         return [home.name, away.name].contains { title.contains(Self.shortName($0)) }
     }
 

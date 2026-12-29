@@ -7,6 +7,7 @@ struct AddSourceView: View {
         case xtream = "Xtream"
         case stalker = "Stalker"
         case plex = "Plex"
+        case mediaServer = "Jellyfin"
         case addon = "Eklenti"
         case site = "Site"
     }
@@ -48,8 +49,7 @@ struct AddSourceView: View {
                 Picker("Tür", selection: $method) {
                     ForEach(Method.allCases, id: \.self) { Text($0.rawValue) }
                 }
-                .pickerStyle(.segmented)
-                .listRowBackground(Color.clear)
+                .pickerStyle(.menu)
 
                 Section {
                     field("tag") { TextField("İsim", text: $name, prompt: Text("İsim (\(fallbackName))")) }
@@ -62,6 +62,7 @@ struct AddSourceView: View {
                 case .playlist: playlistFields
                 case .stalker: stalkerFields
                 case .plex: plexFields
+                case .mediaServer: mediaServerFields
                 case .addon: addonFields
                 case .site: siteFields
                 }
@@ -221,6 +222,20 @@ struct AddSourceView: View {
         }
     }
 
+    private var mediaServerFields: some View {
+        Section {
+            field("server.rack") {
+                TextField("Sunucu", text: $server, prompt: Text("http://192.168.1.10:8096"))
+                    .keyboardType(.URL)
+                    .plainInput()
+            }
+            field("person") { TextField("Kullanıcı adı", text: $username).textContentType(.username).plainInput() }
+            field("lock") { SecureField("Şifre", text: $password).textContentType(.password) }
+        } footer: {
+            Text("Kendi Jellyfin veya Emby sunucun içindir. Şifren yalnızca giriş için sunucuna gönderilir, telefonda saklanmaz. Ev dışından izlemek için sunucunun dışarıdan ulaşılabilir olması gerekir.")
+        }
+    }
+
     private var addonFields: some View {
         Section {
             TextField("Eklenti adresi", text: $addonAddress, prompt: Text("https://…/manifest.json"))
@@ -244,6 +259,7 @@ struct AddSourceView: View {
     private var fallbackName: String {
         switch method {
         case .plex: "Plex"
+        case .mediaServer: "Jellyfin"
         case .addon: "eklentinin kendi adı"
         case .site: "sitenin adı"
         case .xtream, .playlist, .stalker: model.defaultName
@@ -256,6 +272,7 @@ struct AddSourceView: View {
         case .playlist: !playlistAddress.isEmpty
         case .stalker: !portal.isEmpty && mac.filter(\.isHexDigit).count == 12
         case .plex: false
+        case .mediaServer: !server.isEmpty && !username.isEmpty
         case .addon: !addonAddress.isEmpty
         case .site: !addonAddress.isEmpty
         }
@@ -301,6 +318,11 @@ struct AddSourceView: View {
             }
         case .plex:
             signInToPlex()
+        case .mediaServer:
+            add {
+                guard let address = MediaServerClient.address(server) else { throw SourceError.invalidAddress }
+                try await model.addMediaServer(at: address, username: username, password: password, name: name)
+            }
         case .addon:
             add {
                 guard let url = AddonClient.manifestURL(from: addonAddress) else { throw AddonError.notAnAddon }

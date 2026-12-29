@@ -1,23 +1,35 @@
 import SwiftUI
 
-/// Oynatma ayarlarında kendi yayın akışı adresi.
+/// Oynatma ayarlarında kullanıcının kendi yayın akışı adresleri.
 struct CustomGuideSection: View {
     @State private var guide = CustomGuide.shared
-    @State private var text = CustomGuide.shared.address
+    @State private var text = ""
+    @State private var problem: String?
     @AppStorage(CustomGuide.hoursKey) private var hours = CustomGuide.defaultHours
 
     var body: some View {
         Section {
-            TextField("Adres (XMLTV)", text: $text)
+            ForEach(guide.addresses, id: \.self) { address in
+                row(address)
+                    .swipeActions(edge: .leading) {
+                        if address != guide.addresses.first {
+                            Button("Yukarı al", systemImage: "arrow.up") { guide.moveUp(address) }
+                        }
+                    }
+            }
+            .onDelete { guide.remove(at: $0) }
+            TextField("Adres ekle (XMLTV)", text: $text)
                 .keyboardType(.URL)
                 .textContentType(.URL)
                 .autocorrectionDisabled()
                 .textInputAutocapitalization(.never)
                 .submitLabel(.done)
                 .onSubmit(save)
-            if text.trimmingCharacters(in: .whitespacesAndNewlines) != guide.address {
-                Button(text.isEmpty ? "Adresi kaldır" : "Kaydet ve indir", action: save)
-            } else if !guide.address.isEmpty {
+            if !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                Button("Ekle ve indir", action: save).disabled(guide.isLoading)
+            }
+            if let problem { Label(problem, systemImage: "exclamationmark.triangle").font(.footnote) }
+            if !guide.addresses.isEmpty {
                 RefreshPicker(title: "Yenileme sıklığı", hours: $hours)
                 Button("Şimdi yenile") { Task { await guide.refresh() } }.disabled(guide.isLoading)
             }
@@ -27,19 +39,33 @@ struct CustomGuideSection: View {
                     Spacer()
                     ProgressView()
                 }
-            } else if let failure = guide.failure {
-                Label(failure, systemImage: "exclamationmark.triangle").font(.footnote)
-            } else if let count = guide.channelCount {
-                LabeledContent("Kanal sayısı", value: count, format: .number)
             }
         } header: {
-            Text("Kendi yayın akışın")
+            Text("Kendi yayın akışların")
         } footer: {
-            Text("Elinde bir XMLTV (EPG) adresi varsa buraya yapıştır. Hesabının akış vermediği kanallarda kullanılır, kanallar adlarından eşleşir.")
+            Text("XMLTV (EPG) adreslerini buraya ekle, .xml ve .xml.gz çalışır. Hesabının akış vermediği kanallarda üstteki adresten başlanır, kanallar adlarından eşleşir. Silmek için sola, yukarı almak için sağa kaydır.")
+        }
+    }
+
+    /// Adreste parola bulunabildiği için yalnızca sunucunun adı ve dosya görünür.
+    private func row(_ address: String) -> some View {
+        let url = URL(string: address)
+        return VStack(alignment: .leading, spacing: 3) {
+            Text(url?.host ?? "Adres").lineLimit(1)
+            if let file = url?.lastPathComponent, file.count > 1 { Text(file).font(.caption).foregroundStyle(.secondary).lineLimit(1) }
+            if let failure = guide.failures[address] {
+                Text(failure).font(.caption).foregroundStyle(.red)
+            } else if let count = guide.channelCounts[address] {
+                Text("\(count) kanal").font(.caption).foregroundStyle(.secondary)
+            }
         }
     }
 
     private func save() {
-        Task { await guide.use(text) }
+        let address = text
+        Task {
+            problem = await guide.add(address)
+            if guide.addresses.contains(address.trimmingCharacters(in: .whitespacesAndNewlines)) { text = "" }
+        }
     }
 }

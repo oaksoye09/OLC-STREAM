@@ -67,7 +67,7 @@ final class MDKPlayback: NSObject, EmbeddedPlayback, MTKViewDelegate {
         } else if opensFast {
             player.setBufferRange(msMin: 500, msMax: 10_000)
         }
-        if let userAgent = StreamIdentity.userAgent { player.setProperty(name: "avio.user_agent", value: userAgent) }
+        if let userAgent = StreamIdentity.userAgent(for: url) { player.setProperty(name: "avio.user_agent", value: userAgent) }
         player.media = url.absoluteString
         core = Core(player: player, surface: surface)
         surface.delegate = self

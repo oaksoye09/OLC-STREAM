@@ -169,7 +169,7 @@ struct SeriesView: View {
     private func request(for episode: Episode) -> PlayRequest {
         PlayRequest(
             title: episode.title, video: .episode(episode, series: item),
-            upcoming: details?.episodes(after: episode) ?? [])
+            upcoming: details?.episodes(after: episode) ?? [], earlier: details?.episodes(before: episode) ?? [])
     }
 
     private func load() async {

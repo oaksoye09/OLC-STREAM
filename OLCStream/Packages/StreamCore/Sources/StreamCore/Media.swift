@@ -122,6 +122,13 @@ public struct SeriesDetails: Hashable, Sendable {
         guard let index = all.firstIndex(where: { $0.mark == episode.mark && $0.id == episode.id }) else { return [] }
         return Array(all[(index + 1)...])
     }
+
+    /// Verilen bölümden önce gelenler, sırasıyla.
+    public func episodes(before episode: Episode) -> [Episode] {
+        let all = seasons.flatMap(\.episodes)
+        guard let index = all.firstIndex(where: { $0.mark == episode.mark && $0.id == episode.id }) else { return [] }
+        return Array(all[..<index])
+    }
 }
 
 public struct MovieDetails: Hashable, Sendable {

@@ -7,13 +7,23 @@ struct PlayRequest: Hashable {
     let video: Video
     /// Dizide bu bölümden sonra gelenler.
     var upcoming: [Episode] = []
+    /// Dizide bu bölümden öncekiler, sırasıyla.
+    var earlier: [Episode] = []
     /// Oynayan bir kameraysa kendisi.
     var camera: TrafficCamera?
 
     var next: PlayRequest? {
-        guard case .episode(_, let series) = video, let episode = upcoming.first else { return nil }
+        guard case .episode(let current, let series) = video, let episode = upcoming.first else { return nil }
         return PlayRequest(
-            title: episode.title, video: .episode(episode, series: series), upcoming: Array(upcoming.dropFirst()))
+            title: episode.title, video: .episode(episode, series: series), upcoming: Array(upcoming.dropFirst()),
+            earlier: earlier + [current])
+    }
+
+    var previous: PlayRequest? {
+        guard case .episode(let current, let series) = video, let episode = earlier.last else { return nil }
+        return PlayRequest(
+            title: episode.title, video: .episode(episode, series: series), upcoming: [current] + upcoming,
+            earlier: Array(earlier.dropLast()))
     }
 
     /// HDR adayı: adında 4K veya HDR geçen film. Otomatik oynatıcı seçimi buna bakar.
@@ -48,6 +58,8 @@ struct VideoScreen: View {
 
     @State private var subtitles = OnlineSubtitles()
     @State private var info: TitleInfo?
+    /// Sunucunun bildirdiği jenerikler.
+    @State private var skips: [SkipSpan] = []
     @State private var landscape = LandscapeStart()
     @State private var screen = ScreenShape.shared
 
@@ -62,7 +74,8 @@ struct VideoScreen: View {
                 PlayerSurface(
                     url: $url, choices: choices, about: about, start: start, prefersHDR: request.hintsHDR,
                     kind: request.watched?.item.kind, countedName: request.watched?.item.name ?? request.title,
-                    subtitles: request.watched == nil ? nil : subtitles, note: note
+                    subtitles: request.watched == nil ? nil : subtitles, skips: skips,
+                    playNext: request.next == nil ? nil : { playNext() }, note: note
                 ) {
                     if playsNext { playNext() }
                 }
@@ -109,9 +122,17 @@ struct VideoScreen: View {
             self.info = info
             await subtitles.find(imdbID: info?.id, episode: watched.episode)
         }
+        .task(id: request) {
+            skips = []
+            let found = await model.skips(of: request.video)
+            if !Task.isCancelled { skips = found }
+        }
         .navigationTitle(request.title)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
+            if let previous = request.previous {
+                Button("Önceki bölüm", systemImage: "backward.end.fill") { request = previous }
+            }
             if request.next != nil {
                 Button("Sonraki bölüm", systemImage: "forward.end.fill") { playNext() }
             }
@@ -152,6 +173,8 @@ private struct PlayerSurface: View {
     let kind: MediaKind?
     let countedName: String
     let subtitles: OnlineSubtitles?
+    let skips: [SkipSpan]
+    let playNext: (() -> Void)?
     let note: (_ position: Double, _ length: Double) -> Void
     let ended: () -> Void
     @AppStorage(PlayerEngine.storageKey) private var engine = ""
@@ -203,6 +226,13 @@ private struct PlayerSurface: View {
                 }
             }
         }
+        .overlay(alignment: .bottomTrailing) {
+            SkipButtons(skips: skips, playNext: playNext, position: { playback.position }, seek: playback.seek)
+                .padding(.trailing, screen.isLandscape ? 60 : 20)
+                .padding(.bottom, 100)
+        }
+        .modifier(MutedSubtitles(subtitles: subtitles))
+        .onChange(of: about.item, initial: true) { playback.item = about.item }
         // Tam ekrana geçiş bu ekranı yeniden gösterebilir, yayın baştan başlatılmaz.
         .onAppear { if !playback.hasStarted { open(at: start) } }
         .onChange(of: about.title, initial: true) { playback.title = about.title }
@@ -327,6 +357,8 @@ private final class Playback {
     /// Bu yayın hiç oynamaya başladı mı.
     private(set) var hasPlayed = false
     @ObservationIgnored private var isCamera = false
+    /// Sesi hatırlanan dizi.
+    @ObservationIgnored var item: MediaItem?
     var title = "" {
         didSet { player.currentItem?.setTitle(title) }
     }
@@ -432,6 +464,11 @@ private final class Playback {
         }
     }
 
+    func seek(to seconds: Double) {
+        if let embedded { return embedded.seek(to: seconds) }
+        player.seek(to: CMTime(seconds: seconds, preferredTimescale: 600))
+    }
+
     func finish() {
         endings += 1
     }
@@ -477,7 +514,7 @@ private final class Playback {
                 }
             }
         }
-        AudioLanguage.apply(to: player)
+        AudioLanguage.apply(.current, to: player)
         player.replaceCurrentItem(with: item)
         player.play()
     }
@@ -497,7 +534,7 @@ private final class Playback {
             guard let self else { return }
             if phase == .playing, !hasChosenAudio, let next {
                 hasChosenAudio = true
-                AudioLanguage.apply(to: next)
+                AudioLanguage.apply(.current, to: next, item: item)
                 if speed != 1 { next.speed = speed }
             }
             switch phase {

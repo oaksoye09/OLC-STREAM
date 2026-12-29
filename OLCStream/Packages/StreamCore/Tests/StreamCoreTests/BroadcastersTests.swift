@@ -13,7 +13,9 @@ import Testing
         #expect(found["4960"] == ["A SPOR"])
     }
 
-    @Test func everyLeagueHasABroadcaster() {
-        for league in SportsLeague.all { #expect(Broadcaster.byLeague[league.id]?.isEmpty == false) }
+    /// Yalnızca Türkiye'deki yayıncısı bilinen ligler. Ötekilerde olası kanal yazılmaz.
+    @Test func mainLeaguesHaveABroadcaster() {
+        let unknown = ["4490", "4429", "4482", "4483"]
+        for league in SportsLeague.all where [.turkey, .europe, .big, .basketball].contains(league.group) && !unknown.contains(league.id) { #expect(Broadcaster.byLeague[league.id]?.isEmpty == false) }
     }
 }

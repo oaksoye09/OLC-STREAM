@@ -9,6 +9,7 @@ final class SportsModel {
     static let shared = SportsModel()
     static let teamsKey = "favoriTakimlar"
     static let leaguesKey = "sporLigleri"
+    static let channelsKey = "macKanallari"
     static let standardLeagues = ["4339", "4480", "4328", "4546"]
 
     private struct Page: Codable {
@@ -26,6 +27,10 @@ final class SportsModel {
     private var pages: [String: Page]
     /// Yaklaşan maçları hesaplardaki yayın akışında gösteren kanallar, maç numarasına göre.
     private(set) var channels: [String: [AppModel.MatchChannel]] = [:]
+    /// Kullanıcının maça kendi eklediği kanallar, maç numarasına göre.
+    private(set) var ownChannels: [String: [MediaItem]]
+    /// Sayfanın üstünde seçilen spor dalı, `nil` hepsi demektir.
+    var kind: SportsKind?
     /// Yayıncısına göre maçı verebilecek kanallar, lig numarasına göre.
     private(set) var likelyChannels: [String: [MediaItem]] = [:]
     private(set) var isFindingChannels = false
@@ -43,6 +48,7 @@ final class SportsModel {
     private init() {
         teams = Self.savedTeams
         leagues = UserDefaults.standard.stringArray(forKey: Self.leaguesKey) ?? Self.standardLeagues
+        ownChannels = UserDefaults.standard.data(forKey: Self.channelsKey).flatMap { try? JSONDecoder().decode([String: [MediaItem]].self, from: $0) } ?? [:]
         pages = (try? Data(contentsOf: Self.file)).flatMap { try? JSONDecoder().decode([String: Page].self, from: $0) } ?? [:]
     }
 
@@ -70,6 +76,18 @@ final class SportsModel {
         Task { await refresh() }
     }
 
+    /// Kanalı maça ekler, ekliyse çıkarır.
+    func toggle(_ channel: MediaItem, for match: SportsMatch) {
+        var list = ownChannels[match.id] ?? []
+        if list.contains(where: { $0.id == channel.id }) { list.removeAll { $0.id == channel.id } } else { list.append(channel) }
+        ownChannels[match.id] = list.isEmpty ? nil : list
+        saveOwnChannels()
+    }
+
+    private func saveOwnChannels() {
+        UserDefaults.standard.set(try? JSONEncoder().encode(ownChannels), forKey: Self.channelsKey)
+    }
+
     // MARK: - Maçlar
 
     private var all: [SportsMatch] { SportsDirectory.unique(pages.values.flatMap(\.matches)) }
@@ -81,16 +99,18 @@ final class SportsModel {
         all.filter { isOfFavorite($0) && [.waiting, .playing].contains($0.state()) }
     }
 
+    private func isOfKind(_ match: SportsMatch) -> Bool { kind == nil || match.kind == kind }
+
     /// Favori takım yoksa seçili liglerin son sonuçları.
     var results: [SportsMatch] {
-        let finished = all.filter { $0.state() == .finished && $0.score != nil }.reversed()
+        let finished = all.filter { isOfKind($0) && $0.state() == .finished && $0.score != nil }.reversed()
         let own = finished.filter(isOfFavorite)
         return Array((own.isEmpty ? finished.filter { leagues.contains($0.leagueID) } : own).prefix(12))
     }
 
     /// Seçili liglerin sıradaki maçları.
     var others: [SportsMatch] {
-        all.filter { leagues.contains($0.leagueID) && !isOfFavorite($0) && [.waiting, .playing].contains($0.state()) }
+        all.filter { isOfKind($0) && leagues.contains($0.leagueID) && !isOfFavorite($0) && [.waiting, .playing].contains($0.state()) }
     }
 
     func matches(of team: SportsTeam) -> [SportsMatch] { all.filter { $0.hasTeam(team.id) } }
@@ -194,6 +214,12 @@ final class SportsModel {
     private func save() {
         // Bir aydır bakılmayan ligler tutulmaz.
         pages = pages.filter { $0.value.date.timeIntervalSinceNow > -30 * 24 * 60 * 60 }
+        // Biten maçın eklenen kanalı bir daha gerekmez.
+        let finished = Set(pages.values.flatMap(\.matches).filter { $0.state() == .finished }.map(\.id))
+        if ownChannels.keys.contains(where: finished.contains) {
+            ownChannels = ownChannels.filter { !finished.contains($0.key) }
+            saveOwnChannels()
+        }
         try? JSONEncoder().encode(pages).write(to: Self.file, options: .atomic)
     }
 }

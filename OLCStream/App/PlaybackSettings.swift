@@ -29,6 +29,12 @@ enum LiveSettings {
     static var bufferSeconds: Int { UserDefaults.standard.integer(forKey: buffer) }
     static let deinterlacing = "taraklanma"
 
+    static let infoStyle = "bilgiCubugu"
+    static let guideColor = "yayinAkisiRengi"
+    static let mutedSubtitles = "sessizdeAltyazi"
+    static let skipButton = "jenerikDugmesi"
+    static let nextButton = "sonrakiBolumDugmesi"
+
     static let defaultRefreshHours = 3
 
     static func isOn(_ key: String, default value: Bool) -> Bool {
@@ -40,6 +46,7 @@ enum LiveSettings {
 enum LiveOpening: String, CaseIterable, Identifiable {
     case home
     case lastCategory
+    case firstCategory
     case lastChannel
     case favorites
 
@@ -49,6 +56,7 @@ enum LiveOpening: String, CaseIterable, Identifiable {
         switch self {
         case .home: "Ana ekran"
         case .lastCategory: "Son kategori"
+        case .firstCategory: "İlk kategori"
         case .lastChannel: "Son izlenen kanal"
         case .favorites: "Favori kanallar"
         }

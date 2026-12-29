@@ -71,7 +71,7 @@ final class VLCPlayback: NSObject, EmbeddedPlayback {
         media?.addOption(":http-reconnect")
         if isSilent { media?.addOption(":no-audio") }
         if isAudioOnly { media?.addOption(":no-video") }
-        if let userAgent = StreamIdentity.userAgent { media?.addOption(":http-user-agent=\(userAgent)") }
+        if let userAgent = StreamIdentity.userAgent(for: url) { media?.addOption(":http-user-agent=\(userAgent)") }
         player.media = media
     }
 
