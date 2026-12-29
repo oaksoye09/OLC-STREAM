@@ -164,7 +164,7 @@ struct ScanView: View {
 
     @ViewBuilder
     private func stayLink(_ item: ScanItem) -> some View {
-        let label = Label("Burada kal", systemImage: "checkmark").frame(maxWidth: .infinity)
+        let label = Label("İzle", systemImage: "play.fill").frame(maxWidth: .infinity)
         switch item {
         case .media(let media): NavigationLink(value: media) { label }
         case .video(let video, let list): NavigationLink(value: WatchRequest(video: video, list: list)) { label }
