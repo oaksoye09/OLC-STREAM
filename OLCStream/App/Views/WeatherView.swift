@@ -304,13 +304,8 @@ struct WeatherView: View {
                 }
                 .buttonStyle(.plain)
                 if let details = model.details {
-                    let names = details.providers.map(\.name).formatted(.list(type: .and).locale(Self.turkish))
-                    VStack(spacing: 3) {
-                        Text(details.providers.count > 1 ? "Tahminlerin ortalaması" : "Tahmin verileri").font(.caption)
-                        Text(names).font(.footnote.weight(.medium))
-                    }
-                    .foregroundStyle(.tertiary)
-                    .accessibilityElement(children: .combine)
+                    Text("Tahminler: \(WeatherProvider.names(details.providers)). Hava kalitesi: Open-Meteo. Uyarılar tahminden çıkarılır, resmî uyarı için Meteoroloji'ye bak.")
+                        .font(.footnote)
                 }
             }
             .multilineTextAlignment(.center)
@@ -511,8 +506,6 @@ struct WeatherSettingsView: View {
                 }
                 Toggle("Uyarıları göster", isOn: Binding(get: { !hidesWarnings }, set: { hidesWarnings = !$0 }))
                 NavigationLink("Hava bildirimleri") { WeatherNotificationsView() }
-            } footer: {
-                Text("Uyarılar tahminden çıkarılır, resmî uyarı için Meteoroloji'ye bak. Hava kalitesi Open-Meteo'dan gelir.")
             }
             ClockWeatherSettings(showsClockRows: false)
         }

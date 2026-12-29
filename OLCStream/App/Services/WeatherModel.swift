@@ -54,7 +54,8 @@ final class WeatherModel: NSObject {
         let defaults = UserDefaults.standard
         return try await WeatherDetails.load(
             latitude: latitude, longitude: longitude, chosen: WeatherProvider(rawValue: defaults.string(forKey: providerKey) ?? ""),
-            forecaKey: defaults.string(forKey: forecaKey) ?? "", http: http)
+            forecaKey: defaults.string(forKey: forecaKey) ?? "",
+            openWeatherKey: defaults.string(forKey: openWeatherKey) ?? "", http: http)
     }
 
     /// Tahminin ve radarın sorulduğu yer.
