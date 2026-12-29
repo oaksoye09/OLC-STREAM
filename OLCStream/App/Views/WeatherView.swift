@@ -54,6 +54,7 @@ struct WeatherView: View {
     @State private var links = AppLinks.shared
     @State private var showsRadar = false
     @State private var showsClimate = false
+    @State private var showsSettings = false
     @State private var shared: UIImage?
     @Environment(\.colorScheme) private var colorScheme
     /// Beyaz bulut açık zeminde görünmez, renkli simgeler yalnızca koyu görünümdedir.
@@ -81,12 +82,6 @@ struct WeatherView: View {
                     facts(details)
                 }
                 pages
-                if let details = model.details {
-                    Section {
-                    } footer: {
-                        Text("Tahminler: \(WeatherProvider.names(details.providers)). Hava kalitesi: Open-Meteo. Uyarılar tahminden çıkarılır, resmî uyarı için Meteoroloji'ye bak.")
-                    }
-                }
             }
             .navigationTitle("Hava")
             .navigationBarTitleDisplayMode(.inline)
@@ -111,6 +106,7 @@ struct WeatherView: View {
             .navigationDestination(isPresented: $showsRadar) {
                 if let spot = model.spot { RadarView(latitude: spot.latitude, longitude: spot.longitude) }
             }
+            .navigationDestination(isPresented: $showsSettings) { WeatherSettingsView() }
             .sheet(isPresented: $showsClimate) {
                 if let spot = model.spot {
                     NavigationStack {
@@ -286,6 +282,7 @@ struct WeatherView: View {
         }
     }
 
+    /// Sayfanın sonu: aylık ortalamalar düğmesi, altında ortalanmış küçük ayar düğmesi ve kaynaklar.
     private var pages: some View {
         Section {
             if model.spot != nil {
@@ -293,7 +290,26 @@ struct WeatherView: View {
                     Text("Aylık ortalamalar").fontWeight(.medium).foregroundStyle(Color.primary).frame(maxWidth: .infinity)
                 }
             }
-            NavigationLink { WeatherSettingsView() } label: { Label("Ayarlar", systemImage: "gearshape") }
+        } footer: {
+            VStack(spacing: 12) {
+                Button { showsSettings = true } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: "gearshape")
+                        Text("Ayarlar")
+                    }
+                    .font(.body)
+                    .foregroundStyle(.secondary)
+                    .frame(minWidth: 140, minHeight: 44)
+                    .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                if let details = model.details {
+                    Text("Tahminler: \(WeatherProvider.names(details.providers)). Hava kalitesi: Open-Meteo. Uyarılar tahminden çıkarılır, resmî uyarı için Meteoroloji'ye bak.")
+                        .font(.footnote)
+                }
+            }
+            .multilineTextAlignment(.center)
+            .frame(maxWidth: .infinity)
         }
     }
 
@@ -366,15 +382,13 @@ struct WeatherView: View {
         return Section("Ayrıntılar") {
             LazyVGrid(columns: [GridItem(.flexible(), alignment: .topLeading), GridItem(.flexible(), alignment: .topLeading)], alignment: .leading, spacing: 18) {
                 ForEach(all) { fact in
-                    VStack(alignment: .leading, spacing: 2) {
-                        Label {
-                            Text(fact.name).foregroundStyle(.secondary)
-                        } icon: {
-                            Image(systemName: fact.symbol).foregroundStyle(tint(fact.symbol))
+                    HStack(spacing: 12) {
+                        Image(systemName: fact.symbol).font(.title3).foregroundStyle(tint(fact.symbol)).frame(width: 30)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(fact.name).font(.footnote).foregroundStyle(.secondary)
+                            Text(fact.value).font(.body.weight(.semibold))
+                            if let note = fact.note { Text(note).font(.footnote) }
                         }
-                        .font(.footnote)
-                        Text(fact.value).font(.title3.weight(.semibold))
-                        if let note = fact.note { Text(note).font(.footnote) }
                     }
                     .accessibilityElement(children: .combine)
                 }
