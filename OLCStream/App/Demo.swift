@@ -214,9 +214,9 @@ private struct DemoServer: HTTPFetching {
         case "get_live_categories":
             return categories(["TR | Ulusal", "TR | Haber", "TR | Spor", "Bein Sports", "Çocuk"])
         case "get_vod_categories":
-            return categories(["Yeni eklenenler", "Korku Filmleri", "Komedi Filmleri"])
+            return categories(["Netflix Filmleri", "Korku Filmleri", "Komedi | Disney+"])
         case "get_series_categories":
-            return categories(["Yerli diziler", "Belgesel diziler"])
+            return categories(["Netflix Dizileri", "Belgesel diziler"])
         case "get_live_streams":
             return items("stream_id", (1...60).map { $0 > 56 ? "Sinema \($0 - 56)" : "Örnek Kanal \($0)" }, categoryCount: 5)
         case "get_short_epg":
