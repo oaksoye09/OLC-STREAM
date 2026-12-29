@@ -47,7 +47,8 @@ struct EmbeddedScreen: View {
             interactions += 1
             withAnimation { showsControls.toggle() }
         }
-        .playerLevels(showsBars: showsControls)
+        // Alttaki ilerleme çubuğunu sürüklemek sesi değiştirmesin.
+        .playerLevels(showsBars: showsControls, bottomSpace: 70)
         #if DEBUG
         .task {
             // Derleme işi küçük pencereyi dokunmadan dener.

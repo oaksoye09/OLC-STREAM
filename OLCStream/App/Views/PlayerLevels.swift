@@ -3,7 +3,7 @@ import MediaPlayer
 import Observation
 import SwiftUI
 
-/// Görüntünün sol kenarında yukarı aşağı kaydırınca parlaklık, sağ kenarında ses değişir.
+/// Görüntüde yukarı aşağı kaydırınca parlaklık, sağa sola kaydırınca ses değişir.
 @MainActor
 @Observable
 final class PlayerLevels {
@@ -11,15 +11,16 @@ final class PlayerLevels {
 
     private enum Drag {
         case level(Level, from: Double)
-        case middle
+        /// Canlı yayında kanal değiştiren kaydırma.
+        case channel
         case ignored
     }
 
     static let shared = PlayerLevels()
     static let enabledKey = "kenarKaydirma"
-    static let label = "Kenarlardan ses ve parlaklık"
-    /// Kenar şeritlerinin ekrandaki payı. Ortası canlı yayında kanal değiştirir.
-    private static let edge = 0.25
+    static let label = "Kaydırarak ses ve parlaklık"
+    /// Canlı yayında soldaki bu pay kanal değiştirir.
+    private static let channelShare = 0.25
 
     private(set) var brightness = 0.5
     private(set) var volume = 0.5
@@ -47,11 +48,19 @@ final class PlayerLevels {
         if active != .volume { volume = Double(value) }
     }
 
-    func move(from start: CGPoint, by distance: CGSize, in size: CGSize) {
+    /// Üst ve alt kenar iPhone'un kendi hareketlerine ve ilerleme çubuğuna, sol kenar geri dönmeye kalır.
+    static func accepts(_ start: CGPoint, in size: CGSize, bottomSpace: CGFloat) -> Bool {
+        start.x > 24 && start.y > 20 && start.y < size.height - bottomSpace
+    }
+
+    func move(from start: CGPoint, by distance: CGSize, in size: CGSize, bottomSpace: CGFloat, hasChannels: Bool = false) {
         // Yarıda kesilen kaydırma bittiğini haber vermez, yenisi başka yerden başlar.
-        if drag == nil || dragStart != start { begin(at: start, by: distance, in: size) }
+        if drag == nil || dragStart != start { begin(at: start, by: distance, in: size, bottomSpace: bottomSpace, hasChannels: hasChannels) }
         guard case .level(let level, let from)? = drag else { return }
-        let value = min(max(from - Double(distance.height) / max(160, Double(size.height) * 0.7), 0), 1)
+        let change = level == .brightness
+            ? -Double(distance.height) / max(160, Double(size.height) * 0.7)
+            : Double(distance.width) / max(200, Double(size.width) * 0.5)
+        let value = min(max(from + change, 0), 1)
         hiding?.cancel()
         active = level
         switch level {
@@ -64,7 +73,7 @@ final class PlayerLevels {
         }
     }
 
-    /// Kaydırma ortada yapıldıysa `true` döner.
+    /// Kanal değiştiren kaydırmaysa `true` döner.
     @discardableResult
     func end() -> Bool {
         defer { drag = nil }
@@ -73,7 +82,7 @@ final class PlayerLevels {
             try? await Task.sleep(for: .seconds(0.8))
             if !Task.isCancelled { active = nil }
         }
-        if case .middle? = drag { return true }
+        if case .channel? = drag { return true }
         return false
     }
 
@@ -84,26 +93,25 @@ final class PlayerLevels {
         self.usualBrightness = nil
     }
 
-    private func begin(at start: CGPoint, by distance: CGSize, in size: CGSize) {
+    private func begin(at start: CGPoint, by distance: CGSize, in size: CGSize, bottomSpace: CGFloat, hasChannels: Bool) {
         dragStart = start
-        // Ekranın en üstü ve en altı iPhone'un kendi hareketlerine kalır.
-        guard abs(distance.height) > abs(distance.width), start.y > 20, start.y < size.height - 20 else {
+        guard Self.accepts(start, in: size, bottomSpace: bottomSpace) else {
             drag = .ignored
             return
         }
-        guard UserDefaults.standard.object(forKey: Self.enabledKey) as? Bool ?? true else {
-            drag = .middle
+        let isVertical = abs(distance.height) > abs(distance.width)
+        let isEnabled = UserDefaults.standard.object(forKey: Self.enabledKey) as? Bool ?? true
+        if isVertical, hasChannels, !isEnabled || start.x < size.width * Self.channelShare {
+            drag = .channel
+            return
+        }
+        guard isEnabled else {
+            drag = .ignored
             return
         }
         refresh()
-        if start.x < size.width * Self.edge {
-            if usualBrightness == nil { usualBrightness = brightness }
-            drag = .level(.brightness, from: brightness)
-        } else if start.x > size.width * (1 - Self.edge) {
-            drag = .level(.volume, from: volume)
-        } else {
-            drag = .middle
-        }
+        if isVertical, usualBrightness == nil { usualBrightness = brightness }
+        drag = isVertical ? .level(.brightness, from: brightness) : .level(.volume, from: volume)
     }
 
     /// iPhone sesi yalnızca kendi kaydırıcısıyla değiştirtir.
@@ -115,11 +123,16 @@ final class PlayerLevels {
 }
 
 extension View {
-    /// Kenar kaydırmalarını ve çubuklarını ekler. `middle`, ortadaki dikey kaydırmanın yönünü alır.
+    /// Kaydırma hareketlerini ve çubuklarını ekler. `changesChannel`, soldaki dikey kaydırmanın yönünü alır.
+    /// `hasOwnGesture` doğruysa kaydırmayı görünümün kendisi `PlayerLevels`'a bildirir.
     func playerLevels(
-        showsBars: Bool, sideSpace: CGFloat = 14, isOn: Bool = true, middle: ((CGFloat) -> Void)? = nil
+        showsBars: Bool, sideSpace: CGFloat = 14, bottomSpace: CGFloat = 20, isOn: Bool = true, hasOwnGesture: Bool = false,
+        changesChannel: ((CGFloat) -> Void)? = nil
     ) -> some View {
-        modifier(PlayerLevelsModifier(showsBars: showsBars, sideSpace: sideSpace, isOn: isOn, middle: middle))
+        modifier(
+            PlayerLevelsModifier(
+                showsBars: showsBars, sideSpace: sideSpace, bottomSpace: bottomSpace, isOn: isOn, hasOwnGesture: hasOwnGesture,
+                changesChannel: changesChannel))
     }
 }
 
@@ -129,26 +142,35 @@ private struct PlayerLevelsModifier: ViewModifier {
     @State private var size = CGSize.zero
     let showsBars: Bool
     let sideSpace: CGFloat
+    let bottomSpace: CGFloat
     let isOn: Bool
-    let middle: ((CGFloat) -> Void)?
+    let hasOwnGesture: Bool
+    let changesChannel: ((CGFloat) -> Void)?
+
+    private var swipe: some Gesture {
+        DragGesture(minimumDistance: 20)
+            .onChanged { drag in
+                guard isOn else { return }
+                levels.move(
+                    from: drag.startLocation, by: drag.translation, in: size, bottomSpace: bottomSpace,
+                    hasChannels: changesChannel != nil)
+            }
+            .onEnded { drag in
+                let height = drag.translation.height
+                if levels.end(), isOn, abs(height) > 30 { changesChannel?(height) }
+            }
+    }
 
     func body(content: Content) -> some View {
         content
             .onGeometryChange(for: CGSize.self) { $0.size } action: { size = $0 }
-            .gesture(
-                DragGesture(minimumDistance: 20)
-                    .onChanged { if isOn { levels.move(from: $0.startLocation, by: $0.translation, in: size) } }
-                    .onEnded { drag in
-                        let move = drag.translation
-                        if levels.end(), isOn, abs(move.height) > max(30, abs(move.width)) { middle?(move.height) }
-                    }
-            )
+            .gesture(swipe, including: hasOwnGesture ? .subviews : .all)
             .background { VolumeSlider().frame(width: 1, height: 1).accessibilityHidden(true) }
             .overlay {
                 HStack {
-                    if isShown(.brightness) { LevelBar(symbol: "sun.max.fill", value: levels.brightness) }
-                    Spacer(minLength: 0)
                     if isShown(.volume) { LevelBar(symbol: volumeSymbol, value: levels.volume) }
+                    Spacer(minLength: 0)
+                    if isShown(.brightness) { LevelBar(symbol: "sun.max.fill", value: levels.brightness) }
                 }
                 .padding(.horizontal, sideSpace)
                 .allowsHitTesting(false)
@@ -200,14 +222,38 @@ private struct LevelBar: View {
 
 /// Ekranda görünmeyen sistem ses kaydırıcısı. Ekranda bulunduğu sürece iPhone kendi ses göstergesini çıkarmaz.
 private struct VolumeSlider: UIViewRepresentable {
-    func makeUIView(context: Context) -> MPVolumeView {
-        let view = MPVolumeView(frame: CGRect(x: 0, y: 0, width: 1, height: 1))
-        view.alpha = 0.01
-        view.clipsToBounds = true
-        view.isUserInteractionEnabled = false
-        PlayerLevels.shared.volumeView = view
-        return view
+    final class Host: UIView {
+        private weak var navigation: UINavigationController?
+
+        /// iOS 26'da sayfanın her yerinden sağa kaydırmak geri döner, oynatıcıda sesi açmakla karışır.
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            guard #available(iOS 26, *) else { return }
+            navigation?.interactiveContentPopGestureRecognizer?.isEnabled = true
+            navigation = nil
+            guard window != nil else { return }
+            var responder: UIResponder? = self
+            while let current = responder {
+                if let controller = current as? UIViewController, let found = controller.navigationController {
+                    navigation = found
+                    found.interactiveContentPopGestureRecognizer?.isEnabled = false
+                    return
+                }
+                responder = current.next
+            }
+        }
     }
 
-    func updateUIView(_ view: MPVolumeView, context: Context) {}
+    func makeUIView(context: Context) -> Host {
+        let host = Host()
+        let slider = MPVolumeView(frame: CGRect(x: 0, y: 0, width: 1, height: 1))
+        slider.alpha = 0.01
+        host.clipsToBounds = true
+        host.isUserInteractionEnabled = false
+        host.addSubview(slider)
+        PlayerLevels.shared.volumeView = slider
+        return host
+    }
+
+    func updateUIView(_ host: Host, context: Context) {}
 }

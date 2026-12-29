@@ -192,7 +192,7 @@ private struct PlayerSurface: View {
                 .ignoresSafeArea(edges: verticalSizeClass == .compact ? .all : [])
                 .playerBar(showsBar: showsBar)
                 // Düğmelerinin arasında kendi ses tuşu var, çubuklar yalnızca kaydırırken görünür.
-                .playerLevels(showsBars: false, sideSpace: verticalSizeClass == .compact ? 60 : 14)
+                .playerLevels(showsBars: false, sideSpace: verticalSizeClass == .compact ? 60 : 14, hasOwnGesture: true)
                 .task(id: touches) {
                     try? await Task.sleep(for: .seconds(controlSeconds))
                     if !Task.isCancelled { withAnimation { showsBar = false } }
@@ -530,6 +530,8 @@ private struct SystemPlayer<Overlay: View>: UIViewControllerRepresentable {
 @MainActor
 private final class TouchWatcher: NSObject, UIGestureRecognizerDelegate {
     var touched: () -> Void = {}
+    /// Oynatıcının ilerleme çubuğunun yeri.
+    private static let bottomSpace: CGFloat = 110
     private var start = CGPoint.zero
 
     @objc func tapped() { touched() }
@@ -542,7 +544,7 @@ private final class TouchWatcher: NSObject, UIGestureRecognizerDelegate {
             let place = pan.location(in: view)
             start = CGPoint(x: place.x - move.x, y: place.y - move.y)
         case .changed:
-            PlayerLevels.shared.move(from: start, by: CGSize(width: move.x, height: move.y), in: view.bounds.size)
+            PlayerLevels.shared.move(from: start, by: CGSize(width: move.x, height: move.y), in: view.bounds.size, bottomSpace: Self.bottomSpace)
         case .ended, .cancelled, .failed: PlayerLevels.shared.end()
         default: break
         }
@@ -550,5 +552,18 @@ private final class TouchWatcher: NSObject, UIGestureRecognizerDelegate {
 
     func gestureRecognizer(
         _ gestureRecognizer: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer
-    ) -> Bool { true }
+    ) -> Bool { !(gestureRecognizer is UIPanGestureRecognizer && other is UIPanGestureRecognizer) }
+
+    /// Oynatıcı da sağa sola kaydırınca sarar. Kaydırma sese ayrılır, ilerleme çubuğunda ise oynatıcınınki çalışır.
+    func gestureRecognizer(
+        _ gestureRecognizer: UIGestureRecognizer, shouldBeRequiredToFailBy other: UIGestureRecognizer
+    ) -> Bool { gestureRecognizer is UIPanGestureRecognizer && other is UIPanGestureRecognizer }
+
+    func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
+        guard let pan = gestureRecognizer as? UIPanGestureRecognizer, let view = pan.view else { return true }
+        guard UserDefaults.standard.object(forKey: PlayerLevels.enabledKey) as? Bool ?? true else { return false }
+        let (place, move) = (pan.location(in: view), pan.translation(in: view))
+        return PlayerLevels.accepts(
+            CGPoint(x: place.x - move.x, y: place.y - move.y), in: view.bounds.size, bottomSpace: Self.bottomSpace)
+    }
 }
