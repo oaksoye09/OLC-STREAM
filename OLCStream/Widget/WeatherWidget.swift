@@ -249,6 +249,8 @@ struct WeatherEntry: TimelineEntry {
     var isDaily = false
     var small = SmallWeather.now
     var lock = LockWeather.range
+    /// Yalnızca tahmin widget'ının kilit ekranındaki halinde doludur.
+    var lockForecast: LockForecast?
     var emptyText = "Uzun bas, Widget'ı Düzenle'den yerini seç"
 }
 
@@ -371,12 +373,9 @@ struct WeatherWidgetView: View {
         case .accessoryInline:
             if let lockFact { Label(lockFact.text, systemImage: lockFact.symbol) } else { Text("Hava") }
         case .accessoryCircular:
-            VStack(spacing: 0) {
-                Image(systemName: lockFact?.symbol ?? "cloud.sun")
-                Text(lockFact?.short ?? "–").font(.headline).minimumScaleFactor(0.7).lineLimit(1)
-            }
-            .accessibilityElement()
-            .accessibilityLabel(lockFact?.text ?? "Hava")
+            LockCircle(fact: lockFact)
+        case .accessoryRectangular where entry.lockForecast != nil && entry.details != nil:
+            lockForecast
         case .accessoryRectangular:
             HStack {
                 Image(systemName: lockFact?.symbol ?? "cloud.sun").font(.title2)
@@ -390,6 +389,29 @@ struct WeatherWidgetView: View {
             .lineLimit(1)
         case .systemMedium, .systemLarge: wide
         default: if entry.small == .forecast, entry.details != nil { wide } else { small }
+        }
+    }
+
+    @ViewBuilder
+    private var lockForecast: some View {
+        if let details = entry.details {
+            VStack(spacing: 1) {
+                if entry.lockForecast == .daily {
+                    let days = Array(details.days.prefix(5))
+                    TemperatureLine(points: days.map { TemperatureLine.Point(temperature: $0.high, symbol: $0.weather.symbol) }, fontSize: 11)
+                    labels(days.enumerated().map { index, day in index == 0 ? "Bugün" : day.start.formatted(style(details).weekday(.abbreviated)) })
+                } else {
+                    let step = entry.isEveryTwoHours ? 2 : 1
+                    let hours = Array(details.hours.enumerated().filter { $0.offset % step == 0 }.map(\.element).prefix(4))
+                    TemperatureLine(
+                        points: hours.map { TemperatureLine.Point(temperature: $0.weather.temperature, symbol: $0.weather.symbol) }, fontSize: 11)
+                    labels(hours.enumerated().map { index, hour in
+                        index == 0 ? "Şimdi" : hour.start.formatted(style(details).hour(.twoDigits(amPM: .omitted)))
+                    })
+                }
+            }
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
         }
     }
 

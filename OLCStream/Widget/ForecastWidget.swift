@@ -12,8 +12,8 @@ struct ForecastWidget: Widget {
                 .widgetURL(URL(string: "olcstream://sayfa/hava"))
         }
         .configurationDisplayName("Saatlik ve günlük tahmin")
-        .description("Üstündeki iki düğmeyle saatlik ve günlük tahmin arasında geçilir. Orta boyda, yağış yaklaşınca grafiği de görünür.")
-        .supportedFamilies([.systemSmall, .systemMedium])
+        .description("Üstündeki iki düğmeyle saatlik ve günlük tahmin arasında geçilir. Orta boyda, yağış yaklaşınca grafiği de görünür. Kilit ekranında saatlik mi günlük mü olacağını ayarından seçersin.")
+        .supportedFamilies([.systemSmall, .systemMedium, .accessoryRectangular])
     }
 }
 
@@ -31,18 +31,43 @@ struct ForecastChoice: WidgetConfigurationIntent {
 
     @Parameter(title: "İki saatte bir", default: false)
     var isEveryTwoHours: Bool
+
+    @Parameter(title: "Tahmin", default: .hourly)
+    var lockForecast: LockForecast
+
+    static var parameterSummary: some ParameterSummary {
+        When(widgetFamily: .equalTo, .accessoryRectangular) {
+            Summary {
+                \.$location
+                \.$lockForecast
+                \.$isEveryTwoHours
+            }
+        } otherwise: {
+            Summary {
+                \.$location
+                \.$background
+                \.$symbols
+                \.$isEveryTwoHours
+            }
+        }
+    }
 }
 
 private struct ForecastWidgetProvider: AppIntentTimelineProvider {
     func placeholder(in context: Context) -> WeatherEntry { WeatherEntry(date: .now) }
 
     func snapshot(for choice: ForecastChoice, in context: Context) async -> WeatherEntry {
-        await WeatherWidgetProvider().entry(for: weather(choice))
+        await entry(for: choice)
     }
 
     func timeline(for choice: ForecastChoice, in context: Context) async -> Timeline<WeatherEntry> {
-        let entry = await WeatherWidgetProvider().entry(for: weather(choice))
-        return Timeline(entries: [entry], policy: .after(.now.addingTimeInterval(30 * 60)))
+        Timeline(entries: [await entry(for: choice)], policy: .after(.now.addingTimeInterval(30 * 60)))
+    }
+
+    private func entry(for choice: ForecastChoice) async -> WeatherEntry {
+        var entry = await WeatherWidgetProvider().entry(for: weather(choice))
+        entry.lockForecast = choice.lockForecast
+        return entry
     }
 
     private func weather(_ choice: ForecastChoice) -> WeatherChoice {
