@@ -391,7 +391,7 @@ struct WeatherSettingsView: View {
                 }
                 Toggle("Uyarıları göster", isOn: Binding(get: { !hidesWarnings }, set: { hidesWarnings = !$0 }))
             }
-            ClockWeatherSettings()
+            ClockWeatherSettings(showsClockRows: false)
         }
         .navigationTitle("Hava ayarları")
         .navigationBarTitleDisplayMode(.inline)
