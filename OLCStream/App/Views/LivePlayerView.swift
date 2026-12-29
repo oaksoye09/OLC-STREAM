@@ -7,7 +7,7 @@ import SwiftUI
 struct LivePlayerView: View {
     @Environment(AppModel.self) private var model
     @Environment(Notifier.self) private var notifier
-    @Environment(\.verticalSizeClass) private var verticalSizeClass
+    @State private var screen = ScreenShape.shared
     @AppStorage(PlayerEngine.storageKey) private var engine = ""
     @AppStorage(LiveSettings.hidesFirstFrames) private var hidesFirstFrames = false
     @AppStorage(LiveSettings.controlSeconds) private var controlSeconds = LiveSettings.defaultControlSeconds
@@ -46,7 +46,7 @@ struct LivePlayerView: View {
     }
 
     /// Telefon yatayken görüntü bütün ekranı kaplar.
-    private var isFullscreen: Bool { verticalSizeClass == .compact }
+    private var isFullscreen: Bool { screen.isLandscape }
 
     private struct Watch: Equatable {
         let stream: String
@@ -79,6 +79,7 @@ struct LivePlayerView: View {
         .persistentSystemOverlays(isFullscreen ? .hidden : .automatic)
         .sensoryFeedback(.selection, trigger: channel.id)
         .stopsRadio()
+        .measuresScreen()
         .onAppear { landscape.begin() }
         .sendsToTV(isChoosing: $choosesTV, usesEmbedded: { playback.embedded != nil }) { openStream(stream) }
         .showsNowPlaying(nowPlaying, controls: .init(toggle: playback.togglePause, move: step))

@@ -163,7 +163,7 @@ struct YouTubePlayer: UIViewRepresentable {
 
 /// Üstte video, altta aynı listenin diğer yayınları.
 struct WatchView: View {
-    @Environment(\.verticalSizeClass) private var verticalSizeClass
+    @State private var screen = ScreenShape.shared
     let list: WebVideoList
     @State private var video: WebVideo
     @State private var failed = false
@@ -174,7 +174,7 @@ struct WatchView: View {
         _video = State(initialValue: request.video)
     }
 
-    private var isLandscape: Bool { verticalSizeClass == .compact }
+    private var isLandscape: Bool { screen.isLandscape }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -197,6 +197,7 @@ struct WatchView: View {
             }
         }
         .stopsRadio()
+        .measuresScreen()
         .navigationTitle(video.name)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(isLandscape ? .hidden : .automatic, for: .tabBar)

@@ -152,12 +152,12 @@ private enum NavigationBarRepair {
 }
 
 private struct WeatherAboveBars: ViewModifier {
-    @Environment(\.verticalSizeClass) private var verticalSizeClass
+    @State private var screen = ScreenShape.shared
     @AppStorage(PageWeatherSpot.storageKey) private var spot = PageWeatherSpot.aboveBar
     @State private var presence = PlayerPresence.shared
 
     func body(content: Content) -> some View {
-        let isShown = spot == .aboveBar && !presence.hidesWeatherRow && verticalSizeClass != .compact
+        let isShown = spot == .aboveBar && !presence.hidesWeatherRow && !screen.isLandscape
         VStack(spacing: 0) {
             if isShown { ClockWeatherRow(edge: nil) }
             content.environment(\.hasSharedWeatherRow, isShown)

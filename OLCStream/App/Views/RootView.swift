@@ -46,6 +46,7 @@ struct RootView: View {
         .onChange(of: showsCameras) { if showsCameras { silenceRadio() } }
         .onChange(of: showsDiscover) { if showsDiscover { silenceRadio() } }
         .weatherAboveBars()
+        .measuresScreen()
         .cardZoomRoot()
         .onChange(of: links.requestedTab, initial: true) { _, requested in
             guard let requested else { return }

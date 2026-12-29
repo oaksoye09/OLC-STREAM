@@ -208,7 +208,6 @@ private struct CatalogList: View {
             .navigationDestination(for: LiveGroup.self) { group in
                 let sections = arranged(catalog.liveSections.first { $0.group == group }?.sections ?? [])
                 List {
-                    NewestRow(channels: sections.flatMap(\.items))
                     CategoryLinks(sections: sections)
                 }
                 .navigationTitle(group.rawValue)
