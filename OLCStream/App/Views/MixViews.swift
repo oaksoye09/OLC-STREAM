@@ -167,7 +167,7 @@ enum PreviewSound {
     static let key = "onIzlemeSesi"
     /// Radyo kartları ayrıdır: film veya kanal ön izlemesini susturmak radyoyu susturmaz.
     static let radioKey = "radyoKartSesi"
-    /// Kameralar da ayrıdır, sessiz başlar.
+    /// Kameralar da ayrıdır.
     static let cameraKey = "kameraKartSesi"
 
     /// Telefon sessiz moddayken de ses gelsin.
@@ -181,7 +181,7 @@ struct PreviewSoundButton: View {
     @AppStorage private var hasSound: Bool
 
     init(isCamera: Bool = false) {
-        _hasSound = AppStorage(wrappedValue: !isCamera, isCamera ? PreviewSound.cameraKey : PreviewSound.key)
+        _hasSound = AppStorage(wrappedValue: true, isCamera ? PreviewSound.cameraKey : PreviewSound.key)
     }
 
     var body: some View {
