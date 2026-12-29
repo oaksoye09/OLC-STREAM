@@ -26,12 +26,13 @@ private let openWeather = #"{"weather":[{"id":803,"icon":"04n"}],"main":{"temp":
             latitude: 41.03712, longitude: 28.98534, chosen: chosen, keys: [.openWeather: key, .foreca: foreca], http: server)
     }
 
-    @Test func dynamicTakesTheMiddleAnswer() async {
+    @Test func dynamicTakesTheAverage() async {
         let server = WeatherServer([
             "api.open-meteo.com": openMeteo, "api.met.no": met, "api.openweathermap.org": openWeather,
         ])
         let report = await current(server, key: " anahtar ")
-        #expect(report == .init(provider: .openWeather, weather: Weather(temperature: 5.2, code: 3, isDay: false)))
+        #expect(report?.providers == [.openMeteo, .metNorway, .openWeather])
+        #expect(abs((report?.weather.temperature ?? 0) - 11.3 / 3) < 0.001)
         let asked = await server.asked
         #expect(asked.count == 3)
         #expect(asked.allSatisfy { $0.contains("41.0&") && $0.contains("29.0") && !$0.contains("41.03") })
@@ -39,15 +40,15 @@ private let openWeather = #"{"weather":[{"id":803,"icon":"04n"}],"main":{"temp":
 
     @Test func dynamicFallsBackWhenASourceIsDown() async {
         let report = await current(WeatherServer(["api.met.no": met]))
-        #expect(report == .init(provider: .metNorway, weather: Weather(temperature: 6.5, code: 80, isDay: false)))
+        #expect(report == .init(providers: [.metNorway], weather: Weather(temperature: 6.5, code: 80, isDay: false)))
     }
 
     @Test func twoAnswersPreferTheFirstSourceAndWithoutAKeyOpenWeatherIsNotAsked() async {
         let server = WeatherServer(["api.open-meteo.com": openMeteo, "api.met.no": met])
         let report = await current(server)
-        #expect(report?.provider == .openMeteo)
+        #expect(report?.providers == [.openMeteo, .metNorway])
         #expect(report?.weather.summary == "Karlı")
-        #expect(report?.weather.temperatureText == "0°")
+        #expect(report?.weather.temperatureText == "3°")
         #expect(await server.asked.count == 2)
     }
 
@@ -86,9 +87,19 @@ private let openWeather = #"{"weather":[{"id":803,"icon":"04n"}],"main":{"temp":
         #expect(Weather(temperature: 10, code: 61, isDay: true).pictureName(sun: .setting) == "hava-yagmur-gunduz")
     }
 
+    @Test func daylightMatchesTheAlmanac() throws {
+        let turkey = try #require(TimeZone(identifier: "Europe/Istanbul"))
+        let date = try Date("2026-12-29T10:00:00Z", strategy: .iso8601)
+        // Adana'da 07.51 ve 17.29.
+        let light = try #require(Daylight(latitude: 37, longitude: 35.3, on: date, timeZone: turkey))
+        #expect(abs(light.sunrise.timeIntervalSince(try Date("2026-12-29T04:51:00Z", strategy: .iso8601))) < 150)
+        #expect(abs(light.sunset.timeIntervalSince(try Date("2026-12-29T14:29:00Z", strategy: .iso8601))) < 150)
+        #expect(Daylight(latitude: 80, longitude: 20, on: date, timeZone: turkey) == nil)
+    }
+
     @Test func aChosenSourceIsAskedAlone() async {
         let server = WeatherServer(["api.open-meteo.com": openMeteo, "api.met.no": met])
-        #expect(await current(server, chosen: .metNorway)?.provider == .metNorway)
+        #expect(await current(server, chosen: .metNorway)?.providers == [.metNorway])
         #expect(await server.asked.count == 1)
         #expect(await current(server, chosen: .openWeather) == nil)
     }
@@ -98,7 +109,7 @@ private let openWeather = #"{"weather":[{"id":803,"icon":"04n"}],"main":{"temp":
         let server = WeatherServer(["weatherapi.foreca.net": answer])
         #expect(await current(server, chosen: .foreca) == nil)
         let report = await current(server, chosen: .foreca, foreca: "anahtar")
-        #expect(report == .init(provider: .foreca, weather: Weather(temperature: -1.6, code: 71, isDay: false)))
+        #expect(report == .init(providers: [.foreca], weather: Weather(temperature: -1.6, code: 71, isDay: false)))
         // Boylam önce yazılır, anahtar adreste görünmez.
         #expect(await server.asked == ["https://weatherapi.foreca.net/api/v1/current/29.0,41.0?tempunit=C"])
     }

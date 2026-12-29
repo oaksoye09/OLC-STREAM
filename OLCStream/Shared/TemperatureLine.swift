@@ -15,6 +15,10 @@ struct TemperatureLine: View {
     var fontSize: CGFloat = 13
     /// Sıcaklık simgenin altında yazılır.
     var isTextBelow = false
+    /// Verilirse çizgi ve sıcaklıklar bu renkte olur.
+    var lineColor: Color?
+    /// Güneş sarı, yağmur mavi görünür. Açık zeminde beyaz bulut seçilmez, orada kullanılmaz.
+    var isColored = false
 
     var body: some View {
         GeometryReader { space in
@@ -28,6 +32,9 @@ struct TemperatureLine: View {
         }
         .accessibilityElement(children: .combine)
     }
+
+    /// Renk verilmezse bulunduğu yerin yazı rengi geçerlidir, widget'ta beyazdır.
+    private var tint: AnyShapeStyle { lineColor.map { AnyShapeStyle($0) } ?? AnyShapeStyle(HierarchicalShapeStyle.primary) }
 
     private func places(in size: CGSize) -> [CGPoint] {
         let temperatures = points.map(\.temperature)
@@ -52,17 +59,18 @@ struct TemperatureLine: View {
             path.move(to: CGPoint(x: start.x + (end.x - start.x) * gap, y: start.y + (end.y - start.y) * gap))
             path.addLine(to: CGPoint(x: end.x - (end.x - start.x) * gap, y: end.y - (end.y - start.y) * gap))
         }
-        .stroke(style: StrokeStyle(lineWidth: 2, lineCap: .round))
-        .opacity(0.45)
+        .stroke(tint, style: StrokeStyle(lineWidth: 2, lineCap: .round))
+        .opacity(lineColor == nil ? 0.45 : 0.9)
         .accessibilityHidden(true)
     }
 
     private func mark(_ point: Point) -> some View {
         Image(systemName: point.symbol)
             .font(.system(size: fontSize * 1.1))
+            .symbolRenderingMode(isColored ? .multicolor : .monochrome)
             .accessibilityHidden(true)
             .overlay(alignment: .top) {
-                if !isTextBelow { text("\(Int(point.temperature.rounded()))°").offset(y: -fontSize * 1.45) }
+                if !isTextBelow { text("\(Int(point.temperature.rounded()))°").foregroundStyle(tint).offset(y: -fontSize * 1.45) }
             }
             .overlay(alignment: .bottom) {
                 if isTextBelow {

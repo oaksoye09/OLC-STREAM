@@ -53,6 +53,11 @@ struct WeatherView: View {
     @AppStorage(WeatherModel.hidesWarningsKey) private var hidesWarnings = false
     @State private var links = AppLinks.shared
     @State private var showsRadar = false
+    @State private var showsClimate = false
+    @State private var shared: UIImage?
+    @Environment(\.colorScheme) private var colorScheme
+    /// Beyaz bulut açık zeminde görünmez, renkli simgeler yalnızca koyu görünümdedir.
+    private var isColored: Bool { colorScheme == .dark }
 
     var body: some View {
         NavigationStack {
@@ -68,32 +73,52 @@ struct WeatherView: View {
                 }
                 if let details = model.details {
                     if !hidesWarnings { warnings(details) }
+                    if details.isRainNear { rain(details) }
                     hours(details)
                 }
-                if model.spot != nil { pages }
                 if let details = model.details {
                     days(details)
                     facts(details)
+                }
+                pages
+                if let details = model.details {
                     Section {
                     } footer: {
-                        Text("Tahminler: Open-Meteo. Uyarılar tahminden çıkarılır, resmî uyarı için Meteoroloji'ye bak.")
+                        Text("Tahminler: \(WeatherProvider.names(details.providers)). Hava kalitesi: Open-Meteo. Uyarılar tahminden çıkarılır, resmî uyarı için Meteoroloji'ye bak.")
                     }
                 }
             }
             .navigationTitle("Hava")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Kapat", systemImage: "xmark") { dismiss() } }
-                // Ana sayfadaki Keşfet düğmesi gibi, radar tek dokunuşla açılır.
+                // Radar tek dokunuşla açılır.
                 if model.spot != nil {
-                    ToolbarItem(placement: .topBarLeading) { Button("Radar") { showsRadar = true } }
+                    ToolbarItem(placement: .topBarLeading) {
+                        Button("Radar", systemImage: "globe.europe.africa.fill") { showsRadar = true }
+                    }
                 }
                 ToolbarItem(placement: .topBarTrailing) {
-                    NavigationLink { WeatherSettingsView() } label: { Label("Hava ayarları", systemImage: "slider.horizontal.3") }
+                    if let shared {
+                        ShareLink(
+                            item: Image(uiImage: shared), preview: SharePreview("Hava durumu", image: Image(uiImage: shared))
+                        ) { Label("Paylaş", systemImage: "square.and.arrow.up") }
+                    }
                 }
+                if #available(iOS 26, *) { ToolbarSpacer(.fixed, placement: .topBarTrailing) }
+                ToolbarItem(placement: .topBarTrailing) { Button("Kapat", systemImage: "xmark") { dismiss() } }
             }
+            .task(id: model.details) { shared = shareImage() }
             .navigationDestination(isPresented: $showsRadar) {
                 if let spot = model.spot { RadarView(latitude: spot.latitude, longitude: spot.longitude) }
+            }
+            .sheet(isPresented: $showsClimate) {
+                if let spot = model.spot {
+                    NavigationStack {
+                        ClimateView(latitude: spot.latitude, longitude: spot.longitude, timeZone: model.details?.timeZone ?? .current)
+                    }
+                    .presentationDetents([.height(440)])
+                    .presentationDragIndicator(.visible)
+                }
             }
             .refreshable {
                 model.reload()
@@ -126,21 +151,47 @@ struct WeatherView: View {
     }
 
     private func header(_ weather: Weather) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(model.city ?? "Bulunduğun yer").font(.title3.weight(.semibold))
-            Text(model.temperatureText(feels: feels) ?? weather.temperatureText).font(.system(size: 64, weight: .semibold))
+        VStack(spacing: 2) {
+            Text(model.city ?? "Bulunduğun yer").font(.title2.weight(.semibold))
+            Text(model.temperatureText(feels: feels) ?? weather.temperatureText).font(.system(size: 88, weight: .bold))
             Text(weather.summary).font(.headline)
             if let details = model.details {
                 let other = feels ? "Gerçek \(weather.temperatureText)" : details.feelsLike.map { "Hissedilen \(degrees($0))" }
                 let today = details.days.first.map { "En yüksek \(degrees(high($0))) · En düşük \(degrees(low($0)))" }
                 ForEach([other, today].compactMap { $0 }, id: \.self) { Text($0).font(.subheadline) }
+                strip(details)
             }
         }
         .foregroundStyle(.white)
         .shadow(color: .black.opacity(0.5), radius: 3)
         .padding(20)
-        .frame(maxWidth: .infinity, minHeight: 200, alignment: .bottomLeading)
+        .frame(maxWidth: .infinity, minHeight: 200)
         .accessibilityElement(children: .combine)
+    }
+
+    /// Nem, rüzgâr, hava kalitesi ve UV, tek bakışta.
+    private func strip(_ details: WeatherDetails) -> some View {
+        let items: [(name: String, value: String, symbol: String)] = [
+            details.humidity.map { ("Nem", "%\($0)", "drop") },
+            details.wind.map { ("Rüzgâr", "\(Int($0.rounded())) km/sa", "wind") },
+            details.airQuality.map { ("Hava", "\($0)", "aqi.medium") },
+            details.uv.map { ("UV", "\(Int($0.rounded()))", "sun.max") },
+        ].compactMap { $0 }
+        return VStack(spacing: 10) {
+            Capsule().fill(.white.opacity(0.35)).frame(height: 1.5)
+            HStack(alignment: .top) {
+                ForEach(items, id: \.name) { item in
+                    VStack(spacing: 2) {
+                        Label(item.name, systemImage: item.symbol).font(.caption.weight(.medium)).labelStyle(TightLabel())
+                        Text(item.value).font(.headline)
+                    }
+                    .frame(maxWidth: .infinity)
+                }
+            }
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
+        }
+        .padding(.top, 14)
     }
 
     @ViewBuilder
@@ -163,13 +214,47 @@ struct WeatherView: View {
         }
     }
 
-    private func hours(_ details: WeatherDetails) -> some View {
-        let width: CGFloat = 54
-        let points = details.hours.map { hour in
+    private func rain(_ details: WeatherDetails) -> some View {
+        Section(RainChart.title(details.rainRates)) {
+            RainChart(rates: details.rainRates).padding(.vertical, 6)
+        }
+    }
+
+    private func points(_ hours: some Sequence<WeatherDetails.Hour>) -> [TemperatureLine.Point] {
+        hours.map { hour in
             TemperatureLine.Point(
                 temperature: feels ? hour.feelsLike ?? hour.weather.temperature : hour.weather.temperature, symbol: hour.weather.symbol,
                 note: (hour.chance ?? 0) >= 10 ? hour.chance.map { "%\($0)" } : nil)
         }
+    }
+
+    private func dayItems(_ details: WeatherDetails) -> [DayLines.Item] {
+        details.days.enumerated().map { index, day in
+            DayLines.Item(
+                label: index == 0 ? "Bugün" : day.start.formatted(style(details).weekday(.abbreviated)), high: high(day), low: low(day),
+                day: day.weather, night: Weather(temperature: day.low, code: day.code, isDay: false))
+        }
+    }
+
+    @MainActor
+    private func shareImage() -> UIImage? {
+        guard let weather = model.weather, let details = model.details else { return nil }
+        let hours = Array(details.hours.prefix(8))
+        let labels = hours.enumerated().map { index, hour in
+            index == 0 ? "Şimdi" : hour.start.formatted(style(details).hour(.twoDigits(amPM: .omitted)))
+        }
+        let card = WeatherShareCard(
+            hours: points(hours), hourLabels: labels, days: dayItems(details), source: WeatherProvider.names(details.providers)
+        ) {
+            header(weather).background(SkyPicture(weather: weather, spot: model.spot))
+        }
+        let renderer = ImageRenderer(content: card)
+        renderer.scale = 3
+        return renderer.uiImage
+    }
+
+    private func hours(_ details: WeatherDetails) -> some View {
+        let width: CGFloat = 54
         return Section {
             ScrollView(.horizontal) {
                 VStack(spacing: 8) {
@@ -181,7 +266,7 @@ struct WeatherView: View {
                         }
                     }
                     .font(.footnote)
-                    TemperatureLine(points: points, noteColor: .blue, fontSize: 15).frame(height: 130)
+                    TemperatureLine(points: points(details.hours), noteColor: isColored ? .cyan : .blue, fontSize: 15, isColored: isColored).frame(height: 130)
                     if extra != .none {
                         HStack(spacing: 0) {
                             ForEach(details.hours) { Text(extra.text($0)).frame(width: width) }
@@ -203,11 +288,12 @@ struct WeatherView: View {
 
     private var pages: some View {
         Section {
-            NavigationLink {
-                if let spot = model.spot { ClimateView(latitude: spot.latitude, longitude: spot.longitude) }
-            } label: {
-                Label("Aylık ortalamalar", systemImage: "chart.bar")
+            if model.spot != nil {
+                Button { showsClimate = true } label: {
+                    Text("Aylık ortalamalar").fontWeight(.medium).foregroundStyle(Color.primary).frame(maxWidth: .infinity)
+                }
             }
+            NavigationLink { WeatherSettingsView() } label: { Label("Ayarlar", systemImage: "gearshape") }
         }
     }
 
@@ -215,6 +301,7 @@ struct WeatherView: View {
         let lowest = details.days.map(low).min() ?? 0
         let highest = details.days.map(high).max() ?? 1
         return Section("10 günlük tahmin") {
+            DayLines(items: dayItems(details), isColored: isColored).padding(.vertical, 8).listRowInsets(EdgeInsets(top: 8, leading: 10, bottom: 8, trailing: 10))
             ForEach(details.days) { day in
                 DisclosureGroup {
                     ForEach(dayFacts(day, details), id: \.name) { LabeledContent($0.name, value: $0.value) }
@@ -222,7 +309,7 @@ struct WeatherView: View {
                     HStack(spacing: 8) {
                         Text(day.start == details.days.first?.start ? "Bugün" : day.start.formatted(style(details).weekday(.abbreviated)))
                             .frame(width: 54, alignment: .leading)
-                        Image(systemName: day.weather.symbol).frame(width: 28)
+                        Image(systemName: day.weather.symbol).symbolRenderingMode(isColored ? .multicolor : .monochrome).frame(width: 28)
                         Text((day.chance ?? 0) >= 10 ? "%\(day.chance ?? 0)" : "").font(.caption).foregroundStyle(.blue).frame(width: 36)
                         Text(degrees(low(day))).foregroundStyle(.secondary).frame(width: 36, alignment: .trailing)
                         RangeBar(low: low(day), high: high(day), lowest: lowest, highest: highest)
@@ -280,7 +367,12 @@ struct WeatherView: View {
             LazyVGrid(columns: [GridItem(.flexible(), alignment: .topLeading), GridItem(.flexible(), alignment: .topLeading)], alignment: .leading, spacing: 18) {
                 ForEach(all) { fact in
                     VStack(alignment: .leading, spacing: 2) {
-                        Label(fact.name, systemImage: fact.symbol).font(.footnote).foregroundStyle(.secondary)
+                        Label {
+                            Text(fact.name).foregroundStyle(.secondary)
+                        } icon: {
+                            Image(systemName: fact.symbol).foregroundStyle(tint(fact.symbol))
+                        }
+                        .font(.footnote)
                         Text(fact.value).font(.title3.weight(.semibold))
                         if let note = fact.note { Text(note).font(.footnote) }
                     }
@@ -288,6 +380,15 @@ struct WeatherView: View {
                 }
             }
             .padding(.vertical, 8)
+        }
+    }
+
+    private func tint(_ symbol: String) -> Color {
+        switch symbol {
+        case "sun.max", "sunrise": isColored ? .yellow : .orange
+        case "sunset": .orange
+        case "humidity", "drop", "umbrella": isColored ? .cyan : .blue
+        default: .secondary
         }
     }
 
@@ -307,6 +408,15 @@ struct WeatherView: View {
 
     private func when(_ date: Date, _ details: WeatherDetails) -> String {
         date <= .now ? "Şu an" : "\(date.formatted(style(details).weekday(.wide))) \(clock(date, details))"
+    }
+}
+
+private struct TightLabel: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 3) {
+            configuration.icon
+            configuration.title
+        }
     }
 }
 
