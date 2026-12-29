@@ -48,6 +48,18 @@ private struct ShelfServer: HTTPFetching {
         #expect(full.name == "Zombi Ekspresi" && full.rating == 7.6 && full.id == "tt5700672")
     }
 
+    @Test func plotTurnsTurkishAndTheRatingStays() async throws {
+        let server = ShelfServer(answers: [
+            "/tv/87108": #"{"id":87108,"name":"Çernobil","overview":"Santralde patlama."}"#,
+            "/meta/series/tt7366338.json": #"{"meta":{"id":"tt7366338","name":"Chernobyl","imdbRating":"9.3","moviedb_id":87108,"description":"In April 1986"}}"#,
+        ])
+        let catalog = TitleCatalog(http: server, tmdbKey: "anahtar")
+        let info = try await catalog.guide.info("tt7366338", kind: .series)
+        let turkish = await catalog.inTurkish(info)
+        #expect(turkish.plot == "Santralde patlama." && turkish.rating == 9.3 && turkish.name == "Chernobyl")
+        #expect(await TitleCatalog(http: server, tmdbKey: "").inTurkish(info) == info)
+    }
+
     @Test func matchesOwnFilmsByEitherName() {
         let items = ["TR | Zombi Ekspresi (2016) 1080p", "Train to Busan", "Zombi Ekspresi 2 (2020)", "Zombi Ekspresi (1990)"]
             .enumerated().map { MediaItem(id: "\($0.offset)", kind: .movie, name: $0.element, categoryID: "1") }

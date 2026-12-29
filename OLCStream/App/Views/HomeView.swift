@@ -306,19 +306,12 @@ struct HomeView: View {
             Shelf(title: "Platformlar") {
                 ForEach(found, id: \.self) { platform in
                     NavigationLink(value: Page.platform(platform)) {
-                        Text(platform.rawValue)
-                            .font(.headline)
-                            .multilineTextAlignment(.center)
-                            .lineLimit(2)
-                            .minimumScaleFactor(0.8)
-                            .padding(.horizontal, 10)
-                            .frame(width: 124, height: 72)
-                            .background(Color(.secondarySystemBackground))
-                            .cardShape()
+                        PlatformCard(platform: platform)
                     }
                     .buttonStyle(.card)
                 }
             }
+            .task { await PlatformIcons.shared.refresh() }
         }
     }
 
@@ -373,6 +366,34 @@ private struct PlatformPage: View {
                     .background(.bar)
                 }
             }
+    }
+}
+
+/// Platformun kendi simgesi, altında adı. Simgesi yoksa kartta yalnızca adı yazar.
+private struct PlatformCard: View {
+    let platform: Platform
+
+    var body: some View {
+        VStack(spacing: 8) {
+            AsyncImage(url: PlatformIcons.shared.urls[platform.rawValue], transaction: Transaction(animation: .easeOut(duration: 0.25))) { phase in
+                if let image = phase.image {
+                    image.resizable().scaledToFill()
+                } else {
+                    Text(platform.rawValue)
+                        .font(.headline)
+                        .multilineTextAlignment(.center)
+                        .minimumScaleFactor(0.6)
+                        .padding(8)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .background(Color(.secondarySystemBackground))
+                }
+            }
+            .frame(width: 92, height: 92)
+            .cardShape(22)
+            .accessibilityHidden(true)
+            Text(platform.rawValue).font(.footnote.weight(.medium)).foregroundStyle(Color.primary).lineLimit(1)
+        }
+        .frame(width: 96)
     }
 }
 

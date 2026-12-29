@@ -12,7 +12,7 @@ public struct TitleInfo: Codable, Identifiable, Hashable, Sendable {
     public let logoURL: URL?
     /// IMDb puanı, 10 üzerinden.
     public let rating: Double?
-    public let plot: String?
+    public internal(set) var plot: String?
     public let genres: [Genre]
     public let cast: [String]
     public let runtime: String?

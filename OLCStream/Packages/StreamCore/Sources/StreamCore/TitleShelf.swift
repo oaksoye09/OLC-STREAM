@@ -112,6 +112,13 @@ public struct TitleCatalog: Sendable {
         return try? await tmdb.plot(of: id, info.kind)
     }
 
+    /// Konusu bulunabiliyorsa Türkçe olan bilgi. IMDb puanı değişmez.
+    public func inTurkish(_ info: TitleInfo) async -> TitleInfo {
+        var info = info
+        if let plot = await turkishPlot(of: info) { info.plot = plot }
+        return info
+    }
+
     /// Listedeki özet bilgiyi oyuncular, IMDb puanı ve fragmanla tamamlar.
     public func complete(_ title: TitleInfo) async throws -> TitleInfo {
         guard let tmdb, let id = title.tmdbID, title.id.hasPrefix("tmdb:") else {
