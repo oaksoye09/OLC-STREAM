@@ -46,7 +46,8 @@ struct LiveCategories<Featured: View>: View {
         let group = groups.first { $0.group.rawValue == selected }
         VStack(spacing: 0) {
             ChipStrip(chips: chips, selected: selected, choose: { choose($0) }, arrange: arrange, openMultiScreen: openMultiScreen)
-            page(selected, group)
+            // Yenileme yalnızca listeye verilir, yoksa kategori sırası da aşağı çekilip yenileniyor.
+            page(selected, group).refreshable { await model.load(.live) }
         }
         .onAppear {
             guard chosen == nil else { return }

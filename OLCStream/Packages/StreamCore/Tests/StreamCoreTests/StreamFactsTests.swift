@@ -14,6 +14,10 @@ import Testing
         #expect(StreamFacts(frameRate: 29.97, bitrate: 96_000).labels == ["30 FPS", "0,1 Mbps"])
     }
 
+    @Test func measuredRateSettlesOnTheKnownOne() {
+        #expect([25.7, 26.2, 24.6, 23.98, 49.2, 15].map { StreamFacts(frameRate: $0).labels } == [["25 FPS"], ["25 FPS"], ["25 FPS"], ["24 FPS"], ["50 FPS"], ["15 FPS"]])
+    }
+
     @Test func codecNames() {
         // Apple kodu büyük baştan, VLC kodu küçük baştan yazar.
         #expect(StreamFacts.name(of: 0x6176_6331) == "H.264")

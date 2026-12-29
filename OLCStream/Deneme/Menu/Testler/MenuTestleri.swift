@@ -102,6 +102,13 @@ final class MenuTestleri: XCTestCase {
         XCTAssert(group.waitForExistence(timeout: 10))
         sleep(5)
         save("kategoriler-yana", app)
+        // Kategori sırası aşağı çekilince yerinden oynamaz, listeyi de yenilemez.
+        let place = group.frame.minY
+        let hold = group.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        hold.press(forDuration: 0.05, thenDragTo: hold.withOffset(CGVector(dx: 0, dy: 160)))
+        save("kategoriler-cekince", app)
+        XCTAssert(group.isHittable)
+        XCTAssertEqual(group.frame.minY, place, accuracy: 1)
         group.tap()
         save("grup", app)
         let channels = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Örnek Kanal'")).allElementsBoundByIndex

@@ -85,7 +85,6 @@ struct LibraryView: View {
             catalogPage(catalog)
                 .onAppear { openLive(catalog) }
                 .topSearch(text: $query, prompt: "\(kind.title) ara", isHidden: isCovered)
-                .refreshable { await model.load(kind) }
                 .sheet(isPresented: $showsArrange) { ArrangeView(kind: kind, catalog: catalog, model: model) }
         }
     }
@@ -190,6 +189,7 @@ private struct CatalogList: View {
             } else {
                 List(results) { MediaRow(item: $0) }
                     .listStyle(.insetGrouped)
+                    .refreshable { await model.load(kind) }
             }
         } else if catalog.isEmpty {
             ContentUnavailableView("Hesabında bu bölümde içerik yok", systemImage: "tray")
@@ -234,6 +234,7 @@ private struct CatalogList: View {
                 }
                 .padding(.vertical)
             }
+            .refreshable { await model.load(kind) }
         }
     }
 

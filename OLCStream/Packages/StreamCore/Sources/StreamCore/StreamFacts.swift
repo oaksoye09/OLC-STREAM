@@ -24,13 +24,19 @@ public struct StreamFacts: Equatable, Sendable {
     public var labels: [String] {
         var labels: [String] = []
         if width > 0, height > 0 { labels.append("\(width)×\(height)") }
-        if frameRate.isFinite, frameRate >= 1, frameRate < 300 { labels.append("\(Int(frameRate.rounded())) FPS") }
+        if frameRate.isFinite, frameRate >= 1, frameRate < 300 { labels.append("\(Self.wholeRate(frameRate)) FPS") }
         labels += [video, audio].compactMap { $0 }
         if bitrate.isFinite, bitrate >= 10_000 {
             let tenths = Int((bitrate / 100_000).rounded())
             labels.append(tenths >= 1 ? "\(tenths / 10),\(tenths % 10) Mbps" : "\(Int(bitrate / 1000)) kbps")
         }
         return labels
+    }
+
+    /// Ölçülen hız 25 ile 26 arasında oynar, yayının bilinen hızı yazılır.
+    private static func wholeRate(_ rate: Double) -> Int {
+        let known = [24.0, 25, 30, 50, 60].min { abs($0 - rate) < abs($1 - rate) } ?? rate
+        return Int((abs(known - rate) <= 1.5 ? known : rate).rounded())
     }
 
     /// Dört harfli koddan ya da FFmpeg adından bilinen kısa ad.
