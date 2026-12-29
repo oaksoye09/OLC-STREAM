@@ -30,6 +30,7 @@ struct LivePlayerView: View {
     @State private var programmes: [Programme] = []
     @AppStorage(PauseInfo.enabledKey) private var showsPauseInfo = true
     @AppStorage(PlayerLevels.enabledKey) private var changesLevels = true
+    @AppStorage(PictureEnhancement.storageKey) private var enhances = false
     @State private var showsControls = true
     /// Temiz açılışta görüntünün ilk anları örtülür.
     @State private var isCovered = false
@@ -306,6 +307,7 @@ struct LivePlayerView: View {
             }
             EnginePicker().pickerStyle(.menu)
             PictureRatioPicker().pickerStyle(.menu)
+            StabilityPicker().pickerStyle(.menu)
             ControlTimePicker().pickerStyle(.menu)
             Toggle(PauseInfo.liveLabel, isOn: $showsPauseInfo)
             Toggle(PlayerLevels.label, isOn: $changesLevels)
@@ -342,6 +344,7 @@ struct LivePlayerView: View {
             Color.black
             PictureFrame { playback.player.currentItem?.presentationSize ?? .zero } content: {
                 VideoLayer(player: playback.player, pictureInPicture: pictureInPicture)
+                    .overlay { if enhances, playback.embedded == nil { EnhancedVideo(player: playback.player) } }
             }
             if let embedded = playback.embedded {
                 PictureFrame { embedded.videoSize } content: { EmbeddedSurface(playback: embedded) }
@@ -429,13 +432,22 @@ struct LivePlayerView: View {
             HStack(alignment: .top) {
                 Spacer()
                 ClockWeatherBadge()
-                if isFullscreen || isRoot {
-                    HStack(spacing: 18) {
+                HStack(spacing: 18) {
+                    if playback.embedded == nil {
+                        Button(PictureEnhancement.name, systemImage: "sparkles") {
+                            revealControls()
+                            enhances.toggle()
+                        }
+                        .foregroundStyle(enhances ? Color.yellow : .white)
+                        .accessibilityValue(enhances ? "Açık" : "Kapalı")
+                    }
+                    RatioButton(pressed: revealControls)
+                    if isFullscreen || isRoot {
                         sourcePicker
                         FavoriteButton(item: channel)
                     }
-                    .labelStyle(.iconOnly)
                 }
+                .labelStyle(.iconOnly)
             }
             Spacer()
             // Dikeyde bu bilgiler görüntünün altında durur.

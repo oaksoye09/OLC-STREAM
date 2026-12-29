@@ -69,7 +69,7 @@ private struct PictureRatioPage: View {
     @AppStorage(PictureRatio.storageKey) private var ratio = PictureRatio.automatic
 
     private var choices: [PictureRatio] {
-        isSystemPlayer ? [.automatic, .fit, .stretch] : PictureRatio.allCases
+        isSystemPlayer ? PictureRatio.common : PictureRatio.allCases
     }
 
     var body: some View {

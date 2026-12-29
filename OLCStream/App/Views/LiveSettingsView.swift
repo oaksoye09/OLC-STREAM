@@ -1,11 +1,29 @@
 import SwiftUI
 
+/// Oynatma kararlılığı seçimi. Hızlı açılış ve tampon ayarlarını birlikte değiştirir.
+struct StabilityPicker: View {
+    @AppStorage(LiveSettings.opensFast) private var opensFast = true
+    @AppStorage(LiveSettings.buffer) private var buffer = 0
+
+    var body: some View {
+        Picker(selection: Binding(get: { PlaybackStability(buffer: buffer, opensFast: opensFast) }, set: choose)) {
+            ForEach(PlaybackStability.allCases) { Text($0.name).tag($0) }
+        } label: {
+            Label("Oynatma kararlılığı", systemImage: "gauge.with.dots.needle.50percent")
+        }
+    }
+
+    private func choose(_ level: PlaybackStability) {
+        buffer = level.buffer
+        opensFast = level == .low
+    }
+}
+
 struct LiveSettingsView: View {
     @AppStorage(OpeningScene.enabledKey) private var showsOpening = true
     @AppStorage(VideoScreen.playsNext) private var playsNext = true
     @AppStorage(LiveSettings.opening) private var opening = LiveOpening.home
     @AppStorage(LiveSettings.startsChannel) private var startsChannel = true
-    @AppStorage(LiveSettings.opensFast) private var opensFast = true
     @AppStorage(LiveSettings.hidesFirstFrames) private var hidesFirstFrames = false
     @AppStorage(OnAirFilms.previewKey) private var showsPreview = true
     @AppStorage(TitlePreview.enabledKey) private var previewsTitles = true
@@ -13,7 +31,6 @@ struct LiveSettingsView: View {
     @AppStorage(PreviewSound.key) private var previewsHaveSound = PreviewSound.isOnAtFirst
     @AppStorage(LiveSettings.format) private var format = LiveFormat.transportStream
     @AppStorage(LiveSettings.floating) private var floatsByItself = true
-    @AppStorage(LiveSettings.buffer) private var buffer = 0
     @AppStorage(LiveSettings.decoder) private var decoder = VideoDecoder.automatic
     @AppStorage(LiveSettings.deinterlacing) private var deinterlacing = Deinterlacing.smooth
 
@@ -150,13 +167,9 @@ struct LiveSettingsView: View {
                 Text("Sekmelerin en üstündeki kartlarda kanal, film ve dizi oynar, radyolar sırayla gezilir. Mobil internet harcar ve hesabının bir bağlantısını kullanır. Kapalıyken kartlarda resim görünür. Kartlar sessiz gelir, sesi yanlarındaki hoparlörden de açabilirsin.")
             }
             Section {
-                Toggle("Hızlı kanal açılışı", isOn: $opensFast).disabled(buffer > 0)
-                Picker("Başlangıç tamponu", selection: $buffer) {
-                    Text("Otomatik").tag(0)
-                    ForEach([3, 5, 10, 20, 30], id: \.self) { Text("\($0) sn").tag($0) }
-                }
+                StabilityPicker().labelStyle(.titleOnly)
             } footer: {
-                Text("Hızlı açılış kanal geçişini kısaltır. Yayın takılıyorsa tamponu artır: kanal bu kadar geç açılır ve canlının gerisinden gelir ama daha az donar.")
+                Text("Düşük gecikmede kanallar en hızlı açılır. Yayın takılıyorsa artır: kanal daha geç açılır, Yüksek'te 10, En yüksek'te 30 saniye kadar canlının gerisinden gelir ama daha az donar. Sonraki kanalda geçerli olur.")
             }
             Section {
                 Toggle("Temiz kanal açılışı", isOn: $hidesFirstFrames)
