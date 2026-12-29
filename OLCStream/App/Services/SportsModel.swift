@@ -103,7 +103,7 @@ final class SportsModel {
 
     /// Favori takım yoksa seçili liglerin son sonuçları.
     var results: [SportsMatch] {
-        let finished = all.filter { isOfKind($0) && $0.state() == .finished && $0.score != nil }.reversed()
+        let finished = all.filter { $0.state() == .finished && $0.score != nil }.reversed()
         let own = finished.filter(isOfFavorite)
         return Array((own.isEmpty ? finished.filter { leagues.contains($0.leagueID) } : own).prefix(12))
     }

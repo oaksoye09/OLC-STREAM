@@ -25,12 +25,15 @@ struct SportsView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 28) {
                     nextRow
-                    kindRow
-                    todayRow
                     favoriteRow
                     resultRow
-                    leagueRow
+                    VStack(alignment: .leading, spacing: 12) {
+                        heading("Spora göre göz at")
+                        kindRow
+                    }
+                    todayRow
                     otherRow
+                    leagueRow
                     calendarSection
                     Text("Maçlar ve sonuçlar: TheSportsDB. Skor canlı değildir, maç bitince yenilenir.")
                         .font(.footnote)
@@ -66,10 +69,10 @@ struct SportsView: View {
         Text(text).font(.title2.bold()).padding(.horizontal).accessibilityAddTraits(.isHeader)
     }
 
-    private func row(_ matches: [SportsMatch]) -> some View {
+    private func row(_ matches: [SportsMatch], isFeatured: Bool = false) -> some View {
         ScrollView(.horizontal) {
             LazyHStack(alignment: .top, spacing: 14) {
-                ForEach(matches) { MatchTile(match: $0) }
+                ForEach(matches) { MatchTile(match: $0, isFeatured: isFeatured) }
             }
             .padding(.horizontal)
             .scrollTargetLayout()
@@ -81,10 +84,7 @@ struct SportsView: View {
     @ViewBuilder private var nextRow: some View {
         let matches = Array(sports.nextMatches.prefix(8))
         if !matches.isEmpty {
-            VStack(alignment: .leading, spacing: 12) {
-                heading(sports.favoritesTitle)
-                row(matches)
-            }
+            row(matches, isFeatured: true)
         } else if sports.teams.isEmpty {
             NavigationLink(value: SportsPage.picker) {
                 VStack(spacing: 10) {
@@ -108,12 +108,6 @@ struct SportsView: View {
             heading("Favori takımlar")
             ScrollView(.horizontal) {
                 HStack(alignment: .top, spacing: 18) {
-                    ForEach(sports.teams) { team in
-                        NavigationLink(value: SportsPage.team(team)) { TeamCircle(team: team) }
-                            .contextMenu {
-                                Button("Favorilerden çıkar", systemImage: "star.slash", role: .destructive) { sports.toggle(team) }
-                            }
-                    }
                     NavigationLink(value: SportsPage.picker) {
                         VStack(spacing: 8) {
                             Image(systemName: "plus")
@@ -123,6 +117,12 @@ struct SportsView: View {
                                 .background(.tint.opacity(0.18), in: .circle)
                             Text("Takım ekle").font(.caption)
                         }
+                    }
+                    ForEach(sports.teams) { team in
+                        NavigationLink(value: SportsPage.team(team)) { TeamCircle(team: team) }
+                            .contextMenu {
+                                Button("Favorilerden çıkar", systemImage: "star.slash", role: .destructive) { sports.toggle(team) }
+                            }
                     }
                 }
                 .buttonStyle(.plain)
@@ -303,8 +303,10 @@ extension View {
 /// Maç kartı ve altında onu veren kanal. Kanala dokununca yayın açılır.
 struct MatchTile: View {
     let match: SportsMatch
+    /// Favori takımın sıradaki maçları biraz daha büyüktür, adı kartın içinde yazar.
+    var isFeatured = false
 
-    private static let width: CGFloat = 165
+    private var width: CGFloat { isFeatured ? 225 : 165 }
 
     /// Kullanıcının eklediği kanallar başta.
     private var channels: [MediaItem] {
@@ -317,11 +319,15 @@ struct MatchTile: View {
         VStack(alignment: .leading, spacing: 5) {
             NavigationLink(value: SportsPage.match(match)) {
                 VStack(alignment: .leading, spacing: 5) {
-                    SmallMatchCard(match: match)
-                    Text(match.title).font(.footnote.weight(.semibold)).lineLimit(1)
-                    Text(match.league).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+                    if isFeatured {
+                        MatchCard(match: match, isCompact: true)
+                    } else {
+                        SmallMatchCard(match: match)
+                        Text(match.title).font(.footnote.weight(.semibold)).lineLimit(1)
+                        Text(match.league).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+                    }
                 }
-                .frame(width: Self.width, alignment: .leading)
+                .frame(width: width, alignment: .leading)
                 .contentShape(.rect)
                 .accessibilityElement(children: .combine)
             }
@@ -337,7 +343,7 @@ struct MatchTile: View {
                     }
                     .font(.caption.weight(.medium))
                     .padding(.horizontal, 8)
-                    .frame(width: Self.width, height: 36)
+                    .frame(width: width, height: 36)
                     .background(Color(.secondarySystemGroupedBackground))
                     .cardShape(10)
                     .contentShape(.rect)
@@ -348,7 +354,7 @@ struct MatchTile: View {
                     .font(.caption2)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
-                    .frame(width: Self.width, alignment: .leading)
+                    .frame(width: width, alignment: .leading)
             }
         }
         .buttonStyle(.plain)
@@ -451,14 +457,23 @@ private struct SmallMatchCard: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            Text(MatchText.when(match))
-                .font(.caption2.weight(.semibold))
-                .lineLimit(1)
-                .minimumScaleFactor(0.8)
-                .padding(.horizontal, 7)
-                .padding(.vertical, 3)
-                .background(.black.opacity(0.35), in: .capsule)
-                .frame(maxWidth: .infinity, alignment: .leading)
+            HStack(spacing: 4) {
+                Text(MatchText.when(match))
+                    .padding(.horizontal, 7)
+                    .padding(.vertical, 3)
+                    .background(.black.opacity(0.35), in: .capsule)
+                Spacer(minLength: 0)
+                if match.state() == .finished {
+                    Text("MS")
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 3)
+                        .background(.green.opacity(0.7), in: .capsule)
+                        .accessibilityLabel("Maç sonucu")
+                }
+            }
+            .font(.caption2.weight(.semibold))
+            .lineLimit(1)
+            .minimumScaleFactor(0.8)
             Spacer(minLength: 4)
             if match.hasSides {
                 HStack(spacing: 4) {
@@ -487,12 +502,13 @@ private struct SmallMatchCard: View {
     }
 }
 
-/// Maç sayfasının başındaki büyük kart.
+/// Maç sayfasının başındaki büyük kart. `isCompact`, Spor radarının en üstündeki boyudur.
 private struct MatchCard: View {
     let match: SportsMatch
+    var isCompact = false
 
     var body: some View {
-        VStack(spacing: 14) {
+        VStack(spacing: isCompact ? 8 : 14) {
             HStack(alignment: .top) {
                 Text(MatchText.when(match))
                     .padding(.horizontal, 10)
@@ -506,21 +522,22 @@ private struct MatchCard: View {
             .minimumScaleFactor(0.8)
             if match.hasSides {
                 HStack {
-                    TeamBadge(url: match.home.badge, size: 72).frame(maxWidth: .infinity)
+                    TeamBadge(url: match.home.badge, size: isCompact ? 56 : 72).frame(maxWidth: .infinity)
                     middle
-                    TeamBadge(url: match.away.badge, size: 72).frame(maxWidth: .infinity)
+                    TeamBadge(url: match.away.badge, size: isCompact ? 56 : 72).frame(maxWidth: .infinity)
                 }
             } else {
-                Image(systemName: match.kind.symbol).font(.system(size: 48)).frame(height: 72)
+                Image(systemName: match.kind.symbol).font(.system(size: isCompact ? 36 : 48)).frame(height: isCompact ? 56 : 72)
             }
             Text(match.title)
-                .font(.headline)
+                .font(isCompact ? .subheadline.weight(.semibold) : .headline)
                 .multilineTextAlignment(.center)
-                .lineLimit(2, reservesSpace: true)
+                .lineLimit(isCompact ? 1 : 2, reservesSpace: true)
+                .minimumScaleFactor(0.75)
         }
         .foregroundStyle(.white)
-        .padding(14)
-        .frame(width: 300)
+        .padding(isCompact ? 10 : 14)
+        .frame(width: isCompact ? 225 : 300)
         .background(LinearGradient(colors: MatchColors.card(match), startPoint: .topLeading, endPoint: .bottomTrailing))
         .cardShape(22)
         .accessibilityElement(children: .combine)
