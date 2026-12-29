@@ -122,6 +122,27 @@ import Testing
         #expect(near.x == 0.75 && near.y == 0.5 && near.size == 0.25)
     }
 
+    @Test func readsOneOrSeveralPlaces() throws {
+        let one = #"{"current":{"temperature_2m":11,"weather_code":61,"is_day":0,"wind_speed_10m":9},"daily":{"temperature_2m_max":[13],"temperature_2m_min":[null]}}"#
+        let place = PlaceWeather(weather: Weather(temperature: 11, code: 61, isDay: false, wind: 9), high: 13, low: nil)
+        #expect(try PlaceWeather.read(Data(one.utf8)) == [place])
+        #expect(try PlaceWeather.read(Data("[\(one),\(one)]".utf8)) == [place, place])
+    }
+
+    @Test func moonLightAndTheNextFullMoon() throws {
+        let full = try Date("2026-01-03T10:00:00Z", strategy: .iso8601)
+        #expect(MoonPhase.light(at: full) >= 98)
+        #expect(MoonPhase.light(at: try Date("2026-01-18T20:00:00Z", strategy: .iso8601)) <= 2)
+        #expect((14...16).contains(MoonPhase.daysToFull(from: try Date("2026-01-18T20:00:00Z", strategy: .iso8601))))
+        #expect((23...25).contains(MoonPhase.daysToFull(from: try Date("2026-12-29T15:00:00Z", strategy: .iso8601))))
+    }
+
+    @Test func saysWhyItFeelsDifferent() throws {
+        #expect(try details(temperatures: "8,4").feelsReason == "Olduğundan serin hissettiriyor")
+        #expect(try details(temperatures: "4,4").feelsReason == "Gerçek sıcaklığa yakın")
+        #expect(try details(temperatures: "1,1").feelsReason == "Nem daha sıcak hissettiriyor")
+    }
+
     @Test func moonIsFullOnAKnownNight() throws {
         // 3 Ocak 2026 dolunay, 18 Ocak 2026 yeni ay.
         #expect(MoonPhase(at: try Date("2026-01-03T10:00:00Z", strategy: .iso8601)) == .full)

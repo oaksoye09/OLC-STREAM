@@ -28,7 +28,7 @@ enum BackupSettings {
     private static let keys = [
         LiveSettings.opening, LiveSettings.startsChannel, LiveSettings.opensFast, LiveSettings.hidesFirstFrames,
         LiveSettings.format, LiveSettings.buffer, LiveSettings.controlSeconds, LiveSettings.decoder, LiveSettings.deinterlacing, LiveSettings.lastCategory, LiveSettings.refreshHours, CustomGuide.hoursKey, PlayerEngine.storageKey,
-        VideoScreen.playsNext, WeatherModel.clockKey, WeatherModel.dateKey, WeatherModel.weatherKey, WeatherModel.providerKey, WeatherModel.placeKey, PageWeatherSpot.storageKey, PlayerWeatherSpot.storageKey,
+        VideoScreen.playsNext, WeatherModel.clockKey, WeatherModel.dateKey, WeatherModel.weatherKey, WeatherModel.providerKey, WeatherModel.placeKey, WeatherModel.placesKey, PageWeatherSpot.storageKey, PlayerWeatherSpot.storageKey,
         WeatherModel.openWeatherKey, WeatherModel.forecaKey, AppModel.tmdbKey, AppModel.hiddenKey, RadioPlayer.favoritesKey, RadioPlayer.everywhereKey, OpeningScene.enabledKey,
         HomeScreenAction.storageKey, Notifier.enabledKey, Notifier.genresKey, Notifier.wishesKey, Notifier.episodesKey, Notifier.filmsKey, Notifier.rainKey, Notifier.rainLeadKey, Notifier.warningsKey, Notifier.warningLeadKey, Notifier.matchesKey, Notifier.matchLeadKey, SportsModel.teamsKey, SportsModel.leaguesKey, WeatherModel.feelsKey, WeatherModel.hourExtraKey, WeatherModel.hidesWarningsKey, "platformlar",
         SecureDNS.storageKey, SecureDNS.customKey, AppColor.iconKey, IconTheme.storageKey, IconGroup.skippedKey, AppColor.alwaysDarkKey, AppColor.dailyKey, AppColor.menuKey,

@@ -107,6 +107,8 @@ struct DemoRoot: View {
         case "kamera-tara": NavigationStack { ScanView(scan: .cameras).mediaDestinations() }
         case "ana": RootView(tab: .home)
         case "hava": WeatherView()
+        case "hava-sehirler": NavigationStack { WeatherPlacesView() }
+        case "hava-kartlar": WeatherCardsDemo()
         case "hava-radar": NavigationStack { RadarView(latitude: 41, longitude: 29) }
         case "hava-aylik": NavigationStack { ClimateView(latitude: 41, longitude: 29) }
         case "hava-ayar": NavigationStack { WeatherSettingsView() }
@@ -294,6 +296,15 @@ extension WatchStats {
             stats.add(Double(day % 4) * 1500, kind: .series, name: "Deneme dizisi", at: date.addingTimeInterval(-9000))
         }
         return stats
+    }
+}
+
+private struct WeatherCardsDemo: View {
+    @State private var details: WeatherDetails?
+
+    var body: some View {
+        List { if let details { WeatherCards(details: details) } }
+            .task { details = try? await WeatherDetails.load(latitude: 41, longitude: 29, http: URLSessionFetcher()) }
     }
 }
 #endif
