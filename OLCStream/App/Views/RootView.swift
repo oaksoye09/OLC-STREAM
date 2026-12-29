@@ -70,6 +70,15 @@ struct RootView: View {
             showsCameras = false
             tab = .sports
         }
+        // Radyo ayrı pencerede değil sekmesinde açılır, alttaki sayfanın yayını onunla birlikte çalmaz.
+        .onChange(of: links.requestsRadio, initial: true) { _, isRequested in
+            guard isRequested else { return }
+            links.requestsRadio = false
+            showsDiscover = false
+            showsCameras = false
+            showsWeather = false
+            tab = .radio
+        }
         .onChange(of: links.requestsWeather, initial: true) { _, isRequested in
             guard isRequested else { return }
             links.requestsWeather = false
@@ -82,7 +91,7 @@ struct RootView: View {
                 showsWeather = true
             }
         }
-        .environment(\.isTabVisible, !showsDiscover && !showsCameras && !showsWeather)
+        .environment(\.isTabVisible, !showsDiscover && !showsCameras && !showsWeather && links.destination == nil)
         .fullScreenCover(isPresented: $showsWeather) { WeatherView() }
         .fullScreenCover(isPresented: $showsCameras) { DiscoverView(showsOnlyCameras: true, isWindow: true) }
         .fullScreenCover(isPresented: $showsDiscover) { DiscoverView(isWindow: true) }

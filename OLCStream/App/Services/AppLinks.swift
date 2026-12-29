@@ -33,6 +33,7 @@ final class AppLinks {
     var requestsCameras = false
     var requestsWeather = false
     var requestsSports = false
+    var requestsRadio = false
     /// Hava sayfası radar açık gelsin.
     var requestsRadar = false
 
@@ -146,6 +147,9 @@ final class AppLinks {
         } else if action == .sports {
             destination = nil
             requestsSports = true
+        } else if action == .radio {
+            destination = nil
+            requestsRadio = true
         } else {
             destination = .page(action)
         }
