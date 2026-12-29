@@ -92,6 +92,27 @@ public enum WeatherProvider: String, CaseIterable, Identifiable, Sendable {
         }, uniquingKeysWith: { first, _ in first })
     }
 
+    /// MET Norveç'in yağış beklediği saatlerin bitişi, değeri kar olup olmadığıdır.
+    static func metWetHours(latitude: Double, longitude: Double, http: any HTTPFetching) async throws -> [Date: Bool] {
+        let request = metNorway.request(latitude: rounded(latitude), longitude: rounded(longitude), key: "")
+        return try metWetHours(from: await http.data(for: request))
+    }
+
+    static func metWetHours(from data: Data) throws -> [Date: Bool] {
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        var wet: [Date: Bool] = [:]
+        for step in try decoder.decode(MetAnswer.self, from: data).properties.timeseries {
+            // İlk günler saat saat, sonrakiler altı saatlik toplamla gelir.
+            let isHourly = step.data.next_1_hours != nil
+            guard let next = step.data.next_1_hours ?? step.data.next_6_hours,
+                  (next.details?.precipitation_amount ?? 0) >= (isHourly ? 0.1 : 0.5) else { continue }
+            let isSnow = next.summary.symbol_code.contains("snow")
+            for hour in 1...(isHourly ? 1 : 6) { wet[step.time.addingTimeInterval(Double(hour) * 3600)] = isSnow }
+        }
+        return wet
+    }
+
     /// OpenWeather'ın beş günlük tahmini. Üç saatte bir gelir, aradaki saatler iki yanındakinden hesaplanır.
     static func openWeatherHours(latitude: Double, longitude: Double, key: String, http: any HTTPFetching) async throws -> [Date: Weather] {
         var parts = URLComponents(string: "https://api.openweathermap.org/data/2.5/forecast")!
@@ -282,10 +303,15 @@ private struct MetAnswer: Decodable {
             let air_temperature: Double
             let wind_speed: Double?
         }
-        struct Next: Decodable { let summary: Summary }
+        struct Next: Decodable {
+            let summary: Summary
+            let details: Amount?
+        }
+        struct Amount: Decodable { let precipitation_amount: Double? }
         struct Summary: Decodable { let symbol_code: String }
         let instant: Instant
         let next_1_hours: Next?
+        let next_6_hours: Next?
     }
     let properties: Properties
 }

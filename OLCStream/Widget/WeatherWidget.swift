@@ -37,6 +37,41 @@ struct WeatherChoice: WidgetConfigurationIntent {
     /// Adı değişince eski seçim sıfırlanır, küçük boy herkeste tahminle açılır.
     @Parameter(title: "Küçük boyda", default: .forecast)
     var smallLayout: SmallWeather
+
+    /// Kilit ekranında yalnızca yer seçilir, zemini ve simge rengini iPhone belirler.
+    static var parameterSummary: some ParameterSummary {
+        When(widgetFamily: .equalTo, .systemSmall) {
+            Summary {
+                \.$location
+                \.$background
+                \.$symbols
+                \.$isEveryTwoHours
+                \.$smallLayout
+            }
+        } otherwise: {
+            When(widgetFamily: .equalTo, .systemMedium) {
+                Summary {
+                    \.$location
+                    \.$background
+                    \.$symbols
+                    \.$isEveryTwoHours
+                }
+            } otherwise: {
+                When(widgetFamily: .equalTo, .systemLarge) {
+                    Summary {
+                        \.$location
+                        \.$background
+                        \.$symbols
+                        \.$isEveryTwoHours
+                    }
+                } otherwise: {
+                    Summary {
+                        \.$location
+                    }
+                }
+            }
+        }
+    }
 }
 
 enum SmallWeather: String, AppEnum {
@@ -255,7 +290,7 @@ struct WeatherWidgetProvider: AppIntentTimelineProvider {
     private func load(_ location: CLLocation, into entry: inout WeatherEntry) async {
         let (latitude, longitude) = (location.coordinate.latitude, location.coordinate.longitude)
         async let details = try? WeatherDetails.load(latitude: latitude, longitude: longitude, http: WidgetFetcher())
-        async let rain = try? RainForecast.load(latitude: latitude, longitude: longitude, length: 168, http: WidgetFetcher())
+        async let rain = try? RainForecast.load(latitude: latitude, longitude: longitude, length: 168, asksMET: true, http: WidgetFetcher())
         entry.weather = await WeatherProvider.current(
             latitude: latitude, longitude: longitude, chosen: nil, keys: [:], http: WidgetFetcher())?.weather
         entry.details = await details
