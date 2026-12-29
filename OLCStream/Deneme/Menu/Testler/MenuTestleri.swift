@@ -108,11 +108,16 @@ final class MenuTestleri: XCTestCase {
         let channels = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Örnek Kanal'")).allElementsBoundByIndex
         channels.last { $0.isHittable }?.tap()
         XCTAssert(app.buttons["Kalite, kaynak ve oynatıcı"].firstMatch.waitForExistence(timeout: 15))
+        save("grup-kanal", app)
         XCUIDevice.shared.orientation = .landscapeLeft
-        defer { XCUIDevice.shared.orientation = .portrait }
         sleep(3)
         save("yatay-grup-kanal", app)
         XCTAssertFalse(app.navigationBars.firstMatch.isHittable)
+        XCUIDevice.shared.orientation = .portrait
+        sleep(3)
+        app.buttons["Kanalı kapat"].firstMatch.tap()
+        XCTAssert(category.waitForExistence(timeout: 10))
+        save("grup-donus", app)
     }
 
     @MainActor

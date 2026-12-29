@@ -214,8 +214,7 @@ private struct CatalogList: View {
                         LiveGroupPage(sections: sections)
                     }
                 }
-                .navigationTitle(group.rawValue)
-                .navigationBarTitleDisplayMode(.inline)
+                .playsChannelsHere(title: group.rawValue)
             }
             .navigationDestination(for: Genre.self) { genre in
                 CategoryView(
@@ -383,6 +382,43 @@ struct CountRow: View {
     }
 }
 
+/// Dokunulan kanal yeni sayfaya geçmeden, listenin üstünde açılır. Geri tuşu önce kanalı kapatır.
+private struct ChannelsHere: ViewModifier {
+    let title: String
+    @State private var playing: MediaItem?
+
+    func body(content: Content) -> some View {
+        ZStack {
+            // Liste altta durur, kanal kapanınca kaldığı yerdedir.
+            content
+                .environment(\.opensChannelHere) { item in withAnimation(.snappy) { playing = item } }
+                .opacity(playing == nil ? 1 : 0)
+                .allowsHitTesting(playing == nil)
+                .accessibilityHidden(playing != nil)
+            if let playing {
+                LivePlayerView(item: playing, follows: $playing)
+                    .transition(.move(edge: .top).combined(with: .opacity))
+            }
+        }
+        .navigationTitle(playing?.name ?? title)
+        .navigationBarTitleDisplayMode(.inline)
+        .navigationBarBackButtonHidden(playing != nil)
+        .toolbar {
+            if playing != nil {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button("Kanalı kapat", systemImage: "chevron.backward") {
+                        withAnimation(.snappy) { playing = nil }
+                    }
+                }
+            }
+        }
+    }
+}
+
+extension View {
+    func playsChannelsHere(title: String) -> some View { modifier(ChannelsHere(title: title)) }
+}
+
 /// Bir grubun (Spor, Haber) kategorileri. Dokununca kanallar aynı sayfada, satırın altında açılır.
 private struct LiveGroupPage: View {
     let sections: [Catalog.Section]
@@ -472,6 +508,14 @@ struct CategoryView: View {
     var showsNewest = false
 
     var body: some View {
+        if items.first?.kind == .live {
+            page.playsChannelsHere(title: title)
+        } else {
+            page.navigationTitle(title).navigationBarTitleDisplayMode(.inline)
+        }
+    }
+
+    private var page: some View {
         Group {
             if items.first?.kind == .live {
                 List {
@@ -492,8 +536,6 @@ struct CategoryView: View {
                 }
             }
         }
-        .navigationTitle(title)
-        .navigationBarTitleDisplayMode(.inline)
         .task {
             if items.first?.kind == .live, ActorPhotos.isActorCategory(title) {
                 await ActorPortraits.shared.load(items.map(\.name))

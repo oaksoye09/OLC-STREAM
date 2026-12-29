@@ -41,8 +41,7 @@ struct CollectionView: View {
             }
         }
         .overlay { if items.isEmpty, part != .downloads { empty } }
-        .navigationTitle("Kitaplık")
-        .navigationBarTitleDisplayMode(.inline)
+        .playsChannelsHere(title: "Kitaplık")
     }
 
     @ViewBuilder

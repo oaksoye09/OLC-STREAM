@@ -1,12 +1,35 @@
 import StreamCore
 import SwiftUI
 
+extension EnvironmentValues {
+    /// Kanal yeni sayfada değil, bulunulan listenin üstünde açılacaksa bunu yapan işlem.
+    @Entry var opensChannelHere: (@MainActor @Sendable (MediaItem) -> Void)?
+}
+
+/// İçeriğe dokununca açar: kanalı listenin üstünde, ötekileri kendi sayfasında.
+struct MediaLink<Label: View>: View {
+    @Environment(\.opensChannelHere) private var opensHere
+    let item: MediaItem
+    /// Liste satırında düğmenin yazısı uygulamanın rengine boyanmasın.
+    var isRow = false
+    @ViewBuilder let label: () -> Label
+
+    var body: some View {
+        if item.kind == .live, let opensHere {
+            let button = Button { opensHere(item) } label: { label().contentShape(.rect) }
+            if isRow { button.buttonStyle(.plain) } else { button }
+        } else {
+            NavigationLink(value: item, label: label)
+        }
+    }
+}
+
 struct MediaRow: View {
     @Environment(AppModel.self) private var model
     let item: MediaItem
 
     var body: some View {
-        NavigationLink(value: item) {
+        MediaLink(item: item, isRow: true) {
             HStack(spacing: 12) {
                 Artwork(item: item)
                     .frame(width: 48, height: item.kind == .live ? 48 : 72)
