@@ -112,7 +112,7 @@ struct RadioGenreTests {
 
 struct TurkishMixTests {
     @Test(arguments: [
-        ("SlowTürk", TurkishMix.slow), ("TURKUVAZ ROMANTİK", .slow), ("Pop90", .nineties), ("Show 90’lar", .nineties),
+        ("SlowTürk", TurkishMix.slow), ("TURKUVAZ ROMANTİK", .slow), ("RADYO 80", .eighties), ("Pop90", .nineties), ("Show 90’lar", .nineties),
         ("ALTIN SARKILAR", .nostalgia), ("Pal Nostalji", .nostalgia), ("JoyTürk Rock", .rock), ("BEST RAP", .rap), ("FENOMEN AKUSTIK", .acoustic),
     ])
     func findsMix(name: String, mix: TurkishMix) {
