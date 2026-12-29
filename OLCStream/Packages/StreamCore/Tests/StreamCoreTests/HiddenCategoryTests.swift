@@ -25,6 +25,25 @@ struct HiddenCategoryTests {
         #expect(Set(Catalog(merging: catalogs).sections.map(\.id)) == Set(all.map(\.id)))
     }
 
+    @Test func childModeShowsOnlyChosenCategories() throws {
+        let catalogs = [(sourceID: account, catalog: catalog)]
+        let first = try #require(Catalog.categories(merging: catalogs).first).id
+        #expect(Catalog(merging: catalogs, only: [first]).sections.map(\.category.name) == ["TR | Spor"])
+        #expect(Catalog(merging: catalogs, hiding: [first], only: [first]).search("Kanal").isEmpty)
+        #expect(Catalog(merging: catalogs, only: []).search("Kanal").isEmpty)
+    }
+
+    @Test(arguments: [
+        ("XXX | Adults", true, false), ("TR | YETİŞKİN", true, false), ("Film +18", true, false), ("18+ Kids", true, false),
+        ("TR | ÇOCUK", false, true), ("Çizgi Film", false, true), ("NL | Kids", false, true), ("ANİMASYON", false, true),
+        ("TR | Spor", false, false), ("Kanal 18", false, false), ("", false, false),
+    ])
+    func ageNames(name: String, isAdult: Bool, isForChildren: Bool) {
+        let category = MediaCategory(id: "x", name: name)
+        #expect(category.isAdult == isAdult)
+        #expect(category.isForChildren == isForChildren)
+    }
+
     @Test(arguments: [
         ("DE | Sport", true), ("[FR] Cinéma", true), ("UK: News", true), ("Almanya Spor", true), ("EXYU - Film", true),
         ("TR | Spor", false), ("TV Dizileri", false), ("AT YARIŞI", false), ("TV | Dizi", false), ("4K | Film", false),

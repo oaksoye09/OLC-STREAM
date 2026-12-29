@@ -37,6 +37,9 @@ final class AppModel {
     /// Kilitli kategoriler bu açılışta şifreyle açıldı mı.
     private var isUnlocked = false
     private(set) var hasLockCode = false
+    /// Çocuk modu açıkken yalnızca seçilen kategoriler görünür. Uygulama kapansa da sürer.
+    private(set) var isChildMode = UserDefaults.standard.bool(forKey: AppModel.childModeKey)
+    private static let childModeKey = "cocukModuAcik"
     /// Gizlenenler de içinde, bütün kategoriler.
     private var categories: [MediaKind: [MediaCategory]] = [:]
     /// Film ve bölümlerde kalınan yer.
@@ -664,16 +667,19 @@ final class AppModel {
             parts[Part(sourceID: source.id, kind: kind)].map { (sourceID: source.id, catalog: $0) }
         }
         let hiding = categoryRules.hidden(in: kind).union(isLocked ? categoryRules.locked(in: kind) : [])
-        let result = catalogs.isEmpty ? nil : await Self.merged(catalogs, hiding: hiding, seriesGenres: seriesGenres)
+        let allowed = isChildMode ? categoryRules.forChildren(in: kind) : nil
+        let result = catalogs.isEmpty
+            ? nil : await Self.merged(catalogs, hiding: hiding, only: allowed, seriesGenres: seriesGenres)
         // Bu sırada başka bir hesap geldiyse sonucu o birleştirme verir.
         guard mergeRevisions[kind] == revision else { return }
         let addons = shownAddons
         let lists = catalogs.filter { addons.contains($0.sourceID) }
-        let mergedAddons = lists.isEmpty ? nil : Catalog(merging: lists)
+        let mergedAddons = lists.isEmpty || isChildMode ? nil : Catalog(merging: lists)
         addonMerged[kind] = mergedAddons
         merged[kind] = result?.catalog
         categories[kind] = result?.categories ?? []
-        guard kind == .live, result != nil else { return }
+        // Çocuk modunun kısa listesi kayıtlı radyoların yerine geçmez.
+        guard kind == .live, result != nil, !isChildMode else { return }
         let radios = accountRadios
         await Self.save(radios, in: store)
     }
@@ -689,7 +695,8 @@ final class AppModel {
     var isLocked: Bool { categoryRules.hasLocks && hasLockCode && !isUnlocked }
 
     private func isAllowed(_ item: MediaItem) -> Bool {
-        !isLocked || !categoryRules.locked(in: item.kind).contains(item.categoryID)
+        if isChildMode, !categoryRules.forChildren(in: item.kind).contains(item.categoryID) { return false }
+        return !isLocked || !categoryRules.locked(in: item.kind).contains(item.categoryID)
     }
 
     func allCategories(of kind: MediaKind) -> [MediaCategory] { categories[kind] ?? [] }
@@ -725,6 +732,35 @@ final class AppModel {
 
     func lockCategories() {
         isUnlocked = false
+        remergeAll()
+    }
+
+    func setChildCategories(_ ids: Set<String>, in kind: MediaKind) {
+        categoryRules.setForChildren(ids, in: kind)
+        categoryRules.save()
+    }
+
+    func startChildMode() {
+        isUnlocked = false
+        setChildMode(true)
+    }
+
+    /// Şifre yanlışsa çocuk modu sürer.
+    func endChildMode(_ code: String) -> Bool {
+        guard let saved = try? lockStore.text(for: Self.lockCodeID), saved == code else { return false }
+        setChildMode(false)
+        return true
+    }
+
+    /// iPhone'un kendi şifresiyle çıkış.
+    func endChildModeAsOwner() { setChildMode(false) }
+
+    private func setChildMode(_ isOn: Bool) {
+        isChildMode = isOn
+        UserDefaults.standard.set(isOn, forKey: Self.childModeKey)
+        // Yeni liste gelene kadar eskisi görünmez.
+        merged = [:]
+        addonMerged = [:]
         remergeAll()
     }
 
@@ -1140,9 +1176,10 @@ final class AppModel {
 
     @concurrent
     private nonisolated static func merged(
-        _ catalogs: [(sourceID: UUID, catalog: Catalog)], hiding hidden: Set<String>, seriesGenres: SeriesGenres
+        _ catalogs: [(sourceID: UUID, catalog: Catalog)], hiding hidden: Set<String>, only allowed: Set<String>?,
+        seriesGenres: SeriesGenres
     ) async -> (catalog: Catalog, categories: [MediaCategory]) {
-        (Catalog(merging: catalogs, hiding: hidden, seriesGenres: seriesGenres), Catalog.categories(merging: catalogs))
+        (Catalog(merging: catalogs, hiding: hidden, only: allowed, seriesGenres: seriesGenres), Catalog.categories(merging: catalogs))
     }
 
     // Büyük listeler arayüzü dondurmasın diye ana iş parçacığının dışında okunur ve yazılır.

@@ -31,6 +31,9 @@ struct AccountsView: View {
                     NavigationLink { CategorySettingsView() } label: {
                         Label("Kategoriler", systemImage: "square.grid.2x2")
                     }
+                    NavigationLink { ChildModeSettings() } label: {
+                        Label("Çocuk modu", systemImage: "figure.and.child.holdinghands")
+                    }
                     NavigationLink { AddonsView() } label: {
                         CountLabel(title: "Eklentiler", symbol: "puzzlepiece.extension", count: count { $0 == .addon })
                     }
