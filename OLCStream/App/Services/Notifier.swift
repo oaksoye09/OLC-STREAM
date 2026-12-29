@@ -122,8 +122,9 @@ final class Notifier {
         announcesEpisodes = defaults.object(forKey: Self.episodesKey) as? Bool ?? true
         announcesFilms = defaults.object(forKey: Self.filmsKey) as? Bool ?? true
         announcesRain = defaults.object(forKey: Self.rainKey) as? Bool ?? true
-        announcesWarnings = defaults.object(forKey: Self.warningsKey) as? Bool ?? true
         rainLead = Self.savedRainLead
+        // Şiddetli hava uyarıları kapalı gelir, isteyen açar.
+        announcesWarnings = defaults.bool(forKey: Self.warningsKey)
         warningLead = Self.savedWarningLead
         genres = Self.savedGenres
         wishes = Self.savedWishes
@@ -192,6 +193,8 @@ final class Notifier {
         announcesFilms = defaults.object(forKey: Self.filmsKey) as? Bool ?? true
         announcesRain = defaults.object(forKey: Self.rainKey) as? Bool ?? true
         rainLead = Self.savedRainLead
+        // Şiddetli hava uyarıları kapalı gelir, isteyen açar.
+        announcesWarnings = defaults.bool(forKey: Self.warningsKey)
         warningLead = Self.savedWarningLead
         await setEnabled(defaults.bool(forKey: Self.enabledKey))
         if isDenied {
