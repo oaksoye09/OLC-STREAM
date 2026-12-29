@@ -109,6 +109,8 @@ struct DemoRoot: View {
         case "hava": WeatherView()
         case "hava-sehirler": NavigationStack { WeatherPlacesView() }
         case "hava-kartlar": WeatherCardsDemo()
+        case "hava-ay": NavigationStack { MoonView(spot: .init(latitude: 41, longitude: 29), timeZone: .current) }
+        case "hava-cizgi": NavigationStack { WeatherChartView(latitude: 41, longitude: 29, measure: .temperature) }
         case "hava-radar": NavigationStack { RadarView(latitude: 41, longitude: 29) }
         case "hava-aylik": NavigationStack { ClimateView(latitude: 41, longitude: 29) }
         case "hava-karsilastir":
@@ -315,7 +317,7 @@ private struct WeatherCardsDemo: View {
     @State private var details: WeatherDetails?
 
     var body: some View {
-        List { if let details { WeatherCards(details: details) } }
+        List { if let details { WeatherCards(details: details, spot: .init(latitude: 41, longitude: 29)) } }
             .task { details = try? await WeatherDetails.load(latitude: 41, longitude: 29, http: URLSessionFetcher()) }
     }
 }

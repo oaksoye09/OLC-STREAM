@@ -87,6 +87,13 @@ private struct PictureRatioPage: View {
                 .accessibilityAddTraits(choice == ratio ? .isSelected : [])
             }
         }
+        .safeAreaInset(edge: .bottom) {
+            Text("Görüntüye çift dokununca ya da iki parmağını açıp kapatınca da değişir.")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+                .padding()
+        }
         .navigationTitle("Görüntü oranı")
         .navigationBarTitleDisplayMode(.inline)
     }

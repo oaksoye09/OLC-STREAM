@@ -135,11 +135,9 @@ struct LiveSettingsView: View {
                 Picker("Canlı TV açılışı", selection: $opening) {
                     ForEach(LiveOpening.allCases) { Text($0.name).tag($0) }
                 }
-                if opening != .home {
-                    Toggle("Açılınca otomatik başlat", isOn: $startsChannel)
-                }
+                Toggle("Kanalı kendiliğinden başlat", isOn: $startsChannel)
             } footer: {
-                Text("Uygulamayı bir sonraki açışında geçerli olur. Otomatik başlatma kapalıyken kanal ancak dokununca oynar.")
+                Text("Açılış, uygulamayı bir sonraki açışında geçerli olur. Kendiliğinden başlatma açıkken Canlı'ya geçince son izlediğin kanal hemen oynar.")
             }
             Section {
                 Toggle("Canlı'da kanal ön izlemesi", isOn: $showsPreview)

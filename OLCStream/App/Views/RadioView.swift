@@ -517,26 +517,39 @@ struct RadioBar: View {
 
 extension View {
     /// Video açılınca radyo susar.
-    func stopsRadio(keepsWeatherRow: Bool = false) -> some View { modifier(RadioStop(keepsWeatherRow: keepsWeatherRow)) }
+    func stopsRadio(keepsWeatherRow: Bool = false, hidesTabBar: Bool = true) -> some View {
+        modifier(RadioStop(keepsWeatherRow: keepsWeatherRow, hidesTabBar: hidesTabBar))
+    }
 }
 
 private struct RadioStop: ViewModifier {
     @Environment(RadioPlayer.self) private var radio
     let keepsWeatherRow: Bool
+    let hidesTabBar: Bool
+    @State private var isShown = false
+    @State private var isCounted = false
 
     func body(content: Content) -> some View {
         content
             .onAppear {
                 radio.stop()
                 FloatingTour.shared.stop()
-                let presence = PlayerPresence.shared
-                if keepsWeatherRow { presence.pagesWithRow += 1 }
-                presence.openPlayers += 1
+                isShown = true
+                count(hidesTabBar)
             }
+            .onChange(of: hidesTabBar) { if isShown { count(hidesTabBar) } }
             .onDisappear {
-                let presence = PlayerPresence.shared
-                presence.openPlayers = max(0, presence.openPlayers - 1)
-                if keepsWeatherRow { presence.pagesWithRow = max(0, presence.pagesWithRow - 1) }
+                isShown = false
+                count(false)
             }
+    }
+
+    private func count(_ isOpen: Bool) {
+        guard isOpen != isCounted else { return }
+        isCounted = isOpen
+        let presence = PlayerPresence.shared
+        let step = isOpen ? 1 : -1
+        presence.openPlayers = max(0, presence.openPlayers + step)
+        if keepsWeatherRow { presence.pagesWithRow = max(0, presence.pagesWithRow + step) }
     }
 }

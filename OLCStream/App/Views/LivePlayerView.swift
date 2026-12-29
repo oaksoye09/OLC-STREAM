@@ -41,9 +41,12 @@ struct LivePlayerView: View {
 
     /// Listenin üstünde açıldıysa açık kanalı listeye bildirir.
     private let follows: Binding<MediaItem?>?
+    /// Canlı sekmesinin ilk sayfasında. Sayfanın üst tuşları ve alttaki sekmeler yerinde kalır.
+    private let isRoot: Bool
 
-    init(item: MediaItem, follows: Binding<MediaItem?>? = nil) {
+    init(item: MediaItem, follows: Binding<MediaItem?>? = nil, isRoot: Bool = false) {
         self.follows = follows
+        self.isRoot = isRoot
         _channel = State(initialValue: item)
         _stream = State(initialValue: item)
         _channels = State(initialValue: [item])
@@ -70,18 +73,20 @@ struct LivePlayerView: View {
         }
         .background { if isFullscreen { Color.black.ignoresSafeArea() } }
         .ignoresSafeArea(edges: isFullscreen ? .all : [])
-        .navigationTitle(channel.name)
+        .navigationTitle(isRoot ? MediaKind.live.title : channel.name)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            sourcePicker
-            FavoriteButton(item: channel)
+            if !isRoot {
+                sourcePicker
+                FavoriteButton(item: channel)
+            }
         }
-        .toolbar(.hidden, for: .tabBar)
+        .toolbar(isRoot && !isFullscreen ? .automatic : .hidden, for: .tabBar)
         .toolbar(isFullscreen ? .hidden : .automatic, for: .navigationBar)
         .statusBarHidden(isFullscreen)
         .persistentSystemOverlays(isFullscreen ? .hidden : .automatic)
         .sensoryFeedback(.selection, trigger: channel.id)
-        .stopsRadio()
+        .stopsRadio(hidesTabBar: !isRoot || isFullscreen)
         .measuresScreen(follows == nil)
         .onAppear { if follows == nil { landscape.begin() } }
         .onChange(of: follows?.wrappedValue) { _, chosen in
@@ -96,6 +101,9 @@ struct LivePlayerView: View {
             NotificationCenter.default.post(name: .channelWillOpen, object: nil)
             // M3U favorisi açıldığında adres için listenin yüklenmiş olması gerekir.
             if channel.addonID == nil, model.liveURL(for: channel) == nil { await model.loadIfNeeded(.live) }
+            // Sayfa geçişi bitmeden başlayan yayın geçişi takar. Görüntünün yeri o sırada hazırdır.
+            if follows != nil, !isRoot { try? await Task.sleep(for: .seconds(0.35)) }
+            guard !Task.isCancelled else { return }
             open(channel)
             updateChannels()
             await model.loadIfNeeded(.live)
@@ -349,6 +357,7 @@ struct LivePlayerView: View {
             }
         }
         .contentShape(.rect)
+        .changesRatioByTouch()
         .onTapGesture {
             if showsChannelPanel {
                 withAnimation { showsChannelPanel = false }
@@ -420,7 +429,7 @@ struct LivePlayerView: View {
             HStack(alignment: .top) {
                 Spacer()
                 ClockWeatherBadge()
-                if isFullscreen {
+                if isFullscreen || isRoot {
                     HStack(spacing: 18) {
                         sourcePicker
                         FavoriteButton(item: channel)

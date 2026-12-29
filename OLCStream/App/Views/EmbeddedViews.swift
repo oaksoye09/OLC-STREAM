@@ -43,6 +43,7 @@ struct EmbeddedScreen: View {
         .overlay { PlacedClockWeather(usual: .top, isUsualOnly: showsControls) }
         .playerBar(showsBar: showsControls)
         .contentShape(.rect)
+        .changesRatioByTouch()
         .onTapGesture {
             interactions += 1
             withAnimation { showsControls.toggle() }

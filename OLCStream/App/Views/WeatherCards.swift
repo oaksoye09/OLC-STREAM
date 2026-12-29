@@ -4,25 +4,38 @@ import SwiftUI
 /// Hava sayfasındaki rüzgâr pusulası, güneşin yolu ve ayın durumu.
 struct WeatherCards: View {
     let details: WeatherDetails
+    var spot: MoonSky.Spot?
+    var openWind: () -> Void = {}
+    var openMoon: () -> Void = {}
 
     var body: some View {
         if let wind = details.wind {
-            Section("Rüzgâr") { windRow(wind) }
+            Section("Rüzgâr") {
+                Button(action: openWind) { windRow(wind).contentShape(.rect) }.buttonStyle(.plain)
+            }
         }
         if let day = details.days.first, let sunrise = day.sunrise, let sunset = day.sunset, sunrise < sunset {
             Section("Güneş") { sunRow(start: day.start, sunrise: sunrise, sunset: sunset) }
         }
-        Section("Ay") { moonRow }
+        Section("Ay") {
+            Button(action: openMoon) { moonRow.contentShape(.rect) }.buttonStyle(.plain)
+        }
     }
 
     private func windRow(_ wind: Double) -> some View {
         HStack(spacing: 20) {
             VStack(spacing: 10) {
-                LabeledContent("Hız", value: speed(wind))
-                if let gust = details.gust { LabeledContent("Ani rüzgâr", value: speed(gust)) }
-                if let name = details.windDirection { LabeledContent("Estiği yön", value: name) }
+                LabeledContent("Rüzgâr", value: speed(wind))
+                Divider()
+                if let gust = details.gust { 
+                    LabeledContent("Ani rüzgâr", value: speed(gust))
+                    Divider()
+                }
+                if let direction = details.direction {
+                    LabeledContent("Yön", value: "\(Int(direction.rounded()))° \(WeatherDetails.compassPoint(direction))")
+                }
             }
-            if let direction = details.direction { WindCompass(direction: direction) }
+            if let direction = details.direction { WindCompass(direction: direction, speed: wind) }
         }
         .padding(.vertical, 8)
         .accessibilityElement(children: .combine)
@@ -41,6 +54,12 @@ struct WeatherCards: View {
                 Label(clock(sunset), systemImage: "sunset")
             }
             .font(.subheadline.monospacedDigit())
+            if let spot {
+                let light = MoonSky.sunCrossings(on: DateInterval(start: start, duration: 86_400), spot: spot, degrees: -6)
+                Divider()
+                if let first = light.rise { LabeledContent("İlk ışıklar", value: clock(first)) }
+                if let last = light.set { LabeledContent("Son ışıklar", value: clock(last)) }
+            }
         }
         .padding(.vertical, 8)
         .accessibilityElement(children: .combine)
@@ -51,18 +70,29 @@ struct WeatherCards: View {
         let days = MoonPhase.daysToFull(from: .now)
         return HStack(spacing: 20) {
             VStack(spacing: 10) {
-                LabeledContent("Durumu", value: moon.title)
-                LabeledContent("Aydınlık bölümü", value: "%\(MoonPhase.light(at: .now))")
+                Text(moon.fullTitle).font(.headline).frame(maxWidth: .infinity, alignment: .leading)
+                LabeledContent("Aydınlık", value: "%\(MoonPhase.light(at: .now))")
+                Divider()
+                if let rise = moonrise {
+                    LabeledContent("Doğuşu", value: clock(rise))
+                    Divider()
+                }
                 LabeledContent("Dolunay", value: days == 0 ? "Bugün" : "\(days) gün sonra")
             }
-            Image(systemName: moon.symbol)
-                .font(.system(size: 64))
-                .foregroundStyle(.secondary)
-                .frame(width: 96)
-                .accessibilityHidden(true)
+            MoonPicture(date: .now, spot: spot).frame(width: 128, height: 128)
         }
         .padding(.vertical, 8)
         .accessibilityElement(children: .combine)
+    }
+
+    /// Bugün doğuyorsa doğduğu, yoksa yarın doğacağı an.
+    private var moonrise: Date? {
+        guard let spot else { return nil }
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = details.timeZone
+        let start = calendar.startOfDay(for: .now)
+        return MoonSky.moonCrossings(on: DateInterval(start: start, duration: 86_400), spot: spot).rise
+            ?? MoonSky.moonCrossings(on: DateInterval(start: start.addingTimeInterval(86_400), duration: 86_400), spot: spot).rise
     }
 
     private func speed(_ value: Double) -> String { "\(Int(value.rounded())) km/sa" }
@@ -78,29 +108,63 @@ struct WeatherCards: View {
     }
 }
 
-/// Ok, rüzgârın gittiği yönü gösterir.
+/// Yuvarlak uç rüzgârın geldiği, ok gittiği yönü gösterir.
 private struct WindCompass: View {
     /// Rüzgârın geldiği yön, derece.
     let direction: Double
+    let speed: Double
+    private let size: CGFloat = 136
 
     var body: some View {
         ZStack {
-            Circle().strokeBorder(.quaternary, lineWidth: 6)
+            ticks
             ForEach(Array(["K", "D", "G", "B"].enumerated()), id: \.offset) { index, name in
                 let turn = Angle(degrees: Double(index) * 90)
                 Text(name)
-                    .font(.caption2.weight(.semibold))
+                    .font(.caption.weight(.bold))
                     .foregroundStyle(.secondary)
                     .rotationEffect(-turn)
-                    .offset(y: -34)
+                    .offset(y: 8 - size / 2)
                     .rotationEffect(turn)
             }
-            Image(systemName: "arrow.up")
-                .font(.title2.weight(.semibold))
-                .rotationEffect(.degrees(direction + 180))
+            arrow.rotationEffect(.degrees(direction))
+            VStack(spacing: -2) {
+                Text("\(Int(speed.rounded()))").font(.title2.weight(.bold).monospacedDigit())
+                Text("km/sa").font(.caption)
+            }
         }
-        .frame(width: 96, height: 96)
+        .frame(width: size, height: size)
         .accessibilityHidden(true)
+    }
+
+    private var ticks: some View {
+        Canvas { context, area in
+            let middle = CGPoint(x: area.width / 2, y: area.height / 2)
+            for step in 0..<120 {
+                let degrees = Double(step) * 3
+                // Harflerin yeri boş kalır.
+                let toLetter = abs(degrees.truncatingRemainder(dividingBy: 90) - 45)
+                guard toLetter <= 34 else { continue }
+                let isStrong = step % 10 == 0
+                let angle = degrees * .pi / 180
+                var tick = Path()
+                for radius in [area.width / 2 - 2, area.width / 2 - 13] {
+                    let point = CGPoint(x: middle.x + sin(angle) * radius, y: middle.y - cos(angle) * radius)
+                    if tick.isEmpty { tick.move(to: point) } else { tick.addLine(to: point) }
+                }
+                context.stroke(tick, with: .color(.gray.opacity(isStrong ? 0.9 : 0.4)), lineWidth: isStrong ? 1.5 : 1)
+            }
+        }
+    }
+
+    private var arrow: some View {
+        VStack(spacing: 0) {
+            Circle().frame(width: 12, height: 12)
+            Rectangle().frame(width: 2.5, height: 20)
+            Spacer()
+            Rectangle().frame(width: 2.5, height: 18)
+            Image(systemName: "arrowtriangle.down.fill").font(.system(size: 13)).offset(y: -2)
+        }
     }
 }
 

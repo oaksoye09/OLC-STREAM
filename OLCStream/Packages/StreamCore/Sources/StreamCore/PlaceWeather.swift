@@ -61,22 +61,11 @@ extension WeatherDetails {
 }
 
 extension MoonPhase {
-    private static let month = 29.530588853
-
-    /// Son yeni aydan beri geçen gün.
-    static func age(at date: Date) -> Double {
-        let days = (date.timeIntervalSince1970 - 947_182_440) / 86_400
-        return days - (days / month).rounded(.down) * month
-    }
-
     /// Ay yüzünün aydınlık bölümü, yüzde.
-    public static func light(at date: Date) -> Int {
-        Int(((1 - cos(2 * .pi * age(at: date) / month)) / 2 * 100).rounded())
-    }
+    public static func light(at date: Date) -> Int { Int((MoonSky(at: date).light * 100).rounded()) }
 
-    /// Sıradaki dolunaya kalan gün. Ortalama ay süresinden, bir gün oynayabilir.
+    /// Sıradaki dolunaya kalan gün.
     public static func daysToFull(from date: Date) -> Int {
-        let left = month / 2 - age(at: date)
-        return Int((left < 0 ? left + month : left).rounded())
+        Int((MoonSky.next(elongation: 180, after: date).timeIntervalSince(date) / 86_400).rounded())
     }
 }
