@@ -67,17 +67,18 @@ enum RadioOrder: String, AppEnum {
 
 /// Uygulamadaki geçiş süreleriyle aynı.
 enum RadioDuration: String, AppEnum {
-    case s3, s5, s10, s20, halfMinute, s45, m1, m2, m3, m5
+    case s5, s10, s20, halfMinute, s45, m1, m2, m3, m5, m10, m30, m45, h1, h2, h3, h4, h5
 
     static let typeDisplayRepresentation: TypeDisplayRepresentation = "Süre"
     static let caseDisplayRepresentations: [RadioDuration: DisplayRepresentation] = [
-        .s3: "3 saniye", .s5: "5 saniye", .s10: "10 saniye", .s20: "20 saniye", .halfMinute: "30 saniye",
+        .s5: "5 saniye", .s10: "10 saniye", .s20: "20 saniye", .halfMinute: "30 saniye",
         .s45: "45 saniye", .m1: "1 dakika", .m2: "2 dakika", .m3: "3 dakika", .m5: "5 dakika",
+        .m10: "10 dakika", .m30: "30 dakika", .m45: "45 dakika", .h1: "1 saat", .h2: "2 saat", .h3: "3 saat", .h4: "4 saat",
+        .h5: "5 saat",
     ]
 
     var seconds: Int {
         switch self {
-        case .s3: 3
         case .s5: 5
         case .s10: 10
         case .s20: 20
@@ -87,6 +88,14 @@ enum RadioDuration: String, AppEnum {
         case .m2: 120
         case .m3: 180
         case .m5: 300
+        case .m10: 600
+        case .m30: 1800
+        case .m45: 2700
+        case .h1: 3600
+        case .h2: 7200
+        case .h3: 10800
+        case .h4: 14400
+        case .h5: 18000
         }
     }
 }
@@ -227,7 +236,9 @@ private struct RadioProvider: AppIntentTimelineProvider {
     /// Radyo seçilmediyse Türkiye'de en çok dinlenen.
     private func entry(for choice: RadioChoice) async -> RadioEntry {
         if let tour = choice.tour {
-            var entry = await WidgetFeed.current().playing.map { RadioEntry($0) } ?? RadioEntry()
+            // Çalmıyorken son dinlenen değil, seçilen liste yazar.
+            let playing = await WidgetFeed.current().playing.flatMap { $0.isOn ? $0 : nil }
+            var entry = playing.map { RadioEntry($0) } ?? RadioEntry()
             entry.tour = tour
             return entry
         }

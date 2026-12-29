@@ -130,6 +130,8 @@ final class RadioPlayer {
                 for station in stations {
                     guard let self, !Task.isCancelled else { return }
                     skipsStation = false
+                    // İki radyo arasında ses yokken iPhone uygulamayı uyutmasın.
+                    stayAwake()
                     tune(to: station, in: stations)
                     var heard = 0
                     let wanted = Int((seconds ?? CardDuration.seconds(or: 10)) * 4)
@@ -144,6 +146,7 @@ final class RadioPlayer {
                 // Hiçbiri açılmadıysa internet yoktur, boşuna dönülmez.
             } while repeats && hasSound
             self?.isScanning = false
+            self?.allowSleep()
         }
     }
 
@@ -216,6 +219,17 @@ final class RadioPlayer {
         endScan()
         stop()
         isHeld = staysSilent || heldBeforeLock
+    }
+
+    /// Arka planda çalan film, dizi veya TV kanalının sesi. Radyo sayılmaz, widget'a yazılmaz.
+    var isVideoSound: Bool { isLockTour && lockSection != .radio }
+
+    /// Widget'tan radyo istenince arka plandaki kart sırası bırakılır, uygulamaya dönünce radyo kesilmez.
+    private func dropLockTour() {
+        guard isLockTour else { return }
+        endScan()
+        isLockTour = false
+        lockTracks = []
     }
 
     private func runLockTour(from first: Int) {
@@ -302,12 +316,17 @@ final class RadioPlayer {
     func toggle(_ station: RadioStation) {
         if self.station?.id == station.id { return toggle() }
         // Hesaptaki radyonun adresi widget'ta yoktur.
-        if !station.isFromAccount { play(station, in: [station]) }
+        guard !station.isFromAccount else { return }
+        dropLockTour()
+        play(station, in: [station])
     }
 
     /// Widget'taki sıralı veya karışık çalma düğmesi.
     func toggle(_ tour: RadioTour) async {
-        if isOn { return toggle() }
+        // Arka planda film veya kanal sesi varken basılırsa istenen durdurmak değil, radyodur.
+        if isOn, !isVideoSound { return toggle() }
+        if isVideoSound { stop() }
+        dropLockTour()
         let found: [RadioStation]? =
             switch tour.list {
             case RadioTour.favorites: favorites
@@ -315,14 +334,19 @@ final class RadioPlayer {
             case RadioTour.world: try? await directory.worldwide(perCountry: 3)
             default: if let genre = RadioGenre(rawValue: tour.list) { try? await directory.stations(of: genre) } else { nil }
             }
-        var stations = Array((found ?? []).prefix(200))
+        // Liste alınamazsa favoriler çalınır.
+        var stations = Array((found.flatMap { $0.isEmpty ? nil : $0 } ?? favorites).prefix(200))
         if tour.isShuffled {
             stations.shuffle()
         } else if let current = stations.firstIndex(where: { $0.id == station?.id }) {
             // Durdurulduğu yerden sürer.
             stations = Array(stations[current...] + stations[..<current])
         }
-        scan(stations, seconds: Double(max(3, tour.seconds)), repeats: true)
+        scan(stations, seconds: Double(max(5, tour.seconds)), repeats: true)
+        // iPhone, düğmenin işi bitince uygulamayı uyutabilir: ses gelene kadar beklenir.
+        for _ in 0..<40 where isScanning && phase != .playing {
+            guard (try? await Task.sleep(for: .milliseconds(250))) != nil else { return }
+        }
     }
 
     /// Radyoyu kullanıcı kapatır.
