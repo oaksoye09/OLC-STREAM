@@ -399,7 +399,7 @@ extension HTTPFetching {
 }
 
 extension Array where Element: Hashable {
-    var uniqued: [Element] {
+    public var uniqued: [Element] {
         var seen = Set<Element>()
         return filter { seen.insert($0).inserted }
     }

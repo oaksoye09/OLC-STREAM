@@ -87,7 +87,8 @@ public struct SubtitleOption: Hashable, Identifiable, Sendable {
 
 /// OpenSubtitles altyazıları, Stremio'nun anahtar istemeyen açık adresinden.
 public struct SubtitleDirectory: Sendable {
-    private static let languages = ["tur", "eng"]
+    /// Listenin başında gelen diller.
+    private static let firstLanguages = ["tur", "eng"]
     private static let limitPerLanguage = 15
     private let http: any HTTPFetching
 
@@ -95,16 +96,16 @@ public struct SubtitleDirectory: Sendable {
         self.http = http
     }
 
-    /// Türkçeler başta. `imdbID`, "tt" ile başlayan kimliktir.
+    /// Türkçeler başta, sonra İngilizceler. `imdbID`, "tt" ile başlayan kimliktir.
     public func options(imdbID: String, episode: WatchProgress.EpisodeMark? = nil) async throws -> [SubtitleOption] {
         let id = episode.map { "\(imdbID):\($0.season):\($0.number)" } ?? imdbID
         let address = "https://opensubtitles-v3.strem.io/subtitles/\(episode == nil ? "movie" : "series")/\(id.percentEncoded).json"
         guard let url = URL(string: address) else { throw SourceError.invalidAddress }
         let data = try await http.data(from: url)
         guard let answer = try? JSONDecoder().decode(Answer.self, from: data) else { throw SourceError.unexpectedResponse }
-        return Self.languages.flatMap { language in
-            answer.subtitles.elements.map(\.option).filter { $0.language == language }.prefix(Self.limitPerLanguage)
-        }
+        let byLanguage = Dictionary(grouping: answer.subtitles.elements.map(\.option), by: \.language)
+        let others = byLanguage.keys.filter { !Self.firstLanguages.contains($0) }.sorted()
+        return (Self.firstLanguages + others).flatMap { byLanguage[$0]?.prefix(Self.limitPerLanguage) ?? [] }
     }
 
     public func subtitle(_ option: SubtitleOption) async throws -> Subtitle {

@@ -39,7 +39,7 @@ final class OnlineSubtitles {
             let found = try await directory.options(imdbID: imdbID, episode: episode)
             guard !Task.isCancelled else { return }
             options = found
-            state = found.isEmpty ? .unavailable("Türkçe veya İngilizce altyazı bulunamadı.") : .ready
+            state = found.isEmpty ? .unavailable("Altyazı bulunamadı.") : .ready
         } catch {
             guard !Task.isCancelled else { return }
             state = .unavailable(error.userMessage)
@@ -89,5 +89,18 @@ final class OnlineSubtitles {
         ownFile = nil
         delay = 0
         state = .idle
+    }
+}
+
+extension SubtitleOption {
+    static func languageName(_ code: String) -> String {
+        switch code {
+        case "pob": return "Portekizce (Brezilya)"
+        case "zht": return "Çince (geleneksel)"
+        default:
+            let turkish = Locale(identifier: "tr_TR")
+            guard let name = turkish.localizedString(forLanguageCode: code), name != code else { return code.uppercased() }
+            return name.prefix(1).uppercased(with: turkish) + name.dropFirst()
+        }
     }
 }

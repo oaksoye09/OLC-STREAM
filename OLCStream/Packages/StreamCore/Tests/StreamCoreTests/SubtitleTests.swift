@@ -31,7 +31,7 @@ struct SubtitleTests {
             """
         let directory = SubtitleDirectory(http: SubtitleServer(answers: ["/subtitles/series/tt1:2:3.json": body, "/3": srt]))
         let options = try await directory.options(imdbID: "tt1", episode: .init(season: 2, number: 3))
-        #expect(options.map(\.id) == ["3", "1"])
+        #expect(options.map(\.id) == ["3", "1", "2"])
         #expect(options.first?.release == "Film.2020")
         #expect(try await directory.subtitle(options[0]).cues.count == 2)
     }
