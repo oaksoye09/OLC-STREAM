@@ -1,0 +1,59 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+		B10000000000000000000001 /* Testler */ = {isa = PBXFileSystemSynchronizedRootGroup; path = Testler; sourceTree = "<group>"; };
+		B10000000000000000000002 /* Menu.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = Menu.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		B10000000000000000000003 = {isa = PBXGroup; children = (B10000000000000000000001 /* Testler */, B10000000000000000000004 /* Products */, ); sourceTree = "<group>"; };
+		B10000000000000000000004 /* Products */ = {isa = PBXGroup; children = (B10000000000000000000002 /* Menu.xctest */, ); name = Products; sourceTree = "<group>"; };
+		B10000000000000000000005 /* Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		B10000000000000000000006 /* Menu */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = B10000000000000000000007;
+			buildPhases = (B10000000000000000000005 /* Sources */, );
+			buildRules = ();
+			dependencies = ();
+			fileSystemSynchronizedGroups = (B10000000000000000000001 /* Testler */, );
+			name = Menu;
+			productName = Menu;
+			productReference = B10000000000000000000002 /* Menu.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+		B10000000000000000000007 = {isa = XCConfigurationList; buildConfigurations = (B10000000000000000000008 /* Debug */, ); defaultConfigurationIsVisible = 0; defaultConfigurationName = Debug; };
+		B10000000000000000000008 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Manual;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.oaksoye09.OlcStream.MenuDenemesi;
+				PRODUCT_NAME = Menu;
+				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		B10000000000000000000009 = {isa = XCConfigurationList; buildConfigurations = (B1000000000000000000000A /* Debug */, ); defaultConfigurationIsVisible = 0; defaultConfigurationName = Debug; };
+		B1000000000000000000000A /* Debug */ = {isa = XCBuildConfiguration; buildSettings = {ONLY_ACTIVE_ARCH = YES; }; name = Debug; };
+		B1000000000000000000000B /* Project object */ = {
+			isa = PBXProject;
+			attributes = {BuildIndependentTargetsInParallel = 1; };
+			buildConfigurationList = B10000000000000000000009;
+			developmentRegion = tr;
+			hasScannedForEncodings = 0;
+			knownRegions = (tr, Base, );
+			mainGroup = B10000000000000000000003;
+			productRefGroup = B10000000000000000000004 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (B10000000000000000000006 /* Menu */, );
+		};
+	};
+	rootObject = B1000000000000000000000B /* Project object */;
+}

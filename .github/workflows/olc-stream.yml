@@ -59,7 +59,7 @@ jobs:
           name: OLC-STREAM-ipa-${{ matrix.runner }}
           path: OLCStream/cikti/*.ipa
           if-no-files-found: error
-      - name: Ekran görüntüleri
+      - name: Menü denemesi
         run: |
           xcodebuild build -quiet -project OLCStream.xcodeproj -scheme OLCStream -configuration Debug \
             -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGNING_ALLOWED=NO
@@ -74,7 +74,19 @@ jobs:
           done
           xcrun simctl status_bar "$device" override --time 2027-01-01T21:00:00.000+03:00 --batteryLevel 100 --batteryState charged || true
           xcrun simctl install "$device" build/Build/Products/Debug-iphonesimulator/OLCStream.app
-          mkdir -p goruntu
+          echo "device=$device" >> "$GITHUB_ENV"
+          mkdir -p goruntu menu
+          # Menüler dokununca açılır, bu yüzden ayrı bir denemeyle açılıp görüntüsü alınır.
+          TEST_RUNNER_GORUNTU="$PWD/menu" limit 600 xcodebuild test -project Deneme/Menu/Menu.xcodeproj -scheme Menu \
+            -destination "id=$device" -derivedDataPath build-menu > menu/menu.log 2>&1 || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: menu-goruntuleri-${{ matrix.runner }}
+          path: OLCStream/menu
+      - name: Ekran görüntüleri
+        run: |
+          limit() { perl -e 'alarm shift; exec @ARGV' "$@"; }
           python3 -m http.server 8765 --bind 127.0.0.1 --directory Deneme >/dev/null 2>&1 &
           for screen in bos acilis resmi-kanal ana film-bilgisi film-detay oyuncu takvim radyo radyo-tur yol-kameralari bildirimler canli kategori film afisler dizi-detay ucretsiz ucretsiz-tv eklentiler ucretsiz-film youtube yedek favoriler ekle hesaplar hesap-listesi kesfet-tv kesfet-kamera hesap gorunum simgeler kanal kanal-tam kanal-onizleme oynat vlc vlc-kanal ksplayer mdk ayarlar altyazi sekmeler ana-ayar kategoriler kamera-sekme radyo-sekme kanal-coklu sirala radyo-tara kanal-karisik kanal-karisik-vlc kanal-tara kamera-tara ne-izlesem takip istatistik durdurunca oynatici-ayar; do
             case "$screen" in vlc|ksplayer|mdk) extra="-oynatici $screen" ;; *) extra="" ;; esac
