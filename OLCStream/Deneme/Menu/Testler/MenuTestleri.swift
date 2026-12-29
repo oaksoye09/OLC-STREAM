@@ -59,7 +59,8 @@ final class MenuTestleri: XCTestCase {
     @MainActor
     private func checkLandscape(_ engine: String) {
         let app = XCUIApplication(bundleIdentifier: "com.oaksoye09.OlcStream")
-        app.launchArguments = ["-ekran", "oynat", "-oynatici", engine]
+        // Varsayılan 2 saniyede tuşlar, deneme onlara bakamadan yeniden gizlenebiliyor.
+        app.launchArguments = ["-ekran", "oynat", "-oynatici", engine, "-bilgiSuresi", "<integer>8</integer>"]
         app.launch()
         let settings = app.buttons["Ayarlar"].firstMatch
         XCTAssert(settings.waitForExistence(timeout: 30))
