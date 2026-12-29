@@ -9,6 +9,14 @@ extension Error {
         if self is PlexError {
             return "Bu Plex hesabında erişebildiğin bir sunucu yok."
         }
+        switch self as? AccountError {
+        case .wrongLogin: return "Mail veya parola yanlış. Yeni kaydolduysan önce maildeki kodu yaz."
+        case .codeRejected: return "Kod yanlış veya süresi dolmuş. Yeni kod isteyebilirsin."
+        case .notAccepted: return "Kayıt kabul edilmedi. Bu mail zaten kayıtlı olabilir, giriş yapmayı dene."
+        case .tooMany: return "Çok sık denendi. Biraz bekleyip yeniden dene."
+        case .signedOut: return "Oturum kapanmış. Yeniden giriş yap."
+        case nil: break
+        }
         switch self as? BackupError {
         case .notABackup: return "Bu dosya bir \(appName) yedeği değil."
         case .wrongPassword: return "Yedek açılamadı. Parola yanlış veya dosya bozuk."

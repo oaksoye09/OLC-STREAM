@@ -85,8 +85,33 @@ enum BackupCipher {
         return try JSONDecoder().decode(Backup.self, from: content)
     }
 
+    private static let accountSignature = Data("OLCH1".utf8)
+
+    /// Üyelik hesabına giden içerik: sıkıştırılır, sonra telefondan çıkmayan anahtarla şifrelenir.
+    @concurrent
+    static func seal(_ backup: Backup, key: SymmetricKey) async throws -> Data {
+        let content = try (JSONEncoder().encode(backup) as NSData).compressed(using: .zlib) as Data
+        guard let sealed = try AES.GCM.seal(content, using: key, authenticating: accountSignature).combined else {
+            throw BackupError.notABackup
+        }
+        return accountSignature + sealed
+    }
+
+    @concurrent
+    static func open(_ data: Data, key: SymmetricKey) async throws -> Backup {
+        guard data.starts(with: accountSignature) else { throw BackupError.notABackup }
+        let content: Data
+        do {
+            let box = try AES.GCM.SealedBox(combined: Data(data.dropFirst(accountSignature.count)))
+            content = try AES.GCM.open(box, using: key, authenticating: accountSignature)
+        } catch {
+            throw BackupError.wrongPassword
+        }
+        return try JSONDecoder().decode(Backup.self, from: (content as NSData).decompressed(using: .zlib) as Data)
+    }
+
     /// Paroladan anahtar üretir. Yüksek tekrar sayısı parola denemeyi yavaşlatır.
-    private static func key(password: String, salt: Data) throws -> SymmetricKey {
+    static func key(password: String, salt: Data) throws -> SymmetricKey {
         let passwordBytes = Array(password.utf8)
         let saltBytes = Array(salt)
         var derived = [UInt8](repeating: 0, count: kCCKeySizeAES256)

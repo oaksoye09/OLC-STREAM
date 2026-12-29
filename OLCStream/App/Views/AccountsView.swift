@@ -11,6 +11,17 @@ struct AccountsView: View {
     var body: some View {
         NavigationStack {
             List {
+                if AccountSync.shared.isAvailable {
+                    Section {
+                        NavigationLink { MembershipView() } label: {
+                            LabeledContent {
+                                Text(AccountSync.shared.email ?? "Giriş yap").lineLimit(1)
+                            } label: {
+                                Label("Üyelik", systemImage: "person.crop.circle")
+                            }
+                        }
+                    }
+                }
                 Section("Kaynaklar") {
                     NavigationLink { AccountListView() } label: {
                         CountLabel(

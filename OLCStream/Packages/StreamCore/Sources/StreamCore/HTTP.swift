@@ -7,11 +7,13 @@ public struct HTTPRequest: Sendable {
     public let url: URL
     public let method: String
     public let headers: [String: String]
+    public let body: Data?
 
-    public init(url: URL, method: String = "GET", headers: [String: String] = [:]) {
+    public init(url: URL, method: String = "GET", headers: [String: String] = [:], body: Data? = nil) {
         self.url = url
         self.method = method
         self.headers = headers
+        self.body = body
     }
 }
 
@@ -59,6 +61,7 @@ public struct URLSessionFetcher: HTTPFetching {
         var urlRequest = URLRequest(url: request.url)
         urlRequest.httpMethod = request.method
         urlRequest.allHTTPHeaderFields = request.headers
+        urlRequest.httpBody = request.body
         // Elle verilen çerezin yerine sunucunun gönderdikleri geçmesin.
         urlRequest.httpShouldHandleCookies = request.headers["Cookie"] == nil
         let data: Data
