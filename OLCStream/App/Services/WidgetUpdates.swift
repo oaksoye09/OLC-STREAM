@@ -199,8 +199,10 @@ struct WidgetContent: ViewModifier {
     }
 
     private var shown: [String] {
-        [MediaKind.movie, .series].flatMap { (model.catalog(of: $0)?.newest ?? []).map(\.id) }
-            + model.continueWatching.prefix(8).map(\.id)
-            + (model.favorites.filter { $0.kind == .live }.prefix(16) + model.recents.filter { $0.kind == .live }.prefix(8)).map(\.id)
+        var items: [MediaItem] = []
+        for kind in [MediaKind.movie, .series] { items += model.catalog(of: kind)?.newest ?? [] }
+        items += model.favorites.filter { $0.kind == .live }.prefix(16)
+        items += model.recents.filter { $0.kind == .live }.prefix(8)
+        return items.map(\.id) + model.continueWatching.prefix(8).map(\.id)
     }
 }
