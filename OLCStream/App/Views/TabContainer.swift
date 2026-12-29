@@ -14,6 +14,8 @@ struct WideTabView<Page: View>: View {
     @ViewBuilder let page: (MainTab) -> Page
     /// Bir kez açılan sekme, dönünce kaldığı yerde olsun diye açık tutulur.
     @State private var opened: Set<MainTab> = []
+    /// Açık sekmenin düğmesine kaç kez yeniden basıldığı. Değişince o sekme baş sayfasına döner.
+    @State private var returns: [MainTab: Int] = [:]
     @State private var presence = PlayerPresence.shared
 
     private static var barHeight: CGFloat { 62 }
@@ -23,7 +25,7 @@ struct WideTabView<Page: View>: View {
         ZStack {
             ForEach(tabs.filter { opened.contains($0) || $0 == selection }) { tab in
                 let isSelected = tab == selection
-                BarInset(height: showsBar ? Self.barHeight : 0, page: page(tab))
+                BarInset(height: showsBar ? Self.barHeight : 0, returns: returns[tab, default: 0], page: page(tab))
                     .ignoresSafeArea()
                     .environment(\.isTabVisible, isSelected && isUncovered)
                     .opacity(isSelected ? 1 : 0)
@@ -37,13 +39,14 @@ struct WideTabView<Page: View>: View {
         }
         .onChange(of: selection, initial: true) { _, tab in opened.insert(tab) }
         .sensoryFeedback(.selection, trigger: selection)
+        .sensoryFeedback(.selection, trigger: returns)
     }
 
     private var bar: some View {
         HStack(spacing: 0) {
             ForEach(tabs) { tab in
                 let isSelected = tab == selection
-                Button { selection = tab } label: {
+                Button { if isSelected { returns[tab, default: 0] += 1 } else { selection = tab } } label: {
                     VStack(spacing: 3) {
                         Image(systemName: tab.symbol)
                             .symbolVariant(isSelected ? .fill : .none)
@@ -71,7 +74,15 @@ struct WideTabView<Page: View>: View {
 /// Boşluk denetleyiciye verilince listeler, arama alanı ve radyo çubuğu alt çubuğun üstünde kalır.
 private struct BarInset<Page: View>: UIViewControllerRepresentable {
     let height: CGFloat
+    let returns: Int
     let page: Page
+
+    final class Coordinator {
+        var returns: Int
+        init(returns: Int) { self.returns = returns }
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator(returns: returns) }
 
     func makeUIViewController(context: Context) -> UIHostingController<AnyView> {
         let controller = UIHostingController(rootView: content(context))
@@ -83,6 +94,39 @@ private struct BarInset<Page: View>: UIViewControllerRepresentable {
     func updateUIViewController(_ controller: UIHostingController<AnyView>, context: Context) {
         controller.rootView = content(context)
         if controller.additionalSafeAreaInsets.bottom != height { controller.additionalSafeAreaInsets.bottom = height }
+        guard context.coordinator.returns != returns else { return }
+        context.coordinator.returns = returns
+        // Sayfa çizimi bitmeden gezinme değiştirilmez.
+        Task { Self.returnToStart(controller) }
+    }
+
+    /// iPhone'un kendi çubuğundaki gibi: içerideki sayfalar kapanır, zaten baş sayfadaysa en üste kayar.
+    private static func returnToStart(_ controller: UIViewController) {
+        guard let navigation = navigation(in: controller) else { return }
+        if navigation.viewControllers.count > 1 {
+            navigation.popToRootViewController(animated: true)
+        } else if let list = verticalList(in: navigation.view) {
+            list.setContentOffset(CGPoint(x: list.contentOffset.x, y: -list.adjustedContentInset.top), animated: true)
+        }
+    }
+
+    private static func navigation(in controller: UIViewController) -> UINavigationController? {
+        if let found = controller as? UINavigationController { return found }
+        for child in controller.children {
+            if let found = navigation(in: child) { return found }
+        }
+        return nil
+    }
+
+    /// Yana kayan sıraların boyu içeriğiyle aynıdır, onlar atlanır.
+    private static func verticalList(in view: UIView) -> UIScrollView? {
+        var waiting = [view]
+        while !waiting.isEmpty {
+            let next = waiting.removeFirst()
+            if let list = next as? UIScrollView, !list.isHidden, list.contentSize.height > list.bounds.height { return list }
+            waiting += next.subviews
+        }
+        return nil
     }
 
     /// Yeni denetleyici ortamı kendiliğinden almaz.
