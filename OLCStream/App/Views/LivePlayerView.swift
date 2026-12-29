@@ -147,7 +147,11 @@ struct LivePlayerView: View {
                 if !Task.isCancelled { leaveSlowSource() }
             } else if playback.phase == .playing {
                 try? await Task.sleep(for: .seconds(3 * 60))
-                if !Task.isCancelled { model.updateStreamHistory { $0.playedWell(stream) } }
+                guard !Task.isCancelled else { return }
+                model.updateStreamHistory { $0.playedWell(stream) }
+                // Sonradan yine takılırsa önce bırakılan yayınlara da dönülebilir.
+                slowStreams = []
+                failedStreams = []
             }
         }
         .countsWatching(.live, name: channel.name) { playback.phase == .playing }
