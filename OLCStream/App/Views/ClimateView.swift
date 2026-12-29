@@ -39,9 +39,6 @@ struct ClimateView: View {
             }
             .pickerStyle(.segmented)
             content.frame(maxWidth: .infinity, maxHeight: .infinity)
-            if measure != .sun {
-                Text("Son beş yılın ortalaması. Kaynak: Open-Meteo.").font(.caption).foregroundStyle(.secondary)
-            }
         }
         .padding()
         .navigationTitle("Aylık ortalamalar")
@@ -109,7 +106,7 @@ struct ClimateView: View {
                         .interpolationMethod(.monotone)
                 }
                 if let chosen {
-                    RuleMark(x: .value("Ay", chosen.month)).foregroundStyle(.secondary)
+                    RuleMark(x: .value("Ay", chosen.month)).foregroundStyle(.gray).lineStyle(StrokeStyle(lineWidth: 1))
                 }
             }
             .chartXScale(domain: 0.5...12.5)
@@ -144,7 +141,7 @@ struct ClimateView: View {
                     LineMark(x: .value("Gün", day.day), y: .value("Saat", day.set), series: .value("Çizgi", "Batış")).foregroundStyle(.orange)
                 }
                 if let chosen {
-                    RuleMark(x: .value("Gün", chosen.day)).foregroundStyle(.secondary)
+                    RuleMark(x: .value("Gün", chosen.day)).foregroundStyle(.gray).lineStyle(StrokeStyle(lineWidth: 1))
                     PointMark(x: .value("Gün", chosen.day), y: .value("Saat", chosen.rise)).foregroundStyle(Self.warm)
                     PointMark(x: .value("Gün", chosen.day), y: .value("Saat", chosen.set)).foregroundStyle(.orange)
                 }
@@ -153,7 +150,7 @@ struct ClimateView: View {
             .chartYScale(domain: 0...24)
             .chartXAxis {
                 AxisMarks(values: (0..<12).map { Double($0) * 30.5 + 15 }) { value in
-                    AxisValueLabel(centered: false) {
+                    AxisValueLabel(anchor: .top) {
                         if let day = value.as(Double.self) { monthName(Int(day / 30.5) + 1) }
                     }
                 }
@@ -176,7 +173,7 @@ struct ClimateView: View {
 
     private var monthAxis: some AxisContent {
         AxisMarks(values: Array(1...12)) { value in
-            AxisValueLabel(centered: false) {
+            AxisValueLabel(anchor: .top) {
                 if let month = value.as(Int.self) { monthName(month) }
             }
         }
