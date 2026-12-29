@@ -14,8 +14,10 @@ struct FreeCard: Identifiable, Hashable {
     var facts = ""
     var picture: URL?
     let source: Source
-    /// Kameraların sesi açılmaz.
+    /// Yol kameralarının sesi yoktur.
     var isSilent = false
+    /// YouTube'daki kameraların bazısı sesli yayın yapar, sesleri ayrı düğmeyle açılır.
+    var isCamera = false
 
     /// Film, jeneriğinden sonra bir yerden gösterilir.
     init(_ film: FreeFilm) {
@@ -26,13 +28,13 @@ struct FreeCard: Identifiable, Hashable {
         source = .youTube(film.video, startsAt: film.minutes * 60 * 15 / 100)
     }
 
-    init(_ video: WebVideo, facts: String = "", isSilent: Bool = false) {
+    init(_ video: WebVideo, facts: String = "", isCamera: Bool = false) {
         id = video.id
         title = video.name
         self.facts = facts
         picture = video.picture
         source = .youTube(video, startsAt: 0)
-        self.isSilent = isSilent
+        self.isCamera = isCamera
     }
 
     init(_ channel: OpenChannel, facts: String) {
@@ -89,6 +91,7 @@ struct FreeMix: View {
     @State private var browser: WebPage?
     @AppStorage(PreviewSound.key) private var hasSound = true
 
+    private var isCamera: Bool { cards.first?.isCamera ?? false }
     private var plays: Bool { (isLive ? previewsLive : previewsFilms) && !radio.isOn }
 
     var body: some View {
@@ -103,7 +106,7 @@ struct FreeMix: View {
                 lockTour: lockTour(all), floatingTour: floatingTour(all)
             ) {
                 HStack(spacing: 8) {
-                    if plays, shown.contains(where: { !$0.isSilent }) { PreviewSoundButton() }
+                    if plays, shown.contains(where: { !$0.isSilent }) { PreviewSoundButton(isCamera: isCamera) }
                     ShuffleButton()
                 }
             } card: { card, isCentered in
@@ -138,11 +141,14 @@ extension FreeMix {
 
 /// YouTube, oynatıcısının üstüne yazı veya düğme konmasına izin vermez. Bu yüzden ad ve düğmeler görüntünün altındadır.
 private struct FreeMixCard: View {
-    @AppStorage(PreviewSound.key) private var hasSound = true
+    @AppStorage(PreviewSound.key) private var previewSound = true
+    @AppStorage(PreviewSound.cameraKey) private var cameraSound = false
     let card: FreeCard
     let list: WebVideoList
     let isPlaying: Bool
     let openPage: (URL) -> Void
+
+    private var hasSound: Bool { card.isCamera ? cameraSound : previewSound }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -242,7 +248,7 @@ extension FreeCard {
 
     static func cards(_ list: WebVideoList) -> [FreeCard] {
         let isCamera = list.videos.allSatisfy { cameraIDs.contains($0.id) }
-        return unique(list.videos.map { FreeCard($0, isSilent: isCamera) })
+        return unique(list.videos.map { FreeCard($0, isCamera: isCamera) })
     }
 
     private static let cameraIDs = Set(WebVideoList.cameras.flatMap(\.videos).map(\.id))

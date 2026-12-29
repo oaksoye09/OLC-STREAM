@@ -50,6 +50,7 @@ struct ScanView: View {
     /// Kanal açılırken bağlantı bırakılır, çoğu hesap tek bağlantıya izin verir.
     @State private var isPaused = false
 
+    @AppStorage(PreviewSound.cameraKey) private var camerasHaveSound = false
     @AppStorage(CardDuration.key) private var chosenSeconds = CardDuration.automatic
     private var seconds: Double { chosenSeconds > 0 ? Double(chosenSeconds) : 12 }
 
@@ -96,7 +97,14 @@ struct ScanView: View {
         .navigationTitle("Tara")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.hidden, for: .tabBar)
-        .toolbar { DurationMenu() }
+        .toolbar {
+            if scan == .cameras {
+                PreviewSoundButton(isCamera: true)
+                    // Oynatıcı yeni sesle baştan kurulur, süre onu bekler.
+                    .onChange(of: camerasHaveSound) { isPlaying = false }
+            }
+            DurationMenu()
+        }
         .stopsRadio()
         .onAppear {
             // Alttaki sayfanın ön izlemesi bağlantısını bıraksın.
@@ -166,8 +174,10 @@ struct ScanView: View {
 
     /// Art arda gelen YouTube yayınları aynı oynatıcıda değişir, her birinde baştan kurulmaz.
     private func playerID(of item: ScanItem) -> String {
-        if case .video(_, let list) = item { "youtube-\(WebVideoList.cameras.contains(list))" } else { "\(index)" }
+        if case .video(_, let list) = item { "youtube-\(isMuted(list))" } else { "\(index)" }
     }
+
+    private func isMuted(_ list: WebVideoList) -> Bool { WebVideoList.cameras.contains(list) && !camerasHaveSound }
 
     @ViewBuilder
     private func player(of item: ScanItem) -> some View {
@@ -178,7 +188,7 @@ struct ScanView: View {
             TitlePreview(item: media, hasSound: true, yieldsToMusic: false, onReady: ready, onFailure: advance)
         case .video(let video, let list):
             YouTubePlayer(
-                video: video, isMuted: WebVideoList.cameras.contains(list), showsControls: false, onFailure: advance, openPage: { _ in },
+                video: video, isMuted: isMuted(list), showsControls: false, onFailure: advance, openPage: { _ in },
                 onPlaying: ready
             )
         case .camera(let camera):
