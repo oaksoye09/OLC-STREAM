@@ -248,6 +248,7 @@ private struct CatalogList: View {
         recentShelf
         OnAirFilms(allowsPreview: false)
         favoriteShelf
+        newestChannels
         RowGroup(title: "Kategoriler") {
             ForEach(catalog.liveSections.arranged(by: model.order(of: .groups, in: kind), id: \.group.rawValue)) { group in
                 let count = group.sections.reduce(0) { $0 + $1.items.count }
@@ -309,6 +310,17 @@ private struct CatalogList: View {
     }
 
     @ViewBuilder
+    private var newestChannels: some View {
+        if !catalog.newest.isEmpty {
+            Shelf(title: "Yeni eklenen kanallar") {
+                NavigationLink("Tümü", value: Newest())
+            } content: {
+                ForEach(catalog.newest.prefix(12)) { ChannelCard(item: $0) }
+            }
+        }
+    }
+
+    @ViewBuilder
     private var favoriteShelf: some View {
         let favorites = model.favorites.filter { $0.kind == kind }
         if !favorites.isEmpty {
@@ -355,7 +367,7 @@ struct CountRow: View {
     }
 }
 
-/// Kategorinin kendi yeni kanalları, listenin başında. Eskiden Canlı'nın başında hepsi karışık dururdu.
+/// Kategorinin kendi yeni kanalları, listenin başında.
 private struct NewestRow: View {
     let channels: [MediaItem]
 
