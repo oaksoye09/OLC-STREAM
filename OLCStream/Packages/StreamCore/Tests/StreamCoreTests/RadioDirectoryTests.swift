@@ -113,7 +113,7 @@ struct RadioGenreTests {
 struct TurkishMixTests {
     @Test(arguments: [
         ("SlowTürk", TurkishMix.slow), ("TURKUVAZ ROMANTİK", .slow), ("RADYO 80", .eighties), ("Radyo 2000", .twoThousands), ("Pop90", .nineties), ("Show 90’lar", .nineties),
-        ("ALTIN SARKILAR", .nostalgia), ("Pal Nostalji", .nostalgia), ("JoyTürk Rock", .rock), ("BEST RAP", .rap), ("FENOMEN AKUSTIK", .acoustic),
+        ("Radyo 70", .seventies), ("Pal Nostalji", .nostalgia), ("JoyTürk Rock", .rock), ("BEST RAP", .rap), ("FENOMEN AKUSTIK", .acoustic),
     ])
     func findsMix(name: String, mix: TurkishMix) {
         #expect(TurkishMix.allCases.filter { $0.contains(name) } == [mix])

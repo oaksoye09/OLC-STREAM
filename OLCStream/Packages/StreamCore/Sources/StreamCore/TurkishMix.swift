@@ -2,11 +2,13 @@ import Foundation
 
 /// Türkiye'deki radyolardan Türkçe şarkı çalan alt türler. Etiketler yabancı şarkı çalanları da içerdiğinden yalnızca ada bakılır.
 public enum TurkishMix: String, CaseIterable, Sendable {
-    case slow, eighties, nineties, twoThousands, nostalgia, rock, rap, acoustic
+    case slow, sixties, seventies, eighties, nineties, twoThousands, nostalgia, rock, rap, acoustic
 
     public var title: String {
         switch self {
         case .slow: "Türkçe slow"
+        case .sixties: "Türkçe 60'lar"
+        case .seventies: "Türkçe 70'ler"
         case .eighties: "Türkçe 80'ler"
         case .nineties: "Türkçe 90'lar"
         case .twoThousands: "Türkçe 2000'ler"
@@ -24,7 +26,9 @@ public enum TurkishMix: String, CaseIterable, Sendable {
         func hasYear(_ year: String) -> Bool { key.range(of: "(^|[^0-9.,])\(year)(?![0-9.,])", options: .regularExpression) != nil }
         return switch self {
         case .slow: has("slow", "romantik", "ask fm") && !has("lhoutte", "radyo slow time")
-        // Adında 80 geçen tek radyo var, o yılları da çalan eski şarkı radyoları eklenir.
+        // Adında yılı yazan radyo çok az, o yılları da çalan eski şarkı radyoları eklenir.
+        case .sixties: hasYear("60") || has("altmislar", "45lik", "altin sark")
+        case .seventies: hasYear("70") || has("yetmisler", "45lik", "altin sark", "dejavu")
         case .eighties: hasYear("80") || has("seksen", "45lik", "dejavu")
         case .nineties: hasYear("90")
         // Son ikisi 90'lar ve 2000'leri birlikte çalar. "Energy 2000" yabancı şarkı çalar.
