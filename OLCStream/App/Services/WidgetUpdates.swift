@@ -16,6 +16,7 @@ final class WidgetUpdates {
     private var radioTask: Task<Void, Never>?
     /// Son çalan radyoların küçük resimleri.
     private var radioPictures: [URL: Data] = [:]
+    private var radioDownloads: [URL: Task<Data?, Never>] = [:]
 
     /// Uygulama askıya alınınca iPhone bağlantıyı kapatır, dönünce yeniden açılır.
     func start() {
@@ -75,6 +76,9 @@ final class WidgetUpdates {
         let movies = await newest(.movie)
         let series = await newest(.series)
         let watching = await titles(model.continueWatching.prefix(8).map { ($0.item, $0.fraction) }, model)
+        var seen = Set<String>()
+        let known = (model.favorites + model.recents).filter { $0.kind == .live && seen.insert($0.id).inserted }
+        let channels = await titles(known.prefix(16).map { ($0, nil) }, model)
         let picks = await titles(Self.picks(model, without: addons).map { ($0, nil) }, model)
         var genres: [String: [WidgetFeed.Title]] = [:]
         for (kind, genre) in await Self.chosenGenres() {
@@ -89,7 +93,8 @@ final class WidgetUpdates {
         AppLinks.keep(listed)
         listed = []
         (feed.movies, feed.series, feed.watching, feed.picks) = (movies, series, watching, picks)
-        for kind in ["sonFilmler", "sonDiziler", "devamEt", "neIzlemeli"] { WidgetCenter.shared.reloadTimelines(ofKind: kind) }
+        feed.channels = channels
+        for kind in ["kanallarim", "sonFilmler", "sonDiziler", "devamEt", "neIzlemeli"] { WidgetCenter.shared.reloadTimelines(ofKind: kind) }
     }
 
     /// Rastgele türlerden rastgele film ve diziler.
@@ -133,38 +138,46 @@ final class WidgetUpdates {
     /// Radyo başlayınca, durunca veya şarkı değişince çağrılır.
     func radioChanged(_ radio: RadioPlayer) {
         radioTask?.cancel()
+        // Arka planda çalan film veya kanal radyo widget'ında görünmez.
+        guard !radio.isVideoSound else {
+            guard feed.playing?.isOn == true else { return }
+            feed.playing?.isOn = false
+            return Self.reloadRadio()
+        }
+        // Şarkıcının resmi, o yoksa radyonun simgesi.
+        let pictures = [radio.picture, radio.station?.logo].compactMap(\.self)
+        // Widget düğmeye basılınca hemen okur: çalan radyo resim beklenmeden yazılır, resim gelince eklenir.
+        feed.playing = radio.station.map {
+            WidgetFeed.Playing(
+                station: $0.shareable, song: radio.song?.title, artist: radio.song?.artist, isOn: radio.isOn,
+                picture: pictures.lazy.compactMap { self.radioPictures[$0] }.first, startedBy: radio.widgetStation)
+        }
+        let id = radio.station?.id
         radioTask = Task {
-            guard (try? await Task.sleep(for: .milliseconds(500))) != nil else { return }
-            // Arka planda çalan film veya kanal radyo widget'ında görünmez.
-            if radio.isVideoSound {
-                guard feed.playing?.isOn == true else { return }
-                feed.playing?.isOn = false
-                for kind in ["simdiCalan", "radyo"] { WidgetCenter.shared.reloadTimelines(ofKind: kind) }
-                return
+            guard (try? await Task.sleep(for: .milliseconds(300))) != nil else { return }
+            Self.reloadRadio()
+            for url in pictures {
+                if radioPictures[url] != nil { return }
+                guard let picture = await radioPicture(url) else { continue }
+                guard !Task.isCancelled, feed.playing?.station.id == id else { return }
+                feed.playing?.picture = picture
+                return Self.reloadRadio()
             }
-            var playing = radio.station.map {
-                WidgetFeed.Playing(station: $0.shareable, song: radio.song?.title, artist: radio.song?.artist, isOn: radio.isOn)
-            }
-            // Şarkıcının resmi, o yoksa radyonun simgesi.
-            for url in [radio.picture, radio.station?.logo].compactMap(\.self) {
-                playing?.picture = await radioPicture(url)
-                if playing?.picture != nil { break }
-            }
-            guard !Task.isCancelled else { return }
-            feed.playing = playing
-            for kind in ["simdiCalan", "radyo"] { WidgetCenter.shared.reloadTimelines(ofKind: kind) }
         }
     }
-}
 
-extension WidgetUpdates {
-    /// Şarkı veya durum değişince indirme yarıda kesilip baştan başlamaz.
+    private static func reloadRadio() {
+        for kind in ["simdiCalan", "radyo"] { WidgetCenter.shared.reloadTimelines(ofKind: kind) }
+    }
+
+    /// Şarkı veya durum değişince indirme yarıda kesilip baştan başlamaz, açılmayan resim yeniden denenmez.
     private func radioPicture(_ url: URL) async -> Data? {
-        if let known = radioPictures[url] { return known }
-        let found = await Task { await WidgetPicture.load(url, width: 480) }.value
-        if radioPictures.count > 20 { radioPictures = [:] }
-        radioPictures[url] = found
-        return found
+        if radioDownloads.count > 40 { (radioDownloads, radioPictures) = ([:], [:]) }
+        let download = radioDownloads[url] ?? Task { await WidgetPicture.load(url, width: 480) }
+        radioDownloads[url] = download
+        let picture = await download.value
+        if let picture { radioPictures[url] = picture }
+        return picture
     }
 }
 
@@ -189,5 +202,6 @@ struct WidgetContent: ViewModifier {
     private var shown: [String] {
         [MediaKind.movie, .series].flatMap { (model.catalog(of: $0)?.newest ?? []).map(\.id) }
             + model.continueWatching.prefix(8).map(\.id)
+            + (model.favorites.filter { $0.kind == .live }.prefix(16) + model.recents.filter { $0.kind == .live }.prefix(8)).map(\.id)
     }
 }

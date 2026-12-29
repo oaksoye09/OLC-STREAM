@@ -17,7 +17,7 @@ struct OLCStreamApp: App {
         // Widget uygulamayı ekrana getirmeden başlatabilir, düğmenin durumu yine de okunabilsin.
         RadioRemote.toggle = {
             WidgetUpdates.shared.start()
-            RadioPlayer.shared.toggle($0)
+            await RadioPlayer.shared.toggleFromWidget($0)
         }
         RadioRemote.toggleTour = {
             WidgetUpdates.shared.start()
@@ -27,9 +27,12 @@ struct OLCStreamApp: App {
         RadioRemote.changeTour = {
             WidgetUpdates.shared.start()
             WidgetUpdates.shared.tourChanged($0)
-            RadioPlayer.shared.change($0)
+            await RadioPlayer.shared.change($0)
         }
-        RadioRemote.skip = { RadioPlayer.shared.skip() }
+        RadioRemote.skip = { step, tour, station in
+            WidgetUpdates.shared.start()
+            await RadioPlayer.shared.skip(step, tour: tour, station: station)
+        }
     }
 
     var body: some Scene {

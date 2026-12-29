@@ -24,6 +24,14 @@ struct ContinueWidget: Widget {
     }
 }
 
+/// Favori ve son izlenen kanallar.
+struct ChannelsWidget: Widget {
+    var body: some WidgetConfiguration {
+        AccountTitles.configuration(kind: "kanallarim", title: "Kanallarım") { $0.channels ?? [] }
+            .description("Favori ve son izlediğin canlı kanallar. Dokununca kanal açılır.")
+    }
+}
+
 /// Hesaplardaki filmlerden ve dizilerden rastgele öneriler.
 struct WhatToWatchWidget: Widget {
     var body: some WidgetConfiguration {
@@ -87,7 +95,7 @@ private struct EditableProvider: AppIntentTimelineProvider {
             entry.title = "\(title) · \(genre)"
             films = feed.genres?[TitleChoice.key(kind: kind, genre: genre)] ?? []
         }
-        return (entry, choice.order == .shuffled ? films.shuffled() : films)
+        return (entry, choice.order == .shuffled ? films.shuffledForToday() : films)
     }
 }
 
@@ -131,6 +139,7 @@ extension WidgetFeed {
                 if !feed.series.isEmpty { kept.series = feed.series }
                 if !feed.movies.isEmpty || !feed.series.isEmpty || !feed.watching.isEmpty { kept.watching = feed.watching }
                 if let picks = feed.picks, !picks.isEmpty { kept.picks = picks }
+                if let channels = feed.channels { kept.channels = channels }
                 if let airings = feed.airings { kept.airings = airings }
                 if let genres = feed.genres { kept.genres = (kept.genres ?? [:]).merging(genres.filter { !$0.value.isEmpty }) { $1 } }
                 if let tour = feed.tour { kept.tour = tour }
@@ -151,5 +160,18 @@ extension WidgetFeed {
     /// Uygulama çalışmıyorsa radyo da çalmıyordur.
     private static func stopped(_ playing: Playing?) -> Playing? {
         playing.map { Playing(station: $0.station, song: nil, artist: nil, isOn: false, picture: $0.picture) }
+    }
+}
+
+extension [WidgetFeed.Title] {
+    /// Karışık ama gün boyu aynı sıra: geri düğmesi gerçekten bir öncekini getirir.
+    fileprivate func shuffledForToday() -> Self {
+        var state = UInt64(Date.now.timeIntervalSince1970 / 86400)
+        var mixed = self
+        for index in mixed.indices.reversed() {
+            state = state &* 6_364_136_223_846_793_005 &+ 1_442_695_040_888_963_407
+            mixed.swapAt(index, Int((state >> 33) % UInt64(index + 1)))
+        }
+        return mixed
     }
 }

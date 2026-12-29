@@ -1,4 +1,5 @@
 import Foundation
+import StreamCore
 
 /// Sahibinin YouTube'da herkese açık yayınladığı video veya canlı yayın.
 struct WebVideo: Identifiable, Hashable, Decodable {
@@ -35,6 +36,8 @@ struct WebVideoList: Identifiable, Hashable, Decodable {
 
     static let cameras = live.filter { $0.title.hasPrefix("Kameralar") }
 
+    static let turkey = cameras.first { $0.title == "Kameralar: Türkiye" }
+
     /// Adı "Ülke: Şehir" olan kameralar ülke ülke, alfabetik.
     static let camerasByCountry: [WebVideoList] = {
         let abroad = cameras.first { $0.title == "Kameralar: diğer ülkeler" }?.videos ?? []
@@ -45,6 +48,29 @@ struct WebVideoList: Identifiable, Hashable, Decodable {
         }
         .map { WebVideoList(title: $0.key, videos: $0.value) }
         .sorted { $0.title.compare($1.title, locale: Locale(identifier: "tr_TR")) == .orderedAscending }
+    }()
+}
+
+/// Bir ilin kameraları: belediyenin kendi adresinden oynayanlar ve sahibinin YouTube yayınları.
+struct CameraProvince: Identifiable, Hashable {
+    var id: String { name }
+    let name: String
+    let direct: [TrafficCamera]
+    let videos: [WebVideo]
+
+    var count: Int { direct.count + videos.count }
+    /// Adlarda il yinelenmez.
+    var list: WebVideoList {
+        WebVideoList(title: name, videos: videos.map { WebVideo(id: $0.id, name: String($0.name.dropFirst(name.count + 2)), channel: $0.channel) })
+    }
+
+    /// Adı "İl: Yer" olan kameralar il il, alfabetik.
+    static let all: [CameraProvince] = {
+        let videos = Dictionary(grouping: WebVideoList.turkey?.videos ?? []) { String($0.name.prefix { $0 != ":" }) }
+        let direct = Dictionary(grouping: CameraRegion.turkishViews, by: \.place)
+        return Set(videos.keys).union(direct.keys)
+            .map { CameraProvince(name: $0, direct: direct[$0] ?? [], videos: videos[$0] ?? []) }
+            .sorted { $0.name.compare($1.name, locale: Locale(identifier: "tr_TR")) == .orderedAscending }
     }()
 }
 

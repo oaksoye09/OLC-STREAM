@@ -51,7 +51,7 @@ struct FilmChoice: WidgetConfigurationIntent {
     var origin: FilmOrigin
 }
 
-/// Widget'taki ileri düğmesi: sıradaki yapımlar hemen gelir.
+/// Widget'taki geri ve ileri düğmeleri: önceki veya sıradaki yapımlar hemen gelir.
 struct ShowNextTitles: AppIntent {
     static let title: LocalizedStringResource = "Sıradaki"
     static let isDiscoverable = false
@@ -61,10 +61,16 @@ struct ShowNextTitles: AppIntent {
 
     init() {}
 
-    init(kind: String) { self.kind = kind }
+    @Parameter(title: "Adım", default: 1)
+    var step: Int
+
+    init(kind: String, step: Int) {
+        self.kind = kind
+        self.step = step
+    }
 
     func perform() async throws -> some IntentResult {
-        UserDefaults.standard.set(Self.skipped(in: kind) + 1, forKey: Self.key(kind))
+        UserDefaults.standard.set(Self.skipped(in: kind) + step, forKey: Self.key(kind))
         return .result()
     }
 
@@ -97,9 +103,11 @@ struct FilmEntry: TimelineEntry {
         let pages = max(1, all.count / count)
         let turn = Int(Date.now.timeIntervalSince1970 / interval)
         let first = turn + ShowNextTitles.skipped(in: kind)
+        // Geri düğmesiyle eksiye düşse de sayfa numarası eksi olmaz.
+        func page(_ step: Int) -> Int { ((first + step) % pages + pages) % pages }
         let entries = (0..<20).map { step in
             var entry = self
-            entry.films = Array(all.dropFirst((first + step) % pages * count).prefix(count))
+            entry.films = Array(all.dropFirst(page(step) * count).prefix(count))
             // Kilit ekranında resim görünmez, widget'ın belleğini doldurmasın.
             if family == .accessoryRectangular || family == .accessoryInline { entry.films = entry.films.map(\.withoutPicture) }
             return step == 0
@@ -223,7 +231,7 @@ struct FilmsView: View {
                     }
                     .lineLimit(1)
                     Spacer(minLength: 0)
-                    nextButton
+                    stepButtons
                 }
             }
             .widgetURL(film.link)
@@ -232,7 +240,7 @@ struct FilmsView: View {
                 HStack {
                     Text(entry.title).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
                     Spacer()
-                    nextButton
+                    stepButtons
                 }
                 ForEach(rows, id: \.first?.id) { row in
                     HStack(alignment: .top, spacing: 10) {
@@ -245,13 +253,20 @@ struct FilmsView: View {
         }
     }
 
-    private var nextButton: some View {
-        Button(intent: ShowNextTitles(kind: entry.kind)) {
-            Image(systemName: "forward.fill").font(.caption).padding(6).contentShape(.rect)
+    private var stepButtons: some View {
+        HStack(spacing: family == .systemSmall ? 2 : 14) {
+            stepButton("Önceki", symbol: "backward.fill", step: -1)
+            stepButton("Sıradaki", symbol: "forward.fill", step: 1)
+        }
+    }
+
+    private func stepButton(_ title: String, symbol: String, step: Int) -> some View {
+        Button(intent: ShowNextTitles(kind: entry.kind, step: step)) {
+            Image(systemName: symbol).font(.caption).padding(.horizontal, 6).padding(.vertical, 8).contentShape(.rect)
         }
         .buttonStyle(.plain)
         .foregroundStyle(.tint)
-        .accessibilityLabel("Sıradaki")
+        .accessibilityLabel(title)
     }
 
     private var rows: [[WidgetFeed.Title]] {

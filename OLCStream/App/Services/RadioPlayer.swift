@@ -67,6 +67,12 @@ final class RadioPlayer {
     /// Widget'ın gezdirdiği radyolar, karıştırılmamış sırayla.
     @ObservationIgnored private var tourStations: [RadioStation] = []
     @ObservationIgnored private var isTourShuffled = false
+    @ObservationIgnored private var lockStays = false
+    @ObservationIgnored private var tourList: String?
+    /// Gezerken geri düğmesine basıldıysa -1.
+    @ObservationIgnored private var scanStep = 1
+    /// Tek radyolu widget'ın başlattığı radyo.
+    @ObservationIgnored private(set) var widgetStation: String?
     /// Kartlar ekran kilitliyken veya uygulama arka plandayken sesle sürüyor.
     @ObservationIgnored private(set) var isLockTour = false
     @ObservationIgnored private var lockTracks: [LockTrack] = []
@@ -78,7 +84,7 @@ final class RadioPlayer {
     @ObservationIgnored private var heldBeforeLock = false
     @ObservationIgnored private let directory: RadioDirectory
     @ObservationIgnored private let player = AVPlayer()
-    /// Kilit ekranındaki ileri ve geri düğmelerinin gezdiği liste.
+    /// Kilit ekranındaki ve widget'taki ileri ve geri düğmelerinin gezdiği liste.
     @ObservationIgnored private var list: [RadioStation] = []
     @ObservationIgnored private var statusObservation: NSKeyValueObservation?
     @ObservationIgnored private var playerObservation: NSKeyValueObservation?
@@ -113,6 +119,11 @@ final class RadioPlayer {
     }
 
     func play(_ station: RadioStation, in list: [RadioStation]) {
+        widgetStation = nil
+        select(station, in: list)
+    }
+
+    private func select(_ station: RadioStation, in list: [RadioStation]) {
         // Zaten çalan radyo kesilip yeniden bağlanmaz: tek bağlantılı hesap ikinci bağlantıyı reddeder.
         if self.station?.id == station.id, isOn {
             stay()
@@ -129,6 +140,7 @@ final class RadioPlayer {
     func scan(_ stations: [RadioStation], seconds: Double? = nil, repeats: Bool = false) {
         stay()
         guard !stations.isEmpty else { return }
+        widgetStation = nil
         isScanning = true
         scanOrder = stations
         scanSeconds = seconds
@@ -142,9 +154,11 @@ final class RadioPlayer {
                     guard scanOrder.indices.contains(scanIndex) else { break }
                     let station = scanOrder[scanIndex]
                     skipsStation = false
+                    scanStep = 1
                     // İki radyo arasında ses yokken iPhone uygulamayı uyutmasın.
                     stayAwake()
-                    tune(to: station, in: scanOrder)
+                    // Zaten çalan radyo kesilmez.
+                    if self.station?.id == station.id, isOn { list = scanOrder } else { tune(to: station, in: scanOrder) }
                     var heard = 0
                     var step = 0
                     // Süre çalarken değişebilir, bu yüzden her adımda yeniden okunur.
@@ -158,7 +172,8 @@ final class RadioPlayer {
                         step += 1
                     }
                     if heard > 0 { hasSound = true }
-                    scanIndex += 1
+                    // İlk radyodayken geri basılırsa sonuncuya döner.
+                    scanIndex = scanStep < 0 && scanIndex == 0 ? scanOrder.count - 1 : scanIndex + scanStep
                 }
                 // Hiçbiri açılmadıysa internet yoktur, boşuna dönülmez.
             } while repeats && hasSound
@@ -167,22 +182,26 @@ final class RadioPlayer {
         }
     }
 
-    /// Widget'tan süre veya sıra değişince çalan radyo kesilmez, yalnızca sonrakiler değişir.
-    func change(_ tour: RadioTour) {
-        guard isScanning, !isLockTour, !tourStations.isEmpty else { return }
-        scanSeconds = Double(max(5, tour.seconds))
-        guard tour.isShuffled != isTourShuffled else { return }
-        isTourShuffled = tour.isShuffled
-        let first = tourStations.firstIndex { $0.id == station?.id } ?? 0
-        let rest = Array(tourStations[(first + 1)...] + tourStations[..<first])
-        scanOrder = [tourStations[first]] + (tour.isShuffled ? rest.shuffled() : rest)
-        scanIndex = 0
-        list = scanOrder
-    }
-
-    /// Gezerken sıradakine hemen geçer.
-    func skip() {
-        if isScanning { skipsStation = true } else if station != nil { move(1) }
+    /// Widget'tan sabit, sıralı veya karışık seçilince ya da süre değişince çalan radyo kesilmez, yalnızca sonrakiler değişir.
+    func change(_ tour: RadioTour) async {
+        guard isOn, !isLockTour else { return }
+        guard !tour.isFixed else {
+            stay()
+            return updateLockScreen()
+        }
+        let seconds = Double(max(5, tour.seconds))
+        if isScanning {
+            scanSeconds = seconds
+            if tour.isShuffled == isTourShuffled, tour.list == tourList { return }
+        }
+        if tourStations.isEmpty || tour.list != tourList { tourStations = await stations(of: tour) }
+        guard isOn, !isLockTour, let station else { return }
+        (tourList, isTourShuffled) = (tour.list, tour.isShuffled)
+        let first = tourStations.firstIndex { $0.id == station.id }
+        let rest = first.map { Array(tourStations[($0 + 1)...] + tourStations[..<$0]) } ?? tourStations
+        let order = [station] + (tour.isShuffled ? rest.shuffled() : rest)
+        guard isScanning else { return scan(order, seconds: seconds, repeats: true) }
+        (scanOrder, scanIndex, list) = (order, 0, order)
     }
 
     /// O an çalan radyoda kalır.
@@ -229,12 +248,14 @@ final class RadioPlayer {
     // MARK: - Kilit ekranında geçiş
 
     /// Uygulama arka plana geçince kartların sırası yalnızca sesle sürer.
-    func startLockTour(_ tour: LockTour, from id: String?) {
+    /// - Parameter stays: Kartlarda "Geçişi durdur" basılı: yalnızca ileri ve geri düğmesiyle geçilir.
+    func startLockTour(_ tour: LockTour, from id: String?, stays: Bool = false) {
         guard !isLockTour, tour.isAudible, tour.section.isOn, tour.section == .radio || !isOn else { return }
         lockTracks = tour.tracks()
         guard !lockTracks.isEmpty else { return }
         isLockTour = true
         lockSection = tour.section
+        lockStays = stays
         heldBeforeLock = isHeld
         runLockTour(from: lockTracks.firstIndex { $0.id == id } ?? 0)
     }
@@ -286,7 +307,7 @@ final class RadioPlayer {
                 if let next {
                     // Kilitlenirken çalan radyo kesilmez.
                     if station?.id != next.id || !isOn { tune(to: next, in: [next]) }
-                    let wanted = Int(CardDuration.seconds(or: lockSection == .radio ? 12 : 25) * 4)
+                    let wanted = lockStays ? 1_000_000 : Int(CardDuration.seconds(or: lockSection == .radio ? 12 : 25) * 4)
                     for step in 0..<(wanted + 56) where heard < wanted {
                         guard (try? await Task.sleep(for: .milliseconds(250))) != nil else { return }
                         if phase == .playing {
@@ -321,13 +342,15 @@ final class RadioPlayer {
         scanning = nil
         isScanning = false
         isTouring = false
-        tourStations = []
     }
 
     private func tune(to station: RadioStation, in list: [RadioStation]) {
         FloatingTour.shared.stop()
         self.list = list
         self.station = station
+        if let tourList, !station.isFromAccount, tourStations.contains(where: { $0.id == station.id }) {
+            UserDefaults.standard.set(station.id, forKey: Self.lastKey(tourList))
+        }
         try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .default)
         try? AVAudioSession.sharedInstance().setActive(true)
         connectCommands()
@@ -343,21 +366,67 @@ final class RadioPlayer {
         if phase == .stopped || phase == .failed { start(station) } else { pause() }
     }
 
-    /// Widget'taki düğme.
-    func toggle(_ station: RadioStation) {
-        if self.station?.id == station.id { return toggle() }
+    // MARK: - Widget
+
+    /// Tek radyolu widget'ın düğmesi. İleri düğmesiyle başka radyoya geçilmişse de çalanı durdurur.
+    func toggleFromWidget(_ station: RadioStation) async {
+        if isOn, !isVideoSound, widgetStation == station.id { return toggle() }
         // Hesaptaki radyonun adresi widget'ta yoktur.
-        guard !station.isFromAccount else { return }
+        if station.isFromAccount {
+            if self.station?.id == station.id { toggle() }
+            return
+        }
+        if self.station?.id == station.id, isOn { return toggle() }
+        if isVideoSound { stop() }
         dropLockTour()
         play(station, in: [station])
+        widgetStation = station.id
+        updateLockScreen()
+        await waitForSound()
     }
 
-    /// Widget'taki sıralı veya karışık çalma düğmesi.
+    /// Listeli widget'ın çal/durdur düğmesi.
     func toggle(_ tour: RadioTour) async {
         // Arka planda film veya kanal sesi varken basılırsa istenen durdurmak değil, radyodur.
         if isOn, !isVideoSound { return toggle() }
+        await start(tour, step: 0)
+    }
+
+    /// Önceki veya sonraki radyo. Radyo çalmıyorsa widget'ın seçiminden başlatır.
+    func skip(_ step: Int, tour: RadioTour?, station chosen: RadioStation?) async {
+        if isOn, !isVideoSound {
+            if isScanning {
+                // Süre beklenmeden geçilir, gezme sürer.
+                scanStep = step
+                skipsStation = true
+                let old = station?.id
+                for _ in 0..<8 where station?.id == old {
+                    guard (try? await Task.sleep(for: .milliseconds(100))) != nil else { return }
+                }
+                return
+            }
+            if list.count > 1 { move(step) } else if let station { await play(step, from: station) }
+            return await waitForSound()
+        }
+        if let tour { return await start(tour, step: step) }
+        guard let from = chosen ?? station else { return }
         if isVideoSound { stop() }
         dropLockTour()
+        await play(step, from: from)
+        widgetStation = chosen?.id
+        updateLockScreen()
+        await waitForSound()
+    }
+
+    /// Tek başına açılan radyonun önü ve arkası, ülkesinin çok dinlenenleridir.
+    private func play(_ step: Int, from station: RadioStation) async {
+        var stations = (try? await directory.stations(in: station.country.isEmpty ? "TR" : station.country)) ?? []
+        if !stations.contains(where: { $0.id == station.id }) { stations.insert(station, at: 0) }
+        guard stations.count > 1, let index = stations.firstIndex(where: { $0.id == station.id }) else { return }
+        select(stations[(index + step + stations.count) % stations.count], in: stations)
+    }
+
+    private func stations(of tour: RadioTour) async -> [RadioStation] {
         let found: [RadioStation]? =
             switch tour.list {
             case RadioTour.favorites: favorites
@@ -366,19 +435,43 @@ final class RadioPlayer {
             default: if let genre = RadioGenre(rawValue: tour.list) { try? await directory.stations(of: genre) } else { nil }
             }
         // Liste alınamazsa favoriler çalınır.
-        var stations = Array((found.flatMap { $0.isEmpty ? nil : $0 } ?? favorites).prefix(200))
-        let unshuffled = stations
-        if tour.isShuffled {
-            stations.shuffle()
-        } else if let current = stations.firstIndex(where: { $0.id == station?.id }) {
-            // Durdurulduğu yerden sürer.
-            stations = Array(stations[current...] + stations[..<current])
-        }
-        scan(stations, seconds: Double(max(5, tour.seconds)), repeats: true)
-        tourStations = unshuffled
+        return Array((found.flatMap { $0.isEmpty ? nil : $0 } ?? favorites).prefix(200))
+    }
+
+    private static func lastKey(_ list: String) -> String { "widgetRadyosu-\(list)" }
+
+    /// Listede en son çalan radyodan başlar, ilk kez açılıyorsa birincisinden.
+    private func start(_ tour: RadioTour, step: Int) async {
+        if isVideoSound { stop() }
+        dropLockTour()
+        let last = UserDefaults.standard.string(forKey: Self.lastKey(tour.list))
+        let stations = await stations(of: tour)
+        guard !stations.isEmpty else { return }
+        tourStations = stations
+        tourList = tour.list
         isTourShuffled = tour.isShuffled
-        // iPhone, düğmenin işi bitince uygulamayı uyutabilir: ses gelene kadar beklenir.
-        for _ in 0..<40 where isScanning && phase != .playing {
+        var order = tour.isShuffled ? stations.shuffled() : stations
+        if let index = order.firstIndex(where: { $0.id == last }) { order = Array(order[index...] + order[..<index]) }
+        if step != 0 {
+            let first = (step + order.count) % order.count
+            order = Array(order[first...] + order[..<first])
+        }
+        guard tour.isFixed else {
+            scan(order, seconds: Double(max(5, tour.seconds)), repeats: true)
+            return await waitForSound()
+        }
+        // Radyo kendiliğinden değişmez. Yalnızca hiç açılmayanın yerine sıradaki denenir.
+        for station in order.prefix(4) {
+            play(station, in: order)
+            await waitForSound()
+            guard self.station?.id == station.id, isOn || phase == .failed else { return }
+            if phase == .playing { return }
+        }
+    }
+
+    /// iPhone, düğmenin işi bitince uygulamayı uyutabilir: ses gelene kadar beklenir.
+    private func waitForSound() async {
+        for _ in 0..<32 where phase != .playing && phase != .failed || isScanning && phase == .failed {
             guard (try? await Task.sleep(for: .milliseconds(250))) != nil else { return }
         }
     }
@@ -664,7 +757,7 @@ final class RadioPlayer {
             return
         }
         guard let station, let index = list.firstIndex(of: station) else { return }
-        play(list[(index + step + list.count) % list.count], in: list)
+        select(list[(index + step + list.count) % list.count], in: list)
     }
 
     // MARK: - Kilit ekranı

@@ -106,7 +106,8 @@ public enum CameraRegion: String, CaseIterable, Identifiable, Sendable {
 
     /// Belediyelerin kendi sitesinde herkese açık yayınladığı uzak manzaralar. KVKK'nın 23 Haziran 2026 duyurusu
     /// nedeniyle yüz veya plaka seçilebilen meydan, kavşak ve çarşı kameraları buraya alınmaz.
-    private static let turkishViews: [TrafficCamera] = [
+    /// `place` ilin adıdır.
+    public static let turkishViews: [TrafficCamera] = [
         ("Kale", "Kahramanmaraş", "https://camstream.kahramanmaras.bel.tr/live/kale.stream/playlist.m3u8"),
         ("Malik Ejder Türbesi", "Kahramanmaraş", "https://camstream.kahramanmaras.bel.tr/live/malik-ejder.stream/playlist.m3u8"),
         ("Şehir merkezi", "Kahramanmaraş", "https://camstream.kahramanmaras.bel.tr/live/belediye.stream/playlist.m3u8"),

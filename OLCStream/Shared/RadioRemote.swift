@@ -18,7 +18,7 @@ struct ToggleRadio: AudioPlaybackIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult {
-        if let station = RadioStation(code: station) { RadioRemote.toggle?(station) }
+        if let station = RadioStation(code: station) { await RadioRemote.toggle?(station) }
         return .result()
     }
 }
@@ -37,29 +37,47 @@ struct ToggleRadioTour: AudioPlaybackIntent {
     @Parameter(title: "Süre")
     var seconds: Int
 
+    @Parameter(title: "Kendiliğinden değişmez", default: true)
+    var stays: Bool
+
     init() {}
 
     init(_ tour: RadioTour) {
         list = tour.list
         isShuffled = tour.isShuffled
         seconds = tour.seconds
+        stays = tour.isFixed
     }
 
     @MainActor
     func perform() async throws -> some IntentResult {
-        await RadioRemote.toggleTour?(RadioTour(list: list, isShuffled: isShuffled, seconds: seconds))
+        await RadioRemote.toggleTour?(RadioTour(list: list, isShuffled: isShuffled, seconds: seconds, stays: stays))
         return .result()
     }
 }
 
-/// Sıradaki radyoya hemen geçer, gezmeyi sürdürür.
+/// Önceki veya sonraki radyoya hemen geçer. Radyo çalmıyorsa widget'taki seçimden başlatır.
 struct SkipRadio: AudioPlaybackIntent {
-    static let title: LocalizedStringResource = "Sıradaki radyo"
+    static let title: LocalizedStringResource = "Önceki veya sonraki radyo"
     static let isDiscoverable = false
+
+    @Parameter(title: "Adım")
+    var step: Int
+
+    /// Widget'ın gezdiği liste veya tek radyosu, metin olarak.
+    @Parameter(title: "Seçim")
+    var choice: String?
+
+    init() {}
+
+    init(_ step: Int, tour: RadioTour?, station: RadioStation?) {
+        self.step = step
+        choice = tour?.code ?? station?.code
+    }
 
     @MainActor
     func perform() async throws -> some IntentResult {
-        RadioRemote.skip?()
+        await RadioRemote.skip?(step, choice.flatMap(RadioTour.init(code:)), choice.flatMap(RadioStation.init(code:)))
         return .result()
     }
 }
@@ -78,17 +96,21 @@ struct ChangeRadioTour: AudioPlaybackIntent {
     @Parameter(title: "Süre")
     var seconds: Int
 
+    @Parameter(title: "Kendiliğinden değişmez", default: true)
+    var stays: Bool
+
     init() {}
 
     init(_ tour: RadioTour) {
         list = tour.list
         isShuffled = tour.isShuffled
         seconds = tour.seconds
+        stays = tour.isFixed
     }
 
     @MainActor
     func perform() async throws -> some IntentResult {
-        RadioRemote.changeTour?(RadioTour(list: list, isShuffled: isShuffled, seconds: seconds))
+        await RadioRemote.changeTour?(RadioTour(list: list, isShuffled: isShuffled, seconds: seconds, stays: stays))
         return .result()
     }
 }
@@ -100,17 +122,49 @@ struct RadioTour: Codable, Equatable, Sendable {
 
     /// Yukarıdaki listelerden biri veya bir müzik türünün adı (`RadioGenre`).
     let list: String
-    let isShuffled: Bool
-    let seconds: Int
+    var isShuffled: Bool
+    var seconds: Int
+    /// Radyo kendiliğinden değişmez, yalnızca ileri ve geri düğmesiyle geçilir. Eski kayıtlarda boştur.
+    var stays: Bool?
+
+    var isFixed: Bool { stays ?? true }
+
+    var fixed: RadioTour {
+        var tour = self
+        tour.stays = true
+        return tour
+    }
 
     /// Widget'taki süre düğmesine her basışta sıradaki süre gelir.
     private static let steps = [10, 30, 60, 180, 300, 600, 1800, 3600]
 
     var withNextDuration: RadioTour {
-        RadioTour(list: list, isShuffled: isShuffled, seconds: Self.steps.first { $0 > seconds } ?? Self.steps[0])
+        var tour = self
+        tour.seconds = Self.steps.first { $0 > seconds } ?? Self.steps[0]
+        return tour
     }
 
-    var withOtherOrder: RadioTour { RadioTour(list: list, isShuffled: !isShuffled, seconds: seconds) }
+    /// Widget'taki düğmeye her basışta: sabit, sıralı, karışık.
+    var withNextMode: RadioTour {
+        var tour = self
+        (tour.stays, tour.isShuffled) = isFixed ? (false, false) : isShuffled ? (true, false) : (false, true)
+        return tour
+    }
+
+    /// Düğmelerde tek bir metin olarak taşınır.
+    var code: String? { (try? JSONEncoder().encode(self))?.base64EncodedString() }
+
+    init(list: String, isShuffled: Bool, seconds: Int, stays: Bool) {
+        self.list = list
+        self.isShuffled = isShuffled
+        self.seconds = seconds
+        self.stays = stays
+    }
+
+    init?(code: String) {
+        guard let data = Data(base64Encoded: code), let tour = try? JSONDecoder().decode(Self.self, from: data) else { return nil }
+        self = tour
+    }
 
     var shortDuration: String {
         switch seconds {
@@ -133,10 +187,10 @@ struct RadioTour: Codable, Equatable, Sendable {
 /// Uygulama açılırken oynatıcısını buraya bağlar. Widget'ın içinde boştur.
 @MainActor
 enum RadioRemote {
-    static var toggle: ((RadioStation) -> Void)?
+    static var toggle: (@MainActor (RadioStation) async -> Void)?
     static var toggleTour: (@MainActor (RadioTour) async -> Void)?
-    static var changeTour: ((RadioTour) -> Void)?
-    static var skip: (() -> Void)?
+    static var changeTour: (@MainActor (RadioTour) async -> Void)?
+    static var skip: (@MainActor (Int, RadioTour?, RadioStation?) async -> Void)?
 }
 
 extension RadioStation {

@@ -11,7 +11,7 @@ struct RadioWidget: Widget {
             RadioWidgetView(entry: entry).containerBackground(for: .widget) { RadioBackground(entry: entry) }
         }
         .configurationDisplayName("Radyo")
-        .description("Uygulamayı açmadan radyo çalar: tek radyo, sıralı veya karışık. Değiştirmek için widget'a uzun bas.")
+        .description("Uygulamayı açmadan radyo çalar. Radyo kendiliğinden değişmez, istersen üstündeki düğmeyle sıralı veya karışık geçişi aç. Radyoyu veya listeyi seçmek için uzun bas.")
         .supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .accessoryRectangular])
     }
 }
@@ -20,7 +20,7 @@ struct RadioWidget: Widget {
 struct RadioChoice: WidgetConfigurationIntent {
     static let title: LocalizedStringResource = "Radyo"
 
-    @Parameter(title: "Çalma", default: .single)
+    @Parameter(title: "Ne çalsın", default: .single)
     var order: RadioOrder
 
     @Parameter(title: "Radyo")
@@ -50,7 +50,7 @@ struct RadioChoice: WidgetConfigurationIntent {
     /// Tek radyo seçiliyse boştur.
     var tour: RadioTour? {
         guard order != .single else { return nil }
-        return RadioTour(list: list?.id ?? RadioTour.turkey, isShuffled: order == .shuffled, seconds: duration.seconds)
+        return RadioTour(list: list?.id ?? RadioTour.turkey, isShuffled: order == .shuffled, seconds: duration.seconds, stays: true)
     }
 }
 
@@ -60,8 +60,8 @@ enum RadioOrder: String, AppEnum {
     static let typeDisplayRepresentation: TypeDisplayRepresentation = "Çalma"
     static let caseDisplayRepresentations: [RadioOrder: DisplayRepresentation] = [
         .single: "Tek radyo",
-        .ordered: "Sıralı",
-        .shuffled: "Karışık",
+        .ordered: "Liste, sırayla",
+        .shuffled: "Liste, karışık sırayla",
     ]
 }
 
@@ -192,16 +192,20 @@ struct SetRadioTour: AppIntent {
     @Parameter(title: "Süre")
     var seconds: Int
 
+    @Parameter(title: "Kendiliğinden değişmez", default: true)
+    var stays: Bool
+
     init() {}
 
     init(_ tour: RadioTour) {
         list = tour.list
         isShuffled = tour.isShuffled
         seconds = tour.seconds
+        stays = tour.isFixed
     }
 
     func perform() async throws -> some IntentResult {
-        TourSetting.choose(RadioTour(list: list, isShuffled: isShuffled, seconds: seconds))
+        TourSetting.choose(RadioTour(list: list, isShuffled: isShuffled, seconds: seconds, stays: stays))
         return .result()
     }
 }
@@ -219,7 +223,7 @@ private struct TourSetting: Codable {
             setting.configured = configured
             setting.chosen = nil
         }
-        if let received, received.list == configured.list, received != setting.received {
+        if let received, received.stays != nil, received.list == configured.list, received != setting.received {
             setting.received = received
             setting.chosen = received
         }
@@ -233,7 +237,7 @@ private struct TourSetting: Codable {
         setting.save()
     }
 
-    private static func key(_ list: String) -> String { "radyoGezme-\(list)" }
+    private static func key(_ list: String) -> String { "radyoGecisi-\(list)" }
 
     private static func saved(_ list: String) -> TourSetting? {
         UserDefaults.standard.data(forKey: key(list)).flatMap { try? JSONDecoder().decode(TourSetting.self, from: $0) }
@@ -254,6 +258,8 @@ struct RadioEntry: TimelineEntry {
     var emptyText = "Radyo listesi alınamadı"
     /// Radyolar sıralı veya karışık geziliyorsa.
     var tour: RadioTour?
+    /// Ayarda seçilen radyo. İleri düğmesiyle başkasına geçilmiş olabilir.
+    var chosen: RadioStation?
 
     init(date: Date = .now, station: RadioStation? = nil) {
         self.date = date
@@ -319,14 +325,17 @@ private struct RadioProvider: AppIntentTimelineProvider {
         }
         var station = choice.station.flatMap { RadioStation(code: $0.id) }
         if station == nil { station = try? await RadioDirectory(http: WidgetFetcher()).stations(in: "TR").first }
-        if let playing = await WidgetFeed.current().playing, playing.isOn, playing.station.id == station?.id {
-            return await RadioEntry(playing).withLogo()
+        if let playing = await WidgetFeed.current().playing, playing.isOn, playing.station.id == station?.id || playing.startedBy != nil && playing.startedBy == station?.id {
+            var entry = RadioEntry(playing)
+            entry.chosen = station
+            return await entry.withLogo()
         }
         return await RadioEntry(station: station).withLogo()
     }
 }
 
 /// Çalan radyonun resmi bütün widget'ı kaplar. Kare olmayan logo kırpılmaz, boşluğu bulanık hali doldurur.
+/// Resmi olmayan radyoda ve henüz çalmayan listede adına göre değişen renkli bir zemin görünür.
 private struct RadioBackground: View {
     let entry: RadioEntry
     @Environment(\.widgetFamily) private var family
@@ -339,10 +348,29 @@ private struct RadioBackground: View {
                 .overlay(alignment: family == .systemMedium ? .trailing : .center) { Image(uiImage: image).resizable().scaledToFit() }
                 .overlay { LinearGradient(colors: [.black.opacity(0.15), .black.opacity(0.8)], startPoint: .top, endPoint: .bottom) }
                 .clipped()
+        } else if entry.hasColor {
+            LinearGradient(
+                colors: [Color(hue: hue, saturation: 0.7, brightness: 0.75), Color(hue: (hue + 0.12).truncatingRemainder(dividingBy: 1), saturation: 0.8, brightness: 0.3)],
+                startPoint: .topLeading, endPoint: .bottomTrailing
+            )
+            .overlay(alignment: .topLeading) {
+                Image(systemName: "radio.fill").resizable().scaledToFit().foregroundStyle(.white.opacity(0.18))
+                    .frame(width: 90).padding(12)
+            }
         } else {
             Color(.secondarySystemBackground)
         }
     }
+
+    /// Aynı ad her zaman aynı rengi alır.
+    private var hue: Double {
+        let name = entry.station?.name ?? entry.tour?.list ?? ""
+        return Double(name.unicodeScalars.reduce(7) { ($0 * 31 + Int($1.value)) % 360 }) / 360
+    }
+}
+
+extension RadioEntry {
+    fileprivate var hasColor: Bool { station != nil || tour != nil }
 }
 
 private struct TightLabel: LabelStyle {
@@ -360,7 +388,7 @@ private struct RadioWidgetView: View {
     /// Renkli ana ekran görünümünde iPhone zemini kaldırır, resim o zaman kartın içinde durur.
     @Environment(\.showsWidgetContainerBackground) private var showsBackground
 
-    private var isOnPicture: Bool { showsBackground && entry.picture != nil }
+    private var isOnPicture: Bool { showsBackground && (entry.picture != nil || entry.hasColor) }
 
     var body: some View {
         switch family {
@@ -390,13 +418,13 @@ private struct RadioWidgetView: View {
             let name = entry.station?.name ?? tourName ?? "Radyo"
             VStack(alignment: .leading, spacing: 4) {
                 HStack(alignment: .top) {
-                    if !isOnPicture { picture }
+                    // Küçük boyda üst satır düğmelerindir.
+                    if !isOnPicture, family != .systemSmall { picture }
                     Spacer(minLength: 0)
                     HStack(spacing: family == .systemSmall ? 6 : 14) {
+                        skipButton("Önceki radyo", symbol: "backward.fill", step: -1)
                         playButton
-                        if entry.tour != nil, entry.isOn {
-                            Button(intent: SkipRadio()) { symbol("forward.fill") }.accessibilityLabel("Sıradaki radyo")
-                        }
+                        skipButton("Sonraki radyo", symbol: "forward.fill", step: 1)
                     }
                     .buttonStyle(.plain)
                     .foregroundStyle(isOnPicture ? AnyShapeStyle(Color.white) : AnyShapeStyle(TintShapeStyle()))
@@ -434,20 +462,28 @@ private struct RadioWidgetView: View {
     private var playButton: some View {
         if let tour = entry.tour {
             Button(intent: ToggleRadioTour(tour)) { playSymbol }.accessibilityLabel(entry.isOn ? "Durdur" : "Çal")
-        } else if let station = entry.station {
+        } else if let station = entry.chosen ?? entry.station {
             Button(intent: ToggleRadio(station: station)) { playSymbol }.accessibilityLabel(entry.isOn ? "Durdur" : "Çal")
         }
     }
 
-    /// Karışık/sıralı ve geçiş süresi.
+    private func skipButton(_ title: String, symbol name: String, step: Int) -> some View {
+        Button(intent: SkipRadio(step, tour: entry.tour, station: entry.chosen ?? entry.station)) { symbol(name) }.accessibilityLabel(title)
+    }
+
+    /// Sabit, sıralı veya karışık. Süre yalnızca radyo kendiliğinden değişiyorken görünür.
     private func tourButtons(_ tour: RadioTour) -> some View {
         HStack(spacing: 8) {
-            tourButton(tour.withOtherOrder) {
-                Label(tour.isShuffled ? "Karışık" : "Sıralı", systemImage: tour.isShuffled ? "shuffle" : "list.number")
+            tourButton(tour.withNextMode) {
+                Label(
+                    tour.isFixed ? "Sabit" : tour.isShuffled ? "Karışık" : "Sıralı",
+                    systemImage: tour.isFixed ? "pin.fill" : tour.isShuffled ? "shuffle" : "list.number")
             }
-            .accessibilityHint(tour.isShuffled ? "Sıralı çalmaya geçer" : "Karışık çalmaya geçer")
-            tourButton(tour.withNextDuration) { Label(tour.shortDuration, systemImage: "timer") }
-                .accessibilityHint("Geçiş süresini değiştirir")
+            .accessibilityHint("Sabit, sıralı ve karışık arasında geçer")
+            if !tour.isFixed {
+                tourButton(tour.withNextDuration) { Label(tour.shortDuration, systemImage: "timer") }
+                    .accessibilityHint("Geçiş süresini değiştirir")
+            }
         }
         .buttonStyle(.plain)
         .padding(.top, 2)
@@ -474,14 +510,13 @@ private struct RadioWidgetView: View {
     private var playSymbol: some View { symbol(entry.isOn ? "pause.fill" : "play.fill") }
 
     private func symbol(_ name: String) -> some View {
-        Image(systemName: name).font(hasTwoButtons ? .body : .title3).frame(width: buttonSize, height: buttonSize)
+        Image(systemName: name).font(family == .systemSmall ? .body : .title3).frame(width: buttonSize, height: buttonSize)
             .background(isOnPicture ? AnyShapeStyle(Color.black.opacity(0.45)) : AnyShapeStyle(TintShapeStyle().opacity(0.2)), in: .circle)
     }
 
-    /// Küçük boyda iki düğme varken resme yer kalsın diye düğmeler küçülür.
-    private var hasTwoButtons: Bool { family == .systemSmall && entry.tour != nil && entry.isOn }
-    private var buttonSize: CGFloat { hasTwoButtons ? 36 : 44 }
-    private var pictureSize: CGFloat { family == .systemLarge ? 190 : hasTwoButtons ? 48 : 52 }
+    /// Küçük boyda üç düğme yan yana sığar.
+    private var buttonSize: CGFloat { family == .systemSmall ? 38 : 44 }
+    private var pictureSize: CGFloat { family == .systemLarge ? 190 : 52 }
 
     @ViewBuilder
     private var picture: some View {

@@ -472,19 +472,20 @@ struct RadioBar: View {
                 StationLogo(station: station, picture: radio.picture)
                 VStack(alignment: .leading) {
                     Text(station.name).font(.headline).lineLimit(1)
-                    Text(status).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                    if radio.isScanning || radio.isTouring {
+                        Button("Burada kal") { radio.stay() }.font(.subheadline.weight(.semibold)).labelStyle(.titleOnly)
+                    } else {
+                        Text(status).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                    }
                 }
                 Spacer(minLength: 0)
                 if radio.phase == .opening { ProgressView() }
-                if radio.isScanning || radio.isTouring {
-                    Button("Burada kal") { radio.stay() }
-                        .font(.subheadline.weight(.semibold))
-                        .labelStyle(.titleOnly)
-                }
                 let isOn = radio.isOn
-                HStack(spacing: 14) {
+                HStack(spacing: 2) {
+                    button("Önceki radyo", symbol: "backward.fill") { Task { await radio.skip(-1, tour: nil, station: nil) } }
                     button(isOn ? "Duraklat" : "Çal", symbol: isOn ? "pause.fill" : "play.fill") { radio.toggle() }
                         .font(.title2)
+                    button("Sonraki radyo", symbol: "forward.fill") { Task { await radio.skip(1, tour: nil, station: nil) } }
                     button("Radyoyu kapat", symbol: "xmark") { radio.close() }
                 }
             }
@@ -502,7 +503,7 @@ struct RadioBar: View {
     /// Parmağın rahat bulacağı büyüklükte düğme.
     private func button(_ title: String, symbol: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Image(systemName: symbol).frame(width: 48, height: 48).contentShape(.rect)
+            Image(systemName: symbol).frame(width: 44, height: 48).contentShape(.rect)
         }
         .buttonStyle(.plain)
         .foregroundStyle(.tint)
