@@ -29,6 +29,10 @@ struct TrafficCameraTests {
         let cameras = try await CameraRegion.losAngeles.cameras(http: CameraServer(host: "cwwp2.dot.ca.gov", body: body))
         #expect(cameras.map(\.name) == ["I-110: Avenue 26 Off Ramp", "I-5: Olive Ave"])
         #expect(cameras.first?.place == "Alhambra")
+        #expect(cameras.first?.region?.country == "ABD")
+        #expect(cameras.first?.region?.area == "Los Angeles")
+        #expect(CameraRegion.turkishViews.first?.region?.country == "Türkiye")
+        #expect(CameraRegion.turkey.area == nil && CameraRegion.iceland.area == nil)
         #expect(cameras.first?.picture?.absoluteString == "https://k.test/a.jpg")
     }
 
