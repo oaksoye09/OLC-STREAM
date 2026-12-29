@@ -38,7 +38,10 @@ struct WeatherChoice: WidgetConfigurationIntent {
     @Parameter(title: "Küçük boyda", default: .forecast)
     var smallLayout: SmallWeather
 
-    /// Kilit ekranında yalnızca yer seçilir, zemini ve simge rengini iPhone belirler.
+    @Parameter(title: "Ne göstersin", default: .range)
+    var lock: LockWeather
+
+    /// Kilit ekranında yer ve gösterilecek bilgi seçilir, zemini ve simge rengini iPhone belirler.
     static var parameterSummary: some ParameterSummary {
         When(widgetFamily: .equalTo, .systemSmall) {
             Summary {
@@ -67,6 +70,7 @@ struct WeatherChoice: WidgetConfigurationIntent {
                 } otherwise: {
                     Summary {
                         \.$location
+                        \.$lock
                     }
                 }
             }
@@ -244,6 +248,7 @@ struct WeatherEntry: TimelineEntry {
     var isEveryTwoHours = false
     var isDaily = false
     var small = SmallWeather.now
+    var lock = LockWeather.range
     var emptyText = "Uzun bas, Widget'ı Düzenle'den yerini seç"
 }
 
@@ -270,6 +275,7 @@ struct WeatherWidgetProvider: AppIntentTimelineProvider {
         entry.isEveryTwoHours = choice.isEveryTwoHours
         entry.isDaily = ShowWeatherDays.isDaily
         entry.small = choice.smallLayout
+        entry.lock = choice.lock
         return entry
     }
 
@@ -363,18 +369,20 @@ struct WeatherWidgetView: View {
     var body: some View {
         switch family {
         case .accessoryInline:
-            if let weather = entry.weather { Label("\(weather.temperatureText) \(weather.summary)", systemImage: weather.symbol) } else { Text("Hava") }
+            if let lockFact { Label(lockFact.text, systemImage: lockFact.symbol) } else { Text("Hava") }
         case .accessoryCircular:
             VStack(spacing: 0) {
-                Image(systemName: entry.weather?.symbol ?? "cloud.sun")
-                Text(entry.weather?.temperatureText ?? "–").font(.headline)
+                Image(systemName: lockFact?.symbol ?? "cloud.sun")
+                Text(lockFact?.short ?? "–").font(.headline).minimumScaleFactor(0.7).lineLimit(1)
             }
+            .accessibilityElement()
+            .accessibilityLabel(lockFact?.text ?? "Hava")
         case .accessoryRectangular:
             HStack {
-                Image(systemName: entry.weather?.symbol ?? "cloud.sun").font(.title2)
+                Image(systemName: lockFact?.symbol ?? "cloud.sun").font(.title2)
                 VStack(alignment: .leading) {
-                    Text(entry.weather?.temperatureText ?? "–").font(.headline)
-                    if let summary = entry.weather?.summary, !summary.isEmpty { Text(summary) }
+                    Text(lockFact?.text ?? "–").font(.headline).minimumScaleFactor(0.8)
+                    if let title = lockFact?.title, !title.isEmpty { Text(title) }
                     Text([entry.place ?? "Yerini seç", rainText].compactMap { $0 }.joined(separator: " · ")).foregroundStyle(.secondary)
                 }
                 Spacer(minLength: 0)
@@ -384,6 +392,9 @@ struct WeatherWidgetView: View {
         default: if entry.small == .forecast, entry.details != nil { wide } else { small }
         }
     }
+
+    /// Seçilen bilgi gelmediyse sıcaklık ve hava.
+    private var lockFact: LockFact? { LockFact(entry.lock, entry: entry) ?? entry.weather.map { LockFact($0) } }
 
     /// Sistem zemini açık renk olabilir, öbürlerinde yazı beyazdır.
     private var ink: Color { entry.background == .system ? .primary : .white }
