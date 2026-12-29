@@ -76,14 +76,15 @@ public struct PlexSignIn: Sendable {
     }
 }
 
-/// Bağlantısı kurulmuş Plex sunucusu.
-public struct PlexFile: Sendable {
+/// Kullanıcının kendi sunucusundan telefona indirilecek dosya.
+public struct ServerFile: Sendable {
     public let request: HTTPRequest
     public let fileExtension: String
     /// Bayt olarak.
     public let size: Int64?
 }
 
+/// Bağlantısı kurulmuş Plex sunucusu.
 public struct PlexClient: Sendable {
     private static let pageSize = 500
 
@@ -235,13 +236,13 @@ public struct PlexClient: Sendable {
     }
 
     /// Filmin veya bölümün sunucudaki dosyası. Anahtar adreste değil başlıkta taşınır.
-    public func file(id: Int) async throws -> PlexFile {
+    public func file(id: Int) async throws -> ServerFile {
         guard let part = try await record(id: id).parts.first, let url = address(path: part.key + "?download=1") else {
             throw SourceError.unexpectedResponse
         }
         let headers = device.parameters + [("X-Plex-Token", token)]
         let ending = URL(filePath: part.file ?? part.key).pathExtension.lowercased()
-        return PlexFile(
+        return ServerFile(
             request: HTTPRequest(url: url, headers: Dictionary(headers) { first, _ in first }),
             fileExtension: ending.isEmpty ? "mp4" : ending, size: part.size)
     }

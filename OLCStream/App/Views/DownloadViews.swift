@@ -65,12 +65,12 @@ struct DownloadRows: View {
                     Text("\(video.title) telefondan silinir.")
                 }
         } footer: {
-            Text("Plex sunucundaki film ve bölümleri kendi sayfalarından indirebilirsin. Videolar internet olmadan da oynar.")
+            Text("Kendi Plex, Jellyfin veya Emby sunucundaki film ve bölümleri kendi sayfalarından indirebilirsin. Videolar internet olmadan da oynar.")
         }
     }
 }
 
-/// Plex'teki film veya bölümü telefona indirir. Öteki hesaplarda görünmez.
+/// Kendi Plex, Jellyfin veya Emby sunucundaki film veya bölümü telefona indirir. Öteki hesaplarda görünmez.
 struct DownloadButton: View {
     @Environment(AppModel.self) private var model
     let item: MediaItem
@@ -100,7 +100,7 @@ struct DownloadButton: View {
         isPreparing = true
         Task {
             do {
-                downloads.download(try await model.plexFile(of: item, episode: episode), title: title)
+                downloads.download(try await model.serverFile(of: item, episode: episode), title: title)
             } catch {
                 downloads.failure = error.userMessage
             }

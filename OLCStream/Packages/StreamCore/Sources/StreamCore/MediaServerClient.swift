@@ -149,7 +149,7 @@ public struct MediaServerClient: Sendable {
         let record = try await record(id)
         let source = record.MediaSources?.elements.first
         let sourceID = source?.Id ?? id
-        let container = source?.Container?.split(separator: ",").first.map(String.init) ?? "mp4"
+        let container = source?.fileExtension ?? "mp4"
         let shared = [("MediaSourceId", sourceID), ("DeviceId", access.deviceID), ("api_key", access.token)]
         let original = "/Videos/\(id)/stream.\(container)?" + ([("static", "true")] + shared).urlQuery
         let converted = "/Videos/\(id)/master.m3u8?"
@@ -160,6 +160,15 @@ public struct MediaServerClient: Sendable {
         return [("Özgün dosya", original), ("Sunucuda dönüştürülmüş", converted)].compactMap { name, path in
             URL(webAddress: access.server.absoluteString + path).map { StreamChoice(name: name, url: $0) }
         }
+    }
+
+    /// Dosyanın kendisi. Sunucu, kullanıcıya indirme izni verilmediyse 401 veya 403 döner.
+    public func file(id: String) async throws -> ServerFile {
+        let source = try await record(id).MediaSources?.elements.first
+        guard let url = URL(webAddress: access.server.absoluteString + "/Items/\(id)/Download") else { throw SourceError.invalidAddress }
+        return ServerFile(
+            request: HTTPRequest(url: url, headers: Self.headers(deviceID: access.deviceID, token: access.token)),
+            fileExtension: source?.fileExtension ?? "mp4", size: source?.Size)
     }
 
     /// Jellyfin'in bildirdiği jenerik ve özetler. Emby'de bu adres yoktur, boş döner.
@@ -204,6 +213,10 @@ public struct MediaServerClient: Sendable {
         struct Media: Decodable {
             let Id: String?
             let Container: String?
+            let Size: Int64?
+
+            /// Sunucu bazen aynı kabın bütün adlarını yazar: "mov,mp4,m4a".
+            var fileExtension: String? { Container?.split(separator: ",").first.map(String.init) }
         }
 
         let Id: String
