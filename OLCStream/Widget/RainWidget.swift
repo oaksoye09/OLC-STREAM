@@ -20,29 +20,11 @@ struct RainWidget: Widget {
 struct RainChoice: WidgetConfigurationIntent {
     static let title: LocalizedStringResource = "Yağmura kalan süre"
 
-    @Parameter(title: "Otomatik konum", default: true)
-    var isAutomatic: Bool
-
-    @Parameter(title: "İl veya ilçe")
-    var place: String?
+    @Parameter(title: "Konum")
+    var location: WeatherPlace?
 
     @Parameter(title: "Arka plan", default: .sky)
     var background: WeatherBackground
-
-    static var parameterSummary: some ParameterSummary {
-        When(\.$isAutomatic, .equalTo, true) {
-            Summary {
-                \.$isAutomatic
-                \.$background
-            }
-        } otherwise: {
-            Summary {
-                \.$isAutomatic
-                \.$place
-                \.$background
-            }
-        }
-    }
 }
 
 private struct RainWidgetProvider: AppIntentTimelineProvider {
@@ -64,8 +46,7 @@ private struct RainWidgetProvider: AppIntentTimelineProvider {
 
     private func entry(for choice: RainChoice) async -> WeatherEntry {
         var weather = WeatherChoice()
-        weather.isAutomatic = choice.isAutomatic
-        weather.place = choice.place
+        weather.location = choice.location
         weather.background = choice.background
         return await WeatherWidgetProvider().entry(for: weather)
     }
