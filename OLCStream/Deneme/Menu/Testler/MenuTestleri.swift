@@ -102,7 +102,12 @@ final class MenuTestleri: XCTestCase {
         XCTAssert(group.waitForExistence(timeout: 30))
         // Üstteki sıralar sonradan gelip satırı kaydırır, erken dokunuş kanal kartına denk gelir.
         sleep(8)
-        for _ in 0..<8 where !group.isHittable { app.swipeUp() }
+        // Hızlı kaydırma satırı atlayıp geçer, kısa ve yavaş sürüklenir.
+        for _ in 0..<16 where !group.isHittable {
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.05, dy: 0.75))
+                .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.05, dy: 0.45)))
+        }
+        save("grup-satiri", app)
         group.tap()
         let category = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'bein'")).firstMatch
         XCTAssert(category.waitForExistence(timeout: 10))
