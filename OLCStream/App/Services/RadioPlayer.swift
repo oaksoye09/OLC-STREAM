@@ -452,12 +452,15 @@ final class RadioPlayer {
         let found: [RadioStation]? =
             switch tour.list {
             case RadioTour.favorites: favorites
+            case RadioTour.allWorld: try? await directory.anywhere()
+            case RadioTour.allTurkey: try? await directory.stations(in: "TR")
             case RadioTour.turkey: try? await directory.stations(in: "TR")
             case RadioTour.world: try? await directory.worldwide(perCountry: 3)
             default: if let genre = RadioGenre(rawValue: tour.list) { try? await directory.stations(of: genre) } else { nil }
             }
         // Liste alınamazsa favoriler çalınır.
-        return Array((found.flatMap { $0.isEmpty ? nil : $0 } ?? favorites).prefix(200))
+        let stations = found.flatMap { $0.isEmpty ? nil : $0 } ?? favorites
+        return tour.list == RadioTour.allWorld || tour.list == RadioTour.allTurkey ? stations : Array(stations.prefix(200))
     }
 
     private static func lastKey(_ list: String) -> String { "widgetRadyosu-\(list)" }

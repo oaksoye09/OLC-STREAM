@@ -97,6 +97,8 @@ struct PinRadio: AudioPlaybackIntent {
 }
 
 struct RadioTour: Codable, Equatable, Sendable {
+    static let allWorld = "tumDunya"
+    static let allTurkey = "tumTurkiye"
     static let favorites = "favoriler"
     static let turkey = "turkiye"
     static let world = "dunya"
@@ -130,9 +132,11 @@ struct RadioTour: Codable, Equatable, Sendable {
 
     static func title(of list: String) -> String? {
         switch list {
+        case allWorld: "Dünyadaki tüm radyolar"
+        case allTurkey: "Türkiye'deki tüm radyolar"
         case favorites: "Favori radyolarım"
         case turkey: "Türkiye'de çok dinlenenler"
-        case world: "Bütün dünya"
+        case world: "Dünyada çok dinlenenler"
         default: RadioGenre(rawValue: list)?.title
         }
     }
