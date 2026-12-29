@@ -99,6 +99,8 @@ final class MenuTestleri: XCTestCase {
         let app = open("canli")
         let group = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Spor,'")).firstMatch
         XCTAssert(group.waitForExistence(timeout: 30))
+        // Üstteki sıralar sonradan gelip satırı kaydırır, erken dokunuş kanal kartına denk gelir.
+        sleep(8)
         for _ in 0..<5 where !group.isHittable { app.swipeUp() }
         group.tap()
         let category = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'bein'")).firstMatch
