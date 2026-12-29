@@ -51,7 +51,19 @@ struct ScanView: View {
     @State private var isPaused = false
 
     @AppStorage(PreviewSound.cameraKey) private var camerasHaveSound = true
-    @AppStorage(CardDuration.key) private var chosenSeconds = CardDuration.automatic
+    @AppStorage(CardDurations.key) private var durations = CardDurations()
+    /// Taramanın süresi bölümün kartlarıyla ortaktır.
+    private var section: CardSection {
+        switch scan {
+        case .media(.live): .live
+        case .media(.movie): .movie
+        case .media(.series): .series
+        case .cameras: .camera
+        case .discover: .discover
+        case .everything: .home
+        }
+    }
+    private var chosenSeconds: Int { durations[section] }
     private var seconds: Double { chosenSeconds > 0 ? Double(chosenSeconds) : 12 }
 
     private static let sender = "tara"
@@ -103,7 +115,7 @@ struct ScanView: View {
                     // Oynatıcı yeni sesle baştan kurulur, süre onu bekler.
                     .onChange(of: camerasHaveSound) { isPlaying = false }
             }
-            DurationMenu()
+            DurationMenu(cards: section)
         }
         .stopsRadio()
         .onAppear {

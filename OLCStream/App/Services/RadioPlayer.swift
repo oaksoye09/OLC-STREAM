@@ -67,6 +67,7 @@ final class RadioPlayer {
     /// Widget'ın gezdirdiği radyolar, karıştırılmamış sırayla.
     @ObservationIgnored private var tourStations: [RadioStation] = []
     @ObservationIgnored private var isTourShuffled = false
+    @ObservationIgnored private var lockCards = CardSection.radio
     @ObservationIgnored private var tourList: String?
     /// Gezerken geri düğmesine basıldıysa -1.
     @ObservationIgnored private var scanStep = 1
@@ -162,7 +163,7 @@ final class RadioPlayer {
                     var step = 0
                     // Süre çalarken değişebilir, bu yüzden her adımda yeniden okunur.
                     while true {
-                        let wanted = Int((scanSeconds ?? CardDuration.seconds(or: 10)) * 4)
+                        let wanted = Int((scanSeconds ?? CardDuration.seconds(in: .radio, or: 10)) * 4)
                         guard heard < wanted, step < wanted + 32 else { break }
                         guard (try? await Task.sleep(for: .milliseconds(250))) != nil else { return }
                         if phase == .playing { heard += 1 }
@@ -242,6 +243,7 @@ final class RadioPlayer {
         guard !lockTracks.isEmpty else { return }
         isLockTour = true
         lockSection = tour.section
+        lockCards = tour.durationSection
         heldBeforeLock = isHeld
         runLockTour(from: lockTracks.firstIndex { $0.id == id } ?? 0)
     }
@@ -294,7 +296,7 @@ final class RadioPlayer {
                     // Kilitlenirken çalan radyo kesilmez.
                     if station?.id != next.id || !isOn { tune(to: next, in: [next]) }
                     // Geçiş kapalıysa yalnızca ileri ve geri düğmesiyle değişir.
-                    let wanted = CardDuration.isOff ? 1_000_000 : Int(CardDuration.seconds(or: lockSection == .radio ? 12 : 25) * 4)
+                    let wanted = CardDuration.isOff(in: lockCards) ? 1_000_000 : Int(CardDuration.seconds(in: lockCards, or: lockSection == .radio ? 12 : 25) * 4)
                     for step in 0..<(wanted + 56) where heard < wanted {
                         guard (try? await Task.sleep(for: .milliseconds(250))) != nil else { return }
                         if phase == .playing {

@@ -13,7 +13,7 @@ struct OLCStreamApp: App {
 
     init() {
         SecureDNS.apply()
-        CardDuration.dropOldChoice()
+        CardDuration.splitOldChoice()
         // Widget uygulamayı ekrana getirmeden başlatabilir, düğmenin durumu yine de okunabilsin.
         RadioRemote.toggle = {
             WidgetUpdates.shared.start()

@@ -15,7 +15,9 @@ struct MixCarousel<Item: Identifiable, Accessory: View, Card: View>: View where 
     @State private var floating = FloatingTour.shared
     @State private var owner = UUID()
     @AppStorage(PreviewSound.key) private var hasSound = true
-    @AppStorage(CardDuration.key) private var chosenSeconds = CardDuration.automatic
+    @AppStorage(CardDurations.key) private var durations = CardDurations()
+    /// Süresi hangi bölümün.
+    let section: CardSection
     let title: String
     let items: [Item]
     /// Kullanıcı süre seçmediyse kartın ekranda kalacağı süre.
@@ -36,6 +38,8 @@ struct MixCarousel<Item: Identifiable, Accessory: View, Card: View>: View where 
     var lockTour: LockTour?
     /// Küçük pencerede gezilecek yayınlar. Verilmezse kilit ekranındakiler geçerlidir, radyonun görüntüsü yoktur.
     var floatingTour: LockTour?
+    /// "Geçişi durdur" görüntünün üstünde durur. YouTube buna izin vermez, orada kartın altındadır.
+    var holdsOnCard = false
     @ViewBuilder let accessory: Accessory
     /// İkinci değer kartın ortada ve ekranda olduğunu söyler, ön izleme yalnızca onda oynar.
     @ViewBuilder let card: (Item, Bool) -> Card
@@ -49,6 +53,7 @@ struct MixCarousel<Item: Identifiable, Accessory: View, Card: View>: View where 
     }
 
     /// Geçiş süresi "Kapalı": yayın sürer, kartlar yalnızca elle kaydırılır.
+    private var chosenSeconds: Int { durations[section] }
     private var isStaying: Bool { chosenSeconds == CardDuration.off }
     private var isHeld: Bool { isStaying || rests || (floating.owner == owner && floating.isHeld) }
 
@@ -59,7 +64,7 @@ struct MixCarousel<Item: Identifiable, Accessory: View, Card: View>: View where 
     }
     private var windowTour: LockTour? {
         guard let tour = floatingTour ?? lockTour, tour.section != .radio else { return nil }
-        return LockTour(section: tour.section, isAudible: hasSound, tracks: tour.tracks)
+        return LockTour(section: tour.section, cards: section, isAudible: hasSound, tracks: tour.tracks)
     }
 
     var body: some View {
@@ -71,7 +76,7 @@ struct MixCarousel<Item: Identifiable, Accessory: View, Card: View>: View where 
                 Text(title).font(.title2.bold()).lineLimit(2).minimumScaleFactor(0.7).accessibilityAddTraits(.isHeader)
                 Spacer()
                 HStack(spacing: 8) {
-                    DurationMenu(section: lockTour?.section)
+                    DurationMenu(cards: section, section: lockTour?.section)
                     if let windowTour { FloatingButton(tour: windowTour, current: current, owner: owner) }
                     accessory.glassButton()
                 }
@@ -87,11 +92,14 @@ struct MixCarousel<Item: Identifiable, Accessory: View, Card: View>: View where 
                         .overlay(alignment: stopAlignment) {
                             if item.id == current { StopButton(isStopped: $isStopped).padding(stopInsets) }
                         }
+                        .overlay(alignment: .topTrailing) {
+                            if holdsOnCard, item.id == current, ids.count > 1, !isStopped { holdButton(current).padding(12) }
+                        }
                         .modifier(BigCardFrame())
                 }
             }
             .scrollPosition(id: $centered)
-            if ids.count > 1, !isStopped { holdButton(current) }
+            if !holdsOnCard, ids.count > 1, !isStopped { holdButton(current).frame(maxWidth: .infinity) }
         }
         .onChange(of: isStaying) {
             if floating.owner == owner { floating.setHeld(isStaying) }
@@ -169,19 +177,23 @@ struct MixCarousel<Item: Identifiable, Accessory: View, Card: View>: View where 
         Button {
             guard isHeld else {
                 centered = current
-                return CardDuration.turnOff()
+                return durations.turnOff(section)
             }
-            if isStaying { CardDuration.turnOn() }
+            if isStaying { durations.turnOn(section) }
             if floating.owner == owner { floating.setHeld(false) }
             if rests { resumed() }
         } label: {
             Label(isHeld ? "Geçişi sürdür" : "Geçişi durdur", systemImage: isHeld ? "forward.end.fill" : "pin.fill")
         }
-        .font(.subheadline.weight(.medium))
-        .glassButton(isLit: isHeld)
+        .font(.subheadline.weight(.semibold))
+        .foregroundStyle(isHeld ? AnyShapeStyle(.tint) : holdsOnCard ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
+        .padding(.horizontal, 14)
+        .frame(height: 38)
+        .glass(in: .capsule, isInteractive: true)
+        .contentShape(.capsule)
+        .buttonStyle(.plain)
         .sensoryFeedback(.impact, trigger: isHeld)
         .accessibilityHint(isHeld ? "Kartlar yeniden kendiliğinden değişir" : "Yayın sürer, kartlar değişmez")
-        .frame(maxWidth: .infinity)
     }
 
     private func continueWithSound(from current: String?) {
@@ -232,15 +244,12 @@ enum CardOrder {
     static let key = "kartlarKarisik"
 }
 
-/// Kartların ve "Tara"nın ne kadar sonra sıradakine geçeceği, bütün sekmelerde ortaktır.
+/// Kartların ve "Tara"nın ne kadar sonra sıradakine geçeceği, her bölümün kendi seçimidir.
 enum CardDuration {
-    static let key = "kartSuresi"
     /// Kartın kendi süresi kullanılır.
     static let automatic = 0
-    /// Kartlar hiçbir bölümde kendiliğinden değişmez.
+    /// Kartlar bu bölümde kendiliğinden değişmez.
     static let off = -1
-    static var isOff: Bool { UserDefaults.standard.integer(forKey: key) == off }
-    private static let previousKey = "kartSuresiOnceki"
     static let choices = [5, 10, 20, 30, 45, 60, 120, 180, 300, 600, 1800, 2700, 3600, 7200, 10800, 14400, 18000]
 
     static func title(_ seconds: Int) -> String {
@@ -253,41 +262,84 @@ enum CardDuration {
         }
     }
 
-    static func turnOff() {
-        UserDefaults.standard.set(UserDefaults.standard.integer(forKey: key), forKey: previousKey)
-        UserDefaults.standard.set(off, forKey: key)
+    /// Eskiden bütün bölümler tek süre kullanıyordu, o seçim hepsine geçer.
+    static func splitOldChoice() {
+        let oldKey = "kartSuresi"
+        let old = UserDefaults.standard.integer(forKey: oldKey)
+        guard old != 0 else { return }
+        UserDefaults.standard.removeObject(forKey: oldKey)
+        guard UserDefaults.standard.string(forKey: CardDurations.key) == nil else { return }
+        var all = CardDurations()
+        // Listeden kalkan 3 saniyeyi seçmiş olan en kısa süreyle sürer.
+        for section in CardSection.allCases { all[section] = old > 0 ? max(5, old) : off }
+        UserDefaults.standard.set(all.rawValue, forKey: CardDurations.key)
+    }
+
+    private static func chosen(in section: CardSection) -> Int {
+        UserDefaults.standard.string(forKey: CardDurations.key).flatMap(CardDurations.init(rawValue:))?[section] ?? automatic
+    }
+
+    static func isOff(in section: CardSection) -> Bool { chosen(in: section) == off }
+
+    /// Kullanıcı bu bölüme süre seçmediyse `standard`.
+    static func seconds(in section: CardSection, or standard: Double) -> Double {
+        let chosen = chosen(in: section)
+        return chosen > 0 ? Double(chosen) : standard
+    }
+}
+
+/// Geçiş süresi ayrı ayrı seçilen bölümler.
+enum CardSection: String, CaseIterable {
+    case home, live, movie, series, radio, discover, camera
+
+    init(_ section: LockSection) { self = CardSection(rawValue: section.rawValue) ?? .discover }
+}
+
+/// Bölümlerin seçilen süreleri. Tek bir metin olarak saklanır.
+struct CardDurations: RawRepresentable, Equatable {
+    static let key = "kartSureleri"
+    private var seconds: [String: Int] = [:]
+
+    init() {}
+
+    init?(rawValue: String) {
+        for pair in rawValue.split(separator: ";") {
+            let parts = pair.split(separator: "=")
+            if parts.count == 2, let value = Int(parts[1]) { seconds[String(parts[0])] = value }
+        }
+    }
+
+    var rawValue: String { seconds.sorted { $0.key < $1.key }.map { "\($0.key)=\($0.value)" }.joined(separator: ";") }
+
+    subscript(section: CardSection) -> Int {
+        get { seconds[section.rawValue] ?? CardDuration.automatic }
+        set { seconds[section.rawValue] = newValue }
+    }
+
+    mutating func turnOff(_ section: CardSection) {
+        if self[section] != CardDuration.off { seconds["once-\(section.rawValue)"] = self[section] }
+        self[section] = CardDuration.off
     }
 
     /// Kapatılmadan önceki süreye döner.
-    static func turnOn() {
-        let previous = UserDefaults.standard.integer(forKey: previousKey)
-        UserDefaults.standard.set(previous == off ? automatic : previous, forKey: key)
-    }
-
-    /// Listeden kalkan 3 saniyeyi seçmiş olan en kısa süreyle sürer.
-    static func dropOldChoice() {
-        if UserDefaults.standard.integer(forKey: key) == 3 { UserDefaults.standard.set(5, forKey: key) }
-    }
-
-    /// Kullanıcı süre seçmediyse `standard`.
-    static func seconds(or standard: Double) -> Double {
-        let chosen = UserDefaults.standard.integer(forKey: key)
-        return chosen > 0 ? Double(chosen) : standard
+    mutating func turnOn(_ section: CardSection) {
+        self[section] = seconds["once-\(section.rawValue)"] ?? CardDuration.automatic
     }
 }
 
 /// Seçili süreyi gösteren saat simgeli menü. Süre seçiliyken renkli kalır.
 struct DurationMenu: View {
+    let cards: CardSection
     /// Verilirse menüde "arka planda sürsün" anahtarı da bulunur.
     var section: LockSection?
     @AppStorage(FloatingTour.opensItselfKey) private var opensWindow = true
-    @AppStorage(CardDuration.key) private var seconds = CardDuration.automatic
+    @AppStorage(CardDurations.key) private var durations = CardDurations()
 
     var body: some View {
         Menu {
             // Süre listesi uzun, ayrı menüde durur.
-            Menu("Geçiş süresi: \(CardDuration.title(seconds))", systemImage: "timer") {
-                Picker("Geçiş süresi", selection: $seconds) {
+            Menu("Geçiş süresi: \(CardDuration.title(durations[cards]))", systemImage: "timer") {
+                Picker("Geçiş süresi", selection: $durations[cards]) {
                     ForEach([CardDuration.off, CardDuration.automatic] + CardDuration.choices, id: \.self) { Text(CardDuration.title($0)).tag($0) }
                 }
                 .pickerStyle(.inline)
@@ -305,8 +357,8 @@ struct DurationMenu: View {
         // Uygulamanın anahtar biçimi (Appearance) menüye sığmaz: satır ikiye bölünür, silik kalır ve dokunulmaz.
         // Menüdeki seçim listeleri de içeride anahtardır.
         .toggleStyle(.automatic)
-        .glassButton(isLit: seconds != CardDuration.automatic)
-        .accessibilityValue(CardDuration.title(seconds))
+        .glassButton(isLit: durations[cards] != CardDuration.automatic)
+        .accessibilityValue(CardDuration.title(durations[cards]))
     }
 }
 
@@ -369,9 +421,9 @@ struct ChannelMix: View {
                 // `task` bağlanacak bir görünüm ister.
                 Color.clear.frame(height: 0)
             } else {
-                MixCarousel(title: "Kanallarda ne var?", items: channels, pause: .seconds(25), waitsForPlayback: showsPreview && !radio.isOn, finished: {
+                MixCarousel(section: .live, title: "Kanallarda ne var?", items: channels, pause: .seconds(25), waitsForPlayback: showsPreview && !radio.isOn, finished: {
                     if isShuffled { round += 1 } else { page += 1 }
-                }, lockTour: LockTour(section: .live, isAudible: showsPreview && hasSound, tracks: lockTracks)) {
+                }, lockTour: LockTour(section: .live, isAudible: showsPreview && hasSound, tracks: lockTracks), holdsOnCard: true) {
                     HStack(spacing: 8) {
                         if showsPreview { PreviewSoundButton() }
                         ShuffleButton()
@@ -432,8 +484,9 @@ struct TitleMix<Accessory: View>: View {
         let shown = Array(all.dropFirst(page % pages * 12).prefix(12))
         if !shown.isEmpty {
             MixCarousel(
-                title: title, items: shown, pause: .seconds(25), waitsForPlayback: showsPreview && !radio.isOn, finished: { page += 1 },
-                lockTour: LockTour(section: section, isAudible: showsPreview && hasSound) { all.map { LockTrack($0, model: model) } }
+                section: CardSection(section), title: title, items: shown, pause: .seconds(25), waitsForPlayback: showsPreview && !radio.isOn, finished: { page += 1 },
+                lockTour: LockTour(section: section, isAudible: showsPreview && hasSound) { all.map { LockTrack($0, model: model) } },
+                holdsOnCard: true
             ) {
                 HStack(spacing: 8) {
                     if showsPreview { PreviewSoundButton() }
@@ -733,7 +786,7 @@ struct SongCarousel: View {
 
     var body: some View {
         MixCarousel(
-            title: mix.kind == .account ? "IPTV radyoların" : "Şu an çalan şarkılar", items: mix.cards, pause: .seconds(sounds ? 12 : 8), waitsForPlayback: sounds, finished: mix.next,
+            section: .radio, title: mix.kind == .account ? "IPTV radyoların" : "Şu an çalan şarkılar", items: mix.cards, pause: .seconds(sounds ? 12 : 8), waitsForPlayback: sounds, finished: mix.next,
             stopAlignment: .trailing, stopInsets: EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 44), stopped: {
                 // Seçilen radyo da durur, sürdürünce kartlar yeniden sesli gezer.
                 if radio.isHeld, radio.isOn {
