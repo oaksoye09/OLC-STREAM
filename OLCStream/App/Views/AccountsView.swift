@@ -205,6 +205,7 @@ private struct AboutView: View {
                 Link("Hava: Open-Meteo (CC BY 4.0)", destination: URL(string: "https://open-meteo.com/")!)
                 Link("Hava: MET Norway (CC BY 4.0)", destination: URL(string: "https://www.met.no/en")!)
                 Link("Hava: OpenWeather", destination: URL(string: "https://openweathermap.org/")!)
+                Link("Ay görüntüleri: NASA", destination: URL(string: "https://science.nasa.gov/svs/")!)
                 Link("KSPlayer (GPL 3)", destination: URL(string: "https://github.com/kingslay/KSPlayer")!)
                 Link("FFmpeg (GPL 3)", destination: URL(string: "https://github.com/kingslay/FFmpegKit")!)
                 Link("MDK (ticari olmayan kullanım)", destination: URL(string: "https://github.com/wang-bin/mdk-sdk")!)

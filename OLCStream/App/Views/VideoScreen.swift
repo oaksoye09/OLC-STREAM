@@ -223,6 +223,7 @@ private struct PlayerSurface: View {
                 .playerBar(showsBar: showsBar)
                 // Düğmelerinin arasında kendi ses tuşu var, çubuklar yalnızca kaydırırken görünür.
                 .playerLevels(sideSpace: screen.isLandscape ? 60 : 14, hasOwnGesture: true)
+                .changesRatioByTouch(isSystemPlayer: true)
                 .task(id: touches) {
                     try? await Task.sleep(for: .seconds(controlSeconds))
                     if !Task.isCancelled { withAnimation { showsBar = false } }

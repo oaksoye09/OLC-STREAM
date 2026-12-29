@@ -56,6 +56,9 @@ struct WeatherView: View {
     @State private var showsClimate = false
     @State private var showsPlaces = false
     @State private var showsSettings = false
+    @State private var showsMoon = false
+    /// Saatlik çizgisi açılan ölçü.
+    @State private var measure: WeatherMeasure?
     @State private var shared: UIImage?
     @Environment(\.colorScheme) private var colorScheme
     /// Beyaz bulut açık zeminde görünmez, renkli simgeler yalnızca koyu görünümdedir.
@@ -80,7 +83,7 @@ struct WeatherView: View {
                 }
                 if let details = model.details {
                     days(details)
-                    WeatherCards(details: details)
+                    WeatherCards(details: details, spot: moonSpot, openWind: { measure = .wind }, openMoon: { showsMoon = true })
                     facts(details)
                 }
                 pages
@@ -111,6 +114,10 @@ struct WeatherView: View {
             .navigationDestination(isPresented: $showsRadar) {
                 if let spot = model.spot { RadarView(latitude: spot.latitude, longitude: spot.longitude) }
             }
+            .navigationDestination(isPresented: $showsMoon) { MoonView(spot: moonSpot, timeZone: model.details?.timeZone ?? .current) }
+            .navigationDestination(item: $measure) { measure in
+                if let spot = model.spot { WeatherChartView(latitude: spot.latitude, longitude: spot.longitude, measure: measure) }
+            }
             .navigationDestination(isPresented: $showsSettings) { WeatherSettingsView() }
             .navigationDestination(isPresented: $showsPlaces) { WeatherPlacesView() }
             .sheet(isPresented: $showsClimate) {
@@ -134,6 +141,8 @@ struct WeatherView: View {
             }
         }
     }
+
+    private var moonSpot: MoonSky.Spot? { model.spot.map { MoonSky.Spot(latitude: $0.latitude, longitude: $0.longitude) } }
 
     @ViewBuilder
     private var noWeather: some View {
@@ -364,39 +373,47 @@ struct WeatherView: View {
         let value: String
         var note: String?
         let symbol: String
+        /// Dokununca açılan saatlik çizgi.
+        var measure: WeatherMeasure?
     }
 
     private func facts(_ details: WeatherDetails) -> some View {
         let today = details.days.first
         let feeling: Fact? = details.feelsLike.map {
-            Fact(name: "Hissedilen", value: degrees($0), note: details.feelsReason, symbol: "thermometer.medium")
+            Fact(name: "Hissedilen", value: degrees($0), note: details.feelsReason, symbol: "thermometer.medium", measure: .feelsLike)
         }
-        let humidity: Fact? = details.humidity.map { Fact(name: "Nem", value: "%\($0)", symbol: "humidity") }
-        let dew: Fact? = details.dewPoint.map { Fact(name: "Çiy noktası", value: degrees($0), symbol: "drop") }
-        let uv: Fact? = details.uv.map { Fact(name: "UV", value: "\(Int($0.rounded()))", note: WeatherDetails.uvLevel($0), symbol: "sun.max") }
+        let humidity: Fact? = details.humidity.map { Fact(name: "Nem", value: "%\($0)", symbol: "humidity", measure: .humidity) }
+        let dew: Fact? = details.dewPoint.map { Fact(name: "Çiy noktası", value: degrees($0), symbol: "drop", measure: .dewPoint) }
+        let uv: Fact? = details.uv.map { Fact(name: "UV", value: "\(Int($0.rounded()))", note: WeatherDetails.uvLevel($0), symbol: "sun.max", measure: .uv) }
         let air: Fact? = details.airQuality.map { Fact(name: "Hava kalitesi", value: "\($0)", note: details.airQualityLevel, symbol: "aqi.medium") }
-        let clouds: Fact? = details.clouds.map { Fact(name: "Bulutluluk", value: "%\($0)", symbol: "cloud") }
+        let clouds: Fact? = details.clouds.map { Fact(name: "Bulutluluk", value: "%\($0)", symbol: "cloud", measure: .clouds) }
         let rain: Fact? = today?.rain.map {
-            Fact(name: "Bugünkü yağış", value: "\($0.formatted(.number.precision(.fractionLength(0...1)))) mm", symbol: "umbrella")
+            Fact(name: "Bugünkü yağış", value: "\($0.formatted(.number.precision(.fractionLength(0...1)))) mm", symbol: "umbrella", measure: .rain)
         }
-        let pressure: Fact? = details.pressure.map { Fact(name: "Basınç", value: "\($0) hPa", symbol: "gauge.medium") }
-        let sight: Fact? = details.visibility.map { Fact(name: "Görüş", value: "\(Int($0.rounded())) km", symbol: "eye") }
+        let pressure: Fact? = details.pressure.map { Fact(name: "Basınç", value: "\($0) hPa", symbol: "gauge.medium", measure: .pressure) }
+        let sight: Fact? = details.visibility.map { Fact(name: "Görüş", value: "\(Int($0.rounded())) km", symbol: "eye", measure: .visibility) }
         let all = [feeling, humidity, dew, uv, air, clouds, rain, pressure, sight].compactMap { $0 }
-        return Section("Ayrıntılar") {
+        return Section {
             LazyVGrid(columns: [GridItem(.flexible(), alignment: .topLeading), GridItem(.flexible(), alignment: .topLeading)], alignment: .leading, spacing: 18) {
                 ForEach(all) { fact in
-                    HStack(spacing: 12) {
+                    Button { measure = fact.measure } label: { HStack(spacing: 12) {
                         Image(systemName: fact.symbol).font(.title3).foregroundStyle(tint(fact.symbol)).frame(width: 30)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(fact.name).font(.footnote).foregroundStyle(.secondary)
                             Text(fact.value).font(.body.weight(.semibold))
-                            if let note = fact.note { Text(note).font(.footnote) }
+                            if let note = fact.note { Text(note).font(.footnote).multilineTextAlignment(.leading) }
                         }
-                    }
+                    }.contentShape(.rect) }
+                    .buttonStyle(.plain)
+                    .disabled(fact.measure == nil)
                     .accessibilityElement(children: .combine)
                 }
             }
             .padding(.vertical, 8)
+        } header: {
+            Text("Ayrıntılar")
+        } footer: {
+            Text("Saatlik çizgisi için dokun.")
         }
     }
 

@@ -14,11 +14,19 @@ struct LibraryView: View {
     @State private var showsAccounts = false
     @State private var showsAddSource = false
     @State private var showsArrange = false
+    /// Canlı'nın ilk sayfasında, listenin üstünde kanal açık mı.
+    @State private var showsPlayer = false
+    @State private var screen = ScreenShape.shared
+    @Environment(\.isTabVisible) private var isTabVisible
+    @Environment(RadioPlayer.self) private var radio
+
+    /// Yan çevrilince kanal bütün ekranı kaplar, arama alanı ve sayfa adı kalkar.
+    private var isCovered: Bool { showsPlayer && screen.isLandscape }
 
     var body: some View {
         NavigationStack(path: $path) {
             content
-                .weatherOnTop(above: kind.title)
+                .weatherOnTop(above: kind.title, hidesTitle: showsPlayer, isHidden: isCovered)
                 .mediaDestinations()
                 .navigationDestination(for: MultiScreen.self) { _ in MultiScreenView() }
                 .toolbar {
@@ -105,9 +113,9 @@ struct LibraryView: View {
                     .mainButton()
             }
         case .loaded(let catalog):
-            CatalogList(kind: kind, catalog: catalog, query: query)
+            catalogPage(catalog)
                 .onAppear { openLive(catalog) }
-                .topSearch(text: $query, prompt: "\(kind.title) ara")
+                .topSearch(text: $query, prompt: "\(kind.title) ara", isHidden: isCovered)
                 .refreshable { await model.load(kind) }
                 .toolbar {
                     ToolbarItem(placement: .topBarLeading) {
@@ -124,6 +132,32 @@ struct LibraryView: View {
                 }
                 .sheet(isPresented: $showsArrange) { ArrangeView(kind: kind, catalog: catalog, model: model) }
         }
+    }
+
+    /// Canlı'ya geçince kanal beklemeden listenin üstünde açılır.
+    @ViewBuilder
+    private func catalogPage(_ catalog: Catalog) -> some View {
+        let list = CatalogList(kind: kind, catalog: catalog, query: query)
+        if kind == .live, !catalog.isEmpty {
+            list.modifier(
+                ChannelsHere(
+                    title: kind.title, first: startsByItself ? firstChannel(catalog) : nil,
+                    root: .init(isActive: isTabVisible && path.isEmpty, showsPlayer: $showsPlayer)))
+        } else {
+            list
+        }
+    }
+
+    /// Çalan radyo ve küçük pencere, sekmeye uğrayınca kesilmez. Açılışta başka sayfaya gidilecekse burada yayın başlamaz.
+    private var startsByItself: Bool {
+        startsChannel && !radio.isOn && !FloatingTour.shared.isOn && (hasOpened || opening == .home)
+    }
+
+    /// En son izlenen kanal, yoksa listenin ilk kanalı.
+    private func firstChannel(_ catalog: Catalog) -> MediaItem? {
+        if let last = model.recents.first(where: { catalog.section(containing: $0) != nil }) { return last }
+        let groups = catalog.liveSections.arranged(by: model.order(of: .groups, in: .live), id: \.group.rawValue)
+        return groups.first { $0.group != .radio }?.sections.first { !$0.items.isEmpty }?.items.first
     }
 
     /// Uygulama açılınca ayarda seçilen yere gider. Orası boşsa ana ekranda kalır.
@@ -393,36 +427,49 @@ private struct ChannelsHere: ViewModifier {
     let title: String
     /// Sayfaya girince kendiliğinden açılacak kanal.
     let first: MediaItem?
+    let root: Root?
     @State private var screen = ScreenShape.shared
     @State private var playing: MediaItem?
-    @State private var hasStarted = false
+
+    /// Sekmenin ilk sayfası. Başka sekmeye ya da sayfaya geçince yayın kapanır, dönünce yeniden açılır.
+    struct Root {
+        let isActive: Bool
+        let showsPlayer: Binding<Bool>
+    }
+
+    init(title: String, first: MediaItem?, root: Root? = nil) {
+        self.title = title
+        self.first = first
+        self.root = root
+        // Görüntünün yeri sayfayla birlikte gelir, sonradan listeyi aşağı itmez.
+        _playing = State(initialValue: first)
+    }
 
     func body(content: Content) -> some View {
-        let coversList = playing != nil && screen.isLandscape
+        let shown = root?.isActive == false ? nil : playing
+        let coversList = shown != nil && screen.isLandscape
         VStack(spacing: 0) {
-            if let playing {
-                LivePlayerView(item: playing, follows: $playing)
-                    .transition(.move(edge: .top).combined(with: .opacity))
+            if let shown {
+                LivePlayerView(item: shown, follows: $playing, isRoot: root != nil)
+                    .transition(root == nil ? .move(edge: .top).combined(with: .opacity) : .identity)
             }
             // Yatayda görüntü bütün ekranı kaplar. Liste kaldırılmaz, dönünce yeri değişmez.
             content
                 .environment(\.opensChannelHere, { item in withAnimation(.snappy) { playing = item } })
-                .environment(\.channelHere, playing?.id)
+                .environment(\.channelHere, shown?.id)
+                // Üstte kanal açıkken kartların ön izlemesi hesabın ikinci bağlantısını almaz.
+                .transformEnvironment(\.isTabVisible) { if root != nil, shown != nil { $0 = false } }
                 .frame(maxHeight: coversList ? 0 : .infinity)
                 .opacity(coversList ? 0 : 1)
                 .accessibilityHidden(coversList)
         }
         .ignoresSafeArea(edges: coversList ? .all : [])
         .measuresScreen()
-        .navigationTitle(playing?.name ?? title)
+        .navigationTitle(root == nil ? shown?.name ?? title : title)
         .navigationBarTitleDisplayMode(.inline)
-        .task {
-            guard !hasStarted, let first else { return }
-            // Sayfa geçişi bitmeden başlayan yayın geçişi takar.
-            guard (try? await Task.sleep(for: .seconds(0.4))) != nil else { return }
-            hasStarted = true
-            if playing == nil { withAnimation(.snappy) { playing = first } }
-        }
+        // Liste sonradan gelirse ya da ayar açılırsa.
+        .onChange(of: first?.id) { if root != nil, playing == nil { playing = first } }
+        .onChange(of: shown != nil, initial: true) { _, isShown in root?.showsPlayer.wrappedValue = isShown }
     }
 }
 

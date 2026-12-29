@@ -281,6 +281,12 @@ public struct WeatherDetails: Equatable, Sendable {
         }
     }
 
+    /// Pusuladaki kısa yön, "KKD" gibi.
+    public static func compassPoint(_ direction: Double) -> String {
+        let names = ["K", "KKD", "KD", "DKD", "D", "DGD", "GD", "GGD", "G", "GGB", "GB", "BGB", "B", "BKB", "KB", "KKB"]
+        return names[((Int((direction / 22.5).rounded()) % 16) + 16) % 16]
+    }
+
     public static func uvLevel(_ uv: Double) -> String {
         switch uv.rounded() {
         case ..<3: "Düşük"
@@ -405,20 +411,31 @@ extension WeatherDetails.Warning {
     }
 }
 
-/// Ayın evresi, ortalama ay süresinden hesaplanır.
+/// Ayın evresi.
 public enum MoonPhase: Int, CaseIterable, Sendable {
     case new, waxingCrescent, firstQuarter, waxingGibbous, full, waningGibbous, lastQuarter, waningCrescent
 
     public init(at date: Date) {
-        let month = 29.530588853
-        // 6 Ocak 2000, 18.14 UTC yeni aydı.
-        let age = (date.timeIntervalSince1970 - 947_182_440) / 86_400
-        let part = (age / month) - (age / month).rounded(.down)
-        self = Self(rawValue: Int((part * 8).rounded()) % 8) ?? .new
+        // Yeni ay, dolunay ve dördünler yaklaşık bir gün sürer, arası hilal ya da şişkin aydır.
+        let quarters = MoonSky(at: date).elongation / 90
+        let nearest = quarters.rounded()
+        let isExact = abs(quarters - nearest) * 90 <= 6
+        self = Self(rawValue: isExact ? Int(nearest) % 4 * 2 : Int(quarters) % 4 * 2 + 1) ?? .new
     }
 
     public var title: String {
         ["Yeni ay", "Hilal", "İlk dördün", "Şişkin ay", "Dolunay", "Şişkin ay", "Son dördün", "Hilal"][rawValue]
+    }
+
+    /// Büyüdüğünü ya da küçüldüğünü de söyler.
+    public var fullTitle: String {
+        switch self {
+        case .waxingCrescent: "Büyüyen hilal"
+        case .waxingGibbous: "Büyüyen şişkin ay"
+        case .waningGibbous: "Küçülen şişkin ay"
+        case .waningCrescent: "Küçülen hilal"
+        case .new, .firstQuarter, .full, .lastQuarter: title
+        }
     }
 
     public var symbol: String {
