@@ -40,17 +40,28 @@ extension Shelf where Accessory == EmptyView {
 }
 
 /// Başlıklı, sade satır listesi.
-struct RowGroup<Content: View>: View {
+struct RowGroup<Accessory: View, Content: View>: View {
     let title: String
+    /// Başlığın sağındaki yuvarlak düğmeler.
+    @ViewBuilder let accessory: Accessory
     @ViewBuilder let content: Content
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text(title)
-                .font(.headline)
-                .foregroundStyle(.secondary)
-                .accessibilityAddTraits(.isHeader)
-                .padding(.horizontal, 34)
+            HStack {
+                Text(title)
+                    .font(.headline)
+                    .foregroundStyle(.secondary)
+                    .accessibilityAddTraits(.isHeader)
+                Spacer()
+                accessory
+                    .labelStyle(.iconOnly)
+                    .font(.subheadline.weight(.medium))
+                    .glassButton()
+                    .controlSize(.small)
+            }
+            .padding(.leading, 34)
+            .padding(.trailing)
             LazyVStack(spacing: 0) { content }
                 // Son satırın altındaki çizgi kutunun dışında kalır.
                 .padding(.bottom, -0.5)
@@ -60,6 +71,12 @@ struct RowGroup<Content: View>: View {
                 .clipShape(.rect(cornerRadius: 26))
                 .padding(.horizontal)
         }
+    }
+}
+
+extension RowGroup where Accessory == EmptyView {
+    init(title: String, @ViewBuilder content: () -> Content) {
+        self.init(title: title, accessory: { EmptyView() }, content: content)
     }
 }
 

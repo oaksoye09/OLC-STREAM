@@ -45,33 +45,3 @@ struct ProgrammeGuideTests {
         #expect(Data("<?xml version=\"1.0\"?><tv></tv>".utf8).gzipBody == nil)
     }
 }
-
-struct ChannelMixTests {
-    @Test func mixesGroupsAndAccounts() {
-        let accounts = [UUID(), UUID()]
-        let catalogs = accounts.map { account in
-            (
-                sourceID: account,
-                catalog: Catalog(
-                    categories: [
-                        MediaCategory(id: "1", name: "Spor"), MediaCategory(id: "2", name: "Haber"),
-                        MediaCategory(id: "3", name: "Radyo"),
-                    ],
-                    items: ["1", "2", "3"].flatMap { category in
-                        (1...20).map {
-                            MediaItem(id: "\(category)-\($0)", kind: .live, name: "Kanal \(category) \($0)", categoryID: category)
-                        }
-                    })
-            )
-        }
-        let catalog = Catalog(merging: catalogs)
-        let mix = catalog.channelMix(round: 1, count: 12)
-        #expect(mix.count == 12)
-        #expect(Set(mix.map(\.id)).count == 12)
-        #expect(Set(mix.map(\.sourceID)).count == 2)
-        #expect(!mix.contains { $0.name.hasPrefix("Kanal 3") })
-        #expect(mix.map(\.id) == catalog.channelMix(round: 1, count: 12).map(\.id))
-        #expect(mix.map(\.id) != catalog.channelMix(round: 2, count: 12).map(\.id))
-        #expect(Catalog(categories: [], items: []).channelMix(round: 1, count: 12).isEmpty)
-    }
-}

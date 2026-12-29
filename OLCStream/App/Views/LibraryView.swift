@@ -11,7 +11,6 @@ struct LibraryView: View {
     @State private var path = NavigationPath()
     @State private var hasOpened = false
     @State private var query = ""
-    @State private var showsAccounts = false
     @State private var showsAddSource = false
     @State private var showsArrange = false
     /// Canlı'nın ilk sayfasında, listenin üstünde kanal açık mı.
@@ -29,41 +28,11 @@ struct LibraryView: View {
                 .weatherOnTop(above: kind.title, hidesTitle: showsPlayer, isHidden: isCovered)
                 .mediaDestinations()
                 .navigationDestination(for: MultiScreen.self) { _ in MultiScreenView() }
-                .toolbar {
-                    CategoryLockButton()
-                    accountMenu
-                }
+                // Düğmeler listelerin yanında durur, üstte boş bir çubuk kalmasın.
+                .toolbar(.hidden, for: .navigationBar)
         }
-        .sheet(isPresented: $showsAccounts) { AccountsView() }
         .sheet(isPresented: $showsAddSource) { AddSourceView() }
         .task { await model.loadIfNeeded(kind) }
-    }
-
-    /// Hesapların içeriği tek dokunuşla gizlenir veya gösterilir.
-    @ViewBuilder
-    private var accountMenu: some View {
-        // Yalnızca IPTV hesapları. Ötekiler Ayarlar'da kendi sayfalarından açılıp kapanır.
-        let accounts = model.sources.filter { ![.addon, .site, .plex, .mediaServer].contains($0.kind) }
-        if accounts.count > 1 {
-            Menu("Hesaplar", systemImage: "person.crop.circle") {
-                Section("Gösterilen hesaplar") {
-                    ForEach(accounts) { source in
-                        Toggle(
-                            source.name,
-                            isOn: Binding(get: { model.isShown(source) }, set: { model.setShown($0, source) })
-                        )
-                        .disabled(model.isShown(source) && !model.canHideMore)
-                    }
-                }
-                .menuActionDismissBehavior(.disabled)
-                // Menüde anahtar değil onay işareti görünür.
-                .toggleStyle(.automatic)
-                Button("Hesapları yönet", systemImage: "gearshape") { showsAccounts = true }
-                Button("Hesap ekle", systemImage: "plus") { showsAddSource = true }
-            }
-        } else {
-            Button("Hesaplar", systemImage: "person.crop.circle") { showsAccounts = true }
-        }
     }
 
     @ViewBuilder
@@ -117,19 +86,6 @@ struct LibraryView: View {
                 .onAppear { openLive(catalog) }
                 .topSearch(text: $query, prompt: "\(kind.title) ara", isHidden: isCovered)
                 .refreshable { await model.load(kind) }
-                .toolbar {
-                    ToolbarItem(placement: .topBarLeading) {
-                        Button("Sırala", systemImage: "arrow.up.arrow.down") { showsArrange = true }
-                    }
-                    if !catalog.isEmpty {
-                        ToolbarItem(placement: .topBarTrailing) { NavigationLink("Tara", value: Scan(kind: kind)) }
-                    }
-                    if kind == .live {
-                        ToolbarItem(placement: .topBarLeading) {
-                            NavigationLink(value: MultiScreen()) { Label("Çoklu ekran", systemImage: "rectangle.split.2x2") }
-                        }
-                    }
-                }
                 .sheet(isPresented: $showsArrange) { ArrangeView(kind: kind, catalog: catalog, model: model) }
         }
     }
@@ -137,7 +93,9 @@ struct LibraryView: View {
     /// Canlı'ya geçince kanal beklemeden listenin üstünde açılır.
     @ViewBuilder
     private func catalogPage(_ catalog: Catalog) -> some View {
-        let list = CatalogList(kind: kind, catalog: catalog, query: query, start: kind == .live ? firstChannel(catalog) : nil)
+        let list = CatalogList(
+            kind: kind, catalog: catalog, query: query, start: kind == .live ? firstChannel(catalog) : nil,
+            arrange: { showsArrange = true }, openMultiScreen: { path.append(MultiScreen()) })
         if kind == .live, !catalog.isEmpty {
             list.modifier(
                 ChannelsHere(
@@ -208,6 +166,8 @@ private struct CatalogList: View {
     let query: String
     /// Canlı'da üstte açılacak kanal.
     let start: MediaItem?
+    let arrange: () -> Void
+    let openMultiScreen: () -> Void
     @AppStorage(LiveSettings.lastCategory) private var lastCategory = ""
 
     private var sections: [Catalog.Section] {
@@ -262,7 +222,7 @@ private struct CatalogList: View {
         if kind == .live {
             VStack(spacing: 0) {
                 failures
-                LiveCategories(groups: liveGroups, start: start) {
+                LiveCategories(groups: liveGroups, start: start, arrange: arrange, openMultiScreen: openMultiScreen) {
                     OnAirFilms(allowsPreview: false, showsEmpty: true)
                 }
             }
@@ -303,6 +263,11 @@ private struct CatalogList: View {
             }
         }
         RowGroup(title: "Kategoriler") {
+            HStack(spacing: 8) {
+                CategoryLockButton()
+                Button("Sırala", systemImage: "arrow.up.arrow.down", action: arrange)
+            }
+        } content: {
             ForEach(sections) { section in
                 GroupRow(title: section.category.name, count: section.items.count, value: section.category)
             }

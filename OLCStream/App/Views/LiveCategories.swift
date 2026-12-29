@@ -13,6 +13,8 @@ struct LiveCategories<Featured: View>: View {
     let groups: [Catalog.LiveSection]
     /// Sayfa açılırken bu kanalın kategorisi seçili gelir.
     let start: MediaItem?
+    let arrange: () -> Void
+    let openMultiScreen: () -> Void
     @ViewBuilder let featured: Featured
     @State private var chosen: String?
 
@@ -43,7 +45,7 @@ struct LiveCategories<Featured: View>: View {
         let selected = chips.contains { $0.id == chosen } ? chosen ?? startGroup : startGroup
         let group = groups.first { $0.group.rawValue == selected }
         VStack(spacing: 0) {
-            ChipStrip(chips: chips, selected: selected) { choose($0) }
+            ChipStrip(chips: chips, selected: selected, choose: { choose($0) }, arrange: arrange, openMultiScreen: openMultiScreen)
             page(selected, group)
         }
         .onAppear {
@@ -119,11 +121,13 @@ struct Chip: Identifiable {
     var count: Int?
 }
 
-/// Yana kayan seçim düğmeleri. Sağdaki menü hepsini alt alta gösterir.
+/// Yana kayan seçim düğmeleri. Sağında hepsini alt alta gösteren menü ve sıralama durur.
 struct ChipStrip: View {
     let chips: [Chip]
     let selected: String
     let choose: (String) -> Void
+    let arrange: () -> Void
+    let openMultiScreen: () -> Void
 
     var body: some View {
         HStack(spacing: 0) {
@@ -143,17 +147,29 @@ struct ChipStrip: View {
                 .onAppear { proxy.scrollTo(selected, anchor: .center) }
                 .onChange(of: selected) { withAnimation(.snappy) { proxy.scrollTo(selected, anchor: .center) } }
             }
-            Menu {
-                ForEach(chips) { chip in
-                    Button { choose(chip.id) } label: {
-                        if chip.id == selected { Label(chip.title, systemImage: "checkmark") } else { Text(chip.title) }
+            HStack(spacing: 8) {
+                Menu {
+                    Section {
+                        ForEach(chips) { chip in
+                            Button { choose(chip.id) } label: {
+                                if chip.id == selected { Label(chip.title, systemImage: "checkmark") } else { Text(chip.title) }
+                            }
+                        }
                     }
+                    Button("Çoklu ekran", systemImage: "rectangle.split.2x2", action: openMultiScreen)
+                } label: {
+                    Image(systemName: "list.bullet").frame(width: 20, height: 20)
                 }
-            } label: {
-                Image(systemName: "list.bullet").frame(width: 44, height: 44).contentShape(.rect)
+                .accessibilityLabel("Bütün kategoriler")
+                Button(action: arrange) {
+                    Image(systemName: "arrow.up.arrow.down").frame(width: 20, height: 20)
+                }
+                .accessibilityLabel("Sırala")
+                CategoryLockButton().labelStyle(.iconOnly)
             }
-            .accessibilityLabel("Bütün kategoriler")
-            .padding(.trailing, 8)
+            .glassButton()
+            .buttonBorderShape(.circle)
+            .padding(.horizontal, 8)
         }
         .font(.subheadline.weight(.medium))
         .frame(height: 48)

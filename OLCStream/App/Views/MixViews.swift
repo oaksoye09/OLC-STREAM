@@ -247,7 +247,7 @@ enum CardOrder {
     static let key = "kartlarKarisik"
 }
 
-/// Kartların ve "Tara"nın ne kadar sonra sıradakine geçeceği, her bölümün kendi seçimidir.
+/// Kartların ne kadar sonra sıradakine geçeceği, her bölümün kendi seçimidir.
 enum CardDuration {
     /// Kartın kendi süresi kullanılır.
     static let automatic = 0

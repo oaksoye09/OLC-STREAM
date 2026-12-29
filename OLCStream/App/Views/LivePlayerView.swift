@@ -83,7 +83,7 @@ struct LivePlayerView: View {
             }
         }
         .toolbar(isRoot && !isFullscreen ? .automatic : .hidden, for: .tabBar)
-        .toolbar(isFullscreen ? .hidden : .automatic, for: .navigationBar)
+        .toolbar(isFullscreen || isRoot ? .hidden : .automatic, for: .navigationBar)
         .statusBarHidden(isFullscreen)
         .persistentSystemOverlays(isFullscreen ? .hidden : .automatic)
         .sensoryFeedback(.selection, trigger: channel.id)
