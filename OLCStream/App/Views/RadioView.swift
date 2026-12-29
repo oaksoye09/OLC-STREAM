@@ -17,8 +17,6 @@ struct RadioView: View {
     @State private var countrySongs = SongMix(.countries)
     @State private var accountSongs = SongMix(.account)
     @State private var favoriteSongs = SongMix(.favorites)
-    /// Ülkeler'in kartları, bölüm ilk açılınca yüklenir.
-    @State private var hasSeenCountries = false
     /// Üstüne başka sayfa açılmadı.
     @State private var isShown = false
     @Environment(\.scenePhase) private var scenePhase
@@ -165,11 +163,9 @@ struct RadioView: View {
         }
         .onChange(of: part) {
             radio.releaseIfIdle()
-            if part == .countries { hasSeenCountries = true }
         }
-        .task(id: "\(showsSongs && hasSeenCountries)-\(countrySongs.round)") {
-            if showsSongs, hasSeenCountries { await countrySongs.load() }
-        }
+        // Bölüm açılmadan yüklenir, açınca kartlar hazırdır.
+        .task(id: "\(showsSongs)-\(countrySongs.round)") { if showsSongs { await countrySongs.load() } }
         .task(id: "\(showsSongs)-\(songs.round)") { if showsSongs { await songs.load() } }
     }
 }
