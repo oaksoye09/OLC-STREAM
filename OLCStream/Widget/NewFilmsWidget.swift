@@ -279,10 +279,14 @@ private struct Poster: View {
         Color.clear
             .overlay {
                 if let image = film.picture.flatMap(UIImage.init(data:)) {
-                    Image(uiImage: image).resizable().scaledToFill()
+                    // Afiş kırpılmadan görünür, kenarda kalan boşluğu kendi bulanık hali doldurur.
+                    Image(uiImage: image).resizable().scaledToFill().blur(radius: 14).overlay(.black.opacity(0.25))
                 } else {
                     Rectangle().fill(.fill.secondary).overlay { Image(systemName: "film").foregroundStyle(.secondary) }
                 }
+            }
+            .overlay {
+                if let image = film.picture.flatMap(UIImage.init(data:)) { Image(uiImage: image).resizable().scaledToFit() }
             }
             .overlay(alignment: .bottom) {
                 if let progress = film.progress { ProgressView(value: min(max(progress, 0), 1)).padding(4) }
