@@ -27,6 +27,7 @@ struct EmbeddedScreen: View {
     let toggleFloating: () -> Void
     @AppStorage(LiveSettings.controlSeconds) private var controlSeconds = LiveSettings.defaultControlSeconds
     @AppStorage(LiveSettings.skip) private var skip = LiveSettings.defaultSkip
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
     @State private var showsControls = true
     @State private var scrubbing: Double?
     @State private var interactions = 0
@@ -34,11 +35,13 @@ struct EmbeddedScreen: View {
     var body: some View {
         ZStack {
             PictureFrame { playback.videoSize } content: { EmbeddedSurface(playback: playback) }
+                .ignoresSafeArea(edges: verticalSizeClass == .compact ? .all : [])
             if playback.phase == .opening { ProgressView().tint(.white) }
             if playback.phase == .paused, !showsControls { PauseInfo(about: about).transition(.opacity) }
             if showsControls { controls.transition(.opacity) }
         }
         .overlay { PlacedClockWeather(usual: .top, isUsualOnly: showsControls) }
+        .playerBar(showsBar: showsControls)
         .contentShape(.rect)
         .onTapGesture {
             interactions += 1

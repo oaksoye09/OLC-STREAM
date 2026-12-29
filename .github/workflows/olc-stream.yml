@@ -83,7 +83,7 @@ jobs:
           echo "device=$device" >> "$GITHUB_ENV"
           mkdir -p goruntu menu
           # Menüler dokununca açılır, bu yüzden ayrı bir denemeyle açılıp görüntüsü alınır.
-          TEST_RUNNER_GORUNTU="$PWD/menu" limit 600 xcodebuild test -project Deneme/Menu/Menu.xcodeproj -scheme Menu \
+          TEST_RUNNER_GORUNTU="$PWD/menu" limit 900 xcodebuild test -project Deneme/Menu/Menu.xcodeproj -scheme Menu \
             -destination "id=$device" -derivedDataPath build-menu > menu/menu.log 2>&1 || true
       - uses: actions/upload-artifact@v4
         if: always()

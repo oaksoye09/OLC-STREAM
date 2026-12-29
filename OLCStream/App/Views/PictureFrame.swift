@@ -10,7 +10,7 @@ struct PictureFrame<Content: View>: View {
     /// Yayının boyutu. Görüntü gelene kadar sıfırdır.
     let videoSize: @MainActor () -> CGSize
     @ViewBuilder let content: Content
-    @AppStorage(PictureRatio.storageKey) private var ratio = PictureRatio.fit
+    @AppStorage(PictureRatio.storageKey) private var ratio = PictureRatio.automatic
     @State private var size = CGSize.zero
 
     var body: some View {
@@ -33,17 +33,37 @@ struct PictureFrame<Content: View>: View {
 }
 
 struct PictureRatioPicker: View {
-    /// iPhone'un kendi oynatıcısı yalnızca ilk üçünü yapabilir.
+    /// iPhone'un kendi oynatıcısı yalnızca ilk dördünü yapabilir.
     var isSystemPlayer = false
-    @AppStorage(PictureRatio.storageKey) private var ratio = PictureRatio.fit
+    @AppStorage(PictureRatio.storageKey) private var ratio = PictureRatio.automatic
 
     var body: some View {
         Picker(selection: $ratio) {
-            ForEach(PictureRatio.allCases.filter { !isSystemPlayer || [.fit, .fill, .stretch].contains($0) }) {
+            ForEach(PictureRatio.allCases.filter { !isSystemPlayer || [.automatic, .fit, .fill, .stretch].contains($0) }) {
                 Text($0.name).tag($0)
             }
         } label: {
             Label("Görüntü oranı", systemImage: "aspectratio")
         }
+    }
+}
+
+extension View {
+    /// Yatayda üst tuşlar görüntünün üstünde durur, yer kaplamaz. `showsBar` yanlışken gizlenir.
+    func playerBar(showsBar: Bool) -> some View { modifier(PlayerBar(showsBar: showsBar)) }
+}
+
+private struct PlayerBar: ViewModifier {
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
+    let showsBar: Bool
+
+    func body(content: Content) -> some View {
+        let isLandscape = verticalSizeClass == .compact
+        content
+            .toolbar(isLandscape && !showsBar ? .hidden : .automatic, for: .navigationBar)
+            .toolbarBackground(isLandscape ? Visibility.hidden : .automatic, for: .navigationBar)
+            .toolbarColorScheme(isLandscape ? .dark : nil, for: .navigationBar)
+            .statusBarHidden(isLandscape)
+            .persistentSystemOverlays(isLandscape ? .hidden : .automatic)
     }
 }

@@ -49,6 +49,7 @@ struct VideoScreen: View {
     @State private var subtitles = OnlineSubtitles()
     @State private var info: TitleInfo?
     @State private var landscape = LandscapeStart()
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
 
     init(request: PlayRequest) {
         _request = State(initialValue: request)
@@ -56,7 +57,7 @@ struct VideoScreen: View {
 
     var body: some View {
         ZStack {
-            Color.black
+            Color.black.ignoresSafeArea(edges: verticalSizeClass == .compact ? .all : [])
             if url != nil {
                 PlayerSurface(
                     url: $url, choices: choices, about: about, start: start, prefersHDR: request.hintsHDR,
@@ -153,14 +154,19 @@ private struct PlayerSurface: View {
     let note: (_ position: Double, _ length: Double) -> Void
     let ended: () -> Void
     @AppStorage(PlayerEngine.storageKey) private var engine = ""
-    @AppStorage(PictureRatio.storageKey) private var ratio = PictureRatio.fit
+    @AppStorage(PictureRatio.storageKey) private var ratio = PictureRatio.automatic
+    @AppStorage(LiveSettings.controlSeconds) private var controlSeconds = LiveSettings.defaultControlSeconds
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
     @Environment(WeatherModel.self) private var weather
     @State private var playback = Playback()
     @State private var showsSettings = false
+    /// iPhone'un oynatıcısı düğmelerinin göründüğünü bildirmez, üst tuşlar dokununca gelir.
+    @State private var showsBar = true
+    @State private var touches = 0
 
     var body: some View {
         ZStack {
-            Color.black
+            Color.black.ignoresSafeArea(edges: verticalSizeClass == .compact ? .all : [])
             if let failure = playback.failure {
                 VStack(spacing: 12) {
                     Text(failure)
@@ -175,7 +181,20 @@ private struct PlayerSurface: View {
                 EmbeddedScreen(playback: embedded, about: about, toggleFloating: playback.toggleFloating)
                 if let subtitles { CaptionView(subtitles: subtitles) { embedded.time } }
             } else {
-                SystemPlayer(player: playback.player, overlay: overlay, ratio: ratio)
+                GeometryReader { screen in
+                    SystemPlayer(
+                        player: playback.player, overlay: overlay, ratio: ratio, screen: screen.size, showsBar: showsBar
+                    ) {
+                        touches += 1
+                        withAnimation { showsBar = true }
+                    }
+                }
+                .ignoresSafeArea(edges: verticalSizeClass == .compact ? .all : [])
+                .playerBar(showsBar: showsBar)
+                .task(id: touches) {
+                    try? await Task.sleep(for: .seconds(controlSeconds))
+                    if !Task.isCancelled { withAnimation { showsBar = false } }
+                }
             }
         }
         // Tam ekrana geçiş bu ekranı yeniden gösterebilir, yayın baştan başlatılmaz.
@@ -448,9 +467,20 @@ private struct SystemPlayer<Overlay: View>: UIViewControllerRepresentable {
     let player: AVPlayer
     let overlay: Overlay
     let ratio: PictureRatio
+    let screen: CGSize
+    /// Değişince görünüm güncellenir, "Otomatik" oran o sırada bilinen görüntü boyutuyla yeniden seçilir.
+    let showsBar: Bool
+    let touched: () -> Void
+
+    func makeCoordinator() -> TouchWatcher { TouchWatcher() }
 
     func makeUIViewController(context: Context) -> AVPlayerViewController {
         let controller = AVPlayerViewController()
+        context.coordinator.touched = touched
+        let tap = UITapGestureRecognizer(target: context.coordinator, action: #selector(TouchWatcher.tapped))
+        tap.cancelsTouchesInView = false
+        tap.delegate = context.coordinator
+        controller.view.addGestureRecognizer(tap)
         controller.player = player
         controller.canStartPictureInPictureAutomaticallyFromInline = LiveSettings.floatsByItself
         // Oynatıcının kendi katmanına konur, böylece tam ekranda da görünür.
@@ -469,8 +499,12 @@ private struct SystemPlayer<Overlay: View>: UIViewControllerRepresentable {
 
     func updateUIViewController(_ controller: AVPlayerViewController, context: Context) {
         (controller.children.first { $0 is UIHostingController<Overlay> } as? UIHostingController<Overlay>)?.rootView = overlay
+        context.coordinator.touched = touched
         let gravity: AVLayerVideoGravity =
             switch ratio {
+            case .automatic:
+                ratio.scale(video: player.currentItem?.presentationSize ?? .zero, screen: screen).width > 1
+                    ? .resizeAspectFill : .resizeAspect
             case .fill: .resizeAspectFill
             case .stretch: .resize
             // Diğer oranları bu oynatıcı yapamaz.
@@ -480,7 +514,19 @@ private struct SystemPlayer<Overlay: View>: UIViewControllerRepresentable {
     }
 
     /// Ekrandan çıkınca sunucu bağlantısını bırakır. Hesapların eşzamanlı bağlantı sınırı vardır.
-    static func dismantleUIViewController(_ controller: AVPlayerViewController, coordinator: ()) {
+    static func dismantleUIViewController(_ controller: AVPlayerViewController, coordinator: TouchWatcher) {
         controller.player?.replaceCurrentItem(with: nil)
     }
+}
+
+/// Oynatıcının kendi düğmelerini bozmadan dokunuşları haber verir.
+@MainActor
+private final class TouchWatcher: NSObject, UIGestureRecognizerDelegate {
+    var touched: () -> Void = {}
+
+    @objc func tapped() { touched() }
+
+    func gestureRecognizer(
+        _ gestureRecognizer: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer
+    ) -> Bool { true }
 }
