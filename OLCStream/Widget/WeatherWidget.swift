@@ -25,7 +25,7 @@ struct WeatherChoice: WidgetConfigurationIntent {
     @Parameter(title: "Otomatik konum", default: true)
     var isAutomatic: Bool
 
-    @Parameter(title: "İl, ilçe veya bölge")
+    @Parameter(title: "İl veya ilçe")
     var place: String?
 
     @Parameter(title: "Arka plan", default: .sky)

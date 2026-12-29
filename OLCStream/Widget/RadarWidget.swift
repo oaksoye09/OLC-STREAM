@@ -24,7 +24,7 @@ struct RadarChoice: WidgetConfigurationIntent {
     @Parameter(title: "Otomatik konum", default: true)
     var isAutomatic: Bool
 
-    @Parameter(title: "İl, ilçe veya bölge")
+    @Parameter(title: "İl veya ilçe")
     var place: String?
 
     static var parameterSummary: some ParameterSummary {

@@ -340,7 +340,7 @@ struct ClockWeatherSettings: View {
             }
             if showsWeather { place }
         } footer: {
-            Text("Sayfalardaki satıra basılı tutunca da açılıp kapanır ve yeri değişir. İzlerken düğmeler görününce yazı onlara yer açar. YouTube yayınlarında görüntünün üstüne konmaz. Dinamik, bütün kaynakların ortalamasını alır. Widget'lar anahtar istemeyen iki kaynağın ortalamasını gösterir. OpenWeather ve Foreca için openweathermap.org ve developer.foreca.com'dan ücretsiz anahtar alınır. Yerini elle eklersen konum izni gerekmez. Konumun yaklaşık on kilometreye yuvarlanıp sorulan kaynağa gönderilir, şehir adını Apple bulur.")
+            Text("Dinamik, bütün kaynakların ortalamasını alır. Widget'lar anahtar istemeyen iki kaynağı kullanır. Anahtarlar openweathermap.org ve developer.foreca.com'dan alınır.\n\nKaynaklara tam konumun değil, yaklaşık on kilometreye yuvarlanmış hali gönderilir.")
         }
         .onChange(of: provider) { model.reload() }
     }
@@ -367,7 +367,7 @@ struct ClockWeatherSettings: View {
             }
         }
         HStack {
-            TextField("İl, ilçe veya bölge yaz", text: $placeText)
+            TextField("İl veya ilçe yaz", text: $placeText)
                 .autocorrectionDisabled()
                 .onSubmit(search)
             if isSearching {
