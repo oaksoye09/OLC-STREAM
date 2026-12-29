@@ -71,6 +71,8 @@ struct MixCarousel<Item: Identifiable, Accessory: View, Card: View>: View where 
                 }
                 .font(.subheadline.weight(.medium))
                 .controlSize(.small)
+                // Yer daralınca başlık küçülür, "Tümü" harf harf alt alta yazılmaz.
+                .fixedSize()
             }
             .padding(.horizontal)
             BigCards {
