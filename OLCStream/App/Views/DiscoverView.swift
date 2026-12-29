@@ -506,7 +506,7 @@ struct ChannelBigCard: View {
 
 /// Kartın arkasında oynayan kanal. Üstündeki yazı okunsun diye altı kararır.
 struct LiveBackdrop: View {
-    @AppStorage(PreviewSound.key) private var hasSound = true
+    @AppStorage(PreviewSound.key) private var hasSound = PreviewSound.isOnAtFirst
     let channel: MediaItem?
 
     var body: some View {

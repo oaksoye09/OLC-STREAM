@@ -196,7 +196,7 @@ private struct PlayerSurface: View {
                 .ignoresSafeArea(edges: screen.isLandscape ? .all : [])
                 .playerBar(showsBar: showsBar)
                 // Düğmelerinin arasında kendi ses tuşu var, çubuklar yalnızca kaydırırken görünür.
-                .playerLevels(showsBars: false, sideSpace: screen.isLandscape ? 60 : 14, hasOwnGesture: true)
+                .playerLevels(sideSpace: screen.isLandscape ? 60 : 14, hasOwnGesture: true)
                 .task(id: touches) {
                     try? await Task.sleep(for: .seconds(controlSeconds))
                     if !Task.isCancelled { withAnimation { showsBar = false } }
@@ -534,7 +534,7 @@ private struct SystemPlayer<Overlay: View>: UIViewControllerRepresentable {
     let overlay: Overlay
     let ratio: PictureRatio
     let screen: CGSize
-    /// Değişince görünüm güncellenir, "Otomatik" oran o sırada bilinen görüntü boyutuyla yeniden seçilir.
+    /// Değişince görünüm güncellenir, "Sığdır" o sırada bilinen görüntü boyutuyla yeniden seçilir.
     let showsBar: Bool
     let touched: () -> Void
 
@@ -573,13 +573,13 @@ private struct SystemPlayer<Overlay: View>: UIViewControllerRepresentable {
         context.coordinator.touched = touched
         let gravity: AVLayerVideoGravity =
             switch ratio {
-            case .automatic:
-                ratio.scale(video: player.currentItem?.presentationSize ?? .zero, screen: screen).width > 1
-                    ? .resizeAspectFill : .resizeAspect
-            case .fill: .resizeAspectFill
+            case .fit:
+                // Bu oynatıcı yarı yarıya yapamaz, yalnızca esnetir.
+                ratio.scale(video: player.currentItem?.presentationSize ?? .zero, screen: screen) == CGSize(width: 1, height: 1)
+                    ? .resizeAspect : .resize
             case .stretch: .resize
             // Diğer oranları bu oynatıcı yapamaz.
-            case .fit, .standard, .wide, .cinema: .resizeAspect
+            case .automatic, .standard, .wide, .cinema: .resizeAspect
             }
         if controller.videoGravity != gravity { controller.videoGravity = gravity }
     }

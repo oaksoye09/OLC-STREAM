@@ -46,13 +46,13 @@ struct ControlTimePicker: View {
 }
 
 struct PictureRatioPicker: View {
-    /// iPhone'un kendi oynatıcısı yalnızca ilk dördünü yapabilir.
+    /// iPhone'un kendi oynatıcısı yalnızca ilk üçünü yapabilir.
     var isSystemPlayer = false
     @AppStorage(PictureRatio.storageKey) private var ratio = PictureRatio.automatic
 
     var body: some View {
         Picker(selection: $ratio) {
-            ForEach(PictureRatio.allCases.filter { !isSystemPlayer || [.automatic, .fit, .fill, .stretch].contains($0) }) {
+            ForEach(PictureRatio.allCases.filter { !isSystemPlayer || [.automatic, .fit, .stretch].contains($0) }) {
                 Text($0.name).tag($0)
             }
         } label: {

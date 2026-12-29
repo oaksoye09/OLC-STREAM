@@ -16,23 +16,28 @@ import Testing
 
     @Test func pictureRatios() {
         let (video, screen) = (CGSize(width: 1600, height: 900), CGSize(width: 2000, height: 900))
-        #expect(PictureRatio.fit.scale(video: video, screen: screen) == CGSize(width: 1, height: 1))
-        #expect(PictureRatio.fill.scale(video: video, screen: screen) == CGSize(width: 1.25, height: 1.25))
         #expect(PictureRatio.stretch.scale(video: video, screen: screen) == CGSize(width: 1.25, height: 1))
         #expect(abs(PictureRatio.standard.scale(video: video, screen: screen).width - 0.75) < 0.001)
-        #expect(PictureRatio.fill.scale(video: .zero, screen: screen) == CGSize(width: 1, height: 1))
+        #expect(PictureRatio.stretch.scale(video: .zero, screen: screen) == CGSize(width: 1, height: 1))
     }
 
     @Test func automaticRatioFollowsScreen() {
         let (upright, sideways) = (CGSize(width: 440, height: 956), CGSize(width: 956, height: 440))
         let (film, channel, old) = (CGSize(width: 1920, height: 800), CGSize(width: 1920, height: 1080), CGSize(width: 720, height: 576))
         let none = CGSize(width: 1, height: 1)
-        // Sinema görüntüsü yatayda ekranı doldurur, dikeyde bütünüyle görünür.
-        #expect(PictureRatio.automatic.scale(video: film, screen: sideways).width > 1.05)
-        #expect(PictureRatio.automatic.scale(video: film, screen: upright) == none)
-        // Televizyon görüntüsünün altı ve üstü kesilmez.
-        #expect(PictureRatio.automatic.scale(video: channel, screen: sideways) == none)
-        #expect(PictureRatio.automatic.scale(video: old, screen: CGSize(width: 440, height: 247.5)) == none)
+        // "Otomatik" hep yayının kendi oranıdır.
+        for video in [film, channel, old] {
+            #expect(PictureRatio.automatic.scale(video: video, screen: sideways) == none)
+            #expect(PictureRatio.automatic.scale(video: video, screen: upright) == none)
+        }
+        // "Sığdır" yatayda boşluk bırakmaz, az esnetip az kırpar.
+        let fit = PictureRatio.fit.scale(video: channel, screen: sideways)
+        #expect(abs(fit.width - 1.222) < 0.001)
+        #expect(abs(fit.height - 1.105) < 0.001)
+        let wide = PictureRatio.fit.scale(video: film, screen: sideways)
+        #expect(wide.height > 1.1 && wide.width > 1.04)
+        #expect(PictureRatio.fit.scale(video: channel, screen: upright) == none)
+        #expect(PictureRatio.fit.scale(video: old, screen: sideways) == none)
     }
 
     @Test func statsOfMonth() throws {

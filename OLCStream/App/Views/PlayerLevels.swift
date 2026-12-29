@@ -121,15 +121,15 @@ final class PlayerLevels {
 }
 
 extension View {
-    /// Kaydırma hareketlerini ve çubuklarını ekler. `changesChannel`, ayar kapalıyken dikey kaydırmanın yönünü alır.
+    /// Kaydırma hareketlerini ekler. Çubuklar yalnızca kaydırırken görünür. `changesChannel`, ayar kapalıyken dikey kaydırmanın yönünü alır.
     /// `hasOwnGesture` doğruysa kaydırmayı görünümün kendisi `PlayerLevels`'a bildirir.
     func playerLevels(
-        showsBars: Bool, sideSpace: CGFloat = 14, bottomSpace: CGFloat = 20, isOn: Bool = true, hasOwnGesture: Bool = false,
+        sideSpace: CGFloat = 14, bottomSpace: CGFloat = 20, isOn: Bool = true, hasOwnGesture: Bool = false,
         changesChannel: ((CGFloat) -> Void)? = nil
     ) -> some View {
         modifier(
             PlayerLevelsModifier(
-                showsBars: showsBars, sideSpace: sideSpace, bottomSpace: bottomSpace, isOn: isOn, hasOwnGesture: hasOwnGesture,
+                sideSpace: sideSpace, bottomSpace: bottomSpace, isOn: isOn, hasOwnGesture: hasOwnGesture,
                 changesChannel: changesChannel))
     }
 }
@@ -138,7 +138,6 @@ private struct PlayerLevelsModifier: ViewModifier {
     @AppStorage(PlayerLevels.enabledKey) private var isEnabled = true
     @State private var levels = PlayerLevels.shared
     @State private var size = CGSize.zero
-    let showsBars: Bool
     let sideSpace: CGFloat
     let bottomSpace: CGFloat
     let isOn: Bool
@@ -189,7 +188,7 @@ private struct PlayerLevelsModifier: ViewModifier {
     private var volumeSymbol: String { levels.volume == 0 ? "speaker.slash.fill" : "speaker.wave.2.fill" }
 
     private func isShown(_ level: PlayerLevels.Level) -> Bool {
-        isEnabled && isOn && (showsBars || levels.active == level)
+        isEnabled && isOn && levels.active == level
     }
 }
 
