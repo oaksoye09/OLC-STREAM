@@ -9,6 +9,8 @@ struct PlayingTitle {
     var info: TitleInfo?
     /// Oynayan bir kameraysa kendisi.
     var camera: TrafficCamera?
+    /// Hesaptan geliyorsa kendisi.
+    var item: MediaItem?
 }
 
 /// Oynatıcının bütün seçimleri tek pencerede.
@@ -24,6 +26,11 @@ struct PlayerSettingsView: View {
     let choices: [StreamChoice]
     @Binding var stream: URL?
     @Binding var speed: Float
+    /// Yayın başka uygulamada açılırken görüntü durur, açılınca bu ekran kapanır.
+    var pause: () -> Void = {}
+    var handedOver: () -> Void = {}
+    @Environment(AppModel.self) private var model
+    @State private var connections: String?
     @AppStorage(PauseInfo.enabledKey) private var showsPauseInfo = true
     @AppStorage(PlayerLevels.enabledKey) private var changesLevels = true
     @Environment(\.dismiss) private var dismiss
@@ -85,6 +92,16 @@ struct PlayerSettingsView: View {
                         }
                     }
                     EnginePicker()
+                    if let stream, OutsidePlayer.canOpen(stream) {
+                        NavigationLink {
+                            OutsidePlayersView(stream: stream, pause: pause, handedOver: handedOver)
+                        } label: {
+                            Label("Başka oynatıcıda aç", systemImage: "arrow.up.forward.app")
+                        }
+                    }
+                    if let connections {
+                        LabeledContent { Text(connections) } label: { Label("Hesaptaki bağlantı", systemImage: "person.2") }
+                    }
                 } footer: {
                     Text("Oynatıcı değişince video kaldığın yerden sürer. HDR için AVPlayer veya KSPlayer, Dolby Atmos için AVPlayer gerekir. \"Otomatik\" uygun olanı kendisi seçer.")
                 }
@@ -106,6 +123,15 @@ struct PlayerSettingsView: View {
             .toolbar { Button("Bitti") { dismiss() } }
         }
         .presentationDetents([.medium, .large])
+        .task { connections = await openConnections() }
+    }
+
+    /// Hesapta şu an açık olan ve izin verilen bağlantı. Yalnızca Xtream hesapları bildirir.
+    private func openConnections() async -> String? {
+        guard let item = about.item, let source = model.sources.first(where: { $0.id == item.sourceID }),
+            let status = try? await model.accountReport(of: source).status, let most = status.maxConnections
+        else { return nil }
+        return "\(status.activeConnections ?? 0) / \(most)"
     }
 
     /// Videonun kendi altyazısı seçimini haber vermez, `change` satırı yeniden okutur.
@@ -113,7 +139,7 @@ struct PlayerSettingsView: View {
         if let file = subtitles.ownFile { return file }
         if let option = subtitles.selected {
             if subtitles.subtitle == nil { return "İndiriliyor" }
-            return option.language == "eng" ? "İngilizce" : "Türkçe"
+            return SubtitleOption.languageName(option.language)
         }
         return embedded?.subtitles.first(where: \.isSelected)?.name ?? "Kapalı"
     }
@@ -208,6 +234,8 @@ private struct SubtitleChoices: View {
     @State private var picksFile = false
     @State private var isUnreadable = false
     @State private var changes = 0
+    /// Boşsa seçili altyazının dili, o da yoksa Türkçe.
+    @State private var chosenLanguage: String?
 
     var body: some View {
         List {
@@ -244,8 +272,7 @@ private struct SubtitleChoices: View {
             case .unavailable(let reason): Section("OpenSubtitles") { Text(reason).foregroundStyle(.secondary) }
             case .ready: EmptyView()
             }
-            language("Türkçe", code: "tur")
-            language("İngilizce", code: "eng")
+            if !subtitles.options.isEmpty { online }
         }
         // Videonun kendi altyazı seçimi haber vermeden değişir.
         .id(changes)
@@ -257,19 +284,21 @@ private struct SubtitleChoices: View {
         .alert("Bu dosyada altyazı bulunamadı", isPresented: $isUnreadable) {}
     }
 
-    @ViewBuilder
-    private func language(_ name: String, code: String) -> some View {
-        let options = subtitles.options.filter { $0.language == code }
-        if !options.isEmpty {
-            Section("OpenSubtitles, \(name)") {
-                ForEach(Array(options.enumerated()), id: \.element.id) { index, option in
-                    row(
-                        option.release.isEmpty ? "\(name) \(index + 1)" : option.release,
-                        isSelected: option == subtitles.selected
-                    ) {
-                        embedded?.selectSubtitle(nil)
-                        Task { await subtitles.select(option) }
-                    }
+    private var online: some View {
+        // Türkçe ve İngilizce başta gelir, sıra korunur.
+        let languages = subtitles.options.map(\.language).uniqued
+        let shown = chosenLanguage ?? subtitles.selected?.language ?? languages.first ?? ""
+        let options = subtitles.options.filter { $0.language == shown }
+        let name = SubtitleOption.languageName(shown)
+        return Section("OpenSubtitles") {
+            Picker("Dil", selection: Binding(get: { shown }, set: { chosenLanguage = $0 })) {
+                ForEach(languages, id: \.self) { Text(SubtitleOption.languageName($0)).tag($0) }
+            }
+            .pickerStyle(.menu)
+            ForEach(Array(options.enumerated()), id: \.element.id) { index, option in
+                row(option.release.isEmpty ? "\(name) \(index + 1)" : option.release, isSelected: option == subtitles.selected) {
+                    embedded?.selectSubtitle(nil)
+                    Task { await subtitles.select(option) }
                 }
             }
         }

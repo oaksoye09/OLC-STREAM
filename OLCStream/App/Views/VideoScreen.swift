@@ -120,7 +120,7 @@ struct VideoScreen: View {
 
     private var about: PlayingTitle {
         let episode = request.watched?.episode.map { "Sezon \($0.season), Bölüm \($0.number)" }
-        return PlayingTitle(title: request.title, episode: episode, info: info, camera: request.camera)
+        return PlayingTitle(title: request.title, episode: episode, info: info, camera: request.camera, item: request.watched?.item)
     }
 
     private var start: Double {
@@ -159,6 +159,7 @@ private struct PlayerSurface: View {
     @AppStorage(LiveSettings.controlSeconds) private var controlSeconds = LiveSettings.defaultControlSeconds
     @State private var screen = ScreenShape.shared
     @Environment(WeatherModel.self) private var weather
+    @Environment(\.dismiss) private var dismiss
     @State private var playback = Playback()
     @State private var showsSettings = false
     @State private var choosesTV = false
@@ -230,6 +231,9 @@ private struct PlayerSurface: View {
             }
         }
         .toolbar {
+            Button(screen.isLandscape ? "Dik çevir" : "Yan çevir", systemImage: "rotate.right") {
+                LivePlayerView.rotate(to: screen.isLandscape ? .portrait : .landscape)
+            }
             Button("Televizyona gönder", systemImage: "tv.badge.wifi") { choosesTV = true }
             Button("Ayarlar", systemImage: "slider.horizontal.3") { showsSettings = true }
         }
@@ -240,7 +244,15 @@ private struct PlayerSurface: View {
         .sheet(isPresented: $showsSettings) {
             PlayerSettingsView(
                 about: about, subtitles: subtitles, embedded: playback.embedded, badges: playback.badges,
-                choices: choices, stream: $url, speed: $playback.speed)
+                choices: choices, stream: $url, speed: $playback.speed,
+                pause: {
+                    report()
+                    playback.pause()
+                },
+                handedOver: {
+                    showsSettings = false
+                    dismiss()
+                })
         }
         .onReceive(
             NotificationCenter.default
@@ -396,6 +408,11 @@ private final class Playback {
     func togglePause() {
         guard let embedded else { return }
         if embedded.phase == .playing { embedded.pause() } else { embedded.play() }
+    }
+
+    func pause() {
+        player.pause()
+        embedded?.pause()
     }
 
     /// Gömülü oynatıcının küçük penceresi. Açılamazsa video, penceresi olan KSPlayer'da kaldığı yerden sürer.
