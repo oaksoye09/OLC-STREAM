@@ -67,7 +67,6 @@ final class RadioPlayer {
     /// Widget'ın gezdirdiği radyolar, karıştırılmamış sırayla.
     @ObservationIgnored private var tourStations: [RadioStation] = []
     @ObservationIgnored private var isTourShuffled = false
-    @ObservationIgnored private var lockStays = false
     @ObservationIgnored private var tourList: String?
     /// Gezerken geri düğmesine basıldıysa -1.
     @ObservationIgnored private var scanStep = 1
@@ -237,14 +236,12 @@ final class RadioPlayer {
     // MARK: - Kilit ekranında geçiş
 
     /// Uygulama arka plana geçince kartların sırası yalnızca sesle sürer.
-    /// - Parameter stays: Kartlarda "Geçişi durdur" basılı: yalnızca ileri ve geri düğmesiyle geçilir.
-    func startLockTour(_ tour: LockTour, from id: String?, stays: Bool = false) {
+    func startLockTour(_ tour: LockTour, from id: String?) {
         guard !isLockTour, tour.isAudible, tour.section.isOn, tour.section == .radio || !isOn else { return }
         lockTracks = tour.tracks()
         guard !lockTracks.isEmpty else { return }
         isLockTour = true
         lockSection = tour.section
-        lockStays = stays
         heldBeforeLock = isHeld
         runLockTour(from: lockTracks.firstIndex { $0.id == id } ?? 0)
     }
@@ -296,7 +293,8 @@ final class RadioPlayer {
                 if let next {
                     // Kilitlenirken çalan radyo kesilmez.
                     if station?.id != next.id || !isOn { tune(to: next, in: [next]) }
-                    let wanted = lockStays ? 1_000_000 : Int(CardDuration.seconds(or: lockSection == .radio ? 12 : 25) * 4)
+                    // Geçiş kapalıysa yalnızca ileri ve geri düğmesiyle değişir.
+                    let wanted = CardDuration.isOff ? 1_000_000 : Int(CardDuration.seconds(or: lockSection == .radio ? 12 : 25) * 4)
                     for step in 0..<(wanted + 56) where heard < wanted {
                         guard (try? await Task.sleep(for: .milliseconds(250))) != nil else { return }
                         if phase == .playing {
