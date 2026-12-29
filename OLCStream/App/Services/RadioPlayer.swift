@@ -71,6 +71,8 @@ final class RadioPlayer {
     @ObservationIgnored private var isTourShuffled = false
     @ObservationIgnored private var lockCards = CardSection.radio
     @ObservationIgnored private var tourList: String?
+    /// Hesaplardaki radyolar, uygulama açılırken bağlanır.
+    @ObservationIgnored var accountStations: (@MainActor () async -> [RadioStation])?
     /// Gezerken geri düğmesine basıldıysa -1.
     @ObservationIgnored private var scanStep = 1
     /// Tek radyolu widget'ın başlattığı radyo.
@@ -452,12 +454,31 @@ final class RadioPlayer {
         let found: [RadioStation]? =
             switch tour.list {
             case RadioTour.favorites: favorites
+            case RadioTour.account: await accountStations?()
+            case RadioTour.allWorld:
+                // Rastgele gelenlerin arasında Türk radyoları da bulunsun.
+                if let world = try? await directory.anywhere() {
+                    world + ((try? await directory.stations(in: "TR")) ?? []).prefix(100).filter { !world.contains($0) }
+                } else {
+                    nil
+                }
+            case RadioTour.allTurkey: try? await directory.stations(in: "TR")
             case RadioTour.turkey: try? await directory.stations(in: "TR")
             case RadioTour.world: try? await directory.worldwide(perCountry: 3)
-            default: if let genre = RadioGenre(rawValue: tour.list) { try? await directory.stations(of: genre) } else { nil }
+            default:
+                if let country = RadioTour.country(of: tour.list) {
+                    try? await directory.stations(in: country)
+                } else if let mix = RadioTour.mix(of: tour.list) {
+                    try? await directory.stations(of: mix)
+                } else if let genre = RadioGenre(rawValue: tour.list) {
+                    try? await directory.stations(of: genre)
+                } else {
+                    nil
+                }
             }
         // Liste alınamazsa favoriler çalınır.
-        return Array((found.flatMap { $0.isEmpty ? nil : $0 } ?? favorites).prefix(200))
+        let stations = found.flatMap { $0.isEmpty ? nil : $0 } ?? favorites
+        return tour.isWhole ? stations : Array(stations.prefix(200))
     }
 
     private static func lastKey(_ list: String) -> String { "widgetRadyosu-\(list)" }

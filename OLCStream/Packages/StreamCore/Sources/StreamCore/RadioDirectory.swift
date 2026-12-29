@@ -69,6 +69,11 @@ public struct RadioDirectory: Sendable {
         }
     }
 
+    /// Dünyanın her yerinden rastgele radyolar. Listenin tamamı on binlerce kayıt olduğundan her istekte başka bir bölümü gelir.
+    public func anywhere() async throws -> [RadioStation] {
+        Self.playable(try await search("", limit: 1000, order: "random"))
+    }
+
     /// Bütün ülkelerden bir türün radyoları tek listede: önce Türkiye'dekiler, her bölümde en çok dinlenen başta.
     public func stations(of genre: RadioGenre) async throws -> [RadioStation] {
         // Dünya sıralamasında geride kalan Türk radyoları da listeye girsin.
@@ -86,9 +91,9 @@ public struct RadioDirectory: Sendable {
         return genre.unmixed(Self.playable(sorted).filter { $0.genres.contains(genre) })
     }
 
-    private func search(_ filter: String, limit: Int) async throws -> [Station] {
+    private func search(_ filter: String, limit: Int, order: String = "clickcount") async throws -> [Station] {
         let answers: LossyList<Station> = try await fetch(
-            "stations/search?\(filter)&hidebroken=true&order=clickcount&reverse=true&limit=\(limit)")
+            "stations/search?\(filter)&hidebroken=true&order=\(order)&reverse=true&limit=\(limit)")
         return answers.elements
     }
 

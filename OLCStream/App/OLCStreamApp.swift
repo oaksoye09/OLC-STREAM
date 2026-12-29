@@ -4,7 +4,7 @@ import SwiftUI
 @main
 struct OLCStreamApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var delegate
-    @State private var model = AppModel.live()
+    @State private var model: AppModel
     @State private var weather = WeatherModel(http: URLSessionFetcher())
     @State private var autoBackup = AutoBackup(secrets: DeviceSecretStore(files: .live))
     @State private var radio = RadioPlayer.shared
@@ -13,6 +13,9 @@ struct OLCStreamApp: App {
 
     init() {
         SecureDNS.apply()
+        let model = AppModel.live()
+        _model = State(initialValue: model)
+        RadioPlayer.shared.accountStations = { await model.radioStations() }
         CardDuration.splitOldChoice()
         // Widget uygulamayı ekrana getirmeden başlatabilir, düğmenin durumu yine de okunabilsin.
         RadioRemote.toggle = {

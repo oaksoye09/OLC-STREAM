@@ -97,7 +97,11 @@ struct PinRadio: AudioPlaybackIntent {
 }
 
 struct RadioTour: Codable, Equatable, Sendable {
+    static let allWorld = "tumDunya"
+    static let allTurkey = "tumTurkiye"
     static let favorites = "favoriler"
+    /// Hesaplardaki radyolar. Widget yalnızca bu adı bilir, adresleri uygulama bulur.
+    static let account = "iptv"
     static let turkey = "turkiye"
     static let world = "dunya"
 
@@ -130,12 +134,42 @@ struct RadioTour: Codable, Equatable, Sendable {
 
     static func title(of list: String) -> String? {
         switch list {
+        case allWorld: "Dünyadaki tüm radyolar"
+        case allTurkey: "Türkiye'deki tüm radyolar"
         case favorites: "Favori radyolarım"
+        case account: "IPTV radyolarım"
         case turkey: "Türkiye'de çok dinlenenler"
-        case world: "Bütün dünya"
-        default: RadioGenre(rawValue: list)?.title
+        case world: "Dünyada çok dinlenenler"
+        default:
+            if let code = country(of: list) {
+                Locale(identifier: "tr").localizedString(forRegionCode: code).map { "\($0) radyoları" }
+            } else if let mix = mix(of: list) {
+                mix.title
+            } else {
+                RadioGenre(rawValue: list)?.title
+            }
         }
     }
+
+    private static let countryPrefix = "ulke:"
+
+    /// Bir ülkenin bütün radyoları.
+    static func list(ofCountry code: String) -> String { countryPrefix + code }
+
+    static func country(of list: String) -> String? {
+        list.hasPrefix(countryPrefix) ? String(list.dropFirst(countryPrefix.count)) : nil
+    }
+
+    private static let mixPrefix = "turkce:"
+
+    static func list(of mix: TurkishMix) -> String { mixPrefix + mix.rawValue }
+
+    static func mix(of list: String) -> TurkishMix? {
+        list.hasPrefix(mixPrefix) ? TurkishMix(rawValue: String(list.dropFirst(mixPrefix.count))) : nil
+    }
+
+    /// Bu listelerin tamamı çalınır, ötekilerin en çok dinlenenleri.
+    var isWhole: Bool { list == Self.allWorld || list == Self.allTurkey || Self.country(of: list) != nil }
 }
 
 /// Uygulama açılırken oynatıcısını buraya bağlar. Widget'ın içinde boştur.
