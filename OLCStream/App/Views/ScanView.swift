@@ -50,7 +50,7 @@ struct ScanView: View {
     /// Kanal açılırken bağlantı bırakılır, çoğu hesap tek bağlantıya izin verir.
     @State private var isPaused = false
 
-    @AppStorage(PreviewSound.cameraKey) private var camerasHaveSound = false
+    @AppStorage(PreviewSound.cameraKey) private var camerasHaveSound = true
     @AppStorage(CardDuration.key) private var chosenSeconds = CardDuration.automatic
     private var seconds: Double { chosenSeconds > 0 ? Double(chosenSeconds) : 12 }
 

@@ -17,6 +17,11 @@ struct RootView: View {
         return (opening ?? .home) == .home ? .home : .live
     }
 
+    private func silenceRadio() {
+        guard RadioPlayer.shared.isOn, !UserDefaults.standard.bool(forKey: RadioPlayer.everywhereKey) else { return }
+        RadioPlayer.shared.stop()
+    }
+
     var body: some View {
         let tabs = MainTab.visible(from: savedTabs, selected: tab)
         Group {
@@ -34,9 +39,11 @@ struct RootView: View {
             }
         }
         // Öteki sekmelerin kartları kendi sesini açar, radyo altta kalmaz.
-        .onChange(of: tab) { old, _ in
-            if old == .radio, !UserDefaults.standard.bool(forKey: RadioPlayer.everywhereKey) { RadioPlayer.shared.stop() }
+        .onChange(of: tab) { _, new in
+            if new != .radio { silenceRadio() }
         }
+        .onChange(of: showsCameras) { if showsCameras { silenceRadio() } }
+        .onChange(of: showsDiscover) { if showsDiscover { silenceRadio() } }
         .weatherAboveBars()
         .cardZoomRoot()
         .onChange(of: links.requestedTab, initial: true) { _, requested in
@@ -66,7 +73,13 @@ struct RootView: View {
             }
         }
         .onChange(of: scenePhase) { _, phase in
-            if phase == .active { Task { await model.refreshIfStale() } }
+            guard phase == .active else { return }
+            Task { await model.refreshIfStale() }
+            // Widget'ın açtığı radyo da öteki sekmelerde susar. Widget'a dokunulduysa önce Radyo sekmesi açılır.
+            Task {
+                try? await Task.sleep(for: .seconds(1))
+                if tab != .radio, scenePhase == .active { silenceRadio() }
+            }
         }
         .task(id: scenePhase) {
             if scenePhase == .active { await NewFilms.shared.refresh() }
