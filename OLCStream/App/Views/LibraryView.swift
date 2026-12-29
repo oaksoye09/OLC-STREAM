@@ -187,9 +187,14 @@ private struct CatalogList: View {
             if results.isEmpty {
                 ContentUnavailableView.search(text: query)
             } else {
-                List(results) { MediaRow(item: $0) }
-                    .listStyle(.insetGrouped)
-                    .refreshable { await model.load(kind) }
+                Group {
+                    if kind == .live {
+                        List { ChannelCards(channels: results) }.cardList()
+                    } else {
+                        List(results) { MediaRow(item: $0) }.listStyle(.insetGrouped)
+                    }
+                }
+                .refreshable { await model.load(kind) }
             }
         } else if catalog.isEmpty {
             ContentUnavailableView("Hesabında bu bölümde içerik yok", systemImage: "tray")
@@ -392,12 +397,12 @@ struct CategoryView: View {
             if items.first?.kind == .live {
                 List {
                     Section {
-                        ForEach(items) { MediaRow(item: $0) }
+                        ChannelCards(channels: items)
                     } footer: {
                         if ActorPhotos.isActorCategory(title) { Text("Oyuncu fotoğrafları: Vikipedi, Wikimedia Commons") }
                     }
                 }
-                .listStyle(.insetGrouped)
+                .cardList()
             } else {
                 ScrollView {
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 104), spacing: 12, alignment: .top)], spacing: 16) {
