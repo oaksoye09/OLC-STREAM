@@ -22,7 +22,7 @@ struct TrafficCameraList: View {
         List(shown) { camera in
             Group {
                 if let stream = camera.stream {
-                    NavigationLink(value: PlayRequest(title: camera.name, video: .direct(stream), isCamera: true)) { label(camera) }
+                    NavigationLink(value: PlayRequest(title: camera.name, video: .direct(stream), camera: camera)) { label(camera) }
                 } else {
                     NavigationLink(value: camera) { label(camera) }
                 }

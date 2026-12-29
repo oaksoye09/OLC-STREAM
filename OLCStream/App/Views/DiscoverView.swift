@@ -218,7 +218,7 @@ private struct ProvinceCameras: View {
         List {
             ForEach(province.direct.filter { !closed.contains($0.id) }) { camera in
                 if let stream = camera.stream {
-                    NavigationLink(value: PlayRequest(title: camera.name, video: .direct(stream), isCamera: true)) {
+                    NavigationLink(value: PlayRequest(title: camera.name, video: .direct(stream), camera: camera)) {
                         HStack(spacing: 12) {
                             Image(systemName: "video.fill").foregroundStyle(.secondary)
                                 .frame(width: 112, height: 63)

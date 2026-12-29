@@ -7,8 +7,8 @@ struct PlayingTitle {
     /// Dizide "Sezon 1, Bölüm 2".
     var episode: String?
     var info: TitleInfo?
-    /// Kameranın adı ve görüntüsü dışında bilgisi yoktur.
-    var isCamera = false
+    /// Oynayan bir kameraysa kendisi.
+    var camera: TrafficCamera?
 }
 
 /// Oynatıcının bütün seçimleri tek pencerede.
@@ -32,7 +32,9 @@ struct PlayerSettingsView: View {
     var body: some View {
         NavigationStack {
             List {
-                if !about.isCamera {
+                if let camera = about.camera {
+                    CameraFacts(camera: camera, badges: badges)
+                } else {
                     Section {
                         NavigationLink { TitleFactsView(about: about, badges: badges) } label: {
                             VStack(alignment: .leading, spacing: 6) {
@@ -82,7 +84,7 @@ struct PlayerSettingsView: View {
                 } footer: {
                     Text("Oynatıcı değişince video kaldığın yerden sürer. HDR için AVPlayer veya KSPlayer, Dolby Atmos için AVPlayer gerekir. \"Otomatik\" uygun olanı kendisi seçer.")
                 }
-                if !about.isCamera {
+                if about.camera == nil {
                     Section {
                         // Altyazı yalnızca film ve dizide vardır.
                         Toggle(subtitles == nil ? PauseInfo.liveLabel : "Durdurunca film bilgisini göster", isOn: $showsPauseInfo)
@@ -126,6 +128,24 @@ struct FormatBadges: View {
             }
         }
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// Kameranın nerede olduğu.
+private struct CameraFacts: View {
+    let camera: TrafficCamera
+    let badges: [String]
+
+    var body: some View {
+        Section("Kamera bilgisi") {
+            LabeledContent("Kamera", value: camera.name)
+            if let region = camera.region {
+                LabeledContent("Ülke", value: region.country)
+                if let area = region.area { LabeledContent("Bölge", value: area) }
+            }
+            if !camera.place.isEmpty { LabeledContent(camera.region == .turkey ? "İl" : "Yer", value: camera.place) }
+            if !badges.isEmpty { LabeledContent("Kalite") { FormatBadges(badges: badges) } }
+        }
     }
 }
 
@@ -261,7 +281,7 @@ struct PauseInfo: View {
     @AppStorage(PauseInfo.enabledKey) private var isEnabled = true
 
     var body: some View {
-        if isEnabled, !about.isCamera {
+        if isEnabled, about.camera == nil {
             let info = about.info
             GeometryReader { screen in
                 let isSmall = screen.size.height < 300

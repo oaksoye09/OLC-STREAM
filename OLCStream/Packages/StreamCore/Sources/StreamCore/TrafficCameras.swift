@@ -9,6 +9,8 @@ public struct TrafficCamera: Identifiable, Hashable, Sendable {
     /// Boşsa kamera yalnızca sık yenilenen fotoğraf (`picture`) verir.
     public let stream: URL?
     public let picture: URL?
+    /// Kameranın listesi. Ülkesi ve bölgesi buradan okunur.
+    public internal(set) var region: CameraRegion?
 
     /// Yayının şu an gerçekten görüntü verip vermediği. Listelerde "çalışıyor" yazan birçok kamera kapalıdır.
     /// Yalnızca HLS yayınlar sınanır, video dosyası ve fotoğraf açık sayılır.
@@ -60,6 +62,15 @@ public enum CameraRegion: String, CaseIterable, Identifiable, Sendable {
     case hongKong = "Hong Kong"
 
     public var id: Self { self }
+
+    /// "ABD: Delaware" için "ABD".
+    public var country: String { String(rawValue.prefix { $0 != ":" }) }
+
+    /// "ABD: Delaware" için "Delaware". Bütün ülkeyi kapsayan listede `nil`.
+    public var area: String? {
+        guard self != .turkey, let mark = rawValue.range(of: ": ") else { return nil }
+        return String(rawValue[mark.upperBound...])
+    }
 
     /// Verinin adresi ve onu okuyan biçim.
     private var source: (address: String, read: @Sendable (Data) throws -> [TrafficCamera])? {
@@ -117,7 +128,7 @@ public enum CameraRegion: String, CaseIterable, Identifiable, Sendable {
         ("Yedikuyular Kayak Merkezi, zirve", "Kahramanmaraş", "https://camstream.kahramanmaras.bel.tr/live/yedikuyularzirve.stream/playlist.m3u8"),
         ("Şehir manzarası", "Kastamonu", "https://kamera.kastamonu.bel.tr/hls/toklu.m3u8"),
         ("Boztepe Seyir Terası", "Ordu", "https://broadcast.orbel.com.tr/memfs/59d4b594-5ee3-491f-ba48-3a6576f4a836.m3u8"),
-    ].map { TrafficCamera(id: $0.2, name: $0.0, place: $0.1, stream: URL(string: $0.2), picture: nil) }
+    ].map { TrafficCamera(id: $0.2, name: $0.0, place: $0.1, stream: URL(string: $0.2), picture: nil, region: .turkey) }
 
     private static func california(_ district: Int) -> (String, @Sendable (Data) throws -> [TrafficCamera]) {
         (
@@ -133,9 +144,11 @@ public enum CameraRegion: String, CaseIterable, Identifiable, Sendable {
         let data = try await http.data(from: url)
         guard let found = try? source.read(data) else { throw SourceError.unexpectedResponse }
         var seen = Set<String>()
-        return found.filter { seen.insert($0.id).inserted }.sorted {
+        var cameras = found.filter { seen.insert($0.id).inserted }.sorted {
             ($0.place.searchKey, $0.name.searchKey, $0.id) < ($1.place.searchKey, $1.name.searchKey, $1.id)
         }
+        for index in cameras.indices { cameras[index].region = self }
+        return cameras
     }
 }
 

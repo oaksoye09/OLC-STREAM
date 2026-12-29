@@ -16,6 +16,8 @@ struct FreeCard: Identifiable, Hashable {
     let source: Source
     /// Yol kameralarının sesi yoktur.
     var isSilent = false
+    /// Yol veya şehir kamerasıysa kendisi.
+    private(set) var camera: TrafficCamera?
     /// YouTube'daki kameraların bazısı sesli yayın yapar, sesleri ayrı düğmeyle açılır.
     var isCamera = false
 
@@ -53,6 +55,7 @@ struct FreeCard: Identifiable, Hashable {
         picture = camera.picture
         source = .stream(stream)
         isSilent = true
+        self.camera = camera
     }
 
     /// Sesi çalınabilen kanal.
@@ -189,7 +192,7 @@ private struct FreeMixCard: View {
     private func link(@ViewBuilder label: () -> some View) -> some View {
         switch card.source {
         case .youTube(let video, _): NavigationLink(value: WatchRequest(video: video, list: list), label: label)
-        case .stream(let url): NavigationLink(value: PlayRequest(title: card.title, video: .direct(url), isCamera: card.isSilent), label: label)
+        case .stream(let url): NavigationLink(value: PlayRequest(title: card.title, video: .direct(url), camera: card.camera), label: label)
         }
     }
 }
