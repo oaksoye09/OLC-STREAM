@@ -8,7 +8,7 @@ import WidgetKit
 struct RadioWidget: Widget {
     var body: some WidgetConfiguration {
         AppIntentConfiguration(kind: "radyo", intent: RadioChoice.self, provider: RadioProvider()) { entry in
-            RadioWidgetView(entry: entry).containerBackground(Color(.secondarySystemBackground), for: .widget)
+            RadioWidgetView(entry: entry).containerBackground(for: .widget) { RadioBackground(entry: entry) }
         }
         .configurationDisplayName("Radyo")
         .description("Uygulamayı açmadan radyo çalar: tek radyo, sıralı veya karışık. Değiştirmek için widget'a uzun bas.")
@@ -170,7 +170,7 @@ struct StationQuery: EntityStringQuery {
 struct NowPlayingWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "simdiCalan", provider: NowPlayingProvider()) { entry in
-            RadioWidgetView(entry: entry).containerBackground(Color(.secondarySystemBackground), for: .widget)
+            RadioWidgetView(entry: entry).containerBackground(for: .widget) { RadioBackground(entry: entry) }
         }
         .configurationDisplayName("Şimdi çalan")
         .description("Radyoda çalan şarkı ve şarkıcı. Buradan durdurup yeniden çalabilirsin.")
@@ -207,7 +207,7 @@ struct RadioEntry: TimelineEntry {
     func withLogo() async -> RadioEntry {
         guard picture == nil, let logo = station?.logo else { return self }
         var entry = self
-        entry.picture = await WidgetPicture.load(logo, width: 160)
+        entry.picture = await WidgetPicture.load(logo, width: 480)
         return entry
     }
 }
@@ -259,9 +259,32 @@ private struct RadioProvider: AppIntentTimelineProvider {
     }
 }
 
+/// Çalan radyonun resmi bütün widget'ı kaplar. Kare olmayan logo kırpılmaz, boşluğu bulanık hali doldurur.
+private struct RadioBackground: View {
+    let entry: RadioEntry
+    @Environment(\.widgetFamily) private var family
+
+    var body: some View {
+        if let image = entry.picture.flatMap(UIImage.init(data:)) {
+            Color(.secondarySystemBackground)
+                .overlay { Image(uiImage: image).resizable().scaledToFill().blur(radius: 20) }
+                // Geniş boyda yazı solda, resim sağda durur.
+                .overlay(alignment: family == .systemMedium ? .trailing : .center) { Image(uiImage: image).resizable().scaledToFit() }
+                .overlay { LinearGradient(colors: [.black.opacity(0.15), .black.opacity(0.8)], startPoint: .top, endPoint: .bottom) }
+                .clipped()
+        } else {
+            Color(.secondarySystemBackground)
+        }
+    }
+}
+
 private struct RadioWidgetView: View {
     let entry: RadioEntry
     @Environment(\.widgetFamily) private var family
+    /// Renkli ana ekran görünümünde iPhone zemini kaldırır, resim o zaman kartın içinde durur.
+    @Environment(\.showsWidgetContainerBackground) private var showsBackground
+
+    private var isOnPicture: Bool { showsBackground && entry.picture != nil }
 
     var body: some View {
         switch family {
@@ -291,7 +314,7 @@ private struct RadioWidgetView: View {
             let name = entry.station?.name ?? tourName ?? "Radyo"
             VStack(alignment: .leading, spacing: 4) {
                 HStack(alignment: .top) {
-                    picture
+                    if !isOnPicture { picture }
                     Spacer(minLength: 0)
                     HStack(spacing: family == .systemSmall ? 6 : 14) {
                         playButton
@@ -300,7 +323,7 @@ private struct RadioWidgetView: View {
                         }
                     }
                     .buttonStyle(.plain)
-                    .foregroundStyle(.tint)
+                    .foregroundStyle(isOnPicture ? AnyShapeStyle(Color.white) : AnyShapeStyle(TintShapeStyle()))
                 }
                 Spacer(minLength: 0)
                 if let song = entry.song, !song.isEmpty {
@@ -316,6 +339,8 @@ private struct RadioWidgetView: View {
                     }
                 }
             }
+            .foregroundStyle(isOnPicture ? AnyShapeStyle(Color.white) : AnyShapeStyle(HierarchicalShapeStyle.primary))
+            .shadow(color: .black.opacity(isOnPicture ? 0.6 : 0), radius: 3)
             .widgetURL(URL(string: "olcstream://sayfa/radyo"))
         } else {
             Label(entry.emptyText, systemImage: "radio").font(.caption).foregroundStyle(.secondary)
@@ -334,7 +359,8 @@ private struct RadioWidgetView: View {
     private var playSymbol: some View { symbol(entry.isOn ? "pause.fill" : "play.fill") }
 
     private func symbol(_ name: String) -> some View {
-        Image(systemName: name).font(hasTwoButtons ? .body : .title3).frame(width: buttonSize, height: buttonSize).background(.tint.opacity(0.2), in: .circle)
+        Image(systemName: name).font(hasTwoButtons ? .body : .title3).frame(width: buttonSize, height: buttonSize)
+            .background(isOnPicture ? AnyShapeStyle(Color.black.opacity(0.45)) : AnyShapeStyle(TintShapeStyle().opacity(0.2)), in: .circle)
     }
 
     /// Küçük boyda iki düğme varken resme yer kalsın diye düğmeler küçülür.

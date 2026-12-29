@@ -158,7 +158,7 @@ extension WidgetUpdates {
     /// Şarkı veya durum değişince indirme yarıda kesilip baştan başlamaz.
     private func radioPicture(_ url: URL) async -> Data? {
         if let known = radioPictures[url] { return known }
-        let found = await Task { await WidgetPicture.load(url) }.value
+        let found = await Task { await WidgetPicture.load(url, width: 480) }.value
         if radioPictures.count > 20 { radioPictures = [:] }
         radioPictures[url] = found
         return found
