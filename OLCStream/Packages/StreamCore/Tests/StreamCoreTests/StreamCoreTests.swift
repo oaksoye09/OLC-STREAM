@@ -301,6 +301,17 @@ private func client(_ responses: [String: String]) throws -> XtreamClient {
         #expect(Platform.all(in: text) == expected)
     }
 
+    @Test func platformIconsComeFromBothStores() async {
+        struct Store: HTTPFetching {
+            func data(for request: HTTPRequest) async throws -> Data {
+                let id = request.url.absoluteString.hasSuffix("us") ? 376_510_438 : 363_590_051
+                return Data(#"{"results":[{"trackId":\#(id),"artworkUrl512":"https://a.test/\#(id).jpg"},{"trackId":1}]}"#.utf8)
+            }
+        }
+        let icons = await Platform.icons(http: Store())
+        #expect(icons.mapValues(\.absoluteString) == ["Hulu": "https://a.test/376510438.jpg", "Netflix": "https://a.test/363590051.jpg"])
+    }
+
     @Test func platformsGatherCategoriesOfFilmsOnly() {
         let categories = [MediaCategory(id: "a", name: "Netflix Filmleri"), MediaCategory(id: "b", name: "NETFLIX 4K"), MediaCategory(id: "c", name: "Korku")]
         let films = ["a", "b", "c"].map { MediaItem(id: $0, kind: .movie, name: $0, categoryID: $0) }

@@ -17,6 +17,7 @@ struct SuggestionsView: View {
         var id: String { item.id }
         let item: MediaItem
         let info: TitleInfo?
+        var plot: String?
     }
 
     private struct Question: Hashable {
@@ -89,7 +90,7 @@ struct SuggestionsView: View {
                         RatingLabel(info: pick.info)
                         if let year = pick.info?.year { Text(String(year)).font(.caption).foregroundStyle(.secondary) }
                     }
-                    if let plot = pick.info?.plot { Text(plot).font(.footnote).foregroundStyle(.secondary).lineLimit(3) }
+                    if let plot = pick.plot { Text(plot).font(.footnote).foregroundStyle(.secondary).lineLimit(3) }
                     SourceLabel(item: pick.item)
                 }
                 Spacer(minLength: 0)
@@ -121,7 +122,11 @@ struct SuggestionsView: View {
             for task in tasks { found.append(await task.value) }
             guard !Task.isCancelled else { return }
         }
-        picks = Array(found.sorted { ($0.info?.rating ?? 0) > ($1.info?.rating ?? 0) }.prefix(5))
+        var best = Array(found.sorted { ($0.info?.rating ?? 0) > ($1.info?.rating ?? 0) }.prefix(5))
+        let plots = best.map { pick in Task { await model.plot(for: pick.item, pick.info) } }
+        for (index, plot) in plots.enumerated() { best[index].plot = await plot.value }
+        guard !Task.isCancelled else { return }
+        picks = best
         shown.formUnion(picks.map(\.id))
     }
 }

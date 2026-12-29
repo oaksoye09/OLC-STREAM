@@ -367,18 +367,31 @@ final class AppModel {
         if let known = infos[item.id] { return known }
         let guide = titles.guide
         do {
-            let info: TitleInfo?
+            var info: TitleInfo?
             if let id = item.addonID, id.hasPrefix("tt") {
                 info = try await guide.info(id, kind: item.kind)
             } else {
                 let hint = TitleHint(names: [item.name, originalName].compactMap { $0 }, tmdbID: tmdbID)
                 info = try await guide.find(hint, kind: item.kind)
             }
+            if let found = info { info = await titles.inTurkish(found) }
             infos[item.id] = .some(info)
             return info
         } catch {
             return nil
         }
+    }
+
+    /// Türkçe konu: önce TMDB, anahtar yoksa hesabın kendi açıklaması.
+    func plot(for item: MediaItem, _ info: TitleInfo?) async -> String? {
+        if let info, let plot = await titles.turkishPlot(of: info) { return plot }
+        let own: String?
+        if item.kind == .series {
+            own = try? await seriesDetails(item).plot
+        } else {
+            own = try? await movieDetails(item).plot
+        }
+        return own.flatMap { $0.isEmpty ? nil : $0 } ?? info?.plot
     }
 
     var defaultName: String { "IPTV \(sources.count + 1)" }
