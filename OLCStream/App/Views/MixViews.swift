@@ -231,21 +231,25 @@ struct DurationMenu: View {
     var body: some View {
         Menu {
             // Süre listesi uzun, ayrı menüde durur.
-            Picker("Geçiş süresi: \(CardDuration.title(seconds))", systemImage: "timer", selection: $seconds) {
-                ForEach([CardDuration.automatic] + CardDuration.choices, id: \.self) { Text(CardDuration.title($0)).tag($0) }
+            Menu("Geçiş süresi: \(CardDuration.title(seconds))", systemImage: "timer") {
+                Picker("Geçiş süresi", selection: $seconds) {
+                    ForEach([CardDuration.automatic] + CardDuration.choices, id: \.self) { Text(CardDuration.title($0)).tag($0) }
+                }
+                .pickerStyle(.inline)
+                .labelsHidden()
             }
-            .pickerStyle(.menu)
             if let section {
                 Section("Uygulamadan çıkınca") {
                     LockToggle("Ses sürsün", section: section)
                     if section != .radio, FloatingTour.shared.isSupported { Toggle("Küçük pencere açılsın", isOn: $opensWindow) }
                 }
-                // Uygulamanın anahtar biçimi (Appearance) menüye sığmaz: satır ikiye bölünür, silik kalır ve dokunulmaz.
-                .toggleStyle(.automatic)
             }
         } label: {
             Label("Geçiş süresi", systemImage: "timer").labelStyle(.iconOnly)
         }
+        // Uygulamanın anahtar biçimi (Appearance) menüye sığmaz: satır ikiye bölünür, silik kalır ve dokunulmaz.
+        // Menüdeki seçim listeleri de içeride anahtardır.
+        .toggleStyle(.automatic)
         .glassButton(isLit: seconds != CardDuration.automatic)
         .accessibilityValue(CardDuration.title(seconds))
     }

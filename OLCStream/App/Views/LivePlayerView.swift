@@ -280,9 +280,10 @@ struct LivePlayerView: View {
                                 set: { _ in Task { await notifier.toggleReminder(programme, on: channel) } }))
                     }
                 }
-                .toggleStyle(.automatic)
             }
         }
+        // Seçim listeleri ve hatırlatmalar menüde onay işaretiyle görünür.
+        .toggleStyle(.automatic)
     }
 
     private func step(_ offset: Int) {

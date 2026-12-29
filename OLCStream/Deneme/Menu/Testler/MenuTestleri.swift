@@ -1,0 +1,53 @@
+import XCTest
+
+/// Kurulu uygulamada menüleri açar, görüntüsünü alır ve satırların dokunulabildiğine bakar.
+final class MenuTestleri: XCTestCase {
+    private let folder = ProcessInfo.processInfo.environment["GORUNTU"] ?? NSTemporaryDirectory()
+
+    @MainActor
+    private func open(_ screen: String) -> XCUIApplication {
+        let app = XCUIApplication(bundleIdentifier: "com.oaksoye09.OlcStream")
+        app.launchArguments = ["-ekran", screen]
+        app.launch()
+        return app
+    }
+
+    @MainActor
+    private func save(_ name: String, _ app: XCUIApplication) {
+        sleep(2)
+        let url = URL(fileURLWithPath: folder)
+        try? XCUIScreen.main.screenshot().pngRepresentation.write(to: url.appending(path: "\(name).png"))
+        let rows = app.buttons.allElementsBoundByIndex.map { "\($0.label) | \($0.isEnabled ? "açık" : "SİLİK")" }
+        try? rows.joined(separator: "\n").write(to: url.appending(path: "\(name).txt"), atomically: true, encoding: .utf8)
+    }
+
+    @MainActor
+    func testSaatMenusu() {
+        let app = open("ana")
+        let button = app.buttons["Geçiş süresi"].firstMatch
+        XCTAssert(button.waitForExistence(timeout: 30))
+        button.tap()
+        let sound = app.buttons["Ses sürsün"].firstMatch
+        XCTAssert(sound.waitForExistence(timeout: 10))
+        save("menu-saat", app)
+        XCTAssert(sound.isEnabled)
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Geçiş süresi:'")).firstMatch.tap()
+        let ten = app.buttons["10 saniye"].firstMatch
+        XCTAssert(ten.waitForExistence(timeout: 10))
+        save("menu-sureler", app)
+        XCTAssert(ten.isEnabled)
+    }
+
+    @MainActor
+    func testKanalMenusu() {
+        let app = open("kanal")
+        let button = app.buttons["Kalite, kaynak ve oynatıcı"].firstMatch
+        XCTAssert(button.waitForExistence(timeout: 30))
+        button.tap()
+        let engine = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Oynatıcı'")).firstMatch
+        XCTAssert(engine.waitForExistence(timeout: 10))
+        save("menu-kanal", app)
+        engine.tap()
+        save("menu-oynatici", app)
+    }
+}
