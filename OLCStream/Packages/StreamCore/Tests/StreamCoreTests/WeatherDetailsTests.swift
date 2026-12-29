@@ -12,6 +12,7 @@ import Testing
         """
             {"timezone":"Europe/Istanbul","current":{"apparent_temperature":3.6,"relative_humidity_2m":85,"wind_speed_10m":8.4,"wind_gusts_10m":15,"wind_direction_10m":350,"surface_pressure":1009.8,"visibility":27140,"uv_index":null,"cloud_cover":84,"dew_point_2m":8.1},
             "hourly":{"time":[1000,4600],"temperature_2m":[\(temperatures)],"precipitation_probability":[10,40],"weather_code":[\(codes)],"is_day":[1,0],"wind_speed_10m":[\(wind)],"wind_gusts_10m":[\(gusts)],"apparent_temperature":[2.5,1],"uv_index":[1,0]},
+            "minutely_15":{"time":[0,900,1800,2700,3600],"precipitation":[9,0,0.25,null,0]},
             "daily":{"time":[0],"weather_code":[61],"temperature_2m_max":[13.2],"temperature_2m_min":[7.1],"precipitation_probability_max":[35],"precipitation_sum":[0.7],"wind_gusts_10m_max":[19],"uv_index_max":[0.8],"apparent_temperature_max":[12],"apparent_temperature_min":[5],"sunrise":[100],"sunset":[200]}}
             """
     }
@@ -24,6 +25,8 @@ import Testing
         #expect(details.hours.map(\.weather.isDay) == [true, false])
         #expect(details.days.first?.high == 13.2 && details.days.first?.chance == 35)
         #expect(details.warnings.isEmpty)
+        // Çeyrekte 0,25 mm, saatte 1 mm hızıdır. Geçmiş çeyrek sayılmaz.
+        #expect(details.rainRates.count == 20 && details.rainRates.max() == 1 && details.isRainNear)
     }
 
     @Test func warnsOnlyWhenItMatters() throws {
