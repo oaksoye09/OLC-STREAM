@@ -203,15 +203,6 @@ struct WeatherView: View {
 
     private var pages: some View {
         Section {
-            Button { showsRadar = true } label: {
-                HStack {
-                    Label("Hava radarı", systemImage: "cloud.rain")
-                    Spacer()
-                    Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
-                }
-                .contentShape(.rect)
-            }
-            .buttonStyle(.plain)
             NavigationLink {
                 if let spot = model.spot { ClimateView(latitude: spot.latitude, longitude: spot.longitude) }
             } label: {
