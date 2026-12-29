@@ -10,6 +10,8 @@ struct MixCarousel<Item: Identifiable, Accessory: View, Card: View>: View where 
     /// Yayın açılırken ön izleme bağlantıyı bırakır, tek bağlantılı hesaplar yoksa kanalı açamaz.
     @State private var isOpening = false
     @State private var isStopped = false
+    /// "Geçişi durdur" basıldı: yayın sürer, kartlar yalnızca elle kaydırılır.
+    @State private var isStaying = false
     /// Görüntüsü ya da sesi gelen kart.
     @State private var started: String?
     @State private var floating = FloatingTour.shared
@@ -30,6 +32,8 @@ struct MixCarousel<Item: Identifiable, Accessory: View, Card: View>: View where 
     var stopped: () -> Void = {}
     /// Kullanıcı bir kartı seçti, kartlar kendiliğinden ilerlemez.
     var rests = false
+    /// "Geçişi durdur" düğmesine basılınca çağrılır. Radyo kartı sesini kendisi tutar.
+    var stayed: (Bool) -> Void = { _ in }
     /// Ekran kilitlenince sesle sürebilen bölümde verilir.
     var lockTour: LockTour?
     /// Küçük pencerede gezilecek yayınlar. Verilmezse kilit ekranındakiler geçerlidir, radyonun görüntüsü yoktur.
@@ -45,6 +49,8 @@ struct MixCarousel<Item: Identifiable, Accessory: View, Card: View>: View where 
         let seconds: Int
         let rests: Bool
     }
+
+    private var isHeld: Bool { isStaying || rests || (floating.owner == owner && floating.isHeld) }
 
     /// Uygulamadan çıkılırken ses kesilmez, yoksa iPhone arka planda yeniden başlatmaya izin vermeyebilir.
     /// Pencereye geçecek kart da kapatılmaz, iPhone onu arka plana geçerken alır.
@@ -85,10 +91,33 @@ struct MixCarousel<Item: Identifiable, Accessory: View, Card: View>: View where 
                 }
             }
             .scrollPosition(id: $centered)
+            if ids.count > 1, !isStopped {
+                Button {
+                    let stays = !isHeld
+                    if stays { centered = current }
+                    isStaying = stays
+                    if floating.owner == owner { floating.setHeld(stays) }
+                    stayed(stays)
+                } label: {
+                    Label(isHeld ? "Geçişi sürdür" : "Geçişi durdur", systemImage: isHeld ? "forward.end.fill" : "pin.fill")
+                }
+                .font(.subheadline.weight(.medium))
+                .glassButton(isLit: isHeld)
+                .sensoryFeedback(.impact, trigger: isHeld)
+                .accessibilityHint(isHeld ? "Kartlar yeniden kendiliğinden değişir" : "Yayın sürer, kartlar değişmez")
+                .frame(maxWidth: .infinity)
+            }
+        }
+        .onChange(of: isStaying) {
+            if isStaying { floating.stayingOwner = owner } else if floating.stayingOwner == owner { floating.stayingOwner = nil }
         }
         .onAppear { isOpening = false }
         .onReceive(NotificationCenter.default.publisher(for: .channelWillOpen)) { _ in isOpening = true }
-        .onChange(of: ids) { centered = ids.first }
+        .onChange(of: ids) {
+            // Kalınan kart yeni listede de varsa yerinde durur.
+            if isStaying, let centered, ids.contains(centered) { return }
+            centered = ids.first
+        }
         .onChange(of: isStopped) {
             if isStopped { stopped() }
             if floating.owner == owner { floating.setPaused(isStopped) }
@@ -113,7 +142,7 @@ struct MixCarousel<Item: Identifiable, Accessory: View, Card: View>: View where 
             if phase == .active {
                 RadioPlayer.shared.endLockTour()
                 // Kendiliğinden açılan pencere dönünce kapanır, kartlar kaldığı yerden sürer. Beğenilip kalınan yayın açık kalır.
-                if floating.owner == owner, floating.openedItself, !floating.isHeld { floating.stop() }
+                if floating.owner == owner, floating.openedItself, !floating.isHeld || isStaying { floating.stop() }
             }
             guard phase == .background, !floating.isOn, isTabVisible, !isOpening, !isStopped else { return }
             guard floating.armedOwner == owner else { return continueWithSound(from: current) }
@@ -135,10 +164,10 @@ struct MixCarousel<Item: Identifiable, Accessory: View, Card: View>: View where 
         }
         // Kapalı kanalın önünde beklenmez.
         .onReceive(NotificationCenter.default.publisher(for: .channelPreviewFailed)) { failed in
-            if isActive, ids.count > 1, failed.object as? String == current { advance(from: current, in: ids) }
+            if isActive, !isStaying || started != current, ids.count > 1, failed.object as? String == current { advance(from: current, in: ids) }
         }
-        .task(id: Turn(centered: current, isActive: isActive, ids: ids, seconds: chosenSeconds, rests: rests)) {
-            guard isActive, !rests, ids.count > 1 else { return }
+        .task(id: Turn(centered: current, isActive: isActive, ids: ids, seconds: chosenSeconds, rests: rests || isStaying)) {
+            guard isActive, !rests, !isStaying, ids.count > 1 else { return }
             if chosenSeconds > 0, waitsForPlayback {
                 // Açılmayan yayının önünde 8 saniyeden çok beklenmez.
                 for _ in 0..<80 {
@@ -152,7 +181,7 @@ struct MixCarousel<Item: Identifiable, Accessory: View, Card: View>: View where 
     }
 
     private func continueWithSound(from current: String?) {
-        if let lockTour { RadioPlayer.shared.startLockTour(lockTour, from: current) }
+        if let lockTour { RadioPlayer.shared.startLockTour(lockTour, from: current, stays: isStaying) }
     }
 
     private func advance(from current: String?, in ids: [String]) {
@@ -694,6 +723,9 @@ struct SongCarousel: View {
                     radio.leaveTour()
                 }
             }, rests: radio.isHeld && radio.isOn,
+            stayed: { stays in
+                if !stays { radio.resumeTour() } else if radio.isTouring { radio.stay() }
+            },
             lockTour: LockTour(section: .radio, isAudible: sounds) { mix.stations.map { LockTrack($0) } }
         ) {
             HStack(spacing: 8) {

@@ -11,7 +11,6 @@ enum DiscoverPage: Hashable {
     case officialChannels
     case cameras
     case onlyOnSite
-    case cityCameras
     case cameraCountries
     case suggestions
     case stats
@@ -98,8 +97,6 @@ struct DiscoverView: View {
                     }
                 case .cameras: CameraMenu()
                 case .cameraCountries: CameraCountries()
-                case .cityCameras:
-                    PageList(title: "Belediye siteleri", pages: FreeChannel.cityCameras) { opened = WebPage(url: $0) }
                 case .onlyOnSite:
                     PageList(title: "Yalnızca kendi sitesinde", pages: FreeChannel.onlyOnSite) { opened = WebPage(url: $0) }
                 }
@@ -108,6 +105,7 @@ struct DiscoverView: View {
                 FreeFilmsView(group: group)
             }
             .navigationDestination(for: CameraRegion.self) { TrafficCameraList(region: $0) }
+            .navigationDestination(for: CameraProvince.self) { ProvinceCameras(province: $0) }
             .navigationDestination(for: OfficialChannel.self) { OfficialChannelView(channel: $0) }
             .mediaDestinations()
         }
@@ -186,15 +184,8 @@ private struct CameraMenu: View {
             note: "Ülke kameraları yol idarelerinin kendi adresindendir: Caltrans, DelDOT, Iowa DOT, data.gov.hk, Vegagerðin, NZ Transport Agency. Powered by TfL Open Data."
         ) {
             FreeMix(title: "Kameralarda ne var?", cards: FreeCard.cameras, isLive: true)
-            // Dokununca hemen oynayanlar üstte, kendi sitesinde açılanlar altta.
-            RowGroup(title: "Türkiye") {
-                ForEach(WebVideoList.cameras.filter { $0.title == Self.turkey }) { list in
-                    GroupRow(title: "Belediye ve kayak merkezi kameraları", count: list.videos.count, value: list)
-                }
-                NavigationLink(value: CameraRegion.turkey) { RowLabel(title: "Şehir manzaraları") }
-                GroupRow(
-                    title: "Belediyelerin kendi sitesi", count: FreeChannel.cityCameras.count,
-                    value: DiscoverPage.cityCameras)
+            RowGroup(title: "Türkiye, illere göre") {
+                ForEach(CameraProvince.all) { GroupRow(title: $0.name, count: $0.count, value: $0) }
             }
             RowGroup(title: "Yurt dışı") {
                 ForEach(CameraRegion.allCases.filter { $0 != .turkey }) { region in
@@ -202,7 +193,7 @@ private struct CameraMenu: View {
                 }
             }
             RowGroup(title: "Yurt dışı, YouTube'dan") {
-                ForEach(WebVideoList.cameras.filter { $0.title != Self.turkey }) { list in
+                ForEach(WebVideoList.cameras.filter { $0 != WebVideoList.turkey }) { list in
                     let title = list.title.replacingOccurrences(of: "Kameralar: ", with: "").capitalizedFirst
                     if list.title == "Kameralar: diğer ülkeler" {
                         GroupRow(title: title, count: list.videos.count, value: DiscoverPage.cameraCountries)
@@ -213,8 +204,54 @@ private struct CameraMenu: View {
             }
         }
     }
+}
 
-    private static let turkey = "Kameralar: Türkiye"
+/// Bir ilin kameraları. Dokununca uygulamanın içinde oynar.
+private struct ProvinceCameras: View {
+    let province: CameraProvince
+    /// Görüntü vermeyen kameralar listeden çıkar.
+    @State private var closed: Set<TrafficCamera.ID> = []
+    private let http = URLSessionFetcher()
+
+    var body: some View {
+        let list = province.list
+        List {
+            ForEach(province.direct.filter { !closed.contains($0.id) }) { camera in
+                if let stream = camera.stream {
+                    NavigationLink(value: PlayRequest(title: camera.name, video: .direct(stream))) {
+                        HStack(spacing: 12) {
+                            Image(systemName: "video.fill").foregroundStyle(.secondary)
+                                .frame(width: 112, height: 63)
+                                .background(.fill.tertiary, in: .rect(cornerRadius: 8))
+                                .accessibilityHidden(true)
+                            Text(camera.name)
+                        }
+                    }
+                    .task {
+                        let isOnAir = await camera.isOnAir(http: http)
+                        if !Task.isCancelled, !isOnAir { _ = withAnimation { closed.insert(camera.id) } }
+                    }
+                }
+            }
+            ForEach(list.videos) { video in
+                NavigationLink(value: WatchRequest(video: video, list: list)) {
+                    HStack(spacing: 12) {
+                        WebPicture(url: video.picture).frame(width: 112).clipShape(.rect(cornerRadius: 8))
+                        Text(video.name)
+                    }
+                }
+                .videoPreview(video)
+            }
+        }
+        .listStyle(.insetGrouped)
+        .overlay {
+            if list.videos.isEmpty, closed.count == province.direct.count {
+                ContentUnavailableView("Şu an açık kamera yok", systemImage: "video.slash")
+            }
+        }
+        .navigationTitle(province.name)
+        .navigationBarTitleDisplayMode(.inline)
+    }
 }
 
 extension String {

@@ -6,6 +6,7 @@ import WidgetKit
 struct LockScreenWidgets: WidgetBundle {
     var body: some Widget {
         WhatToWatchWidget()
+        ChannelsWidget()
         AiringWidget()
         ShortcutButtonWidget()
     }

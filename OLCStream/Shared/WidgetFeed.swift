@@ -23,6 +23,8 @@ struct WidgetFeed: Codable, Sendable {
         let artist: String?
         var isOn: Bool
         var picture: Data?
+        /// Tek radyolu widget'ın başlattığı radyo. İleri düğmesiyle başkasına geçilse de o widget çalanı gösterir.
+        var startedBy: String?
     }
 
     /// Takip edilen bir maç veya programın yayını.
@@ -42,6 +44,8 @@ struct WidgetFeed: Codable, Sendable {
     /// Eski sürümden kalan kayıtta bulunmadıkları için boş olabilirler.
     var picks: [Title]?
     var airings: [Airing]?
+    /// Favori ve son izlenen kanallar.
+    var channels: [Title]?
     /// Widget ayarında seçilen türlerin yapımları.
     var genres: [String: [Title]]?
     /// Widget'tan en son başlatılan veya çalarken değiştirilen radyo gezmesi.
@@ -53,7 +57,8 @@ struct WidgetFeed: Codable, Sendable {
 enum WidgetPicture {
     /// Resimler widget'ın küçük bellek sınırına sığsın diye küçültülür.
     static func load(_ url: URL, width: CGFloat = 240) async -> Data? {
-        guard let (data, _) = try? await URLSession.shared.data(from: url) else { return nil }
+        // Yanıt vermeyen logo sunucusu widget'ı bekletmesin.
+        guard let (data, _) = try? await URLSession.shared.data(for: URLRequest(url: url, timeoutInterval: 8)) else { return nil }
         return shrink(data, width: width)
     }
 
