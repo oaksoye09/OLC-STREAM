@@ -207,8 +207,12 @@ private struct CatalogList: View {
             }
             .navigationDestination(for: LiveGroup.self) { group in
                 let sections = arranged(catalog.liveSections.first { $0.group == group }?.sections ?? [])
-                List {
-                    CategoryLinks(sections: sections)
+                Group {
+                    if group == .radio {
+                        List { CategoryLinks(sections: sections) }
+                    } else {
+                        LiveGroupPage(sections: sections)
+                    }
                 }
                 .navigationTitle(group.rawValue)
                 .navigationBarTitleDisplayMode(.inline)
@@ -376,6 +380,59 @@ struct CountRow: View {
 
     var body: some View {
         LabeledContent(title, value: count, format: .number)
+    }
+}
+
+/// Bir grubun (Spor, Haber) kategorileri. Dokununca kanallar aynı sayfada, satırın altında açılır.
+private struct LiveGroupPage: View {
+    let sections: [Catalog.Section]
+    @AppStorage(LiveSettings.lastCategory) private var lastCategory = ""
+    @State private var opened: String?
+
+    var body: some View {
+        ScrollViewReader { proxy in
+            List {
+                NewestRow(channels: sections.flatMap(\.items))
+                ForEach(sections) { section in
+                    category(section, proxy)
+                    if opened == section.id {
+                        ForEach(section.items) { MediaRow(item: $0) }
+                    }
+                }
+            }
+            .listStyle(.insetGrouped)
+        }
+    }
+
+    private func category(_ section: Catalog.Section, _ proxy: ScrollViewProxy) -> some View {
+        let isOpen = opened == section.id
+        return Button {
+            withAnimation(.snappy) { opened = isOpen ? nil : section.id }
+            guard !isOpen else { return }
+            lastCategory = section.id
+            Task {
+                // Üstteki açık kategori kapanınca basılan satır ekranın dışına kaymasın.
+                try? await Task.sleep(for: .seconds(0.35))
+                withAnimation(.snappy) { proxy.scrollTo(section.id, anchor: .top) }
+            }
+        } label: {
+            HStack(spacing: 10) {
+                Text(section.category.name)
+                    .fontWeight(isOpen ? .semibold : .regular)
+                    .multilineTextAlignment(.leading)
+                Spacer(minLength: 0)
+                Text(section.items.count, format: .number).foregroundStyle(.secondary)
+                Image(systemName: "chevron.down")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(.tertiary)
+                    .rotationEffect(.degrees(isOpen ? 180 : 0))
+                    .accessibilityHidden(true)
+            }
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .id(section.id)
+        .accessibilityValue(isOpen ? "Açık" : "Kapalı")
     }
 }
 
