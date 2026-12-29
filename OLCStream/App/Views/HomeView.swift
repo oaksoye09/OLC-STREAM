@@ -23,6 +23,7 @@ struct HomeView: View {
     /// Aşağı çekilince artar ve bütün sıraları yeniden ister.
     @State private var refreshes = 0
     @State private var showsSettings = false
+    @State private var showsAccounts = false
     @Environment(\.isTabVisible) private var isTabVisible
 
     private var shelves: [TitleShelf] {
@@ -76,6 +77,7 @@ struct HomeView: View {
                 ToolbarItemGroup(placement: .topBarTrailing) {
                     NavigationLink(value: Page.calendar) { Label("Takvim", systemImage: "calendar") }
                     NavigationLink(value: Page.library) { Label("Kitaplık", systemImage: "books.vertical") }
+                    AccountMenu { showsAccounts = true }
                     Button("Ayarlar", systemImage: "gearshape") { showsSettings = true }
                 }
             }
@@ -104,8 +106,14 @@ struct HomeView: View {
                 }
             }
         }
-        .environment(\.isTabVisible, isTabVisible && !showsSettings)
+        .environment(\.isTabVisible, isTabVisible && !showsSettings && !showsAccounts)
         .sheet(isPresented: $showsSettings) { AccountsView() }
+        .sheet(isPresented: $showsAccounts) {
+            NavigationStack {
+                AccountListView().toolbar { Button("Bitti") { showsAccounts = false } }
+            }
+            .modifier(MenuTint())
+        }
         // Anahtar eklenince bütün sıralar Türkçe kaynaktan yeniden gelir.
         .onChange(of: tmdbKey) { rows = [:] }
         .task {
@@ -573,6 +581,30 @@ struct ShelfView: View {
             if new.isEmpty { isFinished = true } else { page += 1 }
         } catch {
             if !Task.isCancelled { failure = error.userMessage }
+        }
+    }
+}
+
+/// Hesapları ana sayfadan açıp kapatır. Tek hesap varken görünmez.
+private struct AccountMenu: View {
+    @Environment(AppModel.self) private var model
+    let manage: () -> Void
+
+    var body: some View {
+        let accounts = model.sources.filter { $0.kind != .addon && $0.kind != .site }
+        if accounts.count > 1 {
+            Menu("Hesaplar", systemImage: "person.2") {
+                Section("Listelerde göster") {
+                    ForEach(accounts) { source in
+                        let isShown = model.isShown(source)
+                        Toggle(source.name, isOn: Binding(get: { isShown }, set: { model.setShown($0, source) }))
+                            .disabled(isShown && !model.canHideMore)
+                    }
+                }
+                Button("Hesapları yönet", systemImage: "slider.horizontal.3", action: manage)
+            }
+            .toggleStyle(.automatic)
+            .menuActionDismissBehavior(.disabled)
         }
     }
 }

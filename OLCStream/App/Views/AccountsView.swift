@@ -58,6 +58,9 @@ struct AccountsView: View {
                     NavigationLink { TitleSettingsView() } label: {
                         Label("Film bilgisi", systemImage: "film")
                     }
+                    NavigationLink { TraktView() } label: {
+                        Label("Trakt", systemImage: "checkmark.rectangle.stack")
+                    }
                 }
                 Section("Kişiselleştirme") {
                     NavigationLink { AppearanceView() } label: {

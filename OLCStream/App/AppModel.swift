@@ -356,6 +356,28 @@ final class AppModel {
         try? store.saveProgress(progress)
     }
 
+    /// Trakt'ta izlenmiş film burada da izlendi olur.
+    func markWatchedOnTrakt(_ film: MediaItem, _ info: TitleInfo?) async {
+        guard let info, !progress.isWatched(film), let date = await TraktAccount.shared.lastWatch(ofMovie: info.id) else { return }
+        guard !progress.isWatched(film) else { return }
+        updateProgress { $0.setWatched(true, film, at: date) }
+    }
+
+    /// Trakt'ta izlenmiş bölümler burada da izlendi olur. İzlenme zamanları korunur, sıradaki bölüm değişmez.
+    func markWatchedOnTrakt(_ series: MediaItem, _ info: TitleInfo?, _ details: SeriesDetails) async {
+        guard let info else { return }
+        let watched = await TraktAccount.shared.watchedEpisodes(of: info.id)
+        let episodes = details.seasons.flatMap(\.episodes)
+        let new = episodes.enumerated().filter { watched[$0.element.mark] != nil && !progress.isWatched(series, episode: $0.element.mark) }
+        guard !new.isEmpty else { return }
+        updateProgress { progress in
+            for (index, episode) in new {
+                let next = episodes.indices.contains(index + 1) ? episodes[index + 1].mark : nil
+                progress.setWatched(true, series, episode: episode.mark, next: next, at: watched[episode.mark] ?? .distantPast)
+            }
+        }
+    }
+
     func removeRecent(_ channel: MediaItem) {
         allRecents.removeAll { $0.id == channel.id }
         save()

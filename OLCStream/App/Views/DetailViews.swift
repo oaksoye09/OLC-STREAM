@@ -49,6 +49,7 @@ struct MovieView: View {
             details = found ?? details
             guard info == nil else { return }
             info = await model.info(for: item, originalName: details?.originalName, tmdbID: details?.tmdbID)
+            await model.markWatchedOnTrakt(item, info)
         }
     }
 }
@@ -185,8 +186,10 @@ struct SeriesView: View {
             guard !Task.isCancelled else { return }
             failure = error.userMessage
         }
-        guard info == nil else { return }
-        info = await model.info(for: item, originalName: details?.originalName, tmdbID: details?.tmdbID)
+        if info == nil {
+            info = await model.info(for: item, originalName: details?.originalName, tmdbID: details?.tmdbID)
+        }
+        if let details { await model.markWatchedOnTrakt(item, info, details) }
     }
 }
 
@@ -287,6 +290,10 @@ private struct WatchedButton: View {
             systemImage: isWatched ? "checkmark.circle.fill" : "checkmark.circle"
         ) {
             model.updateProgress { $0.setWatched(!isWatched, item, episode: episode?.mark, next: next?.mark) }
+            Task {
+                let id = await model.info(for: item)?.id
+                TraktAccount.shared.mark(TraktTitle(imdbID: id, episode: episode?.mark), isWatched: !isWatched)
+            }
         }
     }
 }
