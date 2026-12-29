@@ -11,13 +11,16 @@ final class ScreenShape {
 
 extension View {
     /// Bütün ekranı kaplayan sayfaya konur. Üstünde pencere açıkken alttaki sayfa ölçülmediği için oynatıcılarda da vardır.
-    func measuresScreen() -> some View {
+    /// Sayfanın yalnızca bir bölümünü kaplayan oynatıcı ölçmez: dikeyde de eni boyundan büyüktür.
+    func measuresScreen(_ coversScreen: Bool = true) -> some View {
         background {
-            Color.clear
-                .ignoresSafeArea()
-                .onGeometryChange(for: Bool.self) { $0.size.width > $0.size.height } action: { isWide in
-                    if ScreenShape.shared.isLandscape != isWide { ScreenShape.shared.isLandscape = isWide }
-                }
+            if coversScreen {
+                Color.clear
+                    .ignoresSafeArea()
+                    .onGeometryChange(for: Bool.self) { $0.size.width > $0.size.height } action: { isWide in
+                        if ScreenShape.shared.isLandscape != isWide { ScreenShape.shared.isLandscape = isWide }
+                    }
+            }
         }
     }
 }

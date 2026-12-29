@@ -103,6 +103,9 @@ final class MenuTestleri: XCTestCase {
         group.tap()
         let category = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'bein'")).firstMatch
         XCTAssert(category.waitForExistence(timeout: 10))
+        // Sayfaya girince ilk kanal listenin üstünde kendiliğinden açılır.
+        XCTAssert(app.buttons["Kalite, kaynak ve oynatıcı"].firstMatch.waitForExistence(timeout: 15))
+        save("grup", app)
         category.tap()
         save("grup-acik", app)
         let channels = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Örnek Kanal'")).allElementsBoundByIndex
@@ -115,7 +118,6 @@ final class MenuTestleri: XCTestCase {
         XCTAssertFalse(app.navigationBars.firstMatch.isHittable)
         XCUIDevice.shared.orientation = .portrait
         sleep(3)
-        app.buttons["Kanalı kapat"].firstMatch.tap()
         XCTAssert(category.waitForExistence(timeout: 10))
         save("grup-donus", app)
     }

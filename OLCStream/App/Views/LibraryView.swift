@@ -214,7 +214,7 @@ private struct CatalogList: View {
                         LiveGroupPage(sections: sections)
                     }
                 }
-                .playsChannelsHere(title: group.rawValue)
+                .playsChannelsHere(title: group.rawValue, first: group == .radio ? nil : sections.first?.items.first)
             }
             .navigationDestination(for: Genre.self) { genre in
                 CategoryView(
@@ -382,41 +382,48 @@ struct CountRow: View {
     }
 }
 
-/// Dokunulan kanal yeni sayfaya geçmeden, listenin üstünde açılır. Geri tuşu önce kanalı kapatır.
+/// Dokunulan kanal yeni sayfaya geçmeden listenin üstünde açılır, liste altında kalır.
 private struct ChannelsHere: ViewModifier {
     let title: String
+    /// Sayfaya girince kendiliğinden açılacak kanal.
+    let first: MediaItem?
+    @State private var screen = ScreenShape.shared
     @State private var playing: MediaItem?
+    @State private var hasStarted = false
 
     func body(content: Content) -> some View {
-        ZStack {
-            // Liste altta durur, kanal kapanınca kaldığı yerdedir.
-            content
-                .environment(\.opensChannelHere) { item in withAnimation(.snappy) { playing = item } }
-                .opacity(playing == nil ? 1 : 0)
-                .allowsHitTesting(playing == nil)
-                .accessibilityHidden(playing != nil)
+        let coversList = playing != nil && screen.isLandscape
+        VStack(spacing: 0) {
             if let playing {
                 LivePlayerView(item: playing, follows: $playing)
                     .transition(.move(edge: .top).combined(with: .opacity))
             }
+            // Yatayda görüntü bütün ekranı kaplar. Liste kaldırılmaz, dönünce yeri değişmez.
+            content
+                .environment(\.opensChannelHere, { item in withAnimation(.snappy) { playing = item } })
+                .environment(\.channelHere, playing?.id)
+                .frame(maxHeight: coversList ? 0 : .infinity)
+                .opacity(coversList ? 0 : 1)
+                .accessibilityHidden(coversList)
         }
+        .ignoresSafeArea(edges: coversList ? .all : [])
+        .measuresScreen()
         .navigationTitle(playing?.name ?? title)
         .navigationBarTitleDisplayMode(.inline)
-        .navigationBarBackButtonHidden(playing != nil)
-        .toolbar {
-            if playing != nil {
-                ToolbarItem(placement: .topBarLeading) {
-                    Button("Kanalı kapat", systemImage: "chevron.backward") {
-                        withAnimation(.snappy) { playing = nil }
-                    }
-                }
-            }
+        .task {
+            guard !hasStarted, let first else { return }
+            // Sayfa geçişi bitmeden başlayan yayın geçişi takar.
+            guard (try? await Task.sleep(for: .seconds(0.4))) != nil else { return }
+            hasStarted = true
+            if playing == nil { withAnimation(.snappy) { playing = first } }
         }
     }
 }
 
 extension View {
-    func playsChannelsHere(title: String) -> some View { modifier(ChannelsHere(title: title)) }
+    func playsChannelsHere(title: String, first: MediaItem? = nil) -> some View {
+        modifier(ChannelsHere(title: title, first: first))
+    }
 }
 
 /// Bir grubun (Spor, Haber) kategorileri. Dokununca kanallar aynı sayfada, satırın altında açılır.
@@ -509,7 +516,7 @@ struct CategoryView: View {
 
     var body: some View {
         if items.first?.kind == .live {
-            page.playsChannelsHere(title: title)
+            page.playsChannelsHere(title: title, first: items.first)
         } else {
             page.navigationTitle(title).navigationBarTitleDisplayMode(.inline)
         }
