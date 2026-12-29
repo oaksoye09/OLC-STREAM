@@ -21,11 +21,20 @@ struct FramedCard: View {
 
 /// Her biri kendi çerçevesinde duran kanal satırları.
 struct ChannelCards: View {
-    @Environment(\.channelHere) private var channelHere
     let channels: [MediaItem]
 
     var body: some View {
-        ForEach(channels) { MediaRow(item: $0).channelCard(isSelected: $0.id == channelHere) }
+        ForEach(channels) { ChannelCard(channel: $0) }
+    }
+}
+
+/// Açık kanalı satır kendisi okur, kanal değişince bütün liste yeniden kurulmaz.
+private struct ChannelCard: View {
+    @Environment(\.channelHere) private var channelHere
+    let channel: MediaItem
+
+    var body: some View {
+        MediaRow(item: channel).channelCard(isSelected: channel.id == channelHere)
     }
 }
 

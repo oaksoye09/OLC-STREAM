@@ -72,7 +72,8 @@ enum StreamFormat {
             guard let asset = track.assetTrack else { continue }
             let code = (asset.formatDescriptions.first).map { CMFormatDescriptionGetMediaSubType($0 as! CMFormatDescription) }
             if asset.mediaType == .video {
-                facts.frameRate = Double(track.currentVideoFrameRate > 0 ? track.currentVideoFrameRate : asset.nominalFrameRate)
+                // Yayın yeni açılırken ölçülen hız birkaç saniye 1 görünür.
+                facts.frameRate = Double(track.currentVideoFrameRate >= 10 ? track.currentVideoFrameRate : asset.nominalFrameRate)
                 facts.video = code.flatMap { StreamFacts.name(of: $0) }
             } else if asset.mediaType == .audio {
                 facts.audio = code.flatMap { StreamFacts.name(of: $0) }
