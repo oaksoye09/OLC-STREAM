@@ -326,13 +326,12 @@ struct VideoListView: View {
     }
 }
 
-/// Canlı sekmesinin başı: kanallarda şu an oynayan filmler. Yayın akışında film bulunamazsa sinema kanalları.
+/// Canlı sekmesinin başı: kanallarda şu an oynayan filmler.
 struct OnAirFilms: View {
     /// Ana sayfada kapalı: iki sekme aynı anda hesabın bağlantısını kullanmasın.
     private let allowsPreview: Bool
     @Environment(AppModel.self) private var model
     @State private var films: [FilmOnAir] = []
-    @State private var channels: [MediaItem] = []
     /// Ortadaki kart. Yalnızca onun kanalı sessizce oynar.
     @State private var centered: String?
     /// Kanal açılırken ön izleme bağlantıyı bırakır, tek bağlantılı hesaplar yoksa kanalı açamaz.
@@ -369,17 +368,6 @@ struct OnAirFilms: View {
                         .modifier(BigCardFrame())
                     }
                 }
-            } else if !channels.isEmpty {
-                section("Film kanalların") {
-                    ForEach(channels.prefix(15)) { channel in
-                        NavigationLink(value: channel) {
-                            ChannelBigCard(
-                                channel: channel,
-                                live: preview(channel, id: channel.id, in: channels.prefix(15).map(\.id)))
-                        }
-                        .modifier(BigCardFrame())
-                    }
-                }
             } else {
                 // `task` bağlanacak bir görünüm ister.
                 Color.clear.frame(height: 0)
@@ -388,7 +376,6 @@ struct OnAirFilms: View {
         .onAppear { isOpening = false }
         .onReceive(NotificationCenter.default.publisher(for: .channelWillOpen)) { _ in isOpening = true }
         .task(id: model.isLoading(.live)) {
-            channels = await model.filmChannels()
             while !Task.isCancelled {
                 let found = await model.filmsOnAir()
                 if !Task.isCancelled { films = found }

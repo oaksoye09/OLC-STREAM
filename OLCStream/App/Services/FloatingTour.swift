@@ -238,7 +238,7 @@ final class FloatingTour {
             switch outcome {
             case .opened:
                 (misses, skipped) = (0, 0)
-                step = await stay()
+                step = await stay(on: track)
                 isHeld = false
             case .unsupported: skipped += 1
             case .failed: misses += 1
@@ -266,6 +266,7 @@ final class FloatingTour {
     /// Penceredeki yayın açılamazsa iPhone pencereyi kapatır. Bu yüzden arada telefondaki kısa geçiş görüntüsü oynar,
     /// sıradaki yayın görünmeyen ikinci oynatıcıda açılınca pencereye alınır.
     private func open(_ track: LockTrack) async -> Outcome {
+        if OffAirScreen.isKnown(track.id) { return .unsupported }
         _ = await showWaiting()
         guard !Task.isCancelled, let station = await track.station(), !Task.isCancelled else { return .failed }
         guard !PlaybackSupport.needsEmbeddedPlayer(station.url) else { return .unsupported }
@@ -278,8 +279,12 @@ final class FloatingTour {
         defer { tester.replaceCurrentItem(with: nil) }
         guard await waits(8, for: { trial.presentationSize != .zero && trial.status == .readyToPlay }, orUntil: { trial.status == .failed })
         else { return .failed }
-        tester.pause()
         let length = trial.duration.seconds
+        if !length.isFinite, await OffAirScreen.isShown(in: trial) {
+            OffAirScreen.mark(track.id)
+            return .unsupported
+        }
+        tester.pause()
         // Aynı dosya bir daha baştan indirilmez.
         let item = AVPlayerItem(asset: trial.asset)
         item.preferredForwardBufferDuration = 1
@@ -315,7 +320,7 @@ final class FloatingTour {
     /// Pencereye kendi düğmemiz konamadığı için oradaki düğmeler kullanılır: durdurup oynatınca o yayında kalınır,
     /// bir daha durdurup oynatınca sıra sürer. Sıra sürerken 10 saniye ileri sıradakine, geri öncekine geçer.
     /// - Returns: Sırada kaç kart ilerleneceği.
-    private func stay() async -> Int {
+    private func stay(on track: LockTrack) async -> Int {
         var shown = 0
         var stalled = 0
         var wasPaused = false
@@ -340,6 +345,10 @@ final class FloatingTour {
                 wasPaused = false
                 shown += 1
                 stalled = 0
+                if shown == 2 || shown == 14, !isHeld, !length.isFinite, await OffAirScreen.isShown(in: item) {
+                    OffAirScreen.mark(track.id)
+                    return 1
+                }
             case .waitingToPlayAtSpecifiedRate: stalled += 1
             // Kartın kendi durdur düğmesi sayılmaz.
             case .paused: wasPaused = !isPaused

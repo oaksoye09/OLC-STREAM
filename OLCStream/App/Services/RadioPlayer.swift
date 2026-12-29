@@ -280,7 +280,7 @@ final class RadioPlayer {
                 skipsStation = false
                 let track = lockTracks[index]
                 stayAwake()
-                let next = await track.station()
+                let next = OffAirScreen.isKnown(track.id) ? nil : await track.station()
                 guard !Task.isCancelled else { return }
                 var heard = 0
                 if let next {
