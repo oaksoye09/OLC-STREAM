@@ -3,7 +3,7 @@ import StreamCore
 import SwiftUI
 
 /// Canlı kanal ekranı. Dikeyde görüntünün altında aynı kategorinin kanalları durur.
-/// Görüntünün solunda yukarı veya aşağı kaydırmak sonraki ya da önceki kanala geçer.
+/// Kaydırarak ses ve parlaklık kapalıysa yukarı veya aşağı kaydırmak sonraki ya da önceki kanala geçer.
 struct LivePlayerView: View {
     @Environment(AppModel.self) private var model
     @Environment(Notifier.self) private var notifier
