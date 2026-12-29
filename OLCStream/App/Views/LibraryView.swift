@@ -356,7 +356,10 @@ private struct ChannelsHere: ViewModifier {
             }
             // Yatayda görüntü bütün ekranı kaplar. Liste kaldırılmaz, dönünce yeri değişmez.
             content
-                .environment(\.opensChannelHere, { item in withAnimation(.snappy) { playing = item } })
+                .environment(\.opensChannelHere, { item in
+                    // Görüntü zaten açıksa yalnızca kanal değişir, canlandırma listenin satırlarını oynatır.
+                    if playing == nil { withAnimation(.snappy) { playing = item } } else { playing = item }
+                })
                 .environment(\.channelHere, shown?.id)
                 // Üstte kanal açıkken kartların ön izlemesi hesabın ikinci bağlantısını almaz.
                 .transformEnvironment(\.isTabVisible) { if root != nil, shown != nil { $0 = false } }
