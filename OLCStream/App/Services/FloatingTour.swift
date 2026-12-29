@@ -25,6 +25,8 @@ final class FloatingTour {
     private(set) var armedOwner: UUID?
     /// Pencereyi düğme değil, uygulamadan çıkmak açtı.
     private(set) var openedItself = false
+    /// Hazırlanan kart pencereye geçti. Kullanıcı pencereyi hemen kapatsa da bilinir, arkasından ses başlatılmaz.
+    private(set) var hasOpenedArmed = false
     /// Kullanıcı penceredeki yayında kaldı, süre dolunca sıradakine geçilmez.
     private(set) var isHeld = false
 
@@ -126,11 +128,14 @@ final class FloatingTour {
         armed = Armed(
             tour: tour, id: id, owner: owner, player: offered.player, view: view, controller: controller, watcher: watcher)
         armedOwner = owner
+        hasOpenedArmed = false
     }
 
     /// Kart değişince veya sayfadan çıkınca çağrılır.
     func disarm(_ owner: UUID? = nil) {
         guard let armed, owner == nil || armed.owner == owner else { return }
+        // Pencere açıksa bırakılmaz, yoksa iPhone onu kapatır.
+        if let owner, adoptOpenWindow(owner) { return }
         armed.controller.canStartPictureInPictureAutomaticallyFromInline = false
         self.armed = nil
         armedOwner = nil
@@ -139,6 +144,14 @@ final class FloatingTour {
     /// Bu oynatıcı pencerede, kartı ekrandan kalksa da kapatılmaz.
     func isUsing(_ player: AVPlayer) -> Bool {
         isOn && player === self.player && adopted != nil
+    }
+
+    /// iPhone'un açılış haberi gecikse de açık pencere sahiplenilir.
+    /// - Returns: Kart pencerede mi, ya da pencereye geçip kapatıldı mı.
+    @discardableResult
+    func adoptOpenWindow(_ owner: UUID) -> Bool {
+        if !isOn, let armed, armed.owner == owner, armed.controller.isPictureInPictureActive { adopt(owner) }
+        return isOn || hasOpenedArmed
     }
 
     /// iPhone kartı pencereye aldı, sıra oradan sürer.
@@ -158,6 +171,7 @@ final class FloatingTour {
         cards = armed.tour.durationSection
         isHeld = CardDuration.isOff(in: cards)
         openedItself = true
+        hasOpenedArmed = true
         tracks = ordered
         current = armed.id
         isOn = true
@@ -389,6 +403,11 @@ private final class WindowWatcher: NSObject, AVPictureInPictureControllerDelegat
     }
 
     nonisolated func pictureInPictureControllerWillStartPictureInPicture(_ controller: AVPictureInPictureController) {
+        let opened = opened
+        Task { @MainActor in opened() }
+    }
+
+    nonisolated func pictureInPictureControllerDidStartPictureInPicture(_ controller: AVPictureInPictureController) {
         let opened = opened
         Task { @MainActor in opened() }
     }
