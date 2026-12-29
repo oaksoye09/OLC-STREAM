@@ -63,6 +63,7 @@ struct ActorView: View {
     /// Hesaplardaki yapımlar aranırken doğrudur.
     @State private var isLoading = true
     @State private var isDone = false
+    @State private var isFromTMDB = false
 
     var body: some View {
         ScrollView {
@@ -83,11 +84,12 @@ struct ActorView: View {
                 if isLoading {
                     ProgressView("Film ve dizileri aranıyor").frame(maxWidth: .infinity)
                 } else if owned.isEmpty, others.isEmpty {
-                    Text("Bu oyuncunun film ve dizileri bulunamadı.")
+                    Text("Bu oyuncunun başka film veya dizisi bulunamadı.")
+                        .multilineTextAlignment(.center)
                         .foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity)
                 }
-                Text("Kaynak: Vikiveri, Vikipedi, Wikimedia Commons")
+                Text(isFromTMDB ? "Kaynak: TMDB, Vikipedi, Wikimedia Commons" : "Kaynak: Vikiveri, Vikipedi, Wikimedia Commons")
                     .font(.caption2).foregroundStyle(.secondary).padding(.horizontal)
             }
             .padding(.vertical)
@@ -110,6 +112,8 @@ struct ActorView: View {
     private func load() async {
         let works = ActorWorks(http: URLSessionFetcher())
         let name = actor.name
+        let titles = model.titles
+        async let listed = try? titles.works(of: name)
         async let popular = try? works.popular(name)
         async let all = try? works.all(name)
         await model.loadIfNeeded(.movie)
@@ -124,6 +128,17 @@ struct ActorView: View {
             return indexes
         }.value
 
+        // TMDB'nin listesi hem tam hem Türkçedir, varsa ötekiler beklenmez.
+        let known = await listed ?? []
+        guard !Task.isCancelled else { return }
+        if !known.isEmpty {
+            show(known, indexes)
+            isFromTMDB = true
+            isLoading = false
+            isDone = true
+            return
+        }
+
         // Tam liste gecikebilir, o gelene kadar bilinenler görünür.
         let first = await popular ?? []
         guard !Task.isCancelled else { return }
@@ -131,8 +146,8 @@ struct ActorView: View {
         let full = await all ?? []
         guard !Task.isCancelled else { return }
         // Vikiveri'de az yapımı yazılan oyuncularda iki liste birleşir.
-        let known = Set(full.map(\.id))
-        if !full.isEmpty { show(full + (full.count < 10 ? first.filter { !known.contains($0.id) } : []), indexes) }
+        let ids = Set(full.map(\.id))
+        if !full.isEmpty { show(full + (full.count < 10 ? first.filter { !ids.contains($0.id) } : []), indexes) }
         isLoading = false
         isDone = true
     }

@@ -383,8 +383,13 @@ struct OnAirFilms: View {
 
     static let previewKey = "canliOnIzleme"
 
-    init(allowsPreview: Bool = true) {
+    /// Film yokken boş sayfa yerine açıklama görünür.
+    private let showsEmpty: Bool
+    @State private var hasLoaded = false
+
+    init(allowsPreview: Bool = true, showsEmpty: Bool = false) {
         self.allowsPreview = allowsPreview
+        self.showsEmpty = showsEmpty
     }
 
     /// Liste yenilenince ortadaki kart listeden çıkmış olabilir, o zaman baştaki oynar.
@@ -408,6 +413,13 @@ struct OnAirFilms: View {
                         .modifier(BigCardFrame())
                     }
                 }
+            } else if showsEmpty {
+                if hasLoaded {
+                    ContentUnavailableView(
+                        "Şu an film bulunamadı", systemImage: "film", description: Text("Kanalların yayın akışında film görününce burada çıkar."))
+                } else {
+                    ProgressView().frame(maxWidth: .infinity).padding(.top, 40)
+                }
             } else {
                 // `task` bağlanacak bir görünüm ister.
                 Color.clear.frame(height: 0)
@@ -418,7 +430,10 @@ struct OnAirFilms: View {
         .task(id: model.isLoading(.live)) {
             while !Task.isCancelled {
                 let found = await model.filmsOnAir()
-                if !Task.isCancelled { films = found }
+                if !Task.isCancelled {
+                    films = found
+                    hasLoaded = true
+                }
                 try? await Task.sleep(for: .seconds(5 * 60))
             }
         }

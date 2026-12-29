@@ -179,9 +179,11 @@ struct LibraryView: View {
             path.append(section.category)
             channels = section.items
         case .lastChannel:
-            guard !model.recents.isEmpty else { return }
-            path.append(LiveList.recents)
-            channels = model.recents
+            guard let last = model.recents.first(where: { catalog.section(containing: $0) != nil }),
+                let section = catalog.section(containing: last)
+            else { return }
+            path.append(section.category)
+            channels = section.items
         case .favorites:
             channels = model.favorites.filter { $0.kind == .live }
             guard !channels.isEmpty else { return }
@@ -196,7 +198,6 @@ struct LibraryView: View {
 }
 
 private enum LiveList: Hashable {
-    case recents
     case favorites
 }
 
@@ -240,9 +241,6 @@ private struct CatalogList: View {
             }
             .navigationDestination(for: LiveList.self) { list in
                 switch list {
-                case .recents:
-                    CategoryView(title: "Son izlenen kanallar", items: model.recents)
-                        .toolbar { if !model.recents.isEmpty { ClearRecentsButton() } }
                 case .favorites: CategoryView(title: "Favori kanallar", items: model.favorites.filter { $0.kind == .live })
                 }
             }
@@ -265,9 +263,7 @@ private struct CatalogList: View {
             VStack(spacing: 0) {
                 failures
                 LiveCategories(groups: liveGroups, start: start) {
-                    recentShelf
-                    OnAirFilms(allowsPreview: false)
-                    favoriteShelf
+                    OnAirFilms(allowsPreview: false, showsEmpty: true)
                 }
             }
         } else {
@@ -296,35 +292,6 @@ private struct CatalogList: View {
     }
 
     @ViewBuilder
-    private var recentShelf: some View {
-        if !model.recents.isEmpty {
-            Shelf(title: "Son izlenen kanallar") {
-                HStack(spacing: 12) {
-                    ClearRecentsButton()
-                    NavigationLink("Tümü", value: LiveList.recents)
-                }
-            } content: {
-                ForEach(model.recents.prefix(12)) { channel in
-                    ChannelCard(item: channel)
-                        .overlay(alignment: .topTrailing) {
-                            Button("\(channel.name) kanalını listeden çıkar", systemImage: "xmark") {
-                                withAnimation { model.removeRecent(channel) }
-                            }
-                            .labelStyle(.iconOnly)
-                            .font(.caption2.bold())
-                            .foregroundStyle(.white)
-                            .frame(width: 24, height: 24)
-                            .background(.black.opacity(0.55), in: .circle)
-                            .frame(width: 40, height: 40)
-                            .contentShape(.rect)
-                            .offset(x: 6, y: -6)
-                        }
-                }
-            }
-        }
-    }
-
-    @ViewBuilder
     private var filmLists: some View {
         TitleMix(title: kind == .movie ? "Filmlerde ne var?" : "Dizilerde ne var?", items: catalog.newest, section: kind == .movie ? .movie : .series) { EmptyView() }
         favoriteShelf
@@ -348,11 +315,7 @@ private struct CatalogList: View {
         if !favorites.isEmpty {
             Shelf(title: "Favorilerin") {
                 ForEach(favorites) { item in
-                    if kind == .live {
-                        ChannelCard(item: item)
-                    } else {
-                        PosterCell(item: item).posterWidth()
-                    }
+                    PosterCell(item: item).posterWidth()
                 }
             }
         }
@@ -483,21 +446,5 @@ struct CategoryView: View {
                 await ActorPortraits.shared.load(items.map(\.name))
             }
         }
-    }
-}
-
-/// Son izlenen kanalların hepsini, sorduktan sonra siler.
-struct ClearRecentsButton: View {
-    @Environment(AppModel.self) private var model
-    @State private var asks = false
-
-    var body: some View {
-        Button("Temizle") { asks = true }
-            .accessibilityHint("Son izlenen kanalların hepsini siler")
-            .confirmationDialog("Son izlenen kanalların hepsi silinsin mi?", isPresented: $asks, titleVisibility: .visible) {
-                Button("Tümünü sil", role: .destructive) { withAnimation { model.removeAllRecents() } }
-            } message: {
-                Text("Favorilerin ve kaldığın yerler kalır.")
-            }
     }
 }

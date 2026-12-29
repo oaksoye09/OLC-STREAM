@@ -18,14 +18,12 @@ struct LiveCategories<Featured: View>: View {
 
     private static var featuredID: String { "one-cikanlar" }
     private static var favoritesID: String { "favoriler" }
-    private static var recentsID: String { "son-izlenenler" }
 
     private var favorites: [MediaItem] { model.favorites.filter { $0.kind == .live } }
 
     private var chips: [Chip] {
-        var chips = [Chip(id: Self.featuredID, title: "Öne çıkanlar", symbol: "sparkles")]
+        var chips = [Chip(id: Self.featuredID, title: "Oynayan filmler", symbol: "film")]
         if !favorites.isEmpty { chips.append(Chip(id: Self.favoritesID, title: "Favoriler", symbol: "star.fill")) }
-        if !model.recents.isEmpty { chips.append(Chip(id: Self.recentsID, title: "Son izlenenler", symbol: "clock")) }
         return chips + groups.map { group in
             Chip(id: group.group.rawValue, title: group.group.rawValue, count: group.channels.count)
         }
@@ -64,18 +62,6 @@ struct LiveCategories<Featured: View>: View {
             GroupChannels(group: group).id(selected)
         } else if selected == Self.favoritesID {
             List(favorites) { MediaRow(item: $0) }.listStyle(.insetGrouped)
-        } else if selected == Self.recentsID {
-            List {
-                Section {
-                    ForEach(model.recents) { MediaRow(item: $0) }
-                } header: {
-                    HStack {
-                        Spacer()
-                        ClearRecentsButton().textCase(nil)
-                    }
-                }
-            }
-            .listStyle(.insetGrouped)
         } else {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 28) { featured }.padding(.vertical)
