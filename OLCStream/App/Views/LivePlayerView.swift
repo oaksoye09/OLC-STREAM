@@ -280,6 +280,7 @@ struct LivePlayerView: View {
                                 set: { _ in Task { await notifier.toggleReminder(programme, on: channel) } }))
                     }
                 }
+                .toggleStyle(.automatic)
             }
         }
     }

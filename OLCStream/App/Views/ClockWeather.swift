@@ -232,9 +232,12 @@ struct ClockWeatherRow: View {
                 .glass(in: .capsule)
                 .contentShape(.capsule)
                 .contextMenu {
-                    Toggle("Saat", isOn: $showsClock)
-                    Toggle("Tarih", isOn: $showsDate)
-                    Toggle("Hava durumu", isOn: $showsWeather)
+                    Group {
+                        Toggle("Saat", isOn: $showsClock)
+                        Toggle("Tarih", isOn: $showsDate)
+                        Toggle("Hava durumu", isOn: $showsWeather)
+                    }
+                    .toggleStyle(.automatic)
                     Picker("Yeri", selection: $spot) {
                         ForEach(PageWeatherSpot.allCases) { Text($0.name).tag($0) }
                     }
