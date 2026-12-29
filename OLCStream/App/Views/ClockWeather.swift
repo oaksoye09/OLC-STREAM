@@ -6,6 +6,8 @@ enum PageWeatherSpot: String, CaseIterable, Identifiable {
     case aboveBar, top, bottom, hidden
 
     static let storageKey = "havaSayfaYeri"
+    /// Sayfalarda kapalı gelir, isteyen Ayarlar'dan ekler.
+    static let atFirst = hidden
 
     var id: Self { self }
 
@@ -153,7 +155,7 @@ private enum NavigationBarRepair {
 
 private struct WeatherAboveBars: ViewModifier {
     @State private var screen = ScreenShape.shared
-    @AppStorage(PageWeatherSpot.storageKey) private var spot = PageWeatherSpot.aboveBar
+    @AppStorage(PageWeatherSpot.storageKey) private var spot = PageWeatherSpot.atFirst
     @State private var presence = PlayerPresence.shared
 
     func body(content: Content) -> some View {
@@ -223,7 +225,7 @@ struct ClockWeatherRow: View {
     /// Sayfanın içindeki kenar. Bütün sekmelerin üstündeki ortak satırda boştur.
     let edge: VerticalEdge?
     @Environment(\.hasSharedWeatherRow) private var hasSharedRow
-    @AppStorage(PageWeatherSpot.storageKey) private var spot = PageWeatherSpot.aboveBar
+    @AppStorage(PageWeatherSpot.storageKey) private var spot = PageWeatherSpot.atFirst
     @Environment(WeatherModel.self) private var model
     @AppStorage(WeatherModel.clockKey) private var showsClock = true
     @AppStorage(WeatherModel.dateKey) private var showsDate = true
@@ -310,15 +312,19 @@ struct ClockWeatherSettings: View {
     @AppStorage(WeatherModel.providerKey) private var provider = ""
     @AppStorage(WeatherModel.openWeatherKey) private var openWeatherKey = ""
     @AppStorage(WeatherModel.forecaKey) private var forecaKey = ""
-    @AppStorage(PageWeatherSpot.storageKey) private var pageSpot = PageWeatherSpot.aboveBar
+    @AppStorage(PageWeatherSpot.storageKey) private var pageSpot = PageWeatherSpot.atFirst
     @AppStorage(PlayerWeatherSpot.storageKey) private var playerSpot = PlayerWeatherSpot.automatic
     @State private var placeText = ""
     @State private var isSearching = false
     @State private var placeNotFound = false
+    @State private var showsPage = false
 
     var body: some View {
         Section {
             if showsClockRows {
+                // Sayfalardaki satır kapalıyken de hava sayfasına buradan girilir.
+                Button("Hava durumu sayfasını aç", systemImage: "cloud.sun") { showsPage = true }
+                    .fullScreenCover(isPresented: $showsPage) { WeatherView() }
                 Toggle("Saati göster", isOn: $showsClock)
                 Toggle("Tarihi göster", isOn: $showsDate)
             }
