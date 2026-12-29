@@ -14,7 +14,7 @@ struct MixCarousel<Item: Identifiable, Accessory: View, Card: View>: View where 
     @State private var started: String?
     @State private var floating = FloatingTour.shared
     @State private var owner = UUID()
-    @AppStorage(PreviewSound.key) private var hasSound = true
+    @AppStorage(PreviewSound.key) private var hasSound = PreviewSound.isOnAtFirst
     @AppStorage(CardDurations.key) private var durations = CardDurations()
     /// Süresi hangi bölümün.
     let section: CardSection
@@ -207,9 +207,11 @@ struct MixCarousel<Item: Identifiable, Accessory: View, Card: View>: View where 
     }
 }
 
-/// Sekmelerin başındaki kartların sesi. Açık gelir, kartın yanındaki hoparlörle kapanır.
+/// Sekmelerin başındaki kartların sesi, kartın yanındaki hoparlörle açılıp kapanır.
 enum PreviewSound {
     static let key = "onIzlemeSesi"
+    /// Film, dizi ve kanal kartları sessiz gelir. Radyo ve kamera kartları sesli gelir.
+    static let isOnAtFirst = false
     /// Radyo kartları ayrıdır: film veya kanal ön izlemesini susturmak radyoyu susturmaz.
     static let radioKey = "radyoKartSesi"
     /// Kameralar da ayrıdır.
@@ -226,7 +228,8 @@ struct PreviewSoundButton: View {
     @AppStorage private var hasSound: Bool
 
     init(isCamera: Bool = false) {
-        _hasSound = AppStorage(wrappedValue: true, isCamera ? PreviewSound.cameraKey : PreviewSound.key)
+        _hasSound = AppStorage(
+            wrappedValue: isCamera || PreviewSound.isOnAtFirst, isCamera ? PreviewSound.cameraKey : PreviewSound.key)
     }
 
     var body: some View {
@@ -408,7 +411,7 @@ struct ChannelMix: View {
     @Environment(AppModel.self) private var model
     @Environment(RadioPlayer.self) private var radio
     @AppStorage(OnAirFilms.previewKey) private var showsPreview = true
-    @AppStorage(PreviewSound.key) private var hasSound = true
+    @AppStorage(PreviewSound.key) private var hasSound = PreviewSound.isOnAtFirst
     @State private var channels: [MediaItem] = []
     @AppStorage(CardOrder.key) private var isShuffled = false
     /// Sırayla giderken kalınan yer.
@@ -468,7 +471,7 @@ struct TitleMix<Accessory: View>: View {
     @Environment(AppModel.self) private var model
     @Environment(RadioPlayer.self) private var radio
     @AppStorage(TitlePreview.enabledKey) private var showsPreview = true
-    @AppStorage(PreviewSound.key) private var hasSound = true
+    @AppStorage(PreviewSound.key) private var hasSound = PreviewSound.isOnAtFirst
     let title: String
     let items: [MediaItem]
     let section: LockSection
@@ -514,7 +517,7 @@ struct TitleMix<Accessory: View>: View {
 }
 
 private struct TitleMixCard: View {
-    @AppStorage(PreviewSound.key) private var hasSound = true
+    @AppStorage(PreviewSound.key) private var hasSound = PreviewSound.isOnAtFirst
     let item: MediaItem
     let isPlaying: Bool
 

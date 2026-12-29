@@ -92,7 +92,7 @@ struct FreeMix: View {
     /// Üstüne başka sayfa açılınca oynatıcı kapanır.
     @State private var isShown = true
     @State private var browser: WebPage?
-    @AppStorage(PreviewSound.key) private var hasSound = true
+    @AppStorage(PreviewSound.key) private var hasSound = PreviewSound.isOnAtFirst
 
     private var isCamera: Bool { cards.first?.isCamera ?? false }
     private var plays: Bool { (isLive ? previewsLive : previewsFilms) && !radio.isOn }
@@ -144,7 +144,7 @@ extension FreeMix {
 
 /// YouTube, oynatıcısının üstüne yazı veya düğme konmasına izin vermez. Bu yüzden ad ve düğmeler görüntünün altındadır.
 private struct FreeMixCard: View {
-    @AppStorage(PreviewSound.key) private var previewSound = true
+    @AppStorage(PreviewSound.key) private var previewSound = PreviewSound.isOnAtFirst
     @AppStorage(PreviewSound.cameraKey) private var cameraSound = true
     let card: FreeCard
     let list: WebVideoList
