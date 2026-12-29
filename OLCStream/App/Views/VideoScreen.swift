@@ -7,6 +7,7 @@ struct PlayRequest: Hashable {
     let video: Video
     /// Dizide bu bölümden sonra gelenler.
     var upcoming: [Episode] = []
+    var isCamera = false
 
     var next: PlayRequest? {
         guard case .episode(_, let series) = video, let episode = upcoming.first else { return nil }
@@ -116,7 +117,7 @@ struct VideoScreen: View {
 
     private var about: PlayingTitle {
         let episode = request.watched?.episode.map { "Sezon \($0.season), Bölüm \($0.number)" }
-        return PlayingTitle(title: request.title, episode: episode, info: info)
+        return PlayingTitle(title: request.title, episode: episode, info: info, isCamera: request.isCamera)
     }
 
     private var start: Double {

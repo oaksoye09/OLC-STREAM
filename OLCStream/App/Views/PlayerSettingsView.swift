@@ -7,6 +7,8 @@ struct PlayingTitle {
     /// Dizide "Sezon 1, Bölüm 2".
     var episode: String?
     var info: TitleInfo?
+    /// Kameranın adı ve görüntüsü dışında bilgisi yoktur.
+    var isCamera = false
 }
 
 /// Oynatıcının bütün seçimleri tek pencerede.
@@ -30,11 +32,13 @@ struct PlayerSettingsView: View {
     var body: some View {
         NavigationStack {
             List {
-                Section {
-                    NavigationLink { TitleFactsView(about: about, badges: badges) } label: {
-                        VStack(alignment: .leading, spacing: 6) {
-                            Label("İçerik bilgisi", systemImage: "info.circle")
-                            if !badges.isEmpty { FormatBadges(badges: badges) }
+                if !about.isCamera {
+                    Section {
+                        NavigationLink { TitleFactsView(about: about, badges: badges) } label: {
+                            VStack(alignment: .leading, spacing: 6) {
+                                Label("İçerik bilgisi", systemImage: "info.circle")
+                                if !badges.isEmpty { FormatBadges(badges: badges) }
+                            }
                         }
                     }
                 }
@@ -78,8 +82,11 @@ struct PlayerSettingsView: View {
                 } footer: {
                     Text("Oynatıcı değişince video kaldığın yerden sürer. HDR için AVPlayer veya KSPlayer, Dolby Atmos için AVPlayer gerekir. \"Otomatik\" uygun olanı kendisi seçer.")
                 }
-                Section {
-                    Toggle("Durdurunca film bilgisini göster", isOn: $showsPauseInfo)
+                if !about.isCamera {
+                    Section {
+                        // Altyazı yalnızca film ve dizide vardır.
+                        Toggle(subtitles == nil ? PauseInfo.liveLabel : "Durdurunca film bilgisini göster", isOn: $showsPauseInfo)
+                    }
                 }
             }
             .pickerStyle(.navigationLink)
@@ -245,19 +252,21 @@ private struct SubtitleChoices: View {
     }
 }
 
-/// Video durdurulunca görüntünün üstünde filmin bilgisi.
+/// Video durdurulunca görüntünün üstünde filmin veya kanalın bilgisi.
 struct PauseInfo: View {
     static let enabledKey = "durduruncaBilgi"
+    static let liveLabel = "Durdurunca yayın bilgisini göster"
 
     let about: PlayingTitle
     @AppStorage(PauseInfo.enabledKey) private var isEnabled = true
 
     var body: some View {
-        if isEnabled, let info = about.info {
+        if isEnabled, !about.isCamera {
+            let info = about.info
             GeometryReader { screen in
                 let isSmall = screen.size.height < 300
                 HStack(alignment: .bottom, spacing: 16) {
-                    if screen.size.width > 500, let poster = info.posterURL {
+                    if screen.size.width > 500, let poster = info?.posterURL {
                         AsyncImage(url: poster) { $0.resizable().scaledToFit() } placeholder: { Color.clear }
                             .frame(maxHeight: screen.size.height * 0.6)
                             .clipShape(.rect(cornerRadius: 12))
@@ -265,13 +274,15 @@ struct PauseInfo: View {
                     }
                     VStack(alignment: .leading, spacing: 6) {
                         if let episode = about.episode { Text(episode).font(.caption).foregroundStyle(.white.opacity(0.7)) }
-                        Text(info.name).font(isSmall ? .headline : .title2.bold()).lineLimit(2)
-                        HStack(spacing: 10) {
-                            RatingLabel(info: info)
-                            Text(facts(info)).font(.caption).foregroundStyle(.white.opacity(0.7)).lineLimit(1)
+                        Text(info?.name ?? about.title).font(isSmall ? .headline : .title2.bold()).lineLimit(2)
+                        if let info {
+                            HStack(spacing: 10) {
+                                RatingLabel(info: info)
+                                Text(facts(info)).font(.caption).foregroundStyle(.white.opacity(0.7)).lineLimit(1)
+                            }
                         }
-                        if let plot = info.plot { Text(plot).font(.footnote).lineLimit(isSmall ? 2 : 4) }
-                        if !isSmall {
+                        if let plot = info?.plot { Text(plot).font(.footnote).lineLimit(isSmall ? 2 : 4) }
+                        if !isSmall, let info {
                             credit("Yönetmen", info.directors ?? [])
                             credit("Oyuncular", Array(info.cast.prefix(5)))
                         }
