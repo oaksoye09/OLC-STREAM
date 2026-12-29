@@ -60,9 +60,7 @@ struct LivePlayerView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            video
-                .aspectRatio(isFullscreen ? nil : 16 / 9, contentMode: .fit)
-                .frame(maxWidth: .infinity, maxHeight: isFullscreen ? .infinity : nil)
+            VideoBox(fillsSpace: isFullscreen) { video }
             if !isFullscreen {
                 info.padding(.horizontal).padding(.vertical, 12)
                 Divider()
@@ -500,6 +498,21 @@ struct LivePlayerView: View {
     static func rotate(to orientations: UIInterfaceOrientationMask) {
         let scene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first
         scene?.requestGeometryUpdate(.iOS(interfaceOrientations: orientations))
+    }
+}
+
+/// Görüntünün yeri: tam ekranda verilen alanın tamamı, değilse enine göre 16:9.
+/// `aspectRatio(nil)` alanı doldurmaz, içindekilerin kendi oranına küçültür.
+private struct VideoBox: Layout {
+    let fillsSpace: Bool
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let space = proposal.replacingUnspecifiedDimensions(by: CGSize(width: 320, height: 180))
+        return fillsSpace ? space : CGSize(width: space.width, height: space.width * 9 / 16)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        for view in subviews { view.place(at: CGPoint(x: bounds.midX, y: bounds.midY), anchor: .center, proposal: ProposedViewSize(bounds.size)) }
     }
 }
 
