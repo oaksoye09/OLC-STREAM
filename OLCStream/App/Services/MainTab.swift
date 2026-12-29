@@ -10,13 +10,12 @@ enum MainTab: String, CaseIterable, Identifiable, Codable {
     case radio = "radyo"
     case cameras = "kamera"
     case discover = "kesfet"
-    case weather = "hava"
 
     static let storageKey = "sekmeler"
     /// iPhone'un kendi çubuğu daha fazlasını "Daha Fazla" sekmesine koyar.
     static let systemLimit = 5
     static let limit = 7
-    static let standard: [MainTab] = [.home, .live, .movie, .series, .radio, .cameras, .weather]
+    static let standard: [MainTab] = [.home, .live, .movie, .series, .radio, .cameras]
 
     var id: String { rawValue }
 
@@ -33,7 +32,7 @@ enum MainTab: String, CaseIterable, Identifiable, Codable {
         case .live: .live
         case .movie: .movie
         case .series: .series
-        case .home, .radio, .cameras, .discover, .weather: nil
+        case .home, .radio, .cameras, .discover: nil
         }
     }
 
@@ -43,7 +42,6 @@ enum MainTab: String, CaseIterable, Identifiable, Codable {
         case .radio: "Radyo"
         case .cameras: "Kamera"
         case .discover: "Keşfet"
-        case .weather: "Hava"
         case .live, .movie, .series: kind?.title ?? ""
         }
     }
@@ -54,7 +52,6 @@ enum MainTab: String, CaseIterable, Identifiable, Codable {
         case .radio: "radio"
         case .cameras: "video"
         case .discover: "sparkles.tv"
-        case .weather: "cloud.sun"
         case .live, .movie, .series: kind?.symbol ?? ""
         }
     }
@@ -77,17 +74,6 @@ enum MainTab: String, CaseIterable, Identifiable, Codable {
         guard !tabs.contains(selected) else { return tabs }
         if tabs.count == limit, let last = tabs.lastIndex(where: { $0 != .home }) { tabs.remove(at: last) }
         return tabs + [selected]
-    }
-
-    /// Sırasını daha önce kendi seçenlere yeni sekme bir kez eklenir, yer yoksa eklenmez.
-    static func addWeatherOnce() {
-        let defaults = UserDefaults.standard
-        let key = "havaSekmesiEklendi"
-        guard !defaults.bool(forKey: key) else { return }
-        defaults.set(true, forKey: key)
-        guard let saved = defaults.string(forKey: storageKey), !saved.isEmpty else { return }
-        let tabs = tabs(from: saved)
-        if !tabs.contains(.weather), tabs.count < limit { defaults.set(save(tabs + [.weather]), forKey: storageKey) }
     }
 
     static func save(_ tabs: [MainTab]) -> String { tabs.map(\.rawValue).joined(separator: ",") }

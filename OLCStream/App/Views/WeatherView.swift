@@ -44,9 +44,8 @@ enum HourExtra: String, CaseIterable, Identifiable {
     }
 }
 
-/// Hava sekmesi: şimdiki hava, uyarılar, saatlik ve on günlük tahmin, radar.
+/// Üstteki hava satırına dokununca açılan sayfa: şimdiki hava, uyarılar, saatlik ve on günlük tahmin, radar.
 struct WeatherView: View {
-    var isWindow = false
     @Environment(WeatherModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @AppStorage(WeatherModel.feelsKey) private var feels = false
@@ -81,13 +80,10 @@ struct WeatherView: View {
                     }
                 }
             }
-            .weatherOnTop()
             .navigationTitle("Hava")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                if isWindow {
-                    ToolbarItem(placement: .cancellationAction) { Button("Kapat", systemImage: "xmark") { dismiss() } }
-                }
+                ToolbarItem(placement: .cancellationAction) { Button("Kapat", systemImage: "xmark") { dismiss() } }
                 ToolbarItem(placement: .topBarTrailing) {
                     NavigationLink { WeatherSettingsView() } label: { Label("Hava ayarları", systemImage: "slider.horizontal.3") }
                 }

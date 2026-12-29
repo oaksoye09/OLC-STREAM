@@ -4,18 +4,13 @@ import SwiftUI
 struct RootView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.scenePhase) private var scenePhase
-    @State private var tab: MainTab
+    @State var tab = Self.first
     @AppStorage(MainTab.storageKey) private var savedTabs = ""
     @State private var links = AppLinks.shared
     /// Keşfet, sekme çubuğunda yokken ayrı pencerede açılır.
     @State private var showsDiscover = false
     @State private var showsCameras = false
     @State private var showsWeather = false
-
-    init(tab: MainTab? = nil) {
-        MainTab.addWeatherOnce()
-        _tab = State(initialValue: tab ?? Self.first)
-    }
 
     /// "Canlı TV açılışı" ayarı seçiliyse uygulama doğrudan Canlı'da açılır.
     private static var first: MainTab {
@@ -74,18 +69,14 @@ struct RootView: View {
             let isCovered = showsDiscover || showsCameras
             showsDiscover = false
             showsCameras = false
-            if tabs.contains(.weather) {
-                tab = .weather
-            } else {
-                Task {
-                    // Açık pencere kapanmadan yenisi açılamaz.
-                    if isCovered { try? await Task.sleep(for: .seconds(0.7)) }
-                    showsWeather = true
-                }
+            Task {
+                // Açık pencere kapanmadan yenisi açılamaz.
+                if isCovered { try? await Task.sleep(for: .seconds(0.7)) }
+                showsWeather = true
             }
         }
         .environment(\.isTabVisible, !showsDiscover && !showsCameras && !showsWeather)
-        .fullScreenCover(isPresented: $showsWeather) { WeatherView(isWindow: true) }
+        .fullScreenCover(isPresented: $showsWeather) { WeatherView() }
         .fullScreenCover(isPresented: $showsCameras) { DiscoverView(showsOnlyCameras: true, isWindow: true) }
         .fullScreenCover(isPresented: $showsDiscover) { DiscoverView(isWindow: true) }
         .task(id: scenePhase) {
@@ -121,7 +112,6 @@ extension RootView {
         case .radio: NavigationStack { RadioView().mediaDestinations() }
         case .cameras: DiscoverView(showsOnlyCameras: true)
         case .discover: DiscoverView()
-        case .weather: WeatherView().safeAreaInset(edge: .bottom) { RadioBar() }
         }
     }
 }
