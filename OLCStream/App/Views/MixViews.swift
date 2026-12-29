@@ -228,13 +228,16 @@ struct DurationMenu: View {
 
     var body: some View {
         Menu {
-            // Liste uzun, anahtar altta kalınca görünmüyor.
-            if let section {
-                LockToggle("Kilitliyken ve arka planda sürsün", section: section)
-                if section != .radio, FloatingTour.shared.isSupported { Toggle("Çıkınca küçük pencere açılsın", isOn: $opensWindow) }
-            }
-            Picker("Geçiş süresi", selection: $seconds) {
+            // Süre listesi uzun. Aynı menüde olunca iPhone menüyü kaydırıyor, anahtarlar silik kalıyordu.
+            Picker("Geçiş süresi: \(CardDuration.title(seconds))", systemImage: "timer", selection: $seconds) {
                 ForEach([CardDuration.automatic] + CardDuration.choices, id: \.self) { Text(CardDuration.title($0)).tag($0) }
+            }
+            .pickerStyle(.menu)
+            if let section {
+                Section("Uygulamadan çıkınca") {
+                    LockToggle("Ses sürsün", section: section)
+                    if section != .radio, FloatingTour.shared.isSupported { Toggle("Küçük pencere açılsın", isOn: $opensWindow) }
+                }
             }
         } label: {
             Label("Geçiş süresi", systemImage: "timer").labelStyle(.iconOnly)
