@@ -20,6 +20,9 @@ public struct Weather: Equatable, Sendable {
         "\(Int(temperature.rounded()))°"
     }
 
+    /// Çisenti, yağmur, kar, dolu ya da gök gürültülü yağış.
+    public var isWet: Bool { (51...99).contains(code) }
+
     public var summary: String { condition.summary }
 
     /// SF Symbols adı.

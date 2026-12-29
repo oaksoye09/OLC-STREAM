@@ -18,7 +18,7 @@ public struct RainForecast: Equatable, Sendable {
     }
 
     public let spells: [Spell]
-    /// Şu an süren yağış da içindedir.
+    /// Şu an süren yağış ve çisenti de içindedir.
     private let known: [Spell]
     /// İçinde bulunulan saatten başlayarak saat saat olasılık.
     public let hours: [Hour]
@@ -57,33 +57,37 @@ public struct RainForecast: Equatable, Sendable {
     init(data: Data, now: Date) throws {
         let hours = try JSONDecoder().decode(Answer.self, from: data).hourly
         let count = min(hours.time.count, hours.precipitation.count, hours.precipitation_probability.count, hours.weather_code.count)
-        var spells: [Spell] = []
-        // Saatlerin yağışı bir önceki saatin toplamıdır, bu yüzden yağış o saatten bir saat önce başlar.
-        var dryHours = 2
-        for index in 0..<count {
-            let chance = Int(hours.precipitation_probability[index] ?? 0)
-            guard (hours.precipitation[index] ?? 0) >= 0.2, chance >= 50 else {
-                dryHours += 1
-                continue
+        /// Bildirim yalnızca belirgin yağış içindir, kalan süre çisentiyi ve düşük olasılığı da sayar.
+        func spells(rain: Double, chance least: Int) -> [Spell] {
+            var spells: [Spell] = []
+            // Saatlerin yağışı bir önceki saatin toplamıdır, bu yüzden yağış o saatten bir saat önce başlar.
+            var dryHours = 2
+            for index in 0..<count {
+                let chance = Int(hours.precipitation_probability[index] ?? 0)
+                guard (hours.precipitation[index] ?? 0) >= rain, chance >= least else {
+                    dryHours += 1
+                    continue
+                }
+                let start = Date(timeIntervalSince1970: hours.time[index] - 3600)
+                let end = Date(timeIntervalSince1970: hours.time[index])
+                let isSnow = [71, 73, 75, 77, 85, 86].contains(hours.weather_code[index] ?? 0)
+                if dryHours >= 2 || spells.isEmpty {
+                    spells.append(Spell(start: start, end: end, isSnow: isSnow, chance: chance))
+                } else if let last = spells.popLast() {
+                    // Bir saatlik ara aynı yağış sayılır.
+                    spells.append(Spell(start: last.start, end: end, isSnow: last.isSnow, chance: max(last.chance, chance)))
+                }
+                dryHours = 0
             }
-            let start = Date(timeIntervalSince1970: hours.time[index] - 3600)
-            let end = Date(timeIntervalSince1970: hours.time[index])
-            let isSnow = [71, 73, 75, 77, 85, 86].contains(hours.weather_code[index] ?? 0)
-            if dryHours >= 2 || spells.isEmpty {
-                spells.append(Spell(start: start, end: end, isSnow: isSnow, chance: chance))
-            } else if let last = spells.popLast() {
-                // Bir saatlik ara aynı yağış sayılır.
-                spells.append(Spell(start: last.start, end: end, isSnow: last.isSnow, chance: max(last.chance, chance)))
-            }
-            dryHours = 0
+            return spells
         }
         self.hours = (0..<count).compactMap { index in
             guard hours.time[index] > now.timeIntervalSince1970, let chance = hours.precipitation_probability[index] else { return nil }
             return Hour(start: Date(timeIntervalSince1970: hours.time[index] - 3600), chance: Int(chance))
         }
         // Şu an yağıyorsa haber vermenin anlamı yoktur.
-        known = spells
-        self.spells = spells.filter { $0.start > now }
+        known = spells(rain: 0.1, chance: 30)
+        self.spells = spells(rain: 0.2, chance: 50).filter { $0.start > now }
     }
 
     private struct Answer: Decodable {

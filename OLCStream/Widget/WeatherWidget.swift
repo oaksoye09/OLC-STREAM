@@ -203,6 +203,8 @@ struct WeatherEntry: TimelineEntry {
     var place: String?
     var weather: Weather?
     var rain: RainForecast?
+    /// Şu anki havada yağış varsa bu saate kadar yağıyor sayılır, saatlik tahmin bunu kaçırabilir.
+    var wetUntil: Date?
     var sun: SunPhase?
     var details: WeatherDetails?
     var background = WeatherBackground.sky
@@ -266,6 +268,7 @@ struct WeatherWidgetProvider: AppIntentTimelineProvider {
             latitude: latitude, longitude: longitude, chosen: nil, keys: [:], http: WidgetFetcher())?.weather
         entry.details = await details
         entry.rain = await rain
+        if entry.weather?.isWet == true { entry.wetUntil = .now.addingTimeInterval(60 * 60) }
         if entry.weather == nil { entry.emptyText = "Hava alınamadı" }
         entry.sun = SunPhase(latitude: latitude, longitude: longitude, at: .now)
     }
