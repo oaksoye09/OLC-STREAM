@@ -806,6 +806,23 @@ final class AppModel {
         return channel.directURL ?? catalog(of: channel.kind)?.item(id: channel.id)?.directURL
     }
 
+    /// Hesaplardaki bütün radyolar. Widget uygulamayı arka planda başlattıysa kanal listesi önce yüklenir.
+    func radioStations() async -> [RadioStation] {
+        var sections: [Catalog.Section] { catalog(of: .live)?.liveSections.first { $0.group == .radio }?.sections ?? [] }
+        if sections.isEmpty { await loadIfNeeded(.live) }
+        // Yükleme başka yerde başlamışsa onun bitmesi beklenir.
+        for _ in 0..<40 where sections.isEmpty && isLoading(.live) {
+            guard (try? await Task.sleep(for: .milliseconds(250))) != nil else { return [] }
+        }
+        var seen = Set<String>()
+        return sections.flatMap { section in
+            section.items.compactMap { item in
+                guard item.addonID == nil, seen.insert(item.id).inserted, let url = liveURL(for: item) else { return nil }
+                return RadioStation(item, url: url, category: section.category.name)
+            }
+        }
+    }
+
     /// Xtream kanalının gömülü oynatıcılara verilecek ham hâli.
     func rawLiveURL(for channel: MediaItem) -> URL? {
         guard let id = channel.remoteID else { return nil }

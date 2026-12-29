@@ -100,6 +100,8 @@ struct RadioTour: Codable, Equatable, Sendable {
     static let allWorld = "tumDunya"
     static let allTurkey = "tumTurkiye"
     static let favorites = "favoriler"
+    /// Hesaplardaki radyolar. Widget yalnızca bu adı bilir, adresleri uygulama bulur.
+    static let account = "iptv"
     static let turkey = "turkiye"
     static let world = "dunya"
 
@@ -135,6 +137,7 @@ struct RadioTour: Codable, Equatable, Sendable {
         case allWorld: "Dünyadaki tüm radyolar"
         case allTurkey: "Türkiye'deki tüm radyolar"
         case favorites: "Favori radyolarım"
+        case account: "IPTV radyolarım"
         case turkey: "Türkiye'de çok dinlenenler"
         case world: "Dünyada çok dinlenenler"
         default: RadioGenre(rawValue: list)?.title

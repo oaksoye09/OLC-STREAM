@@ -132,7 +132,7 @@ struct RadioListQuery: EntityQuery {
     func entities(for ids: [String]) async throws -> [RadioListEntity] { ids.compactMap(RadioListEntity.init) }
 
     func suggestedEntities() async throws -> [RadioListEntity] {
-        ([RadioTour.favorites, RadioTour.allWorld, RadioTour.allTurkey, RadioTour.turkey, RadioTour.world] + RadioGenre.allCases.map(\.rawValue)).compactMap(RadioListEntity.init)
+        ([RadioTour.favorites, RadioTour.account, RadioTour.allWorld, RadioTour.allTurkey, RadioTour.turkey, RadioTour.world] + RadioGenre.allCases.map(\.rawValue)).compactMap(RadioListEntity.init)
     }
 }
 

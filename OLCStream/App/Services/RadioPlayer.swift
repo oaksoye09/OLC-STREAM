@@ -71,6 +71,8 @@ final class RadioPlayer {
     @ObservationIgnored private var isTourShuffled = false
     @ObservationIgnored private var lockCards = CardSection.radio
     @ObservationIgnored private var tourList: String?
+    /// Hesaplardaki radyolar, uygulama açılırken bağlanır.
+    @ObservationIgnored var accountStations: (@MainActor () async -> [RadioStation])?
     /// Gezerken geri düğmesine basıldıysa -1.
     @ObservationIgnored private var scanStep = 1
     /// Tek radyolu widget'ın başlattığı radyo.
@@ -452,6 +454,7 @@ final class RadioPlayer {
         let found: [RadioStation]? =
             switch tour.list {
             case RadioTour.favorites: favorites
+            case RadioTour.account: await accountStations?()
             case RadioTour.allWorld: try? await directory.anywhere()
             case RadioTour.allTurkey: try? await directory.stations(in: "TR")
             case RadioTour.turkey: try? await directory.stations(in: "TR")
