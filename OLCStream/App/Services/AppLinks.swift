@@ -32,6 +32,7 @@ final class AppLinks {
     var requestsDiscover = false
     var requestsCameras = false
     var requestsWeather = false
+    var requestsSports = false
     /// Hava sayfası radar açık gelsin.
     var requestsRadar = false
 
@@ -142,6 +143,9 @@ final class AppLinks {
             destination = nil
             requestsRadar = action == .radar
             requestsWeather = true
+        } else if action == .sports {
+            destination = nil
+            requestsSports = true
         } else {
             destination = .page(action)
         }
@@ -165,6 +169,7 @@ enum HomeScreenAction: String, CaseIterable, Identifiable {
     case followed = "takip"
     case weather = "hava"
     case radar = "radar"
+    case sports = "spor"
 
     static let storageKey = "simgeMenusu"
     static let limit = 4
@@ -188,6 +193,7 @@ enum HomeScreenAction: String, CaseIterable, Identifiable {
         case .followed: "Takip ettiklerim"
         case .weather: "Hava durumu"
         case .radar: "Hava radarı"
+        case .sports: "Spor radarı"
         }
     }
 
@@ -208,6 +214,7 @@ enum HomeScreenAction: String, CaseIterable, Identifiable {
         case .followed: "bell.badge"
         case .weather: "cloud.sun"
         case .radar: "cloud.rain"
+        case .sports: "sportscourt"
         }
     }
 

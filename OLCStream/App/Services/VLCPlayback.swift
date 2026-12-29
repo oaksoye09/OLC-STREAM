@@ -38,6 +38,19 @@ final class VLCPlayback: NSObject, EmbeddedPlayback {
         return [StreamFormat.size(videoSize), sound].compactMap { $0 }
     }
 
+    var facts: StreamFacts {
+        let video = player.videoTracks.first { $0.isSelected }
+        let audio = player.audioTracks.first { $0.isSelected }
+        let base = Double(picture?.frameRateDenominator ?? 0)
+        return StreamFacts(
+            width: Int(picture?.width ?? 0), height: Int(picture?.height ?? 0),
+            frameRate: base > 0 ? Double(picture?.frameRate ?? 0) / base : 0,
+            video: video.flatMap { StreamFacts.name(of: $0.codec, isLittleEndian: true) },
+            audio: audio.flatMap { StreamFacts.name(of: $0.codec, isLittleEndian: true) },
+            // VLC mikrosaniyedeki baytı verir.
+            bitrate: Double(player.media?.statistics.demuxBitrate ?? 0) * 8_000_000)
+    }
+
     /// `isSilent` ön izleme içindir: ses hiç açılmaz ve ekranın kararması engellenmez.
     init(url: URL, opensFast: Bool, buffer: Int, isSilent: Bool = false, caching: Int? = nil, isAudioOnly: Bool = false) {
         self.isSilent = isSilent

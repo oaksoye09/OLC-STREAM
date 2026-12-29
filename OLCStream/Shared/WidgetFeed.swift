@@ -37,6 +37,8 @@ struct WidgetFeed: Codable, Sendable {
     var playing: Playing?
     /// Eski sürümden kalan kayıtta bulunmadıkları için boş olabilirler.
     var picks: [Title]?
+    /// Favori takımlar.
+    var teams: [SportsTeam]?
     /// Favori ve son izlenen kanallar.
     var channels: [Title]?
     /// Widget ayarında seçilen türlerin yapımları.

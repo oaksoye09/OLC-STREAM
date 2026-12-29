@@ -140,6 +140,7 @@ extension WidgetFeed {
                 if !feed.movies.isEmpty || !feed.series.isEmpty || !feed.watching.isEmpty { kept.watching = feed.watching }
                 if let picks = feed.picks, !picks.isEmpty { kept.picks = picks }
                 if let channels = feed.channels { kept.channels = channels }
+                if let teams = feed.teams { kept.teams = teams }
                 if let genres = feed.genres { kept.genres = (kept.genres ?? [:]).merging(genres.filter { !$0.value.isEmpty }) { $1 } }
                 kept.playing = feed.playing ?? stopped(kept.playing)
                 try? JSONEncoder().encode(kept).write(to: file, options: .atomic)

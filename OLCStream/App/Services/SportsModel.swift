@@ -1,0 +1,241 @@
+import Foundation
+import Observation
+import StreamCore
+
+/// Spor radarının takımları ve maçları. Son bilinen liste telefonda tutulur, sayfa beklemeden açılır.
+@MainActor
+@Observable
+final class SportsModel {
+    static let shared = SportsModel()
+    static let teamsKey = "favoriTakimlar"
+    static let leaguesKey = "sporLigleri"
+    static let standardLeagues = ["4339", "4480", "4328", "4546"]
+
+    private struct Page: Codable {
+        var date: Date
+        var isWide: Bool
+        var matches: [SportsMatch]
+    }
+
+    private(set) var teams: [SportsTeam]
+    /// "Kaçırma" bölümünde maçı görünen ligler.
+    private(set) var leagues: [String]
+    private(set) var isLoading = false
+    private(set) var hasFailed = false
+    /// Lig numarası ya da "takim-" ile başlayan takım numarası.
+    private var pages: [String: Page]
+    /// Yaklaşan maçları hesaplardaki yayın akışında gösteren kanallar, maç numarasına göre.
+    private(set) var channels: [String: [AppModel.MatchChannel]] = [:]
+    /// Yayıncısına göre maçı verebilecek kanallar, lig numarasına göre.
+    private(set) var likelyChannels: [String: [MediaItem]] = [:]
+    private(set) var isFindingChannels = false
+    /// Her maçın kanalına en son ne zaman bakıldığı.
+    @ObservationIgnored private var channelChecks: [String: Date] = [:]
+    @ObservationIgnored private var needsAnother = false
+    @ObservationIgnored private let directory = SportsDirectory(http: URLSessionFetcher())
+
+    private static let file = URL.cachesDirectory.appending(path: "maclar.json")
+
+    static var savedTeams: [SportsTeam] {
+        UserDefaults.standard.data(forKey: teamsKey).flatMap { try? JSONDecoder().decode([SportsTeam].self, from: $0) } ?? []
+    }
+
+    private init() {
+        teams = Self.savedTeams
+        leagues = UserDefaults.standard.stringArray(forKey: Self.leaguesKey) ?? Self.standardLeagues
+        pages = (try? Data(contentsOf: Self.file)).flatMap { try? JSONDecoder().decode([String: Page].self, from: $0) } ?? [:]
+    }
+
+    /// Yedekten gelen seçimleri okur.
+    func reload() {
+        teams = Self.savedTeams
+        leagues = UserDefaults.standard.stringArray(forKey: Self.leaguesKey) ?? Self.standardLeagues
+        WidgetUpdates.shared.teamsChanged(teams)
+    }
+
+    // MARK: - Seçimler
+
+    func isFavorite(_ team: SportsTeam) -> Bool { teams.contains { $0.id == team.id } }
+
+    func toggle(_ team: SportsTeam) {
+        if isFavorite(team) { teams.removeAll { $0.id == team.id } } else { teams.append(team) }
+        UserDefaults.standard.set(try? JSONEncoder().encode(teams), forKey: Self.teamsKey)
+        WidgetUpdates.shared.teamsChanged(teams)
+        Task { await refresh() }
+    }
+
+    func setLeagues(_ ids: [String]) {
+        leagues = SportsLeague.all.map(\.id).filter(ids.contains)
+        UserDefaults.standard.set(leagues, forKey: Self.leaguesKey)
+        Task { await refresh() }
+    }
+
+    // MARK: - Maçlar
+
+    private var all: [SportsMatch] { SportsDirectory.unique(pages.values.flatMap(\.matches)) }
+
+    private func isOfFavorite(_ match: SportsMatch) -> Bool { teams.contains { match.hasTeam($0.id) } }
+
+    /// Favori takımların süren ve sıradaki maçları.
+    var nextMatches: [SportsMatch] {
+        all.filter { isOfFavorite($0) && [.waiting, .playing].contains($0.state()) }
+    }
+
+    /// Favori takım yoksa seçili liglerin son sonuçları.
+    var results: [SportsMatch] {
+        let finished = all.filter { $0.state() == .finished && $0.score != nil }.reversed()
+        let own = finished.filter(isOfFavorite)
+        return Array((own.isEmpty ? finished.filter { leagues.contains($0.leagueID) } : own).prefix(12))
+    }
+
+    /// Seçili liglerin sıradaki maçları.
+    var others: [SportsMatch] {
+        all.filter { leagues.contains($0.leagueID) && !isOfFavorite($0) && [.waiting, .playing].contains($0.state()) }
+    }
+
+    func matches(of team: SportsTeam) -> [SportsMatch] { all.filter { $0.hasTeam(team.id) } }
+    func matches(in league: String) -> [SportsMatch] { all.filter { $0.leagueID == league } }
+
+    /// Ligde o hafta oynayan takımlar.
+    func teams(in league: String) -> [SportsTeam] {
+        var known = Set<String>()
+        return matches(in: league).flatMap { [$0.home, $0.away] }
+            .filter { !$0.id.isEmpty && known.insert($0.id).inserted }
+            .map { SportsTeam(id: $0.id, name: $0.name, badge: $0.badge, leagues: [league]) }
+            .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+    }
+
+    // MARK: - Kanallar
+
+    /// Yayın akışı birkaç günü geçmez, uzaktaki maçların kanalı aranmaz.
+    static func isNear(_ match: SportsMatch) -> Bool {
+        match.state() == .playing || (match.state() == .waiting && match.start.timeIntervalSinceNow < 2 * 24 * 60 * 60)
+    }
+
+    /// Seçili liglerin süren ve önümüzdeki 24 saatte başlayacak maçları.
+    var today: [SportsMatch] { others.filter { $0.start.timeIntervalSinceNow < 24 * 60 * 60 } }
+    var later: [SportsMatch] { others.filter { $0.start.timeIntervalSinceNow >= 24 * 60 * 60 } }
+
+    /// Tek favori varsa başlıkta takımın adı yazar.
+    var favoritesTitle: String { teams.count == 1 ? teams[0].name : "Favori takımların" }
+
+    /// Kanalları yarım saatte bir yeniden arar, akış maça az kala dolar.
+    func findChannels(in model: AppModel, also match: SportsMatch? = nil) async {
+        guard !isFindingChannels else { return }
+        if likelyChannels.isEmpty || !model.isLoading(.live) {
+            await model.loadIfNeeded(.live)
+            likelyChannels = SportsLeague.likelyChannels(among: model.sportChannels())
+        }
+        let near = Array((nextMatches + (match.map { [$0] } ?? []) + others).filter(Self.isNear).prefix(40))
+        let isDue = near.contains { (channelChecks[$0.id] ?? .distantPast).timeIntervalSinceNow < -30 * 60 }
+        guard isDue, model.sources.contains(where: { $0.kind != .addon }) else { return }
+        isFindingChannels = true
+        defer { isFindingChannels = false }
+        let found = await model.channels(showing: near)
+        guard !Task.isCancelled else { return }
+        for match in near {
+            channels[match.id] = found[match.id]
+            // Listeler gelirken bakıldıysa sonuç eksiktir, yeniden bakılır.
+            if !model.isLoading(.live) { channelChecks[match.id] = .now }
+        }
+    }
+
+    // MARK: - Yükleme
+
+    /// Eskiyenleri yeniler. Maç sürerken daha sık bakılır, `isForced` hepsini yeniden ister.
+    func refresh(isForced: Bool = false) async {
+        // Yenileme sürerken takım eklenirse bitince bir kez daha bakılır.
+        guard !isLoading else {
+            needsAnother = true
+            return
+        }
+        isLoading = true
+        defer { isLoading = false }
+        repeat {
+            needsAnother = false
+            for team in teams { await load(team: team, isForced: isForced) }
+            let own = teams.flatMap(\.leagues)
+            var known = Set<String>()
+            for league in own + leagues where known.insert(league).inserted {
+                await load(league: league, isWide: own.contains(league), isForced: isForced)
+            }
+        } while needsAnother && !Task.isCancelled
+        save()
+    }
+
+    func load(league: String, isWide: Bool = false, isForced: Bool = false) async {
+        if !isForced, let page = pages[league], page.isWide || !isWide, !isStale(page) { return }
+        do {
+            let matches = try await directory.matches(in: league, isWide: isWide)
+            pages[league] = Page(date: .now, isWide: isWide, matches: matches)
+            hasFailed = false
+        } catch {
+            if !Task.isCancelled { hasFailed = true }
+        }
+    }
+
+    private func load(team: SportsTeam, isForced: Bool) async {
+        // Listeden seçilen takımın öteki kupaları ve rengi burada öğrenilir.
+        if team.color == nil, let full = try? await directory.teams(named: team.name).first(where: { $0.id == team.id }),
+            let index = teams.firstIndex(where: { $0.id == team.id }) {
+            teams[index] = SportsTeam(id: full.id, name: full.name, badge: full.badge ?? team.badge, color: full.color ?? "", leagues: full.leagues)
+            UserDefaults.standard.set(try? JSONEncoder().encode(teams), forKey: Self.teamsKey)
+        }
+        let key = "takim-\(team.id)"
+        if !isForced, let page = pages[key], !isStale(page) { return }
+        if let matches = try? await directory.nextAndLast(of: team.id) { pages[key] = Page(date: .now, isWide: false, matches: matches) }
+    }
+
+    private func isStale(_ page: Page) -> Bool {
+        let isPlaying = page.matches.contains { $0.state() == .playing }
+        return page.date.timeIntervalSinceNow < (isPlaying ? -5 : -45) * 60
+    }
+
+    private func save() {
+        // Bir aydır bakılmayan ligler tutulmaz.
+        pages = pages.filter { $0.value.date.timeIntervalSinceNow > -30 * 24 * 60 * 60 }
+        try? JSONEncoder().encode(pages).write(to: Self.file, options: .atomic)
+    }
+}
+
+extension AppModel {
+    struct MatchChannel: Identifiable {
+        var id: String { channel.id }
+        let channel: MediaItem
+        let programme: Programme
+    }
+
+    func liveChannels(in group: LiveGroup) -> [MediaItem] {
+        catalog(of: .live)?.liveSections.first { $0.group == group }?.sections.flatMap(\.items) ?? []
+    }
+
+    /// Spor ve ulusal kanallar, aynı ad bir kez.
+    func sportChannels() -> [MediaItem] {
+        var seen = Set<String>()
+        return (liveChannels(in: .sport) + liveChannels(in: .national)).filter { seen.insert($0.name.searchKey).inserted }
+    }
+
+    /// Maçları yayın akışında gösteren kanallar: spor kanalları, favoriler ve ulusal kanallar.
+    func channels(showing matches: [SportsMatch]) async -> [String: [MatchChannel]] {
+        await loadIfNeeded(.live)
+        var seen = Set<String>()
+        let candidates = (Array(liveChannels(in: .sport).prefix(60)) + favorites.filter { $0.kind == .live } + liveChannels(in: .national))
+            .filter { seen.insert($0.name.searchKey).inserted }.prefix(110)
+        var found: [String: [MatchChannel]] = [:]
+        // Sunucuyu yormamak için aynı anda dört kanala sorulur.
+        for start in stride(from: 0, to: candidates.count, by: 4) {
+            let tasks = candidates[start..<min(start + 4, candidates.count)].map { channel in
+                Task { (channel, await programmes(for: channel)) }
+            }
+            for task in tasks {
+                let (channel, programmes) = await task.value
+                for match in matches {
+                    guard let programme = programmes.first(where: match.isShown) else { continue }
+                    found[match.id, default: []].append(MatchChannel(channel: channel, programme: programme))
+                }
+            }
+            guard !Task.isCancelled else { return found }
+        }
+        return found
+    }
+}

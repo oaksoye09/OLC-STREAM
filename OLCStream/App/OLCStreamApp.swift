@@ -17,6 +17,7 @@ struct OLCStreamApp: App {
         _model = State(initialValue: model)
         RadioPlayer.shared.accountStations = { await model.radioStations() }
         CardDuration.splitOldChoice()
+        MainTab.addSportsOnce()
         // Widget uygulamayı ekrana getirmeden başlatabilir, düğmenin durumu yine de okunabilsin.
         RadioRemote.toggle = {
             WidgetUpdates.shared.start()

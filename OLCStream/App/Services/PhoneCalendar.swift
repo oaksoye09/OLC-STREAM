@@ -1,4 +1,5 @@
 import EventKit
+import StreamCore
 import SwiftUI
 import WidgetKit
 
@@ -76,6 +77,28 @@ final class PhoneCalendar {
             } while day < min(end, interval.end)
         }
         entries = found
+    }
+
+    struct MatchEntry: Identifiable {
+        let id: String
+        let title: String
+        let start: Date
+        let isAllDay: Bool
+        let calendar: String
+    }
+
+    /// Takvimlerdeki maçlar, önümüzdeki iki ay.
+    func matches(teams: [SportsTeam]) -> [MatchEntry] {
+        guard isAllowed, let end = Calendar.current.date(byAdding: .month, value: 2, to: .now) else { return [] }
+        let events = store.events(matching: store.predicateForEvents(withStart: .now, end: end, calendars: nil))
+        var found: [MatchEntry] = []
+        for event in events {
+            guard let start = event.startDate, let title = event.title else { continue }
+            let calendar = event.calendar?.title ?? ""
+            guard SportsMatch.isMatch(title: title, calendar: calendar, teams: teams) else { continue }
+            found.append(MatchEntry(id: "\(found.count)", title: title, start: start, isAllDay: event.isAllDay, calendar: calendar))
+        }
+        return found.sorted { $0.start < $1.start }
     }
 
     /// Bölümleri uygulamanın kendi takvimine yazar, öteki takvimlere dokunmaz.

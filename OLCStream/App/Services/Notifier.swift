@@ -96,6 +96,48 @@ final class Notifier {
     private static var savedWarningLead: RainLead {
         UserDefaults.standard.string(forKey: warningLeadKey).flatMap(RainLead.init) ?? .hour
     }
+    static let matchesKey = "macHatirlatmasi"
+    static let matchLeadKey = "macKacDakikaOnce"
+    private static let matchPrefix = "mac-"
+    private static let matchRemindersKey = "hatirlatilacakMaclar"
+    /// Tek tek "Hatırlat" denen maçlar, favori takımın olması gerekmez.
+    private(set) var remindedMatches: [SportsMatch] = UserDefaults.standard.data(forKey: matchRemindersKey)
+        .flatMap { try? JSONDecoder().decode([SportsMatch].self, from: $0) } ?? []
+
+    func toggleReminder(_ match: SportsMatch) async {
+        if remindedMatches.contains(where: { $0.id == match.id }) {
+            remindedMatches.removeAll { $0.id == match.id }
+        } else {
+            if !isEnabled { await setEnabled(true) }
+            guard isEnabled else { return }
+            remindedMatches.append(match)
+        }
+        remindedMatches.removeAll { $0.start < .now }
+        defaults.set(try? JSONEncoder().encode(remindedMatches), forKey: Self.matchRemindersKey)
+        await scheduleMatches()
+    }
+
+    /// Maçtan önce bildirim gelecek mi: tek tek seçildi ya da favori takımın maçı.
+    func reminds(_ match: SportsMatch) -> Bool {
+        guard isEnabled else { return false }
+        return remindedMatches.contains { $0.id == match.id } || (announcesMatches && SportsModel.shared.nextMatches.contains { $0.id == match.id })
+    }
+    /// Favori takımların maçları. Kapalı gelir.
+    var announcesMatches: Bool {
+        didSet {
+            defaults.set(announcesMatches, forKey: Self.matchesKey)
+            Task { await scheduleMatches() }
+        }
+    }
+    var matchLead: RainLead {
+        didSet {
+            defaults.set(matchLead.rawValue, forKey: Self.matchLeadKey)
+            Task { await scheduleMatches() }
+        }
+    }
+    private static var savedMatchLead: RainLead {
+        UserDefaults.standard.string(forKey: matchLeadKey).flatMap(RainLead.init) ?? .hour
+    }
     /// Takip edilen bir programın yaklaşan yayını.
     struct Match: Identifiable {
         var id: String { "\(channel.id)-\(Int(programme.start.timeIntervalSince1970))" }
@@ -126,6 +168,8 @@ final class Notifier {
         // Şiddetli hava uyarıları kapalı gelir, isteyen açar.
         announcesWarnings = defaults.bool(forKey: Self.warningsKey)
         warningLead = Self.savedWarningLead
+        announcesMatches = defaults.bool(forKey: Self.matchesKey)
+        matchLead = Self.savedMatchLead
         genres = Self.savedGenres
         wishes = Self.savedWishes
         followed = defaults.stringArray(forKey: Self.followedKey) ?? []
@@ -143,6 +187,12 @@ final class Notifier {
     // MARK: - Ayarlar
 
     /// Açılırken iOS iznini ister. İzin verilmezse kapalı kalır.
+    /// Maç hatırlatmasını açar. Bildirimler kapalıysa önce izin ister.
+    func remindMatches(_ isOn: Bool) async {
+        if isOn, !isEnabled { await setEnabled(true) }
+        announcesMatches = isOn && isEnabled
+    }
+
     func setEnabled(_ isOn: Bool) async {
         if isOn, !(await allow()) { return }
         isEnabled = isOn
@@ -186,6 +236,7 @@ final class Notifier {
 
     /// Yedekten gelen ayarları okur. İzin bu telefonda henüz verilmediyse sorulur.
     func reload() async {
+        SportsModel.shared.reload()
         genres = Self.savedGenres
         wishes = Self.savedWishes
         followed = defaults.stringArray(forKey: Self.followedKey) ?? []
@@ -196,6 +247,8 @@ final class Notifier {
         // Şiddetli hava uyarıları kapalı gelir, isteyen açar.
         announcesWarnings = defaults.bool(forKey: Self.warningsKey)
         warningLead = Self.savedWarningLead
+        announcesMatches = defaults.bool(forKey: Self.matchesKey)
+        matchLead = Self.savedMatchLead
         await setEnabled(defaults.bool(forKey: Self.enabledKey))
         if isDenied {
             isEnabled = false
@@ -311,6 +364,11 @@ final class Notifier {
         defer { isChecking = false }
         await scheduleRain()
         await scheduleWarnings()
+        if announcesMatches {
+            await SportsModel.shared.refresh()
+            await SportsModel.shared.findChannels(in: model)
+        }
+        await scheduleMatches()
         for kind in [MediaKind.movie, .series] {
             guard let catalog = model.catalog(of: kind) else { continue }
             await announce(catalog, kind: kind)
@@ -471,6 +529,31 @@ final class Notifier {
             sent[warning.kind.rawValue] = date
         }
         defaults.set(sent, forKey: Self.warningDatesKey)
+    }
+
+    /// Favori takımların bilinen maçları. Liste her yenilendiğinde baştan kurulur, saati değişen maç doğru saatte gelir.
+    func scheduleMatches() async {
+        let old = await center.pendingNotificationRequests().map(\.identifier).filter { $0.hasPrefix(Self.matchPrefix) }
+        center.removePendingNotificationRequests(withIdentifiers: old)
+        guard isEnabled else { return }
+        let own = announcesMatches ? Array(SportsModel.shared.nextMatches.prefix(10)) : []
+        for match in SportsDirectory.unique(own + remindedMatches) {
+            let delay = match.start.timeIntervalSinceNow - matchLead.minutes * 60
+            guard delay > 1 else { continue }
+            let content = UNMutableNotificationContent()
+            content.title = match.title
+            content.body = "\(match.league), saat \(match.start.formatted(date: .omitted, time: .shortened))"
+            if let channel = SportsModel.shared.channels[match.id]?.first?.channel.name {
+                content.body += "\nKanal: \(channel)"
+            } else if !match.broadcasters.isEmpty {
+                content.body += "\nOlası kanal: \(match.broadcasters.map(\.name).joined(separator: ", "))"
+            }
+            content.sound = .default
+            try? await center.add(
+                UNNotificationRequest(
+                    identifier: Self.matchPrefix + match.id, content: content,
+                    trigger: UNTimeIntervalNotificationTrigger(timeInterval: delay, repeats: false)))
+        }
     }
 
     private func removeRain() async {

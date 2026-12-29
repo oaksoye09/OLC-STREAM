@@ -7,6 +7,7 @@ struct LockScreenWidgets: WidgetBundle {
     var body: some Widget {
         WhatToWatchWidget()
         ChannelsWidget()
+        TeamWidget()
         ShortcutButtonWidget()
         RadarWidget()
     }

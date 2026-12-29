@@ -63,6 +63,13 @@ struct RootView: View {
             links.requestsCameras = false
             if tabs.contains(.cameras) { tab = .cameras } else { showsCameras = true }
         }
+        .onChange(of: links.requestsSports, initial: true) { _, isRequested in
+            guard isRequested else { return }
+            links.requestsSports = false
+            showsDiscover = false
+            showsCameras = false
+            tab = .sports
+        }
         .onChange(of: links.requestsWeather, initial: true) { _, isRequested in
             guard isRequested else { return }
             links.requestsWeather = false
@@ -112,6 +119,7 @@ extension RootView {
         case .radio: NavigationStack { RadioView().mediaDestinations() }
         case .cameras: DiscoverView(showsOnlyCameras: true)
         case .discover: DiscoverView()
+        case .sports: SportsView()
         }
     }
 }

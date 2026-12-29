@@ -32,6 +32,7 @@ final class MDKPlayback: NSObject, EmbeddedPlayback, MTKViewDelegate {
     }
     private(set) var videoSize = CGSize.zero
     private(set) var badges: [String] = []
+    private(set) var facts = StreamFacts()
 
     private struct Core: @unchecked Sendable {
         let player: swift_mdk.Player
@@ -162,6 +163,11 @@ final class MDKPlayback: NSObject, EmbeddedPlayback, MTKViewDelegate {
                 StreamFormat.sound(
                     ffmpeg: $0.codec.codec ?? "", profile: Int($0.codec.profile), channels: Int($0.codec.channels))
             }
+            facts = StreamFacts(
+                width: Int(video.width), height: Int(video.height), frameRate: Double(video.frame_rate),
+                video: video.codec.flatMap { StreamFacts.name(of: $0) },
+                audio: audio?.codec.codec.flatMap { StreamFacts.name(of: $0) },
+                bitrate: Double(max(info.bit_rate, video.bit_rate)))
             badges = [StreamFormat.size(videoSize), video.dovi_profile > 0 ? "Dolby Vision" : nil, sound].compactMap { $0 }
         }
         subtitles = info.subtitle.enumerated().map {
