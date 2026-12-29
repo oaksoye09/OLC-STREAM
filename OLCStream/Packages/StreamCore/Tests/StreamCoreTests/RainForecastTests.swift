@@ -38,6 +38,27 @@ import Testing
         #expect(forecast.spell(at: now)?.chance == 35)
     }
 
+    @Test func waitCountsRainOnlyTheOtherSourceSees() throws {
+        let met = #"""
+            {"properties":{"timeseries":[
+            {"time":"1970-01-12T13:00:00Z","data":{"instant":{"details":{"air_temperature":10}},"next_1_hours":{"summary":{"symbol_code":"lightrain"},"details":{"precipitation_amount":0.2}},"next_6_hours":{"summary":{"symbol_code":"rain"},"details":{"precipitation_amount":3}}}},
+            {"time":"1970-01-12T14:00:00Z","data":{"instant":{"details":{"air_temperature":10}},"next_1_hours":{"summary":{"symbol_code":"cloudy"},"details":{"precipitation_amount":0}}}},
+            {"time":"1970-01-13T00:00:00Z","data":{"instant":{"details":{"air_temperature":-1}},"next_6_hours":{"summary":{"symbol_code":"snow"},"details":{"precipitation_amount":2}}}}]}}
+            """#
+        let wet = try WeatherProvider.metWetHours(from: Data(met.utf8))
+        #expect(wet.count == 7)
+        #expect(wet[now] == false)
+        let times = [997_200, 1_000_800, 1_004_400]
+        let object: [String: Any] = ["hourly": [
+            "time": times, "precipitation": [0, 0, 0], "precipitation_probability": [0, 5, 0], "weather_code": [3, 3, 3],
+        ]]
+        let data = try JSONSerialization.data(withJSONObject: object)
+        let start = now.addingTimeInterval(-1800)
+        let forecast = try RainForecast(data: data, otherWetHours: wet, now: start)
+        #expect(forecast.spell(at: start) == .init(start: now.addingTimeInterval(-3600), end: now, isSnow: false, chance: 5))
+        #expect(forecast.spells.isEmpty)
+    }
+
     @Test func ignoresRainThatHasStarted() throws {
         #expect(try forecast(rain: [1, 1, 1, 0], chance: [90, 90, 90, nil], codes: [61, 61, 61, 3]).spells.isEmpty)
     }

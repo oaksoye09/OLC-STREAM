@@ -25,6 +25,20 @@ struct RainChoice: WidgetConfigurationIntent {
 
     @Parameter(title: "Arka plan", default: .sky)
     var background: WeatherBackground
+
+    /// Kilit ekranında zemini iPhone çizer, orada arka plan sorulmaz.
+    static var parameterSummary: some ParameterSummary {
+        When(widgetFamily: .equalTo, .systemSmall) {
+            Summary {
+                \.$location
+                \.$background
+            }
+        } otherwise: {
+            Summary {
+                \.$location
+            }
+        }
+    }
 }
 
 private struct RainWidgetProvider: AppIntentTimelineProvider {
@@ -107,9 +121,10 @@ private struct RainWidgetView: View {
     private var inline: String {
         if isWet, !isKnownWet { return "Şu an yağıyor" }
         guard entry.rain != nil else { return "Hava alınamadı" }
-        guard let spell else { return "7 gün yağış yok" }
+        guard let spell else { return "Yağış beklenmiyor" }
         if isWet { return "\(RainForecast.wait(from: entry.date, to: spell.end)) sonra diner" }
-        return "\(RainForecast.wait(from: entry.date, to: spell.start)) içinde %\(spell.chance)"
+        let wait = RainForecast.wait(from: entry.date, to: spell.start)
+        return spell.chance >= 10 ? "\(wait) içinde %\(spell.chance)" : "\(wait) içinde yağış"
     }
 
     private var title: String {
@@ -122,16 +137,16 @@ private struct RainWidgetView: View {
     private var value: String {
         if isWet, !isKnownWet { return "Şu an yağıyor" }
         guard entry.rain != nil else { return "Hava alınamadı" }
-        guard let spell else { return "Yağış yok" }
+        guard let spell else { return "Yağış beklenmiyor" }
         let wait = RainForecast.wait(from: entry.date, to: isWet ? spell.end : spell.start)
         return isWet ? "\(wait) sonra diner" : wait
     }
 
     private var note: String? {
         guard let spell, isKnownWet || !isWet else { return nil }
-        if isWet { return "Olasılık %\(spell.chance)" }
+        if isWet { return spell.chance >= 10 ? "Olasılık %\(spell.chance)" : nil }
         let style = Date.FormatStyle(locale: Locale(identifier: "tr_TR"), timeZone: entry.details?.timeZone ?? .current)
         let start = spell.start.formatted(style.weekday(.abbreviated).hour(.twoDigits(amPM: .omitted)).minute(.twoDigits))
-        return "\(start) · %\(spell.chance)"
+        return spell.chance >= 10 ? "\(start) · %\(spell.chance)" : start
     }
 }
