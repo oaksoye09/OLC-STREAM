@@ -82,6 +82,17 @@ private let resources = #"""
         #expect(client.authorized(other) == other)
     }
 
+    @Test func findsOriginalFile() async throws {
+        let client = try await connect([
+            "ev.test/library/metadata/7": #"{"MediaContainer":{"Metadata":[{"ratingKey":"7","title":"Film","Media":[{"id":1,"Part":[{"id":2,"key":"/library/parts/2/3/file.mkv","file":"/filmler/Film.mkv","size":4000000000}]}]}]}}"#
+        ])
+        let file = try await client.file(id: 7)
+        #expect(file.request.url.absoluteString == "https://ev.test:32400/library/parts/2/3/file.mkv?download=1")
+        #expect(file.request.headers["X-Plex-Token"] == "sunucu-anahtari")
+        #expect(file.fileExtension == "mkv")
+        #expect(file.size == 4_000_000_000)
+    }
+
     @Test func reportsRefusedPlayback() async throws {
         let client = try await connect([
             "ev.test/video/:/transcode/universal/decision": #"{"MediaContainer":{"generalDecisionCode":2000,"generalDecisionText":"Neither direct play nor conversion is available"}}"#

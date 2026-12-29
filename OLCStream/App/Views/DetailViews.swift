@@ -35,6 +35,7 @@ struct MovieView: View {
             EmptyView()
         }
         .toolbar {
+            DownloadButton(item: item)
             WatchedButton(item: item)
             FavoriteButton(item: item)
         }
@@ -160,6 +161,7 @@ struct SeriesView: View {
         }
         .buttonStyle(.plain)
         .contextMenu {
+            DownloadButton(item: item, episode: episode)
             WatchedButton(item: item, episode: episode, next: details?.episodes(after: episode).first)
         }
     }

@@ -1,4 +1,5 @@
 import AVKit
+import StreamCore
 import UIKit
 
 /// Yayını açabilecek oynatıcılar, otomatik deneme sırasıyla.

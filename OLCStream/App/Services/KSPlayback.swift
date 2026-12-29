@@ -1,6 +1,7 @@
 import AVKit
 @preconcurrency import KSPlayer
 import Observation
+import StreamCore
 import UIKit
 
 /// Taraklanma ayarını uygular. KSPlayer süzgeci yalnızca taramalı (1080i) yayına ekler.

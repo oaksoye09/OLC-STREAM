@@ -77,6 +77,13 @@ public struct PlexSignIn: Sendable {
 }
 
 /// Bağlantısı kurulmuş Plex sunucusu.
+public struct PlexFile: Sendable {
+    public let request: HTTPRequest
+    public let fileExtension: String
+    /// Bayt olarak.
+    public let size: Int64?
+}
+
 public struct PlexClient: Sendable {
     private static let pageSize = 500
 
@@ -218,6 +225,18 @@ public struct PlexClient: Sendable {
         return url
     }
 
+    /// Filmin veya bölümün sunucudaki dosyası. Anahtar adreste değil başlıkta taşınır.
+    public func file(id: Int) async throws -> PlexFile {
+        guard let part = try await record(id: id).parts.first, let url = address(path: part.key + "?download=1") else {
+            throw SourceError.unexpectedResponse
+        }
+        let headers = device.parameters + [("X-Plex-Token", token)]
+        let ending = URL(filePath: part.file ?? part.key).pathExtension.lowercased()
+        return PlexFile(
+            request: HTTPRequest(url: url, headers: Dictionary(headers) { first, _ in first }),
+            fileExtension: ending.isEmpty ? "mp4" : ending, size: part.size)
+    }
+
     /// Afiş adresleri anahtarsız saklanır, gösterilirken eklenir.
     public func authorized(_ artwork: URL) -> URL {
         guard artwork.host == server.host, artwork.port == server.port else { return artwork }
@@ -299,7 +318,17 @@ private struct PlexRecords: Decodable {
 
 private struct PlexRecord: Decodable {
     private struct Tag: Decodable { let tag: String }
+    private struct Media: Decodable {
+        let parts: [Part]
+        enum CodingKeys: String, CodingKey { case parts = "Part" }
+    }
+    struct Part: Decodable {
+        let key: String
+        let file: String?
+        let size: Int64?
+    }
 
+    let parts: [Part]
     let ratingKey: String
     let title: String
     let summary: String?
@@ -316,6 +345,7 @@ private struct PlexRecord: Decodable {
         case ratingKey, title, summary, thumb, year, index, parentIndex, duration, addedAt
         case genres = "Genre"
         case cast = "Role"
+        case media = "Media"
     }
 
     init(from decoder: any Decoder) throws {
@@ -331,6 +361,7 @@ private struct PlexRecord: Decodable {
         durationMilliseconds = values.integer(.duration)
         genres = values.list(.genres, of: Tag.self).map(\.tag)
         cast = values.list(.cast, of: Tag.self).map(\.tag)
+        parts = values.list(.media, of: Media.self).flatMap(\.parts)
     }
 
     var durationText: String? { durationMilliseconds.map { "\(max($0 / 60_000, 1)) dk" } }
