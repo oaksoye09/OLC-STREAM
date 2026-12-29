@@ -38,6 +38,23 @@ final class MenuTestleri: XCTestCase {
         XCTAssert(ten.isEnabled)
     }
 
+    /// Açılan sayfanın üst tuşları saat ve şebekenin üstüne kaymamalıdır.
+    @MainActor
+    func testTaraBasligi() {
+        let app = open("kamera-sekme")
+        let scan = app.buttons["Tara"].firstMatch
+        XCTAssert(scan.waitForExistence(timeout: 30))
+        scan.tap()
+        let bar = app.navigationBars["Tara"].firstMatch
+        XCTAssert(bar.waitForExistence(timeout: 15))
+        save("tara-baslik", app)
+        XCTAssertGreaterThan(bar.frame.minY, 40)
+        XCTAssertFalse(app.staticTexts["Hazırlanıyor"].exists)
+        bar.buttons.firstMatch.tap()
+        XCTAssert(scan.waitForExistence(timeout: 15))
+        save("tara-donus", app)
+    }
+
     @MainActor
     func testKanalMenusu() {
         let app = open("kanal")

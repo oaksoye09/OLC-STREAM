@@ -93,4 +93,8 @@ final class LandscapeStart {
 final class PlayerPresence {
     static let shared = PlayerPresence()
     var openPlayers = 0
+    /// Bunların başlığı ortak hava satırının altında kalır: satır sayfa açılırken kalkarsa üst tuşlar saatin üstüne kayar.
+    var pagesWithRow = 0
+
+    var hidesWeatherRow: Bool { openPlayers > pagesWithRow }
 }
