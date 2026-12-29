@@ -29,26 +29,7 @@ struct NotificationSettingsView: View {
                 } footer: {
                     Text("Favorilerindeki ve izlediğin dizilerin yeni bölümü çıktığı gün haber verir.")
                 }
-                Section {
-                    Toggle("Yaklaşan yağmur ve kar", isOn: $notifier.announcesRain)
-                    if notifier.announcesRain {
-                        Picker("Ne zaman", selection: $notifier.rainLead) {
-                            ForEach(Notifier.RainLead.allCases) { Text($0.title).tag($0) }
-                        }
-                    }
-                } footer: {
-                    Text("Hava durumunda görünen yerde yağış beklenince uyarır ve olasılığını yazar. Gece sessiz gelir. Tahmin bazen şaşabilir.")
-                }
-                Section {
-                    Toggle("Şiddetli hava uyarıları", isOn: $notifier.announcesWarnings)
-                    if notifier.announcesWarnings {
-                        Picker("Ne zaman", selection: $notifier.warningLead) {
-                            ForEach(Notifier.RainLead.allCases) { Text($0.title).tag($0) }
-                        }
-                    }
-                } footer: {
-                    Text("Dolu, fırtına, kuvvetli rüzgâr, gök gürültüsü, şiddetli yağmur, yoğun kar, buzlanma, don, aşırı sıcak ve sis beklenince haber verir. Resmî uyarı değildir, tahminden çıkarılır.")
-                }
+                WeatherNotices()
                 Section {
                     if notifier.wishes.isEmpty {
                         Text("Beklediğin bir şey yok.").foregroundStyle(.secondary)
@@ -82,5 +63,60 @@ struct NotificationSettingsView: View {
         }
         .navigationTitle("Bildirimler")
         .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+/// Hava ayarlarındaki bildirim sayfası. Öteki bildirimler ana ayarlardadır.
+struct WeatherNotificationsView: View {
+    @Environment(Notifier.self) private var notifier
+
+    var body: some View {
+        List {
+            if notifier.isEnabled {
+                WeatherNotices()
+            } else {
+                Section {
+                    Toggle(
+                        "Bildirimlere izin ver",
+                        isOn: Binding(
+                            get: { notifier.isEnabled }, set: { isOn in Task { await notifier.setEnabled(isOn) } }))
+                    if notifier.isDenied {
+                        Link("Bildirim iznini aç", destination: URL(string: UIApplication.openSettingsURLString)!)
+                    }
+                } footer: {
+                    Text("Uygulamanın bütün bildirimleri kapalı. Açınca hava bildirimlerini buradan seçersin.")
+                }
+            }
+        }
+        .navigationTitle("Hava bildirimleri")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+private struct WeatherNotices: View {
+    @Environment(Notifier.self) private var notifier
+
+    var body: some View {
+        @Bindable var notifier = notifier
+        Section {
+            Toggle("Yaklaşan yağmur ve kar", isOn: $notifier.announcesRain)
+            if notifier.announcesRain {
+                Picker("Ne zaman", selection: $notifier.rainLead) {
+                    ForEach(Notifier.RainLead.allCases) { Text($0.title).tag($0) }
+                }
+            }
+        } footer: {
+            Text("Hava durumunda görünen yerde yağış beklenince uyarır ve olasılığını yazar. Gece sessiz gelir. Tahmin bazen şaşabilir.")
+        }
+        Section {
+            Toggle("Şiddetli hava uyarıları", isOn: $notifier.announcesWarnings)
+            if notifier.announcesWarnings {
+                Picker("Ne zaman", selection: $notifier.warningLead) {
+                    ForEach(Notifier.RainLead.allCases) { Text($0.title).tag($0) }
+                }
+            }
+        } footer: {
+            Text("Dolu, fırtına, kuvvetli rüzgâr, gök gürültüsü, şiddetli yağmur, yoğun kar, buzlanma, don, aşırı sıcak ve sis beklenince haber verir. Resmî uyarı değildir, tahminden çıkarılır.")
+        }
     }
 }
