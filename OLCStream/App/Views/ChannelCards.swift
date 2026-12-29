@@ -24,12 +24,12 @@ struct ChannelCards: View {
     let channels: [MediaItem]
 
     var body: some View {
-        ForEach(channels) { ChannelCard(channel: $0) }
+        ForEach(channels) { FramedChannel(channel: $0) }
     }
 }
 
 /// Açık kanalı satır kendisi okur, kanal değişince bütün liste yeniden kurulmaz.
-private struct ChannelCard: View {
+private struct FramedChannel: View {
     @Environment(\.channelHere) private var channelHere
     let channel: MediaItem
 
