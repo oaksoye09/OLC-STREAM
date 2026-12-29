@@ -137,7 +137,7 @@ struct LibraryView: View {
     /// Canlı'ya geçince kanal beklemeden listenin üstünde açılır.
     @ViewBuilder
     private func catalogPage(_ catalog: Catalog) -> some View {
-        let list = CatalogList(kind: kind, catalog: catalog, query: query)
+        let list = CatalogList(kind: kind, catalog: catalog, query: query, start: kind == .live ? firstChannel(catalog) : nil)
         if kind == .live, !catalog.isEmpty {
             list.modifier(
                 ChannelsHere(
@@ -207,6 +207,8 @@ private struct CatalogList: View {
     let kind: MediaKind
     let catalog: Catalog
     let query: String
+    /// Canlı'da üstte açılacak kanal.
+    let start: MediaItem?
     @AppStorage(LiveSettings.lastCategory) private var lastCategory = ""
 
     private var sections: [Catalog.Section] {
@@ -233,29 +235,7 @@ private struct CatalogList: View {
         } else if catalog.isEmpty {
             ContentUnavailableView("Hesabında bu bölümde içerik yok", systemImage: "tray")
         } else {
-            ScrollView {
-                LazyVStack(alignment: .leading, spacing: 28) {
-                    ForEach(model.failureMessages(of: kind), id: \.self) { message in
-                        Label(message, systemImage: "exclamationmark.triangle")
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
-                            .padding(.horizontal)
-                    }
-                    if kind == .live { liveLists } else { filmLists }
-                }
-                .padding(.vertical)
-            }
-            .navigationDestination(for: LiveGroup.self) { group in
-                let sections = arranged(catalog.liveSections.first { $0.group == group }?.sections ?? [])
-                Group {
-                    if group == .radio {
-                        List { CategoryLinks(sections: sections) }
-                    } else {
-                        LiveGroupPage(sections: sections)
-                    }
-                }
-                .playsChannelsHere(title: group.rawValue, first: group == .radio ? nil : sections.first?.items.first)
-            }
+            lists
             .navigationDestination(for: Genre.self) { genre in
                 CategoryView(
                     title: genre.rawValue, items: catalog.genres.first { $0.genre == genre }?.items ?? [])
@@ -285,22 +265,41 @@ private struct CatalogList: View {
     }
 
     @ViewBuilder
-    private var liveLists: some View {
-        recentShelf
-        OnAirFilms(allowsPreview: false)
-        favoriteShelf
-        newestChannels
-        RowGroup(title: "Kategoriler") {
-            ForEach(catalog.liveSections.arranged(by: model.order(of: .groups, in: kind), id: \.group.rawValue)) { group in
-                let count = group.sections.reduce(0) { $0 + $1.items.count }
-                if group.sections.count == 1 {
-                    // Altında tek kategori varsa araya boş bir adım konmaz.
-                    GroupRow(title: group.group.rawValue, count: count, value: group.sections[0].category)
-                } else {
-                    GroupRow(title: group.group.rawValue, count: count, value: group.group)
+    private var lists: some View {
+        if kind == .live {
+            VStack(spacing: 0) {
+                failures
+                LiveCategories(groups: liveGroups, start: start) {
+                    recentShelf
+                    OnAirFilms(allowsPreview: false)
+                    favoriteShelf
+                    newestChannels
                 }
             }
+        } else {
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 28) {
+                    failures
+                    filmLists
+                }
+                .padding(.vertical)
+            }
         }
+    }
+
+    private var failures: some View {
+        ForEach(model.failureMessages(of: kind), id: \.self) { message in
+            Label(message, systemImage: "exclamationmark.triangle")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .padding(.horizontal)
+        }
+    }
+
+    /// Ana kategoriler ve altlarındakiler, kullanıcının verdiği sırayla.
+    private var liveGroups: [Catalog.LiveSection] {
+        catalog.liveSections.arranged(by: model.order(of: .groups, in: kind), id: \.group.rawValue)
+            .map { Catalog.LiveSection(group: $0.group, sections: arranged($0.sections)) }
     }
 
     @ViewBuilder
@@ -400,7 +399,7 @@ private struct FreeTelevision: View {
     }
 }
 
-private struct CategoryLinks: View {
+struct CategoryLinks: View {
     let sections: [Catalog.Section]
 
     var body: some View {
@@ -478,61 +477,8 @@ extension View {
     }
 }
 
-/// Bir grubun (Spor, Haber) kategorileri. Dokununca kanallar aynı sayfada, satırın altında açılır.
-private struct LiveGroupPage: View {
-    let sections: [Catalog.Section]
-    @AppStorage(LiveSettings.lastCategory) private var lastCategory = ""
-    @State private var opened: String?
-
-    var body: some View {
-        ScrollViewReader { proxy in
-            List {
-                NewestRow(channels: sections.flatMap(\.items))
-                ForEach(sections) { section in
-                    category(section, proxy)
-                    if opened == section.id {
-                        ForEach(section.items) { MediaRow(item: $0) }
-                    }
-                }
-            }
-            .listStyle(.insetGrouped)
-        }
-    }
-
-    private func category(_ section: Catalog.Section, _ proxy: ScrollViewProxy) -> some View {
-        let isOpen = opened == section.id
-        return Button {
-            withAnimation(.snappy) { opened = isOpen ? nil : section.id }
-            guard !isOpen else { return }
-            lastCategory = section.id
-            Task {
-                // Üstteki açık kategori kapanınca basılan satır ekranın dışına kaymasın.
-                try? await Task.sleep(for: .seconds(0.35))
-                withAnimation(.snappy) { proxy.scrollTo(section.id, anchor: .top) }
-            }
-        } label: {
-            HStack(spacing: 10) {
-                Text(section.category.name)
-                    .fontWeight(isOpen ? .semibold : .regular)
-                    .multilineTextAlignment(.leading)
-                Spacer(minLength: 0)
-                Text(section.items.count, format: .number).foregroundStyle(.secondary)
-                Image(systemName: "chevron.down")
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(.tertiary)
-                    .rotationEffect(.degrees(isOpen ? 180 : 0))
-                    .accessibilityHidden(true)
-            }
-            .contentShape(.rect)
-        }
-        .buttonStyle(.plain)
-        .id(section.id)
-        .accessibilityValue(isOpen ? "Açık" : "Kapalı")
-    }
-}
-
 /// Kategorinin kendi yeni kanalları, listenin başında.
-private struct NewestRow: View {
+struct NewestRow: View {
     let channels: [MediaItem]
 
     var body: some View {
@@ -604,7 +550,7 @@ struct CategoryView: View {
 }
 
 /// Son izlenen kanalların hepsini, sorduktan sonra siler.
-private struct ClearRecentsButton: View {
+struct ClearRecentsButton: View {
     @Environment(AppModel.self) private var model
     @State private var asks = false
 

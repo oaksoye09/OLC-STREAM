@@ -24,6 +24,11 @@ public struct Catalog: Sendable {
         public var id: LiveGroup { group }
         public let group: LiveGroup
         public let sections: [Section]
+
+        public init(group: LiveGroup, sections: [Section]) {
+            self.group = group
+            self.sections = sections
+        }
     }
 
     public static let uncategorizedID = "_diger"
