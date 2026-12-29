@@ -4,7 +4,9 @@ extension Catalog {
     /// Bütün hesapların içeriğini tek düzende toplar. Aynı adlı kategoriler tek kategori olur,
     /// her öğe geldiği hesabı `sourceID` ile taşır.
     /// `hidden` içindeki kategorilerin içeriği hiçbir listeye ve aramaya girmez.
+    /// `allowed` verilirse yalnızca oradaki kategoriler alınır.
     public init(merging catalogs: [(sourceID: UUID, catalog: Catalog)], hiding hidden: Set<String> = [],
+        only allowed: Set<String>? = nil,
         seriesGenres: SeriesGenres = SeriesGenres()
     ) {
         var categories: [MediaCategory] = []
@@ -15,6 +17,7 @@ extension Catalog {
             for section in catalog.sections {
                 let id = Self.mergedID(of: section, in: sourceID)
                 if hidden.contains(id) { continue }
+                if let allowed, !allowed.contains(id) { continue }
                 if known.insert(id).inserted {
                     categories.append(MediaCategory(id: id, name: section.category.name))
                 }
@@ -171,6 +174,23 @@ extension MediaCategory {
         "hindistan", "india", "indian", "pakistan", "isvicre", "switzerland", "isvec", "sweden", "norvec", "norway",
         "danimarka", "denmark", "finlandiya", "finland", "ukrayna", "ukraine", "sirbistan", "serbia", "hirvatistan", "croatia",
     ]
+
+    private static let adultWords: Set<String> = [
+        "xxx", "adult", "adults", "yetiskin", "yetiskinler", "porn", "porno", "erotik", "erotic", "18+", "+18",
+    ]
+    private static let childWords: Set<String> = [
+        "cocuk", "cocuklar", "kids", "kid", "children", "bebek", "baby", "cizgi", "animasyon", "animation", "masal", "minik",
+    ]
+
+    private var nameWords: Set<String> {
+        Set(name.searchKey.split { !($0.isLetter || $0.isNumber || $0 == "+") }.map(String.init))
+    }
+
+    /// Adında yetişkinler için olduğu yazan kategori: "XXX | Adults", "Yetişkin +18".
+    public var isAdult: Bool { !nameWords.isDisjoint(with: Self.adultWords) }
+
+    /// Adında çocuklar için olduğu yazan kategori: "TR | Çocuk", "Çizgi Film".
+    public var isForChildren: Bool { !isAdult && !nameWords.isDisjoint(with: Self.childWords) }
 
     /// Adı başka bir ülkeyle başlayan kategori: "DE | Sport", "[FR] Cinéma", "Almanya Spor".
     /// "TV Dizileri" ve "AT Yarışı" ülke kodu sayılmasın diye kodun ardından ayraç aranır.

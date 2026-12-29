@@ -36,6 +36,10 @@ struct CategorySettingsView: View {
                     model.setHiddenCategories(hidden.union(all.filter(\.isForeign).map(\.id)), in: kind)
                 }
                 .disabled(!all.contains { $0.isForeign && !hidden.contains($0.id) })
+                Button("Yetişkin kategorilerini gizle", systemImage: "eye.slash") {
+                    model.setHiddenCategories(hidden.union(all.filter(\.isAdult).map(\.id)), in: kind)
+                }
+                .disabled(!all.contains { $0.isAdult && !hidden.contains($0.id) })
                 Button("Hepsini göster", systemImage: "eye") { model.setHiddenCategories([], in: kind) }
                     .disabled(hidden.isEmpty)
             } footer: {
@@ -125,7 +129,7 @@ private struct NewLockCode: ViewModifier {
 }
 
 /// Kategoriler kilitliyken ayar sayfasında görünür.
-private struct LockedCategoriesPrompt: View {
+struct LockedCategoriesPrompt: View {
     @State private var asksCode = false
 
     var body: some View {

@@ -15,6 +15,7 @@ enum DiscoverPage: Hashable {
     case suggestions
     case stats
     case followed
+    case guide
 }
 
 /// "Keşfet": kullanıcının platformları ile resmi ve ücretsiz yayınlar.
@@ -56,6 +57,7 @@ struct DiscoverView: View {
                 case .suggestions: SuggestionsView()
                 case .stats: WatchStatsView()
                 case .followed: FollowedProgrammesView()
+                case .guide: TVGuideView()
                 case .films:
                     GroupPage(title: "Ücretsiz filmler") {
                         FreeMix(title: "Bugünün filmleri", cards: FreeCard.films)
@@ -121,6 +123,7 @@ extension DiscoverView {
             LazyVStack(alignment: .leading, spacing: 28) {
                 RowGroup(title: "Sana özel") {
                     row("Ne izlesem?", "sparkles.tv", .suggestions)
+                    row("TV rehberi", "list.bullet.rectangle", .guide)
                     row("Takip ettiklerim", "bell.badge", .followed)
                     row("İzleme istatistiklerim", "chart.bar", .stats)
                 }

@@ -164,6 +164,14 @@ struct DemoRoot: View {
         case "gorunum": NavigationStack { AppearanceView() }
         case "simgeler": NavigationStack { AppIconView() }
         case "kategoriler": NavigationStack { CategorySettingsView() }
+        case "cocuk-ayar": NavigationStack { ChildModeSettings() }
+        case "cocuk":
+            ChildModeView().onAppear {
+                for kind in MediaKind.allCases {
+                    model.setChildCategories(Set(model.allCategories(of: kind).prefix(2).map(\.id)), in: kind)
+                }
+            }
+        case "tv-rehberi": DiscoverView(path: NavigationPath([DiscoverPage.guide]))
         case "ana-ayar": NavigationStack { HomeSettingsView() }
         case "kanal-coklu": detail(.live) { MultiScreenView(channels: Array($0.items.prefix(4))) }
         case "sekmeler": NavigationStack { TabBarSettings() }

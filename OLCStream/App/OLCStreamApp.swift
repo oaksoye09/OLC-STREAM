@@ -58,7 +58,16 @@ struct OLCStreamApp: App {
         }
     }
 
-    private var root: some View {
+    @ViewBuilder private var root: some View {
+        if model.isChildMode { childRoot } else { fullRoot }
+    }
+
+    private var childRoot: some View {
+        ChildModeView().modifier(FloatingGuard()).modifier(AppStyle()).environment(model).environment(weather)
+            .environment(autoBackup).environment(radio).environment(notifier)
+    }
+
+    private var fullRoot: some View {
         RootView().modifier(FloatingGuard()).modifier(NewContentNotice()).modifier(LinkedContent()).modifier(OpenedBackup())
                 .showsDownloadFailure().modifier(WidgetContent()).modifier(AccountSyncing()).modifier(OpeningScene()).modifier(AppStyle()).environment(model).environment(weather).environment(autoBackup).environment(radio)
             .environment(notifier)
