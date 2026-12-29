@@ -8,7 +8,8 @@ public enum WeatherProvider: String, CaseIterable, Identifiable, Sendable {
     case foreca
 
     public struct Report: Equatable, Sendable {
-        public let provider: WeatherProvider
+        /// Birden fazlaysa hava bunların ortalamasıdır.
+        public let providers: [WeatherProvider]
         public let weather: Weather
     }
 
@@ -26,7 +27,27 @@ public enum WeatherProvider: String, CaseIterable, Identifiable, Sendable {
     /// Kullanıcının kendi ücretsiz anahtarını ister.
     public var needsKey: Bool { self == .openWeather || self == .foreca }
 
-    /// `chosen` boşsa bütün kaynaklara sorar ve sıcaklığı ortada kalanı alır. İki yanıt varsa sıradaki ilk kaynak seçilir.
+    /// "Open-Meteo, MET Norveç ortalaması"
+    public static func names(_ providers: [WeatherProvider]) -> String {
+        providers.map(\.name).joined(separator: ", ") + (providers.count > 1 ? " ortalaması" : "")
+    }
+
+    static func mean(_ values: [Double?]) -> Double? {
+        let known = values.compactMap { $0 }
+        return known.isEmpty ? nil : known.reduce(0, +) / Double(known.count)
+    }
+
+    /// Sayıların ortalaması alınır. Gökyüzünün ortalaması olmaz: en çok kaynağın dediği, eşitlikte sıradaki ilk kaynağınki alınır.
+    static func average(_ weathers: [Weather]) -> Weather? {
+        guard let first = weathers.first, let temperature = mean(weathers.map(\.temperature)) else { return nil }
+        let known = weathers.filter { $0.code >= 0 }
+        let votes = Dictionary(grouping: known, by: \.symbol).mapValues(\.count)
+        let most = votes.values.max()
+        let sky = known.first { votes[$0.symbol] == most } ?? first
+        return Weather(temperature: temperature, code: sky.code, isDay: first.isDay, wind: mean(weathers.map(\.wind)))
+    }
+
+    /// `chosen` boşsa bütün kaynaklara sorar ve ortalamalarını alır.
     /// Konum onda bir dereceye (yaklaşık on kilometre) yuvarlanır, tam yer gönderilmez.
     public static func current(
         latitude: Double, longitude: Double, chosen: WeatherProvider?, keys: [WeatherProvider: String], http: any HTTPFetching
@@ -41,15 +62,34 @@ public enum WeatherProvider: String, CaseIterable, Identifiable, Sendable {
                     let request = provider.request(latitude: place.latitude, longitude: place.longitude, key: key)
                     guard let data = try? await http.data(for: request), let weather = try? provider.weather(from: data)
                     else { return nil }
-                    return Report(provider: provider, weather: weather)
+                    return Report(providers: [provider], weather: weather)
                 }
             }
             return await group.reduce(into: [Report]()) { all, report in
                 if let report { all.append(report) }
             }
         }
-        guard reports.count > 2 else { return providers.lazy.compactMap { p in reports.first { $0.provider == p } }.first }
-        return reports.sorted { $0.weather.temperature < $1.weather.temperature }[reports.count / 2]
+        let ordered = providers.compactMap { provider in reports.first { $0.providers == [provider] } }
+        guard let weather = average(ordered.map(\.weather)) else { return nil }
+        return Report(providers: ordered.flatMap(\.providers), weather: weather)
+    }
+
+    /// MET Norveç'in saat saat sıcaklığı ve rüzgârı, ilk iki üç gün için.
+    static func metHours(latitude: Double, longitude: Double, http: any HTTPFetching) async throws -> [Date: Weather] {
+        let request = metNorway.request(latitude: rounded(latitude), longitude: rounded(longitude), key: "")
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        let answer = try decoder.decode(MetAnswer.self, from: await http.data(for: request))
+        // Sonraki günler altı saatte bir verilir, en yüksek ve en düşüğü tutmaz.
+        let hours = answer.properties.timeseries.filter { $0.data.next_1_hours != nil }
+        return Dictionary(hours.map { hour in
+            let details = hour.data.instant.details
+            let symbol = hour.data.next_1_hours?.summary.symbol_code ?? ""
+            let weather = Weather(
+                temperature: details.air_temperature, code: code(metSymbol: symbol), isDay: !symbol.hasSuffix("_night"),
+                wind: details.wind_speed.map { $0 * 3.6 })
+            return (hour.time, weather)
+        }, uniquingKeysWith: { first, _ in first })
     }
 
     private static func rounded(_ degrees: Double) -> String {
@@ -143,7 +183,7 @@ public enum WeatherProvider: String, CaseIterable, Identifiable, Sendable {
     }
 
     /// "d432": gündüz, bulutluluk (6 sis), yağış (2 sağanak, 4 gök gürültüsü), yağışın türü (0 yağmur, 1 sulu kar, 2 kar).
-    private static func code(foreca symbol: String) -> Int {
+    static func code(foreca symbol: String) -> Int {
         let digits = symbol.dropFirst().compactMap(\.wholeNumberValue)
         guard digits.count == 3 else { return -1 }
         if digits[1] > 0, digits[1] < 4, digits[2] == 1 { return 68 }

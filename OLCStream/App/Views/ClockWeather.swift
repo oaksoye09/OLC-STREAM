@@ -334,13 +334,13 @@ struct ClockWeatherSettings: View {
                 }
                 keyField("OpenWeather anahtarı (isteğe bağlı)", text: $openWeatherKey)
                 keyField("Foreca anahtarı (isteğe bağlı)", text: $forecaKey)
-                if let provider = model.provider {
-                    LabeledContent("Şu an gösterilen", value: provider.name)
+                if !model.providers.isEmpty {
+                    LabeledContent("Şu an gösterilen", value: WeatherProvider.names(model.providers))
                 }
             }
             if showsWeather { place }
         } footer: {
-            Text("Sayfalardaki satıra basılı tutunca da açılıp kapanır ve yeri değişir. İzlerken düğmeler görününce yazı onlara yer açar. YouTube yayınlarında görüntünün üstüne konmaz. Dinamik, bütün kaynaklara sorar ve uçta kalanı eler. OpenWeather ve Foreca için openweathermap.org ve developer.foreca.com'dan ücretsiz anahtar alınır. Yerini elle eklersen konum izni gerekmez. Konumun yaklaşık on kilometreye yuvarlanıp sorulan kaynağa gönderilir, şehir adını Apple bulur.")
+            Text("Sayfalardaki satıra basılı tutunca da açılıp kapanır ve yeri değişir. İzlerken düğmeler görününce yazı onlara yer açar. YouTube yayınlarında görüntünün üstüne konmaz. Dinamik, bütün kaynakların ortalamasını alır. Widget'lar anahtar istemeyen iki kaynağın ortalamasını gösterir. OpenWeather ve Foreca için openweathermap.org ve developer.foreca.com'dan ücretsiz anahtar alınır. Yerini elle eklersen konum izni gerekmez. Konumun yaklaşık on kilometreye yuvarlanıp sorulan kaynağa gönderilir, şehir adını Apple bulur.")
         }
         .onChange(of: provider) { model.reload() }
     }
@@ -354,9 +354,20 @@ struct ClockWeatherSettings: View {
 
     @ViewBuilder
     private var place: some View {
-        LabeledContent("Konum", value: model.place?.name ?? model.city ?? "Telefonun konumu")
+        LabeledContent("Konum", value: model.place?.name ?? model.city ?? "Mevcut konum")
+        if model.place == nil, model.isDenied {
+            Link("Konum iznini aç", destination: URL(string: UIApplication.openSettingsURLString)!)
+        } else {
+            Button { model.useCurrentLocation() } label: {
+                HStack {
+                    Label("Mevcut konumu kullan", systemImage: "location")
+                    Spacer()
+                    if model.place == nil { Image(systemName: "checkmark").accessibilityLabel("Seçili") }
+                }
+            }
+        }
         HStack {
-            TextField("İl veya ilçe yaz", text: $placeText)
+            TextField("İl, ilçe veya bölge yaz", text: $placeText)
                 .autocorrectionDisabled()
                 .onSubmit(search)
             if isSearching {
@@ -369,11 +380,6 @@ struct ClockWeatherSettings: View {
             Text("Bu yer bulunamadı. İlle birlikte yazmayı dene, örneğin: Kadıköy, İstanbul.")
                 .font(.footnote)
                 .foregroundStyle(.red)
-        }
-        if model.place == nil, model.isDenied {
-            Link("Konum iznini aç", destination: URL(string: UIApplication.openSettingsURLString)!)
-        } else {
-            Button("Telefonun konumunu kullan", systemImage: "location") { model.useCurrentLocation() }
         }
     }
 

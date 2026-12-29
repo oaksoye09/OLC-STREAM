@@ -504,7 +504,8 @@ final class Notifier {
         var warnings: [WeatherDetails.Warning] = []
         if isOn {
             guard let spot = WeatherModel.lastSpot,
-                let details = try? await WeatherDetails.load(latitude: spot.latitude, longitude: spot.longitude, http: URLSessionFetcher())
+                let details = try? await WeatherModel.loadDetails(
+                    latitude: spot.latitude, longitude: spot.longitude, http: URLSessionFetcher())
             else { return }
             warnings = details.warnings
         }

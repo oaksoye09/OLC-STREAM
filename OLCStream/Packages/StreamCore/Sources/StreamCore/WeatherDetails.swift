@@ -1,18 +1,18 @@
 import Foundation
 
-/// Rüzgâr, nem, saatlik ve on günlük tahmin, Open-Meteo'dan.
+/// Rüzgâr, nem, saatlik ve on günlük tahmin. "Dinamik"te kaynakların ortalaması.
 public struct WeatherDetails: Equatable, Sendable {
     public struct Hour: Equatable, Sendable, Identifiable {
         public var id: Date { start }
         public let start: Date
-        public let weather: Weather
+        public internal(set) var weather: Weather
         /// Yağış olasılığı, yüzde.
-        public let chance: Int?
-        public let gust: Double?
-        public let feelsLike: Double?
-        public let uv: Double?
+        public internal(set) var chance: Int?
+        public internal(set) var gust: Double?
+        public internal(set) var feelsLike: Double?
+        public internal(set) var uv: Double?
         /// O saat düşecek yağış, milimetre.
-        public let rain: Double?
+        public internal(set) var rain: Double?
         /// Avrupa hava kalitesi ölçüsü.
         public var airQuality: Int?
     }
@@ -20,18 +20,18 @@ public struct WeatherDetails: Equatable, Sendable {
     public struct Day: Equatable, Sendable, Identifiable {
         public var id: Date { start }
         public let start: Date
-        public let code: Int
-        public let high: Double
-        public let low: Double
-        public let feelsHigh: Double?
-        public let feelsLow: Double?
-        public let chance: Int?
+        public internal(set) var code: Int
+        public internal(set) var high: Double
+        public internal(set) var low: Double
+        public internal(set) var feelsHigh: Double?
+        public internal(set) var feelsLow: Double?
+        public internal(set) var chance: Int?
         /// Toplam yağış, milimetre.
-        public let rain: Double?
-        public let gust: Double?
-        public let uv: Double?
-        public let sunrise: Date?
-        public let sunset: Date?
+        public internal(set) var rain: Double?
+        public internal(set) var gust: Double?
+        public internal(set) var uv: Double?
+        public internal(set) var sunrise: Date?
+        public internal(set) var sunset: Date?
 
         /// Günün simgesi, rüzgâra bakmadan.
         public var weather: Weather { Weather(temperature: high, code: code, isDay: true) }
@@ -49,28 +49,114 @@ public struct WeatherDetails: Equatable, Sendable {
         public let value: Int?
     }
 
-    public let feelsLike: Double?
-    public let humidity: Int?
+    public internal(set) var feelsLike: Double?
+    public internal(set) var humidity: Int?
     /// Saatte kilometre.
-    public let wind: Double?
-    public let gust: Double?
+    public internal(set) var wind: Double?
+    public internal(set) var gust: Double?
     /// Rüzgârın estiği yön, derece.
-    public let direction: Double?
-    public let pressure: Int?
+    public internal(set) var direction: Double?
+    public internal(set) var pressure: Int?
     /// Kilometre.
-    public let visibility: Double?
-    public let uv: Double?
+    public internal(set) var visibility: Double?
+    public internal(set) var uv: Double?
     /// Bulutluluk, yüzde.
-    public let clouds: Int?
-    public let dewPoint: Double?
+    public internal(set) var clouds: Int?
+    public internal(set) var dewPoint: Double?
     /// Avrupa hava kalitesi ölçüsü. Ayrı sorulur, gelmeyebilir.
     public var airQuality: Int?
-    public private(set) var hours: [Hour]
-    public let days: [Day]
+    public internal(set) var hours: [Hour]
+    public internal(set) var days: [Day]
     public let timeZone: TimeZone
+    /// Tahminin geldiği yerler. Hava kalitesi her zaman Open-Meteo'dandır.
+    public internal(set) var providers = [WeatherProvider.openMeteo]
+    /// Önümüzdeki bir saatte dakika dakika yağış, saatte milimetre. Yalnızca Foreca verir.
+    public internal(set) var rainRates: [Double] = []
+
+    /// Bir saat içinde yağış bekleniyor mu.
+    public var isRainNear: Bool { rainRates.contains { $0 >= 0.1 } }
+
+    /// `chosen` boşsa Open-Meteo, MET Norveç ve anahtarı varsa Foreca'nın ortalaması. MET Norveç ve OpenWeather on günlük
+    /// tahmini saat saat vermez, seçilirlerse Open-Meteo'nunki gösterilir. Foreca yanıt vermezse de öyle.
+    public static func load(
+        latitude: Double, longitude: Double, chosen: WeatherProvider? = nil, forecaKey: String = "", http: any HTTPFetching,
+        now: Date = .now
+    ) async throws -> WeatherDetails {
+        let key = forecaKey.trimmingCharacters(in: .whitespacesAndNewlines)
+        let asksForeca = !key.isEmpty && (chosen == nil || chosen == .foreca)
+        let place = [longitude, latitude].map { String(($0 * 10).rounded() / 10) }.joined(separator: ",")
+        async let forecaAnswer = asksForeca ? try? ForecaForecast.load(place: place, key: key, http: http) : nil
+        async let metAnswer = chosen == nil ? try? WeatherProvider.metHours(latitude: latitude, longitude: longitude, http: http) : nil
+        let base: Result<WeatherDetails, any Error>
+        do {
+            base = .success(try await openMeteo(latitude: latitude, longitude: longitude, http: http))
+        } catch {
+            base = .failure(error)
+        }
+        let known = try? base.get()
+        let met = await metAnswer ?? [:]
+        guard let answer = await forecaAnswer,
+            var foreca = WeatherDetails(foreca: answer, timeZone: known?.timeZone ?? .current, now: now)
+        else { return try base.get().averaged(with: nil, met: met) }
+        foreca.airQuality = known?.airQuality
+        let air = Dictionary((known?.hours ?? []).map { ($0.start, $0.airQuality) }, uniquingKeysWith: { first, _ in first })
+        for index in foreca.hours.indices { foreca.hours[index].airQuality = air[foreca.hours[index].start].flatMap { $0 } }
+        return chosen == .foreca ? foreca : foreca.averaged(with: known, met: met)
+    }
+
+    /// Simge, gün doğumu gibi ortalaması olmayanlar bu tahminden kalır.
+    func averaged(with other: WeatherDetails?, met: [Date: Weather]) -> WeatherDetails {
+        var result = self
+        func mean(_ values: Double?...) -> Double? { WeatherProvider.mean(values) }
+        func mean(_ values: Int?...) -> Int? { WeatherProvider.mean(values.map { $0.map(Double.init) }).map { Int($0.rounded()) } }
+        var usesMet = false
+        if let other {
+            result.feelsLike = mean(feelsLike, other.feelsLike)
+            result.humidity = mean(humidity, other.humidity)
+            result.gust = mean(gust, other.gust)
+            result.pressure = mean(pressure, other.pressure)
+            result.visibility = mean(visibility, other.visibility)
+            result.uv = mean(uv, other.uv)
+            result.clouds = mean(clouds, other.clouds)
+            result.dewPoint = mean(dewPoint, other.dewPoint)
+        }
+        let otherHours = Dictionary((other?.hours ?? []).map { ($0.start, $0) }, uniquingKeysWith: { first, _ in first })
+        for (index, hour) in hours.enumerated() {
+            let match = otherHours[hour.start]
+            let metHour = met[hour.start]
+            if metHour != nil { usesMet = true }
+            result.hours[index].weather = WeatherProvider.average([hour.weather, match?.weather, metHour].compactMap { $0 }) ?? hour.weather
+            result.hours[index].chance = mean(hour.chance, match?.chance)
+            result.hours[index].gust = mean(hour.gust, match?.gust)
+            result.hours[index].feelsLike = mean(hour.feelsLike, match?.feelsLike)
+            result.hours[index].uv = mean(hour.uv, match?.uv)
+            result.hours[index].rain = mean(hour.rain, match?.rain)
+        }
+        result.wind = mean(wind, other?.wind, hours.first.flatMap { met[$0.start]?.wind })
+
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timeZone
+        let metDays = Dictionary(grouping: met, by: { calendar.startOfDay(for: $0.key) }).mapValues { $0.map(\.value.temperature) }
+        for (index, day) in days.enumerated() {
+            let start = calendar.startOfDay(for: day.start)
+            let match = other?.days.first { calendar.startOfDay(for: $0.start) == start }
+            // Yarısı geçmiş bir günün en yükseği eksik çıkar, yalnızca bütün saatleri olan gün sayılır.
+            let full = metDays[start].flatMap { $0.count >= 23 ? $0 : nil }
+            result.days[index].high = mean(day.high, match?.high, full?.max()) ?? day.high
+            result.days[index].low = mean(day.low, match?.low, full?.min()) ?? day.low
+            result.days[index].feelsHigh = mean(day.feelsHigh, match?.feelsHigh)
+            result.days[index].feelsLow = mean(day.feelsLow, match?.feelsLow)
+            result.days[index].chance = mean(day.chance, match?.chance)
+            result.days[index].rain = mean(day.rain, match?.rain)
+            result.days[index].gust = mean(day.gust, match?.gust)
+            result.days[index].uv = mean(day.uv, match?.uv)
+        }
+        result.providers = providers + (other?.providers ?? []) + (usesMet ? [.metNorway] : [])
+        return result
+    }
 
     /// Konum onda bir dereceye (yaklaşık on kilometre) yuvarlanır.
-    public static func load(latitude: Double, longitude: Double, http: any HTTPFetching, now: Date = .now) async throws -> WeatherDetails {
+    private static func openMeteo(latitude: Double, longitude: Double, http: any HTTPFetching) async throws -> WeatherDetails {
         func rounded(_ degrees: Double) -> String { String((degrees * 10).rounded() / 10) }
         let place = [URLQueryItem(name: "latitude", value: rounded(latitude)), URLQueryItem(name: "longitude", value: rounded(longitude))]
         func request(_ address: String, _ items: [URLQueryItem]) -> HTTPRequest {

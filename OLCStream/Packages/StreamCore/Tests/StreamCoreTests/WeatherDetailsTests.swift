@@ -51,6 +51,45 @@ import Testing
         #expect(details.hours.map(\.airQuality) == [nil, 51])
     }
 
+    @Test func forecaTakesTheForecastAndFallsBack() async throws {
+        struct Server: HTTPFetching {
+            let answers: [String: String]
+            func data(for request: HTTPRequest) async throws -> Data {
+                let isForeca = request.url.host == "weatherapi.foreca.net"
+                #expect(request.headers["Authorization"] == (isForeca ? "Bearer anahtar" : nil))
+                let name = isForeca ? request.url.pathComponents[4] : request.url.host ?? ""
+                guard let answer = answers[name] else { throw SourceError.unreachable }
+                return Data(answer.utf8)
+            }
+        }
+        let hourly = #"{"forecast":[{"time":"2026-12-29T15:00+03:00","symbol":"d400","temperature":13.4,"windSpeed":12,"relHumidity":87},{"time":"2026-12-29T16:00+03:00","symbol":"n430","temperature":12,"precipProb":66,"precipAccum":0.5}]}"#
+        let daily = #"{"forecast":[{"date":"2026-12-29","symbol":"d310","maxTemp":14,"minTemp":5,"precipProb":66,"sunriseEpoch":1798519860}]}"#
+        let minutely = #"{"forecast":[{"time":"2026-12-29T15:20+03:00","precipRate":0.4}],"resolution":1}"#
+        let now = try Date("2026-12-29T12:20:00Z", strategy: .iso8601)
+        let server = Server(answers: ["hourly": hourly, "daily": daily, "minutely": minutely])
+        let details = try await WeatherDetails.load(latitude: 37, longitude: 35.3, forecaKey: " anahtar ", http: server, now: now)
+        #expect(details.providers == [.foreca] && details.humidity == 87 && details.isRainNear)
+        #expect(details.hours.map(\.chance) == [66, nil] && details.hours[0].rain == 0.5)
+        #expect(details.hours.map(\.weather.isDay) == [true, false] && details.hours[1].weather.code == 61)
+        #expect(details.days.map(\.high) == [14])
+        // Foreca yanıt vermezse Open-Meteo'nun tahmini gösterilir.
+        let old = Server(answers: ["api.open-meteo.com": Self.forecast()])
+        #expect(try await WeatherDetails.load(latitude: 37, longitude: 35.3, forecaKey: "anahtar", http: old, now: now).providers == [.openMeteo])
+    }
+
+    @Test func averagesTheSourcesHourByHour() throws {
+        let first = try details(temperatures: "5,4")
+        let second = try details(temperatures: "8,6", wind: "20,20", gusts: "40,20")
+        let met = [Date(timeIntervalSince1970: 1000): Weather(temperature: 11, code: 3, isDay: true, wind: 30)]
+        let average = first.averaged(with: second, met: met)
+        #expect(average.hours.map(\.weather.temperature) == [8, 5])
+        #expect(average.hours[0].weather.wind == 20 && average.hours[0].gust == 30)
+        // Tek saati bilinen gün en yükseği değiştirmez.
+        #expect(average.days.first?.high == 13.2)
+        #expect(average.providers == [.openMeteo, .openMeteo, .metNorway])
+        #expect(first.averaged(with: nil, met: [:]) == first)
+    }
+
     @Test func climateAveragesTheSameMonths() throws {
         let answer = #"{"daily":{"time":["2024-01-01","2024-01-02","2025-01-01","2025-02-01"],"temperature_2m_max":[10,12,14,null],"temperature_2m_min":[2,4,6,1],"precipitation_sum":[5,0,3,1],"sunshine_duration":[3600,7200,null,0]}}"#
         let months = try Climate(data: Data(answer.utf8)).months
