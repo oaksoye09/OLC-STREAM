@@ -202,9 +202,10 @@ struct LivePlayerView: View {
     }
 
     private func updateChannels() {
-        let section = model.catalog(of: .live)?.section(containing: channel)
-        channels = section?.items ?? [channel]
-        categoryName = section?.category.name
+        let catalog = model.catalog(of: .live)
+        let around = catalog?.channels(around: channel) ?? []
+        channels = around.isEmpty ? [channel] : around
+        categoryName = catalog?.section(containing: channel)?.category.name
     }
 
     private func play(_ next: MediaItem) {

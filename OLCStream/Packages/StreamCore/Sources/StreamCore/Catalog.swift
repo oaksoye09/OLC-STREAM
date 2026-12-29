@@ -25,10 +25,8 @@ public struct Catalog: Sendable {
         public let group: LiveGroup
         public let sections: [Section]
 
-        public init(group: LiveGroup, sections: [Section]) {
-            self.group = group
-            self.sections = sections
-        }
+        /// Alttaki kategorilerin bütün kanalları tek listede, `items` sırasıyla. Aynı kanal bir kez görünür.
+        public let channels: [MediaItem]
     }
 
     public static let uncategorizedID = "_diger"
@@ -130,7 +128,11 @@ public struct Catalog: Sendable {
 
         let byGroup = Dictionary(grouping: sections) { LiveGroup(categoryName: $0.category.name) }
         liveSections = LiveGroup.allCases.compactMap { group in
-            byGroup[group].map { LiveSection(group: group, sections: $0) }
+            byGroup[group].map { sections in
+                let ids = Set(sections.map(\.id))
+                let all = items.filter { ids.contains(seen.contains($0.categoryID) ? $0.categoryID : Self.uncategorizedID) }
+                return LiveSection(group: group, sections: sections, channels: onePerTitle(once(all)))
+            }
         }
 
         let listedOnce = once(items)
@@ -197,6 +199,13 @@ public struct Catalog: Sendable {
         return [item.categoryID, Self.uncategorizedID].lazy
             .compactMap { section(id: $0) }
             .first { $0.items.contains { $0.id == item.id } }
+    }
+
+    /// Kanalın türündeki (Spor, Haber) bütün kanallar. Kanal geçişi bunların içinde yapılır.
+    public func channels(around item: MediaItem) -> [MediaItem] {
+        guard let section = section(containing: item) else { return [] }
+        let all = liveSections.first { $0.sections.contains { $0.id == section.id } }?.channels ?? []
+        return all.contains { $0.id == item.id } ? all : section.items
     }
 
     /// Aynı kanalın bütün hesaplardaki ve kalitelerdeki karşılıkları. Liste hiç boş olmaz.

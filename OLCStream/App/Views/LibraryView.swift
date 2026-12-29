@@ -157,7 +157,7 @@ struct LibraryView: View {
     private func firstChannel(_ catalog: Catalog) -> MediaItem? {
         if let last = model.recents.first(where: { catalog.section(containing: $0) != nil }) { return last }
         let groups = catalog.liveSections.arranged(by: model.order(of: .groups, in: .live), id: \.group.rawValue)
-        return groups.first { $0.group != .radio }?.sections.first { !$0.items.isEmpty }?.items.first
+        return groups.first { $0.group != .radio }?.channels.first
     }
 
     /// Uygulama açılınca ayarda seçilen yere gider. Orası boşsa ana ekranda kalır.
@@ -296,10 +296,9 @@ private struct CatalogList: View {
         }
     }
 
-    /// Ana kategoriler ve altlarındakiler, kullanıcının verdiği sırayla.
+    /// Ana kategoriler, kullanıcının verdiği sırayla.
     private var liveGroups: [Catalog.LiveSection] {
         catalog.liveSections.arranged(by: model.order(of: .groups, in: kind), id: \.group.rawValue)
-            .map { Catalog.LiveSection(group: $0.group, sections: arranged($0.sections)) }
     }
 
     @ViewBuilder
