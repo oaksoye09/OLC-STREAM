@@ -110,6 +110,8 @@ final class RadioPlayer {
     @ObservationIgnored private var vlc: VLCPlayback?
     /// Alışılmış oynatıcısında açılmayan, öbürüyle denenen hesap radyoları.
     @ObservationIgnored private var usesOther: Set<String> = []
+    /// Radyo uygulama ekranda değilken, widget'tan açıldı. Önce iPhone'un kendi oynatıcısı denenir.
+    @ObservationIgnored private var startsInBackground = false
     @ObservationIgnored private var backgroundTask = UIBackgroundTaskIdentifier.invalid
 
     init(directory: RadioDirectory) {
@@ -487,9 +489,11 @@ final class RadioPlayer {
     private func start(_ tour: RadioTour, step: Int) async {
         if isVideoSound { stop() }
         dropLockTour()
+        // Liste hazırlanırken iPhone uygulamayı uyutmasın.
+        stayAwake()
         let last = UserDefaults.standard.string(forKey: Self.lastKey(tour.list))
         let stations = await stations(of: tour)
-        guard !stations.isEmpty else { return }
+        guard !stations.isEmpty else { return allowSleep() }
         tourStations = stations
         tourList = tour.list
         isTourShuffled = tour.isShuffled
@@ -514,7 +518,8 @@ final class RadioPlayer {
 
     /// iPhone, düğmenin işi bitince uygulamayı uyutabilir: ses gelene kadar beklenir.
     private func waitForSound() async {
-        for _ in 0..<32 where phase != .playing && phase != .failed || isScanning && phase == .failed {
+        // Hesap radyosunda iki oynatıcı da denenir.
+        for _ in 0..<(station?.isFromAccount == true ? 48 : 32) where phase != .playing && phase != .failed || isScanning && phase == .failed {
             guard (try? await Task.sleep(for: .milliseconds(250))) != nil else { return }
         }
     }
@@ -561,6 +566,11 @@ final class RadioPlayer {
         attempts = 0
         hasPlayed = false
         resumesAfterInterruption = false
+        let isInBackground = UIApplication.shared.applicationState == .background
+        if isInBackground != startsInBackground {
+            startsInBackground = isInBackground
+            usesOther.removeAll()
+        }
         open(station)
     }
 
@@ -570,7 +580,7 @@ final class RadioPlayer {
         song = nil
         closeVLC()
         // Ham yayını iPhone'un oynatıcısı açamaz, VLC açar. Açılmazsa sıra ötekine gelir.
-        if (station.rawURL != nil) != usesOther.contains(station.id) { return openInVLC(station) }
+        if (station.rawURL != nil && !startsInBackground) != usesOther.contains(station.id) { return openInVLC(station) }
         let item = station.isFromAccount ? StreamIdentity.item(url: station.url) : AVPlayerItem(url: station.url)
         if station.isFromAccount { item.preferredForwardBufferDuration = 1 }
         let reader = SongReader { [weak self] text in
@@ -590,7 +600,7 @@ final class RadioPlayer {
         }
         player.replaceCurrentItem(with: item)
         player.play()
-        reconnect(ifSilentFor: !station.isFromAccount ? 3 : usesOther.contains(station.id) ? 8 : 4)
+        reconnect(ifSilentFor: !station.isFromAccount ? 3 : usesOther.contains(station.id) ? 8 : startsInBackground ? 7 : 4)
         updateLockScreen()
         Task {
             if await LockScreenArtwork.loadRadio(station), self.station == station { updateLockScreen() }

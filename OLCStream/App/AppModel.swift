@@ -617,6 +617,9 @@ final class AppModel {
         addonMerged[kind] = mergedAddons
         merged[kind] = result?.catalog
         categories[kind] = result?.categories ?? []
+        guard kind == .live, result != nil else { return }
+        let radios = accountRadios
+        await Self.save(radios, in: store)
     }
 
     // MARK: - Gizli ve kilitli kategoriler
@@ -797,22 +800,47 @@ final class AppModel {
         return channel.directURL ?? catalog(of: channel.kind)?.item(id: channel.id)?.directURL
     }
 
-    /// Hesaplardaki bütün radyolar. Widget uygulamayı arka planda başlattıysa kanal listesi önce yüklenir.
+    /// Hesaplardaki bütün radyolar. Widget uygulamayı arka planda başlattıysa son bilinen radyolar hemen verilir,
+    /// yoksa kanal listesi yüklenir. Bütün hesapların yenilenmesi beklenmez: iPhone o kadar süre tanımaz.
     func radioStations() async -> [RadioStation] {
-        var sections: [Catalog.Section] { catalog(of: .live)?.liveSections.first { $0.group == .radio }?.sections ?? [] }
-        if sections.isEmpty { await loadIfNeeded(.live) }
-        // Yükleme başka yerde başlamışsa onun bitmesi beklenir.
-        for _ in 0..<40 where sections.isEmpty && isLoading(.live) {
-            guard (try? await Task.sleep(for: .milliseconds(250))) != nil else { return [] }
-        }
-        var seen = Set<String>()
-        return sections.flatMap { section in
-            section.items.compactMap { item in
-                guard item.addonID == nil, seen.insert(item.id).inserted, let url = liveURL(for: item) else { return nil }
-                return RadioStation(item, url: url, category: section.category.name)
+        var known = accountRadios
+        if known.isEmpty {
+            let saved = stations(from: await Self.savedRadios(in: store))
+            if !saved.isEmpty { return saved }
+            Task { await loadIfNeeded(.live) }
+            for _ in 0..<80 {
+                guard (try? await Task.sleep(for: .milliseconds(250))) != nil else { return [] }
+                known = accountRadios
+                if !known.isEmpty || !isLoading(.live) { break }
             }
         }
+        return stations(from: known)
     }
+
+    private var accountRadios: [SavedRadio] {
+        (catalog(of: .live)?.liveSections.first { $0.group == .radio }?.sections ?? []).flatMap { section in
+            section.items.filter { $0.addonID == nil }.map { SavedRadio(item: $0, category: section.category.name) }
+        }
+    }
+
+    /// Silinen, gizlenen veya kilitlenen kayıtlar alınmaz.
+    private func stations(from radios: [SavedRadio]) -> [RadioStation] {
+        let shown = Set(shownSources.map(\.id))
+        let hidden = categoryRules.hidden(in: .live)
+        var seen = Set<String>()
+        return radios.compactMap { radio in
+            let item = radio.item
+            guard item.sourceID.map(shown.contains) ?? true, !hidden.contains(item.categoryID), isAllowed(item),
+                seen.insert(item.id).inserted, let url = liveURL(for: item) else { return nil }
+            return RadioStation(item, url: url, category: radio.category)
+        }
+    }
+
+    @concurrent
+    private nonisolated static func savedRadios(in store: LibraryStore) async -> [SavedRadio] { store.loadRadios() }
+
+    @concurrent
+    private nonisolated static func save(_ radios: [SavedRadio], in store: LibraryStore) async { try? store.saveRadios(radios) }
 
     /// Xtream kanalının gömülü oynatıcılara verilecek ham hâli.
     func rawLiveURL(for channel: MediaItem) -> URL? {
