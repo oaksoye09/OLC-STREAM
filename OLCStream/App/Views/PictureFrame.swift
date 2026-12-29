@@ -45,14 +45,59 @@ struct ControlTimePicker: View {
     }
 }
 
-struct PictureRatioPicker: View {
+/// Oranlar arka arkaya denenebilsin diye seçince kapanmayan sayfa. Hazır seçim listesi her seçimde geri döner.
+struct PictureRatioLink: View {
     /// iPhone'un kendi oynatıcısı yalnızca ilk üçünü yapabilir.
-    var isSystemPlayer = false
+    let isSystemPlayer: Bool
+    @AppStorage(PictureRatio.storageKey) private var ratio = PictureRatio.automatic
+
+    var body: some View {
+        NavigationLink {
+            PictureRatioPage(isSystemPlayer: isSystemPlayer)
+        } label: {
+            LabeledContent {
+                Text(ratio.name)
+            } label: {
+                Label("Görüntü oranı", systemImage: "aspectratio")
+            }
+        }
+    }
+}
+
+private struct PictureRatioPage: View {
+    let isSystemPlayer: Bool
+    @AppStorage(PictureRatio.storageKey) private var ratio = PictureRatio.automatic
+
+    private var choices: [PictureRatio] {
+        isSystemPlayer ? [.automatic, .fit, .stretch] : PictureRatio.allCases
+    }
+
+    var body: some View {
+        List {
+            ForEach(choices) { choice in
+                Button { ratio = choice } label: {
+                    HStack {
+                        Text(choice.name)
+                        Spacer()
+                        if choice == ratio { Image(systemName: "checkmark").foregroundStyle(.tint) }
+                    }
+                    .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(choice == ratio ? .isSelected : [])
+            }
+        }
+        .navigationTitle("Görüntü oranı")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+struct PictureRatioPicker: View {
     @AppStorage(PictureRatio.storageKey) private var ratio = PictureRatio.automatic
 
     var body: some View {
         Picker(selection: $ratio) {
-            ForEach(PictureRatio.allCases.filter { !isSystemPlayer || [.automatic, .fit, .stretch].contains($0) }) {
+            ForEach(PictureRatio.allCases) {
                 Text($0.name).tag($0)
             }
         } label: {
