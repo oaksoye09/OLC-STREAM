@@ -70,9 +70,13 @@ struct LockTrack {
 /// Bir kart sırasının kilit ekranındaki karşılığı.
 struct LockTour {
     let section: LockSection
+    /// Geçiş süresi başka bölümünse: kameralar Keşfet'in kilit ayarını, kendi süresini kullanır.
+    var cards: CardSection?
     /// Kartların sesi kapalıyken kilitte de ses başlamaz.
     let isAudible: Bool
     let tracks: @MainActor () -> [LockTrack]
+
+    var durationSection: CardSection { cards ?? CardSection(section) }
 }
 
 /// Bölümün aç kapa anahtarı.

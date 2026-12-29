@@ -59,6 +59,7 @@ final class FloatingTour {
     @ObservationIgnored private var tracks: [LockTrack] = []
     @ObservationIgnored private var isAudible = true
     @ObservationIgnored private var isPaused = false
+    @ObservationIgnored private var cards = CardSection.live
 
     private init() {
         player = ownPlayer
@@ -89,7 +90,8 @@ final class FloatingTour {
         self.owner = owner
         isAudible = tour.isAudible
         isPaused = false
-        isHeld = CardDuration.isOff
+        cards = tour.durationSection
+        isHeld = CardDuration.isOff(in: cards)
         isOn = true
         tracks = ordered
         let first = ordered.firstIndex { $0.id == id } ?? 0
@@ -153,7 +155,8 @@ final class FloatingTour {
         self.owner = owner
         isAudible = armed.tour.isAudible
         isPaused = false
-        isHeld = CardDuration.isOff
+        cards = armed.tour.durationSection
+        isHeld = CardDuration.isOff(in: cards)
         openedItself = true
         tracks = ordered
         current = armed.id
@@ -242,7 +245,7 @@ final class FloatingTour {
             case .opened:
                 (misses, skipped) = (0, 0)
                 step = await stay(on: track)
-                isHeld = CardDuration.isOff
+                isHeld = CardDuration.isOff(in: cards)
             case .unsupported: skipped += 1
             case .failed: misses += 1
             }
@@ -328,7 +331,7 @@ final class FloatingTour {
         var stalled = 0
         var wasPaused = false
         var lastTime: Double?
-        while isHeld || Double(shown) < CardDuration.seconds(or: 25) * 4, stalled < (isHeld ? 120 : 40) {
+        while isHeld || Double(shown) < CardDuration.seconds(in: cards, or: 25) * 4, stalled < (isHeld ? 120 : 40) {
             guard (try? await Task.sleep(for: .milliseconds(250))) != nil, let item = player.currentItem else { return 1 }
             if item.status == .failed { return 1 }
             let length = item.duration.seconds

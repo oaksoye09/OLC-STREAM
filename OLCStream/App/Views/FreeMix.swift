@@ -101,7 +101,7 @@ struct FreeMix: View {
         if !shown.isEmpty {
             let list = WebVideoList(title: title, videos: shown.compactMap(\.video))
             MixCarousel(
-                title: title, items: shown, pause: .seconds(25), waitsForPlayback: plays, finished: { page += 1 },
+                section: isCamera ? .camera : .discover, title: title, items: shown, pause: .seconds(25), waitsForPlayback: plays, finished: { page += 1 },
                 stopInsets: EdgeInsets(top: 0, leading: 0, bottom: 12, trailing: 16 + StopButton.size + 8),
                 lockTour: lockTour(all), floatingTour: floatingTour(all)
             ) {
@@ -128,14 +128,14 @@ extension FreeMix {
     /// Yalnızca yayıncının kendi adresinden açılan kanallar. YouTube, ekran kapalıyken çalmaya izin vermez.
     private func lockTour(_ cards: [FreeCard]) -> LockTour? {
         guard cards.contains(where: { $0.station != nil }) else { return nil }
-        return LockTour(section: .discover, isAudible: plays && hasSound) { cards.compactMap(\.station).map { LockTrack($0) } }
+        return LockTour(section: .discover, cards: isCamera ? .camera : .discover, isAudible: plays && hasSound) { cards.compactMap(\.station).map { LockTrack($0) } }
     }
 }
 
 extension FreeMix {
     private func floatingTour(_ cards: [FreeCard]) -> LockTour? {
         guard cards.contains(where: { $0.track != nil }) else { return nil }
-        return LockTour(section: .discover, isAudible: hasSound) { cards.compactMap { $0.track } }
+        return LockTour(section: .discover, cards: isCamera ? .camera : .discover, isAudible: hasSound) { cards.compactMap { $0.track } }
     }
 }
 
