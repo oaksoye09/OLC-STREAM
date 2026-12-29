@@ -64,6 +64,8 @@ final class RadioPlayer {
     @ObservationIgnored private var lockSection = LockSection.radio
     @ObservationIgnored private var lockIndex = 0
     @ObservationIgnored private var lockStep = 1
+    /// Kartlar değişince susan radyo ve sustuğu an.
+    @ObservationIgnored private var lastTour: (station: RadioStation, leftAt: Date)?
     @ObservationIgnored private var heldBeforeLock = false
     @ObservationIgnored private let directory: RadioDirectory
     @ObservationIgnored private let player = AVPlayer()
@@ -102,6 +104,12 @@ final class RadioPlayer {
     }
 
     func play(_ station: RadioStation, in list: [RadioStation]) {
+        // Zaten çalan radyo kesilip yeniden bağlanmaz: tek bağlantılı hesap ikinci bağlantıyı reddeder.
+        if self.station?.id == station.id, isOn {
+            stay()
+            self.list = list
+            return
+        }
         stay()
         tune(to: station, in: list)
         if !station.isFromAccount { Task { await directory.reportListening(to: station) } }
@@ -148,11 +156,20 @@ final class RadioPlayer {
         isHeld = true
     }
 
+    /// Kartına dokunulan radyo. Kart tam değişirken dokunulduysa duyulan, yani bir önceki radyo istenmiştir.
+    func choose(_ station: RadioStation, in list: [RadioStation]) {
+        if isTouring, self.station?.id == station.id, let lastTour, lastTour.leftAt.timeIntervalSinceNow > -1 {
+            return play(lastTour.station, in: list)
+        }
+        play(station, in: list)
+    }
+
     /// Öne gelen kartın radyosunu çalar.
     func tour(_ station: RadioStation, in list: [RadioStation]) {
         if isLockTour { endLockTour() }
         guard !isHeld else { return }
         if self.station != station || !isOn {
+            if isTouring, phase == .playing, let previous = self.station { lastTour = (previous, .now) }
             endScan()
             tune(to: station, in: list)
         }

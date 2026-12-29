@@ -28,6 +28,8 @@ struct MixCarousel<Item: Identifiable, Accessory: View, Card: View>: View where 
     var stopAlignment = Alignment.bottomTrailing
     var stopInsets = EdgeInsets(top: 0, leading: 0, bottom: 16, trailing: 16 + StopButton.size + 8)
     var stopped: () -> Void = {}
+    /// Kullanıcı bir kartı seçti, kartlar kendiliğinden ilerlemez.
+    var rests = false
     /// Ekran kilitlenince sesle sürebilen bölümde verilir.
     var lockTour: LockTour?
     /// Küçük pencerede gezilecek yayınlar. Verilmezse kilit ekranındakiler geçerlidir, radyonun görüntüsü yoktur.
@@ -41,6 +43,7 @@ struct MixCarousel<Item: Identifiable, Accessory: View, Card: View>: View where 
         let isActive: Bool
         let ids: [String]
         let seconds: Int
+        let rests: Bool
     }
 
     private var isActive: Bool { isTabVisible && !isOpening && !isStopped && scenePhase == .active && !floating.isOn }
@@ -105,8 +108,8 @@ struct MixCarousel<Item: Identifiable, Accessory: View, Card: View>: View where 
         .onReceive(NotificationCenter.default.publisher(for: .channelPreviewFailed)) { failed in
             if isActive, ids.count > 1, failed.object as? String == current { advance(from: current, in: ids) }
         }
-        .task(id: Turn(centered: current, isActive: isActive, ids: ids, seconds: chosenSeconds)) {
-            guard isActive, ids.count > 1 else { return }
+        .task(id: Turn(centered: current, isActive: isActive, ids: ids, seconds: chosenSeconds, rests: rests)) {
+            guard isActive, !rests, ids.count > 1 else { return }
             if chosenSeconds > 0, waitsForPlayback {
                 // Açılmayan yayının önünde 8 saniyeden çok beklenmez.
                 for _ in 0..<80 {
@@ -611,7 +614,15 @@ struct SongCarousel: View {
     var body: some View {
         MixCarousel(
             title: mix.kind == .account ? "IPTV radyoların" : "Şu an çalan şarkılar", items: mix.cards, pause: .seconds(sounds ? 12 : 8), waitsForPlayback: sounds, finished: mix.next,
-            stopAlignment: .trailing, stopInsets: EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 44), stopped: radio.leaveTour,
+            stopAlignment: .trailing, stopInsets: EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 44), stopped: {
+                // Seçilen radyo da durur, sürdürünce kartlar yeniden sesli gezer.
+                if radio.isHeld, radio.isOn {
+                    radio.stop()
+                    radio.resumeTour()
+                } else {
+                    radio.leaveTour()
+                }
+            }, rests: radio.isHeld && radio.isOn,
             lockTour: LockTour(section: .radio, isAudible: sounds) { mix.stations.map { LockTrack($0) } }
         ) {
             HStack(spacing: 8) {
@@ -631,7 +642,7 @@ struct SongCarousel: View {
             }
             .labelStyle(.iconOnly)
         } card: { card, isCentered in
-            Button { radio.play(card.station, in: mix.cards.map(\.station)) } label: { label(card) }
+            Button { radio.choose(card.station, in: mix.cards.map(\.station)) } label: { label(card) }
                 .accessibilityHint("Radyoyu açar")
                 .onChange(of: Turn(isPlaying: isCentered && sounds, requests: radio.tourRequests), initial: true) { _, turn in
                     // Başka uygulamada müzik çalarken ses ancak kullanıcı isterse açılır.
@@ -652,7 +663,7 @@ struct SongCarousel: View {
         .onChange(of: isShuffled, initial: true) { mix.setShuffled(isShuffled) }
     }
 
-    /// Kullanıcı bir radyo seçince kartlar sessizce dönmeyi sürdürür.
+    /// Kullanıcı bir radyo seçince kartların kendi sesi durur.
     private var sounds: Bool { hasSound && !radio.isHeld }
     /// Seçilen radyo çalarken de ses açıktır, hoparlör çizili görünmez.
     private var isAudible: Bool { sounds || (radio.isHeld && radio.isOn) }
