@@ -7,6 +7,8 @@ extension PictureRatio {
 
 /// Görüntüyü seçilen orana getirir. Taşan kısım ekranın dışında kalır.
 struct PictureFrame<Content: View>: View {
+    /// Film ve dizide "Otomatik" ekranı daha kolay doldurur.
+    var isFilm = false
     /// Yayının boyutu. Görüntü gelene kadar sıfırdır.
     let videoSize: @MainActor () -> CGSize
     @ViewBuilder let content: Content
@@ -15,7 +17,7 @@ struct PictureFrame<Content: View>: View {
 
     var body: some View {
         GeometryReader { screen in
-            let scale = ratio.scale(video: size, screen: screen.size)
+            let scale = ratio.scale(video: size, screen: screen.size, isFilm: isFilm)
             content
                 .frame(width: screen.size.width, height: screen.size.height)
                 .scaleEffect(x: scale.width, y: scale.height)

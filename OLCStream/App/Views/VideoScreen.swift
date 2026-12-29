@@ -574,7 +574,7 @@ private struct SystemPlayer<Overlay: View>: UIViewControllerRepresentable {
         let gravity: AVLayerVideoGravity =
             switch ratio {
             case .automatic:
-                ratio.scale(video: player.currentItem?.presentationSize ?? .zero, screen: screen).width > 1
+                ratio.scale(video: player.currentItem?.presentationSize ?? .zero, screen: screen, isFilm: true).width > 1
                     ? .resizeAspectFill : .resizeAspect
             case .fill: .resizeAspectFill
             case .stretch: .resize

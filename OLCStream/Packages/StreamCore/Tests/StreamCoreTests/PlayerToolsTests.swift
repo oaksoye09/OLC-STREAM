@@ -32,6 +32,8 @@ import Testing
         #expect(PictureRatio.automatic.scale(video: film, screen: upright) == none)
         // Televizyon görüntüsünün altı ve üstü kesilmez.
         #expect(PictureRatio.automatic.scale(video: channel, screen: sideways) == none)
+        #expect(PictureRatio.automatic.scale(video: channel, screen: sideways, isFilm: true).width > 1.2)
+        #expect(PictureRatio.automatic.scale(video: channel, screen: upright, isFilm: true) == none)
         #expect(PictureRatio.automatic.scale(video: old, screen: CGSize(width: 440, height: 247.5)) == none)
     }
 
