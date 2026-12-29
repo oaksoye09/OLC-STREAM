@@ -32,6 +32,12 @@ import Testing
         #expect(try forecast(rain: [0, 0, 1, 0.1], chance: [0, 0, 30, 90], codes: [1, 1, 61, 51]).spells.isEmpty)
     }
 
+    @Test func waitCountsDrizzleToo() throws {
+        let forecast = try forecast(rain: [0, 0, 0, 0.1], chance: [0, 0, 0, 35], codes: [1, 1, 1, 51])
+        #expect(forecast.spells.isEmpty)
+        #expect(forecast.spell(at: now)?.chance == 35)
+    }
+
     @Test func ignoresRainThatHasStarted() throws {
         #expect(try forecast(rain: [1, 1, 1, 0], chance: [90, 90, 90, nil], codes: [61, 61, 61, 3]).spells.isEmpty)
     }

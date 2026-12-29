@@ -76,13 +76,19 @@ private struct RainWidgetView: View {
     @Environment(\.widgetFamily) private var family
 
     private var spell: RainForecast.Spell? { entry.rain?.spell(at: entry.date) }
-    private var isWet: Bool { spell.map { $0.start <= entry.date } ?? false }
-    private var name: String { spell?.isSnow == true ? "Kar" : "Yağmur" }
+    /// Tahminin de bildiği, bitişi belli yağış.
+    private var isKnownWet: Bool { spell.map { $0.start <= entry.date } ?? false }
+    private var isWet: Bool { isKnownWet || entry.wetUntil.map { $0 > entry.date } ?? false }
+    private var isSnow: Bool {
+        if isWet, !isKnownWet { return entry.weather.map { (71...77).contains($0.code) || [85, 86].contains($0.code) } ?? false }
+        return spell?.isSnow == true
+    }
+    private var name: String { isSnow ? "Kar" : "Yağmur" }
 
     private var symbol: String {
-        guard entry.rain != nil else { return "umbrella" }
-        guard let spell else { return "sun.max.fill" }
-        return spell.isSnow ? "cloud.snow.fill" : "cloud.rain.fill"
+        guard isWet || entry.rain != nil else { return "umbrella" }
+        guard isWet || spell != nil else { return "sun.max.fill" }
+        return isSnow ? "cloud.snow.fill" : "cloud.rain.fill"
     }
 
     var body: some View {
@@ -118,6 +124,7 @@ private struct RainWidgetView: View {
 
     /// Saatin üstünde yer dardır, simge yağmuru zaten anlatır.
     private var inline: String {
+        if isWet, !isKnownWet { return "Şu an yağıyor" }
         guard entry.rain != nil else { return "Hava alınamadı" }
         guard let spell else { return "7 gün yağış yok" }
         if isWet { return "\(RainForecast.wait(from: entry.date, to: spell.end)) sonra diner" }
@@ -125,12 +132,14 @@ private struct RainWidgetView: View {
     }
 
     private var title: String {
+        if isWet, !isKnownWet { return name }
         guard entry.rain != nil else { return "Yağmur" }
         guard spell != nil else { return "7 gün boyunca" }
         return isWet ? "\(name) yağıyor" : spell?.isSnow == true ? "Kara kalan" : "Yağmura kalan"
     }
 
     private var value: String {
+        if isWet, !isKnownWet { return "Şu an yağıyor" }
         guard entry.rain != nil else { return "Hava alınamadı" }
         guard let spell else { return "Yağış yok" }
         let wait = RainForecast.wait(from: entry.date, to: isWet ? spell.end : spell.start)
@@ -138,7 +147,7 @@ private struct RainWidgetView: View {
     }
 
     private var note: String? {
-        guard let spell else { return nil }
+        guard let spell, isKnownWet || !isWet else { return nil }
         if isWet { return "Olasılık %\(spell.chance)" }
         let style = Date.FormatStyle(locale: Locale(identifier: "tr_TR"), timeZone: entry.details?.timeZone ?? .current)
         let start = spell.start.formatted(style.weekday(.abbreviated).hour(.twoDigits(amPM: .omitted)).minute(.twoDigits))
