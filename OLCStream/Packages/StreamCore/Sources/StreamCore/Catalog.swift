@@ -48,7 +48,7 @@ public struct Catalog: Sendable {
     /// `variants`, aynı kanalın bütün kategorilerdeki karşılıklarıdır.
     public init(
         categories: [MediaCategory], items: [MediaItem], rows: [[MediaItem]] = [], variants: [[MediaItem]] = [],
-        seriesGenres: SeriesGenres = SeriesGenres()
+        seriesGenres: SeriesGenres = SeriesGenres(), onlySections: Bool = false
     ) {
         itemsByID = Dictionary(items.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         let variantsByID = Dictionary(
@@ -87,6 +87,16 @@ public struct Catalog: Sendable {
             .compactMap { category in
                 grouped[category.id].map { Section(category: category, items: mixed(once($0))) }
             }
+
+        // Birleştirilecek hesap listesinin yalnızca kategorileri okunur, kalanı boşuna hazırlanmaz.
+        if onlySections {
+            genres = []
+            platforms = []
+            liveSections = []
+            newest = []
+            searchable = []
+            return
+        }
 
         var byGenre: [Genre: [MediaItem]] = [:]
         for section in sections {
@@ -140,17 +150,37 @@ public struct Catalog: Sendable {
     public struct Snapshot: Codable, Sendable {
         let categories: [MediaCategory]
         let items: [MediaItem]
+
+        /// Silinen veya gizlenen hesapların ve kategorilerin içeriği çıkarılmış hâli.
+        public func filtered(sources: Set<UUID>, hiding hidden: Set<String>) -> Snapshot {
+            Snapshot(
+                categories: categories.filter { !hidden.contains($0.id) },
+                items: items.filter { !hidden.contains($0.categoryID) && ($0.sourceID.map(sources.contains) ?? false) })
+        }
     }
 
-    public init(_ snapshot: Snapshot) {
-        self.init(categories: snapshot.categories, items: snapshot.items)
+    /// `onlySections`, yalnızca başka listelerle birleştirilecek hesap listesi içindir: arama, tür ve yenileri içermez.
+    public init(_ snapshot: Snapshot, onlySections: Bool = false) {
+        self.init(categories: snapshot.categories, items: snapshot.items, onlySections: onlySections)
+    }
+
+    /// Açılışta, asıl listeler hazırlanana kadar görünen kısa liste: her kategorinin başı ve son eklenenler.
+    /// `skipped` hesaplarının içeriği alınmaz.
+    public func preview(perCategory limit: Int = 12, skipping skipped: Set<UUID> = []) -> Snapshot {
+        let recent = Set(newest.map(\.id))
+        let items = sections.flatMap { section in
+            section.items.enumerated().filter { $0.offset < limit || recent.contains($0.element.id) }.map(\.element)
+        }
+        return Snapshot(
+            categories: sections.map(\.category),
+            items: items.filter { !($0.sourceID.map(skipped.contains) ?? false) })
     }
 
     public var snapshot: Snapshot {
         Snapshot(categories: sections.map(\.category), items: sections.flatMap(\.items))
     }
 
-    public var isEmpty: Bool { searchable.isEmpty }
+    public var isEmpty: Bool { sections.isEmpty }
 
     public func section(id: String) -> Section? {
         sections.first { $0.id == id }
