@@ -223,6 +223,8 @@ final class RadioPlayer {
         scanning = Task { [weak self] in
             var index = first
             var misses = 0
+            // Kartın ön izlemesi hesabın bağlantısını bıraksın.
+            if self?.isOn != true { guard (try? await Task.sleep(for: .milliseconds(300))) != nil else { return } }
             while true {
                 guard let self, !Task.isCancelled, lockTracks.indices.contains(index) else { return }
                 // Arka arkaya hiçbiri açılmıyorsa internet yoktur.
