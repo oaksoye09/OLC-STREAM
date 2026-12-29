@@ -7,7 +7,8 @@ enum LockSection: String, CaseIterable, Identifiable {
 
     var id: Self { self }
     var key: String { "kilitteSurer-\(rawValue)" }
-    var isOn: Bool { UserDefaults.standard.bool(forKey: key) }
+    /// Kullanıcı kapatmadıkça açıktır.
+    var isOn: Bool { UserDefaults.standard.object(forKey: key) as? Bool ?? true }
 
     var title: String {
         switch self {
@@ -78,7 +79,7 @@ struct LockToggle: View {
 
     init(_ title: String, section: LockSection) {
         self.title = title
-        _isOn = AppStorage(wrappedValue: false, section.key)
+        _isOn = AppStorage(wrappedValue: true, section.key)
     }
 
     var body: some View { Toggle(title, isOn: $isOn) }

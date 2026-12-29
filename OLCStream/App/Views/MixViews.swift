@@ -46,7 +46,8 @@ struct MixCarousel<Item: Identifiable, Accessory: View, Card: View>: View where 
         let rests: Bool
     }
 
-    private var isActive: Bool { isTabVisible && !isOpening && !isStopped && scenePhase == .active && !floating.isOn }
+    /// Uygulamadan çıkılırken ses kesilmez, yoksa iPhone arka planda yeniden başlatmaya izin vermeyebilir.
+    private var isActive: Bool { isTabVisible && !isOpening && !isStopped && scenePhase != .background && !floating.isOn }
     private var windowTour: LockTour? {
         guard let tour = floatingTour ?? lockTour, tour.section != .radio else { return nil }
         return LockTour(section: tour.section, isAudible: hasSound, tracks: tour.tracks)
