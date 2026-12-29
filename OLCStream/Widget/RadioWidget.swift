@@ -217,10 +217,11 @@ struct RadioEntry: TimelineEntry {
     }
 
     /// Uygulama resmi veremediyse radyonun simgesini widget kendisi indirir.
-    func withLogo() async -> RadioEntry {
+    /// Çalarken uzun beklenmez: açılmayan simge yüzünden widget bir önceki radyoda kalırdı.
+    func withLogo(within seconds: TimeInterval = 8) async -> RadioEntry {
         guard picture == nil, let logo = station?.logo else { return self }
         var entry = self
-        entry.picture = await WidgetPicture.load(logo, width: 480)
+        entry.picture = await WidgetPicture.load(logo, width: 480, timeout: seconds)
         return entry
     }
 }
@@ -238,10 +239,47 @@ private struct NowPlayingProvider: TimelineProvider {
     }
 
     private static func entry() async -> RadioEntry {
-        if let playing = await WidgetFeed.current().playing { return await RadioEntry(playing).withLogo() }
+        if let playing = await WidgetFeed.current().playing { return await RadioEntry(playing).withLogo(within: 2) }
         var entry = RadioEntry()
         entry.emptyText = "Uygulamada bir radyo aç"
         return entry
+    }
+}
+
+/// iPhone, "Widget'ı Düzenle"de seçim değişince yalnızca widget'ı yeniler. Çalan radyoyu uygulamanın da
+/// yeni listeye geçirmesi için değişiklik burada fark edilir.
+private enum RadioEdits {
+    private static let key = "radyoSecimleri"
+
+    /// Bu seçim ana ekrandaki radyo widget'larında daha önce yoktu.
+    static func isNew(_ choice: RadioChoice) async -> Bool {
+        let known = UserDefaults.standard.stringArray(forKey: key)
+        // Yerinden kalkan seçimler unutulur, sonradan yeniden seçilince yine fark edilir.
+        var now = Set(await configured() ?? known ?? [])
+        let signature = choice.tour?.signature
+        if let signature { now.insert(signature) }
+        UserDefaults.standard.set(Array(now), forKey: key)
+        guard let known, let signature else { return false }
+        return !known.contains(signature)
+    }
+
+    private static func configured() async -> [String]? {
+        await withCheckedContinuation { (continuation: CheckedContinuation<[String]?, Never>) in
+            WidgetCenter.shared.getCurrentConfigurations { result in
+                let widgets = try? result.get()
+                continuation.resume(returning: widgets?.compactMap { $0.widgetConfigurationIntent(of: RadioChoice.self)?.tour?.signature })
+            }
+        }
+    }
+}
+
+extension WidgetFeed {
+    /// Uygulama açıksa yeni seçimi ona bildirir.
+    fileprivate static func report(_ tour: RadioTour) async -> Bool {
+        var address = URLComponents(string: "http://127.0.0.1:\(port)/")
+        address?.queryItems = [URLQueryItem(name: choiceKey, value: tour.code)]
+        guard let url = address?.url else { return false }
+        return (try? await URLSession.shared.data(for: URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 2))) != nil
     }
 }
 
@@ -251,7 +289,11 @@ private struct RadioProvider: AppIntentTimelineProvider {
     func snapshot(for choice: RadioChoice, in context: Context) async -> RadioEntry { await entry(for: choice) }
 
     func timeline(for choice: RadioChoice, in context: Context) async -> Timeline<RadioEntry> {
-        Timeline(entries: [await entry(for: choice)], policy: .after(.now.addingTimeInterval(30 * 60)))
+        if await RadioEdits.isNew(choice), let tour = choice.tour, await WidgetFeed.report(tour) {
+            // Uygulama yeni listenin ilk radyosuna geçsin.
+            try? await Task.sleep(for: .seconds(1.5))
+        }
+        return Timeline(entries: [await entry(for: choice)], policy: .after(.now.addingTimeInterval(30 * 60)))
     }
 
     /// Radyo seçilmediyse Türkiye'de en çok dinlenen.
@@ -262,14 +304,14 @@ private struct RadioProvider: AppIntentTimelineProvider {
             let playing = feed.playing.flatMap { $0.isOn ? $0 : nil }
             var entry = playing.map { RadioEntry($0) } ?? RadioEntry()
             entry.tour = tour
-            return await entry.withLogo()
+            return await entry.withLogo(within: playing == nil ? 8 : 2)
         }
         var station = choice.station.flatMap { RadioStation(code: $0.id) }
         if station == nil { station = try? await RadioDirectory(http: WidgetFetcher()).stations(in: "TR").first }
         if let playing = await WidgetFeed.current().playing, playing.isOn, playing.station.id == station?.id || playing.startedBy != nil && playing.startedBy == station?.id {
             var entry = RadioEntry(playing)
             entry.chosen = station
-            return await entry.withLogo()
+            return await entry.withLogo(within: 2)
         }
         return await RadioEntry(station: station).withLogo()
     }
@@ -350,16 +392,9 @@ private struct RadioWidgetView: View {
             let name = entry.station?.name ?? tourName ?? "Radyo"
             VStack(alignment: .leading, spacing: 4) {
                 HStack(alignment: .top) {
-                    // Küçük boyda üst satır düğmelerindir.
+                    // Küçük boyda resme yer kalmaz.
                     if !isOnPicture, family != .systemSmall { picture }
                     Spacer(minLength: 0)
-                    HStack(spacing: family == .systemSmall ? 6 : 14) {
-                        skipButton("Önceki radyo", symbol: "backward.fill", step: -1)
-                        playButton
-                        skipButton("Sonraki radyo", symbol: "forward.fill", step: 1)
-                    }
-                    .buttonStyle(.plain)
-                    .foregroundStyle(isOnPicture ? AnyShapeStyle(Color.white) : AnyShapeStyle(TintShapeStyle()))
                 }
                 Spacer(minLength: 0)
                 if let song = entry.song, !song.isEmpty {
@@ -379,6 +414,7 @@ private struct RadioWidgetView: View {
                         Text(entry.isOn ? "Çalıyor" : "Radyo").font(.caption).foregroundStyle(.secondary)
                     }
                 }
+                buttons
             }
             .foregroundStyle(isOnPicture ? AnyShapeStyle(Color.white) : AnyShapeStyle(HierarchicalShapeStyle.primary))
             .shadow(color: .black.opacity(isOnPicture ? 0.6 : 0), radius: 3)
@@ -386,6 +422,19 @@ private struct RadioWidgetView: View {
         } else {
             Label(entry.emptyText, systemImage: "radio").font(.caption).foregroundStyle(.secondary)
         }
+    }
+
+    /// Yazının altında, küçük.
+    private var buttons: some View {
+        HStack(spacing: 0) {
+            skipButton("Önceki radyo", symbol: "backward.fill", step: -1)
+            if family == .systemSmall { Spacer(minLength: 0) }
+            playButton
+            if family == .systemSmall { Spacer(minLength: 0) }
+            skipButton("Sonraki radyo", symbol: "forward.fill", step: 1)
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(isOnPicture ? AnyShapeStyle(Color.white) : AnyShapeStyle(TintShapeStyle()))
     }
 
     @ViewBuilder
@@ -404,12 +453,9 @@ private struct RadioWidgetView: View {
     private var playSymbol: some View { symbol(entry.isOn ? "pause.fill" : "play.fill") }
 
     private func symbol(_ name: String) -> some View {
-        Image(systemName: name).font(family == .systemSmall ? .body : .title3).frame(width: buttonSize, height: buttonSize)
-            .background(isOnPicture ? AnyShapeStyle(Color.black.opacity(0.45)) : AnyShapeStyle(TintShapeStyle().opacity(0.2)), in: .circle)
+        Image(systemName: name).font(.footnote).frame(width: 40, height: 28).contentShape(.rect)
     }
 
-    /// Küçük boyda üç düğme yan yana sığar.
-    private var buttonSize: CGFloat { family == .systemSmall ? 38 : 44 }
     private var pictureSize: CGFloat { family == .systemLarge ? 190 : 52 }
 
     @ViewBuilder
