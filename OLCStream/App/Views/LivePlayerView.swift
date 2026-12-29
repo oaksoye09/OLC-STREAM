@@ -358,7 +358,7 @@ struct LivePlayerView: View {
                 revealControls()
             }
         }
-        .playerLevels(showsBars: showsControls, sideSpace: isFullscreen ? 60 : 14, isOn: !showsChannelPanel) { move in
+        .playerLevels(sideSpace: isFullscreen ? 60 : 14, isOn: !showsChannelPanel) { move in
             step(move < 0 ? 1 : -1)
         }
         .overlay(alignment: .trailing) {
