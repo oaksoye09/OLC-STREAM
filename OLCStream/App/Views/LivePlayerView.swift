@@ -3,7 +3,7 @@ import StreamCore
 import SwiftUI
 
 /// Canlı kanal ekranı. Dikeyde görüntünün altında aynı kategorinin kanalları durur.
-/// Görüntüde yukarı veya aşağı kaydırmak sonraki ya da önceki kanala geçer.
+/// Görüntünün ortasında yukarı veya aşağı kaydırmak sonraki ya da önceki kanala geçer.
 struct LivePlayerView: View {
     @Environment(AppModel.self) private var model
     @Environment(Notifier.self) private var notifier
@@ -28,6 +28,7 @@ struct LivePlayerView: View {
     @State private var channels: [MediaItem]
     @State private var programmes: [Programme] = []
     @AppStorage(PauseInfo.enabledKey) private var showsPauseInfo = true
+    @AppStorage(PlayerLevels.enabledKey) private var changesLevels = true
     @State private var showsControls = true
     /// Temiz açılışta görüntünün ilk anları örtülür.
     @State private var isCovered = false
@@ -280,6 +281,7 @@ struct LivePlayerView: View {
             EnginePicker().pickerStyle(.menu)
             PictureRatioPicker().pickerStyle(.menu)
             Toggle(PauseInfo.liveLabel, isOn: $showsPauseInfo)
+            Toggle(PlayerLevels.label, isOn: $changesLevels)
             let upcoming = programmes.filter { $0.start > .now }
             if !upcoming.isEmpty {
                 Section("Başlayınca hatırlat") {
@@ -336,13 +338,9 @@ struct LivePlayerView: View {
                 revealControls()
             }
         }
-        .gesture(
-            DragGesture(minimumDistance: 30).onEnded { drag in
-                let move = drag.translation
-                guard !showsChannelPanel, abs(move.height) > abs(move.width) else { return }
-                step(move.height < 0 ? 1 : -1)
-            }
-        )
+        .playerLevels(showsBars: showsControls, sideSpace: isFullscreen ? 60 : 14, isOn: !showsChannelPanel) { move in
+            step(move < 0 ? 1 : -1)
+        }
         .overlay(alignment: .trailing) {
             if isFullscreen, showsChannelPanel {
                 ChannelList(channels: channels, current: channel, select: play)

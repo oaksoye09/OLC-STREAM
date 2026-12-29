@@ -191,6 +191,8 @@ private struct PlayerSurface: View {
                 }
                 .ignoresSafeArea(edges: verticalSizeClass == .compact ? .all : [])
                 .playerBar(showsBar: showsBar)
+                // Düğmelerinin arasında kendi ses tuşu var, çubuklar yalnızca kaydırırken görünür.
+                .playerLevels(showsBars: false, sideSpace: verticalSizeClass == .compact ? 60 : 14)
                 .task(id: touches) {
                     try? await Task.sleep(for: .seconds(controlSeconds))
                     if !Task.isCancelled { withAnimation { showsBar = false } }
@@ -481,6 +483,11 @@ private struct SystemPlayer<Overlay: View>: UIViewControllerRepresentable {
         tap.cancelsTouchesInView = false
         tap.delegate = context.coordinator
         controller.view.addGestureRecognizer(tap)
+        let pan = UIPanGestureRecognizer(target: context.coordinator, action: #selector(TouchWatcher.panned))
+        pan.maximumNumberOfTouches = 1
+        pan.cancelsTouchesInView = false
+        pan.delegate = context.coordinator
+        controller.view.addGestureRecognizer(pan)
         controller.player = player
         controller.canStartPictureInPictureAutomaticallyFromInline = LiveSettings.floatsByItself
         // Oynatıcının kendi katmanına konur, böylece tam ekranda da görünür.
@@ -523,8 +530,23 @@ private struct SystemPlayer<Overlay: View>: UIViewControllerRepresentable {
 @MainActor
 private final class TouchWatcher: NSObject, UIGestureRecognizerDelegate {
     var touched: () -> Void = {}
+    private var start = CGPoint.zero
 
     @objc func tapped() { touched() }
+
+    @objc func panned(_ pan: UIPanGestureRecognizer) {
+        guard let view = pan.view else { return }
+        let move = pan.translation(in: view)
+        switch pan.state {
+        case .began:
+            let place = pan.location(in: view)
+            start = CGPoint(x: place.x - move.x, y: place.y - move.y)
+        case .changed:
+            PlayerLevels.shared.move(from: start, by: CGSize(width: move.x, height: move.y), in: view.bounds.size)
+        case .ended, .cancelled, .failed: PlayerLevels.shared.end()
+        default: break
+        }
+    }
 
     func gestureRecognizer(
         _ gestureRecognizer: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer

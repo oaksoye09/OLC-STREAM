@@ -25,6 +25,7 @@ struct PlayerSettingsView: View {
     @Binding var stream: URL?
     @Binding var speed: Float
     @AppStorage(PauseInfo.enabledKey) private var showsPauseInfo = true
+    @AppStorage(PlayerLevels.enabledKey) private var changesLevels = true
     @Environment(\.dismiss) private var dismiss
     /// Oynatıcının parçaları değişince liste yeniden okunur.
     @State private var changes = 0
@@ -85,6 +86,11 @@ struct PlayerSettingsView: View {
                     EnginePicker()
                 } footer: {
                     Text("Oynatıcı değişince video kaldığın yerden sürer. HDR için AVPlayer veya KSPlayer, Dolby Atmos için AVPlayer gerekir. \"Otomatik\" uygun olanı kendisi seçer.")
+                }
+                Section {
+                    Toggle(PlayerLevels.label, isOn: $changesLevels)
+                } footer: {
+                    Text("Görüntünün sol kenarında yukarı aşağı kaydırınca parlaklık, sağ kenarında ses değişir.")
                 }
                 if about.camera == nil {
                     Section {
