@@ -48,11 +48,13 @@ struct PlayerSettingsView: View {
                     if let subtitles {
                         NavigationLink { SubtitleChoices(subtitles: subtitles, embedded: embedded) } label: {
                             LabeledContent {
-                                Text(subtitles.ownFile ?? (subtitles.subtitle == nil ? "Kapalı" : "Açık")).lineLimit(1)
+                                Text(subtitleState(subtitles, change: changes)).lineLimit(1)
                             } label: {
                                 Label("Altyazı", systemImage: "captions.bubble")
                             }
                         }
+                        // Altyazı sayfasından dönünce seçim yeniden okunur.
+                        .onAppear { changes += 1 }
                         NavigationLink { SubtitleSettingsView() } label: {
                             Label("Altyazı görünümü", systemImage: "textformat.size")
                         }
@@ -97,6 +99,16 @@ struct PlayerSettingsView: View {
             .toolbar { Button("Bitti") { dismiss() } }
         }
         .presentationDetents([.medium, .large])
+    }
+
+    /// Videonun kendi altyazısı seçimini haber vermez, `change` satırı yeniden okutur.
+    private func subtitleState(_ subtitles: OnlineSubtitles, change _: Int) -> String {
+        if let file = subtitles.ownFile { return file }
+        if let option = subtitles.selected {
+            if subtitles.subtitle == nil { return "İndiriliyor" }
+            return option.language == "eng" ? "İngilizce" : "Türkçe"
+        }
+        return embedded?.subtitles.first(where: \.isSelected)?.name ?? "Kapalı"
     }
 
     private func audio(_ embedded: any EmbeddedPlayback) -> Binding<String> {
