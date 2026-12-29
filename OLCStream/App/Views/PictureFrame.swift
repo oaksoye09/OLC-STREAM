@@ -67,11 +67,11 @@ extension View {
 }
 
 private struct PlayerBar: ViewModifier {
-    @Environment(\.verticalSizeClass) private var verticalSizeClass
+    @State private var screen = ScreenShape.shared
     let showsBar: Bool
 
     func body(content: Content) -> some View {
-        let isLandscape = verticalSizeClass == .compact
+        let isLandscape = screen.isLandscape
         content
             .toolbar(isLandscape && !showsBar ? .hidden : .automatic, for: .navigationBar)
             .toolbarBackground(isLandscape ? Visibility.hidden : .automatic, for: .navigationBar)

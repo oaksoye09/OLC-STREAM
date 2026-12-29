@@ -49,7 +49,7 @@ struct VideoScreen: View {
     @State private var subtitles = OnlineSubtitles()
     @State private var info: TitleInfo?
     @State private var landscape = LandscapeStart()
-    @Environment(\.verticalSizeClass) private var verticalSizeClass
+    @State private var screen = ScreenShape.shared
 
     init(request: PlayRequest) {
         _request = State(initialValue: request)
@@ -57,7 +57,7 @@ struct VideoScreen: View {
 
     var body: some View {
         ZStack {
-            Color.black.ignoresSafeArea(edges: verticalSizeClass == .compact ? .all : [])
+            Color.black.ignoresSafeArea(edges: screen.isLandscape ? .all : [])
             if url != nil {
                 PlayerSurface(
                     url: $url, choices: choices, about: about, start: start, prefersHDR: request.hintsHDR,
@@ -81,6 +81,7 @@ struct VideoScreen: View {
             }
         }
         .stopsRadio()
+        .measuresScreen()
         .onAppear { landscape.begin() }
         .task(id: request) {
             guard opened != request else { return }
@@ -156,7 +157,7 @@ private struct PlayerSurface: View {
     @AppStorage(PlayerEngine.storageKey) private var engine = ""
     @AppStorage(PictureRatio.storageKey) private var ratio = PictureRatio.automatic
     @AppStorage(LiveSettings.controlSeconds) private var controlSeconds = LiveSettings.defaultControlSeconds
-    @Environment(\.verticalSizeClass) private var verticalSizeClass
+    @State private var screen = ScreenShape.shared
     @Environment(WeatherModel.self) private var weather
     @State private var playback = Playback()
     @State private var showsSettings = false
@@ -167,7 +168,7 @@ private struct PlayerSurface: View {
 
     var body: some View {
         ZStack {
-            Color.black.ignoresSafeArea(edges: verticalSizeClass == .compact ? .all : [])
+            Color.black.ignoresSafeArea(edges: screen.isLandscape ? .all : [])
             if let failure = playback.failure {
                 VStack(spacing: 12) {
                     Text(failure)
@@ -191,10 +192,10 @@ private struct PlayerSurface: View {
                         withAnimation { showsBar = true }
                     }
                 }
-                .ignoresSafeArea(edges: verticalSizeClass == .compact ? .all : [])
+                .ignoresSafeArea(edges: screen.isLandscape ? .all : [])
                 .playerBar(showsBar: showsBar)
                 // Düğmelerinin arasında kendi ses tuşu var, çubuklar yalnızca kaydırırken görünür.
-                .playerLevels(showsBars: false, sideSpace: verticalSizeClass == .compact ? 60 : 14, hasOwnGesture: true)
+                .playerLevels(showsBars: false, sideSpace: screen.isLandscape ? 60 : 14, hasOwnGesture: true)
                 .task(id: touches) {
                     try? await Task.sleep(for: .seconds(controlSeconds))
                     if !Task.isCancelled { withAnimation { showsBar = false } }

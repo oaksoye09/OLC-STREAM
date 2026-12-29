@@ -79,6 +79,20 @@ final class MenuTestleri: XCTestCase {
     @MainActor
     func testYataySistem() { checkLandscape("system") }
 
+    /// Telefon yan çevrilince kanalın görüntüsü ekranı kaplar, altındaki liste kalkar.
+    @MainActor
+    func testYatayKanal() {
+        let app = open("kanal")
+        let menu = app.buttons["Kalite, kaynak ve oynatıcı"].firstMatch
+        XCTAssert(menu.waitForExistence(timeout: 30))
+        XCUIDevice.shared.orientation = .landscapeLeft
+        defer { XCUIDevice.shared.orientation = .portrait }
+        sleep(3)
+        save("yatay-kanal", app)
+        XCTAssertFalse(app.navigationBars.firstMatch.isHittable)
+        XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Örnek Kanal 1'")).firstMatch.isHittable)
+    }
+
     @MainActor
     func testKanalMenusu() {
         let app = open("kanal")

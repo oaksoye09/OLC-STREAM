@@ -8,7 +8,7 @@ struct MultiScreen: Hashable {}
 /// Aynı anda 2 veya 4 kanal. Yalnızca seçili ekranın sesi açıktır.
 struct MultiScreenView: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.verticalSizeClass) private var verticalSizeClass
+    @State private var screen = ScreenShape.shared
     @AppStorage("cokluEkranSayisi") private var savedCount = 2
     @AppStorage(LiveSettings.controlSeconds) private var controlSeconds = LiveSettings.defaultControlSeconds
     @State private var screens = (0..<4).map { _ in ChannelScreen() }
@@ -20,7 +20,7 @@ struct MultiScreenView: View {
     /// Ekran açılınca başlayacak kanallar.
     var channels: [MediaItem] = []
 
-    private var isLandscape: Bool { verticalSizeClass == .compact }
+    private var isLandscape: Bool { screen.isLandscape }
     private var count: Int { savedCount == 4 ? 4 : 2 }
 
     var body: some View {
@@ -63,6 +63,7 @@ struct MultiScreenView: View {
         .statusBarHidden(isLandscape)
         .persistentSystemOverlays(isLandscape ? .hidden : .automatic)
         .stopsRadio()
+        .measuresScreen()
         .sheet(item: $choosing) { screen in
             ChannelPicker { open($0, on: screen) }
         }
