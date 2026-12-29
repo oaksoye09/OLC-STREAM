@@ -34,7 +34,7 @@ enum BackupSettings {
         SecureDNS.storageKey, SecureDNS.customKey, AppColor.iconKey, IconTheme.storageKey, IconGroup.skippedKey, AppColor.alwaysDarkKey, AppColor.dailyKey, AppColor.menuKey,
         SubtitleStyle.colorKey, SubtitleStyle.backgroundKey, SubtitleStyle.sizeKey, SubtitleStyle.weightKey, SubtitleStyle.fontKey, SubtitleStyle.edgeKey, SubtitleStyle.positionKey, SubtitleStyle.languageKey,
         LiveSettings.floating, MainTab.storageKey, ColorMode.storageKey, TextStyle.storageKey, TextScale.storageKey, PosterSize.storageKey,
-        EpisodeLayout.storageKey, HomeRow.storageKey, HomeRow.hiddenKey, CategoryRules.hiddenKey, LiveSettings.skip, LiveSettings.guideShift, LiveSettings.background, OnAirFilms.previewKey, TitlePreview.enabledKey, SongMix.enabledKey, PreviewSound.key, PreviewSound.radioKey, CardOrder.key, CardDuration.key,
+        EpisodeLayout.storageKey, HomeRow.storageKey, HomeRow.hiddenKey, CategoryRules.hiddenKey, LiveSettings.skip, LiveSettings.guideShift, LiveSettings.background, OnAirFilms.previewKey, TitlePreview.enabledKey, SongMix.enabledKey, PreviewSound.key, PreviewSound.radioKey, CardOrder.key, CardDuration.key, FloatingTour.opensItselfKey,
         LandscapeStart.storageKey, AudioLanguage.storageKey, StreamIdentity.storageKey, NewContentNotice.enabledKey, PictureRatio.storageKey, PauseInfo.enabledKey, Notifier.followedKey,
     ] + LockSection.allCases.map(\.key)
 
@@ -85,8 +85,33 @@ enum BackupCipher {
         return try JSONDecoder().decode(Backup.self, from: content)
     }
 
+    private static let accountSignature = Data("OLCH1".utf8)
+
+    /// Üyelik hesabına giden içerik: sıkıştırılır, sonra telefondan çıkmayan anahtarla şifrelenir.
+    @concurrent
+    static func seal(_ backup: Backup, key: SymmetricKey) async throws -> Data {
+        let content = try (JSONEncoder().encode(backup) as NSData).compressed(using: .zlib) as Data
+        guard let sealed = try AES.GCM.seal(content, using: key, authenticating: accountSignature).combined else {
+            throw BackupError.notABackup
+        }
+        return accountSignature + sealed
+    }
+
+    @concurrent
+    static func open(_ data: Data, key: SymmetricKey) async throws -> Backup {
+        guard data.starts(with: accountSignature) else { throw BackupError.notABackup }
+        let content: Data
+        do {
+            let box = try AES.GCM.SealedBox(combined: Data(data.dropFirst(accountSignature.count)))
+            content = try AES.GCM.open(box, using: key, authenticating: accountSignature)
+        } catch {
+            throw BackupError.wrongPassword
+        }
+        return try JSONDecoder().decode(Backup.self, from: (content as NSData).decompressed(using: .zlib) as Data)
+    }
+
     /// Paroladan anahtar üretir. Yüksek tekrar sayısı parola denemeyi yavaşlatır.
-    private static func key(password: String, salt: Data) throws -> SymmetricKey {
+    static func key(password: String, salt: Data) throws -> SymmetricKey {
         let passwordBytes = Array(password.utf8)
         let saltBytes = Array(salt)
         var derived = [UInt8](repeating: 0, count: kCCKeySizeAES256)

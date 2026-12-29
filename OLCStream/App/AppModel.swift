@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 import Observation
 import StreamCore
@@ -439,6 +440,35 @@ final class AppModel {
         }
         save()
         Task { for kind in requested.union([.live]) { await load(kind) } }
+    }
+
+    /// Üyelik hesabındaki içeriği bu telefondakiyle birleştirir. `base`, iki tarafın en son aynı olduğu hâldir:
+    /// yalnızca ona bakılarak "burada silindi" ile "orada eklendi" ayırt edilebilir.
+    func merge(_ remote: Backup, base: SyncBase?, key: SymmetricKey) throws {
+        let here = try SyncBase(makeBackup(), key: key)
+        let there = try SyncBase(remote, key: key)
+        let accounts = SyncChanges(local: here.accounts, remote: there.accounts, base: base?.accounts)
+        let favorites = SyncChanges(local: here.favorites, remote: there.favorites, base: base?.favorites)
+        let recents = SyncChanges(local: here.recents, remote: there.recents, base: base?.recents)
+        for source in sources where accounts.removed.contains(source.id.uuidString) { remove(source) }
+        for entry in remote.entries where accounts.updated.contains(entry.source.id.uuidString) {
+            guard let index = sources.firstIndex(where: { $0.id == entry.source.id }) else { continue }
+            if let secret = entry.secret { try secrets.save(secret, for: entry.source.id) }
+            if let playlist = entry.playlist { try store.savePlaylist(playlist, for: entry.source.id) }
+            plexClients[entry.source.id] = nil
+            addonClients[entry.source.id] = nil
+            stalkerClients[entry.source.id] = nil
+            sources[index] = entry.source
+        }
+        allFavorites.removeAll { favorites.removed.contains($0.id) }
+        allRecents.removeAll { recents.removed.contains($0.id) }
+        // Ayar burada değiştirildiyse buradaki kalır.
+        let keepsSettings = base.map { $0.settings != here.settings } ?? false
+        try restore(Backup(
+            entries: remote.entries.filter { accounts.added.contains($0.source.id.uuidString) },
+            favorites: remote.favorites.filter { favorites.added.contains($0.id) },
+            recents: remote.recents.filter { recents.added.contains($0.id) },
+            orders: remote.orders, progress: remote.progress, settings: keepsSettings ? nil : remote.settings))
     }
 
     // MARK: - İçerik

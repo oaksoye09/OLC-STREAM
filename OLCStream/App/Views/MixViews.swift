@@ -47,7 +47,10 @@ struct MixCarousel<Item: Identifiable, Accessory: View, Card: View>: View where 
     }
 
     /// Uygulamadan çıkılırken ses kesilmez, yoksa iPhone arka planda yeniden başlatmaya izin vermeyebilir.
-    private var isActive: Bool { isTabVisible && !isOpening && !isStopped && scenePhase != .background && !floating.isOn }
+    /// Pencereye geçecek kart da kapatılmaz, iPhone onu arka plana geçerken alır.
+    private var isActive: Bool {
+        isTabVisible && !isOpening && !isStopped && !floating.isOn && (scenePhase != .background || floating.armedOwner == owner)
+    }
     private var windowTour: LockTour? {
         guard let tour = floatingTour ?? lockTour, tour.section != .radio else { return nil }
         return LockTour(section: tour.section, isAudible: hasSound, tracks: tour.tracks)
@@ -95,15 +98,38 @@ struct MixCarousel<Item: Identifiable, Accessory: View, Card: View>: View where 
         .onChange(of: windowTour?.isAudible) { _, isAudible in
             if floating.owner == owner, let isAudible { floating.setAudible(isAudible) }
         }
-        .onChange(of: current) { started = nil }
-        .onChange(of: isActive) { started = nil }
+        .onChange(of: current) {
+            started = nil
+            floating.disarm(owner)
+        }
+        .onChange(of: isActive) {
+            started = nil
+            if !isActive { floating.disarm(owner) }
+        }
+        .onDisappear { floating.disarm(owner) }
         .onChange(of: scenePhase) { _, phase in
-            if phase == .active { RadioPlayer.shared.endLockTour() }
-            guard phase == .background, !floating.isOn, let lockTour, isTabVisible, !isOpening, !isStopped else { return }
-            RadioPlayer.shared.startLockTour(lockTour, from: current)
+            if phase == .active {
+                RadioPlayer.shared.endLockTour()
+                // Kendiliğinden açılan pencere dönünce kapanır, kartlar kaldığı yerden sürer. Beğenilip kalınan yayın açık kalır.
+                if floating.owner == owner, floating.openedItself, !floating.isHeld { floating.stop() }
+            }
+            guard phase == .background, !floating.isOn, isTabVisible, !isOpening, !isStopped else { return }
+            guard floating.armedOwner == owner else { return continueWithSound(from: current) }
+            // Ana ekrana çıkınca pencere açılır. Ekran kilitlendiyse açılmaz, o zaman yalnızca ses sürer.
+            let time = UIApplication.shared.beginBackgroundTask()
+            Task {
+                try? await Task.sleep(for: .seconds(1))
+                if UIApplication.shared.applicationState == .background, !floating.isOn {
+                    floating.disarm(owner)
+                    continueWithSound(from: current)
+                }
+                UIApplication.shared.endBackgroundTask(time)
+            }
         }
         .onReceive(NotificationCenter.default.publisher(for: .previewStarted)) { ready in
-            if ready.object as? String == current { started = current }
+            guard let current, ready.object as? String == current else { return }
+            started = current
+            if isActive, let windowTour { floating.arm(windowTour, id: current, owner: owner) }
         }
         // Kapalı kanalın önünde beklenmez.
         .onReceive(NotificationCenter.default.publisher(for: .channelPreviewFailed)) { failed in
@@ -121,6 +147,10 @@ struct MixCarousel<Item: Identifiable, Accessory: View, Card: View>: View where 
             guard (try? await Task.sleep(for: chosenSeconds > 0 ? .seconds(chosenSeconds) : pause)) != nil else { return }
             advance(from: current, in: ids)
         }
+    }
+
+    private func continueWithSound(from current: String?) {
+        if let lockTour { RadioPlayer.shared.startLockTour(lockTour, from: current) }
     }
 
     private func advance(from current: String?, in ids: [String]) {
@@ -193,12 +223,16 @@ enum CardDuration {
 struct DurationMenu: View {
     /// Verilirse menüde "arka planda sürsün" anahtarı da bulunur.
     var section: LockSection?
+    @AppStorage(FloatingTour.opensItselfKey) private var opensWindow = true
     @AppStorage(CardDuration.key) private var seconds = CardDuration.automatic
 
     var body: some View {
         Menu {
             // Liste uzun, anahtar altta kalınca görünmüyor.
-            if let section { LockToggle("Kilitliyken ve arka planda sürsün", section: section) }
+            if let section {
+                LockToggle("Kilitliyken ve arka planda sürsün", section: section)
+                if section != .radio, FloatingTour.shared.isSupported { Toggle("Çıkınca küçük pencere açılsın", isOn: $opensWindow) }
+            }
             Picker("Geçiş süresi", selection: $seconds) {
                 ForEach([CardDuration.automatic] + CardDuration.choices, id: \.self) { Text(CardDuration.title($0)).tag($0) }
             }
@@ -425,6 +459,7 @@ struct TitlePreview: View {
                 // Açılmayan başlığın önünde uzun beklenmez.
                 guard start.duration(to: .now) < .seconds(12) else { break }
                 if let url = await address(of: copy), !Task.isCancelled, await play(url) {
+                    FloatingTour.shared.offer(embedded == nil ? player : nil, id: item.id)
                     NotificationCenter.default.post(name: .previewStarted, object: item.id)
                     return onReady()
                 }
@@ -447,6 +482,8 @@ struct TitlePreview: View {
     }
 
     private func close() {
+        // Kart küçük pencereye geçtiyse orada oynamayı sürdürür.
+        if FloatingTour.shared.isUsing(player) { return }
         player.replaceCurrentItem(with: nil)
         embedded?.stop()
         embedded = nil

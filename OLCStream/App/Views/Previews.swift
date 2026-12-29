@@ -103,6 +103,7 @@ struct SilentChannel: View {
                 // Sunucunun eski bağlantıyı bırakması beklenir, çoğu hesap tek bağlantıya izin verir.
                 if attempt > 0 { guard (try? await Task.sleep(for: .seconds(1))) != nil else { return } }
                 if await open() {
+                    FloatingTour.shared.offer(embedded == nil ? player : nil, id: item.id)
                     NotificationCenter.default.post(name: .previewStarted, object: item.id)
                     return onReady()
                 }
@@ -116,6 +117,8 @@ struct SilentChannel: View {
     }
 
     private func close() {
+        // Kart küçük pencereye geçtiyse orada oynamayı sürdürür.
+        if FloatingTour.shared.isUsing(player) { return }
         player.replaceCurrentItem(with: nil)
         embedded?.stop()
         embedded = nil
@@ -166,17 +169,24 @@ struct PreviewLayer: UIViewRepresentable {
         var playerLayer: AVPlayerLayer { layer as! AVPlayerLayer }
     }
 
+    /// Oynatıcının ekrandaki görüntüsü. Küçük pencere ondan doğar.
+    @MainActor private static let views = NSMapTable<AVPlayer, LayerView>.weakToWeakObjects()
+
+    @MainActor static func view(of player: AVPlayer) -> LayerView? { views.object(forKey: player) }
+
     let player: AVPlayer
 
     func makeUIView(context: Context) -> LayerView {
         let view = LayerView()
         view.playerLayer.player = player
+        Self.views.setObject(view, forKey: player)
         return view
     }
 
     func updateUIView(_ view: LayerView, context: Context) {}
 
     static func dismantleUIView(_ view: LayerView, coordinator: ()) {
+        if let player = view.playerLayer.player, FloatingTour.shared.isUsing(player) { return FloatingTour.shared.keep(view) }
         view.playerLayer.player?.replaceCurrentItem(with: nil)
     }
 }

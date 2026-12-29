@@ -29,6 +29,8 @@ struct LockTrack {
     var startsInside = false
     /// Kameraların sesi açılmaz.
     var isSilent = false
+    /// Küçük pencerede beğenilince sayfası açılacak içerik.
+    var item: MediaItem?
     /// Adres ancak sırası gelince istenir.
     let station: @MainActor () async -> RadioStation?
 
@@ -42,6 +44,7 @@ struct LockTrack {
     @MainActor
     init(_ item: MediaItem, model: AppModel) {
         id = item.id
+        self.item = item
         startsInside = item.kind != .live
         station = {
             guard let url = await Self.address(of: item, model: model) else { return nil }
