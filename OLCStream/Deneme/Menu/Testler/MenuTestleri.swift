@@ -93,6 +93,28 @@ final class MenuTestleri: XCTestCase {
         XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Örnek Kanal 1'")).firstMatch.isHittable)
     }
 
+    /// Canlı > Spor > kategori aynı sayfada açılır, oradan açılan kanal yatayda bütün ekranı kaplar.
+    @MainActor
+    func testGruptanKanal() {
+        let app = open("canli")
+        let group = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Spor,'")).firstMatch
+        XCTAssert(group.waitForExistence(timeout: 30))
+        for _ in 0..<5 where !group.isHittable { app.swipeUp() }
+        group.tap()
+        let category = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'bein'")).firstMatch
+        XCTAssert(category.waitForExistence(timeout: 10))
+        category.tap()
+        save("grup-acik", app)
+        let channels = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Örnek Kanal'")).allElementsBoundByIndex
+        channels.last { $0.isHittable }?.tap()
+        XCTAssert(app.buttons["Kalite, kaynak ve oynatıcı"].firstMatch.waitForExistence(timeout: 15))
+        XCUIDevice.shared.orientation = .landscapeLeft
+        defer { XCUIDevice.shared.orientation = .portrait }
+        sleep(3)
+        save("yatay-grup-kanal", app)
+        XCTAssertFalse(app.navigationBars.firstMatch.isHittable)
+    }
+
     @MainActor
     func testKanalMenusu() {
         let app = open("kanal")
