@@ -91,6 +91,11 @@ public struct TitleCatalog: Sendable {
 
     public var hasTMDBKey: Bool { tmdb != nil }
 
+    /// Oyuncunun TMDB'deki yapımları. Anahtar yoksa veya oyuncu orada yoksa boş döner.
+    public func works(of actor: String) async throws -> [TitleInfo] {
+        try await tmdb?.works(of: actor) ?? []
+    }
+
     /// `page` sıfırdan başlar. Liste bittiğinde boş döner.
     public func titles(of shelf: TitleShelf, page: Int = 0) async throws -> [TitleInfo] {
         if let tmdb { return try await tmdb.titles(shelf.content, shelf.kind, page: page) }

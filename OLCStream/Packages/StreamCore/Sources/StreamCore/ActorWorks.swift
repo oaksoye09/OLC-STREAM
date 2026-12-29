@@ -15,7 +15,26 @@ public struct ActorWorks: Sendable {
         async let films = guide.search(actor, kind: .movie)
         async let series = guide.search(actor, kind: .series)
         // Aramada oyuncuyu anlatan belgeseller de çıkar.
-        return try await (films + series).filter { !$0.name.searchKey.contains(actor.searchKey) }
+        let found = try await (films + series).filter { !$0.name.searchKey.contains(actor.searchKey) }
+        return await played(by: actor, in: found)
+    }
+
+    /// Arama, adı bulamayınca benzer yazılan filmleri döndürür ("Önder Selen" için "Under the Sun").
+    /// Bu yüzden yalnızca oyuncu listesinde adı geçenler kalır.
+    private func played(by actor: String, in titles: [TitleInfo]) async -> [TitleInfo] {
+        let key = actor.titleKey
+        let confirmed = await withTaskGroup(of: String?.self) { group in
+            for title in titles {
+                group.addTask { [guide] in
+                    let cast = (try? await guide.info(title.id, kind: title.kind))?.cast ?? []
+                    return cast.contains { $0.titleKey == key } ? title.id : nil
+                }
+            }
+            var ids = Set<String>()
+            for await id in group { if let id { ids.insert(id) } }
+            return ids
+        }
+        return titles.filter { confirmed.contains($0.id) }
     }
 
     /// Vikiveri'deki bütün yapımlar, en bilinen başta. Türkçe adları da verir, cevabı birkaç saniye sürebilir.

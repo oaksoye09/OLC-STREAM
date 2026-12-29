@@ -15,7 +15,45 @@ private struct Wikidata: HTTPFetching {
     }
 }
 
+private struct Pages: HTTPFetching {
+    let pages: [String: String]
+
+    func data(for request: HTTPRequest) async throws -> Data {
+        let address = request.url.absoluteString
+        guard let page = pages.first(where: { address.contains($0.key) }) else { throw SourceError.unexpectedResponse }
+        return Data(page.value.utf8)
+    }
+}
+
 @Suite struct ActorWorksTests {
+    /// "Önder Selen" araması "Under the Sun" gibi benzer yazılan filmleri döndürüyordu.
+    @Test func leavesOutTitlesTheActorIsNotIn() async throws {
+        let http = Pages(pages: [
+            "catalog/movie": #"{"metas":[{"id":"tt1","name":"Under the Sun"},{"id":"tt2","name":"Bizim Film"}]}"#,
+            "catalog/series": #"{"metas":[]}"#,
+            "meta/movie/tt1": #"{"meta":{"id":"tt1","name":"Under the Sun","cast":["Rolf Lassgård"]}}"#,
+            "meta/movie/tt2": #"{"meta":{"id":"tt2","name":"Bizim Film","cast":["Onder Selen"]}}"#,
+        ])
+        #expect(try await ActorWorks(http: http).popular("Önder Selen").map(\.id) == ["tt2"])
+    }
+
+    @Test func readsWorksFromTMDB() async throws {
+        let http = Pages(pages: [
+            "search/person": #"{"results":[{"id":5,"name":"Önder Selenay"},{"id":7,"name":"Önder Selen"}]}"#,
+            "person/7/combined_credits": #"""
+                {"cast":[
+                  {"id":1,"media_type":"tv","name":"Jasmine","original_name":"Jasmine","vote_count":3,"first_air_date":"2025-12-12","genre_ids":[18]},
+                  {"id":1,"media_type":"movie","title":"Güneş","original_title":"The Sun","vote_count":9,"genre_ids":[]},
+                  {"id":2,"media_type":"tv","name":"Sohbet","vote_count":99,"genre_ids":[10767]}]}
+                """#,
+        ])
+        let works = try await TitleCatalog(http: http, tmdbKey: "k").works(of: "Önder Selen")
+        #expect(works.map(\.name) == ["Güneş", "Jasmine"])
+        #expect(works.map(\.kind) == [.movie, .series])
+        #expect(works.map(\.originalName) == ["The Sun", nil])
+        #expect(try await TitleCatalog(http: http, tmdbKey: "").works(of: "Önder Selen").isEmpty)
+    }
+
     @Test func readsTurkishAndOriginalNames() async throws {
         let works = try await ActorWorks(http: Wikidata()).all("Kate \"Winslet")
         #expect(works.map(\.name) == ["Titanik", "Maria", "The Regime"])
