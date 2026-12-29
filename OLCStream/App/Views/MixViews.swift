@@ -406,65 +406,6 @@ struct StopButton: View {
     }
 }
 
-/// Canlı'nın en üstü: kanallar listedeki sırasıyla, karışık açıksa bütün hesaplardan rastgele. Sıra bitince yenileri gelir.
-struct ChannelMix: View {
-    @Environment(AppModel.self) private var model
-    @Environment(RadioPlayer.self) private var radio
-    @AppStorage(OnAirFilms.previewKey) private var showsPreview = true
-    @AppStorage(PreviewSound.key) private var hasSound = PreviewSound.isOnAtFirst
-    @State private var channels: [MediaItem] = []
-    @AppStorage(CardOrder.key) private var isShuffled = false
-    /// Sırayla giderken kalınan yer.
-    @AppStorage("kanalKartSayfasi") private var page = 0
-    @State private var round = Int(Date.now.timeIntervalSince1970 / 60)
-
-    var body: some View {
-        Group {
-            if channels.isEmpty {
-                // `task` bağlanacak bir görünüm ister.
-                Color.clear.frame(height: 0)
-            } else {
-                MixCarousel(section: .live, title: "Kanallarda ne var?", items: channels, pause: .seconds(25), waitsForPlayback: showsPreview && !radio.isOn, finished: {
-                    if isShuffled { round += 1 } else { page += 1 }
-                }, lockTour: LockTour(section: .live, isAudible: showsPreview && hasSound, tracks: lockTracks), holdsOnCard: true) {
-                    HStack(spacing: 8) {
-                        if showsPreview { PreviewSoundButton() }
-                        ShuffleButton()
-                    }
-                } card: { channel, isCentered in
-                    NavigationLink(value: channel) {
-                        ChannelBigCard(
-                            channel: channel, live: isCentered && showsPreview && !radio.isOn ? channel : nil,
-                            showsProgramme: true)
-                    }
-                }
-            }
-        }
-        .onChange(of: isShuffled) { round += 1 }
-        .task(id: "\(isShuffled)-\(isShuffled ? round : page)-\(model.isLoading(.live))") {
-            // Hesaplar gelirken gösterilen kanallar yerinde kalır.
-            guard channels.isEmpty || !model.isLoading(.live), let catalog = model.catalog(of: .live) else { return }
-            let (isShuffled, round, page) = (self.isShuffled, self.round, self.page)
-            let next = await Task.detached {
-                isShuffled ? catalog.channelMix(round: round, count: 12) : catalog.channelsInOrder(page: page, count: 12)
-            }.value
-            if !Task.isCancelled, !next.isEmpty { channels = next }
-        }
-    }
-}
-
-extension ChannelMix {
-    /// Görünen kanallar, ardından sıradakiler.
-    private func lockTracks() -> [LockTrack] {
-        guard let catalog = model.catalog(of: .live) else { return [] }
-        let more = isShuffled
-            ? catalog.channelMix(round: round + 1, count: 100)
-            : (1...8).flatMap { catalog.channelsInOrder(page: page + $0, count: 12) }
-        var seen = Set<String>()
-        return (channels + more).filter { seen.insert($0.id).inserted }.map { LockTrack($0, model: model) }
-    }
-}
-
 /// Ana sayfa, Film ve Dizi'nin en üstü. Ortadakinin içinden bir bölüm oynar, süre dolunca sıradakine geçer.
 struct TitleMix<Accessory: View>: View {
     @Environment(\.isTabVisible) private var isTabVisible

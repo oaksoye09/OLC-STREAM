@@ -286,7 +286,6 @@ private struct CatalogList: View {
 
     @ViewBuilder
     private var liveLists: some View {
-        ChannelMix()
         recentShelf
         OnAirFilms(allowsPreview: false)
         favoriteShelf

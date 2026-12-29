@@ -6,7 +6,7 @@ struct StabilityPicker: View {
     @AppStorage(LiveSettings.buffer) private var buffer = 0
 
     var body: some View {
-        Picker(selection: Binding(get: { PlaybackStability(buffer: buffer, opensFast: opensFast) }, set: choose)) {
+        Picker(selection: Binding(get: { PlaybackStability(buffer: buffer, opensFast: opensFast) }, set: { choose($0) })) {
             ForEach(PlaybackStability.allCases) { Text($0.name).tag($0) }
         } label: {
             Label("Oynatma kararlılığı", systemImage: "gauge.with.dots.needle.50percent")
@@ -85,7 +85,8 @@ struct LiveSettingsView: View {
                 Text("Kapalıyken Radyo sekmesinden çıkınca radyo susar. Açıkken seçtiğin radyo sürer, düğmeleri sayfanın altında durur.")
             }
             Section {
-                ForEach(LockSection.allCases) { LockToggle($0.title, section: $0) }
+                // Canlı'nın üstünde artık geçen kartlar yok.
+                ForEach(LockSection.allCases.filter { $0 != .live }) { LockToggle($0.title, section: $0) }
             } header: {
                 Text("Otomatik geçiş kilitliyken sürsün")
             } footer: {
@@ -157,14 +158,14 @@ struct LiveSettingsView: View {
                 Text("Açılış, uygulamayı bir sonraki açışında geçerli olur. Kendiliğinden başlatma açıkken Canlı'ya geçince son izlediğin kanal hemen oynar.")
             }
             Section {
-                Toggle("Canlı'da kanal ön izlemesi", isOn: $showsPreview)
+                Toggle("Kanal ön izlemesi", isOn: $showsPreview)
                 Toggle("Film ve Dizi'de ön izleme", isOn: $previewsTitles)
                 Toggle("Radyoda çalan şarkılar", isOn: $showsSongs)
                 Toggle("Ön izlemelerin sesi", isOn: $previewsHaveSound)
             } header: {
                 Text("Ön izleme")
             } footer: {
-                Text("Sekmelerin en üstündeki kartlarda kanal, film ve dizi oynar, radyolar sırayla gezilir. Mobil internet harcar ve hesabının bir bağlantısını kullanır. Kapalıyken kartlarda resim görünür. Kartlar sessiz gelir, sesi yanlarındaki hoparlörden de açabilirsin.")
+                Text("Kartlarda film, dizi ve ücretsiz kanallar oynar, radyolar sırayla gezilir. Mobil internet harcar ve hesabının bir bağlantısını kullanır. Kapalıyken kartlarda resim görünür. Kartlar sessiz gelir, sesi yanlarındaki hoparlörden de açabilirsin.")
             }
             Section {
                 StabilityPicker().labelStyle(.titleOnly)

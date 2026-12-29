@@ -22,17 +22,6 @@ extension Catalog {
         }
         return mix
     }
-
-    /// Kanallar listedeki sırasıyla, sayfa sayfa. Son sayfadan sonra başa döner.
-    public func channelsInOrder(page: Int, count: Int) -> [MediaItem] {
-        let grouped = liveSections.filter { $0.group != .radio && $0.group != .abroad }.flatMap(\.sections).flatMap(\.items)
-        var seen = Set<String>()
-        let channels = (grouped.isEmpty ? sections.flatMap(\.items) : grouped).filter { seen.insert($0.id).inserted }
-        guard !channels.isEmpty, count > 0 else { return [] }
-        let pages = (channels.count + count - 1) / count
-        let start = (page % pages + pages) % pages * count
-        return Array(channels[start..<min(start + count, channels.count)])
-    }
 }
 
 /// SplitMix64: başlangıcı verilebilen küçük rastgele sayı üreteci.
