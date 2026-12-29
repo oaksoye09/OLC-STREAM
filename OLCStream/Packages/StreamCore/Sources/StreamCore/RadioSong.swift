@@ -16,6 +16,7 @@ public struct RadioSong: Hashable, Sendable {
         let text = Self.repaired(streamTitle, isTurkish: isTurkish).trimmingCharacters(in: .whitespacesAndNewlines)
         // Bazı radyolar şarkı yerine boş ayraç veya site adresi gönderir.
         guard text.contains(where: \.isLetter), !text.lowercased().hasPrefix("http") else { return nil }
+        guard !Self.isSlogan(text) else { return nil }
         let parts = text.components(separatedBy: " - ").map { $0.trimmingCharacters(in: .whitespaces) }
         if parts.count >= 2, !parts[0].isEmpty {
             let title = parts.dropFirst().joined(separator: " - ")
@@ -23,6 +24,12 @@ public struct RadioSong: Hashable, Sendable {
         } else {
             self.init(title: text, artist: "")
         }
+    }
+
+    /// Reklam arasında veya sürekli, şarkı yerine gönderilen tanıtım: "Türkiye'nin En Güçlü Sesi - İstanbul'un Sesi".
+    private static func isSlogan(_ text: String) -> Bool {
+        let key = text.searchKey.replacingOccurrences(of: "’", with: "'")
+        return key.hasPrefix("turkiye'nin ") || key.hasPrefix("turkiyenin en ") || key.hasSuffix("'un sesi") || key.hasSuffix("'nin sesi")
     }
 
     /// Telefon yazıyı Latin-1 sanarak okuyunca bozulan harfleri düzeltir.

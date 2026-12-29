@@ -13,16 +13,17 @@ public struct ArtistArtwork: Sendable {
 
     public func artwork(for artist: String, title: String) async -> URL? {
         let artistKey = Self.key(artist)
-        let titleKey = Self.key(title)
         guard !artistKey.isEmpty else { return nil }
         // Tek arama: sanatçı + şarkı. Eşleşen sonucun kapağı.
-        if let url = await find(term: "\(artist) \(title)") { return url }
+        if let url = await find(term: "\(artist) \(title)", by: [artist, title]) { return url }
         // Sanatçının başka bir şarkısı: kapak yine sanatçıya ait olur.
-        if let url = await find(term: artist) { return url }
+        if let url = await find(term: artist, by: [artist]) { return url }
         return nil
     }
 
-    private func find(term: String) async -> URL? {
+    /// iTunes aranana benzeyen bir şey bulamazsa ilgisiz şarkılar döner: yalnızca şarkıcısı tutan sonuç alınır.
+    /// Bazı radyolar şarkı ile şarkıcıyı ters sırada gönderir, bu yüzden iki ad da denenir.
+    private func find(term: String, by names: [String]) async -> URL? {
         var components = URLComponents(string: "https://itunes.apple.com/search")
         components?.queryItems = [
             URLQueryItem(name: "term", value: term),
@@ -35,6 +36,7 @@ public struct ArtistArtwork: Sendable {
             let data = try await http.data(for: HTTPRequest(url: url))
             let answer = try JSONDecoder().decode(Answer.self, from: data)
             for result in answer.results {
+                guard let artist = result.artistName, names.contains(where: { Self.isSame(artist, $0) }) else { continue }
                 if let artwork = result.artworkUrl100, let sized = Self.bigger(artwork) {
                     return sized
                 }
@@ -43,6 +45,16 @@ public struct ArtistArtwork: Sendable {
             return nil
         }
         return nil
+    }
+
+    /// Biri öbürünün içinde bütün sözcükleriyle geçiyorsa aynıdır: "Murat Boz" ile "Murat Boz feat. Ebru Gündeş".
+    static func isSame(_ first: String, _ second: String) -> Bool {
+        func words(_ text: String) -> String {
+            " " + text.searchKey.split { !$0.isLetter && !$0.isNumber }.joined(separator: " ") + " "
+        }
+        let (first, second) = (words(first), words(second))
+        guard first.count > 2, second.count > 2 else { return false }
+        return first.contains(second) || second.contains(first)
     }
 
     /// 100x100 kapağı 600x600 yapar.
