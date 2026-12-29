@@ -8,7 +8,7 @@ struct RainWidget: Widget {
     var body: some WidgetConfiguration {
         AppIntentConfiguration(kind: "yagmur", intent: RainChoice.self, provider: RainWidgetProvider()) { entry in
             RainWidgetView(entry: entry)
-                .modifier(WeatherSky(weather: entry.weather, sun: entry.sun, background: .sky))
+                .modifier(WeatherSky(weather: entry.weather, sun: entry.sun, background: entry.background))
                 .widgetURL(URL(string: "olcstream://sayfa/hava"))
         }
         .configurationDisplayName("Yağmura kalan süre")
@@ -26,13 +26,20 @@ struct RainChoice: WidgetConfigurationIntent {
     @Parameter(title: "İl, ilçe veya bölge")
     var place: String?
 
+    @Parameter(title: "Arka plan", default: .sky)
+    var background: WeatherBackground
+
     static var parameterSummary: some ParameterSummary {
         When(\.$isAutomatic, .equalTo, true) {
-            Summary { \.$isAutomatic }
+            Summary {
+                \.$isAutomatic
+                \.$background
+            }
         } otherwise: {
             Summary {
                 \.$isAutomatic
                 \.$place
+                \.$background
             }
         }
     }
@@ -59,6 +66,7 @@ private struct RainWidgetProvider: AppIntentTimelineProvider {
         var weather = WeatherChoice()
         weather.isAutomatic = choice.isAutomatic
         weather.place = choice.place
+        weather.background = choice.background
         return await WeatherWidgetProvider().entry(for: weather)
     }
 }
@@ -103,7 +111,7 @@ private struct RainWidgetView: View {
             }
             .lineLimit(1)
             .minimumScaleFactor(0.6)
-            .foregroundStyle(entry.weather == nil ? Color.primary : .white)
+            .foregroundStyle(entry.weather == nil || entry.background == .system ? Color.primary : .white)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         }
     }

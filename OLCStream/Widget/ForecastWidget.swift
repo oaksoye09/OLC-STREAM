@@ -32,12 +32,16 @@ struct ForecastChoice: WidgetConfigurationIntent {
     @Parameter(title: "Simge stili", default: .filled)
     var symbols: WeatherSymbols
 
+    @Parameter(title: "İki saatte bir", default: false)
+    var isEveryTwoHours: Bool
+
     static var parameterSummary: some ParameterSummary {
         When(\.$isAutomatic, .equalTo, true) {
             Summary {
                 \.$isAutomatic
                 \.$background
                 \.$symbols
+                \.$isEveryTwoHours
             }
         } otherwise: {
             Summary {
@@ -45,6 +49,7 @@ struct ForecastChoice: WidgetConfigurationIntent {
                 \.$place
                 \.$background
                 \.$symbols
+                \.$isEveryTwoHours
             }
         }
     }
@@ -68,6 +73,7 @@ private struct ForecastWidgetProvider: AppIntentTimelineProvider {
         weather.place = choice.place
         weather.background = choice.background
         weather.symbols = choice.symbols
+        weather.isEveryTwoHours = choice.isEveryTwoHours
         weather.small = .forecast
         return weather
     }
