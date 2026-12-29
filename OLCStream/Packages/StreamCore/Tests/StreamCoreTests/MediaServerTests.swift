@@ -41,7 +41,7 @@ private actor FakeServer: HTTPFetching {
             "/Users/u1/Views": #"{"Items":[{"Id":"k1","Name":"Filmler","CollectionType":"movies"},{"Id":"k2","Name":"Diziler","CollectionType":"tvshows"}]}"#,
             "/Items": #"""
                 {"Items":[{"Id":"f1","Name":"Film","Genres":["Comedy"],"DateCreated":"2026-01-02T03:04:05.1234567Z","RunTimeTicks":54000000000,
-                "MediaSources":[{"Id":"m1","Container":"mkv"}]}],"TotalRecordCount":1}
+                "MediaSources":[{"Id":"m1","Container":"mkv","Size":7000}]}],"TotalRecordCount":1}
                 """#,
         ])
         let client = MediaServerClient(access: access, http: http)
@@ -54,6 +54,11 @@ private actor FakeServer: HTTPFetching {
         let streams = try await client.streams(id: "f1")
         #expect(streams.map(\.url.path) == ["/Videos/f1/stream.mkv", "/Videos/f1/master.m3u8"])
         #expect(PlaybackSupport.needsEmbeddedPlayer(streams[0].url))
+        let file = try await client.file(id: "f1")
+        #expect(file.request.url.absoluteString == "http://ev.test:8096/Items/f1/Download")
+        #expect(file.request.headers["X-Emby-Token"] == "anahtar")
+        #expect(file.fileExtension == "mkv")
+        #expect(file.size == 7000)
     }
 
     @Test func listsEpisodesAndSkips() async throws {

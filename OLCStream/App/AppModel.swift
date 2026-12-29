@@ -1186,10 +1186,15 @@ final class AppModel {
         sources.contains { $0.id == item.sourceID && $0.kind == .plex }
     }
 
-    /// Yalnızca kullanıcının Plex sunucusundaki dosyalar indirilir.
-    func canDownload(_ item: MediaItem) -> Bool { isPlex(item) }
+    /// Yalnızca kullanıcının kendi Plex, Jellyfin veya Emby sunucusundaki dosyalar indirilir.
+    func canDownload(_ item: MediaItem) -> Bool { isPlex(item) || isMediaServer(item) }
 
-    func plexFile(of item: MediaItem, episode: Episode?) async throws -> PlexFile {
+    func serverFile(of item: MediaItem, episode: Episode?) async throws -> ServerFile {
+        if let (client, itemID) = try mediaServer(item) {
+            // Bölümün kimliği yoksa dizinin tamamı istenmez.
+            guard let id = episode == nil ? itemID : episode?.addonID else { throw SourceError.unexpectedResponse }
+            return try await client.file(id: id)
+        }
         guard let id = episode?.id ?? item.remoteID else { throw SourceError.unexpectedResponse }
         return try await plexClient(for: item.sourceID).file(id: id)
     }

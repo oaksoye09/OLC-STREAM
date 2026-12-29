@@ -2,7 +2,7 @@ import Foundation
 import Observation
 import StreamCore
 
-/// Telefondaki videolar: kullanıcının kendi Plex sunucusundan indirdikleri ve Dosyalar'dan ekledikleri.
+/// Telefondaki videolar: kullanıcının kendi Plex, Jellyfin veya Emby sunucusundan indirdikleri ve Dosyalar'dan ekledikleri.
 /// Dosyalar uygulamasında, uygulamanın "Videolar" klasöründe de görünür.
 @MainActor
 @Observable
@@ -70,7 +70,7 @@ final class Downloads: NSObject {
 
     func progress(of title: String) -> Running? { running.first { $0.title == Self.fileTitle(title) } }
 
-    func download(_ file: PlexFile, title: String) {
+    func download(_ file: ServerFile, title: String) {
         let name = Self.fileTitle(title) + "." + file.fileExtension
         guard !running.contains(where: { $0.id == name }) else { return }
         if let size = file.size, let free = Self.freeSpace, size + 500_000_000 > free {
@@ -148,7 +148,7 @@ extension Downloads: URLSessionDownloadDelegate {
         var failure: String?
         let status = (downloadTask.response as? HTTPURLResponse)?.statusCode ?? 200
         if status == 401 || status == 403 {
-            failure = "Bu Plex sunucusu indirmeye izin vermiyor."
+            failure = "Bu sunucu indirmeye izin vermiyor. Sunucunda hesabına indirme izni verilmiş olmalı."
         } else if !(200..<300).contains(status) {
             failure = "Video indirilemedi. Sunucu dosyayı vermedi."
         } else {
