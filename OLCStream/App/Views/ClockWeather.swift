@@ -82,12 +82,14 @@ struct ClockWeatherBadge: View {
     @AppStorage(WeatherModel.dateKey) private var showsDate = true
     @AppStorage(WeatherModel.weatherKey) private var showsWeather = true
     @AppStorage(PlayerWeatherSpot.storageKey) private var spot = PlayerWeatherSpot.automatic
+    @AppStorage(WeatherModel.feelsKey) private var feels = false
 
     var body: some View {
         HStack(spacing: 8) {
             if spot != .hidden, showsWeather, let weather = model.weather {
-                Label(weather.temperatureText, systemImage: weather.symbol)
-                    .accessibilityLabel("Hava: \(weather.temperatureText), \(weather.summary)")
+                let temperature = model.temperatureText(feels: feels) ?? weather.temperatureText
+                Label(temperature, systemImage: weather.symbol)
+                    .accessibilityLabel("Hava: \(temperature), \(weather.summary)")
             }
             if spot != .hidden { DateClock(showsDate: showsDate, showsClock: showsClock) }
         }
@@ -225,6 +227,9 @@ struct ClockWeatherRow: View {
     @AppStorage(WeatherModel.dateKey) private var showsDate = true
     @AppStorage(WeatherModel.weatherKey) private var showsWeather = true
 
+    @AppStorage(WeatherModel.feelsKey) private var feels = false
+    @AppStorage(WeatherModel.hidesWarningsKey) private var hidesWarnings = false
+
     private var weather: Weather? { showsWeather ? model.weather : nil }
 
     private var isHere: Bool {
@@ -242,7 +247,7 @@ struct ClockWeatherRow: View {
                 HStack {
                     if let weather {
                         Label {
-                            Text([model.city, weather.temperatureText, weather.summary].compactMap { $0 }.joined(separator: " · "))
+                            Text([model.city, model.temperatureText(feels: feels), weather.summary].compactMap { $0 }.joined(separator: " · "))
                         } icon: {
                             Image(systemName: weather.symbol)
                         }
@@ -252,6 +257,11 @@ struct ClockWeatherRow: View {
                                 .fixedSize()
                                 .accessibilityLabel("Yağış olasılığı yüzde \(chance)")
                         }
+                    }
+                    if showsWeather, !hidesWarnings, let warning = model.details?.warnings.first {
+                        Image(systemName: "exclamationmark.triangle.fill")
+                            .foregroundStyle(.orange)
+                            .accessibilityLabel("Uyarı: \(warning.kind.title)")
                     }
                     Spacer()
                     DateClock(showsDate: showsDate, showsClock: showsClock).fontWeight(.semibold).monospacedDigit().layoutPriority(1)
@@ -263,6 +273,9 @@ struct ClockWeatherRow: View {
                 .padding(.vertical, 9)
                 .glass(in: .capsule)
                 .contentShape(.capsule)
+                .onTapGesture { if showsWeather { AppLinks.shared.open(.weather) } }
+                .accessibilityAddTraits(showsWeather ? .isButton : [])
+                .accessibilityHint(showsWeather ? "Hava sayfasını açar" : "")
                 .contextMenu {
                     Group {
                         Toggle("Saat", isOn: $showsClock)

@@ -25,6 +25,10 @@ struct WidgetFeed: Codable, Sendable {
         var picture: Data?
         /// Tek radyolu widget'ın başlattığı radyo. İleri düğmesiyle başkasına geçilse de o widget çalanı gösterir.
         var startedBy: String?
+        /// Radyolar kendiliğinden geçiyor. Eski kayıtlarda boştur.
+        var isMoving: Bool?
+        /// Geçişler sürerken bu radyoda kalındı.
+        var isPinned: Bool?
     }
 
     /// Takip edilen bir maç veya programın yayını.

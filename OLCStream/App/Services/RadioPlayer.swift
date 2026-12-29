@@ -58,6 +58,8 @@ final class RadioPlayer {
     private(set) var isHeld = false
     /// Kullanıcı kartların sesini her istediğinde artar.
     private(set) var tourRequests = 0
+    /// Geçişler sürerken bu radyoda kalınıyor.
+    private(set) var isPinned = false
     @ObservationIgnored private var scanning: Task<Void, Never>?
     @ObservationIgnored private var skipsStation = false
     /// Gezilen radyolar ve sıradaki yer. Widget'tan çalarken değiştirilebilir.
@@ -166,6 +168,10 @@ final class RadioPlayer {
                         let wanted = Int((scanSeconds ?? CardDuration.seconds(in: .radio, or: 10)) * 4)
                         guard heard < wanted, step < wanted + 32 else { break }
                         guard (try? await Task.sleep(for: .milliseconds(250))) != nil else { return }
+                        // Raptiye basılıyken süre işlemez.
+                        while isPinned, !skipsStation, isOn {
+                            guard (try? await Task.sleep(for: .milliseconds(250))) != nil else { return }
+                        }
                         if phase == .playing { heard += 1 }
                         // Açılmayan radyoda 8 saniyeden çok beklenmez.
                         if skipsStation || phase == .failed || (heard == 0 && step >= 32) { break }
@@ -299,6 +305,10 @@ final class RadioPlayer {
                     let wanted = CardDuration.isOff(in: lockCards) ? 1_000_000 : Int(CardDuration.seconds(in: lockCards, or: lockSection == .radio ? 12 : 25) * 4)
                     for step in 0..<(wanted + 56) where heard < wanted {
                         guard (try? await Task.sleep(for: .milliseconds(250))) != nil else { return }
+                        // Raptiye basılıyken süre işlemez.
+                        while isPinned, !skipsStation, isOn {
+                            guard (try? await Task.sleep(for: .milliseconds(250))) != nil else { return }
+                        }
                         if phase == .playing {
                             heard += 1
                             if heard == 1, track.startsInside { await seekInside() }
@@ -331,12 +341,14 @@ final class RadioPlayer {
         scanning = nil
         isScanning = false
         isTouring = false
+        isPinned = false
     }
 
     private func tune(to station: RadioStation, in list: [RadioStation]) {
         FloatingTour.shared.stop()
         self.list = list
         self.station = station
+        isPinned = false
         if let tourList, !station.isFromAccount, tourStations.contains(where: { $0.id == station.id }) {
             UserDefaults.standard.set(station.id, forKey: Self.lastKey(tourList))
         }
@@ -356,6 +368,12 @@ final class RadioPlayer {
     }
 
     // MARK: - Widget
+
+    func togglePin() {
+        guard isScanning, isOn else { return }
+        isPinned.toggle()
+        WidgetUpdates.shared.radioChanged(self)
+    }
 
     /// Tek radyolu widget'ın düğmesi. İleri düğmesiyle başka radyoya geçilmişse de çalanı durdurur.
     func toggleFromWidget(_ station: RadioStation) async {

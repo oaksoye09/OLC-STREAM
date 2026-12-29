@@ -182,7 +182,7 @@ struct WatchStatsView: View {
 }
 
 extension Color {
-    fileprivate static func chart(light: Int, dark: Int) -> Color {
+    static func chart(light: Int, dark: Int) -> Color {
         Color(
             uiColor: UIColor { traits in
                 let hex = traits.userInterfaceStyle == .dark ? dark : light

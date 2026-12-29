@@ -82,6 +82,20 @@ struct SkipRadio: AudioPlaybackIntent {
     }
 }
 
+/// Radyolar gezilirken çalanda kalır, yeniden basılınca geçişler sürer.
+struct PinRadio: AudioPlaybackIntent {
+    static let title: LocalizedStringResource = "Geçişi durdur"
+    static let isDiscoverable = false
+
+    init() {}
+
+    @MainActor
+    func perform() async throws -> some IntentResult {
+        RadioRemote.pin?()
+        return .result()
+    }
+}
+
 struct RadioTour: Codable, Equatable, Sendable {
     static let favorites = "favoriler"
     static let turkey = "turkiye"
@@ -129,6 +143,7 @@ struct RadioTour: Codable, Equatable, Sendable {
 enum RadioRemote {
     static var toggle: (@MainActor (RadioStation) async -> Void)?
     static var toggleTour: (@MainActor (RadioTour) async -> Void)?
+    static var pin: (@MainActor () -> Void)?
     static var skip: (@MainActor (Int, RadioTour?, RadioStation?) async -> Void)?
 }
 

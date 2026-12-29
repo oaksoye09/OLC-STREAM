@@ -91,6 +91,19 @@ struct RadioGenreTests {
         #expect(stations.map(\.id) == ["d", "b", "a"])
     }
 
+    @Test func arabeskLeavesOutMixedStations() {
+        func station(_ name: String, _ tags: String) -> RadioStation {
+            RadioStation(id: name, name: name, url: URL(string: "https://r.test")!, logo: nil, country: "TR", tags: tags)
+        }
+        let pure = (1...5).map { station("Radyo \($0)", "arabesk") }
+        let mixed = [station("Gurbetçi FM", "turkish arabesque,arabesk,turkish pop"), station("Haber ve maç", "arabesk,haber,spor")]
+        // Adında türü yazan radyo etiketine bakılmadan kalır.
+        let named = station("Harbi Damar FM", "arabesk,pop")
+        #expect(RadioGenre.arabesk.unmixed(pure + mixed + [named]) == pure + [named])
+        #expect(RadioGenre.arabesk.unmixed(mixed) == mixed)
+        #expect(RadioGenre.jazz.unmixed(mixed) == mixed)
+    }
+
     @Test func readsFavoritesWithoutTags() throws {
         let old = #"{"id":"a","name":"A","url":"https://r.test/a","country":"TR"}"#
         #expect(try JSONDecoder().decode(RadioStation.self, from: Data(old.utf8)).genres.isEmpty)

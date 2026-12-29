@@ -341,3 +341,19 @@ public enum RadioGenre: String, CaseIterable, Identifiable, Sendable {
 extension RadioStation {
     public var genres: Set<RadioGenre> { RadioGenre.genres(name: name, tags: tags ?? "") }
 }
+
+extension RadioGenre {
+    /// Arabesk seçiliyken "arabesk, pop, türkü" diye tanıtılan karma radyolar çalmasın. Adı türü söyleyen radyo kalır.
+    func unmixed(_ stations: [RadioStation]) -> [RadioStation] {
+        let turkish: Set<RadioGenre> = [.turkishPop, .arabesk, .turkishFolk, .turkishClassical]
+        guard turkish.contains(self) else { return stations }
+        var others = turkish.union([.news, .talk, .sport, .islamic]).subtracting([self])
+        if self != .turkishPop { others.insert(.pop) }
+        let pure = stations.filter { station in
+            let named = Self.genres(name: station.name, tags: "")
+            return named.contains(self) || station.genres.isDisjoint(with: others)
+        }
+        // Az radyosu olan türde liste boşalmasın.
+        return pure.count >= 5 ? pure : stations
+    }
+}
