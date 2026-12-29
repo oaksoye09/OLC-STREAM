@@ -14,7 +14,7 @@ struct WeatherWidget: Widget {
                 .widgetURL(URL(string: "olcstream://sayfa/hava"))
         }
         .configurationDisplayName("Hava durumu")
-        .description("Bulunduğun yerin havası. Üstündeki iki düğmeyle saatlik ve günlük tahmin arasında geçilir, büyük boyda ikisi birlikte durur. Başka bir yer yazmak için widget'a uzun bas.")
+        .description("Bulunduğun yerin havası. Üstündeki iki düğmeyle saatlik ve günlük tahmin arasında geçilir, büyük boyda ikisi birlikte durur. Başka bir yer seçmek için widget'a uzun bas.")
         .supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .accessoryRectangular, .accessoryInline, .accessoryCircular])
     }
 }
@@ -22,11 +22,8 @@ struct WeatherWidget: Widget {
 struct WeatherChoice: WidgetConfigurationIntent {
     static let title: LocalizedStringResource = "Hava durumu"
 
-    @Parameter(title: "Otomatik konum", default: true)
-    var isAutomatic: Bool
-
-    @Parameter(title: "İl veya ilçe")
-    var place: String?
+    @Parameter(title: "Konum")
+    var location: WeatherPlace?
 
     @Parameter(title: "Arka plan", default: .sky)
     var background: WeatherBackground
@@ -39,27 +36,6 @@ struct WeatherChoice: WidgetConfigurationIntent {
 
     @Parameter(title: "Küçük boyda", default: .now)
     var small: SmallWeather
-
-    static var parameterSummary: some ParameterSummary {
-        When(\.$isAutomatic, .equalTo, true) {
-            Summary {
-                \.$isAutomatic
-                \.$background
-                \.$symbols
-                \.$isEveryTwoHours
-                \.$small
-            }
-        } otherwise: {
-            Summary {
-                \.$isAutomatic
-                \.$place
-                \.$background
-                \.$symbols
-                \.$isEveryTwoHours
-                \.$small
-            }
-        }
-    }
 }
 
 enum SmallWeather: String, AppEnum {
@@ -201,6 +177,8 @@ final class WidgetLocation: NSObject, CLLocationManagerDelegate {
 struct WeatherEntry: TimelineEntry {
     var date: Date
     var place: String?
+    /// Yer telefonun konumundan geldi.
+    var isHere = false
     var weather: Weather?
     var rain: RainForecast?
     /// Şu anki havada yağış varsa bu saate kadar yağıyor sayılır, saatlik tahmin bunu kaçırabilir.
@@ -212,7 +190,7 @@ struct WeatherEntry: TimelineEntry {
     var isEveryTwoHours = false
     var isDaily = false
     var small = SmallWeather.now
-    var emptyText = "Uzun bas, Widget'ı Düzenle'den yerini yaz"
+    var emptyText = "Uzun bas, Widget'ı Düzenle'den yerini seç"
 }
 
 struct WeatherWidgetProvider: AppIntentTimelineProvider {
@@ -225,7 +203,7 @@ struct WeatherWidgetProvider: AppIntentTimelineProvider {
     }
 
     func entry(for choice: WeatherChoice) async -> WeatherEntry {
-        let key = choice.isAutomatic ? "" : choice.place ?? ""
+        let key = choice.location?.id ?? ""
         var entry: WeatherEntry
         if let known = await WeatherMemory.shared.entry(for: key) {
             entry = known
@@ -243,19 +221,14 @@ struct WeatherWidgetProvider: AppIntentTimelineProvider {
 
     private func load(_ choice: WeatherChoice) async -> WeatherEntry {
         var entry = WeatherEntry(date: .now)
-        if choice.isAutomatic {
-            if let location = await WidgetLocation.current() {
-                entry.place = await Self.district(at: location) ?? "Bulunduğun yer"
-                await load(location, into: &entry)
-                return entry
-            }
-            entry.emptyText = "Konum alınamadı. Uygulamada hava için konum izni ver"
+        let place = choice.location ?? .current
+        guard let location = await place.location() else {
+            entry.emptyText = place.isCurrent
+                ? "Konum alınamadı. Uygulamada hava için konum izni ver" : "\(place.id) bulunamadı. Uzun bas, başka bir yer seç"
+            return entry
         }
-        // Konum alınamazsa daha önce yazılan yer gösterilir.
-        guard let place = choice.place?.trimmingCharacters(in: .whitespaces), !place.isEmpty else { return entry }
-        entry.place = place
-        entry.emptyText = "Hava alınamadı"
-        guard let location = try? await CLGeocoder().geocodeAddressString(place).first?.location else { return entry }
+        entry.isHere = place.isCurrent
+        entry.place = await place.isCurrent ? Self.district(at: location) ?? "Bulunduğun yer" : place.id
         await load(location, into: &entry)
         return entry
     }
@@ -335,7 +308,7 @@ struct WeatherWidgetView: View {
                 VStack(alignment: .leading) {
                     Text(entry.weather?.temperatureText ?? "–").font(.headline)
                     if let summary = entry.weather?.summary, !summary.isEmpty { Text(summary) }
-                    Text([entry.place ?? "Yerini yaz", rainText].compactMap { $0 }.joined(separator: " · ")).foregroundStyle(.secondary)
+                    Text([entry.place ?? "Yerini seç", rainText].compactMap { $0 }.joined(separator: " · ")).foregroundStyle(.secondary)
                 }
                 Spacer(minLength: 0)
             }
@@ -366,7 +339,12 @@ struct WeatherWidgetView: View {
             VStack(alignment: .leading, spacing: 4) {
                 HStack(alignment: .top) {
                     VStack(alignment: .leading, spacing: 1) {
-                        Text(family == .systemSmall ? weather.temperatureText : "\(place) \(weather.temperatureText)").font(.headline)
+                        HStack(spacing: 4) {
+                            if entry.isHere, family != .systemSmall {
+                                Image(systemName: "location.fill").font(.caption).accessibilityLabel("Mevcut konum")
+                            }
+                            Text(family == .systemSmall ? weather.temperatureText : "\(place) \(weather.temperatureText)").font(.headline)
+                        }
                         if let warning {
                             Label(warning.kind.title, systemImage: "exclamationmark.triangle.fill").font(.caption.weight(.semibold)).foregroundStyle(entry.background == .system ? Color.orange : .yellow)
                         } else if let details = entry.details, showsRain(details) {

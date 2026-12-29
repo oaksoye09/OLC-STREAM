@@ -20,11 +20,8 @@ struct ForecastWidget: Widget {
 struct ForecastChoice: WidgetConfigurationIntent {
     static let title: LocalizedStringResource = "Saatlik ve günlük tahmin"
 
-    @Parameter(title: "Otomatik konum", default: true)
-    var isAutomatic: Bool
-
-    @Parameter(title: "İl veya ilçe")
-    var place: String?
+    @Parameter(title: "Konum")
+    var location: WeatherPlace?
 
     @Parameter(title: "Arka plan", default: .dynamic)
     var background: WeatherBackground
@@ -34,25 +31,6 @@ struct ForecastChoice: WidgetConfigurationIntent {
 
     @Parameter(title: "İki saatte bir", default: false)
     var isEveryTwoHours: Bool
-
-    static var parameterSummary: some ParameterSummary {
-        When(\.$isAutomatic, .equalTo, true) {
-            Summary {
-                \.$isAutomatic
-                \.$background
-                \.$symbols
-                \.$isEveryTwoHours
-            }
-        } otherwise: {
-            Summary {
-                \.$isAutomatic
-                \.$place
-                \.$background
-                \.$symbols
-                \.$isEveryTwoHours
-            }
-        }
-    }
 }
 
 private struct ForecastWidgetProvider: AppIntentTimelineProvider {
@@ -69,8 +47,7 @@ private struct ForecastWidgetProvider: AppIntentTimelineProvider {
 
     private func weather(_ choice: ForecastChoice) -> WeatherChoice {
         var weather = WeatherChoice()
-        weather.isAutomatic = choice.isAutomatic
-        weather.place = choice.place
+        weather.location = choice.location
         weather.background = choice.background
         weather.symbols = choice.symbols
         weather.isEveryTwoHours = choice.isEveryTwoHours

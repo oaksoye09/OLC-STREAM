@@ -21,22 +21,8 @@ struct RadarWidget: Widget {
 struct RadarChoice: WidgetConfigurationIntent {
     static let title: LocalizedStringResource = "Hava radarı"
 
-    @Parameter(title: "Otomatik konum", default: true)
-    var isAutomatic: Bool
-
-    @Parameter(title: "İl veya ilçe")
-    var place: String?
-
-    static var parameterSummary: some ParameterSummary {
-        When(\.$isAutomatic, .equalTo, true) {
-            Summary { \.$isAutomatic }
-        } otherwise: {
-            Summary {
-                \.$isAutomatic
-                \.$place
-            }
-        }
-    }
+    @Parameter(title: "Konum")
+    var location: WeatherPlace?
 }
 
 struct RadarEntry: TimelineEntry {
@@ -58,13 +44,8 @@ struct RadarProvider: AppIntentTimelineProvider {
 
     private func entry(for choice: RadarChoice, size: CGSize) async -> RadarEntry {
         var entry = RadarEntry(date: .now)
-        var location: CLLocation?
-        if choice.isAutomatic { location = await WidgetLocation.current() }
-        if location == nil, let place = choice.place?.trimmingCharacters(in: .whitespaces), !place.isEmpty {
-            location = try? await CLGeocoder().geocodeAddressString(place).first?.location
-        }
-        guard let location else {
-            entry.emptyText = "Konum alınamadı. Uzun bas, Widget'ı Düzenle'den yerini yaz"
+        guard let location = await (choice.location ?? .current).location() else {
+            entry.emptyText = "Konum alınamadı. Uzun bas, Widget'ı Düzenle'den yerini seç"
             return entry
         }
         guard let frame = try? await WeatherRadar.load(http: WidgetFetcher()).frames.last else { return entry }
