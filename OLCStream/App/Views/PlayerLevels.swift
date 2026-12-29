@@ -11,7 +11,7 @@ final class PlayerLevels {
 
     private enum Drag {
         case level(Level, from: Double)
-        /// Canlı yayında kanal değiştiren kaydırma.
+        /// Kaydırarak ses ve parlaklık kapalıyken canlı yayında kanal değiştirir.
         case channel
         case ignored
     }
@@ -19,8 +19,6 @@ final class PlayerLevels {
     static let shared = PlayerLevels()
     static let enabledKey = "kenarKaydirma"
     static let label = "Kaydırarak ses ve parlaklık"
-    /// Canlı yayında soldaki bu pay kanal değiştirir.
-    private static let channelShare = 0.25
 
     private(set) var brightness = 0.5
     private(set) var volume = 0.5
@@ -101,7 +99,7 @@ final class PlayerLevels {
         }
         let isVertical = abs(distance.height) > abs(distance.width)
         let isEnabled = UserDefaults.standard.object(forKey: Self.enabledKey) as? Bool ?? true
-        if isVertical, hasChannels, !isEnabled || start.x < size.width * Self.channelShare {
+        if isVertical, hasChannels, !isEnabled {
             drag = .channel
             return
         }
@@ -123,7 +121,7 @@ final class PlayerLevels {
 }
 
 extension View {
-    /// Kaydırma hareketlerini ve çubuklarını ekler. `changesChannel`, soldaki dikey kaydırmanın yönünü alır.
+    /// Kaydırma hareketlerini ve çubuklarını ekler. `changesChannel`, ayar kapalıyken dikey kaydırmanın yönünü alır.
     /// `hasOwnGesture` doğruysa kaydırmayı görünümün kendisi `PlayerLevels`'a bildirir.
     func playerLevels(
         showsBars: Bool, sideSpace: CGFloat = 14, bottomSpace: CGFloat = 20, isOn: Bool = true, hasOwnGesture: Bool = false,
