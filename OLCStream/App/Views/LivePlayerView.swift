@@ -21,7 +21,6 @@ struct LivePlayerView: View {
     /// Kanala basıldığı an. Görüntü gelince yayının hızı bununla ölçülür.
     @State private var openedAt: ContinuousClock.Instant?
     @State private var race: Task<Void, Never>?
-    @State private var previousChannel: MediaItem?
     @State private var playback = LivePlayback()
     @State private var landscape = LandscapeStart()
     @State private var pictureInPicture = PictureInPicture()
@@ -220,7 +219,6 @@ struct LivePlayerView: View {
     private func play(_ next: MediaItem) {
         revealControls()
         guard next.id != channel.id else { return }
-        previousChannel = channel
         channel = next
         follows?.wrappedValue = next
         open(next)
@@ -524,15 +522,6 @@ struct LivePlayerView: View {
             // Dikeyde bu bilgiler görüntünün altında durur.
             if isFullscreen { info(isOverVideo: true).frame(maxWidth: .infinity, alignment: .leading) }
             HStack {
-                HStack(spacing: 16) {
-                    control("Önceki kanal", "chevron.down") { step(-1) }
-                    control("Sonraki kanal", "chevron.up") { step(1) }
-                    if let previousChannel {
-                        control("Son kanal: \(previousChannel.name)", "arrow.uturn.backward") { play(previousChannel) }
-                    }
-                }
-                .padding(.horizontal, 12)
-                .glass(in: .capsule, isInteractive: true)
                 Spacer()
                 HStack(spacing: 16) {
                     control(
