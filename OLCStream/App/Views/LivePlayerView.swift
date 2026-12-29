@@ -65,10 +65,13 @@ struct LivePlayerView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            VideoBox(fillsSpace: isFullscreen) { video }
+            VideoBox(fillsSpace: isFullscreen) { video }.framedVideo(!isFullscreen)
             if !isFullscreen {
-                info(isOverVideo: false).padding(.horizontal).padding(.vertical, 12)
-                Divider()
+                info(isOverVideo: false)
+                    .padding(12)
+                    .background { FramedCard() }
+                    .padding(.horizontal, FramedCard.inset)
+                    .padding(.vertical, 8)
                 // Listenin üstünde açıldıysa altında zaten o liste durur.
                 if follows == nil { ChannelList(channels: channels, current: channel, select: play) }
             }
@@ -637,9 +640,9 @@ private struct ChannelList: View {
                     .contentShape(.rect)
                 }
                 .buttonStyle(.plain)
-                .listRowBackground(isCurrent ? Color.primary.opacity(0.1) : Color.clear)
+                .channelCard(isSelected: isCurrent)
             }
-            .listStyle(.plain)
+            .cardList()
             .onAppear { proxy.scrollTo(current.id, anchor: .center) }
             .onChange(of: current.id) { _, id in
                 withAnimation { proxy.scrollTo(id) }

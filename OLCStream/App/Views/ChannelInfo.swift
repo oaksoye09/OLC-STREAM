@@ -21,6 +21,8 @@ struct ChannelInfo: View {
             .padding(isBoxed ? 14 : 0)
             .background { if isBoxed { RoundedRectangle(cornerRadius: 22).fill(.black.opacity(0.55)) } }
             .frame(maxWidth: isOverVideo ? style.width : .infinity)
+            // Yayın akışı ve ölçüler sonradan gelince alttaki liste aşağı kaymaz.
+            .frame(minHeight: isOverVideo ? nil : style.heightBelowVideo)
     }
 
     private var content: some View {
@@ -126,6 +128,9 @@ enum InfoBarStyle: String, CaseIterable, Identifiable {
     }
 
     fileprivate var pictureSize: CGFloat { self == .corner ? 44 : 64 }
+
+    /// Bütün satırları doluyken kapladığı yer.
+    fileprivate var heightBelowVideo: CGFloat { self == .flow || self == .panel ? 122 : 84 }
 }
 
 /// Programın ilerleme çizgisinin rengi.

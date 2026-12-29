@@ -64,7 +64,7 @@ struct LiveCategories<Featured: View>: View {
             // Bütün hesapların o türdeki kanalları tek listede. Başka kategoriye geçince liste baştan başlar.
             GroupChannels(group: group).id(selected)
         } else if selected == Self.favoritesID {
-            List(favorites) { MediaRow(item: $0) }.listStyle(.insetGrouped)
+            List { ChannelCards(channels: favorites) }.cardList()
         } else {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 28) { featured }.padding(.vertical)
@@ -99,12 +99,12 @@ private struct GroupChannels: View {
         let channels = group.channels
         List {
             Section {
-                ForEach(channels) { MediaRow(item: $0) }
+                ChannelCards(channels: channels)
             } footer: {
                 if hasActors { Text("Oyuncu fotoğrafları: Vikipedi, Wikimedia Commons") }
             }
         }
-        .listStyle(.insetGrouped)
+        .cardList()
         .task {
             for section in group.sections where ActorPhotos.isActorCategory(section.category.name) {
                 await ActorPortraits.shared.load(section.items.map(\.name))
@@ -145,6 +145,8 @@ struct ChipStrip: View {
                     .padding(.horizontal)
                 }
                 .scrollIndicators(.hidden)
+                // Hepsi sığıyorsa sıra yerinden oynamaz.
+                .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
                 .onAppear { proxy.scrollTo(selected, anchor: .center) }
                 .onChange(of: selected) { withAnimation(.snappy) { proxy.scrollTo(selected, anchor: .center) } }
             }
