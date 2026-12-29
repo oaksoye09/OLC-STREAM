@@ -34,7 +34,7 @@ struct EmbeddedScreen: View {
 
     var body: some View {
         ZStack {
-            PictureFrame(isFilm: true) { playback.videoSize } content: { EmbeddedSurface(playback: playback) }
+            PictureFrame { playback.videoSize } content: { EmbeddedSurface(playback: playback) }
                 .ignoresSafeArea(edges: screen.isLandscape ? .all : [])
             if playback.phase == .opening { ProgressView().tint(.white) }
             if playback.phase == .paused, !showsControls { PauseInfo(about: about).transition(.opacity) }

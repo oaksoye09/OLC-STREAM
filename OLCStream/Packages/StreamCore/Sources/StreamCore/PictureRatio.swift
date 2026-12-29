@@ -2,11 +2,11 @@ import Foundation
 
 /// Görüntünün ekrana nasıl yerleşeceği.
 public enum PictureRatio: String, CaseIterable, Identifiable, Sendable {
-    case automatic, fit, fill, stretch, standard, wide, cinema
+    case automatic, fit, stretch, standard, wide, cinema
 
-    /// "Otomatik" görüntünün en çok bu kadarını kırparak ekranı doldurur. Dik ekranda kırpma hep daha çoktur, görüntü sığdırılır.
-    /// Canlı yayında skor ve kanal logosu kenarda durur, az kırpılır. Film ve dizide 16:9 görüntü yatay iPhone'u doldurur.
-    private static func allowedCrop(isFilm: Bool) -> Double { isFilm ? 0.2 : 0.1 }
+    /// "Otomatik" yayının kendi oranıdır, hiçbir yeri kesilmez.
+    /// "Sığdır" ekranla görüntünün oranı en çok bu kadar farklıysa boşluk bırakmaz. Dik ekranda fark hep daha çoktur.
+    private static let fittingLimit = 1.35
 
     public var id: Self { self }
 
@@ -14,7 +14,6 @@ public enum PictureRatio: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .automatic: "Otomatik"
         case .fit: "Sığdır"
-        case .fill: "Tam ekran"
         case .stretch: "Uzat"
         case .standard: "4:3"
         case .wide: "16:9"
@@ -24,7 +23,7 @@ public enum PictureRatio: String, CaseIterable, Identifiable, Sendable {
 
     private var shape: Double? {
         switch self {
-        case .automatic, .fit, .fill, .stretch: nil
+        case .automatic, .fit, .stretch: nil
         case .standard: 4.0 / 3
         case .wide: 16.0 / 9
         case .cinema: 21.0 / 9
@@ -33,7 +32,7 @@ public enum PictureRatio: String, CaseIterable, Identifiable, Sendable {
 
     /// Ekrana sığdırılmış görüntünün enine ve boyuna kaç kat büyütüleceği.
     /// Oynatıcıların hepsi görüntüyü zaten sığdırarak çizer. Boyut bilinmiyorsa değişiklik yapılmaz.
-    public func scale(video: CGSize, screen: CGSize, isFilm: Bool = false) -> CGSize {
+    public func scale(video: CGSize, screen: CGSize) -> CGSize {
         guard video.width > 0, video.height > 0, screen.width > 0, screen.height > 0 else {
             return CGSize(width: 1, height: 1)
         }
@@ -41,11 +40,13 @@ public enum PictureRatio: String, CaseIterable, Identifiable, Sendable {
         let across = Double(screen.width) / Double(current.width)
         let down = Double(screen.height) / Double(current.height)
         switch self {
-        case .automatic:
-            let full = max(across, down)
-            return 1 - 1 / full <= Self.allowedCrop(isFilm: isFilm) ? CGSize(width: full, height: full) : CGSize(width: 1, height: 1)
-        case .fit: return CGSize(width: 1, height: 1)
-        case .fill: return CGSize(width: max(across, down), height: max(across, down))
+        case .automatic: return CGSize(width: 1, height: 1)
+        case .fit:
+            let gap = max(across, down)
+            guard gap <= Self.fittingLimit else { return CGSize(width: 1, height: 1) }
+            // Farkın yarısı esnetilir, yarısı kenarlardan taşar: ne yüzler belirgin yayılır ne de çok yer kesilir.
+            let half = gap.squareRoot()
+            return CGSize(width: across * (across < down ? half : 1), height: down * (down < across ? half : 1))
         case .stretch: return CGSize(width: across, height: down)
         case .standard, .wide, .cinema:
             let target = Self.fitted(shape ?? 1, in: screen)
