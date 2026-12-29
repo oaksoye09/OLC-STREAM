@@ -62,6 +62,7 @@ protocol EmbeddedPlayback: AnyObject {
     var videoSize: CGSize { get }
     /// "4K", "HDR10", "Dolby Digital Plus 5.1" gibi, yalnızca oynatıcının bildirdikleri.
     var badges: [String] { get }
+    var facts: StreamFacts { get }
     var audioTracks: [EmbeddedTrack] { get }
     var subtitles: [EmbeddedTrack] { get }
 

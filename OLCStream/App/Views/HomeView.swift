@@ -75,6 +75,7 @@ struct HomeView: View {
                 }
             }
             .mediaDestinations()
+            .sportsDestinations()
             .navigationDestination(for: TitleShelf.self) { ShelfView(shelf: $0) }
             .navigationDestination(for: Page.self) { page in
                 switch page {
@@ -102,12 +103,21 @@ struct HomeView: View {
         .task {
             for kind in MediaKind.allCases { await model.loadIfNeeded(kind) }
         }
+        .task(id: isTabVisible) {
+            // Açılışı yavaşlatmasın diye maçlara listelerden sonra bakılır.
+            guard isTabVisible, !HomeRow.hidden(from: savedHidden).contains(HomeRow.Standard.matches.rawValue) else { return }
+            try? await Task.sleep(for: .seconds(4))
+            guard !Task.isCancelled else { return }
+            await SportsModel.shared.refresh()
+            await SportsModel.shared.findChannels(in: model)
+        }
     }
 
     @ViewBuilder
     private func row(for row: HomeRow) -> some View {
         switch row {
         case .standard(.featured): featured
+        case .standard(.matches): matchShelf
         case .standard(.continuing): continueShelf
         case .standard(.favoriteChannels): favoriteChannelShelf
         case .standard(.favoriteMovies): favoriteShelf(.movie, title: "Favori filmlerin")
@@ -119,6 +129,23 @@ struct HomeView: View {
             if !series.isEmpty { NewEpisodesShelf(series: series) }
         case .standard(.genres): genreShelves
         case .category(let kind, let id): categoryShelf(kind, id)
+        }
+    }
+
+    @ViewBuilder
+    private var matchShelf: some View {
+        let sports = SportsModel.shared
+        let next = sports.nextMatches.prefix(8)
+        if !next.isEmpty {
+            Shelf(title: sports.favoritesTitle) {
+                ForEach(next) { MatchTile(match: $0) }
+            }
+        }
+        let today = sports.today.prefix(12)
+        if !today.isEmpty {
+            Shelf(title: "Bugün canlıda") {
+                ForEach(today) { MatchTile(match: $0) }
+            }
         }
     }
 

@@ -110,6 +110,12 @@ struct DemoRoot: View {
         case "hava-radar": NavigationStack { RadarView(latitude: 41, longitude: 29) }
         case "hava-aylik": NavigationStack { ClimateView(latitude: 41, longitude: 29) }
         case "hava-ayar": NavigationStack { WeatherSettingsView() }
+        case "spor":
+            RootView(tab: .sports).task {
+                let teams = (try? await SportsDirectory(http: URLSessionFetcher()).teams(named: "Galatasaray")) ?? []
+                if let team = teams.first, !SportsModel.shared.isFavorite(team) { SportsModel.shared.toggle(team) }
+            }
+        case "spor-takim": NavigationStack { TeamPicker() }
         case "bildirimler": NavigationStack { NotificationSettingsView() }
         case "yol-kameralari": NavigationStack { TrafficCameraList(region: .turkey) }
         case "radyo": NavigationStack { RadioView().mediaDestinations() }

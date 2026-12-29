@@ -1,5 +1,6 @@
 import AVFoundation
 import CoreMedia
+import StreamCore
 
 /// Açık yayının gerçek görüntü ve ses biçimi: "4K", "Dolby Vision", "Dolby Atmos".
 /// Dosya adına bakılmaz, yalnızca yayının kendi bilgisi okunur.
@@ -61,6 +62,31 @@ enum StreamFormat {
             default: nil
             }
         return sound(codec: name, channels: channels)
+    }
+
+    @MainActor
+    static func facts(of item: AVPlayerItem?) -> StreamFacts {
+        guard let item else { return StreamFacts() }
+        var facts = StreamFacts(width: Int(item.presentationSize.width), height: Int(item.presentationSize.height))
+        for track in item.tracks where track.isEnabled {
+            guard let asset = track.assetTrack else { continue }
+            let code = (asset.formatDescriptions.first).map { CMFormatDescriptionGetMediaSubType($0 as! CMFormatDescription) }
+            if asset.mediaType == .video {
+                facts.frameRate = Double(track.currentVideoFrameRate > 0 ? track.currentVideoFrameRate : asset.nominalFrameRate)
+                facts.video = code.flatMap { StreamFacts.name(of: $0) }
+            } else if asset.mediaType == .audio {
+                facts.audio = code.flatMap { StreamFacts.name(of: $0) }
+            }
+        }
+        if let event = item.accessLog()?.events.last {
+            // İnen verinin süresine oranı yayının gerçek hızıdır, bağlantının hızı değil.
+            if event.segmentsDownloadedDuration > 0, event.numberOfBytesTransferred > 0 {
+                facts.bitrate = Double(event.numberOfBytesTransferred) * 8 / event.segmentsDownloadedDuration
+            } else {
+                facts.bitrate = max(event.indicatedBitrate, 0)
+            }
+        }
+        return facts
     }
 
     @MainActor

@@ -1,0 +1,769 @@
+import StreamCore
+import SwiftUI
+
+/// Spor radarından açılan sayfalar. Aynı yığında hepsi değerle açılır.
+enum SportsPage: Hashable {
+    case match(SportsMatch)
+    case team(SportsTeam)
+    case league(SportsLeague)
+    case picker, settings, others
+}
+
+/// Spor sekmesi: favori takımların maçları, son sonuçlar, ligler ve takvimdeki maçlar.
+struct SportsView: View {
+    @Environment(AppModel.self) private var model
+    @Environment(Notifier.self) private var notifier
+    @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.isTabVisible) private var isTabVisible
+    @State private var sports = SportsModel.shared
+    @State private var phone = PhoneCalendar()
+    @State private var calendarMatches: [PhoneCalendar.MatchEntry] = []
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 28) {
+                    nextRow
+                    favoriteRow
+                    resultRow
+                    leagueRow
+                    otherRow
+                    calendarSection
+                    Text("Maçlar ve sonuçlar: TheSportsDB. Skor canlı değildir, maç bitince yenilenir.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .padding(.horizontal)
+                }
+                .padding(.vertical)
+            }
+            .refreshable { await sports.refresh(isForced: true) }
+            .weatherOnTop()
+            .navigationTitle("Spor radarı")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    NavigationLink(value: SportsPage.settings) { Label("Spor ayarları", systemImage: "slider.horizontal.3") }
+                }
+            }
+            .sportsDestinations()
+            .mediaDestinations()
+        }
+        .task(id: "\(isTabVisible)-\(scenePhase == .active)") {
+            guard isTabVisible, scenePhase == .active else { return }
+            await sports.refresh()
+            await sports.findChannels(in: model)
+            await notifier.scheduleMatches()
+        }
+        .onChange(of: sports.teams, initial: true) { loadCalendar() }
+        .onChange(of: isTabVisible) { if isTabVisible { loadCalendar() } }
+        .safeAreaInset(edge: .bottom) { RadioBar() }
+    }
+
+    private func heading(_ text: String) -> some View {
+        Text(text).font(.title2.bold()).padding(.horizontal).accessibilityAddTraits(.isHeader)
+    }
+
+    private func row(_ matches: [SportsMatch], isLarge: Bool = false) -> some View {
+        ScrollView(.horizontal) {
+            LazyHStack(alignment: .top, spacing: 14) {
+                ForEach(matches) { MatchTile(match: $0, isLarge: isLarge) }
+            }
+            .padding(.horizontal)
+            .scrollTargetLayout()
+        }
+        .scrollTargetBehavior(.viewAligned)
+        .scrollIndicators(.hidden)
+    }
+
+    @ViewBuilder private var nextRow: some View {
+        let matches = Array(sports.nextMatches.prefix(8))
+        if !matches.isEmpty {
+            row(matches, isLarge: true)
+        } else if sports.teams.isEmpty {
+            NavigationLink(value: SportsPage.picker) {
+                VStack(spacing: 10) {
+                    Image(systemName: "sportscourt.fill").font(.largeTitle).foregroundStyle(.tint)
+                    Text("Favori takımını seç").font(.headline)
+                    Text("Sıradaki maçları ve son sonuçları burada görünür.").font(.subheadline).foregroundStyle(.secondary)
+                }
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: .infinity)
+                .padding(24)
+                .background(Color(.secondarySystemGroupedBackground))
+                .cardShape(26)
+            }
+            .buttonStyle(.plain)
+            .padding(.horizontal)
+        }
+    }
+
+    private var favoriteRow: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            heading("Favori takımlar")
+            ScrollView(.horizontal) {
+                HStack(alignment: .top, spacing: 18) {
+                    ForEach(sports.teams) { team in
+                        NavigationLink(value: SportsPage.team(team)) { TeamCircle(team: team) }
+                            .contextMenu {
+                                Button("Favorilerden çıkar", systemImage: "star.slash", role: .destructive) { sports.toggle(team) }
+                            }
+                    }
+                    NavigationLink(value: SportsPage.picker) {
+                        VStack(spacing: 8) {
+                            Image(systemName: "plus")
+                                .font(.title2.weight(.semibold))
+                                .foregroundStyle(.tint)
+                                .frame(width: 72, height: 72)
+                                .background(.tint.opacity(0.18), in: .circle)
+                            Text("Takım ekle").font(.caption)
+                        }
+                    }
+                }
+                .buttonStyle(.plain)
+                .padding(.horizontal)
+            }
+            .scrollIndicators(.hidden)
+        }
+    }
+
+    @ViewBuilder private var resultRow: some View {
+        let results = sports.results
+        if !results.isEmpty {
+            VStack(alignment: .leading, spacing: 12) {
+                heading("Son sonuçlar")
+                row(results)
+            }
+        }
+    }
+
+    private var leagueRow: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            heading("Lige göre göz at")
+            ScrollView(.horizontal) {
+                HStack(spacing: 10) {
+                    ForEach(SportsLeague.all) { league in
+                        NavigationLink(value: SportsPage.league(league)) {
+                            Label(league.name, systemImage: league.isBasketball ? "basketball.fill" : "soccerball")
+                                .font(.subheadline.weight(.semibold))
+                                .padding(.horizontal, 14)
+                                .frame(height: 40)
+                                .foregroundStyle(.white)
+                                .background(MatchColors.sport(isBasketball: league.isBasketball), in: .capsule)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                .padding(.horizontal)
+            }
+            .scrollIndicators(.hidden)
+        }
+    }
+
+    @ViewBuilder private var otherRow: some View {
+        let others = sports.others
+        if !others.isEmpty {
+            let today = sports.today
+            if !today.isEmpty {
+                VStack(alignment: .leading, spacing: 12) {
+                    heading("Bugün canlıda")
+                    row(today)
+                }
+            }
+            let later = Array(sports.later.prefix(12))
+            VStack(alignment: .leading, spacing: 12) {
+                if !later.isEmpty {
+                    heading("Yaklaşan maçlar")
+                    row(later)
+                }
+                NavigationLink(value: SportsPage.others) {
+                    HStack {
+                        Label("Bütün maçlar", systemImage: "list.bullet")
+                        Spacer()
+                        Text("\(others.count)").foregroundStyle(.secondary)
+                        Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
+                    }
+                    .padding()
+                    .background(Color(.secondarySystemGroupedBackground))
+                    .cardShape()
+                    .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .padding(.horizontal)
+            }
+        } else if sports.isLoading {
+            ProgressView("Maçlara bakılıyor…").frame(maxWidth: .infinity)
+        } else if sports.hasFailed {
+            Text("Maç listesi alınamadı. Yenilemek için aşağı çek.")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .padding(.horizontal)
+        }
+    }
+
+    // MARK: - Takvim
+
+    private func loadCalendar() {
+        phone.refreshStatus()
+        calendarMatches = phone.matches(teams: sports.teams)
+    }
+
+    private var calendarSection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            heading("Takvimindeki maçlar")
+            VStack(alignment: .leading, spacing: 0) {
+                if phone.isAllowed {
+                    if calendarMatches.isEmpty {
+                        Text("Önümüzdeki iki ayda takviminde maç yok.").foregroundStyle(.secondary).padding()
+                    }
+                    ForEach(calendarMatches.prefix(15)) { match in
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(match.title).font(.headline)
+                            Text("\(MatchText.day(match.start))\(match.isAllDay ? "" : " \(MatchText.clock(match.start))") · \(match.calendar)")
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal)
+                        .padding(.vertical, 10)
+                        .accessibilityElement(children: .combine)
+                    }
+                } else if phone.canAsk {
+                    Button("iPhone takvimine izin ver", systemImage: "calendar.badge.plus") {
+                        Task {
+                            await phone.ask()
+                            loadCalendar()
+                        }
+                    }
+                    .padding()
+                } else if let settings = URL(string: UIApplication.openSettingsURLString) {
+                    Link("Takvim iznini aç", destination: settings).padding()
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color(.secondarySystemGroupedBackground))
+            .cardShape()
+            .padding(.horizontal)
+        }
+    }
+}
+
+// MARK: - Ortak parçalar
+
+extension View {
+    /// `SportsPage` bağlantılarını açan yığının köküne konur.
+    func sportsDestinations() -> some View {
+        navigationDestination(for: SportsPage.self) { page in
+            switch page {
+            case .match(let match): MatchView(match: match)
+            case .team(let team): TeamView(team: team)
+            case .league(let league): LeagueView(league: league)
+            case .picker: TeamPicker()
+            case .settings: SportsSettingsView()
+            case .others: MatchList(title: "Diğer maçlar", matches: SportsModel.shared.others)
+            }
+        }
+    }
+}
+
+/// Maç kartı ve altında onu veren kanal. Kanala dokununca yayın açılır.
+struct MatchTile: View {
+    let match: SportsMatch
+    var isLarge = false
+
+    var body: some View {
+        VStack(spacing: 8) {
+            NavigationLink(value: SportsPage.match(match)) { MatchCard(match: match, isLarge: isLarge) }
+            if let found = SportsModel.shared.channels[match.id]?.first {
+                let count = (SportsModel.shared.channels[match.id]?.count ?? 1) - 1
+                NavigationLink(value: found.channel) {
+                    HStack(spacing: 8) {
+                        Artwork(item: found.channel).frame(width: 28, height: 28).clipShape(.rect(cornerRadius: 6))
+                        Text(found.channel.name).lineLimit(1)
+                        if count > 0 { Text("+\(count)").foregroundStyle(.secondary) }
+                        Spacer(minLength: 0)
+                        Image(systemName: "play.fill").foregroundStyle(.tint)
+                    }
+                    .font(.subheadline.weight(.medium))
+                    .padding(.horizontal, 12)
+                    .frame(width: isLarge ? 300 : 240, height: 44)
+                    .background(Color(.secondarySystemGroupedBackground))
+                    .cardShape(14)
+                    .contentShape(.rect)
+                }
+                .accessibilityLabel("\(found.channel.name) kanalını aç")
+            } else if !match.broadcasters.isEmpty {
+                Label("Olası: \(match.broadcasters.map(\.name).joined(separator: ", "))", systemImage: "tv")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .frame(width: isLarge ? 300 : 240, alignment: .leading)
+            }
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+enum MatchText {
+    private static let turkish = Locale(identifier: "tr_TR")
+
+    static func day(_ date: Date) -> String {
+        let calendar = Calendar.current
+        if calendar.isDateInToday(date) { return "Bugün" }
+        if calendar.isDateInTomorrow(date) { return "Yarın" }
+        if calendar.isDateInYesterday(date) { return "Dün" }
+        return date.formatted(Date.FormatStyle(locale: turkish).day().month(.abbreviated).weekday(.abbreviated))
+    }
+
+    static func clock(_ date: Date) -> String {
+        date.formatted(Date.FormatStyle(locale: turkish).hour(.twoDigits(amPM: .omitted)).minute(.twoDigits))
+    }
+
+    static func when(_ match: SportsMatch) -> String {
+        switch match.state() {
+        case .waiting: "\(day(match.start)) \(clock(match.start))"
+        case .playing: "Oynanıyor"
+        case .finished: day(match.start)
+        case .postponed: "Ertelendi"
+        }
+    }
+}
+
+enum MatchColors {
+    static func sport(isBasketball: Bool) -> Color {
+        isBasketball ? Color(red: 0.6, green: 0.33, blue: 0.13) : Color(red: 0.13, green: 0.42, blue: 0.26)
+    }
+
+    /// Takımın kendi rengi. Beyaz yazı okunsun diye biraz koyulaşır.
+    @MainActor
+    static func team(_ id: String) -> Color? {
+        guard let text = SportsModel.shared.teams.first(where: { $0.id == id })?.color, text.hasPrefix("#"),
+            let code = Int(text.dropFirst(), radix: 16)
+        else { return nil }
+        let red = Double((code >> 16) & 0xFF) / 255
+        let green = Double((code >> 8) & 0xFF) / 255
+        let blue = Double(code & 0xFF) / 255
+        return Color(red: red * 0.75, green: green * 0.75, blue: blue * 0.75)
+    }
+
+    @MainActor
+    static func card(_ match: SportsMatch) -> [Color] {
+        let end = Color(red: 0.08, green: 0.13, blue: 0.3)
+        let base = sport(isBasketball: match.isBasketball)
+        return [team(match.home.id) ?? base, team(match.away.id) ?? end]
+    }
+}
+
+struct TeamBadge: View {
+    let url: URL?
+    let size: CGFloat
+
+    var body: some View {
+        // Kaynak küçük boyunu da verir, büyük resim indirilmez.
+        AsyncImage(url: url.flatMap { URL(string: $0.absoluteString + "/small") }) { image in
+            image.resizable().scaledToFit()
+        } placeholder: {
+            Image(systemName: "shield.lefthalf.filled").resizable().scaledToFit().padding(size * 0.12).foregroundStyle(.secondary)
+        }
+        .frame(width: size, height: size)
+        .accessibilityHidden(true)
+    }
+}
+
+private struct TeamCircle: View {
+    let team: SportsTeam
+    var isChosen = false
+
+    var body: some View {
+        VStack(spacing: 8) {
+            TeamBadge(url: team.badge, size: 48)
+                .frame(width: 72, height: 72)
+                .background(.fill.tertiary, in: .circle)
+                .overlay { if isChosen { Circle().strokeBorder(.tint, lineWidth: 3) } }
+                .overlay(alignment: .topTrailing) {
+                    if isChosen { Image(systemName: "star.circle.fill").font(.title3).foregroundStyle(.white, .orange) }
+                }
+            Text(team.name).font(.caption).lineLimit(2).multilineTextAlignment(.center).frame(width: 86)
+        }
+        .contentShape(.rect)
+    }
+}
+
+private struct MatchCard: View {
+    let match: SportsMatch
+    var isLarge = false
+
+    var body: some View {
+        VStack(spacing: isLarge ? 14 : 10) {
+            HStack(alignment: .top) {
+                Text(MatchText.when(match))
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 5)
+                    .background(.black.opacity(0.35), in: .capsule)
+                Spacer(minLength: 4)
+                Text(match.league).padding(.vertical, 5).opacity(0.9)
+            }
+            .font(.caption.weight(.semibold))
+            .lineLimit(1)
+            .minimumScaleFactor(0.8)
+            HStack {
+                TeamBadge(url: match.home.badge, size: isLarge ? 72 : 48).frame(maxWidth: .infinity)
+                middle
+                TeamBadge(url: match.away.badge, size: isLarge ? 72 : 48).frame(maxWidth: .infinity)
+            }
+            Text(match.title)
+                .font(isLarge ? .headline : .subheadline.weight(.semibold))
+                .multilineTextAlignment(.center)
+                .lineLimit(2, reservesSpace: true)
+        }
+        .foregroundStyle(.white)
+        .padding(14)
+        .frame(width: isLarge ? 300 : 240)
+        .background(LinearGradient(colors: MatchColors.card(match), startPoint: .topLeading, endPoint: .bottomTrailing))
+        .cardShape(22)
+        .accessibilityElement(children: .combine)
+    }
+
+    @ViewBuilder private var middle: some View {
+        if match.state() != .waiting, let score = match.score {
+            Text(score).font(isLarge ? .title.bold() : .title2.bold()).monospacedDigit().fixedSize()
+        } else {
+            Text("–").font(.title2.bold()).opacity(0.7)
+        }
+    }
+}
+
+private struct MatchRow: View {
+    let match: SportsMatch
+
+    var body: some View {
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 6) {
+                side(match.home)
+                side(match.away)
+            }
+            Spacer(minLength: 8)
+            VStack(alignment: .trailing, spacing: 3) {
+                Text(MatchText.when(match)).font(.subheadline.weight(.medium))
+                Text(match.league).font(.caption).foregroundStyle(.secondary)
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private func side(_ side: SportsMatch.Side) -> some View {
+        HStack(spacing: 8) {
+            TeamBadge(url: side.badge, size: 24)
+            Text(side.name).lineLimit(1)
+            if match.state() != .waiting, let score = side.score { Text("\(score)").bold().monospacedDigit() }
+        }
+    }
+}
+
+// MARK: - Sayfalar
+
+private struct MatchList: View {
+    let title: String
+    let matches: [SportsMatch]
+
+    private var days: [(day: Date, matches: [SportsMatch])] {
+        Dictionary(grouping: matches) { Calendar.current.startOfDay(for: $0.start) }
+            .sorted { $0.key < $1.key }
+            .map { (day: $0.key, matches: $0.value) }
+    }
+
+    var body: some View {
+        List {
+            ForEach(days, id: \.day) { day in
+                Section(MatchText.day(day.day)) {
+                    ForEach(day.matches) { match in
+                        NavigationLink(value: SportsPage.match(match)) { MatchRow(match: match) }
+                    }
+                }
+            }
+        }
+        .navigationTitle(title)
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+/// Bir takımın ya da ligin bilinen maçları: önce sıradakiler, sonra sonuçlar.
+private struct MatchSections: View {
+    let matches: [SportsMatch]
+
+    var body: some View {
+        let next = matches.filter { [.waiting, .playing, .postponed].contains($0.state()) }
+        let finished = Array(matches.filter { $0.state() == .finished }.reversed())
+        if !next.isEmpty {
+            Section("Sıradaki maçlar") {
+                ForEach(next) { match in NavigationLink(value: SportsPage.match(match)) { MatchRow(match: match) } }
+            }
+        }
+        if !finished.isEmpty {
+            Section("Sonuçlar") {
+                ForEach(finished) { match in NavigationLink(value: SportsPage.match(match)) { MatchRow(match: match) } }
+            }
+        }
+    }
+}
+
+private struct TeamView: View {
+    let team: SportsTeam
+    @State private var sports = SportsModel.shared
+
+    var body: some View {
+        let isFavorite = sports.isFavorite(team)
+        List {
+            Section {
+                HStack(spacing: 16) {
+                    TeamBadge(url: team.badge, size: 64)
+                    Text(team.name).font(.title2.bold())
+                }
+                Button(isFavorite ? "Favorilerden çıkar" : "Favorilere ekle", systemImage: isFavorite ? "star.slash" : "star") {
+                    sports.toggle(team)
+                }
+            }
+            if isFavorite { MatchReminder() }
+            MatchSections(matches: sports.matches(of: team))
+        }
+        .navigationTitle(team.name)
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+private struct LeagueView: View {
+    let league: SportsLeague
+    @State private var sports = SportsModel.shared
+    @State private var isLoading = true
+
+    var body: some View {
+        let matches = sports.matches(in: league.id)
+        List { MatchSections(matches: matches) }
+            .overlay {
+                if matches.isEmpty {
+                    if isLoading {
+                        ProgressView()
+                    } else {
+                        ContentUnavailableView("Maç bulunamadı", systemImage: "sportscourt", description: Text("Yenilemek için aşağı çek."))
+                    }
+                }
+            }
+            .navigationTitle(league.name)
+            .navigationBarTitleDisplayMode(.inline)
+            .task {
+                await sports.load(league: league.id)
+                isLoading = false
+            }
+            .refreshable { await sports.load(league: league.id, isForced: true) }
+    }
+}
+
+/// Maçın saati ve yayın akışında onu gösteren kanallar.
+private struct MatchView: View {
+    @Environment(AppModel.self) private var model
+    let match: SportsMatch
+    @Environment(Notifier.self) private var notifier
+    @State private var sports = SportsModel.shared
+
+    private var isNear: Bool { SportsModel.isNear(match) }
+
+    var body: some View {
+        List {
+            Section {
+                MatchCard(match: match, isLarge: true)
+                    .frame(maxWidth: .infinity)
+                    .listRowBackground(Color.clear)
+                    .listRowInsets(EdgeInsets())
+            }
+            if match.state() == .waiting {
+                let reminds = notifier.reminds(match)
+                Section {
+                    Button(reminds ? "Hatırlatma açık" : "Hatırlat", systemImage: reminds ? "bell.fill" : "bell") {
+                        Task { await notifier.toggleReminder(match) }
+                    }
+                    // Favori takımın hatırlatması Spor ayarlarından kapanır.
+                    .disabled(reminds && !notifier.remindedMatches.contains { $0.id == match.id })
+                } footer: {
+                    Text("Bildirim maçtan \(notifier.matchLead.title.lowercased(with: Locale(identifier: "tr_TR"))) gelir.")
+                }
+            }
+            if [.waiting, .playing].contains(match.state()) { channelSections }
+        }
+        .navigationTitle(match.league)
+        .navigationBarTitleDisplayMode(.inline)
+        .task {
+            await sports.findChannels(in: model, also: match)
+        }
+    }
+
+    @ViewBuilder private var channelSections: some View {
+        let certain = sports.channels[match.id] ?? []
+        if !certain.isEmpty {
+            Section("Bu kanalda") {
+                ForEach(certain) { found in
+                    row(found.channel, detail: "\(MatchText.clock(found.programme.start)) \(found.programme.title)")
+                }
+            }
+        } else if isNear, sports.isFindingChannels {
+            Section { ProgressView("Kanallarına bakılıyor…") }
+        }
+        let known = Set(certain.map(\.channel.id))
+        let likely = (sports.likelyChannels[match.leagueID] ?? []).filter { !known.contains($0.id) }
+        if !match.broadcasters.isEmpty {
+            Section {
+                if likely.isEmpty, certain.isEmpty { Text("Hesaplarında bu yayıncının kanalı bulunamadı.").foregroundStyle(.secondary) }
+                ForEach(likely.prefix(30)) { row($0, detail: nil) }
+            } header: {
+                Text("Olası kanallar")
+            } footer: {
+                Text("Yayıncı: \(match.broadcasters.map(\.name).joined(separator: ", ")). Kesin kanal, maça birkaç saat kala yayın akışında çıkınca üstte görünür.")
+            }
+        }
+    }
+
+    /// Kanalın adı ve bulunduğu IPTV hesapları.
+    private func row(_ channel: MediaItem, detail: String?) -> some View {
+        NavigationLink(value: channel) {
+            HStack(spacing: 12) {
+                Artwork(item: channel).frame(width: 40, height: 40).clipShape(.rect(cornerRadius: 8))
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(channel.name)
+                    let sources = model.sourceNames(of: channel)
+                    if !sources.isEmpty { Text(sources.joined(separator: " · ")).font(.caption).foregroundStyle(.secondary) }
+                    if let detail { Text(detail).font(.caption).foregroundStyle(.secondary) }
+                }
+            }
+        }
+    }
+}
+
+/// Lig seçilince takımları gelir, dokununca favori olur. Öteki takımlar aramayla bulunur.
+struct TeamPicker: View {
+    @State private var sports = SportsModel.shared
+    @State private var league = SportsLeague.all[0]
+    @State private var query = ""
+    @State private var found: [SportsTeam]?
+    @State private var isLoading = false
+    @State private var asksReminder = false
+    @Environment(Notifier.self) private var notifier
+
+    private var isSearching: Bool { query.trimmingCharacters(in: .whitespaces).count >= 3 }
+
+    var body: some View {
+        let teams = isSearching ? found ?? [] : sports.teams(in: league.id)
+        ScrollView {
+            VStack(spacing: 20) {
+                if !isSearching { chips }
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 96), spacing: 12, alignment: .top)], spacing: 20) {
+                    ForEach(teams) { team in
+                        Button { sports.toggle(team) } label: { TeamCircle(team: team, isChosen: sports.isFavorite(team)) }
+                            .buttonStyle(.plain)
+                            .accessibilityAddTraits(sports.isFavorite(team) ? .isSelected : [])
+                    }
+                }
+                .padding(.horizontal)
+                .sensoryFeedback(.impact, trigger: sports.teams)
+                if teams.isEmpty {
+                    if isLoading {
+                        ProgressView()
+                    } else {
+                        Text(isSearching ? "Takım bulunamadı." : "Takımlar alınamadı. Adıyla arayabilirsin.").foregroundStyle(.secondary)
+                    }
+                }
+            }
+            .padding(.vertical)
+        }
+        .topSearch(text: $query, prompt: "Takım ara")
+        .onChange(of: sports.teams.count) { old, new in
+            if old == 0, new == 1, !(notifier.isEnabled && notifier.announcesMatches) { asksReminder = true }
+        }
+        .alert("Maç yaklaşınca bildirim gelsin mi?", isPresented: $asksReminder) {
+            Button("Evet") { Task { await notifier.remindMatches(true) } }
+            Button("Hayır", role: .cancel) {}
+        } message: {
+            Text("Maçtan \(notifier.matchLead.title.lowercased(with: Locale(identifier: "tr_TR"))) haber verir. Süreyi Spor ayarlarından değiştirebilirsin.")
+        }
+        .navigationTitle("Takım ekle")
+        .navigationBarTitleDisplayMode(.inline)
+        .task(id: league) {
+            guard sports.teams(in: league.id).isEmpty else { return }
+            isLoading = true
+            await sports.load(league: league.id, isForced: true)
+            if !Task.isCancelled { isLoading = false }
+        }
+        .task(id: query) {
+            found = nil
+            guard isSearching else { return }
+            isLoading = true
+            // Yazma bitmeden sorulmaz.
+            guard (try? await Task.sleep(for: .milliseconds(500))) != nil else { return }
+            let teams = try? await SportsDirectory(http: URLSessionFetcher()).teams(named: query.trimmingCharacters(in: .whitespaces))
+            guard !Task.isCancelled else { return }
+            found = teams ?? []
+            isLoading = false
+        }
+    }
+
+    private var chips: some View {
+        ScrollView(.horizontal) {
+            HStack(spacing: 8) {
+                ForEach(SportsLeague.all) { item in
+                    Button(item.name) { league = item }.glassButton(isLit: item == league)
+                }
+            }
+            .font(.subheadline.weight(.medium))
+            .padding(.horizontal)
+            .padding(.vertical, 4)
+        }
+        .scrollIndicators(.hidden)
+    }
+}
+
+/// Favori takımların maçlarından önce gelen bildirim.
+private struct MatchReminder: View {
+    @Environment(Notifier.self) private var notifier
+
+    var body: some View {
+        @Bindable var notifier = notifier
+        Section {
+            Toggle("Maç hatırlatması", isOn: Binding(get: { notifier.isEnabled && notifier.announcesMatches }, set: { isOn in Task { await notifier.remindMatches(isOn) } }))
+            if notifier.isEnabled, notifier.announcesMatches {
+                Picker("Ne zaman", selection: $notifier.matchLead) {
+                    ForEach(Notifier.RainLead.allCases) { Text($0.title).tag($0) }
+                }
+            }
+            if notifier.isDenied, let settings = URL(string: UIApplication.openSettingsURLString) {
+                Link("Bildirim iznini aç", destination: settings)
+            }
+        } footer: {
+            Text("Yalnızca favori takımlarının maçları için gelir.")
+        }
+    }
+}
+
+private struct SportsSettingsView: View {
+    @State private var sports = SportsModel.shared
+
+    var body: some View {
+        List {
+            MatchReminder()
+            leagues("Futbol", SportsLeague.all.filter { !$0.isBasketball })
+            leagues("Basketbol", SportsLeague.all.filter(\.isBasketball))
+        }
+        .navigationTitle("Spor ayarları")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private func leagues(_ title: String, _ list: [SportsLeague]) -> some View {
+        Section {
+            ForEach(list) { league in
+                Toggle(league.name, isOn: Binding(
+                    get: { sports.leagues.contains(league.id) },
+                    set: { isOn in sports.setLeagues(isOn ? sports.leagues + [league.id] : sports.leagues.filter { $0 != league.id }) }))
+            }
+        } header: {
+            Text(title)
+        } footer: {
+            Text("\"Bugün canlıda\" ve \"Yaklaşan maçlar\" bölümlerinde görünen ligler. Favori takımının maçları, ligi kapalı olsa da görünür.")
+        }
+    }
+}

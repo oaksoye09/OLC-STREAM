@@ -42,6 +42,16 @@ final class KSPlayback: EmbeddedPlayback {
         return [StreamFormat.size(videoSize), range, audio?.formatDescription.flatMap(StreamFormat.sound(of:))]
             .compactMap { $0 }
     }
+    var facts: StreamFacts {
+        let video = player.tracks(mediaType: .video).first { $0.isEnabled }
+        let audio = player.tracks(mediaType: .audio).first { $0.isEnabled }
+        func name(_ track: (any MediaPlayerTrack)?) -> String? {
+            track?.formatDescription.flatMap { StreamFacts.name(of: CMFormatDescriptionGetMediaSubType($0)) }
+        }
+        return StreamFacts(
+            width: Int(videoSize.width), height: Int(videoSize.height), frameRate: Double(video?.nominalFrameRate ?? 0),
+            video: name(video), audio: name(audio), bitrate: Double((video?.bitRate ?? 0) + (audio?.bitRate ?? 0)))
+    }
     @ObservationIgnored private var isPaused = false
     @ObservationIgnored private var isPrepared = false
     @ObservationIgnored private var isStopped = false

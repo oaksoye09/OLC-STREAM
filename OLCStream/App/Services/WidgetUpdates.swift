@@ -9,7 +9,11 @@ import WidgetKit
 final class WidgetUpdates {
     static let shared = WidgetUpdates()
 
-    private var feed = WidgetFeed()
+    private var feed: WidgetFeed = {
+        var feed = WidgetFeed()
+        feed.teams = SportsModel.savedTeams
+        return feed
+    }()
     private var listener: NWListener?
     /// Widget'a verilen içerik, dokununca hemen açılabilsin diye telefonda tutulur.
     private var listed: [MediaItem] = []
@@ -122,14 +126,9 @@ final class WidgetUpdates {
         return picks.shuffled()
     }
 
-    /// Takip edilenlerin süren ve sıradaki yayınları değişince çağrılır.
-    func airingsChanged(_ matches: [Notifier.Match]) {
-        AppLinks.keep(matches.map(\.channel))
-        feed.airings = matches.map {
-            WidgetFeed.Airing(
-                id: $0.id, title: $0.programme.title, channel: $0.channel.name, start: $0.programme.start, end: $0.programme.end,
-                link: AppLinks.url(for: $0.channel))
-        }
+    /// Favori takım widget'ı maçları kendisi sorar, uygulama yalnızca hangi takımlar olduğunu söyler.
+    func teamsChanged(_ teams: [SportsTeam]) {
+        feed.teams = teams
         WidgetCenter.shared.reloadTimelines(ofKind: "mac")
     }
 

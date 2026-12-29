@@ -26,6 +26,7 @@ struct LivePlayerView: View {
     @State private var landscape = LandscapeStart()
     @State private var pictureInPicture = PictureInPicture()
     @State private var channels: [MediaItem]
+    @State private var categoryName: String?
     @State private var programmes: [Programme] = []
     @AppStorage(PauseInfo.enabledKey) private var showsPauseInfo = true
     @AppStorage(PlayerLevels.enabledKey) private var changesLevels = true
@@ -58,6 +59,8 @@ struct LivePlayerView: View {
                 .aspectRatio(isFullscreen ? nil : 16 / 9, contentMode: .fit)
                 .frame(maxWidth: .infinity, maxHeight: isFullscreen ? .infinity : nil)
             if !isFullscreen {
+                info.padding(.horizontal).padding(.vertical, 12)
+                Divider()
                 ChannelList(channels: channels, current: channel, select: play)
             }
         }
@@ -178,7 +181,9 @@ struct LivePlayerView: View {
     }
 
     private func updateChannels() {
-        channels = model.catalog(of: .live)?.section(containing: channel)?.items ?? [channel]
+        let section = model.catalog(of: .live)?.section(containing: channel)
+        channels = section?.items ?? [channel]
+        categoryName = section?.category.name
     }
 
     private func play(_ next: MediaItem) {
@@ -388,23 +393,16 @@ struct LivePlayerView: View {
             .padding(.bottom, 24)
     }
 
+    private var info: some View {
+        ChannelInfo(
+            channel: channel, number: channels.count > 1 ? channels.firstIndex { $0.id == channel.id }.map { $0 + 1 } : nil,
+            details: [model.sourceName(of: stream), categoryName].compactMap { $0 }, programmes: programmes,
+            facts: { playback.embedded?.facts ?? StreamFormat.facts(of: playback.player.currentItem) })
+    }
+
     private var controls: some View {
         VStack {
             HStack(alignment: .top) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(channel.name).font(.headline).lineLimit(1)
-                    let details = [model.sourceName(of: stream), stream.quality?.rawValue].compactMap { $0 }
-                        + (playback.embedded?.badges ?? StreamFormat.badges(of: playback.player.currentItem))
-                        .filter { $0 != stream.quality?.rawValue }
-                    if !details.isEmpty {
-                        Text(details.joined(separator: " · ")).font(.caption2.weight(.medium)).foregroundStyle(.tint)
-                    }
-                    ForEach(programmes.filter { $0.end > .now }.prefix(2), id: \.self) { programme in
-                        Text("\(programme.start.formatted(date: .omitted, time: .shortened)) \(programme.title)")
-                            .font(.caption)
-                            .lineLimit(1)
-                    }
-                }
                 Spacer()
                 ClockWeatherBadge()
                 if isFullscreen {
@@ -416,6 +414,8 @@ struct LivePlayerView: View {
                 }
             }
             Spacer()
+            // Dikeyde bu bilgiler görüntünün altında durur.
+            if isFullscreen { info.frame(maxWidth: 560).frame(maxWidth: .infinity, alignment: .leading) }
             HStack {
                 HStack(spacing: 16) {
                     control("Önceki kanal", "chevron.down") { step(-1) }
