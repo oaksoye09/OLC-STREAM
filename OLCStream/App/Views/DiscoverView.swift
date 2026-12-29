@@ -463,50 +463,6 @@ struct BigCardFrame: ViewModifier {
     }
 }
 
-/// Kanalın logosu, adı ve hangi hesaptan geldiği.
-struct ChannelBigCard: View {
-    @Environment(AppModel.self) private var model
-    let channel: MediaItem
-    let live: MediaItem?
-    var showsProgramme = false
-    @State private var programme: Programme?
-
-    var body: some View {
-        Color(.secondarySystemGroupedBackground)
-            .aspectRatio(16 / 9, contentMode: .fit)
-            .overlay {
-                Artwork(item: channel).frame(width: 96, height: 96).clipShape(.rect(cornerRadius: 18)).padding(.bottom, 44)
-            }
-            .overlay { LiveBackdrop(channel: live) }
-            .overlay(alignment: .bottom) {
-                HStack {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(channel.name).font(.headline).lineLimit(1)
-                        if let programme { Text(programme.title).font(.subheadline).lineLimit(1) }
-                        if showsProgramme {
-                            PlayingSourceLabel(item: channel)
-                        } else if let source = model.sourceName(of: channel) {
-                            Text(source).font(.caption).foregroundStyle(.secondary).lineLimit(1)
-                        }
-                    }
-                    Spacer()
-                    // Durdur düğmesinin yeri. Düğme, bağlantının dışında kalsın diye kartın üstüne konur.
-                    if showsProgramme { Color.clear.frame(width: StopButton.size + 8, height: 1) }
-                    PlayBadge()
-                }
-                .foregroundStyle(live == nil ? Color.primary : .white)
-                .padding()
-            }
-            .cardShape(26)
-            .task(id: channel.id) {
-                programme = nil
-                guard showsProgramme, (try? await Task.sleep(for: .milliseconds(500))) != nil else { return }
-                let found = await model.programmes(for: channel).first { $0.start <= .now && .now < $0.end }
-                if !Task.isCancelled { programme = found }
-            }
-    }
-}
-
 /// Kartın arkasında oynayan kanal. Üstündeki yazı okunsun diye altı kararır.
 struct LiveBackdrop: View {
     @AppStorage(PreviewSound.key) private var hasSound = PreviewSound.isOnAtFirst
