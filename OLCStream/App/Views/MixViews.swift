@@ -166,7 +166,7 @@ enum CardDuration {
     static let key = "kartSuresi"
     /// Kartın kendi süresi kullanılır.
     static let automatic = 0
-    static let choices = [5, 10, 20, 30, 45, 60, 120, 180, 300, 600, 1800, 2700, 3600, 7200]
+    static let choices = [5, 10, 20, 30, 45, 60, 120, 180, 300, 600, 1800, 2700, 3600, 7200, 10800, 14400, 18000]
 
     static func title(_ seconds: Int) -> String {
         switch seconds {
