@@ -132,7 +132,13 @@ struct RadioListQuery: EntityQuery {
     func entities(for ids: [String]) async throws -> [RadioListEntity] { ids.compactMap(RadioListEntity.init) }
 
     func suggestedEntities() async throws -> [RadioListEntity] {
-        ([RadioTour.favorites, RadioTour.account, RadioTour.allWorld, RadioTour.world, RadioTour.allTurkey, RadioTour.turkey] + RadioGenre.allCases.map(\.rawValue)).compactMap(RadioListEntity.init)
+        let lists = [
+            RadioTour.favorites, RadioTour.account, RadioTour.allWorld, RadioTour.world, RadioTour.allTurkey, RadioTour.turkey,
+        ]
+        // En altta ülkeler, radyosu çok olan başta. Birkaç radyosu olanlar listeyi uzatmasın diye alınmaz.
+        let countries = (try? await RadioDirectory(http: WidgetFetcher()).countries()) ?? []
+        let countryLists = countries.filter { $0.code != "TR" && $0.stationCount >= 20 }.map { RadioTour.list(ofCountry: $0.code) }
+        return (lists + RadioGenre.allCases.map(\.rawValue) + countryLists).compactMap(RadioListEntity.init)
     }
 }
 

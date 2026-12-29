@@ -140,9 +140,26 @@ struct RadioTour: Codable, Equatable, Sendable {
         case account: "IPTV radyolarım"
         case turkey: "Türkiye'de çok dinlenenler"
         case world: "Dünyada çok dinlenenler"
-        default: RadioGenre(rawValue: list)?.title
+        default:
+            if let code = country(of: list) {
+                Locale(identifier: "tr").localizedString(forRegionCode: code).map { "\($0) radyoları" }
+            } else {
+                RadioGenre(rawValue: list)?.title
+            }
         }
     }
+
+    private static let countryPrefix = "ulke:"
+
+    /// Bir ülkenin bütün radyoları.
+    static func list(ofCountry code: String) -> String { countryPrefix + code }
+
+    static func country(of list: String) -> String? {
+        list.hasPrefix(countryPrefix) ? String(list.dropFirst(countryPrefix.count)) : nil
+    }
+
+    /// Bu listelerin tamamı çalınır, ötekilerin en çok dinlenenleri.
+    var isWhole: Bool { list == Self.allWorld || list == Self.allTurkey || Self.country(of: list) != nil }
 }
 
 /// Uygulama açılırken oynatıcısını buraya bağlar. Widget'ın içinde boştur.
