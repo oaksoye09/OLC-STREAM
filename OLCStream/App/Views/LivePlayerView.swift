@@ -34,6 +34,7 @@ struct LivePlayerView: View {
     /// Temiz açılışta görüntünün ilk anları örtülür.
     @State private var isCovered = false
     @State private var showsChannelPanel = false
+    @State private var choosesTV = false
     @State private var isMissing = false
     /// Her dokunuşta artar, denetimlerin gizlenme süresini baştan başlatır.
     @State private var interactions = 0
@@ -79,8 +80,10 @@ struct LivePlayerView: View {
         .sensoryFeedback(.selection, trigger: channel.id)
         .stopsRadio()
         .onAppear { landscape.begin() }
+        .sendsToTV(isChoosing: $choosesTV, usesEmbedded: { playback.embedded != nil }) { openStream(stream) }
         .showsNowPlaying(nowPlaying, controls: .init(toggle: playback.togglePause, move: step))
         .task {
+            playback.sendsToTV = true
             NotificationCenter.default.post(name: .channelWillOpen, object: nil)
             // M3U favorisi açıldığında adres için listenin yüklenmiş olması gerekir.
             if channel.addonID == nil, model.liveURL(for: channel) == nil { await model.loadIfNeeded(.live) }
@@ -227,7 +230,7 @@ struct LivePlayerView: View {
 
     /// Çok takılan yayından aynı kanalın başka yayınına geçer. Hepsi denendiyse açık olanda kalır.
     private func leaveSlowSource() {
-        guard isAutomatic else { return }
+        guard isAutomatic, !TVOutput.shared.isOn else { return }
         let tried = failedStreams.union(slowStreams).union([stream.id])
         guard let next = rankedVariants.first(where: { !tried.contains($0.id) }) else { return }
         if let start = openedAt {
@@ -325,6 +328,7 @@ struct LivePlayerView: View {
             if let embedded = playback.embedded {
                 PictureFrame { embedded.videoSize } content: { EmbeddedSurface(playback: embedded) }
                     .overlay { if isCovered { Color.black } }
+                    .overlay(alignment: .top) { TVOutputNotice().padding(.top, 60) }
             }
             status
             if playback.phase == .paused, !showsControls { PauseInfo(about: paused).transition(.opacity) }
@@ -435,6 +439,7 @@ struct LivePlayerView: View {
                         revealControls()
                         playback.togglePause()
                     }
+                    control("Televizyona gönder", "tv.badge.wifi") { choosesTV = true }
                     if pictureInPicture.isSupported, playback.embedded == nil {
                         control("Küçük pencere", "pip.enter") { pictureInPicture.toggle() }
                     }

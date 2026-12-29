@@ -40,6 +40,9 @@ final class LivePlayback {
         }
     }
 
+    /// Televizyona gönderilebilir. Çoklu ekranda her görüntü ayrı gönderilmesin diye kapalı gelir.
+    @ObservationIgnored var sendsToTV = false
+    private var isOnTV: Bool { sendsToTV && TVOutput.shared.isOn }
     @ObservationIgnored private var url: URL?
     /// Aynı yayının gömülü oynatıcıların daha kolay açtığı ham hâli.
     @ObservationIgnored private var rawURL: URL?
@@ -99,6 +102,7 @@ final class LivePlayback {
         if let known = Self.knownEngines[url] ?? Self.habit(of: url), let index = engines.firstIndex(of: known) {
             engines.insert(engines.remove(at: index), at: 0)
         }
+        if sendsToTV { engines = PlayerEngine.orderForTV(engines, needsEmbedded: PlaybackSupport.needsEmbeddedPlayer(url)) }
         let prefersHLS = UserDefaults.standard.string(forKey: LiveSettings.format) == LiveFormat.hls.rawValue
         let first = prefersHLS ? url : rawURL ?? url
         let second = prefersHLS ? rawURL ?? url : url
@@ -193,7 +197,7 @@ final class LivePlayback {
         try? audio.setCategory(.playback, mode: .moviePlayback)
         try? audio.setActive(true)
         if let embedded = current.engine.makeEmbedded(
-            url: current.url, opensFast: opensFast, buffer: LiveSettings.bufferSeconds) {
+            url: current.url, opensFast: opensFast, buffer: LiveSettings.bufferSeconds, sendsToTV: sendsToTV) {
             embedded.phaseChanged = { [weak self] in self?.embeddedChanged($0) }
             embedded.isMuted = isMuted
             self.embedded = embedded
@@ -220,7 +224,7 @@ final class LivePlayback {
     private func limitOpening(of item: AVPlayerItem) {
         guard attempts.indices.contains(attempt + 1), attempts[attempt + 1].engine != .system else { return }
         openLimit = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(4 + LiveSettings.bufferSeconds))
+            try? await Task.sleep(for: .seconds((self?.isOnTV == true ? 12 : 4) + LiveSettings.bufferSeconds))
             guard !Task.isCancelled, let self, item === player.currentItem, phase == .opening, !hasPlayed else { return }
             retry()
         }
@@ -246,6 +250,11 @@ final class LivePlayback {
         if PlaybackSupport.needsEmbeddedPlayer(url) { return true }
         guard let known = knownEngines[url] ?? habit(of: url) else { return false }
         return known != .system
+    }
+
+    private func remember(_ engine: PlayerEngine, for url: URL) {
+        // Televizyona gönderirken zorunlu olan oynatıcı alışkanlık sayılmaz.
+        if !isOnTV { Self.remember(engine, for: url) }
     }
 
     private static func remember(_ engine: PlayerEngine, for url: URL) {
@@ -275,7 +284,7 @@ final class LivePlayback {
             phase = .playing
             if !hasPlayed, let embedded { AudioLanguage.apply(to: embedded) }
             hasPlayed = true
-            if let url { Self.remember(attempts[attempt].engine, for: url) }
+            if let url { remember(attempts[attempt].engine, for: url) }
         case .ended, .failed: retry()
         }
     }
@@ -286,8 +295,9 @@ final class LivePlayback {
         videoCheck = Task { [weak self] in
             try? await Task.sleep(for: .seconds(2.5))
             guard !Task.isCancelled, let self, item === player.currentItem else { return }
-            guard item.presentationSize == .zero else {
-                if let url { Self.remember(.system, for: url) }
+            // AirPlay'de görüntü televizyondadır.
+            guard item.presentationSize == .zero, !player.isExternalPlaybackActive else {
+                if let url { remember(.system, for: url) }
                 return
             }
             hasPlayed = false

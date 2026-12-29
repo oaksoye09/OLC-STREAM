@@ -160,6 +160,7 @@ private struct PlayerSurface: View {
     @Environment(WeatherModel.self) private var weather
     @State private var playback = Playback()
     @State private var showsSettings = false
+    @State private var choosesTV = false
     /// iPhone'un oynatıcısı düğmelerinin göründüğünü bildirmez, üst tuşlar dokununca gelir.
     @State private var showsBar = true
     @State private var touches = 0
@@ -179,6 +180,7 @@ private struct PlayerSurface: View {
                 .padding()
             } else if let embedded = playback.embedded {
                 EmbeddedScreen(playback: embedded, about: about, toggleFloating: playback.toggleFloating)
+                    .overlay(alignment: .top) { TVOutputNotice().padding(.top, 90) }
                 if let subtitles { CaptionView(subtitles: subtitles) { embedded.time } }
             } else {
                 GeometryReader { screen in
@@ -227,7 +229,12 @@ private struct PlayerSurface: View {
             }
         }
         .toolbar {
+            Button("Televizyona gönder", systemImage: "tv.badge.wifi") { choosesTV = true }
             Button("Ayarlar", systemImage: "slider.horizontal.3") { showsSettings = true }
+        }
+        .sendsToTV(isChoosing: $choosesTV, usesEmbedded: { playback.embedded != nil }) {
+            report()
+            open(at: playback.lastPosition)
         }
         .sheet(isPresented: $showsSettings) {
             PlayerSettingsView(
@@ -427,6 +434,7 @@ private final class Playback {
         try? audio.setActive(true)
         let chosen = PlayerEngine(rawValue: UserDefaults.standard.string(forKey: PlayerEngine.storageKey) ?? "")
         engines = PlayerEngine.order(chosen: chosen, needsEmbedded: PlaybackSupport.needsEmbeddedPlayer(url), prefersHDR: prefersHDR)
+        engines = PlayerEngine.orderForTV(engines, needsEmbedded: PlaybackSupport.needsEmbeddedPlayer(url))
         openNext(url)
     }
 
@@ -465,7 +473,7 @@ private final class Playback {
             return
         }
         hasStarted = true
-        guard let next = engines.removeFirst().makeEmbedded(url: url) else { return openSystem(url) }
+        guard let next = engines.removeFirst().makeEmbedded(url: url, sendsToTV: true) else { return openSystem(url) }
         var hasChosenAudio = false
         next.phaseChanged = { [weak self, weak next] phase in
             guard let self else { return }
