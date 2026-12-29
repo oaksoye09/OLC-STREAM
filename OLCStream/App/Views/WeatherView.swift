@@ -84,6 +84,10 @@ struct WeatherView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Kapat", systemImage: "xmark") { dismiss() } }
+                // Ana sayfadaki Keşfet düğmesi gibi, radar tek dokunuşla açılır.
+                if model.spot != nil {
+                    ToolbarItem(placement: .topBarLeading) { Button("Radar") { showsRadar = true } }
+                }
                 ToolbarItem(placement: .topBarTrailing) {
                     NavigationLink { WeatherSettingsView() } label: { Label("Hava ayarları", systemImage: "slider.horizontal.3") }
                 }
