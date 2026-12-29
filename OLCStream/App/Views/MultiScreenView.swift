@@ -53,7 +53,9 @@ struct MultiScreenView: View {
                     Label("2 kanal", systemImage: "rectangle.split.1x2").tag(2)
                     Label("4 kanal", systemImage: "square.grid.2x2").tag(4)
                 }
+                PictureRatioPicker().pickerStyle(.menu)
             }
+            .toggleStyle(.automatic)
         }
         .toolbarColorScheme(.dark, for: .navigationBar)
         .toolbar(.hidden, for: .tabBar)
@@ -102,8 +104,12 @@ struct MultiScreenView: View {
             let isActive = screen.id == active
             ZStack {
                 Color.black
-                PreviewLayer(player: screen.playback.player)
-                if let embedded = screen.playback.embedded { EmbeddedSurface(playback: embedded) }
+                PictureFrame { screen.playback.player.currentItem?.presentationSize ?? .zero } content: {
+                    PreviewLayer(player: screen.playback.player)
+                }
+                if let embedded = screen.playback.embedded {
+                    PictureFrame { embedded.videoSize } content: { EmbeddedSurface(playback: embedded) }
+                }
                 switch screen.playback.phase {
                 case .opening: ProgressView().tint(.white)
                 case .failed: Text("Kanal açılamadı").font(.footnote).foregroundStyle(.white)

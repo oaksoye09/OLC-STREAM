@@ -23,6 +23,18 @@ import Testing
         #expect(PictureRatio.fill.scale(video: .zero, screen: screen) == CGSize(width: 1, height: 1))
     }
 
+    @Test func automaticRatioFollowsScreen() {
+        let (upright, sideways) = (CGSize(width: 440, height: 956), CGSize(width: 956, height: 440))
+        let (film, channel, old) = (CGSize(width: 1920, height: 800), CGSize(width: 1920, height: 1080), CGSize(width: 720, height: 576))
+        let none = CGSize(width: 1, height: 1)
+        // Sinema görüntüsü yatayda ekranı doldurur, dikeyde bütünüyle görünür.
+        #expect(PictureRatio.automatic.scale(video: film, screen: sideways).width > 1.05)
+        #expect(PictureRatio.automatic.scale(video: film, screen: upright) == none)
+        // Televizyon görüntüsünün altı ve üstü kesilmez.
+        #expect(PictureRatio.automatic.scale(video: channel, screen: sideways) == none)
+        #expect(PictureRatio.automatic.scale(video: old, screen: CGSize(width: 440, height: 247.5)) == none)
+    }
+
     @Test func statsOfMonth() throws {
         var stats = WatchStats()
         stats.add(600, kind: .movie, name: "Film", at: try date(1, 21), calendar: calendar)

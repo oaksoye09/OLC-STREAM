@@ -55,6 +55,30 @@ final class MenuTestleri: XCTestCase {
         save("tara-donus", app)
     }
 
+    /// Yatayda üst tuşlar kendiliğinden gizlenmeli, dokununca geri gelmelidir.
+    @MainActor
+    private func checkLandscape(_ engine: String) {
+        let app = XCUIApplication(bundleIdentifier: "com.oaksoye09.OlcStream")
+        app.launchArguments = ["-ekran", "oynat", "-oynatici", engine]
+        app.launch()
+        let settings = app.buttons["Ayarlar"].firstMatch
+        XCTAssert(settings.waitForExistence(timeout: 30))
+        XCUIDevice.shared.orientation = .landscapeLeft
+        defer { XCUIDevice.shared.orientation = .portrait }
+        sleep(12)
+        save("yatay-\(engine)", app)
+        XCTAssertFalse(settings.isHittable)
+        app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.4)).tap()
+        XCTAssert(settings.waitForExistence(timeout: 5))
+        save("yatay-\(engine)-tuslar", app)
+    }
+
+    @MainActor
+    func testYatayGomulu() { checkLandscape("vlc") }
+
+    @MainActor
+    func testYataySistem() { checkLandscape("system") }
+
     @MainActor
     func testKanalMenusu() {
         let app = open("kanal")
