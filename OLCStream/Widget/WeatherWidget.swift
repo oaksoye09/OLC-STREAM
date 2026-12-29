@@ -199,7 +199,7 @@ final class WidgetLocation: NSObject, CLLocationManagerDelegate {
 }
 
 struct WeatherEntry: TimelineEntry {
-    let date: Date
+    var date: Date
     var place: String?
     var weather: Weather?
     var rain: RainForecast?
@@ -222,7 +222,7 @@ struct WeatherWidgetProvider: AppIntentTimelineProvider {
         Timeline(entries: [await entry(for: choice)], policy: .after(.now.addingTimeInterval(30 * 60)))
     }
 
-    private func entry(for choice: WeatherChoice) async -> WeatherEntry {
+    func entry(for choice: WeatherChoice) async -> WeatherEntry {
         let key = choice.isAutomatic ? "" : choice.place ?? ""
         var entry: WeatherEntry
         if let known = await WeatherMemory.shared.entry(for: key) {
@@ -261,7 +261,7 @@ struct WeatherWidgetProvider: AppIntentTimelineProvider {
     private func load(_ location: CLLocation, into entry: inout WeatherEntry) async {
         let (latitude, longitude) = (location.coordinate.latitude, location.coordinate.longitude)
         async let details = try? WeatherDetails.load(latitude: latitude, longitude: longitude, http: WidgetFetcher())
-        async let rain = try? RainForecast.load(latitude: latitude, longitude: longitude, http: WidgetFetcher())
+        async let rain = try? RainForecast.load(latitude: latitude, longitude: longitude, length: 168, http: WidgetFetcher())
         entry.weather = await WeatherProvider.current(
             latitude: latitude, longitude: longitude, chosen: nil, keys: [:], http: WidgetFetcher())?.weather
         entry.details = await details
@@ -279,7 +279,7 @@ struct WeatherWidgetProvider: AppIntentTimelineProvider {
 }
 
 /// Havaya ve gündüz geceye göre değişen gökyüzü resmi (Tasarim/hava/sky.py üretir). Üstündeki yazı hep beyazdır.
-private struct WeatherSky: ViewModifier {
+struct WeatherSky: ViewModifier {
     let weather: Weather?
     let sun: SunPhase?
     let background: WeatherBackground

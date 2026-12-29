@@ -10,6 +10,7 @@ struct LockScreenWidgets: WidgetBundle {
         TeamWidget()
         ShortcutButtonWidget()
         RadarWidget()
+        RainWidget()
     }
 }
 

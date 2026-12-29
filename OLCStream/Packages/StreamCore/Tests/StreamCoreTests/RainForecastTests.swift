@@ -19,7 +19,7 @@ import Testing
 
     @Test func findsStartOfUpcomingRain() throws {
         let spells = try forecast(rain: [0, 0, 0, 0.5, 1, 0], chance: [0, 0, 10, 60, 90, 20], codes: [1, 1, 3, 61, 61, 3]).spells
-        #expect(spells == [.init(start: Date(timeIntervalSince1970: 1_004_400), isSnow: false, chance: 90)])
+        #expect(spells == [.init(start: Date(timeIntervalSince1970: 1_004_400), end: Date(timeIntervalSince1970: 1_011_600), isSnow: false, chance: 90)])
     }
 
     @Test func hoursStartFromCurrentHour() throws {
@@ -34,6 +34,16 @@ import Testing
 
     @Test func ignoresRainThatHasStarted() throws {
         #expect(try forecast(rain: [1, 1, 1, 0], chance: [90, 90, 90, nil], codes: [61, 61, 61, 3]).spells.isEmpty)
+    }
+
+    @Test func tellsHowLongUntilTheRain() throws {
+        let forecast = try forecast(rain: [1, 1, 1, 0, 0, 0, 1], chance: [90, 90, 90, 0, 0, 0, 60], codes: [61, 61, 61, 3, 3, 3, 61])
+        // Süren yağış, bitince sonraki.
+        #expect(forecast.spell(at: now)?.chance == 90)
+        let next = try #require(forecast.spell(at: now.addingTimeInterval(3600)))
+        #expect(next.chance == 60)
+        func wait(_ hours: Double) -> String { RainForecast.wait(from: now, to: now.addingTimeInterval(hours * 3600)) }
+        #expect([0.01, 0.7, 1, 3.2, 24, 52].map(wait) == ["5 dk", "45 dk", "1 sa.", "3 sa.", "1 gün", "2 gün 4 sa."])
     }
 
     @Test func shortBreakIsOneSpellAndSnowIsMarked() throws {

@@ -4,6 +4,7 @@ import Foundation
 public struct RainForecast: Equatable, Sendable {
     public struct Spell: Equatable, Sendable {
         public let start: Date
+        public let end: Date
         public let isSnow: Bool
         /// En yüksek yağış olasılığı, yüzde.
         public let chance: Int
@@ -17,21 +18,37 @@ public struct RainForecast: Equatable, Sendable {
     }
 
     public let spells: [Spell]
+    /// Şu an süren yağış da içindedir.
+    private let known: [Spell]
     /// İçinde bulunulan saatten başlayarak saat saat olasılık.
     public let hours: [Hour]
 
     /// Önümüzdeki altı saatin en yüksek yağış olasılığı.
     public var chance: Int? { hours.prefix(6).map(\.chance).max() }
 
-    /// Konum onda bir dereceye (yaklaşık on kilometre) yuvarlanır.
-    public static func load(latitude: Double, longitude: Double, http: any HTTPFetching, now: Date = .now) async throws -> RainForecast {
+    /// O an süren ya da ondan sonraki ilk yağış.
+    public func spell(at date: Date) -> Spell? { known.first { $0.end > date } }
+
+    /// "3 sa." veya "2 gün 4 sa." Bir saatten azı beşer dakika söylenir, tahmin saatliktir.
+    public static func wait(from date: Date, to other: Date) -> String {
+        let minutes = max(0, other.timeIntervalSince(date) / 60)
+        if minutes < 58 { return "\(max(5, Int((minutes / 5).rounded(.up)) * 5)) dk" }
+        let hours = Int((minutes / 60).rounded())
+        guard hours >= 24 else { return "\(hours) sa." }
+        return hours % 24 == 0 ? "\(hours / 24) gün" : "\(hours / 24) gün \(hours % 24) sa."
+    }
+
+    /// Konum onda bir dereceye (yaklaşık on kilometre) yuvarlanır. `length` kaç saatlik tahmin istendiğidir.
+    public static func load(
+        latitude: Double, longitude: Double, length: Int = 25, http: any HTTPFetching, now: Date = .now
+    ) async throws -> RainForecast {
         func rounded(_ degrees: Double) -> String { String((degrees * 10).rounded() / 10) }
         var parts = URLComponents(string: "https://api.open-meteo.com/v1/forecast")!
         parts.queryItems = [
             URLQueryItem(name: "latitude", value: rounded(latitude)),
             URLQueryItem(name: "longitude", value: rounded(longitude)),
             URLQueryItem(name: "hourly", value: "precipitation,precipitation_probability,weather_code"),
-            URLQueryItem(name: "forecast_hours", value: "25"),
+            URLQueryItem(name: "forecast_hours", value: "\(length)"),
             URLQueryItem(name: "timeformat", value: "unixtime"),
         ]
         return try RainForecast(data: await http.data(for: HTTPRequest(url: parts.url!)), now: now)
@@ -50,12 +67,13 @@ public struct RainForecast: Equatable, Sendable {
                 continue
             }
             let start = Date(timeIntervalSince1970: hours.time[index] - 3600)
+            let end = Date(timeIntervalSince1970: hours.time[index])
             let isSnow = [71, 73, 75, 77, 85, 86].contains(hours.weather_code[index] ?? 0)
             if dryHours >= 2 || spells.isEmpty {
-                spells.append(Spell(start: start, isSnow: isSnow, chance: chance))
+                spells.append(Spell(start: start, end: end, isSnow: isSnow, chance: chance))
             } else if let last = spells.popLast() {
                 // Bir saatlik ara aynı yağış sayılır.
-                spells.append(Spell(start: last.start, isSnow: last.isSnow, chance: max(last.chance, chance)))
+                spells.append(Spell(start: last.start, end: end, isSnow: last.isSnow, chance: max(last.chance, chance)))
             }
             dryHours = 0
         }
@@ -64,6 +82,7 @@ public struct RainForecast: Equatable, Sendable {
             return Hour(start: Date(timeIntervalSince1970: hours.time[index] - 3600), chance: Int(chance))
         }
         // Şu an yağıyorsa haber vermenin anlamı yoktur.
+        known = spells
         self.spells = spells.filter { $0.start > now }
     }
 
