@@ -303,11 +303,12 @@ struct LivePlayerView: View {
                         })
                 ) {
                     Text("Otomatik (en iyi çalışan)").tag("")
-                    ForEach(variants) { variant in
-                        Text([model.sourceName(of: variant), variant.name].compactMap { $0 }.joined(separator: ": "))
-                            .tag(variant.id)
+                    ForEach(Array(zip(variants, names(of: variants))), id: \.0.id) { variant, name in
+                        // Otomatikte hangisinin çaldığı da görünür.
+                        Text(isAutomatic && variant.id == stream.id ? "\(name) (şu an oynayan)" : name).tag(variant.id)
                     }
                 }
+                .pickerStyle(.menu)
                 Divider()
             }
             EnginePicker().pickerStyle(.menu)
@@ -331,6 +332,16 @@ struct LivePlayerView: View {
         }
         // Seçim listeleri ve hatırlatmalar menüde onay işaretiyle görünür.
         .toggleStyle(.automatic)
+    }
+
+    /// Aynı hesapta aynı adla duran yayınlar numarayla ayrılır.
+    private func names(of variants: [MediaItem]) -> [String] {
+        let names = variants.map { [model.sourceName(of: $0), $0.name].compactMap { $0 }.joined(separator: ": ") }
+        return names.indices.map { index in
+            let name = names[index]
+            guard names.filter({ $0 == name }).count > 1 else { return name }
+            return "\(name) (\(names[...index].filter { $0 == name }.count))"
+        }
     }
 
     private func step(_ offset: Int) {
