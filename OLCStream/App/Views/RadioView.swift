@@ -21,18 +21,7 @@ struct RadioView: View {
     @State private var isShown = false
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.isTabVisible) private var isTabVisible
-    @AppStorage(PreviewSound.radioKey) private var hasSound = PreviewSound.isOnAtFirst
     @AppStorage(SongMix.enabledKey) private var showsSongs = true
-
-    /// Her bölüm kendi radyolarını gezer.
-    private var shownSongs: SongMix {
-        switch part {
-        case .genres: songs
-        case .countries: countrySongs
-        case .account: accountSongs
-        case .favorites: favoriteSongs
-        }
-    }
 
     /// Hesaplardaki radyo kategorileri.
     private var accounts: [Catalog.Section] {
@@ -47,15 +36,6 @@ struct RadioView: View {
                 guard item.addonID == nil, let url = model.liveURL(for: item) else { return nil }
                 return RadioStation(item, url: url, category: section.category.name)
             }
-        }
-    }
-
-    /// Bölümün kendi radyoları. Türler ve Ülkeler kendi listesini indirir.
-    private var ownStations: [RadioStation] {
-        switch part {
-        case .genres, .countries: []
-        case .account: accountStations
-        case .favorites: radio.favorites
         }
     }
 
@@ -122,24 +102,9 @@ struct RadioView: View {
         .navigationTitle("Radyo")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            // Kartların geçişini altlarındaki düğme durdurur. Kartsız listede tarama buradan durur.
-            let isMoving = radio.isScanning
-            if isMoving || !radio.isTouring {
-                Button(isMoving ? "Geçişi durdur" : "Tara") {
-                    if isMoving { return radio.stay() }
-                    // Kartlar görünüyorsa tarama onlarla yapılır.
-                    if showsSongs, !shownSongs.cards.isEmpty {
-                        hasSound = true
-                        return radio.resumeTour()
-                    }
-                    Task {
-                        let mix = shownSongs
-                        await mix.loadStations(own: ownStations)
-                        radio.scan(mix.stations.shuffled())
-                    }
-                }
-                .disabled(!isMoving && (part == .favorites && radio.favorites.isEmpty || part == .account && accounts.isEmpty))
-                .accessibilityHint(isMoving ? "Çalan radyoda kalır" : "Radyoları sırayla kısa kısa çalar")
+            // Kartların geçişini altlarındaki düğme durdurur. Kartsız listede gezinti buradan durur.
+            if radio.isScanning {
+                Button("Geçişi durdur") { radio.stay() }.accessibilityHint("Çalan radyoda kalır")
             }
         }
         .safeAreaInset(edge: .bottom) { RadioBar() }

@@ -40,19 +40,17 @@ final class MenuTestleri: XCTestCase {
 
     /// Açılan sayfanın üst tuşları saat ve şebekenin üstüne kaymamalıdır.
     @MainActor
-    func testTaraBasligi() {
-        let app = open("kamera-sekme")
-        let scan = app.buttons["Tara"].firstMatch
-        XCTAssert(scan.waitForExistence(timeout: 30))
-        scan.tap()
-        let bar = app.navigationBars["Tara"].firstMatch
+    func testSayfaBasligi() {
+        let app = open("ana")
+        let calendar = app.buttons["Takvim"].firstMatch
+        XCTAssert(calendar.waitForExistence(timeout: 30))
+        calendar.tap()
+        let bar = app.navigationBars["Takvim"].firstMatch
         XCTAssert(bar.waitForExistence(timeout: 15))
-        save("tara-baslik", app)
+        save("takvim-baslik", app)
         XCTAssertGreaterThan(bar.frame.minY, 40)
-        XCTAssertFalse(app.staticTexts["Hazırlanıyor"].exists)
         bar.buttons.firstMatch.tap()
-        XCTAssert(scan.waitForExistence(timeout: 15))
-        save("tara-donus", app)
+        XCTAssert(calendar.waitForExistence(timeout: 15))
     }
 
     /// Yatayda üst tuşlar kendiliğinden gizlenmeli, dokununca geri gelmelidir.

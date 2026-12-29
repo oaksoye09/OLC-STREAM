@@ -46,9 +46,6 @@ struct DiscoverView: View {
                 if isWindow {
                     ToolbarItem(placement: .cancellationAction) { Button("Kapat", systemImage: "xmark") { dismiss() } }
                 }
-                ToolbarItem(placement: .topBarTrailing) {
-                    NavigationLink("Tara", value: showsOnlyCameras ? Scan.cameras : .discover)
-                }
             }
             .safeAreaInset(edge: .bottom) { RadioBar() }
             .navigationDestination(for: DiscoverPage.self) { page in
