@@ -38,6 +38,8 @@ final class RadioPlayer {
     }
 
     static let favoritesKey = "favoriRadyolar"
+    /// Seçilen radyo, Radyo sekmesinden çıkınca da çalsın.
+    static let everywhereKey = "radyoHerSekmede"
     /// Widget'taki düğme de aynı oynatıcıyı kullanır.
     static let shared = RadioPlayer(directory: RadioDirectory(http: URLSessionFetcher()))
 

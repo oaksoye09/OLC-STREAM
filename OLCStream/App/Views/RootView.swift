@@ -33,6 +33,10 @@ struct RootView: View {
                 .shrinkingTabBar()
             }
         }
+        // Öteki sekmelerin kartları kendi sesini açar, radyo altta kalmaz.
+        .onChange(of: tab) { old, _ in
+            if old == .radio, !UserDefaults.standard.bool(forKey: RadioPlayer.everywhereKey) { RadioPlayer.shared.stop() }
+        }
         .weatherAboveBars()
         .cardZoomRoot()
         .onChange(of: links.requestedTab, initial: true) { _, requested in
@@ -74,10 +78,10 @@ extension RootView {
     @ViewBuilder
     private func page(_ tab: MainTab) -> some View {
         switch tab {
-        case .home: HomeView()
-        case .live: LibraryView(kind: .live)
-        case .movie: LibraryView(kind: .movie)
-        case .series: LibraryView(kind: .series)
+        case .home: HomeView().safeAreaInset(edge: .bottom) { RadioBar() }
+        case .live: LibraryView(kind: .live).safeAreaInset(edge: .bottom) { RadioBar() }
+        case .movie: LibraryView(kind: .movie).safeAreaInset(edge: .bottom) { RadioBar() }
+        case .series: LibraryView(kind: .series).safeAreaInset(edge: .bottom) { RadioBar() }
         case .radio: NavigationStack { RadioView().mediaDestinations() }
         case .cameras: DiscoverView(showsOnlyCameras: true)
         case .discover: DiscoverView()
