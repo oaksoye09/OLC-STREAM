@@ -8,14 +8,13 @@ struct LiveCategories<Featured: View>: View {
     @Environment(\.opensChannelHere) private var opensHere
     @Environment(\.channelHere) private var channelHere
     @AppStorage(LiveSettings.lastCategory) private var lastCategory = ""
+    @AppStorage(LiveSettings.opening) private var opening = LiveOpening.home
     @AppStorage(LiveSettings.startsChannel) private var startsChannel = true
     let groups: [Catalog.LiveSection]
     /// Sayfa açılırken bu kanalın kategorisi seçili gelir.
     let start: MediaItem?
     @ViewBuilder let featured: Featured
     @State private var chosen: String?
-    /// Grubun içindeki kategori. Boşsa grubun bütün kanalları görünür.
-    @State private var category: String?
 
     private static var featuredID: String { "one-cikanlar" }
     private static var favoritesID: String { "favoriler" }
@@ -28,7 +27,7 @@ struct LiveCategories<Featured: View>: View {
         if !favorites.isEmpty { chips.append(Chip(id: Self.favoritesID, title: "Favoriler", symbol: "star.fill")) }
         if !model.recents.isEmpty { chips.append(Chip(id: Self.recentsID, title: "Son izlenenler", symbol: "clock")) }
         return chips + groups.map { group in
-            Chip(id: group.group.rawValue, title: group.group.rawValue, count: group.sections.reduce(0) { $0 + $1.items.count })
+            Chip(id: group.group.rawValue, title: group.group.rawValue, count: group.channels.count)
         }
     }
 
@@ -47,21 +46,13 @@ struct LiveCategories<Featured: View>: View {
         let group = groups.first { $0.group.rawValue == selected }
         VStack(spacing: 0) {
             ChipStrip(chips: chips, selected: selected) { choose($0) }
-            if let group, group.group != .radio, group.sections.count > 1 {
-                ChipStrip(chips: categoryChips(group), selected: shownCategory(in: group)?.id ?? "") { chooseCategory($0, in: group) }
-                    .controlSize(.small)
-            }
             page(selected, group)
         }
-        .onAppear { if chosen == nil { chosen = startGroup } }
-    }
-
-    private func categoryChips(_ group: Catalog.LiveSection) -> [Chip] {
-        [Chip(id: "", title: "Hepsi")] + group.sections.map { Chip(id: $0.id, title: $0.category.name, count: $0.items.count) }
-    }
-
-    private func shownCategory(in group: Catalog.LiveSection) -> Catalog.Section? {
-        group.sections.first { $0.id == category }
+        .onAppear {
+            guard chosen == nil else { return }
+            let returns = opening == .lastCategory && groups.contains { $0.group.rawValue == lastCategory }
+            chosen = returns ? lastCategory : startGroup
+        }
     }
 
     @ViewBuilder
@@ -69,10 +60,8 @@ struct LiveCategories<Featured: View>: View {
         if let group, group.group == .radio {
             List { CategoryLinks(sections: group.sections) }.listStyle(.insetGrouped)
         } else if let group {
-            let section = shownCategory(in: group)
-            ChannelList(title: section?.category.name ?? selected, sections: section.map { [$0] } ?? group.sections)
-                // Başka kategoriye geçince liste baştan başlar.
-                .id("\(selected)-\(section?.id ?? "")")
+            // Bütün hesapların o türdeki kanalları tek listede. Başka kategoriye geçince liste baştan başlar.
+            GroupChannels(group: group).id(selected)
         } else if selected == Self.favoritesID {
             List(favorites) { MediaRow(item: $0) }.listStyle(.insetGrouped)
         } else if selected == Self.recentsID {
@@ -97,20 +86,12 @@ struct LiveCategories<Featured: View>: View {
     private func choose(_ id: String) {
         guard id != chosen else { return }
         chosen = id
-        category = nil
         if id == Self.favoritesID {
             play(favorites)
         } else if let group = groups.first(where: { $0.group.rawValue == id }), group.group != .radio {
-            if group.sections.count == 1, let only = group.sections.first { lastCategory = only.id }
-            play(group.sections.flatMap(\.items))
+            lastCategory = id
+            play(group.channels)
         }
-    }
-
-    private func chooseCategory(_ id: String, in group: Catalog.LiveSection) {
-        category = id.isEmpty ? nil : id
-        guard let section = shownCategory(in: group) else { return }
-        lastCategory = section.id
-        play(section.items)
     }
 
     /// Kategorinin ilk kanalı üstte açılır. İzlenen kanal zaten o kategorideyse ya da radyo çalıyorsa bölünmez.
@@ -122,32 +103,28 @@ struct LiveCategories<Featured: View>: View {
     }
 }
 
-private struct ChannelList: View {
-    let title: String
-    let sections: [Catalog.Section]
+private struct GroupChannels: View {
+    let group: Catalog.LiveSection
 
     var body: some View {
-        let channels = self.channels
+        let channels = group.channels
         List {
             NewestRow(channels: channels)
             Section {
                 ForEach(channels) { MediaRow(item: $0) }
             } footer: {
-                if ActorPhotos.isActorCategory(title) { Text("Oyuncu fotoğrafları: Vikipedi, Wikimedia Commons") }
+                if hasActors { Text("Oyuncu fotoğrafları: Vikipedi, Wikimedia Commons") }
             }
         }
         .listStyle(.insetGrouped)
         .task {
-            if ActorPhotos.isActorCategory(title) { await ActorPortraits.shared.load(channels.map(\.name)) }
+            for section in group.sections where ActorPhotos.isActorCategory(section.category.name) {
+                await ActorPortraits.shared.load(section.items.map(\.name))
+            }
         }
     }
 
-    /// Aynı kanal iki kategoride de olabilir.
-    private var channels: [MediaItem] {
-        guard sections.count > 1 else { return sections.first?.items ?? [] }
-        var seen = Set<String>()
-        return sections.flatMap(\.items).filter { seen.insert($0.id).inserted }
-    }
+    private var hasActors: Bool { group.sections.contains { ActorPhotos.isActorCategory($0.category.name) } }
 }
 
 struct Chip: Identifiable {

@@ -284,6 +284,24 @@ private func client(_ responses: [String: String]) throws -> XtreamClient {
         #expect(catalog.liveSections.flatMap(\.sections).count == names.count)
     }
 
+    @Test func liveGroupsJoinEveryAccount() throws {
+        let (home, work) = (UUID(), UUID())
+        func account(_ category: String, _ names: [String]) -> Catalog {
+            Catalog(
+                categories: [MediaCategory(id: category, name: category)],
+                items: names.map { MediaItem(id: $0, kind: .live, name: $0, categoryID: category) })
+        }
+        let catalog = Catalog(merging: [
+            (home, account("TR: Spor", ["TR: S Sport 1", "TR: beIN Sports 2"])), (work, account("Bein Sports", ["beIN Sports 1", "TR: S Sport 1"])),
+        ])
+        let sport = try #require(catalog.liveSections.first { $0.group == .sport })
+        #expect(sport.sections.count == 2)
+        #expect(sport.channels.first?.name == "beIN Sports 1")
+        #expect(sport.channels[1].name == "TR: beIN Sports 2")
+        #expect(catalog.channels(around: sport.channels[0]) == sport.channels)
+        #expect(Set(sport.channels.map(\.id)).count == sport.channels.count)
+    }
+
     @Test(arguments: [
         ("Drama, Sci-Fi & Fantasy", [Genre.drama, .scienceFiction, .fantasy]), ("Korku / Gerilim", [.horror, .thriller]),
         ("BİLİM KURGU", [.scienceFiction]), ("Warner Bros", []), ("Netflix", []), ("Suç", [.crime]),

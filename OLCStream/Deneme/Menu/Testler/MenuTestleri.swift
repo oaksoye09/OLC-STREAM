@@ -105,12 +105,7 @@ final class MenuTestleri: XCTestCase {
         sleep(5)
         save("kategoriler-yana", app)
         group.tap()
-        let category = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'bein'")).firstMatch
-        XCTAssert(category.waitForExistence(timeout: 10))
         save("grup", app)
-        category.tap()
-        sleep(1)
-        save("grup-acik", app)
         let channels = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Örnek Kanal'")).allElementsBoundByIndex
         channels.last { $0.isHittable }?.tap()
         XCTAssert(player.waitForExistence(timeout: 15))
@@ -121,7 +116,7 @@ final class MenuTestleri: XCTestCase {
         XCTAssertFalse(app.navigationBars.firstMatch.isHittable)
         XCUIDevice.shared.orientation = .portrait
         sleep(3)
-        XCTAssert(category.waitForExistence(timeout: 10))
+        XCTAssert(group.waitForExistence(timeout: 10))
         save("grup-donus", app)
     }
 
