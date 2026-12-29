@@ -55,14 +55,21 @@ enum WeatherSymbols: String, AppEnum {
 }
 
 enum WeatherBackground: String, AppEnum {
-    case sky, dynamic, system, sunny, warm, rain, navy, light, cloudy, night, plain, black
+    case sky, dynamic, system, glass, smoke, iceGlass, purpleGlass
+    case sunny, warm, rain, navy, light, cloudy, night, plain, black
+    case turquoise, green, pink, red, brown
 
     static let typeDisplayRepresentation: TypeDisplayRepresentation = "Arka plan"
     static let caseDisplayRepresentations: [WeatherBackground: DisplayRepresentation] = [
-        .sky: "Gökyüzü resmi", .dynamic: "Dinamik", .system: "Sistem", .sunny: "Güneşli turuncu", .warm: "Sıcak turuncu",
+        .sky: "Gökyüzü resmi", .dynamic: "Dinamik", .system: "Sistem",
+        .glass: "Şeffaf cam", .smoke: "Füme cam", .iceGlass: "Buz mavisi cam", .purpleGlass: "Mor cam", .sunny: "Güneşli turuncu", .warm: "Sıcak turuncu",
         .rain: "Yağmur mavisi", .navy: "Yağmur laciverti", .light: "Açık mavi", .cloudy: "Bulut grisi", .night: "Gece moru",
         .plain: "Sade koyu", .black: "Derin siyah",
+        .turquoise: "Turkuaz", .green: "Orman yeşili", .pink: "Pembe", .red: "Kırmızı", .brown: "Kahverengi",
     ]
+
+    /// iPhone normal görünümde widget'ın arkasını göstermez, cam yalnızca çizilir. Ana ekran "Saydam" seçilince zemini iOS kaldırır.
+    var isGlass: Bool { [.glass, .smoke, .iceGlass, .purpleGlass].contains(self) }
 
     /// Dinamikte renk havaya ve gündüz geceye göre seçilir.
     func colors(for weather: Weather) -> [Color] {
@@ -86,7 +93,16 @@ enum WeatherBackground: String, AppEnum {
         case .navy: (0x0D1B45, 0x254C86)
         case .light: (0x2472BE, 0x4C9BD6)
         case .cloudy: (0x475263, 0x707D90)
-        case .night: (0x1A0521, 0x6B2499)
+        case .night: (0x47199C, 0x9620B0)
+        case .glass: (0x59646F, 0x39414A)
+        case .smoke: (0x3B3E44, 0x17181A)
+        case .iceGlass: (0x3C779F, 0x244B69)
+        case .purpleGlass: (0x67489A, 0x38255E)
+        case .turquoise: (0x0B6E74, 0x14898A)
+        case .green: (0x14532D, 0x2F8050)
+        case .pink: (0xA8286F, 0xD0528E)
+        case .red: (0x8E1420, 0xC9303A)
+        case .brown: (0x4A2F1F, 0x8A5E3F)
         case .plain: (0x1C1C1E, 0x1C1C1E)
         case .system, .black: (0, 0)
         }
@@ -95,7 +111,7 @@ enum WeatherBackground: String, AppEnum {
     private static func matching(_ weather: Weather) -> WeatherBackground {
         switch weather.code {
         case 51...: weather.isDay ? .rain : .navy
-        case 3...: weather.isDay ? .cloudy : .navy
+        case 3...: weather.isDay ? .cloudy : .night
         default: weather.isDay ? (weather.temperature >= 30 ? .sunny : .light) : .night
         }
     }
@@ -267,6 +283,7 @@ struct WeatherSky: ViewModifier {
                 .shadow(color: .black.opacity(0.45), radius: 3)
                 .containerBackground(for: .widget) {
                     LinearGradient(colors: background.colors(for: weather), startPoint: .topLeading, endPoint: .bottomTrailing)
+                        .overlay { if background.isGlass { GlassShine() } }
                         .overlay(alignment: .top) {
                             if let picture {
                                 // Güneş ve ay üsttedir, geniş boyda kırpılmasın.
@@ -289,9 +306,21 @@ struct WeatherSky: ViewModifier {
     }
 }
 
+/// Camın üstten vuran ışığı ve parlak kenarı.
+private struct GlassShine: View {
+    var body: some View {
+        LinearGradient(colors: [.white.opacity(0.14), .white.opacity(0.03), .clear], startPoint: .top, endPoint: .bottom)
+        ContainerRelativeShape()
+            .strokeBorder(
+                LinearGradient(colors: [.white.opacity(0.6), .white.opacity(0.08), .white.opacity(0.3)], startPoint: .topLeading, endPoint: .bottomTrailing),
+                lineWidth: 1.5)
+    }
+}
+
 struct WeatherWidgetView: View {
     let entry: WeatherEntry
     @Environment(\.widgetFamily) private var family
+    @Environment(\.widgetRenderingMode) private var renderingMode
 
     var body: some View {
         switch family {
@@ -391,6 +420,9 @@ struct WeatherWidgetView: View {
         family == .systemMedium && !entry.isDaily && details.isRainNear
     }
 
+    /// Saydam ve renkli ana ekranda iOS bütün renkleri tek renge çevirir, koyu simge beyaz zeminde kaybolur.
+    private var isTinted: Bool { renderingMode != .fullColor }
+
     private var switcher: some View {
         HStack(spacing: 0) {
             part("Saatlik tahmin", symbol: "clock", isDaily: false)
@@ -404,9 +436,9 @@ struct WeatherWidgetView: View {
         return Button(intent: ShowWeatherDays(isDaily: isDaily)) {
             Image(systemName: symbol)
                 .font(.footnote.weight(.semibold))
-                .foregroundStyle(isChosen ? Color.black.opacity(0.75) : ink)
+                .foregroundStyle(isChosen && !isTinted ? Color.black.opacity(0.75) : ink)
                 .frame(width: family == .systemSmall ? 30 : 36, height: 26)
-                .background { if isChosen { Capsule().fill(.white.opacity(0.9)) } }
+                .background { if isChosen { Capsule().fill(.white.opacity(isTinted ? 0.3 : 0.9)) } }
                 .contentShape(.rect)
         }
         .buttonStyle(.plain)
