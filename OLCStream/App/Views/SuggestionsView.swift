@@ -36,13 +36,11 @@ struct SuggestionsView: View {
                 }
                 .pickerStyle(.segmented)
                 .padding(.horizontal)
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 8) {
-                        chip("Hepsi", nil)
-                        ForEach(genres) { chip($0.genre.rawValue, $0.genre) }
-                    }
-                    .padding(.horizontal)
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 3), spacing: 10) {
+                    chip("Hepsi", "square.grid.2x2", nil)
+                    ForEach(genres) { chip($0.genre.rawValue, $0.genre.symbol, $0.genre) }
                 }
+                .padding(.horizontal)
                 if isSearching {
                     ProgressView("Senin için bakılıyor…").frame(maxWidth: .infinity, minHeight: 200)
                 } else if picks.isEmpty {
@@ -65,10 +63,17 @@ struct SuggestionsView: View {
         .onChange(of: kind) { genre = nil }
     }
 
-    private func chip(_ name: String, _ value: Genre?) -> some View {
-        Button(name) { genre = value }
-            .glassButton(isLit: genre == value)
-            .accessibilityAddTraits(genre == value ? .isSelected : [])
+    private func chip(_ name: String, _ symbol: String, _ value: Genre?) -> some View {
+        Button { genre = value } label: {
+            HStack(spacing: 6) {
+                Image(systemName: symbol).accessibilityHidden(true)
+                Text(name).lineLimit(1).minimumScaleFactor(0.7)
+            }
+            .font(.subheadline.weight(.medium))
+            .frame(maxWidth: .infinity, minHeight: 28)
+        }
+        .glassButton(isLit: genre == value)
+        .accessibilityAddTraits(genre == value ? .isSelected : [])
     }
 
     private func row(_ pick: Pick) -> some View {
@@ -118,5 +123,30 @@ struct SuggestionsView: View {
         }
         picks = Array(found.sorted { ($0.info?.rating ?? 0) > ($1.info?.rating ?? 0) }.prefix(5))
         shown.formUnion(picks.map(\.id))
+    }
+}
+
+extension Genre {
+    fileprivate var symbol: String {
+        switch self {
+        case .horror: "moon.haze"
+        case .thriller: "eye"
+        case .action: "flame"
+        case .comedy: "face.smiling"
+        case .drama: "theatermasks"
+        case .romance: "heart"
+        case .family: "figure.2.and.child.holdinghands"
+        case .animation: "paintpalette"
+        case .adventure: "map"
+        case .scienceFiction: "sparkles"
+        case .fantasy: "wand.and.stars"
+        case .crime: "magnifyingglass"
+        case .mystery: "questionmark.circle"
+        case .war: "shield"
+        case .western: "sun.dust"
+        case .history: "building.columns"
+        case .documentary: "globe.europe.africa"
+        case .music: "music.note"
+        }
     }
 }

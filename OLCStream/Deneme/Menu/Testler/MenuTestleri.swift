@@ -135,6 +135,16 @@ final class MenuTestleri: XCTestCase {
     }
 
     @MainActor
+    func testNeIzlesem() {
+        let app = open("ana")
+        let button = app.buttons["Ne izlesem?"].firstMatch
+        XCTAssert(button.waitForExistence(timeout: 30))
+        button.tap()
+        XCTAssert(app.buttons["Korku"].firstMatch.waitForExistence(timeout: 15))
+        save("ne-izlesem", app)
+    }
+
+    @MainActor
     func testKanalMenusu() {
         let app = open("kanal")
         let button = app.buttons["Kalite, kaynak ve oynatıcı"].firstMatch

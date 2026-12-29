@@ -6,6 +6,7 @@ struct HomeView: View {
     private enum Page: Hashable {
         case library
         case calendar
+        case suggestions
         case newest(MediaKind)
         case genre(Genre)
         case platform(Platform)
@@ -60,6 +61,9 @@ struct HomeView: View {
             // Düğmelerden yer kalmayınca "Ana..." diye kesiliyordu, adı alt çubukta da yazıyor.
             .toolbar {
                 ToolbarItem(placement: .principal) { Text(verbatim: "").accessibilityHidden(true) }
+                ToolbarItem(placement: .topBarLeading) {
+                    NavigationLink(value: Page.suggestions) { Label("Ne izlesem?", systemImage: "wand.and.stars") }
+                }
                 // Keşfet sekme çubuğunda değilse buradan açılır.
                 if !MainTab.tabs(from: savedTabs).contains(.discover) {
                     ToolbarItem(placement: .topBarLeading) {
@@ -82,6 +86,7 @@ struct HomeView: View {
                 switch page {
                 case .library: CollectionView()
                 case .calendar: CalendarView()
+                case .suggestions: SuggestionsView()
                 case .newest(let kind):
                     CategoryView(title: "Yeni eklenenler", items: fromAccounts(model.catalog(of: kind)?.newest ?? []))
                 case .genre(let genre):
