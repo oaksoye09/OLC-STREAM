@@ -40,9 +40,9 @@ struct NotificationSettingsView: View {
                     Text("Hava durumunda görünen yerde yağış beklenince uyarır ve olasılığını yazar. Gece sessiz gelir. Tahmin bazen şaşabilir.")
                 }
                 Section {
-                    Toggle("Fırtına, don ve sis uyarıları", isOn: $notifier.announcesWarnings)
+                    Toggle("Şiddetli hava uyarıları", isOn: $notifier.announcesWarnings)
                 } footer: {
-                    Text("Kuvvetli rüzgâr, fırtına, don, aşırı sıcak ve sis beklenince üç saat önce haber verir. Resmî uyarı değildir, tahminden çıkarılır.")
+                    Text("Dolu, fırtına, kuvvetli rüzgâr, gök gürültüsü, şiddetli yağmur, yoğun kar, buzlanma, don, aşırı sıcak ve sis beklenince üç saat önce haber verir. Resmî uyarı değildir, tahminden çıkarılır.")
                 }
                 Section {
                     if notifier.wishes.isEmpty {

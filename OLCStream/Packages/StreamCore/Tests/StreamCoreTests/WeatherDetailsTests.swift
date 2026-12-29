@@ -33,6 +33,8 @@ import Testing
         #expect(storm.first?.measure == "Hamle saatte 91 km")
         #expect(try details(gusts: "65,20").warnings.map(\.kind) == [.wind])
         #expect(try details(temperatures: "-1,-4", codes: "95,45").warnings.map(\.kind) == [.thunder, .frost, .fog])
+        #expect(try details(codes: "96,82").warnings.map(\.kind) == [.hail, .downpour])
+        #expect(try details(codes: "95,75").warnings.map(\.kind) == [.thunder, .snow])
         #expect(try details(temperatures: "-1,-4").warnings.first?.measure == "En düşük -4°")
     }
 

@@ -11,6 +11,8 @@ public struct WeatherDetails: Equatable, Sendable {
         public let gust: Double?
         public let feelsLike: Double?
         public let uv: Double?
+        /// O saat düşecek yağış, milimetre.
+        public let rain: Double?
         /// Avrupa hava kalitesi ölçüsü.
         public var airQuality: Int?
     }
@@ -37,7 +39,7 @@ public struct WeatherDetails: Equatable, Sendable {
 
     public struct Warning: Equatable, Sendable, Identifiable {
         public enum Kind: String, CaseIterable, Sendable {
-            case storm, wind, thunder, ice, frost, heat, fog
+            case storm, wind, hail, thunder, downpour, snow, ice, frost, heat, fog
         }
 
         public var id: Kind { kind }
@@ -80,7 +82,7 @@ public struct WeatherDetails: Equatable, Sendable {
             "https://api.open-meteo.com/v1/forecast",
             [
                 URLQueryItem(name: "current", value: "apparent_temperature,relative_humidity_2m,wind_speed_10m,wind_gusts_10m,wind_direction_10m,surface_pressure,visibility,uv_index,cloud_cover,dew_point_2m"),
-                URLQueryItem(name: "hourly", value: "temperature_2m,precipitation_probability,weather_code,is_day,wind_speed_10m,wind_gusts_10m,apparent_temperature,uv_index"),
+                URLQueryItem(name: "hourly", value: "temperature_2m,precipitation_probability,precipitation,weather_code,is_day,wind_speed_10m,wind_gusts_10m,apparent_temperature,uv_index"),
                 URLQueryItem(name: "daily", value: "weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,wind_gusts_10m_max,uv_index_max,apparent_temperature_max,apparent_temperature_min,sunrise,sunset"),
                 URLQueryItem(name: "forecast_hours", value: "25"), URLQueryItem(name: "forecast_days", value: "10"),
                 URLQueryItem(name: "timezone", value: "auto"), URLQueryItem(name: "timeformat", value: "unixtime"),
@@ -118,8 +120,9 @@ public struct WeatherDetails: Equatable, Sendable {
 
         func value<T>(_ list: [T?], _ index: Int) -> T? { list.indices.contains(index) ? list[index] : nil }
         let hourly = answer.hourly
-        hours = hourly.time.indices.compactMap { index in
+        hours = hourly.time.indices.compactMap { index -> Hour? in
             guard let temperature = value(hourly.temperature_2m, index), let code = value(hourly.weather_code, index) else { return nil }
+            let rain = hourly.precipitation.flatMap { value($0, index + 1) }
             return Hour(
                 start: Date(timeIntervalSince1970: hourly.time[index]),
                 weather: Weather(
@@ -128,7 +131,7 @@ public struct WeatherDetails: Equatable, Sendable {
                 // Saatin olasılığı bir önceki saat içindir.
                 chance: value(hourly.precipitation_probability, index + 1).map { Int($0) },
                 gust: value(hourly.wind_gusts_10m, index), feelsLike: value(hourly.apparent_temperature, index),
-                uv: value(hourly.uv_index, index))
+                uv: value(hourly.uv_index, index), rain: rain)
         }
         let daily = answer.daily
         days = daily.time.indices.compactMap { index in
@@ -156,7 +159,14 @@ public struct WeatherDetails: Equatable, Sendable {
         let storm = first(.storm, value: \.gust) { ($0.weather.wind ?? 0) >= 62 || ($0.gust ?? 0) >= 80 }
         return [
             storm,
-            first(.thunder) { $0.weather.code >= 95 },
+            first(.hail) { [96, 99].contains($0.weather.code) },
+            first(.thunder) { $0.weather.code == 95 },
+            // Saatte 7,5 milimetreyi aşan yağmur şiddetli sayılır.
+            first(.downpour, value: \.rain) { hour in
+                let isSnow = (71...77).contains(hour.weather.code) || [85, 86].contains(hour.weather.code)
+                return [65, 82].contains(hour.weather.code) || (!isSnow && (hour.rain ?? 0) >= 7.5)
+            },
+            first(.snow) { [75, 86].contains($0.weather.code) },
             first(.ice) { [56, 57, 66, 67].contains($0.weather.code) },
             storm == nil ? first(.wind, value: \.gust) { ($0.weather.wind ?? 0) >= 39 || ($0.gust ?? 0) >= 60 } : nil,
             first(.heat, value: \.weather.temperature) { $0.weather.temperature >= 38 },
@@ -214,6 +224,7 @@ public struct WeatherDetails: Equatable, Sendable {
         struct Hours: Decodable {
             let time: [Double]
             let temperature_2m, precipitation_probability, wind_speed_10m, wind_gusts_10m, apparent_temperature, uv_index: [Double?]
+            let precipitation: [Double?]?
             let weather_code, is_day: [Int?]
         }
         struct Days: Decodable {
@@ -235,7 +246,10 @@ extension WeatherDetails.Warning.Kind {
         switch self {
         case .storm: "Fırtına"
         case .wind: "Kuvvetli rüzgâr"
+        case .hail: "Dolu"
         case .thunder: "Gök gürültülü fırtına"
+        case .downpour: "Şiddetli yağmur"
+        case .snow: "Yoğun kar"
         case .ice: "Buzlu yağmur"
         case .frost: "Don"
         case .heat: "Aşırı sıcak"
@@ -248,7 +262,10 @@ extension WeatherDetails.Warning.Kind {
         switch self {
         case .storm: "tornado"
         case .wind: "wind"
+        case .hail: "cloud.hail.fill"
         case .thunder: "cloud.bolt.rain.fill"
+        case .downpour: "cloud.heavyrain.fill"
+        case .snow: "cloud.snow.fill"
         case .ice: "cloud.sleet.fill"
         case .frost: "thermometer.snowflake"
         case .heat: "thermometer.sun.fill"
@@ -260,7 +277,10 @@ extension WeatherDetails.Warning.Kind {
         switch self {
         case .storm: "Mümkünse dışarı çıkma, balkondaki eşyaları içeri al."
         case .wind: "Ağaç altında ve tabela yakınında durma."
+        case .hail: "Aracını kapalı yere al, dışarıda kalma."
         case .thunder: "Açık alanda ve ağaç altında durma."
+        case .downpour: "Su baskını olabilir, alt geçitlerden ve dere kenarından uzak dur."
+        case .snow: "Yollar kapanabilir, zincirsiz yola çıkma."
         case .ice: "Yollar çok kaygan olabilir."
         case .frost: "Yollarda buzlanma olabilir."
         case .heat: "Öğle saatlerinde güneşte kalma, bol su iç."
@@ -275,6 +295,7 @@ extension WeatherDetails.Warning {
         guard let value else { return nil }
         return switch kind {
         case .storm, .wind: "Hamle saatte \(value) km"
+        case .downpour: "Saatte \(value) mm"
         case .heat: "En yüksek \(value)°"
         case .frost: "En düşük \(value)°"
         default: nil
