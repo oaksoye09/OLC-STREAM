@@ -4,6 +4,7 @@ import SwiftUI
 /// Spor radarından açılan sayfalar. Aynı yığında hepsi değerle açılır.
 enum SportsPage: Hashable {
     case match(SportsMatch)
+    case center(SportsMatch)
     case team(SportsTeam)
     case league(SportsLeague)
     case picker, settings, leagues, others
@@ -287,6 +288,7 @@ extension View {
         navigationDestination(for: SportsPage.self) { page in
             switch page {
             case .match(let match): MatchView(match: match)
+            case .center(let match): MatchCenterView(match: match)
             case .team(let team): TeamView(team: team)
             case .league(let league): LeagueView(league: league)
             case .picker: TeamPicker()
@@ -629,6 +631,11 @@ private struct MatchView: View {
                     .listRowBackground(Color.clear)
                     .listRowInsets(EdgeInsets())
             }
+            if match.kind == .football, match.hasSides {
+                Section {
+                    NavigationLink(value: SportsPage.center(match)) { Label("Maç merkezi", systemImage: "sportscourt") }
+                }
+            }
             if match.state() == .waiting {
                 let reminds = notifier.reminds(match)
                 Section {
@@ -819,6 +826,7 @@ private struct SportsSettingsView: View {
                     LabeledContent("Sporlar ve ligler", value: "\(sports.leagues.count) açık")
                 }
             }
+            MatchCenterKey()
         }
         .navigationTitle("Spor ayarları")
         .navigationBarTitleDisplayMode(.inline)

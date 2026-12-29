@@ -37,6 +37,7 @@ enum BackupSettings {
         EpisodeLayout.storageKey, HomeRow.storageKey, HomeRow.hiddenKey, CategoryRules.hiddenKey, LiveSettings.skip, LiveSettings.guideShift, LiveSettings.background, OnAirFilms.previewKey, TitlePreview.enabledKey, SongMix.enabledKey, PreviewSound.key, PreviewSound.radioKey, PreviewSound.cameraKey, CardOrder.key, CardDurations.key, FloatingTour.opensItselfKey,
         LandscapeStart.storageKey, AudioLanguage.storageKey, StreamIdentity.storageKey, NewContentNotice.enabledKey, PictureRatio.storageKey, PauseInfo.enabledKey, PlayerLevels.enabledKey, Notifier.followedKey,
         AudioLanguage.liveKey, StreamIdentity.accountsKey, LiveSettings.infoStyle, LiveSettings.guideColor, LiveSettings.mutedSubtitles, LiveSettings.skipButton, LiveSettings.nextButton,
+        TraktAccount.clientKey, TraktAccount.reportsKey, TraktAccount.readsKey, MatchCenterModel.keyName,
     ] + LockSection.allCases.map(\.key)
 
     static func read() throws -> Data {

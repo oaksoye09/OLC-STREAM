@@ -96,6 +96,7 @@ struct VideoScreen: View {
         .stopsRadio()
         .measuresScreen()
         .onAppear { landscape.begin() }
+        .onDisappear { TraktAccount.shared.stopped() }
         .task(id: request) {
             guard opened != request else { return }
             failure = nil
@@ -157,6 +158,8 @@ struct VideoScreen: View {
         guard let opened, let watched = opened.watched else { return }
         var next: WatchProgress.EpisodeMark?
         if case .episode(let episode, _)? = opened.next?.video { next = episode.mark }
+        TraktAccount.shared.watching(
+            TraktTitle(imdbID: info?.id, episode: watched.episode), position: position, length: length)
         model.updateProgress {
             $0.note(watched.item, episode: watched.episode, position: position, length: length, next: next)
         }

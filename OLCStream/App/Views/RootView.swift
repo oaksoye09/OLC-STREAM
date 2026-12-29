@@ -106,6 +106,7 @@ struct RootView: View {
         .onChange(of: scenePhase) { _, phase in
             guard phase == .active else { return }
             Task { await model.refreshIfStale() }
+            TraktAccount.shared.sendWaiting()
             // Widget'ın açtığı radyo da öteki sekmelerde susar. Widget'a dokunulduysa önce Radyo sekmesi açılır.
             Task {
                 try? await Task.sleep(for: .seconds(1))
