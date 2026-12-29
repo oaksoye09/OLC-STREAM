@@ -11,6 +11,7 @@ struct LockScreenWidgets: WidgetBundle {
         ShortcutButtonWidget()
         RadarWidget()
         RainWidget()
+        ForecastWidget()
     }
 }
 

@@ -313,7 +313,7 @@ struct WeatherSky: ViewModifier {
     }
 }
 
-private struct WeatherWidgetView: View {
+struct WeatherWidgetView: View {
     let entry: WeatherEntry
     @Environment(\.widgetFamily) private var family
 
@@ -366,6 +366,8 @@ private struct WeatherWidgetView: View {
                         Text(family == .systemSmall ? weather.temperatureText : "\(place) \(weather.temperatureText)").font(.headline)
                         if let warning {
                             Label(warning.kind.title, systemImage: "exclamationmark.triangle.fill").font(.caption.weight(.semibold)).foregroundStyle(entry.background == .system ? Color.orange : .yellow)
+                        } else if let details = entry.details, showsRain(details) {
+                            Label(RainChart.title(details.rainRates), systemImage: "cloud.rain").font(.caption).labelStyle(TightLabel())
                         } else {
                             Text(weather.summary).font(.caption).foregroundStyle(ink.opacity(0.85))
                         }
@@ -381,6 +383,12 @@ private struct WeatherWidgetView: View {
                         facts(details)
                     } else if entry.isDaily {
                         days(details)
+                    } else if showsRain(details) {
+                        HStack(spacing: 14) {
+                            RainChart(rates: details.rainRates, height: nil, color: entry.background == .system ? .blue : .white, labelFont: .caption2)
+                                .padding(.top, 6)
+                            VStack(spacing: 4) { hours(details) }
+                        }
                     } else {
                         hours(details)
                     }
@@ -395,6 +403,11 @@ private struct WeatherWidgetView: View {
         } else {
             small
         }
+    }
+
+    /// Orta boyda saatlik tahmin açıkken, bir saat içinde yağış varsa soluna grafiği gelir.
+    private func showsRain(_ details: WeatherDetails) -> Bool {
+        family == .systemMedium && !entry.isDaily && details.isRainNear
     }
 
     private var switcher: some View {
@@ -423,7 +436,7 @@ private struct WeatherWidgetView: View {
     @ViewBuilder
     private func hours(_ details: WeatherDetails) -> some View {
         let step = entry.isEveryTwoHours ? 2 : 1
-        let shown = Array(details.hours.enumerated().filter { $0.offset % step == 0 }.map(\.element).prefix(count))
+        let shown = Array(details.hours.enumerated().filter { $0.offset % step == 0 }.map(\.element).prefix(showsRain(details) ? 4 : count))
         TemperatureLine(
             points: shown.map { hour in
                 let chance = (hour.chance ?? 0) >= 20 ? hour.chance.map { "%\($0)" } : nil

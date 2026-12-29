@@ -70,7 +70,7 @@ public struct WeatherDetails: Equatable, Sendable {
     public let timeZone: TimeZone
     /// Tahminin geldiği yerler. Hava kalitesi her zaman Open-Meteo'dandır.
     public internal(set) var providers = [WeatherProvider.openMeteo]
-    /// Önümüzdeki bir saatte dakika dakika yağış, saatte milimetre. Yalnızca Foreca verir.
+    /// Önümüzdeki bir saatte eşit aralıklarla yağış, saatte milimetre. Foreca dakika dakika, Open-Meteo çeyrek saatte bir verir.
     public internal(set) var rainRates: [Double] = []
 
     /// Bir saat içinde yağış bekleniyor mu.
@@ -119,6 +119,7 @@ public struct WeatherDetails: Equatable, Sendable {
             result.uv = mean(uv, other.uv)
             result.clouds = mean(clouds, other.clouds)
             result.dewPoint = mean(dewPoint, other.dewPoint)
+            if rainRates.isEmpty { result.rainRates = other.rainRates }
         }
         let otherHours = Dictionary((other?.hours ?? []).map { ($0.start, $0) }, uniquingKeysWith: { first, _ in first })
         for (index, hour) in hours.enumerated() {
@@ -170,6 +171,7 @@ public struct WeatherDetails: Equatable, Sendable {
                 URLQueryItem(name: "current", value: "apparent_temperature,relative_humidity_2m,wind_speed_10m,wind_gusts_10m,wind_direction_10m,surface_pressure,visibility,uv_index,cloud_cover,dew_point_2m"),
                 URLQueryItem(name: "hourly", value: "temperature_2m,precipitation_probability,precipitation,weather_code,is_day,wind_speed_10m,wind_gusts_10m,apparent_temperature,uv_index"),
                 URLQueryItem(name: "daily", value: "weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,wind_gusts_10m_max,uv_index_max,apparent_temperature_max,apparent_temperature_min,sunrise,sunset"),
+                URLQueryItem(name: "minutely_15", value: "precipitation"), URLQueryItem(name: "forecast_minutely_15", value: "5"),
                 URLQueryItem(name: "forecast_hours", value: "25"), URLQueryItem(name: "forecast_days", value: "10"),
                 URLQueryItem(name: "timezone", value: "auto"), URLQueryItem(name: "timeformat", value: "unixtime"),
             ])
@@ -205,6 +207,8 @@ public struct WeatherDetails: Equatable, Sendable {
         timeZone = answer.timezone.flatMap(TimeZone.init(identifier:)) ?? .current
 
         func value<T>(_ list: [T?], _ index: Int) -> T? { list.indices.contains(index) ? list[index] : nil }
+        // Her değer kendinden önceki çeyreğin toplamıdır, ilki geçmiştir.
+        rainRates = (answer.minutely_15?.precipitation.dropFirst() ?? []).flatMap { Array(repeating: ($0 ?? 0) * 4, count: 5) }
         let hourly = answer.hourly
         hours = hourly.time.indices.compactMap { index -> Hour? in
             guard let temperature = value(hourly.temperature_2m, index), let code = value(hourly.weather_code, index) else { return nil }
@@ -303,6 +307,7 @@ public struct WeatherDetails: Equatable, Sendable {
     }
 
     private struct Answer: Decodable {
+        struct Quarters: Decodable { let precipitation: [Double?] }
         struct Current: Decodable {
             let apparent_temperature, relative_humidity_2m, wind_speed_10m, wind_gusts_10m, wind_direction_10m: Double?
             let surface_pressure, visibility, uv_index, cloud_cover, dew_point_2m: Double?
@@ -324,6 +329,7 @@ public struct WeatherDetails: Equatable, Sendable {
         let current: Current
         let hourly: Hours
         let daily: Days
+        let minutely_15: Quarters?
     }
 }
 
