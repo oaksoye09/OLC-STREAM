@@ -130,6 +130,13 @@ final class WidgetUpdates {
         radioTask?.cancel()
         radioTask = Task {
             guard (try? await Task.sleep(for: .milliseconds(500))) != nil else { return }
+            // Arka planda çalan film veya kanal radyo widget'ında görünmez.
+            if radio.isVideoSound {
+                guard feed.playing?.isOn == true else { return }
+                feed.playing?.isOn = false
+                for kind in ["simdiCalan", "radyo"] { WidgetCenter.shared.reloadTimelines(ofKind: kind) }
+                return
+            }
             var playing = radio.station.map {
                 WidgetFeed.Playing(station: $0.shareable, song: radio.song?.title, artist: radio.song?.artist, isOn: radio.isOn)
             }

@@ -166,14 +166,20 @@ enum CardDuration {
     static let key = "kartSuresi"
     /// Kartın kendi süresi kullanılır.
     static let automatic = 0
-    static let choices = [3, 5, 10, 20, 30, 45, 60, 120, 180, 300]
+    static let choices = [5, 10, 20, 30, 45, 60, 120, 180, 300, 600, 1800, 2700, 3600, 7200, 10800, 14400, 18000]
 
     static func title(_ seconds: Int) -> String {
         switch seconds {
         case automatic: "Otomatik"
+        case 3600...: "\(seconds / 3600) saat"
         case 60...: "\(seconds / 60) dakika"
         default: "\(seconds) saniye"
         }
+    }
+
+    /// Listeden kalkan 3 saniyeyi seçmiş olan en kısa süreyle sürer.
+    static func dropOldChoice() {
+        if UserDefaults.standard.integer(forKey: key) == 3 { UserDefaults.standard.set(5, forKey: key) }
     }
 
     /// Kullanıcı süre seçmediyse `standard`.
@@ -191,10 +197,11 @@ struct DurationMenu: View {
 
     var body: some View {
         Menu {
+            // Liste uzun, anahtar altta kalınca görünmüyor.
+            if let section { LockToggle("Kilitliyken ve arka planda sürsün", section: section) }
             Picker("Geçiş süresi", selection: $seconds) {
                 ForEach([CardDuration.automatic] + CardDuration.choices, id: \.self) { Text(CardDuration.title($0)).tag($0) }
             }
-            if let section { LockToggle("Kilitliyken ve arka planda sürsün", section: section) }
         } label: {
             Label("Geçiş süresi", systemImage: "timer").labelStyle(.iconOnly)
         }
@@ -426,6 +433,15 @@ struct TitlePreview: View {
             }
             NotificationCenter.default.post(name: .channelPreviewFailed, object: item.id)
             onFailure()
+        }
+        // Uzun süre seçiliyken film biterse sıradaki karta geçilir.
+        .onReceive(NotificationCenter.default.publisher(for: AVPlayerItem.didPlayToEndTimeNotification)) { ended in
+            if let done = ended.object as? AVPlayerItem, done === player.currentItem {
+                NotificationCenter.default.post(name: .channelPreviewFailed, object: item.id)
+            }
+        }
+        .onChange(of: embedded?.phase == .ended) { _, hasEnded in
+            if hasEnded { NotificationCenter.default.post(name: .channelPreviewFailed, object: item.id) }
         }
         .onDisappear(perform: close)
     }
