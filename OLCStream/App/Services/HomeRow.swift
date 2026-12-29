@@ -4,6 +4,7 @@ import StreamCore
 enum HomeRow: Hashable, Identifiable {
     enum Standard: String, CaseIterable {
         case featured = "gorsel"
+        case platforms = "platformSirasi"
         case continuing = "devam"
         case newestMovies = "yeniFilm"
         case newestSeries = "yeniDizi"
@@ -44,6 +45,11 @@ enum HomeRow: Hashable, Identifiable {
     static func rows(from saved: String) -> [HomeRow] {
         var rows: [HomeRow] = []
         for row in list(saved).compactMap(HomeRow.init(id:)) where !rows.contains(row) { rows.append(row) }
+        // Platformlar sonradan geldi, sırasını daha önce değiştirmiş olan da üstte bulsun.
+        if !rows.isEmpty, !rows.contains(.standard(.platforms)) {
+            let featured = rows.firstIndex(of: .standard(.featured))
+            rows.insert(.standard(.platforms), at: featured.map { $0 + 1 } ?? 0)
+        }
         return rows + Standard.allCases.map(HomeRow.standard).filter { !rows.contains($0) }
     }
 
@@ -58,6 +64,7 @@ extension HomeRow.Standard {
     var title: String {
         switch self {
         case .featured: "Ne izlemeli?"
+        case .platforms: "Platformlar"
         case .continuing: "İzlemeye devam et"
         case .favoriteChannels: "Favori kanallar"
         case .favoriteMovies: "Favori filmler"

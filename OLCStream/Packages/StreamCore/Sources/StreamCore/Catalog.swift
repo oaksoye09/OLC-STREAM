@@ -14,6 +14,12 @@ public struct Catalog: Sendable {
         public let items: [MediaItem]
     }
 
+    public struct PlatformGroup: Identifiable, Sendable {
+        public var id: Platform { platform }
+        public let platform: Platform
+        public let items: [MediaItem]
+    }
+
     public struct LiveSection: Identifiable, Sendable {
         public var id: LiveGroup { group }
         public let group: LiveGroup
@@ -26,6 +32,8 @@ public struct Catalog: Sendable {
     public let sections: [Section]
     /// Film ve diziler için türler. Bir içerik birden fazla türde yer alabilir, türü bilinmeyen hiçbirinde yer almaz.
     public let genres: [GenreGroup]
+    /// Film ve diziler için, adı bir platformu anan kategorilerin içeriği.
+    public let platforms: [PlatformGroup]
     /// Canlı kanallar için ana kategoriler, her birinin altında hesabın kendi kategorileri.
     public let liveSections: [LiveSection]
     /// Hesabın verdiği tarihe göre en son eklenenler, yeniden eskiye.
@@ -94,6 +102,16 @@ public struct Catalog: Sendable {
             }
         }
         genres = Genre.allCases.compactMap { genre in byGenre[genre].map { GenreGroup(genre: genre, items: mixed(onePerTitle(once($0)))) } }
+
+        var byPlatform: [Platform: [MediaItem]] = [:]
+        for section in sections where section.items.first?.kind != .live {
+            for platform in Platform.all(in: section.category.name) {
+                byPlatform[platform, default: []] += section.items
+            }
+        }
+        platforms = Platform.allCases.compactMap { platform in
+            byPlatform[platform].map { PlatformGroup(platform: platform, items: mixed(onePerTitle(once($0)))) }
+        }
 
         let byGroup = Dictionary(grouping: sections) { LiveGroup(categoryName: $0.category.name) }
         liveSections = LiveGroup.allCases.compactMap { group in

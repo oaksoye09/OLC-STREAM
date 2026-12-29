@@ -292,6 +292,25 @@ private func client(_ responses: [String: String]) throws -> XtreamClient {
         #expect(Genre.all(in: text) == expected)
     }
 
+    @Test(arguments: [
+        ("TR | NETFLIX DİZİLERİ", [Platform.netflix]), ("Disney+ Filmleri", [.disney]), ("BLU TV", [.blutv]),
+        ("Amazon Prime", [.prime]), ("TABİİ", [.tabii]), ("GAİN", [.gain]), ("Apple TV+", [.apple]), ("beIN CONNECT", [.bein]),
+        ("Against the Odds", []), ("Korku Filmleri", []), ("Todd", []),
+    ])
+    func readsPlatforms(text: String, expected: [Platform]) {
+        #expect(Platform.all(in: text) == expected)
+    }
+
+    @Test func platformsGatherCategoriesOfFilmsOnly() {
+        let categories = [MediaCategory(id: "a", name: "Netflix Filmleri"), MediaCategory(id: "b", name: "NETFLIX 4K"), MediaCategory(id: "c", name: "Korku")]
+        let films = ["a", "b", "c"].map { MediaItem(id: $0, kind: .movie, name: $0, categoryID: $0) }
+        let platforms = Catalog(categories: categories, items: films).platforms
+        #expect(platforms.map(\.platform) == [.netflix])
+        #expect(Set(platforms.flatMap(\.items).map(\.id)) == ["a", "b"])
+        let channels = [MediaItem(id: "k", kind: .live, name: "K", categoryID: "a")]
+        #expect(Catalog(categories: categories, items: channels).platforms.isEmpty)
+    }
+
     @Test func genresComeFromItemThenCategory() {
         let catalog = Catalog(
             categories: [MediaCategory(id: "k", name: "Korku Filmleri"), MediaCategory(id: "n", name: "Netflix")],

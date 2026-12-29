@@ -123,6 +123,18 @@ final class MenuTestleri: XCTestCase {
     }
 
     @MainActor
+    func testPlatformlar() {
+        let app = open("ana")
+        let platform = app.buttons["Netflix"].firstMatch
+        XCTAssert(platform.waitForExistence(timeout: 30))
+        for _ in 0..<5 where !platform.isHittable { app.swipeUp() }
+        save("platformlar", app)
+        platform.tap()
+        XCTAssert(app.buttons["Filmler"].firstMatch.waitForExistence(timeout: 10))
+        save("platform", app)
+    }
+
+    @MainActor
     func testKanalMenusu() {
         let app = open("kanal")
         let button = app.buttons["Kalite, kaynak ve oynatıcı"].firstMatch

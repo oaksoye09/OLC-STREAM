@@ -8,6 +8,7 @@ struct HomeView: View {
         case calendar
         case newest(MediaKind)
         case genre(Genre)
+        case platform(Platform)
         case addonList(MediaKind, String)
         case category(MediaKind, String)
     }
@@ -87,6 +88,8 @@ struct HomeView: View {
                     CategoryView(
                         title: genre.rawValue,
                         items: fromAccounts(model.catalog(of: .movie)?.genres.first { $0.genre == genre }?.items ?? []))
+                case .platform(let platform):
+                    PlatformPage(platform: platform, series: items(of: platform, .series), films: items(of: platform, .movie))
                 case .category(let kind, let id):
                     let section = model.catalog(of: kind)?.sections.first { $0.id == id }
                     CategoryView(title: section?.category.name ?? "", items: section?.items ?? [])
@@ -118,6 +121,7 @@ struct HomeView: View {
     private func row(for row: HomeRow) -> some View {
         switch row {
         case .standard(.featured): featured
+        case .standard(.platforms): platformShelf
         case .standard(.continuing): continueShelf
         case .standard(.favoriteChannels): favoriteChannelShelf
         case .standard(.favoriteMovies): favoriteShelf(.movie, title: "Favori filmlerin")
@@ -283,6 +287,36 @@ struct HomeView: View {
         }
     }
 
+    private func items(of platform: Platform, _ kind: MediaKind) -> [MediaItem] {
+        fromAccounts(model.catalog(of: kind)?.platforms.first { $0.platform == platform }?.items ?? [])
+    }
+
+    /// Hesapların kategori adlarında geçen platformlar. Hiçbiri geçmiyorsa sıra görünmez.
+    @ViewBuilder
+    private var platformShelf: some View {
+        let found = Platform.allCases.filter { platform in
+            !items(of: platform, .series).isEmpty || !items(of: platform, .movie).isEmpty
+        }
+        if !found.isEmpty {
+            Shelf(title: "Platformlar") {
+                ForEach(found, id: \.self) { platform in
+                    NavigationLink(value: Page.platform(platform)) {
+                        Text(platform.rawValue)
+                            .font(.headline)
+                            .multilineTextAlignment(.center)
+                            .lineLimit(2)
+                            .minimumScaleFactor(0.8)
+                            .padding(.horizontal, 10)
+                            .frame(width: 124, height: 72)
+                            .background(Color(.secondarySystemBackground))
+                            .cardShape()
+                    }
+                    .buttonStyle(.card)
+                }
+            }
+        }
+    }
+
     private var genreShelves: some View {
         let genres = model.catalog(of: .movie)?.genres ?? []
         return ForEach(genres.arranged(by: model.order(of: .groups, in: .movie), id: \.genre.rawValue)) { group in
@@ -309,6 +343,31 @@ struct HomeView: View {
 
     private func posters(_ items: [MediaItem]) -> some View {
         ForEach(items) { PosterCell(item: $0).posterWidth() }
+    }
+}
+
+/// Bir platformun hesaplardaki dizi ve filmleri.
+private struct PlatformPage: View {
+    let platform: Platform
+    let series: [MediaItem]
+    let films: [MediaItem]
+    @State private var showsFilms = false
+
+    var body: some View {
+        let hasBoth = !series.isEmpty && !films.isEmpty
+        CategoryView(title: platform.rawValue, items: showsFilms || series.isEmpty ? films : series)
+            .safeAreaInset(edge: .top, spacing: 0) {
+                if hasBoth {
+                    Picker("Bölüm", selection: $showsFilms) {
+                        Text("Diziler").tag(false)
+                        Text("Filmler").tag(true)
+                    }
+                    .pickerStyle(.segmented)
+                    .padding(.horizontal)
+                    .padding(.vertical, 8)
+                    .background(.bar)
+                }
+            }
     }
 }
 
