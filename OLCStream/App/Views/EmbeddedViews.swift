@@ -47,6 +47,7 @@ struct EmbeddedScreen: View {
             interactions += 1
             withAnimation { showsControls.toggle() }
         }
+        .playerLevels(showsBars: showsControls)
         #if DEBUG
         .task {
             // Derleme işi küçük pencereyi dokunmadan dener.
