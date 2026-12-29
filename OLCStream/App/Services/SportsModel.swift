@@ -136,9 +136,6 @@ final class SportsModel {
     var today: [SportsMatch] { others.filter { $0.start.timeIntervalSinceNow < 24 * 60 * 60 } }
     var later: [SportsMatch] { others.filter { $0.start.timeIntervalSinceNow >= 24 * 60 * 60 } }
 
-    /// Tek favori varsa başlıkta takımın adı yazar.
-    var favoritesTitle: String { teams.count == 1 ? teams[0].name : "Favori takımların" }
-
     /// Kanalları yarım saatte bir yeniden arar, akış maça az kala dolar.
     func findChannels(in model: AppModel, also match: SportsMatch? = nil) async {
         guard !isFindingChannels else { return }

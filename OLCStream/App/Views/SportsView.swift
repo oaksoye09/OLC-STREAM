@@ -165,7 +165,7 @@ struct SportsView: View {
         }
     }
 
-    /// Seçilen spor dalı "Bugün canlıda", sonuçlar ve öteki maçları süzer.
+    /// Seçilen spor dalı "Bugün canlıda" ve öteki maçları süzer.
     private var kindRow: some View {
         ScrollView(.horizontal) {
             HStack(spacing: 8) {
