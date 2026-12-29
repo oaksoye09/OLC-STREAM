@@ -2,13 +2,14 @@ import Foundation
 
 /// Türkiye'deki radyolardan Türkçe şarkı çalan alt türler. Etiketler yabancı şarkı çalanları da içerdiğinden yalnızca ada bakılır.
 public enum TurkishMix: String, CaseIterable, Sendable {
-    case slow, eighties, nineties, nostalgia, rock, rap, acoustic
+    case slow, eighties, nineties, twoThousands, nostalgia, rock, rap, acoustic
 
     public var title: String {
         switch self {
         case .slow: "Türkçe slow"
         case .eighties: "Türkçe 80'ler"
         case .nineties: "Türkçe 90'lar"
+        case .twoThousands: "Türkçe 2000'ler"
         case .nostalgia: "Türkçe nostalji"
         case .rock: "Türkçe rock"
         case .rap: "Türkçe rap"
@@ -26,6 +27,8 @@ public enum TurkishMix: String, CaseIterable, Sendable {
         // Adında 80 geçen tek radyo var, o yılları da çalan eski şarkı radyoları eklenir.
         case .eighties: hasYear("80") || has("seksen", "45lik", "dejavu")
         case .nineties: hasYear("90")
+        // Son ikisi 90'lar ve 2000'leri birlikte çalar. "Energy 2000" yabancı şarkı çalar.
+        case .twoThousands: has("radyo 2000", "tum zamanlarin", "dejavu")
         case .nostalgia: has("nostalji", "45lik", "altin sark", "tum zamanlarin", "dejavu")
         case .rock: has("rock") && has("turk")
         case .rap: key.split { !$0.isLetter && !$0.isNumber }.contains("rap")
