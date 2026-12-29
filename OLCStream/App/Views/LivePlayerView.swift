@@ -36,6 +36,7 @@ struct LivePlayerView: View {
     @State private var isCovered = false
     @State private var showsChannelPanel = false
     @State private var choosesTV = false
+    @State private var showsSettings = false
     @State private var isMissing = false
     /// Her dokunuşta artar, denetimlerin gizlenme süresini baştan başlatır.
     @State private var interactions = 0
@@ -95,6 +96,7 @@ struct LivePlayerView: View {
             play(chosen)
             updateChannels()
         }
+        .sheet(isPresented: $showsSettings) { settingsPage }
         .sendsToTV(isChoosing: $choosesTV, usesEmbedded: { playback.embedded != nil }) { openStream(stream) }
         .showsNowPlaying(nowPlaying, controls: .init(toggle: playback.togglePause, move: step))
         .task {
@@ -284,54 +286,104 @@ struct LivePlayerView: View {
         }
     }
 
-    @ViewBuilder
     private var sourcePicker: some View {
-        let variants = model.variants(of: channel)
-        Menu("Kalite, kaynak ve oynatıcı", systemImage: "antenna.radiowaves.left.and.right") {
-            if variants.count > 1 {
-                Picker(
-                    "Kalite ve kaynak",
-                    selection: Binding(
-                        get: { isAutomatic ? "" : stream.id },
-                        set: { id in
-                            let choice = variants.first { $0.id == id }
-                            model.updateStreamHistory { $0.choose(choice, among: variants) }
-                            isAutomatic = choice == nil
-                            failedStreams = []
-                            slowStreams = []
-                            if let choice { openStream(choice) }
-                        })
-                ) {
-                    Text("Otomatik (en iyi çalışan)").tag("")
-                    ForEach(Array(zip(variants, names(of: variants))), id: \.0.id) { variant, name in
-                        // Otomatikte hangisinin çaldığı da görünür.
-                        Text(isAutomatic && variant.id == stream.id ? "\(name) (şu an oynayan)" : name).tag(variant.id)
+        Button("Kalite, kaynak ve oynatıcı", systemImage: "antenna.radiowaves.left.and.right") { showsSettings = true }
+    }
+
+    /// Ayrı sayfadır, görüntünün üstündeki düğmeler gizlenince kapanmaz.
+    private var settingsPage: some View {
+        NavigationStack {
+            List {
+                let variants = model.variants(of: channel)
+                if variants.count > 1 {
+                    Section {
+                        NavigationLink { sourceList } label: {
+                            LabeledContent {
+                                Text(isAutomatic ? "Otomatik" : model.sourceName(of: stream) ?? stream.name).lineLimit(1)
+                            } label: {
+                                Label("Kalite ve kaynak", systemImage: "antenna.radiowaves.left.and.right")
+                            }
+                        }
                     }
                 }
-                .pickerStyle(.menu)
-                Divider()
+                Section {
+                    EnginePicker()
+                    PictureRatioLink(isSystemPlayer: playback.embedded == nil)
+                    StabilityPicker()
+                    ControlTimePicker()
+                }
+                Section {
+                    Toggle(PauseInfo.liveLabel, isOn: $showsPauseInfo)
+                    Toggle(PlayerLevels.label, isOn: $changesLevels)
+                }
+                reminders
             }
-            EnginePicker().pickerStyle(.menu)
-            PictureRatioPicker().pickerStyle(.menu)
-            StabilityPicker().pickerStyle(.menu)
-            ControlTimePicker().pickerStyle(.menu)
-            Toggle(PauseInfo.liveLabel, isOn: $showsPauseInfo)
-            Toggle(PlayerLevels.label, isOn: $changesLevels)
-            let upcoming = programmes.filter { $0.start > .now }
-            if !upcoming.isEmpty {
-                Section("Başlayınca hatırlat") {
-                    ForEach(upcoming, id: \.self) { programme in
-                        Toggle(
-                            "\(programme.start.formatted(date: .omitted, time: .shortened)) \(programme.title)",
-                            isOn: Binding(
-                                get: { notifier.hasReminder(programme, on: channel) },
-                                set: { _ in Task { await notifier.toggleReminder(programme, on: channel) } }))
-                    }
+            .navigationTitle("Ayarlar")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { Button("Bitti") { showsSettings = false } }
+        }
+        .presentationDetents([.medium, .large])
+    }
+
+    @ViewBuilder
+    private var reminders: some View {
+        let upcoming = programmes.filter { $0.start > .now }
+        if !upcoming.isEmpty {
+            Section("Başlayınca hatırlat") {
+                ForEach(upcoming, id: \.self) { programme in
+                    Toggle(
+                        "\(programme.start.formatted(date: .omitted, time: .shortened)) \(programme.title)",
+                        isOn: Binding(
+                            get: { notifier.hasReminder(programme, on: channel) },
+                            set: { _ in Task { await notifier.toggleReminder(programme, on: channel) } }))
                 }
             }
         }
-        // Seçim listeleri ve hatırlatmalar menüde onay işaretiyle görünür.
-        .toggleStyle(.automatic)
+    }
+
+    /// Yayınlar arka arkaya denenebilsin diye seçince kapanmaz.
+    private var sourceList: some View {
+        let variants = model.variants(of: channel)
+        let names = self.names(of: variants)
+        return List {
+            sourceRow("Otomatik (en iyi çalışan)", isChosen: isAutomatic) { choose(nil, among: variants) }
+            ForEach(variants.indices, id: \.self) { index in
+                let variant = variants[index]
+                let isPlaying = variant.id == stream.id
+                // Otomatikte hangisinin çaldığı da görünür.
+                sourceRow(names[index], isChosen: !isAutomatic && isPlaying, isPlaying: isAutomatic && isPlaying) {
+                    choose(variant, among: variants)
+                }
+            }
+        }
+        .navigationTitle("Kalite ve kaynak")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private func sourceRow(
+        _ name: String, isChosen: Bool, isPlaying: Bool = false, choose: @escaping () -> Void
+    ) -> some View {
+        Button(action: choose) {
+            HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(name)
+                    if isPlaying { Text("Şu an oynayan").font(.footnote).foregroundStyle(.secondary) }
+                }
+                Spacer()
+                if isChosen { Image(systemName: "checkmark").foregroundStyle(.tint) }
+            }
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(isChosen ? .isSelected : [])
+    }
+
+    private func choose(_ choice: MediaItem?, among variants: [MediaItem]) {
+        model.updateStreamHistory { $0.choose(choice, among: variants) }
+        isAutomatic = choice == nil
+        failedStreams = []
+        slowStreams = []
+        if let choice { openStream(choice) }
     }
 
     /// Aynı hesapta aynı adla duran yayınlar numarayla ayrılır.

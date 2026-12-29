@@ -164,6 +164,9 @@ final class MenuTestleri: XCTestCase {
         let engine = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Oynatıcı'")).firstMatch
         XCTAssert(engine.waitForExistence(timeout: 10))
         save("menu-kanal", app)
+        // Görüntünün üstündeki düğmeler gizlenince ayarlar açık kalır.
+        sleep(8)
+        XCTAssert(engine.isHittable)
         engine.tap()
         save("menu-oynatici", app)
     }

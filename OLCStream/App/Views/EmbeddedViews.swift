@@ -30,6 +30,14 @@ struct EmbeddedScreen: View {
     @State private var screen = ScreenShape.shared
     @State private var showsControls = true
     @State private var scrubbing: Double?
+    @State private var choosing: TrackKind?
+
+    private enum TrackKind: String, Identifiable {
+        case audio = "Ses"
+        case subtitles = "Altyazı"
+        var id: Self { self }
+    }
+
     @State private var interactions = 0
 
     var body: some View {
@@ -42,6 +50,7 @@ struct EmbeddedScreen: View {
         }
         .overlay { PlacedClockWeather(usual: .top, isUsualOnly: showsControls) }
         .playerBar(showsBar: showsControls)
+        .sheet(item: $choosing) { trackPage($0) }
         .contentShape(.rect)
         .changesRatioByTouch()
         .onTapGesture {
@@ -115,31 +124,55 @@ struct EmbeddedScreen: View {
     private var trackMenus: some View {
         let audio = playback.audioTracks
         if audio.count > 1 {
-            Menu("Ses", systemImage: "waveform") {
-                ForEach(audio) { track in choice(track) {
-                    playback.selectAudio(track.id)
-                    AudioLanguage.remember(track.name, for: about.item)
-                } }
-            }
-            .labelStyle(.iconOnly)
+            button("Ses", "waveform") { choosing = .audio }
         }
-        let subtitles = playback.subtitles
-        if !subtitles.isEmpty {
-            Menu("Altyazı", systemImage: "captions.bubble") {
-                Button("Kapalı") { playback.selectSubtitle(nil) }
-                ForEach(subtitles) { track in choice(track) { playback.selectSubtitle(track.id) } }
-            }
-            .labelStyle(.iconOnly)
+        if !playback.subtitles.isEmpty {
+            button("Altyazı", "captions.bubble") { choosing = .subtitles }
         }
     }
 
-    @ViewBuilder
-    private func choice(_ track: EmbeddedTrack, select: @escaping () -> Void) -> some View {
-        if track.isSelected {
-            Button(track.name, systemImage: "checkmark", action: select)
-        } else {
-            Button(track.name, action: select)
+    /// Ayrı sayfadır, görüntünün üstündeki düğmeler gizlenince kapanmaz.
+    private func trackPage(_ kind: TrackKind) -> some View {
+        NavigationStack {
+            List {
+                switch kind {
+                case .audio:
+                    ForEach(playback.audioTracks) { track in
+                        trackRow(track.name, isSelected: track.isSelected) {
+                            playback.selectAudio(track.id)
+                            AudioLanguage.remember(track.name, for: about.item)
+                        }
+                    }
+                case .subtitles:
+                    trackRow("Kapalı", isSelected: !playback.subtitles.contains { $0.isSelected }) {
+                        playback.selectSubtitle(nil)
+                    }
+                    ForEach(playback.subtitles) { track in
+                        trackRow(track.name, isSelected: track.isSelected) { playback.selectSubtitle(track.id) }
+                    }
+                }
+            }
+            .navigationTitle(kind.rawValue)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { Button("Bitti") { choosing = nil } }
         }
+        .presentationDetents([.medium, .large])
+    }
+
+    private func trackRow(_ name: String, isSelected: Bool, select: @escaping () -> Void) -> some View {
+        Button {
+            select()
+            choosing = nil
+        } label: {
+            HStack {
+                Text(name)
+                Spacer()
+                if isSelected { Image(systemName: "checkmark").foregroundStyle(.tint) }
+            }
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 
     private func button(_ title: String, _ symbol: String, action: @escaping () -> Void) -> some View {
