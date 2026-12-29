@@ -111,6 +111,10 @@ struct DemoRoot: View {
         case "hava-kartlar": WeatherCardsDemo()
         case "hava-radar": NavigationStack { RadarView(latitude: 41, longitude: 29) }
         case "hava-aylik": NavigationStack { ClimateView(latitude: 41, longitude: 29) }
+        case "hava-karsilastir":
+            NavigationStack {
+                ClimateView(latitude: 41, longitude: 29, comparesAtFirst: .init(name: "Berlin", latitude: 52.52, longitude: 13.4))
+            }
         case "hava-ayar": NavigationStack { WeatherSettingsView() }
         case "spor":
             RootView(tab: .sports).task {

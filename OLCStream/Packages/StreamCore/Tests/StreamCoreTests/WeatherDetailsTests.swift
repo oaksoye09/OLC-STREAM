@@ -107,9 +107,10 @@ import Testing
     }
 
     @Test func climateAveragesTheSameMonths() throws {
-        let answer = #"{"daily":{"time":["2024-01-01","2024-01-02","2025-01-01","2025-02-01"],"temperature_2m_max":[10,12,14,null],"temperature_2m_min":[2,4,6,1],"precipitation_sum":[5,0,3,1],"sunshine_duration":[3600,7200,null,0]}}"#
-        let months = try Climate(data: Data(answer.utf8)).months
-        #expect(months == [.init(month: 1, high: 12, low: 4, rain: 4, sun: 1.5)])
+        let answer = #"{"timezone":"Europe/Berlin","daily":{"time":["2024-01-01","2024-01-02","2025-01-01","2025-02-01"],"temperature_2m_max":[10,12,14,null],"temperature_2m_min":[2,4,6,1],"precipitation_sum":[5,0,3,1],"sunshine_duration":[3600,7200,null,0]}}"#
+        let climate = try Climate(data: Data(answer.utf8))
+        #expect(climate.timeZone?.identifier == "Europe/Berlin")
+        #expect(climate.months == [.init(month: 1, high: 12, low: 4, rain: 4, sun: 1.5)])
     }
 
     @Test func radarCutsCloseTilesFromTheDeepestOne() throws {

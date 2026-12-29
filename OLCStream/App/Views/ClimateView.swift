@@ -4,7 +4,7 @@ import SwiftUI
 
 /// Bir yerin aylara göre ortalama sıcaklığı, yağışı ve güneşin doğup battığı saatler. Hava sayfasının altından açılır.
 struct ClimateView: View {
-    private enum Measure: String, CaseIterable, Identifiable {
+    enum Measure: String, CaseIterable, Identifiable {
         case temperature = "Sıcaklık"
         case rain = "Yağış"
         case sun = "Güneş"
@@ -13,7 +13,7 @@ struct ClimateView: View {
     }
 
     /// Bir günün doğuş ve batışı, gece yarısından beri geçen saat olarak.
-    private struct SunDay: Identifiable {
+    struct SunDay: Identifiable {
         var id: Int { day }
         /// Yılın kaçıncı günü.
         let day: Int
@@ -25,12 +25,22 @@ struct ClimateView: View {
     let latitude: Double
     let longitude: Double
     var timeZone = TimeZone.current
+    /// Açılınca karşılaştırılacak şehir.
+    var comparesAtFirst: WeatherModel.Place?
     @State private var climate: Climate?
     @State private var sun: [SunDay] = []
     @State private var failed = false
     @State private var measure = Measure.temperature
     @State private var selectedMonth: Double?
     @State private var selectedDay: Double?
+    @Environment(WeatherModel.self) private var model
+    /// Karşılaştırılan şehir.
+    @State private var other: WeatherModel.Place?
+    @State private var otherClimate: Climate?
+    @State private var otherFailed = false
+    @State private var showsPicker = false
+
+    private var name: String { model.place?.name ?? model.city ?? "Bulunduğun yer" }
 
     var body: some View {
         VStack(spacing: 18) {
@@ -38,14 +48,57 @@ struct ClimateView: View {
                 ForEach(Measure.allCases) { Text($0.rawValue).tag($0) }
             }
             .pickerStyle(.segmented)
-            content.frame(maxWidth: .infinity, maxHeight: .infinity)
+            Group {
+                if let other { comparison(with: other) } else { content }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .padding()
         .navigationTitle("Aylık ortalamalar")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            if other != nil {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button("Karşılaştırmayı bitir", systemImage: "xmark") { other = nil }
+                }
+            }
+            ToolbarItem(placement: .topBarTrailing) {
+                Button("Başka şehirle karşılaştır", systemImage: "arrow.left.arrow.right") { showsPicker = true }
+            }
+        }
+        .sheet(isPresented: $showsPicker) { ClimatePlacePicker(current: name) { other = $0 } }
         .task {
-            if sun.isEmpty { sun = sunDays() }
+            if other == nil { other = comparesAtFirst }
+            if sun.isEmpty { sun = Self.sunDays(latitude: latitude, longitude: longitude, timeZone: timeZone) }
             if climate == nil { await load() }
+        }
+        .task(id: other) { await loadOther() }
+    }
+
+    @ViewBuilder
+    private func comparison(with other: WeatherModel.Place) -> some View {
+        if let climate, let otherClimate {
+            ClimateComparison(
+                cities: [
+                    .init(id: 0, name: name, months: climate.months, sun: sun),
+                    .init(
+                        id: 1, name: other.name, months: otherClimate.months,
+                        sun: Self.sunDays(
+                            latitude: other.latitude, longitude: other.longitude, timeZone: otherClimate.timeZone ?? timeZone)),
+                ], measure: measure, thisMonth: thisMonth, today: today)
+        } else if failed || otherFailed {
+            ContentUnavailableView {
+                Label("Ortalamalar alınamadı", systemImage: "chart.bar")
+            } actions: {
+                Button("Yeniden dene") {
+                    Task {
+                        if climate == nil { await load() }
+                        await loadOther()
+                    }
+                }
+            }
+        } else {
+            ProgressView()
         }
     }
 
@@ -86,7 +139,7 @@ struct ClimateView: View {
             }
         }
         .chartXScale(domain: 0.5...12.5)
-        .chartXAxis { monthAxis }
+        .chartXAxis { Self.monthAxis(thisMonth) }
         .chartYAxis(.hidden)
         .chartLegend(.hidden)
     }
@@ -110,7 +163,7 @@ struct ClimateView: View {
                 }
             }
             .chartXScale(domain: 0.5...12.5)
-            .chartXAxis { monthAxis }
+            .chartXAxis { Self.monthAxis(thisMonth) }
             .chartXSelection(value: $selectedMonth)
             Label(
                 chosen.map { "\(Self.calendar.standaloneMonthSymbols[$0.month - 1]): \(Int($0.rain.rounded())) mm" }
@@ -148,21 +201,15 @@ struct ClimateView: View {
             }
             .chartXScale(domain: 1...366)
             .chartYScale(domain: 0...24)
-            .chartXAxis {
-                AxisMarks(values: (0..<12).map { Double($0) * 30.5 + 15 }) { value in
-                    AxisValueLabel(anchor: .top) {
-                        if let day = value.as(Double.self) { monthName(Int(day / 30.5) + 1) }
-                    }
-                }
-            }
+            .chartXAxis { Self.yearAxis(thisMonth) }
             .chartYAxis { AxisMarks(values: [0, 6, 12, 18, 24]) }
             .chartXSelection(value: $selectedDay)
             if let chosen {
                 HStack(spacing: 20) {
-                    Label(clock(chosen.rise), systemImage: "sunrise.fill")
-                    Label(clock(chosen.set), systemImage: "sunset.fill")
+                    Label(Self.clock(chosen.rise), systemImage: "sunrise.fill")
+                    Label(Self.clock(chosen.set), systemImage: "sunset.fill")
                     Spacer()
-                    Label(length(chosen.set - chosen.rise), systemImage: "sun.max.fill")
+                    Label(Self.length(chosen.set - chosen.rise), systemImage: "sun.max.fill")
                 }
                 .font(.subheadline.weight(.semibold).monospacedDigit())
             } else {
@@ -171,16 +218,24 @@ struct ClimateView: View {
         }
     }
 
-    private var monthAxis: some AxisContent {
-        AxisMarks(values: Array(1...12)) { value in
+    static func yearAxis(_ thisMonth: Int) -> some AxisContent {
+        AxisMarks(values: (0..<12).map { Double($0) * 30.5 + 15 }) { value in
             AxisValueLabel(anchor: .top) {
-                if let month = value.as(Int.self) { monthName(month) }
+                if let day = value.as(Double.self) { monthName(Int(day / 30.5) + 1, thisMonth) }
             }
         }
     }
 
-    private func monthName(_ month: Int) -> some View {
-        Text(Self.calendar.shortStandaloneMonthSymbols[min(12, max(1, month)) - 1])
+    static func monthAxis(_ thisMonth: Int) -> some AxisContent {
+        AxisMarks(values: Array(1...12)) { value in
+            AxisValueLabel(anchor: .top) {
+                if let month = value.as(Int.self) { monthName(month, thisMonth) }
+            }
+        }
+    }
+
+    private static func monthName(_ month: Int, _ thisMonth: Int) -> some View {
+        Text(calendar.shortStandaloneMonthSymbols[min(12, max(1, month)) - 1])
             .font(.caption2.weight(month == thisMonth ? .bold : .regular))
             .fixedSize()
     }
@@ -188,13 +243,15 @@ struct ClimateView: View {
     private static let warm = Color.chart(light: 0xC98500, dark: 0xF5C542)
     private static let cool = Color.chart(light: 0x257DE0, dark: 0x5DB2E6)
 
-    private static let calendar: Calendar = {
+    static let calendar: Calendar = {
         var calendar = Calendar(identifier: .gregorian)
         calendar.locale = Locale(identifier: "tr_TR")
         return calendar
     }()
 
-    private var placeCalendar: Calendar {
+    private var placeCalendar: Calendar { Self.calendar(in: timeZone) }
+
+    private static func calendar(in timeZone: TimeZone) -> Calendar {
         var calendar = Self.calendar
         calendar.timeZone = timeZone
         return calendar
@@ -204,19 +261,20 @@ struct ClimateView: View {
     private var thisMonth: Int { placeCalendar.component(.month, from: .now) }
     private var today: Int { placeCalendar.ordinality(of: .day, in: .year, for: .now) ?? 1 }
 
-    private func clock(_ hours: Double) -> String {
+    static func clock(_ hours: Double) -> String {
         let minutes = Int((hours * 60).rounded())
         return String(format: "%02d:%02d", minutes / 60 % 24, minutes % 60)
     }
 
-    private func length(_ hours: Double) -> String {
+    static func length(_ hours: Double) -> String {
         let minutes = Int((hours * 60).rounded())
         return "\(minutes / 60) sa \(minutes % 60) dk"
     }
 
     /// Yılın her üç gününde bir, ayrıca bugün.
-    private func sunDays() -> [SunDay] {
-        let calendar = placeCalendar
+    private static func sunDays(latitude: Double, longitude: Double, timeZone: TimeZone) -> [SunDay] {
+        let calendar = Self.calendar(in: timeZone)
+        let today = calendar.ordinality(of: .day, in: .year, for: .now) ?? 1
         guard let year = calendar.dateInterval(of: .year, for: .now) else { return [] }
         return Set(stride(from: 1, through: 365, by: 3)).union([today]).sorted().compactMap { day in
             guard let date = calendar.date(byAdding: .day, value: day - 1, to: year.start),
@@ -226,6 +284,16 @@ struct ClimateView: View {
             return SunDay(
                 day: day, date: date, rise: light.sunrise.timeIntervalSince(start) / 3600, set: light.sunset.timeIntervalSince(start) / 3600)
         }
+    }
+
+    private func loadOther() async {
+        otherClimate = nil
+        otherFailed = false
+        guard let other else { return }
+        let answer = try? await Climate.load(latitude: other.latitude, longitude: other.longitude, http: URLSessionFetcher())
+        guard !Task.isCancelled else { return }
+        otherClimate = answer
+        otherFailed = answer == nil
     }
 
     private func load() async {
