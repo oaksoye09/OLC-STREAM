@@ -202,6 +202,14 @@ struct RadioEntry: TimelineEntry {
         isOn = playing.isOn
         picture = playing.picture
     }
+
+    /// Uygulama resmi veremediyse radyonun simgesini widget kendisi indirir.
+    func withLogo() async -> RadioEntry {
+        guard picture == nil, let logo = station?.logo else { return self }
+        var entry = self
+        entry.picture = await WidgetPicture.load(logo, width: 160)
+        return entry
+    }
 }
 
 private struct NowPlayingProvider: TimelineProvider {
@@ -217,7 +225,7 @@ private struct NowPlayingProvider: TimelineProvider {
     }
 
     private static func entry() async -> RadioEntry {
-        if let playing = await WidgetFeed.current().playing { return RadioEntry(playing) }
+        if let playing = await WidgetFeed.current().playing { return await RadioEntry(playing).withLogo() }
         var entry = RadioEntry()
         entry.emptyText = "Uygulamada bir radyo aç"
         return entry
@@ -240,16 +248,14 @@ private struct RadioProvider: AppIntentTimelineProvider {
             let playing = await WidgetFeed.current().playing.flatMap { $0.isOn ? $0 : nil }
             var entry = playing.map { RadioEntry($0) } ?? RadioEntry()
             entry.tour = tour
-            return entry
+            return await entry.withLogo()
         }
         var station = choice.station.flatMap { RadioStation(code: $0.id) }
         if station == nil { station = try? await RadioDirectory(http: WidgetFetcher()).stations(in: "TR").first }
         if let playing = await WidgetFeed.current().playing, playing.isOn, playing.station.id == station?.id {
-            return RadioEntry(playing)
+            return await RadioEntry(playing).withLogo()
         }
-        var entry = RadioEntry(station: station)
-        if let logo = station?.logo { entry.picture = await WidgetPicture.load(logo, width: 160) }
-        return entry
+        return await RadioEntry(station: station).withLogo()
     }
 }
 
@@ -328,17 +334,13 @@ private struct RadioWidgetView: View {
     private var playSymbol: some View { symbol(entry.isOn ? "pause.fill" : "play.fill") }
 
     private func symbol(_ name: String) -> some View {
-        Image(systemName: name).font(.title3).frame(width: 44, height: 44).background(.tint.opacity(0.2), in: .circle)
+        Image(systemName: name).font(hasTwoButtons ? .body : .title3).frame(width: buttonSize, height: buttonSize).background(.tint.opacity(0.2), in: .circle)
     }
 
-    /// Küçük boyda iki düğme varken resme az yer kalır.
-    private var pictureSize: CGFloat {
-        switch family {
-        case .systemLarge: 190
-        case .systemSmall where entry.tour != nil && entry.isOn: 30
-        default: 52
-        }
-    }
+    /// Küçük boyda iki düğme varken resme yer kalsın diye düğmeler küçülür.
+    private var hasTwoButtons: Bool { family == .systemSmall && entry.tour != nil && entry.isOn }
+    private var buttonSize: CGFloat { hasTwoButtons ? 36 : 44 }
+    private var pictureSize: CGFloat { family == .systemLarge ? 190 : hasTwoButtons ? 48 : 52 }
 
     @ViewBuilder
     private var picture: some View {

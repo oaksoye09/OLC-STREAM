@@ -1,4 +1,5 @@
 import Foundation
+import ImageIO
 import StreamCore
 import UIKit
 
@@ -50,10 +51,26 @@ struct WidgetFeed: Codable, Sendable {
 enum WidgetPicture {
     /// Resimler widget'ın küçük bellek sınırına sığsın diye küçültülür.
     static func load(_ url: URL, width: CGFloat = 240) async -> Data? {
-        guard let (data, _) = try? await URLSession.shared.data(from: url), let image = UIImage(data: data), image.size.width > 0
+        guard let (data, _) = try? await URLSession.shared.data(from: url) else { return nil }
+        return shrink(data, width: width)
+    }
+
+    /// UIKit'in küçültmesi uygulama arka plandayken sonuç vermeyebilir, bu yüzden ImageIO kullanılır.
+    static func shrink(_ data: Data, width: CGFloat) -> Data? {
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil),
+            let sizes = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+            let fullWidth = sizes[kCGImagePropertyPixelWidth] as? CGFloat, let fullHeight = sizes[kCGImagePropertyPixelHeight] as? CGFloat,
+            fullWidth > 0, fullHeight > 0
         else { return nil }
-        let scale = min(1, width / image.size.width)
-        let size = CGSize(width: image.size.width * scale, height: image.size.height * scale)
-        return await image.byPreparingThumbnail(ofSize: size)?.jpegData(compressionQuality: 0.8)
+        // Sınır uzun kenar içindir, istenen ise genişliktir.
+        let longest = min(1, width / fullWidth) * max(fullWidth, fullHeight)
+        let options: [CFString: Any] = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceThumbnailMaxPixelSize: Int(longest.rounded(.up)),
+        ]
+        guard let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else { return nil }
+        // Saydam logo JPEG'de siyah zemin alırdı.
+        let hasAlpha = ![.none, .noneSkipFirst, .noneSkipLast].contains(image.alphaInfo)
+        return hasAlpha ? UIImage(cgImage: image).pngData() : UIImage(cgImage: image).jpegData(compressionQuality: 0.8)
     }
 }

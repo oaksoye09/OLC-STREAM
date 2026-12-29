@@ -14,6 +14,8 @@ final class WidgetUpdates {
     /// Widget'a verilen içerik, dokununca hemen açılabilsin diye telefonda tutulur.
     private var listed: [MediaItem] = []
     private var radioTask: Task<Void, Never>?
+    /// Son çalan radyoların küçük resimleri.
+    private var radioPictures: [URL: Data] = [:]
 
     /// Uygulama askıya alınınca iPhone bağlantıyı kapatır, dönünce yeniden açılır.
     func start() {
@@ -140,11 +142,26 @@ final class WidgetUpdates {
             var playing = radio.station.map {
                 WidgetFeed.Playing(station: $0.shareable, song: radio.song?.title, artist: radio.song?.artist, isOn: radio.isOn)
             }
-            if let url = radio.picture ?? radio.station?.logo { playing?.picture = await WidgetPicture.load(url) }
+            // Şarkıcının resmi, o yoksa radyonun simgesi.
+            for url in [radio.picture, radio.station?.logo].compactMap(\.self) {
+                playing?.picture = await radioPicture(url)
+                if playing?.picture != nil { break }
+            }
             guard !Task.isCancelled else { return }
             feed.playing = playing
             for kind in ["simdiCalan", "radyo"] { WidgetCenter.shared.reloadTimelines(ofKind: kind) }
         }
+    }
+}
+
+extension WidgetUpdates {
+    /// Şarkı veya durum değişince indirme yarıda kesilip baştan başlamaz.
+    private func radioPicture(_ url: URL) async -> Data? {
+        if let known = radioPictures[url] { return known }
+        let found = await Task { await WidgetPicture.load(url) }.value
+        if radioPictures.count > 20 { radioPictures = [:] }
+        radioPictures[url] = found
+        return found
     }
 }
 
