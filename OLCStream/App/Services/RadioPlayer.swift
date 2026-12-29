@@ -182,25 +182,14 @@ final class RadioPlayer {
         }
     }
 
-    /// Widget'tan sabit, sıralı veya karışık seçilince ya da süre değişince çalan radyo kesilmez, yalnızca sonrakiler değişir.
-    func change(_ tour: RadioTour) async {
-        guard isOn, !isLockTour else { return }
-        guard !tour.isFixed else {
-            stay()
-            return updateLockScreen()
-        }
-        let seconds = Double(max(5, tour.seconds))
-        if isScanning {
-            scanSeconds = seconds
-            if tour.isShuffled == isTourShuffled, tour.list == tourList { return }
-        }
-        if tourStations.isEmpty || tour.list != tourList { tourStations = await stations(of: tour) }
-        guard isOn, !isLockTour, let station else { return }
-        (tourList, isTourShuffled) = (tour.list, tour.isShuffled)
+    /// Radyo gezerken "Widget'ı Düzenle"de süre veya sıra değiştirildiyse çalan radyo kesilmez, yalnızca sonrakiler değişir.
+    private func update(_ tour: RadioTour) {
+        scanSeconds = Double(max(5, tour.seconds))
+        guard tour.isShuffled != isTourShuffled, let station else { return }
+        isTourShuffled = tour.isShuffled
         let first = tourStations.firstIndex { $0.id == station.id }
         let rest = first.map { Array(tourStations[($0 + 1)...] + tourStations[..<$0]) } ?? tourStations
         let order = [station] + (tour.isShuffled ? rest.shuffled() : rest)
-        guard isScanning else { return scan(order, seconds: seconds, repeats: true) }
         (scanOrder, scanIndex, list) = (order, 0, order)
     }
 
@@ -395,6 +384,11 @@ final class RadioPlayer {
     /// Önceki veya sonraki radyo. Radyo çalmıyorsa widget'ın seçiminden başlatır.
     func skip(_ step: Int, tour: RadioTour?, station chosen: RadioStation?) async {
         if isOn, !isVideoSound {
+            if let tour {
+                // Widget'ın listesi veya geçiş seçimi değiştiyse yeni seçimle sürer.
+                if tour.list != tourList || isScanning == tour.isFixed { return await start(tour, step: step) }
+                if isScanning { update(tour) }
+            }
             if isScanning {
                 // Süre beklenmeden geçilir, gezme sürer.
                 scanStep = step
