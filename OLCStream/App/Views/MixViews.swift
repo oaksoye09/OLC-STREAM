@@ -106,9 +106,9 @@ struct MixCarousel<Item: Identifiable, Accessory: View, Card: View>: View where 
         }
         .onAppear { isOpening = false }
         .onReceive(NotificationCenter.default.publisher(for: .channelWillOpen)) { _ in isOpening = true }
-        .onChange(of: ids) {
-            // Kalınan kart yeni listede de varsa yerinde durur.
-            if isStaying, let centered, ids.contains(centered) { return }
+        .onChange(of: ids) { old, ids in
+            // Kalınan kart yeni listede de varsa, ya da yalnızca sona kart eklendiyse yerinde durur.
+            if let centered, ids.contains(centered), isStaying || ids.starts(with: old) { return }
             centered = ids.first
         }
         .onChange(of: isStopped) {
@@ -729,6 +729,17 @@ final class SongMix {
         stations = isShuffled ? all.shuffled() : all
     }
 
+    private static var popular: Task<[RadioStation], Never>?
+
+    /// Türler ve Ülkeler aynı listeyi bir kez indirir.
+    private static func popularStations() async -> [RadioStation] {
+        let task = popular ?? Task { (try? await RadioDirectory(http: URLSessionFetcher()).worldwide(perCountry: 12)) ?? [] }
+        popular = task
+        let found = await task.value
+        if found.isEmpty { popular = nil }
+        return found
+    }
+
     /// Verilen radyolar ya da dünyada çok dinlenenlerin bu bölüme düşenleri.
     func loadStations(own: [RadioStation]) async {
         if hasOwnStations {
@@ -737,7 +748,7 @@ final class SongMix {
             return
         }
         guard stations.isEmpty else { return }
-        let popular = (try? await RadioDirectory(http: URLSessionFetcher()).worldwide(perCountry: 12)) ?? []
+        let popular = await Self.popularStations()
         guard !Task.isCancelled, stations.isEmpty else { return }
         let mix = RadioMix(popular)
         setStations(kind == .genres ? mix.genres : mix.countries)
@@ -745,6 +756,16 @@ final class SongMix {
 
     func load(own: [RadioStation] = []) async {
         defer { if !Task.isCancelled { isShuffling = false } }
+        let known = !hasOwnStations && stations.isEmpty && cards.isEmpty ? remembered : []
+        if !known.isEmpty {
+            // Kartlar beklemeden gelir: daha önce şarkı adı göndermiş radyolar, şarkıları geldikçe yazılır.
+            let first = Array((isShuffled ? known.shuffled() : known).prefix(Self.size))
+            cards = first.map { Card(station: $0, song: nil, picture: nil) }
+            async let list: Void = loadStations(own: own)
+            await fill(first)
+            await list
+            return
+        }
         await loadStations(own: own)
         guard !stations.isEmpty else {
             cards = []
@@ -759,32 +780,71 @@ final class SongMix {
         }
         // Şarkı adı göndermeyen radyolar çok, yeterince kart çıkana kadar birkaç grup denenir.
         var found: [Card] = []
+        // Ekran boşken gelen her kart hemen gösterilir, en yavaş radyo beklenmez.
+        let isEmpty = cards.isEmpty
         let groups = (stations.count + Self.size - 1) / Self.size
         for step in 0..<min(3, groups) {
             let start = ((round - firstRound) * 3 + step) % groups * Self.size
             let asked = Array(stations[start..<min(start + Self.size, stations.count)])
-            found += await Self.cards(of: asked, includesSilent: hasOwnStations)
+            if isEmpty, hasOwnStations {
+                cards += asked.map { Card(station: $0, song: nil, picture: nil) }
+                await fill(asked)
+                continue
+            }
+            var answers: [Card] = []
+            await ask(asked) { card in
+                guard card.song != nil || hasOwnStations else { return }
+                answers.append(card)
+                if isEmpty { cards.append(card) }
+            }
             guard !Task.isCancelled else { return }
-            if cards.isEmpty, !found.isEmpty { cards = found }
+            found += asked.compactMap { station in answers.first { $0.id == station.id } }
         }
-        if !found.isEmpty { cards = found }
+        if !isEmpty, !found.isEmpty { cards = found }
+        remember(found)
     }
 
-    private nonisolated static func cards(of stations: [RadioStation], includesSilent: Bool) async -> [Card] {
-        await withTaskGroup(of: (Int, Card?).self) { group in
-            for (index, station) in stations.enumerated() {
-                group.addTask {
-                    guard let text = await IcyTitle.current(at: station.url),
-                        let song = RadioSong(streamTitle: text, isTurkish: station.country == "TR"), !song.artist.isEmpty
-                    else { return (index, includesSilent ? Card(station: station, song: nil, picture: nil) : nil) }
-                    let picture = await ArtistArtwork(http: URLSessionFetcher()).artwork(for: song.artist, title: song.title)
-                    return (index, Card(station: station, song: song, picture: picture))
-                }
-            }
-            var found: [(Int, Card)] = []
-            for await (index, card) in group { if let card { found.append((index, card)) } }
-            return found.sorted { $0.0 < $1.0 }.map(\.1)
+    /// Ekrandaki kartlara şarkıları geldikçe yazar.
+    private func fill(_ stations: [RadioStation]) async {
+        var answers: [Card] = []
+        await ask(stations) { card in
+            guard card.song != nil, let index = cards.firstIndex(where: { $0.id == card.id }) else { return }
+            cards[index] = card
+            answers.append(card)
         }
+        remember(answers)
+    }
+
+    private func ask(_ stations: [RadioStation], each: (Card) -> Void) async {
+        await withTaskGroup(of: Card.self) { group in
+            for station in stations {
+                group.addTask { await Self.card(of: station) }
+            }
+            for await card in group where !Task.isCancelled { each(card) }
+        }
+    }
+
+    private var rememberedKey: String { kind == .genres ? "kartRadyolari-tur" : "kartRadyolari-ulke" }
+
+    /// Şarkı adı gönderdiği bilinen radyolar, son görülen başta.
+    private var remembered: [RadioStation] {
+        UserDefaults.standard.data(forKey: rememberedKey).flatMap { try? JSONDecoder().decode([RadioStation].self, from: $0) } ?? []
+    }
+
+    private func remember(_ cards: [Card]) {
+        let new = cards.filter { $0.song != nil }.map(\.station)
+        guard !hasOwnStations, !new.isEmpty else { return }
+        let ids = Set(new.map(\.id))
+        let all = Array((new + remembered.filter { !ids.contains($0.id) }).prefix(60))
+        UserDefaults.standard.set(try? JSONEncoder().encode(all), forKey: rememberedKey)
+    }
+
+    private nonisolated static func card(of station: RadioStation) async -> Card {
+        guard let text = await IcyTitle.current(at: station.url),
+            let song = RadioSong(streamTitle: text, isTurkish: station.country == "TR"), !song.artist.isEmpty
+        else { return Card(station: station, song: nil, picture: nil) }
+        let picture = await ArtistArtwork(http: URLSessionFetcher()).artwork(for: song.artist, title: song.title)
+        return Card(station: station, song: song, picture: picture)
     }
 }
 

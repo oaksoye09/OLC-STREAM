@@ -91,9 +91,14 @@ enum WeatherBackground: String, AppEnum {
     /// Dinamikte renk havaya ve gündüz geceye göre seçilir.
     func colors(for weather: Weather) -> [Color] {
         let tones = self == .dynamic ? Self.matching(weather).tones : self.tones
-        return [tones.top, tones.bottom].map {
-            Color(red: Double($0 >> 16 & 0xFF) / 255, green: Double($0 >> 8 & 0xFF) / 255, blue: Double($0 & 0xFF) / 255)
-        }
+        return [Self.color(tones.top), Self.color(tones.bottom)]
+    }
+
+    private static func color(_ code: UInt32) -> Color {
+        let red = Double((code >> 16) & 0xFF)
+        let green = Double((code >> 8) & 0xFF)
+        let blue = Double(code & 0xFF)
+        return Color(red: red / 255, green: green / 255, blue: blue / 255)
     }
 
     private var tones: (top: UInt32, bottom: UInt32) {
