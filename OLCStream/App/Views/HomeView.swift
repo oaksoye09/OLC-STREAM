@@ -104,8 +104,9 @@ struct HomeView: View {
             for kind in MediaKind.allCases { await model.loadIfNeeded(kind) }
         }
         .task(id: isTabVisible) {
-            // Açılışı yavaşlatmasın diye maçlara listelerden sonra bakılır.
-            guard isTabVisible, !HomeRow.hidden(from: savedHidden).contains(HomeRow.Standard.matches.rawValue) else { return }
+            // Maçlar yalnızca Spor sekmesinde görünür. Takım seçilmişse widget ve bildirim için buradan da yenilenir,
+            // açılışı yavaşlatmasın diye listelerden sonra.
+            guard isTabVisible, !SportsModel.shared.teams.isEmpty else { return }
             try? await Task.sleep(for: .seconds(4))
             guard !Task.isCancelled else { return }
             await SportsModel.shared.refresh()
@@ -117,7 +118,6 @@ struct HomeView: View {
     private func row(for row: HomeRow) -> some View {
         switch row {
         case .standard(.featured): featured
-        case .standard(.matches): matchShelf
         case .standard(.continuing): continueShelf
         case .standard(.favoriteChannels): favoriteChannelShelf
         case .standard(.favoriteMovies): favoriteShelf(.movie, title: "Favori filmlerin")
@@ -129,23 +129,6 @@ struct HomeView: View {
             if !series.isEmpty { NewEpisodesShelf(series: series) }
         case .standard(.genres): genreShelves
         case .category(let kind, let id): categoryShelf(kind, id)
-        }
-    }
-
-    @ViewBuilder
-    private var matchShelf: some View {
-        let sports = SportsModel.shared
-        let next = sports.nextMatches.prefix(8)
-        if !next.isEmpty {
-            Shelf(title: sports.favoritesTitle) {
-                ForEach(next) { MatchTile(match: $0) }
-            }
-        }
-        let today = sports.today.prefix(12)
-        if !today.isEmpty {
-            Shelf(title: "Bugün canlıda") {
-                ForEach(today) { MatchTile(match: $0) }
-            }
         }
     }
 

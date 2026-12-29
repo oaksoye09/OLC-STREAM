@@ -24,6 +24,7 @@ struct SportsView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 28) {
                     nextRow
+                    todayRow
                     favoriteRow
                     resultRow
                     leagueRow
@@ -78,7 +79,10 @@ struct SportsView: View {
     @ViewBuilder private var nextRow: some View {
         let matches = Array(sports.nextMatches.prefix(8))
         if !matches.isEmpty {
-            row(matches, isLarge: true)
+            VStack(alignment: .leading, spacing: 12) {
+                heading(sports.favoritesTitle)
+                row(matches, isLarge: true)
+            }
         } else if sports.teams.isEmpty {
             NavigationLink(value: SportsPage.picker) {
                 VStack(spacing: 10) {
@@ -159,16 +163,19 @@ struct SportsView: View {
         }
     }
 
+    @ViewBuilder private var todayRow: some View {
+        let today = sports.today
+        if !today.isEmpty {
+            VStack(alignment: .leading, spacing: 12) {
+                heading("Bugün canlıda")
+                row(today)
+            }
+        }
+    }
+
     @ViewBuilder private var otherRow: some View {
         let others = sports.others
         if !others.isEmpty {
-            let today = sports.today
-            if !today.isEmpty {
-                VStack(alignment: .leading, spacing: 12) {
-                    heading("Bugün canlıda")
-                    row(today)
-                }
-            }
             let later = Array(sports.later.prefix(12))
             VStack(alignment: .leading, spacing: 12) {
                 if !later.isEmpty {
