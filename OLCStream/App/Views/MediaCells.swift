@@ -4,6 +4,8 @@ import SwiftUI
 extension EnvironmentValues {
     /// Kanal yeni sayfada değil, bulunulan listenin üstünde açılacaksa bunu yapan işlem.
     @Entry var opensChannelHere: (@MainActor @Sendable (MediaItem) -> Void)?
+    /// Listenin üstünde açık olan kanal.
+    @Entry var channelHere: String?
 }
 
 /// İçeriğe dokununca açar: kanalı listenin üstünde, ötekileri kendi sayfasında.
@@ -26,6 +28,7 @@ struct MediaLink<Label: View>: View {
 
 struct MediaRow: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.channelHere) private var channelHere
     let item: MediaItem
 
     var body: some View {
@@ -39,6 +42,11 @@ struct MediaRow: View {
                     SourceLabel(item: item)
                 }
                 Spacer(minLength: 0)
+                if item.id == channelHere {
+                    Image(systemName: "play.circle.fill")
+                        .foregroundStyle(.tint)
+                        .accessibilityLabel("Şu an açık")
+                }
                 if model.isFavorite(item) {
                     Image(systemName: "star.fill")
                         .foregroundStyle(.secondary)

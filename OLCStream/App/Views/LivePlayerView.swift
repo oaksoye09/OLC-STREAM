@@ -66,7 +66,8 @@ struct LivePlayerView: View {
             if !isFullscreen {
                 info.padding(.horizontal).padding(.vertical, 12)
                 Divider()
-                ChannelList(channels: channels, current: channel, select: play)
+                // Listenin üstünde açıldıysa altında zaten o liste durur.
+                if follows == nil { ChannelList(channels: channels, current: channel, select: play) }
             }
         }
         .background { if isFullscreen { Color.black.ignoresSafeArea() } }
@@ -83,8 +84,13 @@ struct LivePlayerView: View {
         .persistentSystemOverlays(isFullscreen ? .hidden : .automatic)
         .sensoryFeedback(.selection, trigger: channel.id)
         .stopsRadio()
-        .measuresScreen()
-        .onAppear { landscape.begin() }
+        .measuresScreen(follows == nil)
+        .onAppear { if follows == nil { landscape.begin() } }
+        .onChange(of: follows?.wrappedValue) { _, chosen in
+            guard let chosen, chosen.id != channel.id else { return }
+            play(chosen)
+            updateChannels()
+        }
         .sendsToTV(isChoosing: $choosesTV, usesEmbedded: { playback.embedded != nil }) { openStream(stream) }
         .showsNowPlaying(nowPlaying, controls: .init(toggle: playback.togglePause, move: step))
         .task {
