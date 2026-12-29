@@ -117,7 +117,7 @@ struct HomeView: View {
         // Anahtar eklenince bütün sıralar Türkçe kaynaktan yeniden gelir.
         .onChange(of: tmdbKey) { rows = [:] }
         .task {
-            for kind in MediaKind.allCases { await model.loadIfNeeded(kind) }
+            await model.loadAllIfNeeded()
         }
         .task(id: isTabVisible) {
             // Maçlar yalnızca Spor sekmesinde görünür. Takım seçilmişse widget ve bildirim için buradan da yenilenir,

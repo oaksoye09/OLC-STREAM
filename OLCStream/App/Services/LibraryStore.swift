@@ -61,12 +61,33 @@ struct LibraryStore: Sendable {
     /// Bağlantıdan yenilenen listenin kopyasını günceller.
     func cachePlaylist(_ data: Data, for id: UUID) throws {
         let file = playlistFile(id)
-        guard needsRewrite(file), (try? Data(contentsOf: file)) != data else { return }
+        guard needsRewrite(file) else { return }
+        if (try? Data(contentsOf: file)) == data {
+            // Liste aynı ama yeni sorulmuş: tarihi yenilenmezse her açılışta baştan indirilir.
+            try FileManager.default.setAttributes([.modificationDate: Date.now], ofItemAtPath: file.path)
+            return
+        }
         try write(data, to: file)
     }
 
     func cachedCatalog(_ kind: MediaKind, for id: UUID) throws -> Catalog {
-        Catalog(try JSONDecoder().decode(Catalog.Snapshot.self, from: Data(contentsOf: cacheFile(kind, id))))
+        Catalog(try JSONDecoder().decode(Catalog.Snapshot.self, from: Data(contentsOf: cacheFile(kind, id))), onlySections: true)
+    }
+
+    /// Telefondaki kopyanın sunucudan alındığı an.
+    func savedDate(_ kind: MediaKind, of source: Source) -> Date? {
+        let isPlaylist = source.kind == .playlistURL || source.kind == .playlistFile
+        return modificationDate(isPlaylist ? playlistFile(source.id) : cacheFile(kind, source.id))
+    }
+
+    /// Açılışta hemen görünecek kısa liste.
+    func loadPreview(_ kind: MediaKind) -> Catalog.Snapshot? {
+        guard let data = try? Data(contentsOf: previewFile(kind)) else { return nil }
+        return try? JSONDecoder().decode(Catalog.Snapshot.self, from: data)
+    }
+
+    func savePreview(_ preview: Catalog.Snapshot, _ kind: MediaKind) throws {
+        try write(JSONEncoder().encode(preview), to: previewFile(kind))
     }
 
     func cache(_ catalog: Catalog, _ kind: MediaKind, for id: UUID) throws {
@@ -75,11 +96,14 @@ struct LibraryStore: Sendable {
         try write(JSONEncoder().encode(catalog.snapshot), to: file)
     }
 
-    /// Kopya yalnızca açılışta liste sunucudan gelene kadar gösterilir. Büyük listelerin her yenilemede
-    /// baştan yazılması telefonu yorduğu için birkaç saatlik kopya yerinde bırakılır.
+    /// Büyük listelerin her yenilemede baştan yazılması telefonu yorar, bir saatten yeni kopya yerinde bırakılır.
+    /// Kopyanın tarihi listelerin açılışta yeniden indirilip indirilmeyeceğini de belirler.
     private func needsRewrite(_ file: URL) -> Bool {
-        let date = (try? FileManager.default.attributesOfItem(atPath: file.path))?[.modificationDate] as? Date
-        return date.map { $0.timeIntervalSinceNow < -12 * 60 * 60 } ?? true
+        modificationDate(file).map { $0.timeIntervalSinceNow < -60 * 60 } ?? true
+    }
+
+    private func modificationDate(_ file: URL) -> Date? {
+        (try? FileManager.default.attributesOfItem(atPath: file.path))?[.modificationDate] as? Date
     }
 
     func secretFile(for id: UUID) throws -> Data? {
@@ -98,6 +122,8 @@ struct LibraryStore: Sendable {
         for file in files where file.lastPathComponent.hasPrefix(id.uuidString) {
             try? FileManager.default.removeItem(at: file)
         }
+        // Kısa listelerde silinen hesabın içeriği de vardır, sonraki yüklemede yeniden yazılır.
+        for kind in MediaKind.allCases { try? FileManager.default.removeItem(at: previewFile(kind)) }
     }
 
     private var libraryFile: URL { folder.appending(path: "kitaplik.json") }
@@ -107,6 +133,8 @@ struct LibraryStore: Sendable {
     private func playlistFile(_ id: UUID) -> URL {
         folder.appending(path: "\(id.uuidString).m3u")
     }
+
+    private func previewFile(_ kind: MediaKind) -> URL { folder.appending(path: "onizleme-\(kind.rawValue).json") }
 
     private func cacheFile(_ kind: MediaKind, _ id: UUID) -> URL {
         folder.appending(path: "\(id.uuidString)-\(kind.rawValue).json")

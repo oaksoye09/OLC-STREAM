@@ -67,7 +67,10 @@ final class AppModel {
 
     /// Hesapların ayrı ayrı içeriği. Ekranlar yalnızca `merged` değerini kullanır.
     @ObservationIgnored private var parts: [Part: Catalog] = [:]
-    @ObservationIgnored private var mergeRevisions: [MediaKind: Int] = [:]
+    @ObservationIgnored private var merging: [MediaKind: Task<Void, Never>] = [:]
+    @ObservationIgnored private var waitingMerges: Set<MediaKind> = []
+    /// Bir hesabın sunucusuna aynı anda tek liste sorulur.
+    @ObservationIgnored private var fetchTurns: [UUID: Task<Void, Never>] = [:]
     @ObservationIgnored private var requested: Set<MediaKind> = []
     @ObservationIgnored private let http: any HTTPFetching
     @ObservationIgnored private let secrets: any SecretStore
@@ -575,19 +578,92 @@ final class AppModel {
     }
 
     func loadIfNeeded(_ kind: MediaKind) async {
-        if requested.insert(kind).inserted { await load(kind) }
+        if requested.insert(kind).inserted { await load(kind, refreshesAll: false) }
     }
 
-    /// Bütün hesapları aynı anda yükler, her biri geldikçe ekranda birleşir.
-    func load(_ kind: MediaKind) async {
-        requested.insert(kind)
-        lastRefresh = .now
-        if kind == .series { Task { await loadSeriesGenres() } }
-        // Ekran kapansa da yükleme sürsün diye ayrı görevlerde çalışır.
-        let tasks = shownSources.filter { $0.mediaKinds.contains(kind) }.map { source in
-            Task { await load(kind, from: source) }
-        }
+    /// Açılışta bütün bölümler birlikte hazırlanır, film ve dizi kanalların inmesini beklemez.
+    func loadAllIfNeeded() async {
+        let tasks = MediaKind.allCases.map { kind in Task { await loadIfNeeded(kind) } }
         for task in tasks { await task.value }
+    }
+
+    /// Telefondaki listeleri gösterir, sonra sunuculardan yeniler. `refreshesAll` kapalıyken yalnızca eskiyenler sorulur.
+    func load(_ kind: MediaKind, refreshesAll: Bool = true) async {
+        requested.insert(kind)
+        if kind == .series { Task { await loadSeriesGenres() } }
+        // Ekran kapansa da yükleme sürsün diye ayrı görevde çalışır.
+        await Task { await loadSources(kind, refreshesAll: refreshesAll) }.value
+    }
+
+    private func loadSources(_ kind: MediaKind, refreshesAll: Bool) async {
+        let sources = shownSources.filter {
+            $0.mediaKinds.contains(kind) && loading.insert(Part(sourceID: $0.id, kind: kind)).inserted
+        }
+        let limit = -Self.refreshInterval
+        let dates = Dictionary(uniqueKeysWithValues: sources.map { ($0.id, store.savedDate(kind, of: $0)) })
+        func isFresh(_ source: Source) -> Bool {
+            guard !refreshesAll, parts[Part(sourceID: source.id, kind: kind)] != nil else { return false }
+            return source.kind == .playlistFile || (dates[source.id] ?? nil).map { $0.timeIntervalSinceNow > limit } ?? false
+        }
+        await showPreview(kind)
+
+        // Kayıtlı listelerin hepsi okunduktan sonra bir kez birleştirilir.
+        let reads = sources.filter { parts[Part(sourceID: $0.id, kind: kind)] == nil }.map { source in
+            (source, Task { try? await Self.readSaved(kind, source: source, store: store) })
+        }
+        for (source, read) in reads {
+            if let saved = await read.value, self.sources.contains(where: { $0.id == source.id }) {
+                parts[Part(sourceID: source.id, kind: kind)] = saved
+            }
+        }
+        if !reads.isEmpty { await merge(kind) }
+
+        let fresh = sources.filter(isFresh)
+        for source in fresh { loading.remove(Part(sourceID: source.id, kind: kind)) }
+        // "Son güncelleme", telefondaki en eski listenin alındığı andır.
+        let oldest = fresh.compactMap { dates[$0.id] ?? nil }.min()
+        lastRefresh = refreshesAll ? .now : min(lastRefresh ?? .now, oldest ?? .now)
+
+        let freshIDs = Set(fresh.map(\.id))
+        let fetches = sources.filter { !freshIDs.contains($0.id) }.map { source in
+            Task { await fetch(kind, from: source) }
+        }
+        for task in fetches { await task.value }
+        // Hiçbir hesaptan liste gelmediyse kısa liste de kalkar, sorun ekranda görünür.
+        if merged[kind] != nil, !parts.keys.contains(where: { $0.kind == kind }) { await merge(kind) }
+        await savePreview(kind)
+    }
+
+    /// Asıl listeler okunup birleştirilene kadar geçen açılıştan kalan kısa liste görünür.
+    private func showPreview(_ kind: MediaKind) async {
+        guard merged[kind] == nil, !isChildMode else { return }
+        let hiding = hiddenIDs(in: kind)
+        let shown = Set(shownSources.map(\.id))
+        guard let preview = await Self.preview(kind, store: store, sources: shown, hiding: hiding), !preview.isEmpty,
+            merged[kind] == nil, !isChildMode, hiding == hiddenIDs(in: kind), shown == Set(shownSources.map(\.id))
+        else { return }
+        merged[kind] = preview
+    }
+
+    private func savePreview(_ kind: MediaKind) async {
+        guard let catalog = merged[kind], !isChildMode, !isLoading(kind) else { return }
+        // M3U adresleri parola içerebildiği için saklanmaz, adresi olmayan kanal da açılamaz.
+        let skipped = Set(sources.filter { $0.kind == .playlistURL || $0.kind == .playlistFile }.map(\.id))
+        await Self.save(catalog, kind, skipping: skipped, in: store)
+    }
+
+    @concurrent
+    private nonisolated static func preview(
+        _ kind: MediaKind, store: LibraryStore, sources: Set<UUID>, hiding: Set<String>
+    ) async -> Catalog? {
+        store.loadPreview(kind).map { Catalog($0.filtered(sources: sources, hiding: hiding)) }
+    }
+
+    @concurrent
+    private nonisolated static func save(
+        _ catalog: Catalog, _ kind: MediaKind, skipping skipped: Set<UUID>, in store: LibraryStore
+    ) async {
+        try? store.savePreview(catalog.preview(skipping: skipped), kind)
     }
 
     /// Eskimiş listeleri yeniler. `minimum`, "her açılışta" seçiliyken açık duran uygulamanın durmadan yenilemesini önler.
@@ -620,8 +696,21 @@ final class AppModel {
         if parts[part] == nil, let saved = try? await Self.readSaved(kind, source: source, store: store) {
             await show(saved, as: part)
         }
+        await fetch(kind, from: source)
+    }
+
+    /// Listeyi sunucudan alır. `loading` içindeki kaydı da kaldırır.
+    private func fetch(_ kind: MediaKind, from source: Source) async {
+        let part = Part(sourceID: source.id, kind: kind)
+        defer { loading.remove(part) }
+        let previous = fetchTurns[source.id]
+        let turn = Task<Catalog, any Error> {
+            await previous?.value
+            return try await fetchCatalog(kind, from: source)
+        }
+        fetchTurns[source.id] = Task { _ = try? await turn.value }
         do {
-            await show(try await fetchCatalog(kind, from: source), as: part)
+            await show(try await turn.value, as: part)
             failures[part] = nil
         } catch {
             if sources.contains(where: { $0.id == source.id }) { failures[part] = error.userMessage }
@@ -669,18 +758,42 @@ final class AppModel {
         try? JSONEncoder().encode(genres).write(to: file, options: .atomic)
     }
 
+    /// Aynı anda tek birleştirme yapılır. O sürerken gelen hesaplar bitince birlikte eklenir.
     private func merge(_ kind: MediaKind) async {
-        let revision = mergeRevisions[kind, default: 0] + 1
-        mergeRevisions[kind] = revision
+        waitingMerges.insert(kind)
+        if let running = merging[kind] { return await running.value }
+        let task = Task {
+            while waitingMerges.remove(kind) != nil { await mergeOnce(kind) }
+            merging[kind] = nil
+        }
+        merging[kind] = task
+        await task.value
+    }
+
+    private func hiddenIDs(in kind: MediaKind) -> Set<String> {
+        categoryRules.hidden(in: kind).union(isLocked ? categoryRules.locked(in: kind) : [])
+    }
+
+    private func allowedIDs(in kind: MediaKind) -> Set<String>? {
+        isChildMode ? categoryRules.forChildren(in: kind) : nil
+    }
+
+    private func mergeOnce(_ kind: MediaKind) async {
+        let sourceIDs = shownSources.map(\.id)
         let catalogs = shownSources.compactMap { source in
             parts[Part(sourceID: source.id, kind: kind)].map { (sourceID: source.id, catalog: $0) }
         }
-        let hiding = categoryRules.hidden(in: kind).union(isLocked ? categoryRules.locked(in: kind) : [])
-        let allowed = isChildMode ? categoryRules.forChildren(in: kind) : nil
+        // Listeler okunurken ekrandaki kısa liste kaldırılmaz.
+        if catalogs.isEmpty, isLoading(kind) { return }
+        let hiding = hiddenIDs(in: kind)
+        let allowed = allowedIDs(in: kind)
         let result = catalogs.isEmpty
             ? nil : await Self.merged(catalogs, hiding: hiding, only: allowed, seriesGenres: seriesGenres)
-        // Bu sırada başka bir hesap geldiyse sonucu o birleştirme verir.
-        guard mergeRevisions[kind] == revision else { return }
+        // Bu sırada bir kategori kilitlendiyse veya hesap kaldırıldıysa eski sonuç gösterilmez, sıradaki birleştirme verir.
+        guard hiding == hiddenIDs(in: kind), allowed == allowedIDs(in: kind), sourceIDs == shownSources.map(\.id) else {
+            waitingMerges.insert(kind)
+            return
+        }
         let addons = shownAddons
         let lists = catalogs.filter { addons.contains($0.sourceID) }
         let mergedAddons = lists.isEmpty || isChildMode ? nil : Catalog(merging: lists)
