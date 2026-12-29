@@ -44,6 +44,8 @@ struct WidgetFeed: Codable, Sendable {
     var airings: [Airing]?
     /// Widget ayarında seçilen türlerin yapımları.
     var genres: [String: [Title]]?
+    /// Widget'tan en son başlatılan veya çalarken değiştirilen radyo gezmesi.
+    var tour: RadioTour?
 
     static let port: UInt16 = 47_811
 }

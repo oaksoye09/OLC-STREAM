@@ -64,7 +64,36 @@ struct SkipRadio: AudioPlaybackIntent {
     }
 }
 
-struct RadioTour: Sendable {
+/// Radyo çalarken widget'tan karışık/sıralı veya geçiş süresi değiştirilir, çalan radyo kesilmez.
+struct ChangeRadioTour: AudioPlaybackIntent {
+    static let title: LocalizedStringResource = "Radyo geçişini değiştir"
+    static let isDiscoverable = false
+
+    @Parameter(title: "Liste")
+    var list: String
+
+    @Parameter(title: "Karışık")
+    var isShuffled: Bool
+
+    @Parameter(title: "Süre")
+    var seconds: Int
+
+    init() {}
+
+    init(_ tour: RadioTour) {
+        list = tour.list
+        isShuffled = tour.isShuffled
+        seconds = tour.seconds
+    }
+
+    @MainActor
+    func perform() async throws -> some IntentResult {
+        RadioRemote.changeTour?(RadioTour(list: list, isShuffled: isShuffled, seconds: seconds))
+        return .result()
+    }
+}
+
+struct RadioTour: Codable, Equatable, Sendable {
     static let favorites = "favoriler"
     static let turkey = "turkiye"
     static let world = "dunya"
@@ -73,6 +102,23 @@ struct RadioTour: Sendable {
     let list: String
     let isShuffled: Bool
     let seconds: Int
+
+    /// Widget'taki süre düğmesine her basışta sıradaki süre gelir.
+    private static let steps = [10, 30, 60, 180, 300, 600, 1800, 3600]
+
+    var withNextDuration: RadioTour {
+        RadioTour(list: list, isShuffled: isShuffled, seconds: Self.steps.first { $0 > seconds } ?? Self.steps[0])
+    }
+
+    var withOtherOrder: RadioTour { RadioTour(list: list, isShuffled: !isShuffled, seconds: seconds) }
+
+    var shortDuration: String {
+        switch seconds {
+        case 3600...: "\(seconds / 3600) sa"
+        case 60...: "\(seconds / 60) dk"
+        default: "\(seconds) sn"
+        }
+    }
 
     static func title(of list: String) -> String? {
         switch list {
@@ -89,6 +135,7 @@ struct RadioTour: Sendable {
 enum RadioRemote {
     static var toggle: ((RadioStation) -> Void)?
     static var toggleTour: (@MainActor (RadioTour) async -> Void)?
+    static var changeTour: ((RadioTour) -> Void)?
     static var skip: (() -> Void)?
 }
 

@@ -33,6 +33,9 @@ final class WidgetUpdates {
         self.listener = listener
     }
 
+    /// Widget düğmeye basılınca hemen yeniden okur, bu yüzden beklemeden yazılır.
+    func tourChanged(_ tour: RadioTour) { feed.tour = tour }
+
     private func answer(_ connection: NWConnection) {
         guard let body = try? JSONEncoder().encode(feed) else { return connection.cancel() }
         let head = "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: \(body.count)\r\nConnection: close\r\n\r\n"
