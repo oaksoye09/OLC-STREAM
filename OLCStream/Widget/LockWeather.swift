@@ -1,15 +1,16 @@
 import AppIntents
 import StreamCore
 import SwiftUI
+import WidgetKit
 
 /// Hava widget'ının kilit ekranında ne yazacağı.
 enum LockWeather: String, AppEnum {
-    case range, sky, feelsLike, rain, wind, uv, sun, moon, air
+    case range, sky, feelsLike, rain, humidity, wind, uv, sun, moon, air
 
     static let typeDisplayRepresentation: TypeDisplayRepresentation = "Ne göstersin"
     static let caseDisplayRepresentations: [LockWeather: DisplayRepresentation] = [
         .range: "Sıcaklık, en yüksek ve en düşük", .sky: "Sıcaklık ve hava", .feelsLike: "Hissedilen sıcaklık",
-        .rain: "Yağış olasılığı", .wind: "Rüzgâr", .uv: "UV", .sun: "Gün doğumu ve batımı", .moon: "Ay", .air: "Hava kalitesi",
+        .rain: "Yağış olasılığı", .humidity: "Nem", .wind: "Rüzgâr", .uv: "UV", .sun: "Gün doğumu ve batımı", .moon: "Ay", .air: "Hava kalitesi",
     ]
 }
 
@@ -22,6 +23,15 @@ struct LockFact {
     let short: String
     /// Dikdörtgende, yazının ne olduğu.
     let title: String
+    /// Yuvarlakta sayının çevresindeki gösterge.
+    var dial: Dial?
+
+    struct Dial {
+        let value: Double
+        let range: ClosedRange<Double>
+        /// Göstergenin iki ucunda en düşük ve en yüksek yazar.
+        var showsEnds = false
+    }
 
     /// Seçilen bilgi gelmediyse boştur, yerine sıcaklık yazılır.
     init?(_ choice: LockWeather, entry: WeatherEntry) {
@@ -32,6 +42,8 @@ struct LockFact {
             guard let day = details?.days.first else { return nil }
             let now = weather.temperatureText
             self.init(symbol: weather.symbol, text: "\(now) ↑\(Self.degrees(day.high)) ↓\(Self.degrees(day.low))", short: now, title: weather.summary)
+            let ends = min(day.low, weather.temperature)...max(day.high, weather.temperature)
+            if ends.upperBound > ends.lowerBound { dial = Dial(value: weather.temperature, range: ends, showsEnds: true) }
         case .sky:
             self.init(weather)
         case .feelsLike:
@@ -40,6 +52,11 @@ struct LockFact {
         case .rain:
             guard let chance = entry.rain?.chance else { return nil }
             self.init(symbol: "umbrella.fill", text: "Yağış %\(chance)", short: "%\(chance)", title: "Önümüzdeki 6 saat")
+            dial = Dial(value: Double(chance), range: 0...100)
+        case .humidity:
+            guard let humidity = details?.humidity else { return nil }
+            self.init(symbol: "humidity.fill", text: "Nem %\(humidity)", short: "%\(humidity)", title: "Nem")
+            dial = Dial(value: Double(humidity), range: 0...100)
         case .wind:
             guard let wind = details?.wind ?? weather.wind else { return nil }
             let speed = Int(wind.rounded())
@@ -49,6 +66,7 @@ struct LockFact {
             guard let uv = details?.uv else { return nil }
             let value = Int(uv.rounded())
             self.init(symbol: "sun.max.fill", text: "UV \(value) \(WeatherDetails.uvLevel(uv))", short: "\(value)", title: "UV")
+            dial = Dial(value: min(uv, 11), range: 0...11)
         case .sun:
             guard let details, let next = Self.nextSun(details, after: entry.date) else { return nil }
             let style = Date.FormatStyle(locale: Locale(identifier: "tr_TR"), timeZone: details.timeZone)
@@ -61,6 +79,7 @@ struct LockFact {
         case .air:
             guard let value = details?.airQuality, let level = details?.airQualityLevel else { return nil }
             self.init(symbol: "aqi.medium", text: "Hava \(value) \(level)", short: "\(value)", title: "Hava kalitesi")
+            dial = Dial(value: Double(min(value, 100)), range: 0...100)
         }
     }
 
@@ -93,4 +112,57 @@ struct LockFact {
         }
         return times.filter { $0.date > now }.min { $0.date < $1.date }
     }
+}
+
+/// Kilit ekranındaki yuvarlak: ölçüsü olanlar göstergeyle, öbürleri simge ve yazıyla.
+struct LockCircle: View {
+    let fact: LockFact?
+
+    var body: some View {
+        content
+            .accessibilityElement()
+            .accessibilityLabel(fact?.text ?? "Hava")
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        if let fact, let dial = fact.dial {
+            if dial.showsEnds {
+                Gauge(value: dial.value, in: dial.range) {
+                    Image(systemName: fact.symbol)
+                } currentValueLabel: {
+                    Text(fact.short)
+                } minimumValueLabel: {
+                    Text("\(Int(dial.range.lowerBound.rounded()))")
+                } maximumValueLabel: {
+                    Text("\(Int(dial.range.upperBound.rounded()))")
+                }
+                .gaugeStyle(.accessoryCircular)
+            } else {
+                Gauge(value: dial.value, in: dial.range) {
+                    Image(systemName: fact.symbol)
+                } currentValueLabel: {
+                    Text(fact.short)
+                }
+                .gaugeStyle(.accessoryCircular)
+            }
+        } else {
+            ZStack {
+                AccessoryWidgetBackground()
+                VStack(spacing: 0) {
+                    Image(systemName: fact?.symbol ?? "cloud.sun")
+                    Text(fact?.short ?? "–").font(.headline).minimumScaleFactor(0.6).lineLimit(1)
+                }
+                .padding(4)
+            }
+        }
+    }
+}
+
+/// Kilit ekranında saatlik veya günlük tahmin.
+enum LockForecast: String, AppEnum {
+    case hourly, daily
+
+    static let typeDisplayRepresentation: TypeDisplayRepresentation = "Tahmin"
+    static let caseDisplayRepresentations: [LockForecast: DisplayRepresentation] = [.hourly: "Saatlik", .daily: "5 günlük"]
 }
