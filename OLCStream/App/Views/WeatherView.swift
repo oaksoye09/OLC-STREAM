@@ -54,6 +54,7 @@ struct WeatherView: View {
     @State private var links = AppLinks.shared
     @State private var showsRadar = false
     @State private var showsClimate = false
+    @State private var showsPlaces = false
     @State private var showsSettings = false
     @State private var shared: UIImage?
     @Environment(\.colorScheme) private var colorScheme
@@ -79,6 +80,7 @@ struct WeatherView: View {
                 }
                 if let details = model.details {
                     days(details)
+                    WeatherCards(details: details)
                     facts(details)
                 }
                 pages
@@ -91,6 +93,9 @@ struct WeatherView: View {
                     ToolbarItem(placement: .topBarLeading) {
                         Button("Radar", systemImage: "globe.europe.africa.fill") { showsRadar = true }
                     }
+                }
+                ToolbarItem(placement: .topBarLeading) {
+                    Button("Şehirler", systemImage: "list.bullet") { showsPlaces = true }
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     if let shared {
@@ -107,6 +112,7 @@ struct WeatherView: View {
                 if let spot = model.spot { RadarView(latitude: spot.latitude, longitude: spot.longitude) }
             }
             .navigationDestination(isPresented: $showsSettings) { WeatherSettingsView() }
+            .navigationDestination(isPresented: $showsPlaces) { WeatherPlacesView() }
             .sheet(isPresented: $showsClimate) {
                 if let spot = model.spot {
                     NavigationStack {
@@ -361,10 +367,10 @@ struct WeatherView: View {
     }
 
     private func facts(_ details: WeatherDetails) -> some View {
-        let moon = MoonPhase(at: .now)
         let today = details.days.first
-        let wind: Fact? = details.wind.map { Fact(name: "Rüzgâr", value: "\(Int($0.rounded())) km/sa", note: details.windDirection, symbol: "wind") }
-        let gust: Fact? = details.gust.map { Fact(name: "Ani rüzgâr", value: "\(Int($0.rounded())) km/sa", symbol: "tornado") }
+        let feeling: Fact? = details.feelsLike.map {
+            Fact(name: "Hissedilen", value: degrees($0), note: details.feelsReason, symbol: "thermometer.medium")
+        }
         let humidity: Fact? = details.humidity.map { Fact(name: "Nem", value: "%\($0)", symbol: "humidity") }
         let dew: Fact? = details.dewPoint.map { Fact(name: "Çiy noktası", value: degrees($0), symbol: "drop") }
         let uv: Fact? = details.uv.map { Fact(name: "UV", value: "\(Int($0.rounded()))", note: WeatherDetails.uvLevel($0), symbol: "sun.max") }
@@ -375,10 +381,7 @@ struct WeatherView: View {
         }
         let pressure: Fact? = details.pressure.map { Fact(name: "Basınç", value: "\($0) hPa", symbol: "gauge.medium") }
         let sight: Fact? = details.visibility.map { Fact(name: "Görüş", value: "\(Int($0.rounded())) km", symbol: "eye") }
-        let sunrise: Fact? = today?.sunrise.map { Fact(name: "Gün doğumu", value: clock($0, details), symbol: "sunrise") }
-        let sunset: Fact? = today?.sunset.map { Fact(name: "Gün batımı", value: clock($0, details), symbol: "sunset") }
-        let phase: Fact? = Fact(name: "Ay", value: moon.title, symbol: moon.symbol)
-        let all = [wind, gust, humidity, dew, uv, air, clouds, rain, pressure, sight, sunrise, sunset, phase].compactMap { $0 }
+        let all = [feeling, humidity, dew, uv, air, clouds, rain, pressure, sight].compactMap { $0 }
         return Section("Ayrıntılar") {
             LazyVGrid(columns: [GridItem(.flexible(), alignment: .topLeading), GridItem(.flexible(), alignment: .topLeading)], alignment: .leading, spacing: 18) {
                 ForEach(all) { fact in
@@ -399,8 +402,7 @@ struct WeatherView: View {
 
     private func tint(_ symbol: String) -> Color {
         switch symbol {
-        case "sun.max", "sunrise": isColored ? .yellow : .orange
-        case "sunset": .orange
+        case "sun.max": isColored ? .yellow : .orange
         case "humidity", "drop", "umbrella": isColored ? .cyan : .blue
         default: .secondary
         }

@@ -26,7 +26,8 @@ final class WeatherModel: NSObject {
     }
 
     /// Kullanıcının elle yazdığı yer.
-    struct Place: Codable {
+    struct Place: Codable, Equatable, Identifiable {
+        var id: String { "\(name) \(latitude) \(longitude)" }
         let name: String
         let latitude: Double
         let longitude: Double
@@ -34,6 +35,9 @@ final class WeatherModel: NSObject {
 
     /// Boşsa telefonun konumu kullanılır.
     private(set) var place: Place?
+    /// Şehir listesine eklenen yerler.
+    private(set) var places: [Place] = []
+    static let placesKey = "havaYerleri"
     private(set) var weather: Weather?
     private(set) var city: String?
     /// Önümüzdeki altı saatte yağış olasılığı, yüzde.
@@ -83,7 +87,7 @@ final class WeatherModel: NSObject {
         self.http = http
         isFixed = false
         super.init()
-        place = Self.savedPlace
+        readPlaces()
     }
 
     init(fixed weather: Weather, city: String, http: any HTTPFetching) {
@@ -92,6 +96,47 @@ final class WeatherModel: NSObject {
         super.init()
         self.weather = weather
         self.city = city
+        places = [Place(name: "Ankara", latitude: 39.9, longitude: 32.9), Place(name: "İzmir", latitude: 38.4, longitude: 27.1)]
+    }
+
+    private func readPlaces() {
+        place = Self.savedPlace
+        places = UserDefaults.standard.data(forKey: Self.placesKey).flatMap { try? JSONDecoder().decode([Place].self, from: $0) } ?? []
+        // Liste gelmeden önce yazılmış yer de listede görünür.
+        if let place, !places.contains(place) { places.insert(place, at: 0) }
+    }
+
+    private func savePlaces() {
+        guard !isFixed else { return }
+        UserDefaults.standard.set(try? JSONEncoder().encode(places), forKey: Self.placesKey)
+    }
+
+    func choose(_ place: Place) {
+        if place != self.place { setPlace(place) }
+    }
+
+    /// Seçili yer silinirse telefonun konumuna dönülür.
+    func removePlaces(at offsets: IndexSet) {
+        let removed = offsets.map { places[$0] }
+        places = places.filter { !removed.contains($0) }
+        savePlaces()
+        if let place, removed.contains(place) { setPlace(nil) }
+    }
+
+    func movePlaces(from offsets: IndexSet, to index: Int) {
+        let moved = offsets.map { places[$0] }
+        let before = places[..<index].filter { !moved.contains($0) }
+        let after = places[index...].filter { !moved.contains($0) }
+        places = before + moved + after
+        savePlaces()
+    }
+
+    /// Listedeki yerlerin şimdiki havası, yerin kimliğine göre.
+    func placeWeather() async -> [String: PlaceWeather] {
+        let asked = places
+        let answers = try? await PlaceWeather.load(
+            asked.map { ($0.latitude, $0.longitude) }, http: isFixed ? URLSessionFetcher() : http)
+        return Dictionary(zip(asked.map(\.id), answers ?? []), uniquingKeysWith: { first, _ in first })
     }
 
     private static var savedPlace: Place? {
@@ -104,10 +149,13 @@ final class WeatherModel: NSObject {
         else { return false }
         let name = [found.subLocality, found.subAdministrativeArea, found.locality, found.administrativeArea]
             .compactMap { $0 }.first { $0.searchKey == text.searchKey }
-        setPlace(
-            Place(
-                name: name ?? found.locality ?? text, latitude: location.coordinate.latitude,
-                longitude: location.coordinate.longitude))
+        let new = Place(
+            name: name ?? found.locality ?? text, latitude: location.coordinate.latitude, longitude: location.coordinate.longitude)
+        if !places.contains(new) {
+            places.append(new)
+            savePlaces()
+        }
+        choose(new)
         return true
     }
 
@@ -118,7 +166,7 @@ final class WeatherModel: NSObject {
 
     /// Yedekten gelen yeri okur.
     func reloadPlace() {
-        place = Self.savedPlace
+        readPlaces()
         reload()
     }
 
