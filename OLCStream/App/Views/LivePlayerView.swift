@@ -27,6 +27,7 @@ struct LivePlayerView: View {
     @State private var pictureInPicture = PictureInPicture()
     @State private var channels: [MediaItem]
     @State private var programmes: [Programme] = []
+    @AppStorage(PauseInfo.enabledKey) private var showsPauseInfo = true
     @State private var showsControls = true
     /// Temiz açılışta görüntünün ilk anları örtülür.
     @State private var isCovered = false
@@ -158,9 +159,18 @@ struct LivePlayerView: View {
 
     // MARK: - Kanal geçişi
 
+    private var programme: Programme? {
+        programmes.first { $0.start <= .now && .now < $0.end }
+    }
+
+    /// Durdurunca programın adı, üstünde kanal.
+    private var paused: PlayingTitle {
+        guard let programme else { return PlayingTitle(title: channel.name) }
+        return PlayingTitle(title: programme.title, episode: channel.name)
+    }
+
     private var nowPlaying: NowPlaying.Info? {
         if case .failed = playback.phase { return nil }
-        let programme = programmes.first { $0.start <= .now && .now < $0.end }
         return NowPlaying.Info(
             title: channel.name, detail: programme?.title ?? "Canlı TV", isPlaying: playback.phase == .playing,
             picture: channel.artworkURL)
@@ -269,6 +279,7 @@ struct LivePlayerView: View {
             }
             EnginePicker().pickerStyle(.menu)
             PictureRatioPicker().pickerStyle(.menu)
+            Toggle(PauseInfo.liveLabel, isOn: $showsPauseInfo)
             let upcoming = programmes.filter { $0.start > .now }
             if !upcoming.isEmpty {
                 Section("Başlayınca hatırlat") {
@@ -308,6 +319,7 @@ struct LivePlayerView: View {
                     .overlay { if isCovered { Color.black } }
             }
             status
+            if playback.phase == .paused, !showsControls { PauseInfo(about: paused).transition(.opacity) }
             if showsControls {
                 controls
             } else {

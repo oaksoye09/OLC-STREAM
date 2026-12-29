@@ -163,7 +163,7 @@ struct ScanView: View {
         case .video(let video, let list): NavigationLink(value: WatchRequest(video: video, list: list)) { label }
         case .camera(let camera):
             if let stream = camera.stream {
-                NavigationLink(value: PlayRequest(title: camera.name, video: .direct(stream))) { label }
+                NavigationLink(value: PlayRequest(title: camera.name, video: .direct(stream), isCamera: true)) { label }
             } else {
                 NavigationLink(value: camera) { label }
             }

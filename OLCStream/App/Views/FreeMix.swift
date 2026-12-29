@@ -189,7 +189,7 @@ private struct FreeMixCard: View {
     private func link(@ViewBuilder label: () -> some View) -> some View {
         switch card.source {
         case .youTube(let video, _): NavigationLink(value: WatchRequest(video: video, list: list), label: label)
-        case .stream(let url): NavigationLink(value: PlayRequest(title: card.title, video: .direct(url)), label: label)
+        case .stream(let url): NavigationLink(value: PlayRequest(title: card.title, video: .direct(url), isCamera: card.isSilent), label: label)
         }
     }
 }
