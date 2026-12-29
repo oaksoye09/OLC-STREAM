@@ -11,7 +11,7 @@ struct RadioWidget: Widget {
             RadioWidgetView(entry: entry).containerBackground(for: .widget) { RadioBackground(entry: entry) }
         }
         .configurationDisplayName("Radyo")
-        .description("Uygulamayı açmadan radyo çalar. Radyo kendiliğinden değişmez, istersen üstündeki düğmeyle sıralı veya karışık geçişi aç. Radyoyu veya listeyi seçmek için uzun bas.")
+        .description("Uygulamayı açmadan radyo çalar. Radyoyu, listeyi ve geçişi seçmek için widget'a uzun bas.")
         .supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .accessoryRectangular])
     }
 }
@@ -33,16 +33,25 @@ struct RadioChoice: WidgetConfigurationIntent {
     var duration: RadioDuration
 
     static var parameterSummary: some ParameterSummary {
-        When(\RadioChoice.$order, .equalTo, RadioOrder.single) {
-            Summary {
-                \.$order
-                \.$station
+        Switch(\RadioChoice.$order) {
+            Case(RadioOrder.single) {
+                Summary {
+                    \.$order
+                    \.$station
+                }
             }
-        } otherwise: {
-            Summary {
-                \.$order
-                \.$list
-                \.$duration
+            Case(RadioOrder.fixed) {
+                Summary {
+                    \.$order
+                    \.$list
+                }
+            }
+            DefaultCase {
+                Summary {
+                    \.$order
+                    \.$list
+                    \.$duration
+                }
             }
         }
     }
@@ -50,18 +59,20 @@ struct RadioChoice: WidgetConfigurationIntent {
     /// Tek radyo seçiliyse boştur.
     var tour: RadioTour? {
         guard order != .single else { return nil }
-        return RadioTour(list: list?.id ?? RadioTour.turkey, isShuffled: order == .shuffled, seconds: duration.seconds, stays: true)
+        return RadioTour(list: list?.id ?? RadioTour.turkey, isShuffled: order == .shuffled, seconds: duration.seconds, stays: order == .fixed)
     }
 }
 
 enum RadioOrder: String, AppEnum {
-    case single, ordered, shuffled
+    /// `fixed`: listeden çalar, yalnızca ileri ve geri düğmesiyle değişir.
+    case single, fixed, ordered, shuffled
 
     static let typeDisplayRepresentation: TypeDisplayRepresentation = "Çalma"
     static let caseDisplayRepresentations: [RadioOrder: DisplayRepresentation] = [
         .single: "Tek radyo",
-        .ordered: "Liste, sırayla",
-        .shuffled: "Liste, karışık sırayla",
+        .fixed: "Listeden, kendiliğinden değişmez",
+        .ordered: "Sıralı geçiş",
+        .shuffled: "Karışık geçiş",
     ]
 }
 
@@ -178,76 +189,6 @@ struct NowPlayingWidget: Widget {
     }
 }
 
-/// Radyo çalmıyorken karışık/sıralı veya süre seçimi. Uygulama açılmaz, widget kendisi saklar.
-struct SetRadioTour: AppIntent {
-    static let title: LocalizedStringResource = "Radyo geçişini seç"
-    static let isDiscoverable = false
-
-    @Parameter(title: "Liste")
-    var list: String
-
-    @Parameter(title: "Karışık")
-    var isShuffled: Bool
-
-    @Parameter(title: "Süre")
-    var seconds: Int
-
-    @Parameter(title: "Kendiliğinden değişmez", default: true)
-    var stays: Bool
-
-    init() {}
-
-    init(_ tour: RadioTour) {
-        list = tour.list
-        isShuffled = tour.isShuffled
-        seconds = tour.seconds
-        stays = tour.isFixed
-    }
-
-    func perform() async throws -> some IntentResult {
-        TourSetting.choose(RadioTour(list: list, isShuffled: isShuffled, seconds: seconds, stays: stays))
-        return .result()
-    }
-}
-
-/// Widget'ın üstündeki düğmelerle yapılan seçim. "Widget'ı Düzenle" sonradan değişirse o geçerli olur.
-private struct TourSetting: Codable {
-    var configured: RadioTour
-    var chosen: RadioTour?
-    /// Uygulamadan en son alınan değişiklik, ikinci kez uygulanmasın.
-    var received: RadioTour?
-
-    static func current(_ configured: RadioTour, received: RadioTour?) -> RadioTour {
-        var setting = saved(configured.list) ?? TourSetting(configured: configured)
-        if setting.configured != configured {
-            setting.configured = configured
-            setting.chosen = nil
-        }
-        if let received, received.stays != nil, received.list == configured.list, received != setting.received {
-            setting.received = received
-            setting.chosen = received
-        }
-        setting.save()
-        return setting.chosen ?? configured
-    }
-
-    static func choose(_ tour: RadioTour) {
-        var setting = saved(tour.list) ?? TourSetting(configured: tour)
-        setting.chosen = tour
-        setting.save()
-    }
-
-    private static func key(_ list: String) -> String { "radyoGecisi-\(list)" }
-
-    private static func saved(_ list: String) -> TourSetting? {
-        UserDefaults.standard.data(forKey: key(list)).flatMap { try? JSONDecoder().decode(TourSetting.self, from: $0) }
-    }
-
-    private func save() {
-        UserDefaults.standard.set(try? JSONEncoder().encode(self), forKey: Self.key(configured.list))
-    }
-}
-
 struct RadioEntry: TimelineEntry {
     let date: Date
     var station: RadioStation?
@@ -320,7 +261,7 @@ private struct RadioProvider: AppIntentTimelineProvider {
             let feed = await WidgetFeed.current()
             let playing = feed.playing.flatMap { $0.isOn ? $0 : nil }
             var entry = playing.map { RadioEntry($0) } ?? RadioEntry()
-            entry.tour = TourSetting.current(tour, received: feed.tour)
+            entry.tour = tour
             return await entry.withLogo()
         }
         var station = choice.station.flatMap { RadioStation(code: $0.id) }
@@ -371,15 +312,6 @@ private struct RadioBackground: View {
 
 extension RadioEntry {
     fileprivate var hasColor: Bool { station != nil || tour != nil }
-}
-
-private struct TightLabel: LabelStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        HStack(spacing: 3) {
-            configuration.icon
-            configuration.title
-        }
-    }
 }
 
 private struct RadioWidgetView: View {
@@ -433,8 +365,7 @@ private struct RadioWidgetView: View {
                 if let song = entry.song, !song.isEmpty {
                     Text(song).font(.headline).lineLimit(1)
                     let artist = entry.artist.flatMap { $0.isEmpty ? nil : $0 }
-                    if family == .systemSmall, entry.tour != nil {
-                        // Altta düğmeler olduğu için küçük boyda tek satır kalır.
+                    if family == .systemSmall {
                         Text([artist, name].compactMap(\.self).joined(separator: " · ")).font(.caption).lineLimit(1)
                     } else {
                         if let artist { Text(artist).font(.subheadline).lineLimit(1) }
@@ -448,7 +379,6 @@ private struct RadioWidgetView: View {
                         Text(entry.isOn ? "Çalıyor" : "Radyo").font(.caption).foregroundStyle(.secondary)
                     }
                 }
-                if let tour = entry.tour { tourButtons(tour) }
             }
             .foregroundStyle(isOnPicture ? AnyShapeStyle(Color.white) : AnyShapeStyle(HierarchicalShapeStyle.primary))
             .shadow(color: .black.opacity(isOnPicture ? 0.6 : 0), radius: 3)
@@ -469,42 +399,6 @@ private struct RadioWidgetView: View {
 
     private func skipButton(_ title: String, symbol name: String, step: Int) -> some View {
         Button(intent: SkipRadio(step, tour: entry.tour, station: entry.chosen ?? entry.station)) { symbol(name) }.accessibilityLabel(title)
-    }
-
-    /// Sabit, sıralı veya karışık. Süre yalnızca radyo kendiliğinden değişiyorken görünür.
-    private func tourButtons(_ tour: RadioTour) -> some View {
-        HStack(spacing: 8) {
-            tourButton(tour.withNextMode) {
-                Label(
-                    tour.isFixed ? "Sabit" : tour.isShuffled ? "Karışık" : "Sıralı",
-                    systemImage: tour.isFixed ? "pin.fill" : tour.isShuffled ? "shuffle" : "list.number")
-            }
-            .accessibilityHint("Sabit, sıralı ve karışık arasında geçer")
-            if !tour.isFixed {
-                tourButton(tour.withNextDuration) { Label(tour.shortDuration, systemImage: "timer") }
-                    .accessibilityHint("Geçiş süresini değiştirir")
-            }
-        }
-        .buttonStyle(.plain)
-        .padding(.top, 2)
-    }
-
-    @ViewBuilder
-    private func tourButton(_ next: RadioTour, @ViewBuilder label: () -> some View) -> some View {
-        let content = label()
-            .labelStyle(TightLabel())
-            .font(.caption2.weight(.semibold))
-            .lineLimit(1)
-            .minimumScaleFactor(0.8)
-            .frame(maxWidth: family == .systemSmall ? .infinity : 110, minHeight: 28)
-            .background(isOnPicture ? AnyShapeStyle(Color.black.opacity(0.45)) : AnyShapeStyle(TintShapeStyle().opacity(0.2)), in: .capsule)
-            .contentShape(.capsule)
-        // Çalarken değişikliği uygulama yapar, çalmıyorken widget kendisi saklar.
-        if entry.isOn {
-            Button(intent: ChangeRadioTour(next)) { content }
-        } else {
-            Button(intent: SetRadioTour(next)) { content }
-        }
     }
 
     private var playSymbol: some View { symbol(entry.isOn ? "pause.fill" : "play.fill") }

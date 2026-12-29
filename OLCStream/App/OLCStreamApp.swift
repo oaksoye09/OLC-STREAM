@@ -21,13 +21,7 @@ struct OLCStreamApp: App {
         }
         RadioRemote.toggleTour = {
             WidgetUpdates.shared.start()
-            WidgetUpdates.shared.tourChanged($0)
             await RadioPlayer.shared.toggle($0)
-        }
-        RadioRemote.changeTour = {
-            WidgetUpdates.shared.start()
-            WidgetUpdates.shared.tourChanged($0)
-            await RadioPlayer.shared.change($0)
         }
         RadioRemote.skip = { step, tour, station in
             WidgetUpdates.shared.start()

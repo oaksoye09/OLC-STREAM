@@ -82,39 +82,6 @@ struct SkipRadio: AudioPlaybackIntent {
     }
 }
 
-/// Radyo çalarken widget'tan karışık/sıralı veya geçiş süresi değiştirilir, çalan radyo kesilmez.
-struct ChangeRadioTour: AudioPlaybackIntent {
-    static let title: LocalizedStringResource = "Radyo geçişini değiştir"
-    static let isDiscoverable = false
-
-    @Parameter(title: "Liste")
-    var list: String
-
-    @Parameter(title: "Karışık")
-    var isShuffled: Bool
-
-    @Parameter(title: "Süre")
-    var seconds: Int
-
-    @Parameter(title: "Kendiliğinden değişmez", default: true)
-    var stays: Bool
-
-    init() {}
-
-    init(_ tour: RadioTour) {
-        list = tour.list
-        isShuffled = tour.isShuffled
-        seconds = tour.seconds
-        stays = tour.isFixed
-    }
-
-    @MainActor
-    func perform() async throws -> some IntentResult {
-        await RadioRemote.changeTour?(RadioTour(list: list, isShuffled: isShuffled, seconds: seconds, stays: stays))
-        return .result()
-    }
-}
-
 struct RadioTour: Codable, Equatable, Sendable {
     static let favorites = "favoriler"
     static let turkey = "turkiye"
@@ -129,28 +96,6 @@ struct RadioTour: Codable, Equatable, Sendable {
 
     var isFixed: Bool { stays ?? true }
 
-    var fixed: RadioTour {
-        var tour = self
-        tour.stays = true
-        return tour
-    }
-
-    /// Widget'taki süre düğmesine her basışta sıradaki süre gelir.
-    private static let steps = [10, 30, 60, 180, 300, 600, 1800, 3600]
-
-    var withNextDuration: RadioTour {
-        var tour = self
-        tour.seconds = Self.steps.first { $0 > seconds } ?? Self.steps[0]
-        return tour
-    }
-
-    /// Widget'taki düğmeye her basışta: sabit, sıralı, karışık.
-    var withNextMode: RadioTour {
-        var tour = self
-        (tour.stays, tour.isShuffled) = isFixed ? (false, false) : isShuffled ? (true, false) : (false, true)
-        return tour
-    }
-
     /// Düğmelerde tek bir metin olarak taşınır.
     var code: String? { (try? JSONEncoder().encode(self))?.base64EncodedString() }
 
@@ -164,14 +109,6 @@ struct RadioTour: Codable, Equatable, Sendable {
     init?(code: String) {
         guard let data = Data(base64Encoded: code), let tour = try? JSONDecoder().decode(Self.self, from: data) else { return nil }
         self = tour
-    }
-
-    var shortDuration: String {
-        switch seconds {
-        case 3600...: "\(seconds / 3600) sa"
-        case 60...: "\(seconds / 60) dk"
-        default: "\(seconds) sn"
-        }
     }
 
     static func title(of list: String) -> String? {
@@ -189,7 +126,6 @@ struct RadioTour: Codable, Equatable, Sendable {
 enum RadioRemote {
     static var toggle: (@MainActor (RadioStation) async -> Void)?
     static var toggleTour: (@MainActor (RadioTour) async -> Void)?
-    static var changeTour: (@MainActor (RadioTour) async -> Void)?
     static var skip: (@MainActor (Int, RadioTour?, RadioStation?) async -> Void)?
 }
 
