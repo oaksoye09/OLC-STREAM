@@ -109,7 +109,6 @@ private struct GroupChannels: View {
     var body: some View {
         let channels = group.channels
         List {
-            NewestRow(channels: channels)
             Section {
                 ForEach(channels) { MediaRow(item: $0) }
             } footer: {
