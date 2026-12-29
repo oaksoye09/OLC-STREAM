@@ -219,7 +219,7 @@ private struct CatalogList: View {
                     title: genre.rawValue, items: catalog.genres.first { $0.genre == genre }?.items ?? [])
             }
             .navigationDestination(for: Newest.self) { _ in
-                CategoryView(title: "Yeni eklenenler", items: catalog.newest)
+                CategoryView(title: kind == .live ? "Yeni eklenen kanallar" : kind == .movie ? "Yeni eklenen filmler" : "Yeni eklenen diziler", items: catalog.newest)
             }
             .navigationDestination(for: LiveList.self) { list in
                 switch list {
@@ -293,7 +293,8 @@ private struct CatalogList: View {
 
     @ViewBuilder
     private var filmLists: some View {
-        TitleMix(title: kind == .movie ? "Yeni eklenen filmler" : "Yeni eklenen diziler", items: catalog.newest, section: kind == .movie ? .movie : .series) { NavigationLink("Tümü", value: Newest()) }
+        TitleMix(title: kind == .movie ? "Filmlerde ne var?" : "Dizilerde ne var?", items: catalog.newest, section: kind == .movie ? .movie : .series) { EmptyView() }
+        newestTitles
         favoriteShelf
         if !catalog.genres.isEmpty {
             RowGroup(title: "Türler") {
@@ -305,6 +306,18 @@ private struct CatalogList: View {
         RowGroup(title: "Kategoriler") {
             ForEach(sections) { section in
                 GroupRow(title: section.category.name, count: section.items.count, value: section.category)
+            }
+        }
+    }
+
+    /// Kendiliğinden değişmeyen sıra, kartların hemen altında.
+    @ViewBuilder
+    private var newestTitles: some View {
+        if !catalog.newest.isEmpty {
+            Shelf(title: kind == .movie ? "Yeni eklenen filmler" : "Yeni eklenen diziler") {
+                NavigationLink("Tümü", value: Newest())
+            } content: {
+                ForEach(catalog.newest.prefix(20)) { PosterCell(item: $0).posterWidth() }
             }
         }
     }
