@@ -22,7 +22,7 @@ struct FollowedProgrammesView: View {
                     }
                 if notifier.isDenied { Link("Bildirim iznini aç", destination: URL(string: UIApplication.openSettingsURLString)!) }
             } footer: {
-                Text("Örnek: Galatasaray, Ana Haber, Survivor. Takımda gs, fb, bjk, ts de yazılır. Kilit ekranındaki Maç ve program widget'ında da görünür, dokununca kanal açılır. Başlamadan 5 dakika önce haber verir. Silmek için sola kaydır.")
+                Text("Örnek: Galatasaray, Ana Haber, Survivor. Takımda gs, fb, bjk, ts de yazılır. Başlamadan 5 dakika önce haber verir. Silmek için sola kaydır.")
             }
             if !notifier.followed.isEmpty {
                 Section {

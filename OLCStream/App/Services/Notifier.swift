@@ -287,7 +287,6 @@ final class Notifier {
             lastScan = .now
         }
         found.sort { $0.programme.start < $1.programme.start }
-        WidgetUpdates.shared.airingsChanged(Array(found.prefix(12)))
         upcoming = Array(found.filter { $0.programme.start > .now }.prefix(12))
         let old = await center.pendingNotificationRequests().map(\.identifier).filter { $0.hasPrefix(Self.followPrefix) }
         center.removePendingNotificationRequests(withIdentifiers: old)

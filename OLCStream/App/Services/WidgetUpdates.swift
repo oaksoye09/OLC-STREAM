@@ -122,17 +122,6 @@ final class WidgetUpdates {
         return picks.shuffled()
     }
 
-    /// Takip edilenlerin süren ve sıradaki yayınları değişince çağrılır.
-    func airingsChanged(_ matches: [Notifier.Match]) {
-        AppLinks.keep(matches.map(\.channel))
-        feed.airings = matches.map {
-            WidgetFeed.Airing(
-                id: $0.id, title: $0.programme.title, channel: $0.channel.name, start: $0.programme.start, end: $0.programme.end,
-                link: AppLinks.url(for: $0.channel))
-        }
-        WidgetCenter.shared.reloadTimelines(ofKind: "mac")
-    }
-
     private func titles(_ items: [(MediaItem, Double?)], _ model: AppModel) async -> [WidgetFeed.Title] {
         var titles: [WidgetFeed.Title] = []
         listed += items.map(\.0)
