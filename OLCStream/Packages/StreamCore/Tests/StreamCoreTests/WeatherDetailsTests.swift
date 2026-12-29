@@ -93,6 +93,19 @@ import Testing
         #expect(first.averaged(with: nil, met: [:]) == first)
     }
 
+    @Test func openWeatherFillsTheHoursBetweenItsSteps() throws {
+        let answer = #"{"list":[{"dt":0,"main":{"temp":3},"wind":{"speed":10},"weather":[{"id":800,"icon":"01d"}]},{"dt":10800,"main":{"temp":9},"wind":{"speed":10},"weather":[{"id":500,"icon":"10n"}]}]}"#
+        let hours = try WeatherProvider.openWeatherHours(from: Data(answer.utf8))
+        #expect((0...3).map { hours[Date(timeIntervalSince1970: Double($0) * 3600)]?.temperature } == [3, 5, 7, 9])
+        #expect((0...3).map { hours[Date(timeIntervalSince1970: Double($0) * 3600)]?.code } == [0, 0, 61, 61])
+        #expect(hours[Date(timeIntervalSince1970: 3600)]?.wind == 36)
+        let first = try details(temperatures: "5,4")
+        let extra = [Date(timeIntervalSince1970: 1000): Weather(temperature: 11, code: 3, isDay: true)]
+        let average = first.averaged(with: nil, met: [:], openWeather: extra)
+        #expect(average.hours.map(\.weather.temperature) == [8, 4])
+        #expect(average.providers == [.openMeteo, .openWeather])
+    }
+
     @Test func climateAveragesTheSameMonths() throws {
         let answer = #"{"daily":{"time":["2024-01-01","2024-01-02","2025-01-01","2025-02-01"],"temperature_2m_max":[10,12,14,null],"temperature_2m_min":[2,4,6,1],"precipitation_sum":[5,0,3,1],"sunshine_duration":[3600,7200,null,0]}}"#
         let months = try Climate(data: Data(answer.utf8)).months

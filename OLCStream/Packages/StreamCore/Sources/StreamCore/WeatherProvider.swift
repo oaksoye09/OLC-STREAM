@@ -92,6 +92,37 @@ public enum WeatherProvider: String, CaseIterable, Identifiable, Sendable {
         }, uniquingKeysWith: { first, _ in first })
     }
 
+    /// OpenWeather'ın beş günlük tahmini. Üç saatte bir gelir, aradaki saatler iki yanındakinden hesaplanır.
+    static func openWeatherHours(latitude: Double, longitude: Double, key: String, http: any HTTPFetching) async throws -> [Date: Weather] {
+        var parts = URLComponents(string: "https://api.openweathermap.org/data/2.5/forecast")!
+        parts.queryItems = [
+            URLQueryItem(name: "lat", value: rounded(latitude)), URLQueryItem(name: "lon", value: rounded(longitude)),
+            URLQueryItem(name: "units", value: "metric"), URLQueryItem(name: "appid", value: key),
+        ]
+        return try openWeatherHours(from: await http.data(for: HTTPRequest(url: parts.url!)))
+    }
+
+    static func openWeatherHours(from data: Data) throws -> [Date: Weather] {
+        let steps = try JSONDecoder().decode(OpenWeatherForecast.self, from: data).list
+        var hours: [Date: Weather] = [:]
+        func add(_ step: OpenWeatherForecast.Step, at time: Double, temperature: Double, wind: Double?) {
+            hours[Date(timeIntervalSince1970: time)] = Weather(
+                temperature: temperature, code: step.weather.first.map { code(openWeather: $0.id) } ?? -1,
+                isDay: step.weather.first?.icon.hasSuffix("n") != true, wind: wind.map { $0 * 3.6 })
+        }
+        for (step, next) in zip(steps, steps.dropFirst()) where next.dt > step.dt {
+            for time in stride(from: step.dt, to: next.dt, by: 3600) {
+                let share = (time - step.dt) / (next.dt - step.dt)
+                let temperature = step.main.temp + (next.main.temp - step.main.temp) * share
+                let speeds = (step.wind?.speed, next.wind?.speed)
+                let wind = if let from = speeds.0, let to = speeds.1 { from + (to - from) * share } else { speeds.0 }
+                add(share < 0.5 ? step : next, at: time, temperature: temperature, wind: wind)
+            }
+        }
+        if let last = steps.last { add(last, at: last.dt, temperature: last.main.temp, wind: last.wind?.speed) }
+        return hours
+    }
+
     private static func rounded(_ degrees: Double) -> String {
         String((degrees * 10).rounded() / 10)
     }
@@ -266,6 +297,16 @@ private struct ForecaAnswer: Decodable {
         let windSpeed: Double?
     }
     let current: Current
+}
+
+private struct OpenWeatherForecast: Decodable {
+    struct Step: Decodable {
+        let dt: Double
+        let main: OpenWeatherAnswer.Main
+        let wind: OpenWeatherAnswer.Wind?
+        let weather: [OpenWeatherAnswer.Sky]
+    }
+    let list: [Step]
 }
 
 private struct OpenWeatherAnswer: Decodable {
