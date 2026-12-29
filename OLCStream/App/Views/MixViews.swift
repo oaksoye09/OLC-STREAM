@@ -210,7 +210,7 @@ struct MixCarousel<Item: Identifiable, Accessory: View, Card: View>: View where 
 /// Sekmelerin başındaki kartların sesi, kartın yanındaki hoparlörle açılıp kapanır.
 enum PreviewSound {
     static let key = "onIzlemeSesi"
-    /// Film, dizi ve kanal kartları sessiz gelir. Radyo ve kamera kartları sesli gelir.
+    /// Bütün kartlar sessiz gelir, isteyen açar.
     static let isOnAtFirst = false
     /// Radyo kartları ayrıdır: film veya kanal ön izlemesini susturmak radyoyu susturmaz.
     static let radioKey = "radyoKartSesi"
@@ -229,7 +229,7 @@ struct PreviewSoundButton: View {
 
     init(isCamera: Bool = false) {
         _hasSound = AppStorage(
-            wrappedValue: isCamera || PreviewSound.isOnAtFirst, isCamera ? PreviewSound.cameraKey : PreviewSound.key)
+            wrappedValue: PreviewSound.isOnAtFirst, isCamera ? PreviewSound.cameraKey : PreviewSound.key)
     }
 
     var body: some View {
@@ -858,7 +858,7 @@ struct SongCarousel: View {
     }
 
     @Environment(RadioPlayer.self) private var radio
-    @AppStorage(PreviewSound.radioKey) private var hasSound = true
+    @AppStorage(PreviewSound.radioKey) private var hasSound = PreviewSound.isOnAtFirst
     @AppStorage(CardOrder.key) private var isShuffled = false
     let mix: SongMix
 

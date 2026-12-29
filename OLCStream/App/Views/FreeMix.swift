@@ -145,7 +145,7 @@ extension FreeMix {
 /// YouTube, oynatıcısının üstüne yazı veya düğme konmasına izin vermez. Bu yüzden ad ve düğmeler görüntünün altındadır.
 private struct FreeMixCard: View {
     @AppStorage(PreviewSound.key) private var previewSound = PreviewSound.isOnAtFirst
-    @AppStorage(PreviewSound.cameraKey) private var cameraSound = true
+    @AppStorage(PreviewSound.cameraKey) private var cameraSound = PreviewSound.isOnAtFirst
     let card: FreeCard
     let list: WebVideoList
     let isPlaying: Bool

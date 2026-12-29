@@ -117,7 +117,7 @@ struct LiveSettingsView: View {
             } header: {
                 Text("Ön izleme")
             } footer: {
-                Text("Sekmelerin en üstündeki kartlarda kanal, film ve dizi oynar, radyolar sırayla çalar. Mobil internet harcar ve hesabının bir bağlantısını kullanır. Kapalıyken kartlarda resim görünür. Kartlar sessiz gelir, sesi yanlarındaki hoparlörden de açabilirsin.")
+                Text("Sekmelerin en üstündeki kartlarda kanal, film ve dizi oynar, radyolar sırayla gezilir. Mobil internet harcar ve hesabının bir bağlantısını kullanır. Kapalıyken kartlarda resim görünür. Kartlar sessiz gelir, sesi yanlarındaki hoparlörden de açabilirsin.")
             }
             Section {
                 Toggle("Hızlı kanal açılışı", isOn: $opensFast).disabled(buffer > 0)
