@@ -786,7 +786,7 @@ struct SongCarousel: View {
 
     var body: some View {
         MixCarousel(
-            section: .radio, title: mix.kind == .account ? "IPTV radyoların" : "Şu an çalan şarkılar", items: mix.cards, pause: .seconds(sounds ? 12 : 8), waitsForPlayback: sounds, finished: mix.next,
+            section: .radio, title: mix.kind == .account ? "IPTV radyoların" : "Radyolarda ne var?", items: mix.cards, pause: .seconds(sounds ? 12 : 8), waitsForPlayback: sounds, finished: mix.next,
             stopAlignment: .trailing, stopInsets: EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 44), stopped: {
                 // Seçilen radyo da durur, sürdürünce kartlar yeniden sesli gezer.
                 if radio.isHeld, radio.isOn {
