@@ -14,7 +14,7 @@ struct WeatherWidget: Widget {
                 .widgetURL(URL(string: "olcstream://sayfa/hava"))
         }
         .configurationDisplayName("Hava durumu")
-        .description("Bulunduğun yerin havası. Üstündeki iki düğmeyle saatlik ve günlük tahmin arasında geçilir, büyük boyda ikisi birlikte durur. Başka bir yer seçmek için widget'a uzun bas.")
+        .description("Bulunduğun yerin havası. Üstündeki iki düğmeyle saatlik ve günlük tahmin arasında geçilir, büyük boyda ikisi birlikte durur. Evini seçmek için widget'a uzun bas.")
         .supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .accessoryRectangular, .accessoryInline, .accessoryCircular])
     }
 }
@@ -34,8 +34,9 @@ struct WeatherChoice: WidgetConfigurationIntent {
     @Parameter(title: "İki saatte bir", default: false)
     var isEveryTwoHours: Bool
 
-    @Parameter(title: "Küçük boyda", default: .now)
-    var small: SmallWeather
+    /// Adı değişince eski seçim sıfırlanır, küçük boy herkeste tahminle açılır.
+    @Parameter(title: "Küçük boyda", default: .forecast)
+    var smallLayout: SmallWeather
 }
 
 enum SmallWeather: String, AppEnum {
@@ -48,10 +49,12 @@ enum SmallWeather: String, AppEnum {
 }
 
 enum WeatherSymbols: String, AppEnum {
-    case filled, outlined
+    case standard, filled, outlined
 
     static let typeDisplayRepresentation: TypeDisplayRepresentation = "Simge stili"
-    static let caseDisplayRepresentations: [WeatherSymbols: DisplayRepresentation] = [.filled: "Dolu", .outlined: "Çizgili"]
+    static let caseDisplayRepresentations: [WeatherSymbols: DisplayRepresentation] = [
+        .standard: "Varsayılan (renkli)", .filled: "Doldurulmuş", .outlined: "Konturlu",
+    ]
 }
 
 enum WeatherBackground: String, AppEnum {
@@ -231,7 +234,7 @@ struct WeatherWidgetProvider: AppIntentTimelineProvider {
         entry.symbols = choice.symbols
         entry.isEveryTwoHours = choice.isEveryTwoHours
         entry.isDaily = ShowWeatherDays.isDaily
-        entry.small = choice.small
+        entry.small = choice.smallLayout
         return entry
     }
 
@@ -263,7 +266,7 @@ struct WeatherWidgetProvider: AppIntentTimelineProvider {
     }
 
     /// Uygulamadaki gibi il yerine ilçe.
-    private static func district(at location: CLLocation) async -> String? {
+    static func district(at location: CLLocation) async -> String? {
         let found = try? await CLGeocoder().reverseGeocodeLocation(location).first
         let province = found?.administrativeArea
         return [found?.subAdministrativeArea, found?.locality, found?.subLocality].compactMap { $0 }.first { $0 != province } ?? province
@@ -354,6 +357,9 @@ struct WeatherWidgetView: View {
         entry.symbols == .outlined ? weather.symbol.replacingOccurrences(of: ".fill", with: "") : weather.symbol
     }
 
+    /// Açık renk olabilen sistem zemininde beyaz bulut seçilmez, orada simge tek renk kalır.
+    private var isColored: Bool { entry.symbols == .standard && entry.background != .system }
+
     private var rainText: String? { entry.rain?.chance.map { "Yağış %\($0)" } }
 
     private var windText: String? {
@@ -362,17 +368,32 @@ struct WeatherWidgetView: View {
 
     private var warning: WeatherDetails.Warning? { entry.details?.warnings.first }
 
+    /// Küçük boyda düğmelerin yanına yalnızca havanın özeti sığar.
+    @ViewBuilder
+    private func shortTitle(_ weather: Weather) -> some View {
+        if let warning {
+            Label(warning.kind.title, systemImage: "exclamationmark.triangle.fill")
+                .labelStyle(TightLabel())
+                .foregroundStyle(entry.background == .system ? Color.orange : .yellow)
+        } else {
+            Text(weather.summary.isEmpty ? weather.temperatureText : weather.summary)
+        }
+    }
+
     @ViewBuilder
     private var wide: some View {
         if let weather = entry.weather, let place = entry.place {
             VStack(alignment: .leading, spacing: 4) {
-                HStack(alignment: .top) {
-                    VStack(alignment: .leading, spacing: 1) {
+                HStack(alignment: family == .systemSmall ? .center : .top) {
+                    if family == .systemSmall {
+                        shortTitle(weather).font(.footnote.weight(.medium))
+                    } else {
+                      VStack(alignment: .leading, spacing: 1) {
                         HStack(spacing: 4) {
-                            if entry.isHere, family != .systemSmall {
+                            if entry.isHere {
                                 Image(systemName: "location.fill").font(.caption).accessibilityLabel("Mevcut konum")
                             }
-                            Text(family == .systemSmall ? weather.temperatureText : "\(place) \(weather.temperatureText)").font(.headline)
+                            Text("\(place) \(weather.temperatureText)").font(.headline)
                         }
                         if let warning {
                             Label(warning.kind.title, systemImage: "exclamationmark.triangle.fill").font(.caption.weight(.semibold)).foregroundStyle(entry.background == .system ? Color.orange : .yellow)
@@ -381,6 +402,7 @@ struct WeatherWidgetView: View {
                         } else {
                             Text(weather.summary).font(.caption).foregroundStyle(ink.opacity(0.85))
                         }
+                      }
                     }
                     Spacer(minLength: 0)
                     if entry.details != nil, family != .systemLarge { switcher }
@@ -454,10 +476,18 @@ struct WeatherWidgetView: View {
             points: shown.map { hour in
                 let chance = (hour.chance ?? 0) >= 20 ? hour.chance.map { "%\($0)" } : nil
                 return TemperatureLine.Point(temperature: hour.weather.temperature, symbol: symbol(hour.weather), note: chance)
-            }, noteColor: entry.background == .system ? .blue : .cyan, fontSize: family == .systemLarge ? 15 : 12)
+            }, noteColor: entry.background == .system ? .blue : .cyan, fontSize: hourSize, isColored: isColored)
         labels(shown.enumerated().map { index, hour in
             index == 0 ? "Şimdi" : hour.start.formatted(style(details).hour(.twoDigits(amPM: .omitted)))
         })
+    }
+
+    private var hourSize: CGFloat {
+        switch family {
+        case .systemLarge: 15
+        case .systemSmall: 14
+        default: 12
+        }
     }
 
     /// Bir satıra sığan nokta sayısı.
@@ -469,11 +499,11 @@ struct WeatherWidgetView: View {
         let shown = Array(details.days.prefix(count))
         let size: CGFloat = family == .systemLarge ? 14 : 11
         VStack(spacing: 0) {
-            TemperatureLine(points: shown.map { TemperatureLine.Point(temperature: $0.high, symbol: symbol($0.weather)) }, fontSize: size)
+            TemperatureLine(points: shown.map { TemperatureLine.Point(temperature: $0.high, symbol: symbol($0.weather)) }, fontSize: size, isColored: isColored)
             TemperatureLine(
                 points: shown.map {
                     TemperatureLine.Point(temperature: $0.low, symbol: symbol(Weather(temperature: $0.low, code: $0.code, isDay: false)))
-                }, fontSize: size, isTextBelow: true)
+                }, fontSize: size, isTextBelow: true, isColored: isColored)
                 .opacity(0.85)
         }
         labels(shown.enumerated().map { index, day in index == 0 ? "Bugün" : day.start.formatted(style(details).weekday(.abbreviated)) })
