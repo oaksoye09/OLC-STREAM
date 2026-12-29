@@ -32,6 +32,19 @@ struct PictureFrame<Content: View>: View {
     }
 }
 
+/// Görüntünün üstündeki tuşların ve bilginin ne kadar sonra gizleneceği.
+struct ControlTimePicker: View {
+    @AppStorage(LiveSettings.controlSeconds) private var seconds = LiveSettings.defaultControlSeconds
+
+    var body: some View {
+        Picker(selection: $seconds) {
+            ForEach([2, 3, 4, 5, 8, 10, 15, 30], id: \.self) { Text("\($0) saniye").tag($0) }
+        } label: {
+            Label("Bilgi çubuğu süresi", systemImage: "timer")
+        }
+    }
+}
+
 struct PictureRatioPicker: View {
     /// iPhone'un kendi oynatıcısı yalnızca ilk dördünü yapabilir.
     var isSystemPlayer = false

@@ -327,7 +327,7 @@ private final class Playback {
         }
         // Kısa duraklamada ve ileri sararken ekran karartılmaz.
         pauseDelay = Task {
-            try? await Task.sleep(for: .seconds(3))
+            try? await Task.sleep(for: .seconds(LiveSettings.chosenControlSeconds))
             if !Task.isCancelled { showsPauseInfo = true }
         }
     }

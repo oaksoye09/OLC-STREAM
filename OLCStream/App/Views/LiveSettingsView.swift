@@ -13,7 +13,6 @@ struct LiveSettingsView: View {
     @AppStorage(PreviewSound.key) private var previewsHaveSound = true
     @AppStorage(LiveSettings.format) private var format = LiveFormat.transportStream
     @AppStorage(LiveSettings.floating) private var floatsByItself = true
-    @AppStorage(LiveSettings.controlSeconds) private var controlSeconds = LiveSettings.defaultControlSeconds
     @AppStorage(LiveSettings.buffer) private var buffer = 0
     @AppStorage(LiveSettings.decoder) private var decoder = VideoDecoder.automatic
     @AppStorage(LiveSettings.deinterlacing) private var deinterlacing = Deinterlacing.smooth
@@ -70,9 +69,7 @@ struct LiveSettingsView: View {
                 Text("Açık olan bölümde kartlar geçerken ekranı kilitlersen veya başka uygulamaya geçersen, sıra yalnızca sesle sürer. Kilit ekranındaki düğmelerle durdurulur ve değiştirilir. Kartların sesi kapalıysa başlamaz. YouTube yayınlarında çalışmaz.")
             }
             Section {
-                Picker("Düğmeler ve kanal bilgisi", selection: $controlSeconds) {
-                    ForEach([2, 3, 4, 5, 8, 10], id: \.self) { Text("\($0) saniye").tag($0) }
-                }
+                ControlTimePicker()
             } footer: {
                 Text("Görüntünün üstündeki kanal adı, program ve düğmeler bu süre sonra gizlenir. Ekrana dokununca hemen gelir veya gider.")
             }

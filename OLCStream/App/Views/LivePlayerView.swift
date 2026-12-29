@@ -280,6 +280,7 @@ struct LivePlayerView: View {
             }
             EnginePicker().pickerStyle(.menu)
             PictureRatioPicker().pickerStyle(.menu)
+            ControlTimePicker().pickerStyle(.menu)
             Toggle(PauseInfo.liveLabel, isOn: $showsPauseInfo)
             Toggle(PlayerLevels.label, isOn: $changesLevels)
             let upcoming = programmes.filter { $0.start > .now }

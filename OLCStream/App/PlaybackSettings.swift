@@ -14,7 +14,8 @@ enum LiveSettings {
     static let floating = "kucukPencereKendiliginden"
     /// Ana ekrana dönünce video küçük pencerede sürsün mü.
     static var floatsByItself: Bool { UserDefaults.standard.object(forKey: floating) as? Bool ?? true }
-    static let defaultControlSeconds = 4
+    static let defaultControlSeconds = 2
+    static var chosenControlSeconds: Int { UserDefaults.standard.object(forKey: controlSeconds) as? Int ?? defaultControlSeconds }
     static let skip = "atlamaSuresi"
     static let defaultSkip = 10
     /// Yayın akışının saati, sunucunun saati yanlışsa saat olarak kaydırılır.

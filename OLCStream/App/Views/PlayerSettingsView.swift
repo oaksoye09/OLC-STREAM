@@ -76,6 +76,7 @@ struct PlayerSettingsView: View {
                         Label("Oynatma hızı", systemImage: "gauge.with.dots.needle.67percent")
                     }
                     PictureRatioPicker(isSystemPlayer: embedded == nil)
+                    ControlTimePicker()
                     if choices.count > 1 {
                         Picker(selection: $stream) {
                             ForEach(choices, id: \.self) { Text($0.name).tag(Optional($0.url)) }
