@@ -66,10 +66,10 @@ struct SportsView: View {
         Text(text).font(.title2.bold()).padding(.horizontal).accessibilityAddTraits(.isHeader)
     }
 
-    private func row(_ matches: [SportsMatch], isLarge: Bool = false) -> some View {
+    private func row(_ matches: [SportsMatch]) -> some View {
         ScrollView(.horizontal) {
             LazyHStack(alignment: .top, spacing: 14) {
-                ForEach(matches) { MatchTile(match: $0, isLarge: isLarge) }
+                ForEach(matches) { MatchTile(match: $0) }
             }
             .padding(.horizontal)
             .scrollTargetLayout()
@@ -83,7 +83,7 @@ struct SportsView: View {
         if !matches.isEmpty {
             VStack(alignment: .leading, spacing: 12) {
                 heading(sports.favoritesTitle)
-                row(matches, isLarge: true)
+                row(matches)
             }
         } else if sports.teams.isEmpty {
             NavigationLink(value: SportsPage.picker) {
@@ -303,7 +303,8 @@ extension View {
 /// Maç kartı ve altında onu veren kanal. Kanala dokununca yayın açılır.
 struct MatchTile: View {
     let match: SportsMatch
-    var isLarge = false
+
+    private static let width: CGFloat = 165
 
     /// Kullanıcının eklediği kanallar başta.
     private var channels: [MediaItem] {
@@ -313,32 +314,41 @@ struct MatchTile: View {
     }
 
     var body: some View {
-        VStack(spacing: 8) {
-            NavigationLink(value: SportsPage.match(match)) { MatchCard(match: match, isLarge: isLarge) }
+        VStack(alignment: .leading, spacing: 5) {
+            NavigationLink(value: SportsPage.match(match)) {
+                VStack(alignment: .leading, spacing: 5) {
+                    SmallMatchCard(match: match)
+                    Text(match.title).font(.footnote.weight(.semibold)).lineLimit(1)
+                    Text(match.league).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+                }
+                .frame(width: Self.width, alignment: .leading)
+                .contentShape(.rect)
+                .accessibilityElement(children: .combine)
+            }
             if let channel = channels.first {
                 let count = channels.count - 1
                 NavigationLink(value: channel) {
-                    HStack(spacing: 8) {
-                        Artwork(item: channel).frame(width: 28, height: 28).clipShape(.rect(cornerRadius: 6))
+                    HStack(spacing: 6) {
+                        Artwork(item: channel).frame(width: 22, height: 22).clipShape(.rect(cornerRadius: 5))
                         Text(channel.name).lineLimit(1)
                         if count > 0 { Text("+\(count)").foregroundStyle(.secondary) }
                         Spacer(minLength: 0)
                         Image(systemName: "play.fill").foregroundStyle(.tint)
                     }
-                    .font(.subheadline.weight(.medium))
-                    .padding(.horizontal, 12)
-                    .frame(width: isLarge ? 300 : 240, height: 44)
+                    .font(.caption.weight(.medium))
+                    .padding(.horizontal, 8)
+                    .frame(width: Self.width, height: 36)
                     .background(Color(.secondarySystemGroupedBackground))
-                    .cardShape(14)
+                    .cardShape(10)
                     .contentShape(.rect)
                 }
                 .accessibilityLabel("\(channel.name) kanalını aç")
             } else if !match.broadcasters.isEmpty {
                 Label("Olası: \(match.broadcasters.map(\.name).joined(separator: ", "))", systemImage: "tv")
-                    .font(.footnote)
+                    .font(.caption2)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
-                    .frame(width: isLarge ? 300 : 240, alignment: .leading)
+                    .frame(width: Self.width, alignment: .leading)
             }
         }
         .buttonStyle(.plain)
@@ -435,12 +445,54 @@ private struct TeamCircle: View {
     }
 }
 
-private struct MatchCard: View {
+/// Yatay sıralardaki küçük kart. Maçın adı ve ligi kartın altında yazar.
+private struct SmallMatchCard: View {
     let match: SportsMatch
-    var isLarge = false
 
     var body: some View {
-        VStack(spacing: isLarge ? 14 : 10) {
+        VStack(spacing: 0) {
+            Text(MatchText.when(match))
+                .font(.caption2.weight(.semibold))
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+                .padding(.horizontal, 7)
+                .padding(.vertical, 3)
+                .background(.black.opacity(0.35), in: .capsule)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            Spacer(minLength: 4)
+            if match.hasSides {
+                HStack(spacing: 4) {
+                    TeamBadge(url: match.home.badge, size: 38).frame(maxWidth: .infinity)
+                    middle
+                    TeamBadge(url: match.away.badge, size: 38).frame(maxWidth: .infinity)
+                }
+            } else {
+                Image(systemName: match.kind.symbol).font(.system(size: 28)).frame(height: 38)
+            }
+            Spacer(minLength: 4)
+        }
+        .foregroundStyle(.white)
+        .padding(8)
+        .frame(width: 165, height: 98)
+        .background(LinearGradient(colors: MatchColors.card(match), startPoint: .topLeading, endPoint: .bottomTrailing))
+        .cardShape(12)
+    }
+
+    @ViewBuilder private var middle: some View {
+        if match.state() != .waiting, let score = match.score {
+            Text(score).font(.title3.bold()).monospacedDigit().fixedSize()
+        } else {
+            Text("–").font(.headline).opacity(0.7)
+        }
+    }
+}
+
+/// Maç sayfasının başındaki büyük kart.
+private struct MatchCard: View {
+    let match: SportsMatch
+
+    var body: some View {
+        VStack(spacing: 14) {
             HStack(alignment: .top) {
                 Text(MatchText.when(match))
                     .padding(.horizontal, 10)
@@ -454,21 +506,21 @@ private struct MatchCard: View {
             .minimumScaleFactor(0.8)
             if match.hasSides {
                 HStack {
-                    TeamBadge(url: match.home.badge, size: isLarge ? 72 : 48).frame(maxWidth: .infinity)
+                    TeamBadge(url: match.home.badge, size: 72).frame(maxWidth: .infinity)
                     middle
-                    TeamBadge(url: match.away.badge, size: isLarge ? 72 : 48).frame(maxWidth: .infinity)
+                    TeamBadge(url: match.away.badge, size: 72).frame(maxWidth: .infinity)
                 }
             } else {
-                Image(systemName: match.kind.symbol).font(.system(size: isLarge ? 48 : 32)).frame(height: isLarge ? 72 : 48)
+                Image(systemName: match.kind.symbol).font(.system(size: 48)).frame(height: 72)
             }
             Text(match.title)
-                .font(isLarge ? .headline : .subheadline.weight(.semibold))
+                .font(.headline)
                 .multilineTextAlignment(.center)
                 .lineLimit(2, reservesSpace: true)
         }
         .foregroundStyle(.white)
         .padding(14)
-        .frame(width: isLarge ? 300 : 240)
+        .frame(width: 300)
         .background(LinearGradient(colors: MatchColors.card(match), startPoint: .topLeading, endPoint: .bottomTrailing))
         .cardShape(22)
         .accessibilityElement(children: .combine)
@@ -476,7 +528,7 @@ private struct MatchCard: View {
 
     @ViewBuilder private var middle: some View {
         if match.state() != .waiting, let score = match.score {
-            Text(score).font(isLarge ? .title.bold() : .title2.bold()).monospacedDigit().fixedSize()
+            Text(score).font(.title.bold()).monospacedDigit().fixedSize()
         } else {
             Text("–").font(.title2.bold()).opacity(0.7)
         }
@@ -626,7 +678,7 @@ private struct MatchView: View {
     var body: some View {
         List {
             Section {
-                MatchCard(match: match, isLarge: true)
+                MatchCard(match: match)
                     .frame(maxWidth: .infinity)
                     .listRowBackground(Color.clear)
                     .listRowInsets(EdgeInsets())
