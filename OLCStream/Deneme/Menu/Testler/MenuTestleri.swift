@@ -130,6 +130,14 @@ final class MenuTestleri: XCTestCase {
         platform.tap()
         XCTAssert(app.buttons["Filmler"].firstMatch.waitForExistence(timeout: 10))
         save("platform", app)
+        // Açık sekmeye yeniden basınca baş sayfaya, bir daha basınca en üste döner.
+        let home = app.buttons["Ana sayfa"].firstMatch
+        home.tap()
+        XCTAssert(platform.waitForExistence(timeout: 10))
+        sleep(1)
+        home.tap()
+        sleep(2)
+        save("ana-basa-donus", app)
     }
 
     @MainActor
