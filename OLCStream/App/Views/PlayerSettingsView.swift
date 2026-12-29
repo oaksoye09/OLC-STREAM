@@ -90,7 +90,7 @@ struct PlayerSettingsView: View {
                 Section {
                     Toggle(PlayerLevels.label, isOn: $changesLevels)
                 } footer: {
-                    Text("Görüntünün sol kenarında yukarı aşağı kaydırınca parlaklık, sağ kenarında ses değişir.")
+                    Text("Görüntüde yukarı aşağı kaydırınca parlaklık, sağa sola kaydırınca ses değişir.")
                 }
                 if about.camera == nil {
                     Section {
