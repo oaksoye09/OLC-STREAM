@@ -148,7 +148,9 @@ struct PlayerSettingsView: View {
         Binding(
             get: { embedded.audioTracks.first { $0.isSelected }?.id ?? "" },
             set: {
-                embedded.selectAudio($0)
+                let id = $0
+                embedded.selectAudio(id)
+                if let track = embedded.audioTracks.first(where: { $0.id == id }) { AudioLanguage.remember(track.name, for: about.item) }
                 changes += 1
             })
     }

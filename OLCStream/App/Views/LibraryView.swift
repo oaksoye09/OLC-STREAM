@@ -35,7 +35,7 @@ struct LibraryView: View {
     @ViewBuilder
     private var accountMenu: some View {
         // Yalnızca IPTV hesapları. Ötekiler Ayarlar'da kendi sayfalarından açılıp kapanır.
-        let accounts = model.sources.filter { ![.addon, .site, .plex].contains($0.kind) }
+        let accounts = model.sources.filter { ![.addon, .site, .plex, .mediaServer].contains($0.kind) }
         if accounts.count > 1 {
             Menu("Hesaplar", systemImage: "person.crop.circle") {
                 Section("Gösterilen hesaplar") {
@@ -136,6 +136,12 @@ struct LibraryView: View {
             return
         case .lastCategory:
             guard let section = catalog.section(id: lastCategory) else { return }
+            path.append(section.category)
+            channels = section.items
+        case .firstCategory:
+            // Kullanıcının verdiği sıradaki ilk dolu kategori.
+            let sections = catalog.sections.arranged(by: model.order(of: .categories, in: .live), id: \.category.id)
+            guard let section = sections.first(where: { !$0.items.isEmpty }) else { return }
             path.append(section.category)
             channels = section.items
         case .lastChannel:

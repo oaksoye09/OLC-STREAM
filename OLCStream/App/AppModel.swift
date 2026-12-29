@@ -154,6 +154,27 @@ final class AppModel {
         return try await addonClient(for: source.id).details
     }
 
+    /// Parola yalnızca giriş için gönderilir, sunucunun verdiği izin saklanır.
+    func addMediaServer(at server: URL, username: String, password: String, name: String) async throws {
+        let access = try await MediaServerClient.signIn(server: server, username: username, password: password, http: http)
+        let source = Source(name: name.isEmpty ? "Jellyfin" : name, kind: .mediaServer)
+        try secrets.save(.mediaServer(access), for: source.id)
+        add(source)
+    }
+
+    /// Hesaplar sayfasındaki sıra. Eklentiler ve siteler yerlerinde kalır.
+    func moveAccounts(from offsets: IndexSet, to place: Int) {
+        let slots = sources.indices.filter { sources[$0].kind != .addon && sources[$0].kind != .site }
+        var accounts = slots.map { sources[$0] }
+        let moved = offsets.filter(accounts.indices.contains).map { accounts[$0] }
+        let target = place - offsets.count { $0 < place }
+        for index in offsets.sorted(by: >) where accounts.indices.contains(index) { accounts.remove(at: index) }
+        accounts.insert(contentsOf: moved, at: min(max(target, 0), accounts.count))
+        for (slot, account) in zip(slots, accounts) { sources[slot] = account }
+        save()
+        Task { for kind in MediaKind.allCases { await merge(kind) } }
+    }
+
     /// Eklentiyi bir önceki veya sonraki eklentiyle yer değiştirir. Listelerin birleşme sırası da değişir.
     func moveAddon(_ source: Source, up: Bool) {
         let addons = sources.indices.filter { sources[$0].kind == .addon }
@@ -706,6 +727,7 @@ final class AppModel {
 
     func movieDetails(_ item: MediaItem) async throws -> MovieDetails {
         if isStalker(item) { return try await stalkerClient(for: item.sourceID).movieDetails(item) }
+        if let (client, id) = try mediaServer(item) { return try await client.movieDetails(id: id) }
         if let id = item.addonID { return try await addonClient(for: item.sourceID).movieDetails(id: id) }
         guard let id = item.remoteID else { throw SourceError.unexpectedResponse }
         if isPlex(item) { return try await plexClient(for: item.sourceID).movieDetails(id: id) }
@@ -714,6 +736,7 @@ final class AppModel {
 
     func seriesDetails(_ item: MediaItem) async throws -> SeriesDetails {
         if isStalker(item) { return try await stalkerClient(for: item.sourceID).seriesDetails(item) }
+        if let (client, id) = try mediaServer(item) { return try await client.seriesDetails(id: id) }
         if let id = item.addonID { return try await addonClient(for: item.sourceID).seriesDetails(id: id) }
         guard let id = item.remoteID else { throw SourceError.unexpectedResponse }
         if isPlex(item) { return try await plexClient(for: item.sourceID).seriesDetails(id: id) }
@@ -888,6 +911,7 @@ final class AppModel {
             if isStalker(item) {
                 return [StreamChoice(name: "", url: try await stalkerClient(for: item.sourceID).streamURL(for: item))]
             }
+            if let (client, id) = try mediaServer(item) { return try await client.streams(id: id) }
             if let id = item.addonID {
                 return try await addonStreams(of: item, id: id) { [self] copy in
                     try await streams(for: .movie(copy))
@@ -901,6 +925,7 @@ final class AppModel {
             if isStalker(series) {
                 return [StreamChoice(name: "", url: try await stalkerClient(for: series.sourceID).streamURL(for: episode))]
             }
+            if let (client, _) = try mediaServer(series), let id = episode.addonID { return try await client.streams(id: id) }
             if let id = episode.addonID {
                 return try await addonStreams(of: series, id: id) { [self] copy in
                     let episodes = try await seriesDetails(copy).seasons.flatMap(\.episodes)
@@ -936,7 +961,7 @@ final class AppModel {
         try Task.checkCancellation()
         // Yayınsız iki eklenti birbirini yeniden sormasın diye burada yalnızca hesaplara bakılır.
         let own = try? await streamsInAccounts(of: item) { [self] copy in
-            guard copy.addonID == nil || isStalker(copy) else { return [] }
+            guard copy.addonID == nil || isStalker(copy) || isMediaServer(copy) else { return [] }
             return try await open(copy)
         }
         guard let own else { throw failure }
@@ -998,6 +1023,32 @@ final class AppModel {
         return try await plexClient(for: item.sourceID).file(id: id)
     }
 
+    private func isMediaServer(_ item: MediaItem) -> Bool {
+        sources.contains { $0.id == item.sourceID && $0.kind == .mediaServer }
+    }
+
+    /// İçerik bir Jellyfin veya Emby sunucusundan geliyorsa sunucusu ve oradaki kimliği.
+    private func mediaServer(_ item: MediaItem) throws -> (MediaServerClient, String)? {
+        guard isMediaServer(item), let sourceID = item.sourceID, let id = item.addonID else { return nil }
+        guard case .mediaServer(let access)? = try secrets.secret(for: sourceID) else { throw StorageError() }
+        return (MediaServerClient(access: access, http: http), id)
+    }
+
+    /// Jenerik ve özetin yeri. Yalnızca Plex ve Jellyfin bildirir.
+    func skips(of video: Video) async -> [SkipSpan] {
+        switch video {
+        case .movie(let item):
+            if let (client, id) = try? mediaServer(item) { return await client.skips(id: id) }
+            guard isPlex(item), let id = item.remoteID else { return [] }
+            return await (try? plexClient(for: item.sourceID))?.skips(id: id) ?? []
+        case .episode(let episode, let series):
+            if let (client, _) = try? mediaServer(series), let id = episode.addonID { return await client.skips(id: id) }
+            guard isPlex(series) else { return [] }
+            return await (try? plexClient(for: series.sourceID))?.skips(id: episode.id) ?? []
+        case .direct: return []
+        }
+    }
+
     private func isStalker(_ item: MediaItem) -> Bool {
         sources.contains { $0.id == item.sourceID && $0.kind == .stalker }
     }
@@ -1050,6 +1101,10 @@ final class AppModel {
         case .plex:
             let client = try await connectPlex(source.id)
             return try await Self.fetchPlex(kind, client: client, store: store, id: source.id)
+        case .mediaServer:
+            guard case .mediaServer(let access)? = try secrets.secret(for: source.id) else { throw StorageError() }
+            return try await Self.fetchMediaServer(
+                kind, client: MediaServerClient(access: access, http: http), store: store, id: source.id)
         case .addon:
             let client = try await addonClient(for: source.id)
             return try await Self.fetchAddon(kind, client: client, store: store, id: source.id)
@@ -1083,6 +1138,15 @@ final class AppModel {
     @concurrent
     private nonisolated static func fetchPlex(
         _ kind: MediaKind, client: PlexClient, store: LibraryStore, id: UUID
+    ) async throws -> Catalog {
+        let catalog = try await client.catalog(for: kind)
+        try? store.cache(catalog, kind, for: id)
+        return catalog
+    }
+
+    @concurrent
+    private nonisolated static func fetchMediaServer(
+        _ kind: MediaKind, client: MediaServerClient, store: LibraryStore, id: UUID
     ) async throws -> Catalog {
         let catalog = try await client.catalog(for: kind)
         try? store.cache(catalog, kind, for: id)
@@ -1127,7 +1191,7 @@ final class AppModel {
         _ kind: MediaKind, source: Source, store: LibraryStore
     ) async throws -> Catalog {
         switch source.kind {
-        case .xtream, .plex, .addon, .stalker, .site: try store.cachedCatalog(kind, for: source.id)
+        case .xtream, .plex, .mediaServer, .addon, .stalker, .site: try store.cachedCatalog(kind, for: source.id)
         case .playlistURL, .playlistFile: try M3UPlaylist.catalog(from: store.playlist(for: source.id))
         }
     }

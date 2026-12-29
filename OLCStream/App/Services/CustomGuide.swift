@@ -2,7 +2,7 @@ import Foundation
 import Observation
 import StreamCore
 
-/// Kullanıcının kendi yayın akışı adresi (XMLTV). Hesabın akış vermediği kanallarda kullanılır.
+/// Kullanıcının kendi yayın akışı adresleri (XMLTV). Hesabın akış vermediği kanallarda sırayla bakılır.
 @MainActor
 @Observable
 final class CustomGuide {
@@ -14,117 +14,159 @@ final class CustomGuide {
     /// "Her açılışta" seçiliyken yenilemeyi uygulamanın öne gelişi başlatır, izlerken bir gün geçerlidir.
     static var maximumAge: TimeInterval { Double(hours == 0 ? 24 : hours) * 60 * 60 }
 
-    /// Adreste kullanıcı adı ve parola bulunabildiği için gizli bilgilerle birlikte saklanır.
+    /// Adreste kullanıcı adı ve parola bulunabildiği için gizli bilgilerle birlikte saklanır, her satırda bir adres.
     private static let addressID = UUID(uuidString: "9D3C7A10-52E4-4B0C-8F6D-7E1B0A2C4D55")!
     private static let dateKey = "yayinAkisiTarihi"
 
-    private(set) var address = ""
-    private(set) var channelCount: Int?
-    private(set) var failure: String?
+    /// Üstteki adres önce kullanılır.
+    private(set) var addresses: [String] = []
+    /// Adreslerin verdiği kanal sayısı ve sorunları.
+    private(set) var channelCounts: [String: Int] = [:]
+    private(set) var failures: [String: String] = [:]
     private(set) var isLoading = false
 
-    @ObservationIgnored private var guide: ProgrammeGuide?
+    @ObservationIgnored private var guides: [String: ProgrammeGuide] = [:]
+    @ObservationIgnored private var hasRead = false
     @ObservationIgnored private var loading: Task<Void, Never>?
     @ObservationIgnored private var lastFailure: Date?
     @ObservationIgnored private let secrets = DeviceSecretStore(files: .live)
     @ObservationIgnored private let http = URLSessionFetcher()
 
-    private var file: URL { .cachesDirectory.appending(path: "yayin-akisi.json") }
+    private static let file = URL.cachesDirectory.appending(path: "yayin-akislari.json")
 
     private init() {
-        address = (try? DeviceSecretStore(files: .live).text(for: Self.addressID)) ?? ""
+        let text = (try? DeviceSecretStore(files: .live).text(for: Self.addressID)) ?? ""
+        addresses = text.split(separator: "\n").map(String.init)
     }
 
     var lastUpdate: Date? { UserDefaults.standard.object(forKey: Self.dateKey) as? Date }
 
-    /// Adresi değiştirir ve akışı hemen indirir. Boş adres akışı kaldırır.
-    func use(_ text: String) async {
+    /// Adresi listenin sonuna ekler ve hemen indirir. Adres uygun değilse nedenini döner.
+    func add(_ text: String) async -> String? {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        loading?.cancel()
-        loading = nil
-        guide = nil
-        channelCount = nil
-        failure = nil
-        lastFailure = nil
-        UserDefaults.standard.removeObject(forKey: Self.dateKey)
-        try? FileManager.default.removeItem(at: file)
-        guard !text.isEmpty else {
-            address = ""
-            secrets.delete(id: Self.addressID)
-            return
-        }
         guard let url = URL(string: text), ["http", "https"].contains(url.scheme?.lowercased()), url.host != nil else {
-            failure = "Adres http veya https ile başlamalı."
-            return
+            return "Adres http veya https ile başlamalı."
         }
-        address = text
-        do {
-            try secrets.saveText(text, for: Self.addressID)
-        } catch {
-            failure = "Adres kaydedilemedi, uygulama kapanınca silinir."
-        }
+        guard !addresses.contains(text) else { return "Bu adres zaten ekli." }
+        addresses.append(text)
+        let isSaved = save()
         await refresh()
+        return isSaved ? nil : "Adres kaydedilemedi, uygulama kapanınca silinir."
+    }
+
+    func remove(at offsets: IndexSet) {
+        for address in offsets.map({ addresses[$0] }) {
+            guides[address] = nil
+            channelCounts[address] = nil
+            failures[address] = nil
+        }
+        addresses = addresses.enumerated().filter { !offsets.contains($0.offset) }.map(\.element)
+        save()
+    }
+
+    func moveUp(_ address: String) {
+        guard let index = addresses.firstIndex(of: address), index > 0 else { return }
+        addresses.swapAt(index, index - 1)
+        save()
+    }
+
+    @discardableResult
+    private func save() -> Bool {
+        guard !addresses.isEmpty else {
+            secrets.delete(id: Self.addressID)
+            UserDefaults.standard.removeObject(forKey: Self.dateKey)
+            try? FileManager.default.removeItem(at: Self.file)
+            return true
+        }
+        return (try? secrets.saveText(addresses.joined(separator: "\n"), for: Self.addressID)) != nil
     }
 
     func refresh() async {
-        guard let url = URL(string: address), !address.isEmpty else { return }
-        if loading == nil {
-            loading = Task {
-                await download(url)
-                if !Task.isCancelled { loading = nil }
-            }
+        // Süren indirme yeni eklenen adresi bilmeyebilir, bitince bir kez daha bakılır.
+        if let loading { await loading.value }
+        guard !addresses.isEmpty, loading == nil else { return }
+        let task = Task {
+            await downloadAll()
+            loading = nil
         }
-        await loading?.value
+        loading = task
+        await task.value
     }
 
     func programmes(for channel: String) async -> [Programme] {
-        guard !address.isEmpty else { return [] }
-        if guide == nil, lastUpdate != nil { await readSaved() }
+        guard !addresses.isEmpty else { return [] }
+        if !hasRead, lastUpdate != nil { await readSaved() }
         let isOld = lastUpdate.map { $0.timeIntervalSinceNow < -Self.maximumAge } ?? true
         // Yanıt vermeyen adres her kanalda yeniden denenmez.
         if isOld, (lastFailure?.timeIntervalSinceNow ?? -.infinity) < -10 * 60 {
             // Eldeki akış varken kanal yenisini beklemez.
-            if guide == nil { await refresh() } else { Task { await refresh() } }
+            if guides.isEmpty { await refresh() } else { Task { await refresh() } }
         }
-        return guide?.programmes(for: channel) ?? []
+        for address in addresses {
+            if let found = guides[address]?.programmes(for: channel), !found.isEmpty { return found }
+        }
+        return []
     }
 
     private func readSaved() async {
-        let file = file
+        hasRead = true
+        let file = Self.file
         let saved = await Task.detached {
-            try? JSONDecoder().decode(ProgrammeGuide.self, from: Data(contentsOf: file))
+            try? JSONDecoder().decode([String: ProgrammeGuide].self, from: Data(contentsOf: file))
         }.value
-        guard guide == nil else { return }
-        guide = saved
-        channelCount = saved?.channelCount
-        // Telefon önbelleği temizlemişse yeniden indirilir.
-        if saved == nil { UserDefaults.standard.removeObject(forKey: Self.dateKey) }
+        guard guides.isEmpty else { return }
+        guard let saved else {
+            // Telefon önbelleği temizlemişse yeniden indirilir.
+            UserDefaults.standard.removeObject(forKey: Self.dateKey)
+            return
+        }
+        // Dosyada adresin kendisi değil sırası yazar.
+        for (index, address) in addresses.enumerated() {
+            guard let guide = saved[String(index)] else { continue }
+            guides[address] = guide
+            channelCounts[address] = guide.channelCount
+        }
     }
 
-    private func download(_ url: URL) async {
+    private func downloadAll() async {
         isLoading = true
         defer { isLoading = false }
-        do {
-            let data = try await http.data(for: HTTPRequest(url: url))
-            let file = file
-            let new = try await Task.detached {
-                var xml = data
-                if let body = data.gzipBody { xml = try (body as NSData).decompressed(using: .zlib) as Data }
-                let guide = try ProgrammeGuide(
-                    xmltv: xml, window: DateInterval(start: .now - 2 * 60 * 60, duration: 50 * 60 * 60))
-                try? JSONEncoder().encode(guide).write(to: file, options: .atomic)
-                return guide
-            }.value
-            guard !Task.isCancelled else { return }
-            guide = new
-            channelCount = new.channelCount
-            failure = nil
-            lastFailure = nil
-            UserDefaults.standard.set(Date.now, forKey: Self.dateKey)
-        } catch {
-            guard !Task.isCancelled else { return }
-            lastFailure = .now
-            failure = "Yayın akışı alınamadı. \(error.userMessage)"
+        hasRead = true
+        var isAnyLoaded = false
+        for address in addresses {
+            guard let url = URL(string: address) else { continue }
+            do {
+                let guide = try await Self.download(url, http: http)
+                // İndirilirken silinmiş olabilir.
+                guard addresses.contains(address) else { continue }
+                guides[address] = guide
+                channelCounts[address] = guide.channelCount
+                failures[address] = nil
+                isAnyLoaded = true
+            } catch {
+                failures[address] = "Yayın akışı alınamadı. \(error.userMessage)"
+            }
         }
+        guard isAnyLoaded else {
+            lastFailure = .now
+            return
+        }
+        lastFailure = nil
+        UserDefaults.standard.set(Date.now, forKey: Self.dateKey)
+        var saved: [String: ProgrammeGuide] = [:]
+        for (index, address) in addresses.enumerated() { saved[String(index)] = guides[address] }
+        await Self.write(saved, to: Self.file)
+    }
+
+    @concurrent
+    private nonisolated static func download(_ url: URL, http: URLSessionFetcher) async throws -> ProgrammeGuide {
+        var xml = try await http.data(for: HTTPRequest(url: url))
+        if let body = xml.gzipBody { xml = try (body as NSData).decompressed(using: .zlib) as Data }
+        return try ProgrammeGuide(xmltv: xml, window: DateInterval(start: .now - 2 * 60 * 60, duration: 50 * 60 * 60))
+    }
+
+    @concurrent
+    private nonisolated static func write(_ guides: [String: ProgrammeGuide], to file: URL) async {
+        try? JSONEncoder().encode(guides).write(to: file, options: .atomic)
     }
 }

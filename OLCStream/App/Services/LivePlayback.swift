@@ -214,7 +214,7 @@ final class LivePlayback {
         itemObservation = item.observe(\.status) { [weak self] _, _ in
             Task { @MainActor [weak self] in self?.itemChanged() }
         }
-        AudioLanguage.apply(to: player)
+        AudioLanguage.apply(.live, to: player)
         player.replaceCurrentItem(with: item)
         player.play()
         limitOpening(of: item)
@@ -282,7 +282,7 @@ final class LivePlayback {
         case .paused: phase = .paused
         case .playing:
             phase = .playing
-            if !hasPlayed, let embedded { AudioLanguage.apply(to: embedded) }
+            if !hasPlayed, let embedded { AudioLanguage.apply(.live, to: embedded) }
             hasPlayed = true
             if let url { remember(attempts[attempt].engine, for: url) }
         case .ended, .failed: retry()

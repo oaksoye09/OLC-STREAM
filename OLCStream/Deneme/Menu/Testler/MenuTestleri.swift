@@ -59,7 +59,8 @@ final class MenuTestleri: XCTestCase {
     @MainActor
     private func checkLandscape(_ engine: String) {
         let app = XCUIApplication(bundleIdentifier: "com.oaksoye09.OlcStream")
-        app.launchArguments = ["-ekran", "oynat", "-oynatici", engine]
+        // Varsayılan 2 saniyede tuşlar, deneme onlara bakamadan yeniden gizlenebiliyor.
+        app.launchArguments = ["-ekran", "oynat", "-oynatici", engine, "-bilgiSuresi", "<integer>8</integer>"]
         app.launch()
         let settings = app.buttons["Ayarlar"].firstMatch
         XCTAssert(settings.waitForExistence(timeout: 30))
@@ -99,6 +100,8 @@ final class MenuTestleri: XCTestCase {
         let app = open("canli")
         let group = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Spor,'")).firstMatch
         XCTAssert(group.waitForExistence(timeout: 30))
+        // Üstteki sıralar sonradan gelip satırı kaydırır, erken dokunuş kanal kartına denk gelir.
+        sleep(8)
         for _ in 0..<5 where !group.isHittable { app.swipeUp() }
         group.tap()
         let category = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'bein'")).firstMatch

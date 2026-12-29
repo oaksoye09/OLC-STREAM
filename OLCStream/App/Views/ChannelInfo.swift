@@ -10,14 +10,28 @@ struct ChannelInfo: View {
     let programmes: [Programme]
     /// Yayının ölçüleri oynarken değişir, bu yüzden her seferinde yeniden sorulur.
     let facts: @MainActor () -> StreamFacts
+    /// Görüntünün üstünde mi duruyor. Köşe ve Panel yalnızca orada zemin alır.
+    var isOverVideo = false
+    @AppStorage(LiveSettings.infoStyle) private var style = InfoBarStyle.flow
+    @AppStorage(LiveSettings.guideColor) private var color = GuideColor.app
 
     var body: some View {
+        let isBoxed = isOverVideo && (style == .corner || style == .panel)
+        content
+            .padding(isBoxed ? 14 : 0)
+            .background { if isBoxed { RoundedRectangle(cornerRadius: 22).fill(.black.opacity(0.55)) } }
+            .frame(maxWidth: isOverVideo ? style.width : .infinity)
+    }
+
+    private var content: some View {
         TimelineView(.periodic(from: .now, by: 3)) { timeline in
             HStack(spacing: 14) {
-                Artwork(item: channel)
-                    .frame(width: 64, height: 64)
-                    .clipShape(.rect(cornerRadius: 12))
-                    .accessibilityHidden(true)
+                if style != .simple {
+                    Artwork(item: channel)
+                        .frame(width: style.pictureSize, height: style.pictureSize)
+                        .clipShape(.rect(cornerRadius: 12))
+                        .accessibilityHidden(true)
+                }
                 VStack(alignment: .leading, spacing: 5) {
                     HStack(spacing: 8) {
                         if let number { Text("\(number)").monospacedDigit().foregroundStyle(.secondary) }
@@ -25,10 +39,10 @@ struct ChannelInfo: View {
                     }
                     .font(.headline)
                     .lineLimit(1)
-                    if !details.isEmpty {
+                    if !details.isEmpty, style == .flow || style == .panel {
                         Text(details.joined(separator: " · ")).font(.caption).foregroundStyle(.secondary).lineLimit(1)
                     }
-                    measures
+                    if style == .flow || style == .panel { measures }
                     guide(at: timeline.date)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -69,9 +83,10 @@ struct ChannelInfo: View {
             }
             .font(.subheadline)
             ProgressView(value: now.timeIntervalSince(current.start), total: current.end.timeIntervalSince(current.start))
+                .tint(color.color)
                 .accessibilityHidden(true)
         }
-        if let next = programmes.filter({ $0.start > now }).min(by: { $0.start < $1.start }) {
+        if style != .simple, let next = programmes.filter({ $0.start > now }).min(by: { $0.start < $1.start }) {
             HStack(spacing: 8) {
                 Text(hours(of: next)).fixedSize()
                 Text(next.title).lineLimit(1)
@@ -83,5 +98,63 @@ struct ChannelInfo: View {
 
     private func hours(of programme: Programme) -> String {
         "\(MatchText.clock(programme.start)) – \(MatchText.clock(programme.end))"
+    }
+}
+
+/// Canlı kanaldaki bilgi çubuğunun görünümü.
+enum InfoBarStyle: String, CaseIterable, Identifiable {
+    case simple, flow, corner, panel
+
+    var id: Self { self }
+
+    var name: String {
+        switch self {
+        case .simple: "Sade"
+        case .flow: "Akış"
+        case .corner: "Köşe"
+        case .panel: "Panel"
+        }
+    }
+
+    /// Görüntünün üstündeki en çok genişliği.
+    fileprivate var width: CGFloat {
+        switch self {
+        case .simple, .flow: 560
+        case .corner: 340
+        case .panel: .infinity
+        }
+    }
+
+    fileprivate var pictureSize: CGFloat { self == .corner ? 44 : 64 }
+}
+
+/// Programın ilerleme çizgisinin rengi.
+enum GuideColor: String, CaseIterable, Identifiable {
+    case app, cyan, gold, green, red, pink, white
+
+    var id: Self { self }
+
+    var name: String {
+        switch self {
+        case .app: "Uygulamanın rengi"
+        case .cyan: "Camgöbeği"
+        case .gold: "Altın"
+        case .green: "Yeşil"
+        case .red: "Kırmızı"
+        case .pink: "Pembe"
+        case .white: "Gri"
+        }
+    }
+
+    var color: Color? {
+        switch self {
+        case .app: nil
+        case .cyan: .cyan
+        case .gold: Color(red: 0.92, green: 0.7, blue: 0.2)
+        case .green: .green
+        case .red: .red
+        case .pink: .pink
+        case .white: .gray
+        }
     }
 }

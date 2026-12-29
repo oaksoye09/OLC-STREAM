@@ -9,8 +9,15 @@ enum AudioLanguage: String, CaseIterable, Identifiable {
     case turkish = "tr"
     case english = "en"
     case german = "de"
+    case french = "fr"
+    case spanish = "es"
+    case italian = "it"
+    case russian = "ru"
+    case arabic = "ar"
 
     static let storageKey = "sesDili"
+    static let liveKey = "canliSesDili"
+    private static let seriesKey = "diziSesleri"
 
     var id: Self { self }
 
@@ -20,11 +27,35 @@ enum AudioLanguage: String, CaseIterable, Identifiable {
         case .turkish: "Türkçe"
         case .english: "İngilizce"
         case .german: "Almanca"
+        case .french: "Fransızca"
+        case .spanish: "İspanyolca"
+        case .italian: "İtalyanca"
+        case .russian: "Rusça"
+        case .arabic: "Arapça"
         }
     }
 
     static var current: Self {
         UserDefaults.standard.string(forKey: storageKey).flatMap(Self.init) ?? .original
+    }
+
+    /// Canlı TV'nin dili. Seçilmediyse film ve dizininki geçerlidir.
+    static var live: Self {
+        UserDefaults.standard.string(forKey: liveKey).flatMap(Self.init) ?? current
+    }
+
+    // MARK: - Dizinin kendi sesi
+
+    private static var chosen: [String: String] {
+        UserDefaults.standard.dictionary(forKey: seriesKey) as? [String: String] ?? [:]
+    }
+
+    /// Dizide elle seçilen ses sonraki bölümlerde de seçilir.
+    static func remember(_ track: String, for item: MediaItem?) {
+        guard let item, item.kind == .series else { return }
+        var all = chosen
+        all[item.id] = track
+        UserDefaults.standard.set(all, forKey: seriesKey)
     }
 
     /// Dosyalarda dilin yazılma biçimleri.
@@ -34,22 +65,31 @@ enum AudioLanguage: String, CaseIterable, Identifiable {
         case .turkish: ["tr", "tur", "turkish", "turkce", "turk", "dublaj"]
         case .english: ["en", "eng", "english", "ingilizce"]
         case .german: ["de", "ger", "deu", "german", "deutsch", "almanca"]
+        case .french: ["fr", "fre", "fra", "french", "francais", "fransizca"]
+        case .spanish: ["es", "spa", "spanish", "espanol", "ispanyolca"]
+        case .italian: ["it", "ita", "italian", "italiano", "italyanca"]
+        case .russian: ["ru", "rus", "russian", "rusca"]
+        case .arabic: ["ar", "ara", "arabic", "arapca"]
         }
     }
 
     @MainActor
-    static func apply(to playback: any EmbeddedPlayback) {
-        let words = current.words
+    static func apply(_ language: Self, to playback: any EmbeddedPlayback, item: MediaItem? = nil) {
+        let words = language.words
         let tracks = playback.audioTracks
+        if let item, let name = chosen[item.id], let own = tracks.first(where: { $0.name == name }) {
+            if !own.isSelected { playback.selectAudio(own.id) }
+            return
+        }
         guard !words.isEmpty, tracks.count > 1 else { return }
         let match = tracks.first { !words.isDisjoint(with: $0.name.searchKey.split { !$0.isLetter }.map(String.init)) }
         if let match, !match.isSelected { playback.selectAudio(match.id) }
     }
 
     @MainActor
-    static func apply(to player: AVPlayer) {
-        let criteria = current == .original
-            ? nil : AVPlayerMediaSelectionCriteria(preferredLanguages: [current.rawValue], preferredMediaCharacteristics: nil)
+    static func apply(_ language: Self, to player: AVPlayer) {
+        let criteria = language == .original
+            ? nil : AVPlayerMediaSelectionCriteria(preferredLanguages: [language.rawValue], preferredMediaCharacteristics: nil)
         player.setMediaSelectionCriteria(criteria, forMediaCharacteristic: .audible)
     }
 }
@@ -58,13 +98,32 @@ enum AudioLanguage: String, CaseIterable, Identifiable {
 enum StreamIdentity {
     static let storageKey = "ozelUserAgent"
 
-    static var userAgent: String? {
+    /// Sunucu adına göre, yalnızca o hesaba gönderilen adlar.
+    static let accountsKey = "hesapKimlikleri"
+
+    private static var own: [String: String] {
+        UserDefaults.standard.dictionary(forKey: accountsKey) as? [String: String] ?? [:]
+    }
+
+    static func ownAgent(for url: URL) -> String? { url.host.flatMap { own[$0] } }
+
+    static func setOwnAgent(_ text: String, for server: URL) {
+        guard let host = server.host else { return }
+        let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        var all = own
+        all[host] = text.isEmpty ? nil : text
+        UserDefaults.standard.set(all, forKey: accountsKey)
+    }
+
+    static func userAgent(for url: URL) -> String? { ownAgent(for: url) ?? userAgent }
+
+    private static var userAgent: String? {
         let text = UserDefaults.standard.string(forKey: storageKey)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         return text.isEmpty ? nil : text
     }
 
     static func item(url: URL) -> AVPlayerItem {
-        guard let userAgent else { return AVPlayerItem(url: url) }
+        guard let userAgent = userAgent(for: url) else { return AVPlayerItem(url: url) }
         return AVPlayerItem(asset: AVURLAsset(url: url, options: [AVURLAssetHTTPUserAgentKey: userAgent]))
     }
 }

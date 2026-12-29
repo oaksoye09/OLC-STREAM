@@ -114,7 +114,10 @@ struct EmbeddedScreen: View {
         let audio = playback.audioTracks
         if audio.count > 1 {
             Menu("Ses", systemImage: "waveform") {
-                ForEach(audio) { track in choice(track) { playback.selectAudio(track.id) } }
+                ForEach(audio) { track in choice(track) {
+                    playback.selectAudio(track.id)
+                    AudioLanguage.remember(track.name, for: about.item)
+                } }
             }
             .labelStyle(.iconOnly)
         }

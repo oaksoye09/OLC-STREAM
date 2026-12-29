@@ -23,6 +23,12 @@ struct LiveSettingsView: View {
     @AppStorage(RadioPlayer.everywhereKey) private var radioEverywhere = false
     @AppStorage(LandscapeStart.storageKey) private var startsLandscape = false
     @AppStorage(AudioLanguage.storageKey) private var audioLanguage = AudioLanguage.original
+    @AppStorage(AudioLanguage.liveKey) private var liveLanguage = AudioLanguage.current
+    @AppStorage(LiveSettings.infoStyle) private var infoStyle = InfoBarStyle.flow
+    @AppStorage(LiveSettings.guideColor) private var guideColor = GuideColor.app
+    @AppStorage(LiveSettings.skipButton) private var showsSkip = true
+    @AppStorage(LiveSettings.nextButton) private var showsNext = true
+    @AppStorage(LiveSettings.mutedSubtitles) private var mutedSubtitles = false
     @AppStorage(StreamIdentity.storageKey) private var userAgent = ""
     @AppStorage(NewContentNotice.enabledKey) private var showsNewContent = true
 
@@ -78,11 +84,37 @@ struct LiveSettingsView: View {
                     ForEach([5, 10, 15, 30, 60], id: \.self) { Text("\($0) saniye").tag($0) }
                 }
                 Toggle("Oynatıcıyı yatay başlat", isOn: $startsLandscape)
-                Picker("Varsayılan ses dili", selection: $audioLanguage) {
+            } footer: {
+                Text("Atlama süresi VLC, KSPlayer ve MDK düğmelerinde geçerlidir.")
+            }
+            Section {
+                Picker("Film ve dizi", selection: $audioLanguage) {
                     ForEach(AudioLanguage.allCases) { Text($0.name).tag($0) }
                 }
+                Picker("Canlı TV", selection: $liveLanguage) {
+                    ForEach(AudioLanguage.allCases) { Text($0.name).tag($0) }
+                }
+            } header: {
+                Text("Ses dili")
             } footer: {
-                Text("Atlama süresi VLC, KSPlayer ve MDK düğmelerinde geçerlidir. Ses dili, videoda o dil varsa seçilir.")
+                Text("Yayında o dil varsa seçilir. Bir dizide oynatıcıdan elle seçtiğin ses o dizi için hatırlanır (VLC, KSPlayer ve MDK). Altyazı dili Ayarlar'daki Altyazı sayfasındadır.")
+            }
+            Section {
+                Toggle("Jeneriği atla düğmesi", isOn: $showsSkip)
+                Toggle("Sonraki bölüm düğmesi", isOn: $showsNext)
+                Toggle("Ses kapanınca altyazı aç", isOn: $mutedSubtitles)
+            } footer: {
+                Text("Jenerik düğmesi yalnızca Plex ve Jellyfin sunucunda, sunucu jeneriğin yerini biliyorsa çıkar. Sonraki bölüm düğmesi bölümün son kırk saniyesinde görünür. Ses sıfıra inince altyazı açılır, ses gelince kapanır.")
+            }
+            Section {
+                Picker("Bilgi çubuğu", selection: $infoStyle) {
+                    ForEach(InfoBarStyle.allCases) { Text($0.name).tag($0) }
+                }
+                Picker("Yayın akışı rengi", selection: $guideColor) {
+                    ForEach(GuideColor.allCases) { Text($0.name).tag($0) }
+                }
+            } footer: {
+                Text("Canlı kanalda adın, programın ve yayının ölçülerinin nasıl görüneceği. Köşe ve Panel yatayda görüntünün üstünde durur. Renk, programın ilerleme çizgisindedir.")
             }
             Section {
                 Stepper(value: $guideShift, in: -12...12) {
@@ -97,7 +129,7 @@ struct LiveSettingsView: View {
                     .autocorrectionDisabled()
                     .textInputAutocapitalization(.never)
             } footer: {
-                Text("Hesabını verenler özel bir User-Agent istediyse buraya yaz. Boşsa oynatıcının kendi adı gider.")
+                Text("Hesabını verenler özel bir User-Agent istediyse buraya yaz. Boşsa oynatıcının kendi adı gider. Yalnızca bir Xtream hesabı için gerekiyorsa hesabın kendi sayfasına yaz.")
             }
             Section {
                 Picker("Canlı TV açılışı", selection: $opening) {

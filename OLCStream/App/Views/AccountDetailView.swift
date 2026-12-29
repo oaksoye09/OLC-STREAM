@@ -90,6 +90,7 @@ struct AccountDetailView: View {
     @State private var server = ""
     @State private var username = ""
     @State private var password = ""
+    @State private var userAgent = ""
     @State private var report: AppModel.AccountReport?
     @State private var failure: String?
     @State private var isWorking = false
@@ -116,6 +117,7 @@ struct AccountDetailView: View {
                         TextField("Sunucu", text: $server).keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
                         TextField("Kullanıcı adı", text: $username).textInputAutocapitalization(.never).autocorrectionDisabled()
                         SecureField("Yeni şifre (değişmediyse boş bırak)", text: $password)
+                        TextField("User-Agent (isteğe bağlı)", text: $userAgent).textInputAutocapitalization(.never).autocorrectionDisabled()
                     }
                     Button("Kaydet") { save(source) }.disabled(name.isEmpty || isWorking)
                 }
@@ -150,6 +152,7 @@ struct AccountDetailView: View {
             guard let account = model.account(of: source) else { return }
             server = account.server.absoluteString
             username = account.username
+            userAgent = StreamIdentity.ownAgent(for: account.server) ?? ""
             do {
                 try await loadReport(source)
             } catch is CancellationError {
@@ -184,6 +187,7 @@ struct AccountDetailView: View {
                 let changed = try XtreamAccount(
                     server: server, username: username, password: password.isEmpty ? account.password : password)
                 if changed != account { try await model.update(source, account: changed) }
+                StreamIdentity.setOwnAgent(userAgent, for: changed.server)
             }
             model.rename(source, to: name)
             password = ""
@@ -213,7 +217,7 @@ extension Source.Kind {
         switch self {
         case .xtream: "tv"
         case .playlistURL, .playlistFile: "list.bullet"
-        case .plex: "play.square.stack"
+        case .plex, .mediaServer: "play.square.stack"
         case .addon: "puzzlepiece.extension"
         case .stalker: "antenna.radiowaves.left.and.right"
         case .site: "globe"
@@ -226,6 +230,7 @@ extension Source.Kind {
         case .playlistURL: "M3U bağlantısı"
         case .playlistFile: "M3U dosyası"
         case .plex: "Plex sunucusu"
+        case .mediaServer: "Jellyfin veya Emby sunucusu"
         case .addon: "Eklenti"
         case .stalker: "Stalker portalı"
         case .site: "Film/dizi sitesi"
