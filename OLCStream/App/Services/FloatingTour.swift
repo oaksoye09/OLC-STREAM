@@ -1,4 +1,5 @@
 import AVKit
+import StreamCore
 import SwiftUI
 
 /// Kartların sırası küçük pencerede sürer: süre dolunca aynı pencerede sıradaki açılır, uygulamadan çıkınca da durmaz.
@@ -19,6 +20,10 @@ final class FloatingTour {
     /// Pencere bu görüntüden doğar. Sayfaların arkasında, doğrudan uygulamanın penceresinde durur.
     @ObservationIgnored let screen = PreviewLayer.LayerView()
     @ObservationIgnored private let player = AVPlayer()
+    /// Sıradaki yayının açıldığı, görünmeyen oynatıcı.
+    @ObservationIgnored private let tester = AVPlayer()
+    /// Pencerede geçiş görüntüsü varken onun kaydı.
+    @ObservationIgnored private var waiting: AVPlayerItem?
     @ObservationIgnored private var controller: AVPictureInPictureController?
     @ObservationIgnored private var watcher: WindowWatcher?
     @ObservationIgnored private var touring: Task<Void, Never>?
@@ -73,6 +78,7 @@ final class FloatingTour {
         tracks = []
         controller?.stopPictureInPicture()
         player.replaceCurrentItem(with: nil)
+        tester.replaceCurrentItem(with: nil)
     }
 
     /// Kartların hoparlör düğmesi pencerenin sesini de açar kapatır.
@@ -93,17 +99,23 @@ final class FloatingTour {
     }
 
     private func run(from first: Int, ordered: [LockTrack]) async {
+        guard await showWaiting() else {
+            if !Task.isCancelled { fail() }
+            return
+        }
         var index = first
         var misses = 0
+        var skipped = 0
         var isShuffled = UserDefaults.standard.bool(forKey: CardOrder.key)
         // Arka arkaya hiçbiri açılmıyorsa internet yoktur ya da yayınları iPhone'un oynatıcısı açamıyordur.
-        while !Task.isCancelled, tracks.indices.contains(index), misses < min(tracks.count, 10) {
+        while !Task.isCancelled, tracks.indices.contains(index), misses < 15, misses + skipped < tracks.count {
             let track = tracks[index]
-            if await open(track) {
-                misses = 0
+            switch await open(track) {
+            case .opened:
+                (misses, skipped) = (0, 0)
                 await stay()
-            } else {
-                misses += 1
+            case .unsupported: skipped += 1
+            case .failed: misses += 1
             }
             guard !Task.isCancelled else { return }
             let shuffles = UserDefaults.standard.bool(forKey: CardOrder.key)
@@ -114,31 +126,61 @@ final class FloatingTour {
             }
             index = (index + 1) % tracks.count
         }
-        guard !Task.isCancelled else { return }
+        if !Task.isCancelled { fail() }
+    }
+
+    private func fail() {
         let failed = owner
         stop()
         failedOwner = failed
     }
 
-    /// Görüntü ve pencere gelince `true` döner.
-    private func open(_ track: LockTrack) async -> Bool {
-        guard let station = await track.station(), !Task.isCancelled else { return false }
-        let item = StreamIdentity.item(url: station.url)
+    private enum Outcome { case opened, unsupported, failed }
+
+    /// Penceredeki yayın açılamazsa iPhone pencereyi kapatır. Bu yüzden arada telefondaki kısa geçiş görüntüsü oynar,
+    /// sıradaki yayın görünmeyen ikinci oynatıcıda açılınca pencereye alınır.
+    private func open(_ track: LockTrack) async -> Outcome {
+        _ = await showWaiting()
+        guard !Task.isCancelled, let station = await track.station(), !Task.isCancelled else { return .failed }
+        guard !PlaybackSupport.needsEmbeddedPlayer(station.url) else { return .unsupported }
+        let trial = StreamIdentity.item(url: station.url)
+        trial.preferredForwardBufferDuration = 1
+        trial.preferredPeakBitRate = 4_000_000
+        tester.isMuted = true
+        tester.replaceCurrentItem(with: trial)
+        tester.playImmediately(atRate: 1)
+        defer { tester.replaceCurrentItem(with: nil) }
+        guard await waits(8, for: { trial.presentationSize != .zero && trial.status == .readyToPlay }, orUntil: { trial.status == .failed })
+        else { return .failed }
+        tester.pause()
+        let length = trial.duration.seconds
+        // Aynı dosya bir daha baştan indirilmez.
+        let item = AVPlayerItem(asset: trial.asset)
         item.preferredForwardBufferDuration = 1
         item.preferredPeakBitRate = 4_000_000
         player.isMuted = !isAudible || track.isSilent
         player.replaceCurrentItem(with: item)
-        player.playImmediately(atRate: 1)
-        guard await waits(7, for: { item.presentationSize != .zero && item.status == .readyToPlay }, orUntil: { item.status == .failed })
-        else { return false }
-        if track.startsInside {
-            let length = item.duration.seconds
-            if length.isFinite, length > 0 { await player.seek(to: CMTime(seconds: length * 0.15, preferredTimescale: 600)) }
+        if track.startsInside, length.isFinite, length > 0 {
+            await player.seek(to: CMTime(seconds: length * 0.15, preferredTimescale: 600))
+            guard !Task.isCancelled else { return .failed }
         }
-        guard !Task.isCancelled else { return false }
+        if !isPaused { player.playImmediately(atRate: 1) }
+        guard await waits(6, for: { item.status == .readyToPlay }, orUntil: { item.status == .failed }) else { return .failed }
         current = track.id
-        guard let controller, !controller.isPictureInPictureActive else { return true }
-        guard await waits(3, for: { controller.isPictureInPicturePossible }, orUntil: { false }) else { return false }
+        return .opened
+    }
+
+    /// Geçiş görüntüsünü oynatır. İlk seferinde pencere de onunla hemen açılır.
+    private func showWaiting() async -> Bool {
+        guard let controller else { return false }
+        if controller.isPictureInPictureActive, waiting != nil, player.currentItem === waiting { return true }
+        guard let url = Bundle.main.url(forResource: "siradaki-gecis", withExtension: "mp4") else { return false }
+        let item = AVPlayerItem(url: url)
+        waiting = item
+        player.replaceCurrentItem(with: item)
+        player.playImmediately(atRate: 1)
+        if controller.isPictureInPictureActive { return true }
+        guard await waits(3, for: { item.status == .readyToPlay && controller.isPictureInPicturePossible }, orUntil: { false }) else { return false }
         controller.startPictureInPicture()
         return await waits(3, for: { controller.isPictureInPictureActive }, orUntil: { false })
     }
