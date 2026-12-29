@@ -124,22 +124,25 @@ struct RadioView: View {
         .navigationTitle("Radyo")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            let isMoving = radio.isScanning || radio.isTouring
-            Button(isMoving ? "Burada kal" : "Tara") {
-                if isMoving { return radio.stay() }
-                // Kartlar görünüyorsa tarama onlarla yapılır.
-                if showsSongs, !shownSongs.cards.isEmpty {
-                    hasSound = true
-                    return radio.resumeTour()
+            // Kartların geçişini altlarındaki düğme durdurur. Kartsız listede tarama buradan durur.
+            let isMoving = radio.isScanning
+            if isMoving || !radio.isTouring {
+                Button(isMoving ? "Geçişi durdur" : "Tara") {
+                    if isMoving { return radio.stay() }
+                    // Kartlar görünüyorsa tarama onlarla yapılır.
+                    if showsSongs, !shownSongs.cards.isEmpty {
+                        hasSound = true
+                        return radio.resumeTour()
+                    }
+                    Task {
+                        let mix = shownSongs
+                        await mix.loadStations(own: ownStations)
+                        radio.scan(mix.stations.shuffled())
+                    }
                 }
-                Task {
-                    let mix = shownSongs
-                    await mix.loadStations(own: ownStations)
-                    radio.scan(mix.stations.shuffled())
-                }
+                .disabled(!isMoving && (part == .favorites && radio.favorites.isEmpty || part == .account && accounts.isEmpty))
+                .accessibilityHint(isMoving ? "Çalan radyoda kalır" : "Radyoları sırayla kısa kısa çalar")
             }
-            .disabled(!isMoving && (part == .favorites && radio.favorites.isEmpty || part == .account && accounts.isEmpty))
-            .accessibilityHint(isMoving ? "Çalan radyoda kalır" : "Radyoları sırayla kısa kısa çalar")
         }
         .safeAreaInset(edge: .bottom) { RadioBar() }
         .onAppear {
@@ -472,11 +475,7 @@ struct RadioBar: View {
                 StationLogo(station: station, picture: radio.picture)
                 VStack(alignment: .leading) {
                     Text(station.name).font(.headline).lineLimit(1)
-                    if radio.isScanning || radio.isTouring {
-                        Button("Burada kal") { radio.stay() }.font(.subheadline.weight(.semibold)).labelStyle(.titleOnly)
-                    } else {
-                        Text(status).font(.caption).foregroundStyle(.secondary).lineLimit(1)
-                    }
+                    Text(status).font(.caption).foregroundStyle(.secondary).lineLimit(1)
                 }
                 Spacer(minLength: 0)
                 if radio.phase == .opening { ProgressView() }
