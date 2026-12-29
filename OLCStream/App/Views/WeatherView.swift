@@ -390,8 +390,6 @@ struct WeatherSettingsView: View {
                     ForEach(HourExtra.allCases) { Text($0.name).tag($0) }
                 }
                 Toggle("Uyarıları göster", isOn: Binding(get: { !hidesWarnings }, set: { hidesWarnings = !$0 }))
-                NavigationLink("Bildirimler") { NotificationSettingsView() }
-                NavigationLink("Uygulama simgesi") { AppIconView() }
             }
             ClockWeatherSettings()
         }
