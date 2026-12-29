@@ -21,6 +21,7 @@ struct LiveSettingsView: View {
     @AppStorage(LiveSettings.skip) private var skip = LiveSettings.defaultSkip
     @AppStorage(LiveSettings.guideShift) private var guideShift = 0
     @AppStorage(LiveSettings.background) private var playsInBackground = true
+    @AppStorage(RadioPlayer.everywhereKey) private var radioEverywhere = false
     @AppStorage(LandscapeStart.storageKey) private var startsLandscape = false
     @AppStorage(AudioLanguage.storageKey) private var audioLanguage = AudioLanguage.original
     @AppStorage(StreamIdentity.storageKey) private var userAgent = ""
@@ -55,6 +56,11 @@ struct LiveSettingsView: View {
                 Toggle("Ekran kilitliyken ses sürsün", isOn: $playsInBackground)
             } footer: {
                 Text("Açıkken ekranı kilitlersen kanalın veya filmin sesi devam eder. Kapalıyken video durur. Sonraki açtığın videoda geçerli olur.")
+            }
+            Section {
+                Toggle("Radyo öteki sekmelerde de çalsın", isOn: $radioEverywhere)
+            } footer: {
+                Text("Kapalıyken Radyo sekmesinden çıkınca radyo susar. Açıkken seçtiğin radyo sürer, düğmeleri sayfanın altında durur.")
             }
             Section {
                 ForEach(LockSection.allCases) { LockToggle($0.title, section: $0) }
