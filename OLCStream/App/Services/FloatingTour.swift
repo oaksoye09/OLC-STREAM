@@ -27,8 +27,6 @@ final class FloatingTour {
     private(set) var openedItself = false
     /// Kullanıcı penceredeki yayında kaldı, süre dolunca sıradakine geçilmez.
     private(set) var isHeld = false
-    /// Kartlarında "Geçişi durdur" basılı olan sıra. Penceresi açılınca da o yayında kalınır.
-    var stayingOwner: UUID?
 
     private struct Armed {
         let tour: LockTour
@@ -91,7 +89,7 @@ final class FloatingTour {
         self.owner = owner
         isAudible = tour.isAudible
         isPaused = false
-        isHeld = stayingOwner == owner
+        isHeld = CardDuration.isOff
         isOn = true
         tracks = ordered
         let first = ordered.firstIndex { $0.id == id } ?? 0
@@ -155,7 +153,7 @@ final class FloatingTour {
         self.owner = owner
         isAudible = armed.tour.isAudible
         isPaused = false
-        isHeld = stayingOwner == owner
+        isHeld = CardDuration.isOff
         openedItself = true
         tracks = ordered
         current = armed.id
@@ -244,7 +242,7 @@ final class FloatingTour {
             case .opened:
                 (misses, skipped) = (0, 0)
                 step = await stay(on: track)
-                isHeld = false
+                isHeld = CardDuration.isOff
             case .unsupported: skipped += 1
             case .failed: misses += 1
             }

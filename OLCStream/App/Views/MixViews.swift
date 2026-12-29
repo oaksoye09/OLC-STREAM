@@ -10,8 +10,6 @@ struct MixCarousel<Item: Identifiable, Accessory: View, Card: View>: View where 
     /// Yayın açılırken ön izleme bağlantıyı bırakır, tek bağlantılı hesaplar yoksa kanalı açamaz.
     @State private var isOpening = false
     @State private var isStopped = false
-    /// "Geçişi durdur" basıldı: yayın sürer, kartlar yalnızca elle kaydırılır.
-    @State private var isStaying = false
     /// Görüntüsü ya da sesi gelen kart.
     @State private var started: String?
     @State private var floating = FloatingTour.shared
@@ -32,8 +30,8 @@ struct MixCarousel<Item: Identifiable, Accessory: View, Card: View>: View where 
     var stopped: () -> Void = {}
     /// Kullanıcı bir kartı seçti, kartlar kendiliğinden ilerlemez.
     var rests = false
-    /// "Geçişi durdur" düğmesine basılınca çağrılır. Radyo kartı sesini kendisi tutar.
-    var stayed: (Bool) -> Void = { _ in }
+    /// Kullanıcının seçtiği karttan sonra "Geçişi sürdür"e basılınca çağrılır.
+    var resumed: () -> Void = {}
     /// Ekran kilitlenince sesle sürebilen bölümde verilir.
     var lockTour: LockTour?
     /// Küçük pencerede gezilecek yayınlar. Verilmezse kilit ekranındakiler geçerlidir, radyonun görüntüsü yoktur.
@@ -50,6 +48,8 @@ struct MixCarousel<Item: Identifiable, Accessory: View, Card: View>: View where 
         let rests: Bool
     }
 
+    /// Geçiş süresi "Kapalı": yayın sürer, kartlar yalnızca elle kaydırılır.
+    private var isStaying: Bool { chosenSeconds == CardDuration.off }
     private var isHeld: Bool { isStaying || rests || (floating.owner == owner && floating.isHeld) }
 
     /// Uygulamadan çıkılırken ses kesilmez, yoksa iPhone arka planda yeniden başlatmaya izin vermeyebilir.
@@ -91,25 +91,10 @@ struct MixCarousel<Item: Identifiable, Accessory: View, Card: View>: View where 
                 }
             }
             .scrollPosition(id: $centered)
-            if ids.count > 1, !isStopped {
-                Button {
-                    let stays = !isHeld
-                    if stays { centered = current }
-                    isStaying = stays
-                    if floating.owner == owner { floating.setHeld(stays) }
-                    stayed(stays)
-                } label: {
-                    Label(isHeld ? "Geçişi sürdür" : "Geçişi durdur", systemImage: isHeld ? "forward.end.fill" : "pin.fill")
-                }
-                .font(.subheadline.weight(.medium))
-                .glassButton(isLit: isHeld)
-                .sensoryFeedback(.impact, trigger: isHeld)
-                .accessibilityHint(isHeld ? "Kartlar yeniden kendiliğinden değişir" : "Yayın sürer, kartlar değişmez")
-                .frame(maxWidth: .infinity)
-            }
+            if ids.count > 1, !isStopped { holdButton(current) }
         }
         .onChange(of: isStaying) {
-            if isStaying { floating.stayingOwner = owner } else if floating.stayingOwner == owner { floating.stayingOwner = nil }
+            if floating.owner == owner { floating.setHeld(isStaying) }
         }
         .onAppear { isOpening = false }
         .onReceive(NotificationCenter.default.publisher(for: .channelWillOpen)) { _ in isOpening = true }
@@ -180,8 +165,27 @@ struct MixCarousel<Item: Identifiable, Accessory: View, Card: View>: View where 
         }
     }
 
+    private func holdButton(_ current: String?) -> some View {
+        Button {
+            guard isHeld else {
+                centered = current
+                return CardDuration.turnOff()
+            }
+            if isStaying { CardDuration.turnOn() }
+            if floating.owner == owner { floating.setHeld(false) }
+            if rests { resumed() }
+        } label: {
+            Label(isHeld ? "Geçişi sürdür" : "Geçişi durdur", systemImage: isHeld ? "forward.end.fill" : "pin.fill")
+        }
+        .font(.subheadline.weight(.medium))
+        .glassButton(isLit: isHeld)
+        .sensoryFeedback(.impact, trigger: isHeld)
+        .accessibilityHint(isHeld ? "Kartlar yeniden kendiliğinden değişir" : "Yayın sürer, kartlar değişmez")
+        .frame(maxWidth: .infinity)
+    }
+
     private func continueWithSound(from current: String?) {
-        if let lockTour { RadioPlayer.shared.startLockTour(lockTour, from: current, stays: isStaying) }
+        if let lockTour { RadioPlayer.shared.startLockTour(lockTour, from: current) }
     }
 
     private func advance(from current: String?, in ids: [String]) {
@@ -233,15 +237,31 @@ enum CardDuration {
     static let key = "kartSuresi"
     /// Kartın kendi süresi kullanılır.
     static let automatic = 0
+    /// Kartlar hiçbir bölümde kendiliğinden değişmez.
+    static let off = -1
+    static var isOff: Bool { UserDefaults.standard.integer(forKey: key) == off }
+    private static let previousKey = "kartSuresiOnceki"
     static let choices = [5, 10, 20, 30, 45, 60, 120, 180, 300, 600, 1800, 2700, 3600, 7200, 10800, 14400, 18000]
 
     static func title(_ seconds: Int) -> String {
         switch seconds {
+        case off: "Kapalı"
         case automatic: "Otomatik"
         case 3600...: "\(seconds / 3600) saat"
         case 60...: "\(seconds / 60) dakika"
         default: "\(seconds) saniye"
         }
+    }
+
+    static func turnOff() {
+        UserDefaults.standard.set(UserDefaults.standard.integer(forKey: key), forKey: previousKey)
+        UserDefaults.standard.set(off, forKey: key)
+    }
+
+    /// Kapatılmadan önceki süreye döner.
+    static func turnOn() {
+        let previous = UserDefaults.standard.integer(forKey: previousKey)
+        UserDefaults.standard.set(previous == off ? automatic : previous, forKey: key)
     }
 
     /// Listeden kalkan 3 saniyeyi seçmiş olan en kısa süreyle sürer.
@@ -268,7 +288,7 @@ struct DurationMenu: View {
             // Süre listesi uzun, ayrı menüde durur.
             Menu("Geçiş süresi: \(CardDuration.title(seconds))", systemImage: "timer") {
                 Picker("Geçiş süresi", selection: $seconds) {
-                    ForEach([CardDuration.automatic] + CardDuration.choices, id: \.self) { Text(CardDuration.title($0)).tag($0) }
+                    ForEach([CardDuration.off, CardDuration.automatic] + CardDuration.choices, id: \.self) { Text(CardDuration.title($0)).tag($0) }
                 }
                 .pickerStyle(.inline)
                 .labelsHidden()
@@ -723,9 +743,7 @@ struct SongCarousel: View {
                     radio.leaveTour()
                 }
             }, rests: radio.isHeld && radio.isOn,
-            stayed: { stays in
-                if !stays { radio.resumeTour() } else if radio.isTouring { radio.stay() }
-            },
+            resumed: { radio.resumeTour() },
             lockTour: LockTour(section: .radio, isAudible: sounds) { mix.stations.map { LockTrack($0) } }
         ) {
             HStack(spacing: 8) {
