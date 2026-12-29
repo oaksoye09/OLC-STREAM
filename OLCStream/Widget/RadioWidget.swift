@@ -138,7 +138,10 @@ struct RadioListQuery: EntityQuery {
         // En altta ülkeler, radyosu çok olan başta. Birkaç radyosu olanlar listeyi uzatmasın diye alınmaz.
         let countries = (try? await RadioDirectory(http: WidgetFetcher()).countries()) ?? []
         let countryLists = countries.filter { $0.code != "TR" && $0.stationCount >= 20 }.map { RadioTour.list(ofCountry: $0.code) }
-        return (lists + RadioGenre.allCases.map(\.rawValue) + countryLists).compactMap(RadioListEntity.init)
+        // Türkçe türler önce, Türkçe popun altında onun alt türleri, sonra dünyanın türleri.
+        let turkish = [RadioGenre.turkishPop.rawValue] + TurkishMix.allCases.map { RadioTour.list(of: $0) }
+        let genres = RadioGenre.allCases.filter { $0 != .turkishPop }.map(\.rawValue)
+        return (lists + turkish + genres + countryLists).compactMap(RadioListEntity.init)
     }
 }
 

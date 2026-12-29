@@ -455,13 +455,21 @@ final class RadioPlayer {
             switch tour.list {
             case RadioTour.favorites: favorites
             case RadioTour.account: await accountStations?()
-            case RadioTour.allWorld: try? await directory.anywhere()
+            case RadioTour.allWorld:
+                // Rastgele gelenlerin arasında Türk radyoları da bulunsun.
+                if let world = try? await directory.anywhere() {
+                    world + ((try? await directory.stations(in: "TR")) ?? []).prefix(100).filter { !world.contains($0) }
+                } else {
+                    nil
+                }
             case RadioTour.allTurkey: try? await directory.stations(in: "TR")
             case RadioTour.turkey: try? await directory.stations(in: "TR")
             case RadioTour.world: try? await directory.worldwide(perCountry: 3)
             default:
                 if let country = RadioTour.country(of: tour.list) {
                     try? await directory.stations(in: country)
+                } else if let mix = RadioTour.mix(of: tour.list) {
+                    try? await directory.stations(of: mix)
                 } else if let genre = RadioGenre(rawValue: tour.list) {
                     try? await directory.stations(of: genre)
                 } else {

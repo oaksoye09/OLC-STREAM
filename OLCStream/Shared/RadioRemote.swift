@@ -143,6 +143,8 @@ struct RadioTour: Codable, Equatable, Sendable {
         default:
             if let code = country(of: list) {
                 Locale(identifier: "tr").localizedString(forRegionCode: code).map { "\($0) radyoları" }
+            } else if let mix = mix(of: list) {
+                mix.title
             } else {
                 RadioGenre(rawValue: list)?.title
             }
@@ -156,6 +158,14 @@ struct RadioTour: Codable, Equatable, Sendable {
 
     static func country(of list: String) -> String? {
         list.hasPrefix(countryPrefix) ? String(list.dropFirst(countryPrefix.count)) : nil
+    }
+
+    private static let mixPrefix = "turkce:"
+
+    static func list(of mix: TurkishMix) -> String { mixPrefix + mix.rawValue }
+
+    static func mix(of list: String) -> TurkishMix? {
+        list.hasPrefix(mixPrefix) ? TurkishMix(rawValue: String(list.dropFirst(mixPrefix.count))) : nil
     }
 
     /// Bu listelerin tamamı çalınır, ötekilerin en çok dinlenenleri.

@@ -110,6 +110,21 @@ struct RadioGenreTests {
     }
 }
 
+struct TurkishMixTests {
+    @Test(arguments: [
+        ("SlowTürk", TurkishMix.slow), ("TURKUVAZ ROMANTİK", .slow), ("Pop90", .nineties), ("Show 90’lar", .nineties),
+        ("ALTIN SARKILAR", .nostalgia), ("Pal Nostalji", .nostalgia), ("JoyTürk Rock", .rock), ("BEST RAP", .rap), ("FENOMEN AKUSTIK", .acoustic),
+    ])
+    func findsMix(name: String, mix: TurkishMix) {
+        #expect(TurkishMix.allCases.filter { $0.contains(name) } == [mix])
+    }
+
+    @Test(arguments: ["Radyo 90.5", "Rock FM", "Grapes FM", "Power Love"])
+    func leavesOutOthers(name: String) {
+        #expect(!TurkishMix.allCases.contains { $0.contains(name) })
+    }
+}
+
 struct RadioCategoryTests {
     @Test(arguments: ["TR | RADYO", "Radyolar", "DE: Radio"])
     func findsAccountRadio(name: String) {
