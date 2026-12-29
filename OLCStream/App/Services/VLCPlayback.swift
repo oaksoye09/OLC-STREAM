@@ -93,6 +93,15 @@ final class VLCPlayback: NSObject, EmbeddedPlayback {
         canFloat = true
     }
 
+    /// O anki kareyi dosyaya yazar. VLC kareyi beklerken ekran takılmasın diye arka planda istenir.
+    func saveFrame(to file: URL) {
+        guard !isStopped else { return }
+        let remote = remote
+        DispatchQueue.global(qos: .utility).async {
+            remote.player.saveVideoSnapshot(at: file.path, withWidth: 960, andHeight: 0)
+        }
+    }
+
     func toggleFloating() {
         if isFloating {
             floatingWindow?.stopPictureInPicture()

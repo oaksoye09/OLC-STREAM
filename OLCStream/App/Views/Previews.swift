@@ -56,7 +56,7 @@ struct ChannelPreview: View {
         ZStack {
             Color.black
             Artwork(item: item).frame(width: 72, height: 72).clipShape(.rect(cornerRadius: 14))
-            SilentChannel(item: item)
+            SilentChannel(item: item, skipsOffAir: false)
         }
         .overlay(alignment: .bottomLeading) {
             Text(item.name)
@@ -79,6 +79,8 @@ struct SilentChannel: View {
     var hasSound = false
     /// Kendiliğinden başlayan ön izleme, başka uygulamada çalan müziği durdurmaz.
     var yieldsToMusic = true
+    /// "Yayın yok" ekranı veren kanal açılmamış sayılır.
+    var skipsOffAir = true
     var onReady: () -> Void = {}
     var onFailure: () -> Void = {}
     @State private var player = AVPlayer()
@@ -98,6 +100,7 @@ struct SilentChannel: View {
             while yieldsToMusic, AVAudioSession.sharedInstance().isOtherAudioPlaying {
                 guard (try? await Task.sleep(for: .seconds(3))) != nil else { return }
             }
+            if skipsOffAir, OffAirScreen.isKnown(item.id) { return fail() }
             if hasSound { PreviewSound.activate() }
             for attempt in 0..<2 {
                 // Sunucunun eski bağlantıyı bırakması beklenir, çoğu hesap tek bağlantıya izin verir.
@@ -105,15 +108,44 @@ struct SilentChannel: View {
                 if await open() {
                     FloatingTour.shared.offer(embedded == nil ? player : nil, id: item.id)
                     NotificationCenter.default.post(name: .previewStarted, object: item.id)
-                    return onReady()
+                    onReady()
+                    if skipsOffAir { await watchOffAir() }
+                    return
                 }
                 close()
                 if Task.isCancelled { return }
             }
-            NotificationCenter.default.post(name: .channelPreviewFailed, object: item.id)
-            onFailure()
+            fail()
         }
         .onDisappear(perform: close)
+    }
+
+    private func fail() {
+        NotificationCenter.default.post(name: .channelPreviewFailed, object: item.id)
+        onFailure()
+    }
+
+    /// İlk kare boş gelebilir, bu yüzden birkaç saniye sonra bir daha bakılır.
+    private func watchOffAir() async {
+        for wait in [Duration.milliseconds(300), .seconds(3)] {
+            guard (try? await Task.sleep(for: wait)) != nil, !FloatingTour.shared.isUsing(player) else { return }
+            let isOffAir: Bool
+            if let embedded {
+                isOffAir = await OffAirScreen.isShown(in: embedded)
+            } else if let stream = player.currentItem {
+                isOffAir = await OffAirScreen.isShown(in: stream)
+            } else {
+                return
+            }
+            guard !Task.isCancelled else { return }
+            if isOffAir {
+                OffAirScreen.mark(item.id)
+                // Pencereye geçtiyse sırayı pencere ilerletir.
+                if FloatingTour.shared.isUsing(player) { return }
+                close()
+                return fail()
+            }
+        }
     }
 
     private func close() {
