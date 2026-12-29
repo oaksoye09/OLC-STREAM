@@ -1,7 +1,7 @@
 import Foundation
 
 /// Yol idaresinin kendi adresinden herkese açık verdiği kamera.
-public struct TrafficCamera: Identifiable, Hashable, Sendable {
+public struct TrafficCamera: Identifiable, Hashable, Codable, Sendable {
     public let id: String
     public let name: String
     /// Semt veya şehir. Bilinmiyorsa boştur.
@@ -43,7 +43,7 @@ public struct TrafficCamera: Identifiable, Hashable, Sendable {
 
 /// Kameralarını anahtarsız açık veriyle yayınlayan bölgeler.
 /// Görüntüsü en net olan bölge başta durur (28 Aralık 2026 ölçümü: Delaware 1280x720, Londra 352x288).
-public enum CameraRegion: String, CaseIterable, Identifiable, Sendable {
+public enum CameraRegion: String, CaseIterable, Identifiable, Codable, Sendable {
     case turkey = "Türkiye: şehir manzaraları"
     case delaware = "ABD: Delaware"
     case losAngeles = "ABD: Los Angeles"

@@ -34,6 +34,8 @@ struct TrafficCameraTests {
         #expect(CameraRegion.turkishViews.first?.region?.country == "Türkiye")
         #expect(CameraRegion.turkey.area == nil && CameraRegion.iceland.area == nil)
         #expect(cameras.first?.picture?.absoluteString == "https://k.test/a.jpg")
+        // Liste telefonda saklanıp geri okunur.
+        #expect(try JSONDecoder().decode([TrafficCamera].self, from: JSONEncoder().encode(cameras)) == cameras)
     }
 
     @Test func readsAvailableLondonCameras() async throws {
