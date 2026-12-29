@@ -195,6 +195,8 @@ struct RadioEntry: TimelineEntry {
     var song: String?
     var artist: String?
     var isOn = false
+    var isMoving = false
+    var isPinned = false
     var picture: Data?
     var emptyText = "Radyo listesi alınamadı"
     /// Radyolar sıralı veya karışık geziliyorsa.
@@ -213,6 +215,8 @@ struct RadioEntry: TimelineEntry {
         song = playing.song
         artist = playing.artist
         isOn = playing.isOn
+        isMoving = playing.isMoving ?? false
+        isPinned = playing.isPinned ?? false
         picture = playing.picture
     }
 
@@ -424,6 +428,9 @@ private struct RadioWidgetView: View {
         }
     }
 
+    /// Radyolar kendiliğinden geçerken çalanda kalma düğmesi.
+    private var hasPin: Bool { entry.isOn && entry.isMoving }
+
     /// Yazının altında, küçük.
     private var buttons: some View {
         HStack(spacing: 0) {
@@ -432,6 +439,11 @@ private struct RadioWidgetView: View {
             playButton
             if family == .systemSmall { Spacer(minLength: 0) }
             skipButton("Sonraki radyo", symbol: "forward.fill", step: 1)
+            if hasPin {
+                if family == .systemSmall { Spacer(minLength: 0) }
+                Button(intent: PinRadio()) { symbol(entry.isPinned ? "pin.fill" : "pin") }
+                    .accessibilityLabel(entry.isPinned ? "Geçişi sürdür" : "Geçişi durdur")
+            }
         }
         .buttonStyle(.plain)
         .foregroundStyle(isOnPicture ? AnyShapeStyle(Color.white) : AnyShapeStyle(TintShapeStyle()))
@@ -453,7 +465,7 @@ private struct RadioWidgetView: View {
     private var playSymbol: some View { symbol(entry.isOn ? "pause.fill" : "play.fill") }
 
     private func symbol(_ name: String) -> some View {
-        Image(systemName: name).font(.footnote).frame(width: 40, height: 28).contentShape(.rect)
+        Image(systemName: name).font(.footnote).frame(width: hasPin && family == .systemSmall ? 30 : 40, height: 28).contentShape(.rect)
     }
 
     private var pictureSize: CGFloat { family == .systemLarge ? 190 : 52 }

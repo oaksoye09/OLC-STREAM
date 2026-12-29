@@ -9,10 +9,12 @@ import WidgetKit
 struct WeatherWidget: Widget {
     var body: some WidgetConfiguration {
         AppIntentConfiguration(kind: "hava", intent: WeatherChoice.self, provider: WeatherWidgetProvider()) { entry in
-            WeatherWidgetView(entry: entry).modifier(WeatherSky(weather: entry.weather, sun: entry.sun))
+            WeatherWidgetView(entry: entry)
+                .modifier(WeatherSky(weather: entry.weather, sun: entry.sun, background: entry.background))
+                .widgetURL(URL(string: "olcstream://sayfa/hava"))
         }
         .configurationDisplayName("Hava durumu")
-        .description("Bulunduğun yerin havası. Başka bir yer yazmak için widget'a uzun bas.")
+        .description("Bulunduğun yerin havası. Üstündeki iki düğmeyle saatlik ve günlük tahmin arasında geçilir, büyük boyda ikisi birlikte durur. Başka bir yer yazmak için widget'a uzun bas.")
         .supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .accessoryRectangular, .accessoryInline, .accessoryCircular])
     }
 }
@@ -26,21 +28,133 @@ struct WeatherChoice: WidgetConfigurationIntent {
     @Parameter(title: "İl veya ilçe")
     var place: String?
 
+    @Parameter(title: "Arka plan", default: .sky)
+    var background: WeatherBackground
+
+    @Parameter(title: "Simge stili", default: .filled)
+    var symbols: WeatherSymbols
+
+    @Parameter(title: "İki saatte bir", default: false)
+    var isEveryTwoHours: Bool
+
+    @Parameter(title: "Küçük boyda", default: .now)
+    var small: SmallWeather
+
     static var parameterSummary: some ParameterSummary {
         When(\.$isAutomatic, .equalTo, true) {
-            Summary { \.$isAutomatic }
+            Summary {
+                \.$isAutomatic
+                \.$background
+                \.$symbols
+                \.$isEveryTwoHours
+                \.$small
+            }
         } otherwise: {
             Summary {
                 \.$isAutomatic
                 \.$place
+                \.$background
+                \.$symbols
+                \.$isEveryTwoHours
+                \.$small
             }
         }
     }
 }
 
+enum SmallWeather: String, AppEnum {
+    case now, forecast
+
+    static let typeDisplayRepresentation: TypeDisplayRepresentation = "Küçük boyda"
+    static let caseDisplayRepresentations: [SmallWeather: DisplayRepresentation] = [
+        .now: "Şimdiki hava", .forecast: "Saatlik ve günlük",
+    ]
+}
+
+enum WeatherSymbols: String, AppEnum {
+    case filled, outlined
+
+    static let typeDisplayRepresentation: TypeDisplayRepresentation = "Simge stili"
+    static let caseDisplayRepresentations: [WeatherSymbols: DisplayRepresentation] = [.filled: "Dolu", .outlined: "Çizgili"]
+}
+
+enum WeatherBackground: String, AppEnum {
+    case sky, dynamic, system, sunny, warm, rain, navy, light, cloudy, night, plain, black
+
+    static let typeDisplayRepresentation: TypeDisplayRepresentation = "Arka plan"
+    static let caseDisplayRepresentations: [WeatherBackground: DisplayRepresentation] = [
+        .sky: "Gökyüzü resmi", .dynamic: "Dinamik", .system: "Sistem", .sunny: "Güneşli turuncu", .warm: "Sıcak turuncu",
+        .rain: "Yağmur mavisi", .navy: "Yağmur laciverti", .light: "Açık mavi", .cloudy: "Bulut grisi", .night: "Gece moru",
+        .plain: "Sade koyu", .black: "Derin siyah",
+    ]
+
+    /// Dinamikte renk havaya ve gündüz geceye göre seçilir.
+    func colors(for weather: Weather) -> [Color] {
+        let tones = self == .dynamic ? Self.matching(weather).tones : self.tones
+        return [tones.top, tones.bottom].map {
+            Color(red: Double($0 >> 16 & 0xFF) / 255, green: Double($0 >> 8 & 0xFF) / 255, blue: Double($0 & 0xFF) / 255)
+        }
+    }
+
+    private var tones: (top: UInt32, bottom: UInt32) {
+        switch self {
+        case .sky, .dynamic: (0x1F335C, 0x1F335C)
+        case .sunny: (0xC2570C, 0xE08A1E)
+        case .warm: (0x9F1D35, 0xE0602A)
+        case .rain: (0x33389E, 0x3F84C6)
+        case .navy: (0x0D1B45, 0x254C86)
+        case .light: (0x2472BE, 0x4C9BD6)
+        case .cloudy: (0x475263, 0x707D90)
+        case .night: (0x1A0521, 0x6B2499)
+        case .plain: (0x1C1C1E, 0x1C1C1E)
+        case .system, .black: (0, 0)
+        }
+    }
+
+    private static func matching(_ weather: Weather) -> WeatherBackground {
+        switch weather.code {
+        case 51...: weather.isDay ? .rain : .navy
+        case 3...: weather.isDay ? .cloudy : .navy
+        default: weather.isDay ? (weather.temperature >= 30 ? .sunny : .light) : .night
+        }
+    }
+}
+
+/// Widget'taki saatlik ve günlük düğmeleri.
+struct ShowWeatherDays: AppIntent {
+    static let title: LocalizedStringResource = "Saatlik veya günlük tahmin"
+    static let isDiscoverable = false
+    private static let key = "havaGunluk"
+
+    static var isDaily: Bool { UserDefaults.standard.bool(forKey: key) }
+
+    @Parameter(title: "Günlük")
+    var isDaily: Bool
+
+    init() {}
+    init(isDaily: Bool) { self.isDaily = isDaily }
+
+    func perform() async throws -> some IntentResult {
+        UserDefaults.standard.set(isDaily, forKey: Self.key)
+        return .result()
+    }
+}
+
+/// Düğmeye basınca widget yeniden kurulur. Hava o sırada yeniden sorulup bekletmesin diye kısa süre tutulur.
+private actor WeatherMemory {
+    static let shared = WeatherMemory()
+    private var kept: [String: WeatherEntry] = [:]
+
+    func entry(for key: String) -> WeatherEntry? {
+        kept[key].flatMap { Date.now.timeIntervalSince($0.date) < 10 * 60 && $0.weather != nil ? $0 : nil }
+    }
+
+    func keep(_ entry: WeatherEntry, for key: String) { kept[key] = entry }
+}
+
 /// Telefonun yeri. Widget izin soramaz, uygulamada verilen izni kullanır.
 @MainActor
-private final class WidgetLocation: NSObject, CLLocationManagerDelegate {
+final class WidgetLocation: NSObject, CLLocationManagerDelegate {
     private let manager = CLLocationManager()
     private var waiting: CheckedContinuation<CLLocation?, Never>?
 
@@ -85,6 +199,12 @@ struct WeatherEntry: TimelineEntry {
     var weather: Weather?
     var rain: RainForecast?
     var sun: SunPhase?
+    var details: WeatherDetails?
+    var background = WeatherBackground.sky
+    var symbols = WeatherSymbols.filled
+    var isEveryTwoHours = false
+    var isDaily = false
+    var small = SmallWeather.now
     var emptyText = "Uzun bas, Widget'ı Düzenle'den yerini yaz"
 }
 
@@ -98,6 +218,23 @@ struct WeatherWidgetProvider: AppIntentTimelineProvider {
     }
 
     private func entry(for choice: WeatherChoice) async -> WeatherEntry {
+        let key = choice.isAutomatic ? "" : choice.place ?? ""
+        var entry: WeatherEntry
+        if let known = await WeatherMemory.shared.entry(for: key) {
+            entry = known
+        } else {
+            entry = await load(choice)
+            await WeatherMemory.shared.keep(entry, for: key)
+        }
+        entry.background = choice.background
+        entry.symbols = choice.symbols
+        entry.isEveryTwoHours = choice.isEveryTwoHours
+        entry.isDaily = ShowWeatherDays.isDaily
+        entry.small = choice.small
+        return entry
+    }
+
+    private func load(_ choice: WeatherChoice) async -> WeatherEntry {
         var entry = WeatherEntry(date: .now)
         if choice.isAutomatic {
             if let location = await WidgetLocation.current() {
@@ -117,13 +254,15 @@ struct WeatherWidgetProvider: AppIntentTimelineProvider {
     }
 
     private func load(_ location: CLLocation, into entry: inout WeatherEntry) async {
+        let (latitude, longitude) = (location.coordinate.latitude, location.coordinate.longitude)
+        async let details = try? WeatherDetails.load(latitude: latitude, longitude: longitude, http: WidgetFetcher())
+        async let rain = try? RainForecast.load(latitude: latitude, longitude: longitude, http: WidgetFetcher())
         entry.weather = await WeatherProvider.current(
-            latitude: location.coordinate.latitude, longitude: location.coordinate.longitude, chosen: nil, keys: [:],
-            http: WidgetFetcher())?.weather
+            latitude: latitude, longitude: longitude, chosen: nil, keys: [:], http: WidgetFetcher())?.weather
+        entry.details = await details
+        entry.rain = await rain
         if entry.weather == nil { entry.emptyText = "Hava alınamadı" }
-        entry.sun = SunPhase(latitude: location.coordinate.latitude, longitude: location.coordinate.longitude, at: .now)
-        entry.rain = try? await RainForecast.load(
-            latitude: location.coordinate.latitude, longitude: location.coordinate.longitude, http: WidgetFetcher())
+        entry.sun = SunPhase(latitude: latitude, longitude: longitude, at: .now)
     }
 
     /// Uygulamadaki gibi il yerine ilçe.
@@ -138,14 +277,15 @@ struct WeatherWidgetProvider: AppIntentTimelineProvider {
 private struct WeatherSky: ViewModifier {
     let weather: Weather?
     let sun: SunPhase?
+    let background: WeatherBackground
 
     func body(content: Content) -> some View {
-        if weather != nil {
+        if let weather, background != .system {
             content
                 .environment(\.colorScheme, .dark)
                 .shadow(color: .black.opacity(0.45), radius: 3)
                 .containerBackground(for: .widget) {
-                    Color(red: 0.12, green: 0.2, blue: 0.36)
+                    LinearGradient(colors: background.colors(for: weather), startPoint: .topLeading, endPoint: .bottomTrailing)
                         .overlay(alignment: .top) {
                             if let picture {
                                 // Güneş ve ay üsttedir, geniş boyda kırpılmasın.
@@ -163,7 +303,8 @@ private struct WeatherSky: ViewModifier {
     }
 
     private var picture: UIImage? {
-        weather.flatMap { Bundle.main.path(forResource: $0.pictureName(sun: sun), ofType: "jpg") }.flatMap(UIImage.init(contentsOfFile:))
+        guard background == .sky else { return nil }
+        return weather.flatMap { Bundle.main.path(forResource: $0.pictureName(sun: sun), ofType: "jpg") }.flatMap(UIImage.init(contentsOfFile:))
     }
 }
 
@@ -192,66 +333,169 @@ private struct WeatherWidgetView: View {
             }
             .lineLimit(1)
         case .systemMedium, .systemLarge: wide
-        default: small
+        default: if entry.small == .forecast, entry.details != nil { wide } else { small }
         }
+    }
+
+    /// Sistem zemini açık renk olabilir, öbürlerinde yazı beyazdır.
+    private var ink: Color { entry.background == .system ? .primary : .white }
+
+    private func symbol(_ weather: Weather) -> String {
+        entry.symbols == .outlined ? weather.symbol.replacingOccurrences(of: ".fill", with: "") : weather.symbol
     }
 
     private var rainText: String? { entry.rain?.chance.map { "Yağış %\($0)" } }
 
-    /// Saat saat yağış olasılığı.
-    @ViewBuilder
-    private var rainHours: some View {
-        if let hours = entry.rain?.hours.prefix(6), !hours.isEmpty {
-            HStack {
-                Image(systemName: "umbrella.fill").accessibilityLabel("Yağış olasılığı")
-                ForEach(hours) { hour in
-                    VStack(spacing: 1) {
-                        Text("%\(hour.chance)").fontWeight(.semibold)
-                        Text(hour.start, format: .dateTime.hour(.twoDigits(amPM: .omitted)).minute()).foregroundStyle(.white.opacity(0.85))
-                    }
-                    .frame(maxWidth: .infinity)
-                }
-            }
-            .font(.caption2)
-        }
+    private var windText: String? {
+        (entry.details?.wind ?? entry.weather?.wind).map { "\(Int($0.rounded())) km/sa" }
     }
+
+    private var warning: WeatherDetails.Warning? { entry.details?.warnings.first }
 
     @ViewBuilder
     private var wide: some View {
         if let weather = entry.weather, let place = entry.place {
-            let isLarge = family == .systemLarge
-            VStack(alignment: .leading, spacing: 8) {
-                HStack {
-                    Text(place).font(isLarge ? .title2 : .headline)
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(alignment: .top) {
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(family == .systemSmall ? weather.temperatureText : "\(place) \(weather.temperatureText)").font(.headline)
+                        if let warning {
+                            Label(warning.kind.title, systemImage: "exclamationmark.triangle.fill").font(.caption.weight(.semibold)).foregroundStyle(entry.background == .system ? Color.orange : .yellow)
+                        } else {
+                            Text(weather.summary).font(.caption).foregroundStyle(ink.opacity(0.85))
+                        }
+                    }
                     Spacer(minLength: 0)
-                    Text(entry.date, format: .dateTime.weekday(.wide).day().month(.wide)).font(.caption).foregroundStyle(.white.opacity(0.85))
+                    if entry.details != nil, family != .systemLarge { switcher }
                 }
-                Spacer(minLength: 0)
-                HStack(spacing: 16) {
-                    Text(weather.temperatureText).font(.system(size: isLarge ? 96 : 56, weight: .semibold))
-                    if !isLarge { Text(weather.summary).font(.headline) }
+                if let details = entry.details {
+                    if family == .systemLarge {
+                        hours(details)
+                        Divider()
+                        days(details)
+                        facts(details)
+                    } else if entry.isDaily {
+                        days(details)
+                    } else {
+                        hours(details)
+                    }
+                } else {
+                    Spacer(minLength: 0)
+                    Text([rainText, windText].compactMap { $0 }.joined(separator: " · ")).font(.caption)
                 }
-                if isLarge { Text(weather.summary).font(.title) }
-                Spacer(minLength: 0)
-                rainHours
             }
             .lineLimit(1)
-            .minimumScaleFactor(0.6)
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .minimumScaleFactor(0.7)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         } else {
             small
         }
+    }
+
+    private var switcher: some View {
+        HStack(spacing: 0) {
+            part("Saatlik tahmin", symbol: "clock", isDaily: false)
+            part("Günlük tahmin", symbol: "calendar", isDaily: true)
+        }
+        .background(ink.opacity(0.18), in: .capsule)
+    }
+
+    private func part(_ title: String, symbol: String, isDaily: Bool) -> some View {
+        let isChosen = entry.isDaily == isDaily
+        return Button(intent: ShowWeatherDays(isDaily: isDaily)) {
+            Image(systemName: symbol)
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(isChosen ? Color.black.opacity(0.75) : ink)
+                .frame(width: family == .systemSmall ? 30 : 36, height: 26)
+                .background { if isChosen { Capsule().fill(.white.opacity(0.9)) } }
+                .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(title)
+        .accessibilityAddTraits(isChosen ? .isSelected : [])
+    }
+
+    @ViewBuilder
+    private func hours(_ details: WeatherDetails) -> some View {
+        let step = entry.isEveryTwoHours ? 2 : 1
+        let shown = Array(details.hours.enumerated().filter { $0.offset % step == 0 }.map(\.element).prefix(count))
+        TemperatureLine(
+            points: shown.map { hour in
+                let chance = (hour.chance ?? 0) >= 20 ? hour.chance.map { "%\($0)" } : nil
+                return TemperatureLine.Point(temperature: hour.weather.temperature, symbol: symbol(hour.weather), note: chance)
+            }, noteColor: entry.background == .system ? .blue : .cyan, fontSize: family == .systemLarge ? 15 : 12)
+        labels(shown.enumerated().map { index, hour in
+            index == 0 ? "Şimdi" : hour.start.formatted(style(details).hour(.twoDigits(amPM: .omitted)))
+        })
+    }
+
+    /// Bir satıra sığan nokta sayısı.
+    private var count: Int { family == .systemSmall ? 4 : 8 }
+
+    /// Üstte gündüz, altta gece sıcaklıkları.
+    @ViewBuilder
+    private func days(_ details: WeatherDetails) -> some View {
+        let shown = Array(details.days.prefix(count))
+        let size: CGFloat = family == .systemLarge ? 14 : 11
+        VStack(spacing: 0) {
+            TemperatureLine(points: shown.map { TemperatureLine.Point(temperature: $0.high, symbol: symbol($0.weather)) }, fontSize: size)
+            TemperatureLine(
+                points: shown.map {
+                    TemperatureLine.Point(temperature: $0.low, symbol: symbol(Weather(temperature: $0.low, code: $0.code, isDay: false)))
+                }, fontSize: size, isTextBelow: true)
+                .opacity(0.85)
+        }
+        labels(shown.enumerated().map { index, day in index == 0 ? "Bugün" : day.start.formatted(style(details).weekday(.abbreviated)) })
+    }
+
+    private func labels(_ texts: [String]) -> some View {
+        HStack(spacing: 0) {
+            ForEach(Array(texts.enumerated()), id: \.offset) { index, text in
+                Text(text).fontWeight(index == 0 ? .bold : .regular).frame(maxWidth: .infinity)
+            }
+        }
+        .font(.caption2)
+        .foregroundStyle(ink.opacity(0.85))
+    }
+
+    private func style(_ details: WeatherDetails) -> Date.FormatStyle {
+        Date.FormatStyle(locale: Locale(identifier: "tr_TR"), timeZone: details.timeZone)
+    }
+
+    private func facts(_ details: WeatherDetails) -> some View {
+        let facts: [(symbol: String, text: String)] = [
+            details.feelsLike.map { ("thermometer.medium", "Hissedilen \(Int($0.rounded()))°") },
+            windText.map { ("wind", $0) },
+            details.gust.map { ("tornado", "Ani \(Int($0.rounded())) km/sa") },
+            details.humidity.map { ("humidity.fill", "Nem %\($0)") },
+            details.uv.map { ("sun.max", "UV \(Int($0.rounded()))") },
+            details.airQualityLevel.map { ("aqi.medium", "Hava \($0.lowercased())") },
+        ].compactMap { $0 }
+        return LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], alignment: .leading, spacing: 6) {
+            ForEach(facts, id: \.symbol) { fact in Label(fact.text, systemImage: fact.symbol).font(.footnote) }
+        }
+        .padding(.top, 6)
     }
 
     @ViewBuilder
     private var small: some View {
         if let weather = entry.weather, let place = entry.place {
             VStack(alignment: .leading, spacing: 2) {
+                if let warning {
+                    Label(warning.kind.title, systemImage: "exclamationmark.triangle.fill")
+                        .font(.caption.weight(.semibold)).foregroundStyle(entry.background == .system ? Color.orange : .yellow).minimumScaleFactor(0.7)
+                }
                 Spacer(minLength: 0)
                 Text(weather.temperatureText).font(.system(size: 36, weight: .semibold))
                 Text(weather.summary).font(.caption)
-                Text(place).font(.caption).foregroundStyle(.white.opacity(0.85))
-                if let rainText { Text(rainText).font(.caption.weight(.semibold)) }
+                Text(place).font(.caption).foregroundStyle(ink.opacity(0.85))
+                HStack(spacing: 8) {
+                    if let chance = entry.rain?.chance { Label("%\(chance)", systemImage: "umbrella.fill").accessibilityLabel("Yağış olasılığı yüzde \(chance)") }
+                    if let windText { Label(windText, systemImage: "wind") }
+                }
+                .labelStyle(TightLabel())
+                .font(.caption.weight(.semibold))
+                .minimumScaleFactor(0.7)
             }
             .lineLimit(1)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -262,6 +506,16 @@ private struct WeatherWidgetView: View {
             }
             .multilineTextAlignment(.center)
             .foregroundStyle(.secondary)
+        }
+    }
+}
+
+/// Simgeyle yazı arasında dar boşluk.
+private struct TightLabel: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 3) {
+            configuration.icon
+            configuration.title
         }
     }
 }

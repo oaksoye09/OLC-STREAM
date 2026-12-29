@@ -31,6 +31,9 @@ final class AppLinks {
     var requestedTab: MediaKind?
     var requestsDiscover = false
     var requestsCameras = false
+    var requestsWeather = false
+    /// Hava sayfası radar açık gelsin.
+    var requestsRadar = false
 
     /// Widget'tan içeriğe giden adres. Yalnızca hesapta zaten bulunan içerik açılır.
     nonisolated static func url(for item: MediaItem) -> URL? {
@@ -135,6 +138,10 @@ final class AppLinks {
         } else if action == .cameras {
             destination = nil
             requestsCameras = true
+        } else if action == .weather || action == .radar {
+            destination = nil
+            requestsRadar = action == .radar
+            requestsWeather = true
         } else {
             destination = .page(action)
         }
@@ -156,6 +163,8 @@ enum HomeScreenAction: String, CaseIterable, Identifiable {
     case cameras = "kameralar"
     case suggestions = "neIzlesem"
     case followed = "takip"
+    case weather = "hava"
+    case radar = "radar"
 
     static let storageKey = "simgeMenusu"
     static let limit = 4
@@ -177,6 +186,8 @@ enum HomeScreenAction: String, CaseIterable, Identifiable {
         case .cameras: "Kameralar"
         case .suggestions: "Ne izlesem?"
         case .followed: "Takip ettiklerim"
+        case .weather: "Hava durumu"
+        case .radar: "Hava radarı"
         }
     }
 
@@ -195,6 +206,8 @@ enum HomeScreenAction: String, CaseIterable, Identifiable {
         case .cameras: "video"
         case .suggestions: "sparkles.tv"
         case .followed: "bell.badge"
+        case .weather: "cloud.sun"
+        case .radar: "cloud.rain"
         }
     }
 

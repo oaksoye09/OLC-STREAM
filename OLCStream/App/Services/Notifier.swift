@@ -48,6 +48,16 @@ final class Notifier {
             Task { await scheduleRain() }
         }
     }
+    static let warningsKey = "havaUyarilari"
+    private static let warningPrefix = "hava-uyari-"
+    private static let warningDatesKey = "havaUyariSaatleri"
+    /// Fırtına, don ve sis gibi uyarılar.
+    var announcesWarnings: Bool {
+        didSet {
+            defaults.set(announcesWarnings, forKey: Self.warningsKey)
+            Task { await scheduleWarnings() }
+        }
+    }
     /// Yağıştan kaç dakika önce haber verileceği.
     /// Yağmurdan ne kadar önce haber verileceği.
     enum RainLead: String, CaseIterable, Identifiable {
@@ -102,6 +112,7 @@ final class Notifier {
         announcesEpisodes = defaults.object(forKey: Self.episodesKey) as? Bool ?? true
         announcesFilms = defaults.object(forKey: Self.filmsKey) as? Bool ?? true
         announcesRain = defaults.object(forKey: Self.rainKey) as? Bool ?? true
+        announcesWarnings = defaults.object(forKey: Self.warningsKey) as? Bool ?? true
         rainLead = Self.savedRainLead
         genres = Self.savedGenres
         wishes = Self.savedWishes
@@ -285,6 +296,7 @@ final class Notifier {
         isChecking = true
         defer { isChecking = false }
         await scheduleRain()
+        await scheduleWarnings()
         for kind in [MediaKind.movie, .series] {
             guard let catalog = model.catalog(of: kind) else { continue }
             await announce(catalog, kind: kind)
@@ -412,6 +424,39 @@ final class Notifier {
             }
         }
         defaults.set(alerts, forKey: Self.rainAlertsKey)
+    }
+
+    /// Fırtına, don, sis: başlamadan üç saat önce. Aynı uyarı bir buçuk gün yinelenmez.
+    func scheduleWarnings() async {
+        let isOn = isEnabled && announcesWarnings
+        var warnings: [WeatherDetails.Warning] = []
+        if isOn {
+            guard let spot = WeatherModel.lastSpot,
+                let details = try? await WeatherDetails.load(latitude: spot.latitude, longitude: spot.longitude, http: URLSessionFetcher())
+            else { return }
+            warnings = details.warnings
+        }
+        let old = await center.pendingNotificationRequests().map(\.identifier).filter { $0.hasPrefix(Self.warningPrefix) }
+        center.removePendingNotificationRequests(withIdentifiers: old)
+        let now = Date.now
+        // Henüz çıkmamış bildirimin saati ileridedir, o yeniden kurulur.
+        var sent = (defaults.dictionary(forKey: Self.warningDatesKey) as? [String: Date] ?? [:])
+            .filter { $0.value <= now && $0.value > now.addingTimeInterval(-36 * 60 * 60) }
+        for warning in warnings where sent[warning.kind.rawValue] == nil {
+            let date = max(now.addingTimeInterval(1), warning.start.addingTimeInterval(-3 * 60 * 60))
+            let time = warning.start > now ? "Saat \(warning.start.formatted(date: .omitted, time: .shortened)) civarında bekleniyor." : "Şu an etkili."
+            let measure = warning.measure.map { $0 + "." }
+            let content = UNMutableNotificationContent()
+            content.title = "\(warning.kind.title) uyarısı"
+            content.body = [time, measure, warning.kind.advice].compactMap { $0 }.joined(separator: " ")
+            content.sound = (7..<23).contains(Calendar.current.component(.hour, from: date)) ? .default : nil
+            try? await center.add(
+                UNNotificationRequest(
+                    identifier: Self.warningPrefix + warning.kind.rawValue, content: content,
+                    trigger: UNTimeIntervalNotificationTrigger(timeInterval: max(1, date.timeIntervalSinceNow), repeats: false)))
+            sent[warning.kind.rawValue] = date
+        }
+        defaults.set(sent, forKey: Self.warningDatesKey)
     }
 
     private func removeRain() async {

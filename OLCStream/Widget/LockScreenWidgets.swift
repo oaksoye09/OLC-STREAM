@@ -9,6 +9,7 @@ struct LockScreenWidgets: WidgetBundle {
         ChannelsWidget()
         AiringWidget()
         ShortcutButtonWidget()
+        RadarWidget()
     }
 }
 

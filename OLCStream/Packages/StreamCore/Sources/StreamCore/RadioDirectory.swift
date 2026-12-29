@@ -83,7 +83,7 @@ public struct RadioDirectory: Sendable {
             let (first, second) = ($0.station.country == "TR", $1.station.country == "TR")
             return first == second ? $0.clicks > $1.clicks : first
         }
-        return Self.playable(sorted).filter { $0.genres.contains(genre) }
+        return genre.unmixed(Self.playable(sorted).filter { $0.genres.contains(genre) })
     }
 
     private func search(_ filter: String, limit: Int) async throws -> [Station] {

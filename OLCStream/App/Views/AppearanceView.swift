@@ -72,6 +72,7 @@ struct AppIconView: View {
             themes("Klasik", "Ay, güneş ve yıldızlar.", IconTheme.classic)
             themes("Ay ve yıldız", "Hilalin içinde play.", IconTheme.moons)
             themes("Manzaralar", "Kapadokya'dan Boğaz'a.", IconTheme.views)
+            themes("Gökyüzü renkleri", "Şafaktan geceye yumuşak geçişler.", IconTheme.sky)
             themes("Ekran ve müzik", "Sinema, televizyon ve plak.", IconTheme.screen)
             Section {
                 grid {

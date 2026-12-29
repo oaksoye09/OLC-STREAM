@@ -150,6 +150,16 @@ enum IconTheme: String, CaseIterable, Identifiable {
     case desert = "col"
     case sailboat = "yelkenli"
     case snow = "karli"
+    case peach = "seftali"
+    case flame = "alev"
+    case nightPurple = "gecemoru"
+    case rainBlue = "yagmurmavisi"
+    case cloudGray = "bulutgrisi"
+    case sunlight = "gunisigi"
+    case nebula = "bulutsu"
+    case nebulaLight = "bulutsuisik"
+    case glowingNight = "parlayangece"
+    case northBlue = "kuzeymavisi"
 
     /// Boşsa renkli simge kullanılır.
     static let storageKey = "simgeTemasi"
@@ -164,6 +174,10 @@ enum IconTheme: String, CaseIterable, Identifiable {
         .wheatfield, .greatWave, .sunrise, .parasol, .scream, .kiss,
     ]
     static let classic: [IconTheme] = [.moon, .sun, .stars, .daylight, .forest, .desert, .sailboat, .snow]
+
+    static let sky: [IconTheme] = [.peach, .flame, .nightPurple, .rainBlue, .cloudGray,
+        .sunlight, .nebula, .nebulaLight, .glowingNight, .northBlue,
+    ]
 
     static var chosen: IconTheme? {
         UserDefaults.standard.string(forKey: storageKey).flatMap(IconTheme.init)
@@ -214,6 +228,16 @@ enum IconTheme: String, CaseIterable, Identifiable {
         case .desert: "Çöl"
         case .sailboat: "Yelkenli"
         case .snow: "Karlı köy"
+        case .peach: "Şeftali"
+        case .flame: "Alev"
+        case .nightPurple: "Gece moru"
+        case .rainBlue: "Yağmur mavisi"
+        case .cloudGray: "Bulut grisi"
+        case .sunlight: "Gün ışığı"
+        case .nebula: "Bulutsu"
+        case .nebulaLight: "Bulutsu ışığı"
+        case .glowingNight: "Parlayan gece"
+        case .northBlue: "Kuzey mavisi"
         }
     }
 }
@@ -225,6 +249,7 @@ enum IconGroup: String, CaseIterable, Identifiable {
     case moons = "ay"
     case views = "manzara"
     case screen = "ekran"
+    case sky = "gokyuzu"
     case colors = "renk"
 
     /// Karışığa girmeyen gruplar, virgülle ayrılır.
@@ -248,6 +273,7 @@ enum IconGroup: String, CaseIterable, Identifiable {
         case .moons: "Ay ve yıldız"
         case .views: "Manzaralar"
         case .screen: "Ekran ve müzik"
+        case .sky: "Gökyüzü renkleri"
         case .colors: "Renkler"
         }
     }
@@ -259,6 +285,7 @@ enum IconGroup: String, CaseIterable, Identifiable {
         case .moons: IconTheme.moons
         case .views: IconTheme.views
         case .screen: IconTheme.screen
+        case .sky: IconTheme.sky
         case .colors: []
         }
     }

@@ -41,6 +41,25 @@ final class WeatherModel: NSObject {
     /// Gösterilen havanın geldiği yer.
     private(set) var provider: WeatherProvider?
     private(set) var isDenied = false
+    /// Rüzgâr, saatlik ve on günlük tahmin, uyarılar.
+    private(set) var details: WeatherDetails?
+
+    static let feelsKey = "havaHissedilen"
+    static let hourExtraKey = "havaSaatlikBilgi"
+    static let hidesWarningsKey = "havaUyariGizle"
+
+    /// Tahminin ve radarın sorulduğu yer.
+    var spot: (latitude: Double, longitude: Double)? {
+        if let place { return (place.latitude, place.longitude) }
+        return isFixed ? (41, 29) : Self.lastSpot
+    }
+
+    /// Seçime göre ölçülen veya hissedilen sıcaklık.
+    func temperatureText(feels: Bool) -> String? {
+        guard let weather else { return nil }
+        guard feels, let feelsLike = details?.feelsLike else { return weather.temperatureText }
+        return "\(Int(feelsLike.rounded()))°"
+    }
 
     @ObservationIgnored private let http: any HTTPFetching
     /// Hazır içerikle açılan ekranlarda konum sorulmaz.
@@ -100,6 +119,7 @@ final class WeatherModel: NSObject {
         weather = nil
         city = nil
         rainChance = nil
+        details = nil
         provider = nil
         UserDefaults.standard.removeObject(forKey: Self.lastDateKey)
         reload()
@@ -107,6 +127,11 @@ final class WeatherModel: NSObject {
 
     /// Hava yarım saatten eskiyse yenilenir. Gerekirse konum izni sorulur.
     func refresh() {
+        #if DEBUG
+        if isFixed, details == nil {
+            Task { details = try? await WeatherDetails.load(latitude: 41, longitude: 29, http: URLSessionFetcher()) }
+        }
+        #endif
         guard !isFixed, Date.now.timeIntervalSince(updated) > 30 * 60 else { return }
         if let place {
             Task { await load(CLLocation(latitude: place.latitude, longitude: place.longitude), name: place.name) }
@@ -168,6 +193,7 @@ final class WeatherModel: NSObject {
         let coordinate = location.coordinate
         let defaults = UserDefaults.standard
         defaults.set([coordinate.latitude, coordinate.longitude].map { ($0 * 10).rounded() / 10 }, forKey: Self.lastSpotKey)
+        async let newDetails = try? WeatherDetails.load(latitude: coordinate.latitude, longitude: coordinate.longitude, http: http)
         let report = await WeatherProvider.current(
             latitude: coordinate.latitude, longitude: coordinate.longitude,
             chosen: WeatherProvider(rawValue: defaults.string(forKey: Self.providerKey) ?? ""),
@@ -189,6 +215,9 @@ final class WeatherModel: NSObject {
         let forecast = try? await RainForecast.load(latitude: coordinate.latitude, longitude: coordinate.longitude, http: http)
         guard current == request else { return }
         rainChance = forecast?.chance
+        let latest = await newDetails
+        guard current == request else { return }
+        details = latest ?? details
         if let name {
             city = name
             return
