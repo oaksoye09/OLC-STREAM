@@ -60,6 +60,13 @@ final class RadioPlayer {
     private(set) var tourRequests = 0
     @ObservationIgnored private var scanning: Task<Void, Never>?
     @ObservationIgnored private var skipsStation = false
+    /// Gezilen radyolar ve sıradaki yer. Widget'tan çalarken değiştirilebilir.
+    @ObservationIgnored private var scanOrder: [RadioStation] = []
+    @ObservationIgnored private var scanIndex = 0
+    @ObservationIgnored private var scanSeconds: Double?
+    /// Widget'ın gezdirdiği radyolar, karıştırılmamış sırayla.
+    @ObservationIgnored private var tourStations: [RadioStation] = []
+    @ObservationIgnored private var isTourShuffled = false
     /// Kartlar ekran kilitliyken veya uygulama arka plandayken sesle sürüyor.
     @ObservationIgnored private(set) var isLockTour = false
     @ObservationIgnored private var lockTracks: [LockTrack] = []
@@ -123,31 +130,54 @@ final class RadioPlayer {
         stay()
         guard !stations.isEmpty else { return }
         isScanning = true
+        scanOrder = stations
+        scanSeconds = seconds
         scanning = Task { [weak self] in
             var hasSound: Bool
             repeat {
                 hasSound = false
-                for station in stations {
+                self?.scanIndex = 0
+                while true {
                     guard let self, !Task.isCancelled else { return }
+                    guard scanOrder.indices.contains(scanIndex) else { break }
+                    let station = scanOrder[scanIndex]
                     skipsStation = false
                     // İki radyo arasında ses yokken iPhone uygulamayı uyutmasın.
                     stayAwake()
-                    tune(to: station, in: stations)
+                    tune(to: station, in: scanOrder)
                     var heard = 0
-                    let wanted = Int((seconds ?? CardDuration.seconds(or: 10)) * 4)
-                    // Açılmayan radyoda 8 saniyeden çok beklenmez.
-                    for step in 0..<(wanted + 32) where heard < wanted {
+                    var step = 0
+                    // Süre çalarken değişebilir, bu yüzden her adımda yeniden okunur.
+                    while true {
+                        let wanted = Int((scanSeconds ?? CardDuration.seconds(or: 10)) * 4)
+                        guard heard < wanted, step < wanted + 32 else { break }
                         guard (try? await Task.sleep(for: .milliseconds(250))) != nil else { return }
                         if phase == .playing { heard += 1 }
+                        // Açılmayan radyoda 8 saniyeden çok beklenmez.
                         if skipsStation || phase == .failed || (heard == 0 && step >= 32) { break }
+                        step += 1
                     }
                     if heard > 0 { hasSound = true }
+                    scanIndex += 1
                 }
                 // Hiçbiri açılmadıysa internet yoktur, boşuna dönülmez.
             } while repeats && hasSound
             self?.isScanning = false
             self?.allowSleep()
         }
+    }
+
+    /// Widget'tan süre veya sıra değişince çalan radyo kesilmez, yalnızca sonrakiler değişir.
+    func change(_ tour: RadioTour) {
+        guard isScanning, !isLockTour, !tourStations.isEmpty else { return }
+        scanSeconds = Double(max(5, tour.seconds))
+        guard tour.isShuffled != isTourShuffled else { return }
+        isTourShuffled = tour.isShuffled
+        let first = tourStations.firstIndex { $0.id == station?.id } ?? 0
+        let rest = Array(tourStations[(first + 1)...] + tourStations[..<first])
+        scanOrder = [tourStations[first]] + (tour.isShuffled ? rest.shuffled() : rest)
+        scanIndex = 0
+        list = scanOrder
     }
 
     /// Gezerken sıradakine hemen geçer.
@@ -291,6 +321,7 @@ final class RadioPlayer {
         scanning = nil
         isScanning = false
         isTouring = false
+        tourStations = []
     }
 
     private func tune(to station: RadioStation, in list: [RadioStation]) {
@@ -336,6 +367,7 @@ final class RadioPlayer {
             }
         // Liste alınamazsa favoriler çalınır.
         var stations = Array((found.flatMap { $0.isEmpty ? nil : $0 } ?? favorites).prefix(200))
+        let unshuffled = stations
         if tour.isShuffled {
             stations.shuffle()
         } else if let current = stations.firstIndex(where: { $0.id == station?.id }) {
@@ -343,6 +375,8 @@ final class RadioPlayer {
             stations = Array(stations[current...] + stations[..<current])
         }
         scan(stations, seconds: Double(max(5, tour.seconds)), repeats: true)
+        tourStations = unshuffled
+        isTourShuffled = tour.isShuffled
         // iPhone, düğmenin işi bitince uygulamayı uyutabilir: ses gelene kadar beklenir.
         for _ in 0..<40 where isScanning && phase != .playing {
             guard (try? await Task.sleep(for: .milliseconds(250))) != nil else { return }
