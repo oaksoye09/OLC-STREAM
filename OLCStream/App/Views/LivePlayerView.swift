@@ -39,7 +39,11 @@ struct LivePlayerView: View {
     /// Her dokunuşta artar, denetimlerin gizlenme süresini baştan başlatır.
     @State private var interactions = 0
 
-    init(item: MediaItem) {
+    /// Listenin üstünde açıldıysa açık kanalı listeye bildirir.
+    private let follows: Binding<MediaItem?>?
+
+    init(item: MediaItem, follows: Binding<MediaItem?>? = nil) {
+        self.follows = follows
         _channel = State(initialValue: item)
         _stream = State(initialValue: item)
         _channels = State(initialValue: [item])
@@ -195,6 +199,7 @@ struct LivePlayerView: View {
         guard next.id != channel.id else { return }
         previousChannel = channel
         channel = next
+        follows?.wrappedValue = next
         open(next)
     }
 

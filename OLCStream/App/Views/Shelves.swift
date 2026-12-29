@@ -104,7 +104,7 @@ struct ChannelCard: View {
     let item: MediaItem
 
     var body: some View {
-        NavigationLink(value: item) {
+        MediaLink(item: item) {
             VStack(spacing: 6) {
                 Artwork(item: item)
                     .frame(width: 92, height: 92)
