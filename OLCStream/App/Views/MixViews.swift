@@ -143,7 +143,7 @@ struct MixCarousel<Item: Identifiable, Accessory: View, Card: View>: View where 
             let time = UIApplication.shared.beginBackgroundTask()
             Task {
                 try? await Task.sleep(for: .seconds(1))
-                if UIApplication.shared.applicationState == .background, !floating.isOn {
+                if UIApplication.shared.applicationState == .background, !floating.adoptOpenWindow(owner) {
                     floating.disarm(owner)
                     continueWithSound(from: current)
                 }
