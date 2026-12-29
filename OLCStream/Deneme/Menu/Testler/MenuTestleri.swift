@@ -94,31 +94,26 @@ final class MenuTestleri: XCTestCase {
         XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Örnek Kanal 1'")).firstMatch.isHittable)
     }
 
-    /// Canlı > Spor > kategori aynı sayfada açılır, oradan açılan kanal yatayda bütün ekranı kaplar.
+    /// Canlı'da kategoriler yana kayar, seçilenin kanalları aynı sayfada listelenir, kanal yatayda bütün ekranı kaplar.
     @MainActor
     func testGruptanKanal() {
         let app = open("canli")
+        let player = app.buttons["Kalite, kaynak ve oynatıcı"].firstMatch
+        XCTAssert(player.waitForExistence(timeout: 30))
         let group = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Spor,'")).firstMatch
-        XCTAssert(group.waitForExistence(timeout: 30))
-        // Üstteki sıralar sonradan gelip satırı kaydırır, erken dokunuş kanal kartına denk gelir.
-        sleep(8)
-        // Hızlı kaydırma satırı atlayıp geçer, kısa ve yavaş sürüklenir.
-        for _ in 0..<16 where !group.isHittable {
-            app.coordinate(withNormalizedOffset: CGVector(dx: 0.05, dy: 0.75))
-                .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.05, dy: 0.45)))
-        }
-        save("grup-satiri", app)
+        XCTAssert(group.waitForExistence(timeout: 10))
+        sleep(5)
+        save("kategoriler-yana", app)
         group.tap()
         let category = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'bein'")).firstMatch
         XCTAssert(category.waitForExistence(timeout: 10))
-        // Sayfaya girince ilk kanal listenin üstünde kendiliğinden açılır.
-        XCTAssert(app.buttons["Kalite, kaynak ve oynatıcı"].firstMatch.waitForExistence(timeout: 15))
         save("grup", app)
         category.tap()
+        sleep(1)
         save("grup-acik", app)
         let channels = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Örnek Kanal'")).allElementsBoundByIndex
         channels.last { $0.isHittable }?.tap()
-        XCTAssert(app.buttons["Kalite, kaynak ve oynatıcı"].firstMatch.waitForExistence(timeout: 15))
+        XCTAssert(player.waitForExistence(timeout: 15))
         save("grup-kanal", app)
         XCUIDevice.shared.orientation = .landscapeLeft
         sleep(3)
