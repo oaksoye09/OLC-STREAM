@@ -49,24 +49,22 @@ final class Notifier {
         }
     }
     /// Yağıştan kaç dakika önce haber verileceği.
+    /// Yağmurdan ne kadar önce haber verileceği.
     enum RainLead: String, CaseIterable, Identifiable {
-        case both, hour, halfHour
+        case quarterHour, halfHour, hour, twoHours, threeHours, sixHours
 
         var id: Self { self }
-        var minutes: [Double] {
+        var minutes: Double {
             switch self {
-            case .both: [60, 30]
-            case .hour: [60]
-            case .halfHour: [30]
+            case .quarterHour: 15
+            case .halfHour: 30
+            case .hour: 60
+            case .twoHours: 120
+            case .threeHours: 180
+            case .sixHours: 360
             }
         }
-        var title: String {
-            switch self {
-            case .both: "1 saat ve yarım saat önce"
-            case .hour: "1 saat önce"
-            case .halfHour: "Yarım saat önce"
-            }
-        }
+        var title: String { minutes < 60 ? "\(Int(minutes)) dakika önce" : "\(Int(minutes / 60)) saat önce" }
     }
 
     var rainLead: RainLead {
@@ -76,7 +74,7 @@ final class Notifier {
         }
     }
     private static var savedRainLead: RainLead {
-        UserDefaults.standard.string(forKey: rainLeadKey).flatMap(RainLead.init) ?? .both
+        UserDefaults.standard.string(forKey: rainLeadKey).flatMap(RainLead.init) ?? .hour
     }
     /// Takip edilen bir programın yaklaşan yayını.
     struct Match: Identifiable {
@@ -393,11 +391,12 @@ final class Notifier {
         await removeRain()
         guard isEnabled, announcesRain else { return }
         let now = Date.now
+        let lead = rainLead.minutes * 60
         // Son saatlerde haber verildiyse az kalan yağmur için yeniden uyarmaz.
-        var alerts = (defaults.array(forKey: Self.rainAlertsKey) as? [Date] ?? []).filter { $0 <= now && $0 > now.addingTimeInterval(-3 * 60 * 60) }
+        var alerts = (defaults.array(forKey: Self.rainAlertsKey) as? [Date] ?? []).filter { $0 <= now && $0 > now.addingTimeInterval(-lead - 3 * 60 * 60) }
         let wasAlerted = !alerts.isEmpty
         for spell in forecast.spells {
-            var dates = rainLead.minutes.map { spell.start.addingTimeInterval(-$0 * 60) }.filter { $0 > now }
+            var dates = [spell.start.addingTimeInterval(-lead)].filter { $0 > now }
             if dates.isEmpty, !wasAlerted { dates = [now.addingTimeInterval(1)] }
             for date in dates {
                 let content = UNMutableNotificationContent()
