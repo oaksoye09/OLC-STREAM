@@ -143,14 +143,19 @@ final class WeatherModel: NSObject {
         UserDefaults.standard.data(forKey: placeKey).flatMap { try? JSONDecoder().decode(Place.self, from: $0) }
     }
 
-    /// Yazılan il veya ilçeyi bulur, konum izni gerektirmez. Bulunamazsa `false` döner.
-    func choosePlace(_ text: String) async -> Bool {
+    /// Yazılan il veya ilçeyi bulur, konum izni gerektirmez.
+    func findPlace(_ text: String) async -> Place? {
         guard let found = try? await CLGeocoder().geocodeAddressString(text).first, let location = found.location
-        else { return false }
+        else { return nil }
         let name = [found.subLocality, found.subAdministrativeArea, found.locality, found.administrativeArea]
             .compactMap { $0 }.first { $0.searchKey == text.searchKey }
-        let new = Place(
+        return Place(
             name: name ?? found.locality ?? text, latitude: location.coordinate.latitude, longitude: location.coordinate.longitude)
+    }
+
+    /// Yazılan yeri listeye ekleyip seçer. Bulunamazsa `false` döner.
+    func choosePlace(_ text: String) async -> Bool {
+        guard let new = await findPlace(text) else { return false }
         if !places.contains(new) {
             places.append(new)
             savePlaces()

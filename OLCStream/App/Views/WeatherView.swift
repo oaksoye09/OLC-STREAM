@@ -118,7 +118,7 @@ struct WeatherView: View {
                     NavigationStack {
                         ClimateView(latitude: spot.latitude, longitude: spot.longitude, timeZone: model.details?.timeZone ?? .current)
                     }
-                    .presentationDetents([.height(440)])
+                    .presentationDetents([.height(480)])
                     .presentationDragIndicator(.visible)
                 }
             }

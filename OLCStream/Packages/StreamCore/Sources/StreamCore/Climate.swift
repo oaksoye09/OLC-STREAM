@@ -15,6 +15,8 @@ public struct Climate: Equatable, Sendable {
     }
 
     public let months: [Month]
+    /// Yerin saat dilimi, güneşin saatleri için.
+    public let timeZone: TimeZone?
 
     public static func load(latitude: Double, longitude: Double, http: any HTTPFetching, now: Date = .now) async throws -> Climate {
         func rounded(_ degrees: Double) -> String { String((degrees * 10).rounded() / 10) }
@@ -30,7 +32,9 @@ public struct Climate: Equatable, Sendable {
     }
 
     init(data: Data) throws {
-        let days = try JSONDecoder().decode(Answer.self, from: data).daily
+        let answer = try JSONDecoder().decode(Answer.self, from: data)
+        let days = answer.daily
+        timeZone = answer.timezone.flatMap { TimeZone(identifier: $0) }
         let count = [
             days.time.count, days.temperature_2m_max.count, days.temperature_2m_min.count, days.precipitation_sum.count, days.sunshine_duration.count,
         ].min() ?? 0
@@ -55,5 +59,6 @@ public struct Climate: Equatable, Sendable {
             let temperature_2m_max, temperature_2m_min, precipitation_sum, sunshine_duration: [Double?]
         }
         let daily: Days
+        let timezone: String?
     }
 }
