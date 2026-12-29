@@ -70,6 +70,7 @@ struct EmbeddedScreen: View {
         VStack {
             HStack(spacing: 20) {
                 Spacer()
+                RatioButton { interactions += 1 }
                 if playback.offersFloating { button("Küçük pencere", "pip.enter", action: toggleFloating) }
                 trackMenus
             }

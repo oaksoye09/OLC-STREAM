@@ -8,14 +8,56 @@ extension View {
     func changesRatioByTouch(isSystemPlayer: Bool = false) -> some View { modifier(RatioGestures(isSystemPlayer: isSystemPlayer)) }
 }
 
-private struct RatioGestures: ViewModifier {
-    /// Bütün oynatıcıların yapabildikleri. Ötekiler ayarlardan seçilir.
-    private static let choices: [PictureRatio] = [.automatic, .fit, .stretch]
+extension PictureRatio {
+    /// Bütün oynatıcıların yapabildikleri. iPhone'un kendi oynatıcısı ötekileri yapamaz.
+    static let common: [PictureRatio] = [.automatic, .fit, .stretch]
 
+    fileprivate var symbol: String? {
+        switch self {
+        case .automatic: "aspectratio"
+        case .fit: "rectangle.inset.filled"
+        case .stretch: "rectangle.arrowtriangle.2.outward"
+        case .standard, .wide, .cinema: nil
+        }
+    }
+}
+
+/// Her basışta sıradaki orana geçer, simgesi seçili oranı gösterir.
+struct RatioButton: View {
+    var choices = PictureRatio.allCases
+    /// Düğmeler gizlenmesin diye basıldığını bildirir.
+    var pressed: () -> Void = {}
+    @AppStorage(PictureRatio.storageKey) private var ratio = PictureRatio.automatic
+
+    var body: some View {
+        Button {
+            let index = choices.firstIndex(of: ratio) ?? -1
+            ratio = choices[(index + 1) % choices.count]
+            pressed()
+        } label: {
+            if let symbol = ratio.symbol {
+                Image(systemName: symbol)
+            } else {
+                Text(ratio.name)
+                    .font(.caption2.weight(.bold))
+                    .padding(.horizontal, 4)
+                    .padding(.vertical, 2)
+                    .overlay { RoundedRectangle(cornerRadius: 4).stroke(lineWidth: 1.5) }
+            }
+        }
+        .frame(minWidth: 32, minHeight: 32)
+        .contentShape(.rect)
+        .accessibilityLabel("Görüntü oranı")
+        .accessibilityValue(ratio.name)
+    }
+}
+
+private struct RatioGestures: ViewModifier {
     let isSystemPlayer: Bool
     @AppStorage(PictureRatio.storageKey) private var ratio = PictureRatio.automatic
     @State private var shown: PictureRatio?
     @State private var changes = 0
+    @State private var showings = 0
 
     func body(content: Content) -> some View {
         tappable(content)
@@ -33,7 +75,9 @@ private struct RatioGestures: ViewModifier {
                 }
             }
             .sensoryFeedback(.selection, trigger: changes)
-            .task(id: changes) {
+            // Düğmeyle ya da ayarlardan değişince de adı görünür.
+            .onChange(of: ratio) { show(ratio) }
+            .task(id: showings) {
                 guard shown != nil, (try? await Task.sleep(for: .seconds(1.2))) != nil else { return }
                 withAnimation { shown = nil }
             }
@@ -46,7 +90,7 @@ private struct RatioGestures: ViewModifier {
     }
 
     private func change(_ move: TouchCatcher.Move) {
-        let choices = Self.choices
+        let choices = PictureRatio.common
         let index = choices.firstIndex(of: ratio)
         let next: PictureRatio =
             switch move {
@@ -55,8 +99,14 @@ private struct RatioGestures: ViewModifier {
             case .close: choices[max((index ?? 0) - 1, 0)]
             }
         ratio = next
-        withAnimation(.easeOut(duration: 0.15)) { shown = next }
         changes += 1
+        // Son seçenekteyken oran değişmez, adı yine de görünür.
+        show(next)
+    }
+
+    private func show(_ ratio: PictureRatio) {
+        withAnimation(.easeOut(duration: 0.15)) { shown = ratio }
+        showings += 1
     }
 }
 

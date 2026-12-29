@@ -182,6 +182,7 @@ private struct PlayerSurface: View {
     let ended: () -> Void
     @AppStorage(PlayerEngine.storageKey) private var engine = ""
     @AppStorage(PictureRatio.storageKey) private var ratio = PictureRatio.automatic
+    @AppStorage(PictureEnhancement.storageKey) private var enhances = false
     @AppStorage(LiveSettings.controlSeconds) private var controlSeconds = LiveSettings.defaultControlSeconds
     @State private var screen = ScreenShape.shared
     @Environment(WeatherModel.self) private var weather
@@ -265,6 +266,8 @@ private struct PlayerSurface: View {
             }
         }
         .toolbar {
+            // Öteki oynatıcılarda bu düğme görüntünün üstündedir.
+            if playback.embedded == nil { RatioButton(choices: PictureRatio.common) { touches += 1 } }
             Button(screen.isLandscape ? "Dik çevir" : "Yan çevir", systemImage: "rotate.right") {
                 LivePlayerView.rotate(to: screen.isLandscape ? .portrait : .landscape)
             }
@@ -312,6 +315,7 @@ private struct PlayerSurface: View {
     /// Altyazı ve durdurunca çıkan bilgi, iPhone'un oynatıcısının kendi katmanına konur.
     private var overlay: some View {
         ZStack {
+            if enhances { EnhancedVideo(player: playback.player, ratio: ratio) }
             if let camera = about.camera, !playback.hasPlayed { CameraPoster(camera: camera) }
             // Oynatıcının kendi düğmeleri köşelerdedir. Bu katman uygulamanın ortamını almaz, hava elden verilir.
             PlacedClockWeather(usual: .top, bottomSpace: 70).environment(weather)
@@ -532,7 +536,8 @@ private final class Playback {
             return
         }
         hasStarted = true
-        guard let next = engines.removeFirst().makeEmbedded(url: url, sendsToTV: true) else { return openSystem(url) }
+        guard let next = engines.removeFirst().makeEmbedded(
+            url: url, buffer: PlaybackStability.filmBuffer, sendsToTV: true) else { return openSystem(url) }
         var hasChosenAudio = false
         next.phaseChanged = { [weak self, weak next] phase in
             guard let self else { return }

@@ -33,6 +33,7 @@ struct PlayerSettingsView: View {
     @State private var connections: String?
     @AppStorage(PauseInfo.enabledKey) private var showsPauseInfo = true
     @AppStorage(PlayerLevels.enabledKey) private var changesLevels = true
+    @AppStorage(PictureEnhancement.storageKey) private var enhances = false
     @Environment(\.dismiss) private var dismiss
     /// Oynatıcının parçaları değişince liste yeniden okunur.
     @State private var changes = 0
@@ -104,6 +105,13 @@ struct PlayerSettingsView: View {
                     }
                 } footer: {
                     Text("Oynatıcı değişince video kaldığın yerden sürer. HDR için AVPlayer veya KSPlayer, Dolby Atmos için AVPlayer gerekir. \"Otomatik\" uygun olanı kendisi seçer.")
+                }
+                if embedded == nil {
+                    Section {
+                        Toggle(PictureEnhancement.name, isOn: $enhances)
+                    } footer: {
+                        Text("Görüntüyü büyütüp keskinleştirir, renkleri biraz canlandırır. En çok düşük çözünürlüklü yayında fark eder, daha çok pil harcar. HDR'de çalışmaz.")
+                    }
                 }
                 Section {
                     Toggle(PlayerLevels.label, isOn: $changesLevels)

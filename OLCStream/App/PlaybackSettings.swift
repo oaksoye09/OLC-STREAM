@@ -42,6 +42,41 @@ enum LiveSettings {
     }
 }
 
+/// Yayının ne kadar biriktirilip oynatılacağı. Çok biriktirmek geç açar ama az dondurur.
+enum PlaybackStability: String, CaseIterable, Identifiable {
+    case low
+    case normal
+    case high
+    case highest
+
+    var id: Self { self }
+
+    var name: String {
+        switch self {
+        case .low: "Düşük gecikme"
+        case .normal: "Normal"
+        case .high: "Yüksek"
+        case .highest: "En yüksek"
+        }
+    }
+
+    var buffer: Int {
+        switch self {
+        case .low, .normal: 0
+        case .high: 10
+        case .highest: 30
+        }
+    }
+
+    /// Eski sürümde saniye seçilmiş olabilir, en yakın seçenek gösterilir.
+    init(buffer: Int, opensFast: Bool) {
+        self = buffer >= 20 ? .highest : buffer > 0 ? .high : opensFast ? .low : .normal
+    }
+
+    /// Film sardırınca da yeniden birikir, bu yüzden uzun süre beklenmez.
+    static var filmBuffer: Int { min(LiveSettings.bufferSeconds, 10) }
+}
+
 /// Canlı sekmesi ilk açıldığında gidilecek yer.
 enum LiveOpening: String, CaseIterable, Identifiable {
     case home
