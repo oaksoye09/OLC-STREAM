@@ -559,6 +559,9 @@ struct TitlePreview: View {
     @State private var embedded: VLCPlayback?
     /// iPhone'un oynatıcısının açamadığı sunucular, dosya türüne göre. Sonraki filmler beklemeden VLC ile başlar.
     @MainActor private static var embeddedHosts: Set<String> = []
+    /// Başlıkların kalınan saniyesi. Başka sekmeden dönünce aynı bölüm baştan oynamasın diye uygulama açıkken tutulur.
+    @MainActor private static var places: [String: Double] = [:]
+    @State private var hasStarted = false
 
     var body: some View {
         ZStack {
@@ -578,6 +581,7 @@ struct TitlePreview: View {
                 // Açılmayan başlığın önünde uzun beklenmez.
                 guard start.duration(to: .now) < .seconds(12) else { break }
                 if let url = await address(of: copy), !Task.isCancelled, await play(url) {
+                    hasStarted = true
                     FloatingTour.shared.offer(embedded == nil ? player : nil, id: item.id)
                     NotificationCenter.default.post(name: .previewStarted, object: item.id)
                     return onReady()
@@ -600,7 +604,18 @@ struct TitlePreview: View {
         .onDisappear(perform: close)
     }
 
+    /// Kalınan yer, yoksa jeneriği geçen bir yer.
+    private func start(in length: Double) -> Double {
+        if let place = Self.places[item.id], place < length * 0.95 { return place }
+        return length * 0.15
+    }
+
     private func close() {
+        if hasStarted {
+            hasStarted = false
+            let place = embedded?.time ?? player.currentTime().seconds
+            if place.isFinite, place > 0 { Self.places[item.id] = place }
+        }
         // Kart küçük pencereye geçtiyse orada oynamayı sürdürür.
         if FloatingTour.shared.isUsing(player) { return }
         player.replaceCurrentItem(with: nil)
@@ -633,7 +648,7 @@ struct TitlePreview: View {
             if await waits(5, for: { stream.presentationSize != .zero }, orUntil: { stream.status == .failed }) {
                 let length = stream.duration.seconds
                 if length.isFinite, length > 0 {
-                    await player.seek(to: CMTime(seconds: length * 0.15, preferredTimescale: 600))
+                    await player.seek(to: CMTime(seconds: start(in: length), preferredTimescale: 600))
                 }
                 return !Task.isCancelled
             }
@@ -649,7 +664,7 @@ struct TitlePreview: View {
             return playback.time > 0
         }
         if triesSystem { Self.embeddedHosts.insert(host) }
-        playback.seek(to: playback.length * 0.15)
+        playback.seek(to: start(in: playback.length))
         return true
     }
 
