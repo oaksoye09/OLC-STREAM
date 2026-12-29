@@ -8,6 +8,12 @@ struct SavedLibrary: Codable {
     var recents: [MediaItem] = []
 }
 
+/// Radyo widget'ı bütün kanal listesi yüklenmeden başlayabilsin diye saklanan hesap radyosu. Yayın adresi yazılmaz.
+struct SavedRadio: Codable {
+    let item: MediaItem
+    let category: String
+}
+
 /// Hesap adlarını, favorileri ve kanal listelerini saklar. M3U listelerindeki adreslerde parola
 /// bulunabildiği için dosyalar telefon kilitliyken okunamaz ve yedeğe girmez.
 struct LibraryStore: Sendable {
@@ -33,6 +39,15 @@ struct LibraryStore: Sendable {
 
     func saveProgress(_ progress: WatchProgress) throws {
         try write(JSONEncoder().encode(progress), to: progressFile)
+    }
+
+    func loadRadios() -> [SavedRadio] {
+        guard let data = try? Data(contentsOf: radiosFile) else { return [] }
+        return (try? JSONDecoder().decode([SavedRadio].self, from: data)) ?? []
+    }
+
+    func saveRadios(_ radios: [SavedRadio]) throws {
+        try write(JSONEncoder().encode(radios), to: radiosFile)
     }
 
     func playlist(for id: UUID) throws -> Data {
@@ -86,6 +101,7 @@ struct LibraryStore: Sendable {
     }
 
     private var libraryFile: URL { folder.appending(path: "kitaplik.json") }
+    private var radiosFile: URL { folder.appending(path: "radyolar.json") }
     private var progressFile: URL { folder.appending(path: "izleme.json") }
 
     private func playlistFile(_ id: UUID) -> URL {
