@@ -14,7 +14,7 @@ struct WeatherWidget: Widget {
                 .widgetURL(URL(string: "olcstream://sayfa/hava"))
         }
         .configurationDisplayName("Hava durumu")
-        .description("Bulunduğun yerin havası. Üstündeki iki düğmeyle saatlik ve günlük tahmin arasında geçilir, büyük boyda ikisi birlikte durur. Evini seçmek için widget'a uzun bas.")
+        .description("Bulunduğun yerin havası. Orta boyda üstündeki iki düğmeyle saatlik ve günlük tahmin arasında geçilir, büyük boyda ikisi birlikte durur. Evini seçmek için widget'a uzun bas.")
         .supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .accessoryRectangular, .accessoryInline, .accessoryCircular])
     }
 }
@@ -34,9 +34,9 @@ struct WeatherChoice: WidgetConfigurationIntent {
     @Parameter(title: "İki saatte bir", default: false)
     var isEveryTwoHours: Bool
 
-    /// Adı değişince eski seçim sıfırlanır, küçük boy herkeste tahminle açılır.
-    @Parameter(title: "Küçük boyda", default: .forecast)
-    var smallLayout: SmallWeather
+    /// Adı değişince eski seçim sıfırlanır, küçük boy herkeste şimdiki havayla açılır. Tahminin ayrı widget'ı var.
+    @Parameter(title: "Küçük boyda", default: .now)
+    var smallView: SmallWeather
 
     @Parameter(title: "Ne göstersin", default: .range)
     var lock: LockWeather
@@ -49,7 +49,7 @@ struct WeatherChoice: WidgetConfigurationIntent {
                 \.$background
                 \.$symbols
                 \.$isEveryTwoHours
-                \.$smallLayout
+                \.$smallView
             }
         } otherwise: {
             When(widgetFamily: .equalTo, .systemMedium) {
@@ -313,7 +313,7 @@ struct WeatherWidgetProvider: AppIntentTimelineProvider {
         entry.symbols = choice.symbols
         entry.isEveryTwoHours = choice.isEveryTwoHours
         entry.isDaily = ShowWeatherDays.isDaily
-        entry.small = choice.smallLayout
+        entry.small = choice.smallView
         entry.lock = choice.lock
         return entry
     }
@@ -473,15 +473,25 @@ struct WeatherWidgetView: View {
 
     private var warning: WeatherDetails.Warning? { entry.details?.warnings.first }
 
-    /// Küçük boyda düğmelerin yanına yalnızca havanın özeti sığar.
-    @ViewBuilder
-    private func shortTitle(_ weather: Weather) -> some View {
-        if let warning {
-            Label(warning.kind.title, systemImage: "exclamationmark.triangle.fill")
-                .labelStyle(TightLabel())
-                .foregroundStyle(entry.background == .system ? Color.orange : .yellow)
-        } else {
-            Text(weather.summary.isEmpty ? weather.temperatureText : weather.summary)
+    /// Apple'ın havasındaki gibi yerin adı, telefonun konumuysa yanında oku.
+    private func placeName(_ place: String) -> some View {
+        HStack(spacing: 4) {
+            Text(place)
+            if entry.isHere { Image(systemName: "location.fill").imageScale(.small).accessibilityLabel("Mevcut konum") }
+        }
+    }
+
+    /// Küçük boyda düğmelerin yanına sığan başlık: üstte yer, altında sıcaklık.
+    private func shortTitle(_ weather: Weather, place: String) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            placeName(place).font(.caption.weight(.medium))
+            HStack(spacing: 4) {
+                Text(weather.temperatureText).font(.title3.weight(.medium))
+                if let warning {
+                    Image(systemName: "exclamationmark.triangle.fill").font(.caption)
+                        .foregroundStyle(entry.background == .system ? Color.orange : .yellow).accessibilityLabel(warning.kind.title)
+                }
+            }
         }
     }
 
@@ -491,7 +501,7 @@ struct WeatherWidgetView: View {
             VStack(alignment: .leading, spacing: 4) {
                 HStack(alignment: family == .systemSmall ? .center : .top) {
                     if family == .systemSmall {
-                        shortTitle(weather).font(.footnote.weight(.medium))
+                        shortTitle(weather, place: place)
                     } else {
                       VStack(alignment: .leading, spacing: 1) {
                         HStack(spacing: 4) {
@@ -647,24 +657,27 @@ struct WeatherWidgetView: View {
     private var small: some View {
         if let weather = entry.weather, let place = entry.place {
             VStack(alignment: .leading, spacing: 2) {
+                placeName(place).font(.headline).minimumScaleFactor(0.7)
+                Text(weather.temperatureText).font(.system(size: 44, weight: .light))
+                Spacer(minLength: 0)
                 if let warning {
                     Label(warning.kind.title, systemImage: "exclamationmark.triangle.fill")
-                        .font(.caption.weight(.semibold)).foregroundStyle(entry.background == .system ? Color.orange : .yellow).minimumScaleFactor(0.7)
+                        .font(.caption.weight(.semibold)).foregroundStyle(entry.background == .system ? Color.orange : .yellow)
+                } else {
+                    Image(systemName: symbol(weather)).font(.callout)
+                        .symbolRenderingMode(isColored ? .multicolor : .monochrome).accessibilityHidden(true)
                 }
-                Spacer(minLength: 0)
-                Text(weather.temperatureText).font(.system(size: 36, weight: .semibold))
-                Text(weather.summary).font(.caption)
-                Text(place).font(.caption).foregroundStyle(ink.opacity(0.85))
-                HStack(spacing: 8) {
-                    if let chance = entry.rain?.chance { Label("%\(chance)", systemImage: "umbrella.fill").accessibilityLabel("Yağış olasılığı yüzde \(chance)") }
-                    if let windText { Label(windText, systemImage: "wind") }
+                Text(weather.summary).font(.footnote.weight(.medium))
+                if let today = entry.details?.days.first {
+                    Text("Y:\(Int(today.high.rounded()))° D:\(Int(today.low.rounded()))°").font(.footnote.weight(.medium))
+                        .accessibilityLabel("En yüksek \(Int(today.high.rounded())), en düşük \(Int(today.low.rounded())) derece")
+                } else if let windText {
+                    Text(windText).font(.footnote.weight(.medium))
                 }
-                .labelStyle(TightLabel())
-                .font(.caption.weight(.semibold))
-                .minimumScaleFactor(0.7)
             }
+            .minimumScaleFactor(0.7)
             .lineLimit(1)
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         } else {
             VStack(spacing: 6) {
                 Image(systemName: "cloud.sun").font(.title2)
