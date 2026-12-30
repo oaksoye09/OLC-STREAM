@@ -14,9 +14,8 @@ struct OLCStreamWidgets: WidgetBundle {
         WhatToWatchWidget()
         NewFilmsWidget()
         ChannelsWidget()
-        WeatherWidget()
-        ForecastWidget()
-        RainWidget()
+        WeatherWidgets().body
+        MoreWeatherWidgets().body
         LockScreenWidgets().body
     }
 }

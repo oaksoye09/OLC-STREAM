@@ -287,6 +287,8 @@ struct WeatherEntry: TimelineEntry {
     var lock = LockWeather.range
     /// Yalnızca tahmin widget'ının kilit ekranındaki halinde doludur.
     var lockForecast: LockForecast?
+    /// Saatlik ayrıntı widget'ının ikinci satırı.
+    var extra = WeatherExtra.uv
     var emptyText = "Uzun bas, Widget'ı Düzenle'den yerini seç"
 }
 

@@ -1,30 +1,6 @@
 import StreamCore
 import SwiftUI
 
-/// Ayın o anki görüntüsü. Resimler NASA'nın ay haritasından ve yükseklik ölçümünden, altı derece arayla hazırlandı.
-struct MoonPicture: View {
-    let date: Date
-    /// Bilinirse ay, oradan göründüğü gibi eğik durur.
-    var spot: MoonSky.Spot?
-
-    private static let count = 60
-
-    var body: some View {
-        let sky = MoonSky(at: date, spot: spot)
-        let index = Int((sky.elongation / 360 * Double(Self.count)).rounded()) % Self.count
-        Group {
-            if let picture = UIImage(named: "ay-\(index < 10 ? "0" : "")\(index).jpg") {
-                Image(uiImage: picture).resizable().scaledToFit()
-            } else {
-                Image(systemName: MoonPhase(at: date).symbol).resizable().scaledToFit()
-            }
-        }
-        .clipShape(.circle)
-        .rotationEffect(.degrees(sky.tilt))
-        .accessibilityHidden(true)
-    }
-}
-
 /// Ay sayfası: seçilen saatteki görünüşü, doğuşu, batışı, uzaklığı ve aylık takvimi.
 struct MoonView: View {
     let spot: MoonSky.Spot?
