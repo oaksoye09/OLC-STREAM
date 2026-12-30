@@ -112,6 +112,13 @@ final class RadioPlayer {
     @ObservationIgnored private var vlc: VLCPlayback?
     /// Alışılmış oynatıcısında açılmayan, öbürüyle denenen hesap radyoları.
     @ObservationIgnored private var usesOther: Set<String> = []
+    /// Bu açılışta iki oynatıcı da denendi.
+    @ObservationIgnored private var triedBoth = false
+    /// Sunucunun radyolarını en son hangi oynatıcı açtı. Sonraki radyosu doğrudan onunla başlar.
+    @ObservationIgnored private var otherByHost: [String: Bool] = [:]
+    /// Çalarken takılmış radyolar. Yeniden açılırken daha çok biriktirirler.
+    @ObservationIgnored private var stalledStations: Set<String> = []
+    @ObservationIgnored private var stallWatch: Task<Void, Never>?
     /// Radyo uygulama ekranda değilken, widget'tan açıldı. Önce iPhone'un kendi oynatıcısı denenir.
     @ObservationIgnored private var startsInBackground = false
     @ObservationIgnored private var backgroundTask = UIBackgroundTaskIdentifier.invalid
@@ -568,13 +575,24 @@ final class RadioPlayer {
     private func start(_ station: RadioStation) {
         attempts = 0
         hasPlayed = false
+        triedBoth = false
         resumesAfterInterruption = false
         let isInBackground = UIApplication.shared.applicationState == .background
         if isInBackground != startsInBackground {
             startsInBackground = isInBackground
             usesOther.removeAll()
+            otherByHost.removeAll()
+        }
+        if station.isFromAccount, let host = station.url.host, let other = otherByHost[host] {
+            if other { usesOther.insert(station.id) } else { usesOther.remove(station.id) }
         }
         open(station)
+    }
+
+    /// Hesap radyosu ses verdi: aynı sunucunun öteki radyoları da bu oynatıcıyla başlar.
+    private func rememberPlayer() {
+        guard let station, station.isFromAccount, let host = station.url.host else { return }
+        otherByHost[host] = usesOther.contains(station.id)
     }
 
     private func open(_ station: RadioStation) {
@@ -585,7 +603,8 @@ final class RadioPlayer {
         // Ham yayını iPhone'un oynatıcısı açamaz, VLC açar. Açılmazsa sıra ötekine gelir.
         if (station.rawURL != nil && !startsInBackground) != usesOther.contains(station.id) { return openInVLC(station) }
         let item = station.isFromAccount ? StreamIdentity.item(url: station.url) : AVPlayerItem(url: station.url)
-        if station.isFromAccount { item.preferredForwardBufferDuration = 1 }
+        // Açılışta küçük tampon yeter, ses gelince büyür.
+        if station.isFromAccount { item.preferredForwardBufferDuration = stalledStations.contains(station.id) ? 6 : 1 }
         let reader = SongReader { [weak self] text in
             guard let self, self.station == station else { return }
             song = RadioSong(streamTitle: text, isTurkish: station.country == "TR")
@@ -603,7 +622,7 @@ final class RadioPlayer {
         }
         player.replaceCurrentItem(with: item)
         player.play()
-        reconnect(ifSilentFor: !station.isFromAccount ? 3 : usesOther.contains(station.id) ? 8 : startsInBackground ? 7 : 4)
+        reconnect(ifSilentFor: !station.isFromAccount ? 3 : triedBoth ? 6 : startsInBackground ? 7 : 4)
         updateLockScreen()
         Task {
             if await LockScreenArtwork.loadRadio(station), self.station == station { updateLockScreen() }
@@ -612,7 +631,8 @@ final class RadioPlayer {
 
     private func openInVLC(_ station: RadioStation) {
         player.replaceCurrentItem(with: nil)
-        let vlc = VLCPlayback(url: station.rawURL ?? station.url, opensFast: true, buffer: 0, caching: 500, isAudioOnly: true)
+        let caching = stalledStations.contains(station.id) ? 5000 : 1000
+        let vlc = VLCPlayback(url: station.rawURL ?? station.url, opensFast: true, buffer: 0, caching: caching, isAudioOnly: true)
         self.vlc = vlc
         vlc.phaseChanged = { [weak self, weak vlc] next in
             guard let self, let vlc, self.vlc === vlc else { return }
@@ -621,8 +641,10 @@ final class RadioPlayer {
                 phase = .playing
                 hasPlayed = true
                 attempts = 0
+                rememberPlayer()
                 allowSleep()
                 recovery?.cancel()
+                watchStalls(of: vlc, station)
                 updateLockScreen()
             case .failed, .ended: reconnect()
             default: break
@@ -632,14 +654,46 @@ final class RadioPlayer {
         // Radyo çalarken ekran kararabilir.
         UIApplication.shared.isIdleTimerDisabled = false
         recovery?.cancel()
+        let limit = stalledStations.contains(station.id) ? 10 : 5
         recovery = Task { [weak self] in
-            guard (try? await Task.sleep(for: .seconds(6))) != nil, let self, phase != .playing else { return }
+            guard (try? await Task.sleep(for: .seconds(limit))) != nil, let self, phase != .playing else { return }
             reconnect()
         }
         updateLockScreen()
     }
 
+    /// VLC takıldığını haber vermez, geçen süre durunca anlaşılır.
+    /// İki kez takılan ya da uzun süre susan radyo, daha çok biriktirerek yeniden açılır.
+    private func watchStalls(of vlc: VLCPlayback, _ station: RadioStation) {
+        stallWatch?.cancel()
+        stallWatch = Task { [weak self, weak vlc] in
+            var last = vlc?.time ?? 0
+            var hasMoved = false
+            var still = 0
+            var stalls = 0
+            while (try? await Task.sleep(for: .seconds(1))) != nil {
+                guard let self, let vlc, self.vlc === vlc else { return }
+                if vlc.time != last {
+                    last = vlc.time
+                    hasMoved = true
+                    still = 0
+                    continue
+                }
+                // Bazı yayınlar süre bildirmez, onlar izlenmez.
+                guard hasMoved else { continue }
+                still += 1
+                if still == 2 { stalls += 1 }
+                let isWeak = stalledStations.contains(station.id)
+                guard still >= (isWeak ? 10 : 5) || (stalls >= 2 && !isWeak) else { continue }
+                stalledStations.insert(station.id)
+                reconnect()
+                return
+            }
+        }
+    }
+
     private func closeVLC() {
+        stallWatch?.cancel()
         vlc?.stop()
         vlc = nil
     }
@@ -665,10 +719,14 @@ final class RadioPlayer {
     private func reconnect() {
         recovery?.cancel()
         guard let station else { return }
-        if station.isFromAccount, !hasPlayed, usesOther.insert(station.id).inserted { return open(station) }
+        if station.isFromAccount, !hasPlayed, !triedBoth {
+            triedBoth = true
+            swapPlayer(of: station)
+            return open(station)
+        }
         guard attempts < (hasPlayed ? 10 : station.isFromAccount ? 0 : 3) else {
             // Sonraki dokunuşta iki oynatıcı da yeniden denenir.
-            if !hasPlayed { usesOther.remove(station.id) }
+            if !hasPlayed, triedBoth { swapPlayer(of: station) }
             disconnect()
             phase = .failed
             updateLockScreen()
@@ -685,6 +743,10 @@ final class RadioPlayer {
             guard !Task.isCancelled, let self else { return }
             open(station)
         }
+    }
+
+    private func swapPlayer(of station: RadioStation) {
+        if usesOther.remove(station.id) == nil { usesOther.insert(station.id) }
     }
 
     /// Ses kesilince iOS arka plandaki uygulamayı uyutur, yeniden bağlanmak için süre ister.
@@ -783,6 +845,8 @@ final class RadioPlayer {
             guard player.currentItem?.status == .readyToPlay else { return }
             phase = .playing
             hasPlayed = true
+            rememberPlayer()
+            if station?.isFromAccount == true { player.currentItem?.preferredForwardBufferDuration = 15 }
             allowSleep()
             recovery?.cancel()
             // Bir süre sorunsuz çalan yayın takılırsa denemeler baştan sayılır.
@@ -794,6 +858,7 @@ final class RadioPlayer {
         case .waitingToPlayAtSpecifiedRate:
             guard phase == .playing else { return }
             phase = .opening
+            if let station, station.isFromAccount { stalledStations.insert(station.id) }
             stayAwake()
             reconnect(ifSilentFor: 8)
         // Durmuş kalırsa yayın kopmuştur.

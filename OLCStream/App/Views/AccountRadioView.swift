@@ -30,6 +30,8 @@ struct AccountRadioList: View {
     /// Son dokunulan radyo ve aynı radyonun henüz denenmemiş hesapları.
     @State private var opened: MediaItem?
     @State private var left: [MediaItem] = []
+    /// Açılmakta olan yayın ve başladığı an.
+    @State private var tried: (item: MediaItem, at: ContinuousClock.Instant)?
     /// Hiçbir hesap radyonun adresini vermedi.
     @State private var hasNoAddress = false
     @State private var opening: Task<Void, Never>?
@@ -52,7 +54,16 @@ struct AccountRadioList: View {
         .sensoryFeedback(.selection, trigger: opened?.id)
         // Radyo bu hesapta açılmadıysa öteki hesaptaki denenir.
         .onChange(of: radio.phase) { _, phase in
-            if phase == .failed, let opened, isCurrent(opened), !left.isEmpty { openNext(opened, in: items, title: title) }
+            guard let opened, isCurrent(opened) else { return }
+            if let tried, phase == .playing || phase == .failed {
+                // Çabuk açılan hesap sonraki sefere önce denenir.
+                self.tried = nil
+                let duration = tried.at.duration(to: .now) / .seconds(1)
+                model.updateStreamHistory {
+                    if phase == .playing { $0.opened(tried.item, after: duration) } else { $0.failed(tried.item) }
+                }
+            }
+            if phase == .failed, !left.isEmpty { openNext(opened, in: items, title: title) }
         }
         .onDisappear { opening?.cancel() }
     }
@@ -97,6 +108,7 @@ struct AccountRadioList: View {
                 guard other.addonID == nil, let url = model.liveURL(for: other) else { return nil }
                 return RadioStation(other, url: url, category: title)
             }
+            tried = (variant, .now)
             radio.play(station, in: list)
         }
     }

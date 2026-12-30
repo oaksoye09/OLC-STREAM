@@ -12,17 +12,6 @@ extension Sequence {
     }
 }
 
-extension Array {
-    /// Sürüklenen satırdan sonra saklanacak sıra. Listenin yalnızca elle dizilen başı yazılır, kalanı kendi sırasında gelir.
-    public func movedOrder(from: IndexSet, to: Int, stored: Int, id: (Element) -> String) -> [String] {
-        let moved = from.sorted().map { self[$0] }
-        let place = to - from.filter { $0 < to }.count
-        var rest = indices.filter { !from.contains($0) }.map { self[$0] }
-        rest.insert(contentsOf: moved, at: place)
-        return rest.prefix(Swift.max(stored, place + moved.count)).map(id)
-    }
-}
-
 extension Collection where Element == MediaItem {
     /// Hesaplar sırayla: her hesabın kendi sırası korunur, çok ekleyen hesap ötekileri aşağı itmez.
     public func alternatingSources() -> [MediaItem] {

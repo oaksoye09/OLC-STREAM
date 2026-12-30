@@ -349,6 +349,9 @@ final class AppModel {
         UserDefaults.standard.set(try? JSONEncoder().encode(streamHistory), forKey: Self.historyKey)
     }
 
+    /// Canlı kanalı olabilen hesaplar.
+    var liveAccounts: [Source] { sources.filter { $0.kind != .addon && $0.mediaKinds.contains(.live) } }
+
     // MARK: - İzleme geçmişi ve tanıtım bilgisi
 
     static let tmdbKey = "tmdbAnahtari"
@@ -445,24 +448,6 @@ final class AppModel {
     }
 
     // MARK: - Sıra
-
-    private static func channelsKey(_ group: LiveGroup) -> String { "kanallar.\(group.rawValue)" }
-
-    /// Ana kategorideki kanalların elle verilen sırası.
-    func channelOrder(in group: LiveGroup) -> [String] { orders[Self.channelsKey(group)] ?? [] }
-
-    func setChannelOrder(_ order: [String], in group: LiveGroup) {
-        orders[Self.channelsKey(group)] = order
-        UserDefaults.standard.set(orders, forKey: Self.ordersKey)
-    }
-
-    /// Kanalın türündeki bütün kanallar, listede göründükleri sırayla.
-    func channels(around item: MediaItem) -> [MediaItem] {
-        guard let catalog = catalog(of: .live) else { return [] }
-        let channels = catalog.channels(around: item)
-        guard let group = catalog.liveGroup(of: item) else { return channels }
-        return channels.arranged(by: channelOrder(in: group), id: \.id)
-    }
 
     private static let ordersKey = "listeSirasi"
 

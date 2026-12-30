@@ -17,22 +17,49 @@ public struct StreamHistory: Codable, Equatable, Sendable {
     /// Hesabın kanalları ortalama kaç saniyede açılıyor. İlk kez açılan kanalda da hızlı hesap böyle bilinir.
     /// Eski kayıtlarda bulunmaz.
     private var accounts: [String: Double]?
+    /// Hesapların karşılaştırma sayfasında görünen ölçümleri. Eski kayıtlarda bulunmaz.
+    private var records: [String: AccountRecord]?
     /// Kullanıcının elle seçtiği yayınlar.
     private var chosen: Set<String> = []
 
     public init() {}
 
-    public mutating func stalled(_ item: MediaItem, at date: Date = .now) { add(1, to: item, at: date) }
-    public mutating func failed(_ item: MediaItem, at date: Date = .now) { add(3, to: item, at: date) }
+    public mutating func stalled(_ item: MediaItem, at date: Date = .now) {
+        add(1, to: item, at: date)
+        note(item) { $0.noteStall() }
+    }
+
+    public mutating func failed(_ item: MediaItem, at date: Date = .now) {
+        add(3, to: item, at: date)
+        note(item) { $0.noteFailure() }
+    }
+
     /// Uzun süre takılmadan oynadı.
     public mutating func playedWell(_ item: MediaItem, at date: Date = .now) { add(-3, to: item, at: date) }
 
     /// Kanal seçildikten görüntü gelene kadar geçen süre.
     public mutating func opened(_ item: MediaItem, after seconds: Double) {
         openings[item.id] = openings[item.id].map { ($0 + seconds) / 2 } ?? seconds
+        note(item) { $0.noteOpening(after: seconds) }
         guard let account = item.sourceID?.uuidString else { return }
         let usual = accounts?[account]
         accounts = (accounts ?? [:]).merging([account: usual.map { $0 * 0.7 + seconds * 0.3 } ?? seconds]) { $1 }
+    }
+
+    /// Oynayan yayının görüntü yüksekliği.
+    public mutating func showed(_ item: MediaItem, height: Int) {
+        note(item) { $0.note(height: height) }
+    }
+
+    public func record(of account: UUID) -> AccountRecord { records?[account.uuidString] ?? AccountRecord() }
+
+    public mutating func clearRecords() { records = nil }
+
+    private mutating func note(_ item: MediaItem, _ change: (inout AccountRecord) -> Void) {
+        guard let account = item.sourceID?.uuidString else { return }
+        var all = records ?? [:]
+        change(&all[account, default: AccountRecord()])
+        records = all
     }
 
     /// `item` verilmezse kanal yeniden otomatik seçime döner.
