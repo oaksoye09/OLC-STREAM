@@ -43,6 +43,22 @@ import Testing
         #expect(order(history).first == "fhd")
     }
 
+    @Test func fastAccountIsKnownForNewChannels() throws {
+        let (quick, slow) = (UUID(), UUID())
+        func channel(_ id: String, _ source: UUID) -> MediaItem {
+            MediaItem(id: id, sourceID: source, kind: .live, name: "Kanal", categoryID: "1")
+        }
+        var history = StreamHistory()
+        #expect(!history.isKnownFast(channel("yeni", quick)))
+        history.opened(channel("a", quick), after: 1)
+        history.opened(channel("b", slow), after: 6)
+        #expect(history.isKnownFast(channel("yeni", quick)) && !history.isKnownFast(channel("yeni", slow)))
+        #expect(history.ranked([channel("1", slow), channel("2", quick)]).map(\.id) == ["2", "1"])
+        // Hesap ortalaması eklenmeden önceki kayıt da okunur.
+        let old = try JSONDecoder().decode(StreamHistory.self, from: Data(#"{"troubles":{},"openings":{"x":1},"chosen":[]}"#.utf8))
+        #expect(old != StreamHistory())
+    }
+
     @Test func manualChoiceWinsUntilAutomaticIsPicked() throws {
         var history = StreamHistory()
         history.choose(sd, among: all)

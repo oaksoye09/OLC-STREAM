@@ -14,6 +14,9 @@ public struct StreamHistory: Codable, Equatable, Sendable {
     private var troubles: [String: Trouble] = [:]
     /// Yayının açılması kaç saniye sürdü. Son ölçümler ağır basar.
     private var openings: [String: Double] = [:]
+    /// Hesabın kanalları ortalama kaç saniyede açılıyor. İlk kez açılan kanalda da hızlı hesap böyle bilinir.
+    /// Eski kayıtlarda bulunmaz.
+    private var accounts: [String: Double]?
     /// Kullanıcının elle seçtiği yayınlar.
     private var chosen: Set<String> = []
 
@@ -27,6 +30,9 @@ public struct StreamHistory: Codable, Equatable, Sendable {
     /// Kanal seçildikten görüntü gelene kadar geçen süre.
     public mutating func opened(_ item: MediaItem, after seconds: Double) {
         openings[item.id] = openings[item.id].map { ($0 + seconds) / 2 } ?? seconds
+        guard let account = item.sourceID?.uuidString else { return }
+        let usual = accounts?[account]
+        accounts = (accounts ?? [:]).merging([account: usual.map { $0 * 0.7 + seconds * 0.3 } ?? seconds]) { $1 }
     }
 
     /// `item` verilmezse kanal yeniden otomatik seçime döner.
@@ -47,15 +53,19 @@ public struct StreamHistory: Codable, Equatable, Sendable {
             .map(\.item)
     }
 
-    /// Hızlı ve sorunsuz açıldığı bilinen yayın varken diğerlerini yoklamak gerekmez.
+    private func opening(of item: MediaItem) -> Double? {
+        openings[item.id] ?? item.sourceID.flatMap { accounts?[$0.uuidString] }
+    }
+
+    /// Kendisi ya da hesabı çabuk ve sorunsuz açılan yayın varken diğerlerini yoklamak gerekmez.
     public func isKnownFast(_ item: MediaItem, at date: Date = .now) -> Bool {
-        openings[item.id] != nil && slowness(of: item) == 0 && points(of: item, at: date) == 0
+        opening(of: item) != nil && slowness(of: item) <= 1 && points(of: item, at: date) == 0
     }
 
     /// Küçük farklar görüntü kalitesinin önüne geçmesin diye süreler basamaklıdır.
     /// Hiç denenmemiş yayın, yavaş olduğu bilinenden önce denenir.
     private func slowness(of item: MediaItem) -> Int {
-        guard let seconds = openings[item.id] else { return 1 }
+        guard let seconds = opening(of: item) else { return 1 }
         return switch seconds {
         case ..<2: 0
         case ..<4: 1

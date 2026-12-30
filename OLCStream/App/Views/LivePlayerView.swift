@@ -20,6 +20,8 @@ struct LivePlayerView: View {
     @State private var isAutomatic = true
     /// Kanala basıldığı an. Görüntü gelince yayının hızı bununla ölçülür.
     @State private var openedAt: ContinuousClock.Instant?
+    /// Kanalın en son değiştirildiği an.
+    @State private var switchedAt: ContinuousClock.Instant?
     @State private var race: Task<Void, Never>?
     @State private var playback = LivePlayback()
     @State private var landscape = LandscapeStart()
@@ -144,7 +146,7 @@ struct LivePlayerView: View {
                 if !Task.isCancelled { leaveSlowSource() }
             } else if playback.phase == .opening, openedAt != nil {
                 // Uzun süre açılmayan yayın beklenmez, aynı kanalın sıradaki yayını denenir.
-                try? await Task.sleep(for: .seconds(8 + LiveSettings.bufferSeconds))
+                try? await Task.sleep(for: .seconds(6 + LiveSettings.bufferSeconds))
                 if !Task.isCancelled { leaveSlowSource() }
             } else if playback.phase == .playing {
                 try? await Task.sleep(for: .seconds(3 * 60))
@@ -222,6 +224,8 @@ struct LivePlayerView: View {
         isAutomatic = model.streamHistory.chosen(among: variants) == nil
         model.markWatched(channel)
         race?.cancel()
+        let isFlicking = switchedAt.map { ContinuousClock.now - $0 < .milliseconds(700) } ?? false
+        switchedAt = .now
         let ranked = rankedVariants
         let best = ranked.first ?? channel
         guard isAutomatic, ranked.count > 1, !model.streamHistory.isKnownFast(best) else { return openStream(best) }
@@ -231,7 +235,7 @@ struct LivePlayerView: View {
         isMissing = false
         race = Task {
             // Kanallar hızla geçilirken her biri için sorulmaz.
-            try? await Task.sleep(for: .milliseconds(150))
+            if isFlicking { try? await Task.sleep(for: .milliseconds(150)) }
             guard !Task.isCancelled else { return }
             let fastest = await model.fastestStream(among: ranked)
             if !Task.isCancelled { openStream(fastest ?? best) }
