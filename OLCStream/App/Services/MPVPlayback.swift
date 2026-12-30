@@ -1,0 +1,301 @@
+import libmpv
+import Observation
+import QuartzCore
+import StreamCore
+import UIKit
+
+/// mpv oynatıcısı. Görüntüyü mümkün olduğunda telefonun video çipi çözer.
+///
+/// mpv'nin görüntü iş parçacığı ana iş parçacığını bekleyebilir. Kilitlenmemek için buradaki
+/// bütün komutlar eşzamansız gönderilir ve durum yalnızca olaylardan okunur.
+@MainActor
+@Observable
+final class MPVPlayback: NSObject, EmbeddedPlayback {
+    private(set) var phase = EmbeddedPhase.opening
+    private(set) var time = 0.0
+    private(set) var length = 0.0
+    private(set) var audioTracks: [EmbeddedTrack] = []
+    private(set) var subtitles: [EmbeddedTrack] = []
+
+    @ObservationIgnored let view: UIView
+    @ObservationIgnored var phaseChanged: ((EmbeddedPhase) -> Void)?
+    @ObservationIgnored private var core: Core?
+    @ObservationIgnored private var events: Task<Void, Never>?
+    @ObservationIgnored private let url: URL
+    @ObservationIgnored private var isLoaded = false
+    @ObservationIgnored private var isPaused = false
+
+    /// mpv kapanana kadar çizdiği katman da yaşamalıdır.
+    private struct Core: @unchecked Sendable {
+        let handle: OpaquePointer
+        let layer: CAMetalLayer
+    }
+
+    private enum Property: String, CaseIterable {
+        case time = "time-pos"
+        case duration
+        case tracks = "track-list"
+        case waiting = "paused-for-cache"
+        case shownWidth = "dwidth"
+        case shownHeight = "dheight"
+        case width
+        case height
+        case rate = "container-fps"
+        case video = "video-format"
+        case audio = "audio-codec-name"
+        case transfer = "video-params/gamma"
+
+        var format: mpv_format {
+            switch self {
+            case .time, .duration, .rate: MPV_FORMAT_DOUBLE
+            case .shownWidth, .shownHeight, .width, .height: MPV_FORMAT_INT64
+            case .waiting: MPV_FORMAT_FLAG
+            case .tracks, .video, .audio, .transfer: MPV_FORMAT_STRING
+            }
+        }
+    }
+
+    private(set) var videoSize = CGSize.zero
+    private(set) var facts = StreamFacts()
+    private var range: String?
+    var badges: [String] { [StreamFormat.size(videoSize), range].compactMap { $0 } }
+
+    @ObservationIgnored var isMuted = false {
+        didSet { set("mute", isMuted ? "yes" : "no") }
+    }
+    @ObservationIgnored var speed: Float = 1 {
+        didSet { set("speed", String(speed)) }
+    }
+
+    let canEnhance = true
+    @ObservationIgnored private var isEnhanced = false
+
+    /// Sıfır değişiklik yok demektir.
+    func enhance(_ isOn: Bool) {
+        guard isOn != isEnhanced else { return }
+        isEnhanced = isOn
+        set("contrast", isOn ? "5" : "0")
+        set("saturation", isOn ? "15" : "0")
+    }
+
+    init(url: URL, opensFast: Bool, buffer: Int) {
+        self.url = url
+        let surface = MetalView()
+        view = surface
+        super.init()
+        guard let handle = mpv_create() else { return }
+        var window = Int64(Int(bitPattern: Unmanaged.passUnretained(surface.metalLayer).toOpaque()))
+        mpv_set_option(handle, "wid", MPV_FORMAT_INT64, &window)
+        var options = [
+            "vo": "gpu-next", "gpu-api": "vulkan", "gpu-context": "moltenvk", "hwdec": VideoDecoder.current == .automatic ? "videotoolbox" : "no",
+            "video-rotate": "no", "profile": "fast", "network-timeout": "15", "load-scripts": "no", "osc": "no",
+        ]
+        if opensFast {
+            // Biçim tanıma süresini kısaltır (saniye).
+            options["demuxer-lavf-analyzeduration"] = "1"
+        }
+        if buffer > 0 {
+            options["cache"] = "yes"
+            options["cache-pause-initial"] = "yes"
+            options["cache-pause-wait"] = String(buffer)
+        }
+        if let userAgent = StreamIdentity.userAgent(for: url) { options["user-agent"] = userAgent }
+        #if DEBUG
+        // Derleme makinesindeki denemede açılmama nedeni buradan okunur.
+        options["log-file"] = URL.documentsDirectory.appending(path: "mpv.log").path
+        #endif
+        for (name, value) in options { mpv_set_option_string(handle, name, value) }
+        guard mpv_initialize(handle) >= 0 else {
+            mpv_destroy(handle)
+            return
+        }
+        for property in Property.allCases { mpv_observe_property(handle, 0, property.rawValue, property.format) }
+        core = Core(handle: handle, layer: surface.metalLayer)
+
+        let center = NotificationCenter.default
+        center.addObserver(
+            self, selector: #selector(hideVideo), name: UIApplication.didEnterBackgroundNotification, object: nil)
+        center.addObserver(
+            self, selector: #selector(showVideo), name: UIApplication.willEnterForegroundNotification, object: nil)
+    }
+
+    func play() {
+        guard core != nil else { return change(to: .failed) }
+        UIApplication.shared.isIdleTimerDisabled = true
+        if isLoaded {
+            isPaused = false
+            set("pause", "no")
+            if phase == .paused { change(to: .playing) }
+            return
+        }
+        isLoaded = true
+        command("loadfile", url.absoluteString)
+        events = Task { [weak self] in
+            while !Task.isCancelled {
+                guard let self else { return }
+                readEvents()
+                try? await Task.sleep(for: .milliseconds(100))
+            }
+        }
+    }
+
+    func pause() {
+        isPaused = true
+        set("pause", "yes")
+        UIApplication.shared.isIdleTimerDisabled = false
+        change(to: .paused)
+    }
+
+    func stop() {
+        phaseChanged = nil
+        events?.cancel()
+        NotificationCenter.default.removeObserver(self)
+        guard let core else { return }
+        self.core = nil
+        UIApplication.shared.isIdleTimerDisabled = false
+        // Kapanış, görüntü iş parçacığının bitmesini beklediği için ana iş parçacığında yapılmaz.
+        DispatchQueue.global(qos: .userInitiated).async {
+            mpv_terminate_destroy(core.handle)
+            _ = core.layer
+        }
+    }
+
+    func seek(to seconds: Double) {
+        guard length > 0 else { return }
+        time = min(max(seconds, 0), length)
+        command("seek", String(time), "absolute")
+    }
+
+    func selectAudio(_ id: String) { set("aid", id) }
+    func selectSubtitle(_ id: String?) { set("sid", id ?? "no") }
+
+    /// Uygulama arkadayken ekrana çizmek yasaktır, ses sürer.
+    @objc private func hideVideo() { set("vid", "no") }
+    @objc private func showVideo() { set("vid", "auto") }
+
+    // MARK: - mpv
+
+    private func command(_ words: String...) {
+        guard let core else { return }
+        let copies = words.map { strdup($0) }
+        defer { copies.forEach { free($0) } }
+        var arguments = copies.map { UnsafePointer<CChar>($0) } + [nil]
+        mpv_command_async(core.handle, 0, &arguments)
+    }
+
+    private func set(_ property: String, _ value: String) {
+        command("set", property, value)
+    }
+
+    private func readEvents() {
+        while let core, let event = mpv_wait_event(core.handle, 0)?.pointee, event.event_id != MPV_EVENT_NONE {
+            switch event.event_id {
+            case MPV_EVENT_PLAYBACK_RESTART:
+                if !isPaused { change(to: .playing) }
+            case MPV_EVENT_END_FILE:
+                let end = event.data?.assumingMemoryBound(to: mpv_event_end_file.self).pointee
+                change(to: end?.reason == MPV_END_FILE_REASON_ERROR ? .failed : .ended)
+            case MPV_EVENT_SHUTDOWN:
+                return change(to: .failed)
+            case MPV_EVENT_PROPERTY_CHANGE:
+                if let property = event.data?.assumingMemoryBound(to: mpv_event_property.self).pointee {
+                    read(property)
+                }
+            default:
+                break
+            }
+        }
+    }
+
+    private func read(_ property: mpv_event_property) {
+        // Değer henüz yoksa biçim MPV_FORMAT_NONE gelir ve veri boştur.
+        guard property.format != MPV_FORMAT_NONE, let data = property.data else { return }
+        switch Property(rawValue: String(cString: property.name)) {
+        case .time:
+            time = data.assumingMemoryBound(to: Double.self).pointee
+        case .duration:
+            length = data.assumingMemoryBound(to: Double.self).pointee
+        case .tracks:
+            let tracks = (try? JSONDecoder().decode([Track].self, from: Data((text(data) ?? "").utf8))) ?? []
+            audioTracks = tracks.filter { $0.type == "audio" }.map(\.summary)
+            subtitles = tracks.filter { $0.type == "sub" }.map(\.summary)
+        case .waiting:
+            // Yayın takıldı, tampon doluyor.
+            let isWaiting = data.assumingMemoryBound(to: CInt.self).pointee != 0
+            if isWaiting, phase == .playing { change(to: .opening) }
+            if !isWaiting, phase == .opening, time > 0, !isPaused { change(to: .playing) }
+        case .shownWidth: videoSize.width = CGFloat(data.assumingMemoryBound(to: Int64.self).pointee)
+        case .shownHeight: videoSize.height = CGFloat(data.assumingMemoryBound(to: Int64.self).pointee)
+        case .width: facts.width = Int(data.assumingMemoryBound(to: Int64.self).pointee)
+        case .height: facts.height = Int(data.assumingMemoryBound(to: Int64.self).pointee)
+        case .rate: facts.frameRate = data.assumingMemoryBound(to: Double.self).pointee
+        case .video: facts.video = text(data).flatMap { StreamFacts.name(of: $0) }
+        case .audio: facts.audio = text(data).flatMap { StreamFacts.name(of: $0) }
+        case .transfer:
+            range = switch text(data) {
+            case "pq": "HDR10"
+            case "hlg": "HLG"
+            default: nil
+            }
+        case nil:
+            break
+        }
+    }
+
+    private func text(_ data: UnsafeMutableRawPointer) -> String? {
+        data.assumingMemoryBound(to: UnsafePointer<CChar>?.self).pointee.map { String(cString: $0) }
+    }
+
+    private func change(to next: EmbeddedPhase) {
+        guard next != phase else { return }
+        phase = next
+        phaseChanged?(next)
+    }
+
+    private struct Track: Decodable {
+        let id: Int
+        let type: String
+        let title: String?
+        let lang: String?
+        let selected: Bool?
+
+        var summary: EmbeddedTrack {
+            let name = [title, lang].compactMap { $0 }.joined(separator: " · ")
+            return EmbeddedTrack(id: String(id), name: name.isEmpty ? "Parça \(id)" : name, isSelected: selected ?? false)
+        }
+    }
+}
+
+private final class MetalView: UIView {
+    let metalLayer = MPVLayer()
+
+    init() {
+        super.init(frame: .zero)
+        backgroundColor = .black
+        isUserInteractionEnabled = false
+        metalLayer.framebufferOnly = true
+        metalLayer.backgroundColor = UIColor.black.cgColor
+        metalLayer.contentsScale = UITraitCollection.current.displayScale
+        layer.addSublayer(metalLayer)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError() }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        metalLayer.frame = bounds
+        CATransaction.commit()
+    }
+}
+
+private final class MPVLayer: CAMetalLayer {
+    /// MoltenVK sunumu bitirmek için boyutu geçici olarak 1×1 yapar, bu görüntüyü titretir.
+    /// https://github.com/mpv-player/mpv/pull/13651
+    override var drawableSize: CGSize {
+        get { super.drawableSize }
+        set { if newValue.width > 1, newValue.height > 1 { super.drawableSize = newValue } }
+    }
+}

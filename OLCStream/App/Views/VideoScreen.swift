@@ -446,7 +446,7 @@ private final class Playback {
             if await current.float() { return }
             guard !Task.isCancelled, embedded === current, !(current is KSPlayback), let url else { return }
             // KSPlayer açamazsa önceki oynatıcıya dönülür.
-            let previous: PlayerEngine = current is VLCPlayback ? .vlc : .mdk
+            let previous: PlayerEngine = PlayerEngine.inUse(current)
             pendingStart = current.time
             engines = [.ksplayer, previous] + engines
             openNext(url)

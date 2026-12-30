@@ -67,7 +67,7 @@ struct LiveSettingsView: View {
             } header: {
                 Text("Video")
             } footer: {
-                Text("Filmlerde de geçerlidir. Otomatik, sırayla AVPlayer, VLC, KSPlayer ve MDK'yi dener. Birini seçersen yalnızca o kullanılır.")
+                Text("Filmlerde de geçerlidir. Otomatik, sırayla AVPlayer, VLC, KSPlayer ve MDK'yi dener. Birini seçersen yalnızca o kullanılır. mpv yalnızca sen seçersen açılır.")
             }
             Section {
                 Toggle("Kendiliğinden küçük pencere", isOn: $floatsByItself)
@@ -103,7 +103,7 @@ struct LiveSettingsView: View {
                 }
                 Toggle("Oynatıcıyı yatay başlat", isOn: $startsLandscape)
             } footer: {
-                Text("Atlama süresi VLC, KSPlayer ve MDK düğmelerinde geçerlidir.")
+                Text("Atlama süresi VLC, KSPlayer, MDK ve mpv düğmelerinde geçerlidir.")
             }
             Section {
                 Picker("Film ve dizi", selection: $audioLanguage) {
@@ -192,7 +192,7 @@ struct LiveSettingsView: View {
                     ForEach(Deinterlacing.allCases) { Text($0.name).tag($0) }
                 }
             } footer: {
-                Text("Görüntü bozuk veya yeşil geliyorsa Yazılım'ı dene, daha çok pil harcar (KSPlayer ve MDK). Taraklanma giderme yalnızca 1080i yayınlarda çalışır (KSPlayer). İkisi de sonraki kanalda geçerli olur.")
+                Text("Görüntü bozuk veya yeşil geliyorsa Yazılım'ı dene, daha çok pil harcar (KSPlayer, MDK ve mpv). Taraklanma giderme yalnızca 1080i yayınlarda çalışır (KSPlayer). İkisi de sonraki kanalda geçerli olur.")
             }
         }
         .navigationTitle("Oynatma ve Canlı TV")

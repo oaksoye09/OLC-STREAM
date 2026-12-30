@@ -193,7 +193,7 @@ struct DemoRoot: View {
         // Derleme makinesindeki küçük sunucudan 4K HEVC. İlki seçilen gömülü oynatıcıyı, ikincisi iPhone'un oynatıcısından VLC'ye geçişi dener.
         case "altyazi": NavigationStack { SubtitleSettingsView() }
         case "ayarlar": NavigationStack { LiveSettingsView() }
-        case "vlc", "ksplayer", "mdk": NavigationStack { VideoScreen(request: PlayRequest(title: "4K film denemesi", video: .direct(URL(string: "http://127.0.0.1:8765/\(UserDefaults.standard.bool(forKey: "kucukPencere") ? "kucuk-pencere" : "4k-hevc").ts")!))) }
+        case "vlc", "ksplayer", "mdk", "mpv": NavigationStack { VideoScreen(request: PlayRequest(title: "4K film denemesi", video: .direct(URL(string: "http://127.0.0.1:8765/\(UserDefaults.standard.bool(forKey: "kucukPencere") ? "kucuk-pencere" : "4k-hevc").ts")!))) }
         case "vlc-kanal":
             NavigationStack {
                 LivePlayerView(

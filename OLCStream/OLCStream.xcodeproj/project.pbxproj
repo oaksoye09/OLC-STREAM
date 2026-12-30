@@ -9,7 +9,7 @@
 /* Begin PBXBuildFile section */
 		A10000000000000000000001 /* StreamCore in Frameworks */ = {isa = PBXBuildFile; productRef = A10000000000000000000002 /* StreamCore */; };
 		A10000000000000000000013 /* VLCKit in Frameworks */ = {isa = PBXBuildFile; productRef = A10000000000000000000014 /* VLCKit */; };
-		A10000000000000000000016 /* FFmpegKit in Frameworks */ = {isa = PBXBuildFile; productRef = A10000000000000000000017 /* FFmpegKit */; };
+		A10000000000000000000016 /* libmpv in Frameworks */ = {isa = PBXBuildFile; productRef = A10000000000000000000017 /* libmpv */; };
 		A10000000000000000000019 /* KSPlayer in Frameworks */ = {isa = PBXBuildFile; productRef = A10000000000000000000020 /* KSPlayer */; };
 		A10000000000000000000060 /* swift-mdk in Frameworks */ = {isa = PBXBuildFile; productRef = A10000000000000000000061 /* swift-mdk */; };
 		A10000000000000000000030 /* StreamCore in Frameworks */ = {isa = PBXBuildFile; productRef = A10000000000000000000031 /* StreamCore */; };
@@ -69,7 +69,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				A10000000000000000000001 /* StreamCore in Frameworks */,
-				A10000000000000000000016 /* FFmpegKit in Frameworks */,
+				A10000000000000000000016 /* libmpv in Frameworks */,
 				A10000000000000000000019 /* KSPlayer in Frameworks */,
 				A10000000000000000000013 /* VLCKit in Frameworks */,
 				A10000000000000000000060 /* swift-mdk in Frameworks */,
@@ -131,7 +131,7 @@
 			packageProductDependencies = (
 				A10000000000000000000002 /* StreamCore */,
 				A10000000000000000000014 /* VLCKit */,
-				A10000000000000000000017 /* FFmpegKit */,
+				A10000000000000000000017 /* libmpv */,
 				A10000000000000000000020 /* KSPlayer */,
 				A10000000000000000000061 /* swift-mdk */,
 			);
@@ -295,7 +295,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 0.9.88;
+				MARKETING_VERSION = 0.9.89;
 				OTHER_LDFLAGS = (
 					"$(inherited)",
 					"-framework",
@@ -332,6 +332,8 @@
 					libfribidi,
 					"-framework",
 					libharfbuzz,
+					"-framework",
+					libmpv,
 					"-framework",
 					libplacebo,
 					"-framework",
@@ -369,7 +371,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 0.9.88;
+				MARKETING_VERSION = 0.9.89;
 				OTHER_LDFLAGS = (
 					"$(inherited)",
 					"-framework",
@@ -407,6 +409,8 @@
 					"-framework",
 					libharfbuzz,
 					"-framework",
+					libmpv,
+					"-framework",
 					libplacebo,
 					"-framework",
 					libshaderc_combined,
@@ -439,7 +443,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 0.9.88;
+				MARKETING_VERSION = 0.9.89;
 				PRODUCT_BUNDLE_IDENTIFIER = com.oaksoye09.OlcStream.Widget;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
@@ -461,7 +465,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 0.9.88;
+				MARKETING_VERSION = 0.9.89;
 				PRODUCT_BUNDLE_IDENTIFIER = com.oaksoye09.OlcStream.Widget;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
@@ -553,10 +557,10 @@
 			package = A10000000000000000000015 /* XCRemoteSwiftPackageReference "VLCKit" */;
 			productName = VLCKit;
 		};
-		A10000000000000000000017 /* FFmpegKit */ = {
+		A10000000000000000000017 /* libmpv */ = {
 			isa = XCSwiftPackageProductDependency;
 			package = A10000000000000000000018 /* XCRemoteSwiftPackageReference "FFmpegKit" */;
-			productName = FFmpegKit;
+			productName = libmpv;
 		};
 		A10000000000000000000020 /* KSPlayer */ = {
 			isa = XCSwiftPackageProductDependency;

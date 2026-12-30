@@ -4,6 +4,8 @@ import SwiftUI
 enum OutsidePlayer: String, CaseIterable, Identifiable {
     case vlc = "VLC"
     case infuse = "Infuse"
+    case nplayer = "nPlayer"
+    case outplayer = "OutPlayer"
 
     var id: Self { self }
 
@@ -12,6 +14,8 @@ enum OutsidePlayer: String, CaseIterable, Identifiable {
         return switch self {
         case .vlc: URL(string: "vlc-x-callback://x-callback-url/stream?url=\(address)")
         case .infuse: URL(string: "infuse://x-callback-url/play?url=\(address)")
+        case .nplayer: URL(string: "nplayer-\(stream.absoluteString)")
+        case .outplayer: URL(string: "outplayer://\(stream.absoluteString)")
         }
     }
 
