@@ -16,8 +16,12 @@ struct ChannelInfo: View {
     var enhancement: String?
     /// Dikeyde görüntü küçüktür: sıradaki program ve kutu zemini yazılmaz.
     var isCompact = false
-    @AppStorage(LiveSettings.infoStyle) private var style = InfoBarStyle.flow
+    /// Ayarlardaki örneklerde seçili görünüm yerine bu çizilir.
+    var sample: InfoBarStyle?
+    @AppStorage(LiveSettings.infoStyle) private var chosen = InfoBarStyle.flow
     @AppStorage(LiveSettings.guideColor) private var color = GuideColor.app
+
+    private var style: InfoBarStyle { sample ?? chosen }
 
     var body: some View {
         let isBoxed = !isCompact && (style == .corner || style == .panel)
@@ -30,12 +34,7 @@ struct ChannelInfo: View {
     private var content: some View {
         TimelineView(.periodic(from: .now, by: 3)) { timeline in
             HStack(spacing: 14) {
-                if style != .simple {
-                    Artwork(item: channel)
-                        .frame(width: isCompact ? 44 : style.pictureSize, height: isCompact ? 44 : style.pictureSize)
-                        .clipShape(.rect(cornerRadius: 12))
-                        .accessibilityHidden(true)
-                }
+                if style != .simple { picture(at: timeline.date) }
                 VStack(alignment: .leading, spacing: isCompact ? 3 : 5) {
                     HStack(spacing: 8) {
                         if let number { Text("\(number)").monospacedDigit().foregroundStyle(.secondary) }
@@ -53,6 +52,41 @@ struct ChannelInfo: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
+    }
+
+    @ViewBuilder
+    private func picture(at now: Date) -> some View {
+        let side: CGFloat = isCompact ? 44 : style.pictureSize
+        if style == .corner, !isCompact {
+            // Köşe'de programın ne kadarının geçtiğini resmin çevresindeki halka gösterir.
+            Artwork(item: channel)
+                .frame(width: side, height: side)
+                .clipShape(.circle)
+                .padding(5)
+                .overlay {
+                    if let current = programme(at: now) {
+                        Circle().stroke(.white.opacity(0.2), lineWidth: 3)
+                        Circle()
+                            .trim(from: 0, to: progress(of: current, at: now))
+                            .stroke(color.color.map { AnyShapeStyle($0) } ?? AnyShapeStyle(.tint), style: StrokeStyle(lineWidth: 3, lineCap: .round))
+                            .rotationEffect(.degrees(-90))
+                    }
+                }
+                .accessibilityHidden(true)
+        } else {
+            Artwork(item: channel)
+                .frame(width: side, height: side)
+                .clipShape(.rect(cornerRadius: 12))
+                .accessibilityHidden(true)
+        }
+    }
+
+    private func programme(at now: Date) -> Programme? {
+        programmes.first { $0.start <= now && now < $0.end }
+    }
+
+    private func progress(of programme: Programme, at now: Date) -> Double {
+        now.timeIntervalSince(programme.start) / programme.end.timeIntervalSince(programme.start)
     }
 
     @ViewBuilder private var measures: some View {
@@ -84,7 +118,23 @@ struct ChannelInfo: View {
 
     @ViewBuilder
     private func guide(at now: Date) -> some View {
-        if let current = programmes.first(where: { $0.start <= now && now < $0.end }) {
+        let strip = style == .flow && !isCompact ? upcoming(at: now) : []
+        if strip.count > 1 {
+            ProgrammeStrip(programmes: strip, now: now, tint: color.color)
+        } else {
+            lines(at: now)
+        }
+    }
+
+    /// Şimdiki program ve ardından gelen en çok iki program.
+    private func upcoming(at now: Date) -> [Programme] {
+        guard programme(at: now) != nil else { return [] }
+        return Array(programmes.filter { $0.end > now }.sorted { $0.start < $1.start }.prefix(3))
+    }
+
+    @ViewBuilder
+    private func lines(at now: Date) -> some View {
+        if let current = programme(at: now) {
             HStack(spacing: 8) {
                 Text(current.title).fontWeight(.semibold).lineLimit(1)
                 Spacer(minLength: 0)
@@ -95,9 +145,11 @@ struct ChannelInfo: View {
                     .accessibilityLabel("\(max(Int(current.end.timeIntervalSince(now) / 60), 1)) dakika kaldı")
             }
             .font(.subheadline)
-            ProgressView(value: now.timeIntervalSince(current.start), total: current.end.timeIntervalSince(current.start))
-                .tint(color.color)
-                .accessibilityHidden(true)
+            if style != .corner || isCompact {
+                ProgressView(value: progress(of: current, at: now))
+                    .tint(color.color)
+                    .accessibilityHidden(true)
+            }
         }
         if style != .simple, !isCompact, let next = programmes.filter({ $0.start > now }).min(by: { $0.start < $1.start }) {
             HStack(spacing: 8) {
@@ -111,6 +163,50 @@ struct ChannelInfo: View {
 
     private func hours(of programme: Programme) -> String {
         "\(MatchText.clock(programme.start)) – \(MatchText.clock(programme.end))"
+    }
+}
+
+/// Şimdiki ve sıradaki programlar yan yana kutularda. Şimdikinin geçen kısmı renklidir.
+private struct ProgrammeStrip: View {
+    let programmes: [Programme]
+    let now: Date
+    let tint: Color?
+
+    var body: some View {
+        HStack(spacing: 4) {
+            ForEach(programmes, id: \.start) { programme in
+                let isCurrent = programme.start <= now
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(programme.title).font(.caption.weight(.semibold)).lineLimit(1)
+                    Text("\(MatchText.clock(programme.start)) – \(MatchText.clock(programme.end))")
+                        .font(.caption2)
+                        .monospacedDigit()
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                        .foregroundStyle(.secondary)
+                }
+                .padding(.horizontal, 8)
+                .padding(.vertical, 5)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background {
+                    GeometryReader { box in
+                        Rectangle().fill(.white.opacity(0.14))
+                        if isCurrent {
+                            Rectangle()
+                                .fill(tint.map { AnyShapeStyle($0) } ?? AnyShapeStyle(.tint))
+                                .opacity(0.55)
+                                .frame(width: box.size.width * passed(of: programme))
+                        }
+                    }
+                }
+                .clipShape(.rect(cornerRadius: 7))
+                .accessibilityElement(children: .combine)
+            }
+        }
+    }
+
+    private func passed(of programme: Programme) -> Double {
+        min(max(now.timeIntervalSince(programme.start) / programme.end.timeIntervalSince(programme.start), 0), 1)
     }
 }
 

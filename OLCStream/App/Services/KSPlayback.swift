@@ -60,7 +60,7 @@ final class KSPlayback: EmbeddedPlayback {
 
     init(url: URL, opensFast: Bool, buffer: Int) {
         let options = StreamOptions()
-        options.hardwareDecode = VideoDecoder.current == .automatic
+        options.hardwareDecode = VideoDecoder.current != .software
         options.isSecondOpen = opensFast
         options.preferredForwardBufferDuration = buffer > 0 ? Double(buffer) : opensFast ? 1 : 3
         options.canStartPictureInPictureAutomaticallyFromInline = false

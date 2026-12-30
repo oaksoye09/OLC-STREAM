@@ -60,7 +60,11 @@ final class MDKPlayback: NSObject, EmbeddedPlayback, MTKViewDelegate {
         surface.isUserInteractionEnabled = false
         guard let queue else { return }
         let player = swift_mdk.Player()
-        player.videoDecoders = VideoDecoder.current == .automatic ? ["VT", "FFmpeg", "dav1d"] : ["FFmpeg", "dav1d"]
+        player.videoDecoders = switch VideoDecoder.current {
+        case .automatic: ["VT", "FFmpeg", "dav1d"]
+        case .hardware: ["VT"]
+        case .software: ["FFmpeg", "dav1d"]
+        }
         player.setRenderTarget(surface, commandQueue: queue)
         player.setTimeout(15_000, callback: nil)
         if buffer > 0 {

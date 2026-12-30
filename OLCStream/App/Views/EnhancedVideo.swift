@@ -8,7 +8,7 @@ import SwiftUI
 /// Görüntü iyileştirme: kareler büyütülür, araya kare eklenir (`PictureBooster`, iOS 26), keskinleştirilir, renkleri biraz canlandırılır.
 enum PictureEnhancement {
     static let storageKey = "goruntuIyilestirme"
-    static let name = "Görüntü iyileştirme"
+    static let name = "OLC Enhance"
 
     /// iPhone'un oynatıcısında renk ve netlik, VLC, MDK ve mpv'de yalnızca renk değişir. KSPlayer'da yoktur.
     @MainActor
@@ -30,10 +30,10 @@ struct EnhanceButton: View {
         Button {
             pressed()
             withAnimation(.smooth(duration: 0.25)) { isOn.toggle() }
-            FloatNotice.shared.show(isOn ? "\(effect) iyileştiriliyor" : "Görüntü iyileştirme kapandı", symbol: "sparkles", seconds: 2)
+            FloatNotice.shared.show(isOn ? "\(PictureEnhancement.name): \(effect)" : "\(PictureEnhancement.name) kapandı", symbol: "sparkles", seconds: 2)
         } label: {
             if showsName {
-                Label("İyileştir", systemImage: "sparkles")
+                Label(PictureEnhancement.name, systemImage: "sparkles")
                     .labelStyle(.titleAndIcon)
                     .font(.subheadline.weight(.semibold))
                     .lineLimit(1)

@@ -67,7 +67,7 @@ struct LiveSettingsView: View {
             } header: {
                 Text("Video")
             } footer: {
-                Text("Filmlerde de geçerlidir. Otomatik, sırayla AVPlayer, VLC, KSPlayer ve MDK'yi dener. Birini seçersen yalnızca o kullanılır. mpv yalnızca sen seçersen açılır.")
+                Text("Filmlerde de geçerlidir. Otomatik, sırayla AVPlayer, VLC, KSPlayer, MDK ve mpv'yi dener. Birini seçersen yalnızca o kullanılır.")
             }
             Section {
                 Toggle("Kendiliğinden küçük pencere", isOn: $floatsByItself)
@@ -125,8 +125,8 @@ struct LiveSettingsView: View {
                 Text("Jenerik düğmesi yalnızca Plex ve Jellyfin sunucunda, sunucu jeneriğin yerini biliyorsa çıkar. Sonraki bölüm düğmesi bölümün son kırk saniyesinde görünür. Ses sıfıra inince altyazı açılır, ses gelince kapanır.")
             }
             Section {
-                Picker("Bilgi çubuğu", selection: $infoStyle) {
-                    ForEach(InfoBarStyle.allCases) { Text($0.name).tag($0) }
+                NavigationLink { InfoBarStylePage() } label: {
+                    LabeledContent("Bilgi çubuğu", value: infoStyle.name)
                 }
                 Picker("Yayın akışı rengi", selection: $guideColor) {
                     ForEach(GuideColor.allCases) { Text($0.name).tag($0) }
@@ -192,7 +192,7 @@ struct LiveSettingsView: View {
                     ForEach(Deinterlacing.allCases) { Text($0.name).tag($0) }
                 }
             } footer: {
-                Text("Görüntü bozuk veya yeşil geliyorsa Yazılım'ı dene, daha çok pil harcar (KSPlayer, MDK ve mpv). Taraklanma giderme yalnızca 1080i yayınlarda çalışır (KSPlayer). İkisi de sonraki kanalda geçerli olur.")
+                Text("Otomatik önce donanımı dener, açılmazsa yazılıma geçer. Donanım seçiliyse MDK ve mpv yazılıma geçmez. Görüntü bozuk veya yeşil geliyorsa Yazılım'ı dene, daha çok pil harcar. KSPlayer, MDK ve mpv içindir. Taraklanma giderme yalnızca 1080i yayınlarda kendiliğinden çalışır (KSPlayer). İkisi de sonraki kanalda geçerli olur.")
             }
         }
         .navigationTitle("Oynatma ve Canlı TV")
