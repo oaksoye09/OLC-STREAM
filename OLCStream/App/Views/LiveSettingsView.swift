@@ -125,16 +125,6 @@ struct LiveSettingsView: View {
                 Text("Jenerik düğmesi yalnızca Plex ve Jellyfin sunucunda, sunucu jeneriğin yerini biliyorsa çıkar. Sonraki bölüm düğmesi bölümün son kırk saniyesinde görünür. Ses sıfıra inince altyazı açılır, ses gelince kapanır.")
             }
             Section {
-                NavigationLink { InfoBarStylePage() } label: {
-                    LabeledContent("Bilgi çubuğu", value: infoStyle.name)
-                }
-                Picker("Yayın akışı rengi", selection: $guideColor) {
-                    ForEach(GuideColor.allCases) { Text($0.name).tag($0) }
-                }
-            } footer: {
-                Text("Canlı kanalda adın, programın ve yayının ölçülerinin nasıl görüneceği. Görüntünün üstünde kısa süre görünür, dokununca geri gelir. Renk, programın ilerleme çizgisindedir.")
-            }
-            Section {
                 Stepper(value: $guideShift, in: -12...12) {
                     LabeledContent("Yayın akışı saati", value: guideShift == 0 ? "Olduğu gibi" : guideShift.formatted(.number.sign(strategy: .always())) + " saat")
                 }
@@ -173,16 +163,16 @@ struct LiveSettingsView: View {
                 Text("Düşük gecikmede kanallar en hızlı açılır. Yayın takılıyorsa artır: kanal daha geç açılır, Yüksek'te 10, En yüksek'te 30 saniye kadar canlının gerisinden gelir ama daha az donar. Sonraki kanalda geçerli olur.")
             }
             Section {
-                Toggle("Temiz kanal açılışı", isOn: $hidesFirstFrames)
+                Toggle("Temiz kanal açılışı (Canlı TV)", isOn: $hidesFirstFrames)
             } footer: {
                 Text("Açılıştaki bozuk görüntüyü gizler: ses hemen gelir, görüntü bir buçuk saniye sonra. AVPlayer dışındaki oynatıcılar içindir.")
             }
             Section {
-                Picker("Yayın biçimi", selection: $format) {
+                Picker("Canlı yayın akış formatı", selection: $format) {
                     ForEach(LiveFormat.allCases) { Text($0.name).tag($0) }
                 }
             } footer: {
-                Text("Xtream kanalları önce bu biçimde istenir, açılmazsa öbürü denenir. AVPlayer her zaman HLS kullanır. M3U ve eklenti adresleri değişmez.")
+                Text("Xtream canlı kanalları MPEG-TS (varsayılan, en hızlı açılış) ya da HLS olarak açılır. Seçtiğin açılmazsa öbürü denenir. AVPlayer her zaman HLS kullanır. M3U ve eklenti adresleri değişmez.")
             }
             Section {
                 Picker("Video kod çözücü", selection: $decoder) {
@@ -193,6 +183,18 @@ struct LiveSettingsView: View {
                 }
             } footer: {
                 Text("Otomatik önce donanımı dener, açılmazsa yazılıma geçer. Donanım seçiliyse MDK ve mpv yazılıma geçmez. Görüntü bozuk veya yeşil geliyorsa Yazılım'ı dene, daha çok pil harcar. KSPlayer, MDK ve mpv içindir. Deinterlace, 1080i yayınlardaki taraklanmayı giderir (KSPlayer). Yadif ve Standart, yayın 1080i olduğunu bildirmese de çalışır. Yadif 25 kareyi akıcı 50 kareye çevirir ama daha çok pil harcar. İkisi de sonraki kanalda geçerli olur.")
+            }
+            Section {
+                NavigationLink { InfoBarStylePage() } label: {
+                    LabeledContent("Canlı TV bilgi barı", value: infoStyle.name)
+                }
+                Picker("EPG vurgu rengi", selection: $guideColor) {
+                    ForEach(GuideColor.allCases) { Text($0.name).tag($0) }
+                }
+            } header: {
+                Text("Arayüz")
+            } footer: {
+                Text("Canlı kanalda adın, programın ve yayının ölçülerinin nasıl görüneceği. Görüntünün üstünde kısa süre görünür, dokununca geri gelir. Renk, programın ilerleme çizgisindedir.")
             }
         }
         .navigationTitle("Oynatma ve Canlı TV")

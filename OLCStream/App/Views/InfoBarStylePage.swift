@@ -39,7 +39,7 @@ struct InfoBarStylePage: View {
                 .padding(.horizontal, 20)
                 .padding(.bottom)
         }
-        .navigationTitle("Bilgi çubuğu")
+        .navigationTitle("Canlı TV bilgi barı")
         .navigationBarTitleDisplayMode(.inline)
     }
 }

@@ -107,7 +107,7 @@ enum LiveFormat: String, CaseIterable, Identifiable {
 
     var name: String {
         switch self {
-        case .transportStream: "MPEG-TS (.ts)"
+        case .transportStream: "MPEG-TS (.ts) — Varsayılan"
         case .hls: "HLS (.m3u8)"
         }
     }
