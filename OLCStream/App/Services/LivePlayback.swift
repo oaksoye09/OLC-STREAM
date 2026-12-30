@@ -224,7 +224,7 @@ final class LivePlayback {
     private func limitOpening(of item: AVPlayerItem) {
         guard attempts.indices.contains(attempt + 1), attempts[attempt + 1].engine != .system else { return }
         openLimit = Task { [weak self] in
-            try? await Task.sleep(for: .seconds((self?.isOnTV == true ? 12 : 4) + LiveSettings.bufferSeconds))
+            try? await Task.sleep(for: .seconds((self?.isOnTV == true ? 12 : 3) + LiveSettings.bufferSeconds))
             guard !Task.isCancelled, let self, item === player.currentItem, phase == .opening, !hasPlayed else { return }
             retry()
         }
@@ -360,7 +360,7 @@ final class LivePlayback {
             phase = .failed("Kanal açılamadı. Kapalı olabilir veya hesabın başka bir cihazda kullanılıyor olabilir.")
             return
         }
-        connect(after: .milliseconds(attempt == 0 ? 500 : 1000))
+        connect(after: .milliseconds(500))
     }
 }
 

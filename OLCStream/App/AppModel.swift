@@ -1079,7 +1079,7 @@ final class AppModel {
             .filter { $0.addonID == nil && accounts.insert($0.sourceID).inserted }
             .compactMap { item in liveURL(for: item).map { (item: item, url: $0) } }
         guard rivals.count > 1 else { return nil }
-        return await StreamRace.fastest(among: rivals.map(\.url), http: http).map { rivals[$0].item }
+        return await StreamRace.fastest(among: rivals.map(\.url), http: http, limit: .seconds(1)).map { rivals[$0].item }
     }
 
     /// Eklenti ve Stalker kanallarında yayın adresi ancak kanal açılırken istenir.
