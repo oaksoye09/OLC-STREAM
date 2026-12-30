@@ -1,0 +1,80 @@
+import StreamCore
+import SwiftUI
+
+/// Film sayfasında aynı serinin filmleri. Bütün adlar okunduğu için arka planda hazırlanır.
+struct FilmSeriesShelf: View {
+    private static let limit = 20
+
+    let catalog: Catalog
+    @State private var series: [FilmSeries] = []
+
+    /// Liste yenilenince seriler yeniden aranır.
+    private struct Version: Equatable {
+        let sections: Int
+        let newest: String?
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            if !series.isEmpty {
+                Shelf(title: "Film serileri") {
+                    NavigationLink("Tümü", value: FilmSeriesList(series: series))
+                } content: {
+                    ForEach(series.prefix(Self.limit)) { SeriesCard(series: $0).posterWidth() }
+                }
+            }
+        }
+        .task(id: Version(sections: catalog.sections.count, newest: catalog.newest.first?.id)) {
+            let catalog = catalog
+            series = await Task.detached(priority: .utility) {
+                FilmSeries.all(in: catalog.oncePerTitle(catalog.sections.flatMap(\.items)))
+            }.value
+        }
+    }
+}
+
+struct FilmSeriesList: Hashable {
+    let series: [FilmSeries]
+}
+
+/// Bütün seriler. Bir seriye dokununca filmleri sırasıyla açılır.
+struct FilmSeriesPage: View {
+    let list: FilmSeriesList
+
+    var body: some View {
+        ScrollView {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 104), spacing: 12, alignment: .top)], spacing: 16) {
+                ForEach(list.series) { SeriesCard(series: $0) }
+            }
+            .padding()
+        }
+        .navigationTitle("Film serileri")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+/// İlk filmin afişi, arkasında üst üste duran öteki filmler.
+private struct SeriesCard: View {
+    let series: FilmSeries
+
+    var body: some View {
+        NavigationLink(value: series) {
+            VStack(alignment: .leading, spacing: 6) {
+                Color.clear
+                    .aspectRatio(2 / 3, contentMode: .fit)
+                    .overlay { if let first = series.films.first { Artwork(item: first) } }
+                    .cardShape()
+                    .background {
+                        RoundedRectangle(cornerRadius: 16).fill(.secondary.opacity(0.35)).padding(.horizontal, 8).offset(y: -6)
+                    }
+                    .padding(.top, 6)
+                Text(series.title)
+                    .font(.caption)
+                    .multilineTextAlignment(.leading)
+                    .lineLimit(2)
+                Text("\(series.films.count) film").font(.caption2).foregroundStyle(.secondary)
+            }
+        }
+        .buttonStyle(.card)
+    }
+}

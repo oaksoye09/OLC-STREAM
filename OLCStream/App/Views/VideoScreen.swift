@@ -227,7 +227,7 @@ private struct PlayerSurface: View {
             } else if let embedded = playback.embedded {
                 EmbeddedScreen(playback: embedded, about: about, toggleFloating: playback.toggleFloating)
                     .overlay(alignment: .top) { TVOutputNotice().padding(.top, 90) }
-                if let subtitles { CaptionView(subtitles: subtitles) { embedded.time } }
+                if let subtitles { CaptionView(subtitles: subtitles, time: { embedded.time }) }
             } else {
                 GeometryReader { screen in
                     SystemPlayer(
@@ -333,7 +333,11 @@ private struct PlayerSurface: View {
             // Oynatıcının kendi düğmeleri köşelerdedir. Bu katman uygulamanın ortamını almaz, hava elden verilir.
             PlacedClockWeather(usual: .top, bottomSpace: 70).environment(weather)
             if playback.showsPauseInfo { PauseInfo(about: about).transition(.opacity) }
-            if let subtitles { CaptionView(subtitles: subtitles) { playback.player.currentTime().seconds } }
+            if let subtitles {
+                CaptionView(
+                    subtitles: subtitles, time: { playback.player.currentTime().seconds },
+                    speaking: { playback.player.volume = $0 ? 0.3 : 1 })
+            }
         }
         .animation(.easeInOut, value: playback.showsPauseInfo)
         .animation(.easeOut(duration: 0.2), value: playback.hasPlayed)
