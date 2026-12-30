@@ -100,6 +100,7 @@ final class MPVPlayback: NSObject, EmbeddedPlayback {
         }
         if let userAgent = StreamIdentity.userAgent(for: url) { options["user-agent"] = userAgent }
         #if DEBUG
+        if UserDefaults.standard.bool(forKey: "mpvKopya") { options["hwdec"] = "auto-copy-safe" }
         // Derleme makinesindeki denemede açılmama nedeni buradan okunur.
         options["log-file"] = URL.documentsDirectory.appending(path: "mpv.log").path
         #endif
