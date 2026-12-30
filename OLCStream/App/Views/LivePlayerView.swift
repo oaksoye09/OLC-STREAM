@@ -256,7 +256,11 @@ struct LivePlayerView: View {
 
     private func updateChannels() {
         let catalog = model.catalog(of: .live)
-        let around = catalog?.channels(around: channel) ?? []
+        var around = catalog?.channels(around: channel) ?? []
+        // Önceki ve sonraki kanal listede görünen sırayla gelir.
+        if let films = catalog?.liveSections.first(where: { $0.group == .movies }), films.channels.first?.id == around.first?.id {
+            around = FilmChannelOrder.shared.arranged(films)
+        }
         channels = around.isEmpty ? [channel] : around
         categoryName = catalog?.section(containing: channel)?.category.name
     }

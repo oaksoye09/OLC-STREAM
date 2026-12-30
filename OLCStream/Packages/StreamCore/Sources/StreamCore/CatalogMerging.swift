@@ -47,7 +47,7 @@ extension Catalog {
         }
         let sorted = items.sortedByChannelName
         let countries = Dictionary(uniqueKeysWithValues: categories.map { ($0.id, $0.name.countryPrefix) })
-        let ownFilms = sorted.ownFilmChannels(in: categories)
+        let ownFilms = sorted.ownFilmChannels(in: categories, films: films)
         func account(_ item: MediaItem) -> String {
             ownFilms.contains(item.id) ? item.sourceID?.uuidString ?? "" : ""
         }
@@ -98,16 +98,20 @@ extension [MediaItem] {
     }
 
     /// Her hesapta başka film oynayan kanallar. Bunlar hesaplar arasında birleşmez, listede alt alta durur.
-    fileprivate func ownFilmChannels(in categories: [MediaCategory]) -> Set<String> {
+    /// Adı hesaptaki bir filmin adı olan kanal her hesapta o filmi oynatır, birleşik kalır.
+    fileprivate func ownFilmChannels(in categories: [MediaCategory], films: Set<String>) -> Set<String> {
         let names = Dictionary(categories.map { ($0.id, $0.name) }, uniquingKeysWith: { first, _ in first })
         let actorCategories = Set(names.filter { ActorPhotos.isActorCategory($0.value) }.keys)
         let allDayCategories = Set(names.filter { OwnFilmChannel.isAllDay($0.value) }.keys)
+        let filmCategories = Set(names.filter { LiveGroup.candidates(categoryName: $0.value) == [.movies] }.keys)
         // Bir hesabın "Oyuncular"da verdiği kanalı başka hesap "Sinema"da verebilir.
         let actors = Set(lazy.filter { actorCategories.contains($0.categoryID) }.compactMap(\.name.channelKey))
         return Set(
             lazy.filter { item in
                 actorCategories.contains(item.categoryID) || allDayCategories.contains(item.categoryID)
                     || OwnFilmChannel.isAllDay(item.name) || LiveGroup.isActorChannel(item.name)
+                    || (filmCategories.contains(item.categoryID) && LiveGroup.isMadeByProvider(item.name)
+                        && !item.name.filmKeys.contains(where: films.contains))
                     || (!actors.isEmpty && item.name.channelKey.map(actors.contains) == true)
             }.map(\.id))
     }
@@ -123,6 +127,37 @@ extension [MediaItem] {
         return groups.values.filter { $0.count > 1 }.map { group in
             group.filter { $0.quality != .standard } + group.filter { $0.quality == .standard }
         }
+    }
+}
+
+extension [MediaItem] {
+    /// Kanalları karıştırır. Aynı `seed` hep aynı sırayı verir. "Adile Naşit 1, 2, 3" gibi aynı adı taşıyanlar yan yana kalır.
+    public func mixedByName(seed: UInt64) -> [MediaItem] {
+        var groups: [String: [MediaItem]] = [:]
+        var names: [String] = []
+        for item in self {
+            var words = item.name.channelWords.filter { $0 != "7" && $0 != "24" }
+            while words.count > 1, let last = words.last, Int(last) != nil { words.removeLast() }
+            let name = words.isEmpty ? item.name : words.joined().searchKey
+            if groups[name] == nil { names.append(name) }
+            groups[name, default: []].append(item)
+        }
+        var generator = SeededGenerator(state: seed)
+        names.shuffle(using: &generator)
+        return names.flatMap { groups[$0] ?? [] }
+    }
+}
+
+/// SplitMix64.
+private struct SeededGenerator: RandomNumberGenerator {
+    var state: UInt64
+
+    mutating func next() -> UInt64 {
+        state &+= 0x9E37_79B9_7F4A_7C15
+        var value = state
+        value = (value ^ (value >> 30)) &* 0xBF58_476D_1CE4_E5B9
+        value = (value ^ (value >> 27)) &* 0x94D0_49BB_1331_11EB
+        return value ^ (value >> 31)
     }
 }
 

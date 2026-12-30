@@ -217,6 +217,20 @@ public enum LiveGroup: String, CaseIterable, Sendable {
     /// Oyuncunun veya dizinin adını taşıyan kanal: "Kemal Sunal HD". Sağlayıcı kendisi hazırlar.
     static func isActorChannel(_ name: String) -> Bool { namesActor(words(name).flatMap(parts)) }
 
+    /// Film kategorisinde yayıncısı bulunan kanalların adında geçenler.
+    private static let broadcasters = [
+        "tv", "trt", "bein", "digiturk", "dsmart", "smart", "tivibu", "blutv", "exxen", "gain", "tabii", "salon", "paramount", "warner", "amc",
+        "sundance", "sony", "tnt", "syfy", "universal", "starz", "showtime", "tcm", "sky", "fox", "disney", "star", "comedy", "epic", "box",
+    ]
+
+    /// Film kategorisindeki, hiçbir yayıncıya benzemeyen kanal: "Komedi", "Müjde Ar". Her sağlayıcı içine kendi filmlerini koyar.
+    static func isMadeByProvider(_ name: String) -> Bool {
+        let words = words(name)
+        let phrase = words.joined(separator: " ")
+        if ["en cok izlenen", "en yuksek puanli", "imdb", "vizyondakiler"].contains(where: phrase.contains) { return true }
+        return LiveGroup(channelName: name) == nil && !has(words, broadcasters)
+    }
+
     private static func namesActor(_ parts: [String]) -> Bool {
         zip(parts, parts.dropFirst()).contains { actors.contains("\($0) \($1)") } || parts.contains(where: actors.contains)
     }
