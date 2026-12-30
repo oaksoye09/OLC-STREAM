@@ -44,7 +44,7 @@ struct AccountRadioList: View {
             }
             List(items) { item in
                 Button { play(item, in: items, title: title) } label: { row(item) }
-                    .buttonStyle(.plain)
+                    .buttonStyle(CardRowStyle())
                     .swipeActions { FavoriteButton(item: item).tint(.gray) }
                     .contextMenu { FavoriteButton(item: item) }
                     .channelCard(isSelected: isCurrent(item))

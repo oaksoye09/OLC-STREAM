@@ -697,7 +697,7 @@ private struct ChannelList: View {
                     }
                     .contentShape(.rect)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(CardRowStyle())
                 .channelCard(isSelected: isCurrent)
             }
             .cardList()

@@ -41,10 +41,40 @@ private struct FramedChannel: View {
     }
 }
 
+extension EnvironmentValues {
+    /// Satır bir kartın içinde. Kenar boşluğunu dokunulan düğme kendisi taşır.
+    @Entry var isInCard = false
+}
+
+/// Kartın boşluklarını düğmenin içine alır, böylece kartın her yeri dokunmaya yanıt verir.
+struct CardSpace: ViewModifier {
+    @Environment(\.isInCard) private var isInCard
+
+    func body(content: Content) -> some View {
+        if isInCard {
+            content
+                .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
+                .padding(.vertical, 12)
+                .padding(.horizontal, FramedCard.inset + 14)
+                .contentShape(.rect)
+        } else {
+            content.contentShape(.rect)
+        }
+    }
+}
+
+/// Liste satırının düğmesi. Basıldığı hemen belli olur.
+struct CardRowStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.modifier(CardSpace()).opacity(configuration.isPressed ? 0.5 : 1)
+    }
+}
+
 extension View {
+    /// Karttaki düğme `CardRowStyle` kullanmalıdır, boşlukları o verir.
     func channelCard(isSelected: Bool) -> some View {
-        frame(minHeight: 52)
-            .listRowInsets(EdgeInsets(top: 12, leading: FramedCard.inset + 14, bottom: 12, trailing: FramedCard.inset + 14))
+        environment(\.isInCard, true)
+            .listRowInsets(EdgeInsets())
             .listRowSeparator(.hidden)
             .listRowBackground(
                 FramedCard(isSelected: isSelected).padding(.horizontal, FramedCard.inset).padding(.vertical, 4))
