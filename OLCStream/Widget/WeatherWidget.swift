@@ -129,7 +129,7 @@ enum WeatherBackground: String, AppEnum {
     private var tones: (top: UInt32, bottom: UInt32) {
         switch self {
         case .sky, .dynamic: (0x1F335C, 0x1F335C)
-        case .sunny: (0xC2570C, 0xE08A1E)
+        case .sunny: (0xF86046, 0xF8C600)
         case .warm: (0x9F1D35, 0xE0602A)
         case .rain: (0x33389E, 0x3F84C6)
         case .navy: (0x0D1B45, 0x254C86)
@@ -145,7 +145,7 @@ enum WeatherBackground: String, AppEnum {
         case .pink: (0xA8286F, 0xD0528E)
         case .red: (0x8E1420, 0xC9303A)
         case .brown: (0x4A2F1F, 0x8A5E3F)
-        case .plain: (0x1C1C1E, 0x1C1C1E)
+        case .plain: (0x2F3340, 0x1F222F)
         case .system, .black: (0, 0)
         }
     }
@@ -154,7 +154,7 @@ enum WeatherBackground: String, AppEnum {
         switch weather.code {
         case 51...: weather.isDay ? .rain : .navy
         case 3...: weather.isDay ? .cloudy : .night
-        default: weather.isDay ? (weather.temperature >= 30 ? .sunny : .light) : .night
+        default: weather.isDay ? .sunny : .night
         }
     }
 }
