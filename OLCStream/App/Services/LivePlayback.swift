@@ -376,6 +376,8 @@ final class LivePlayback {
 @Observable
 final class PictureInPicture {
     @ObservationIgnored private var controller: AVPictureInPictureController?
+    /// iPhone'un oynatıcısının görüntüsünü çizen görünüm.
+    @ObservationIgnored weak var screen: UIView?
 
     let isSupported = AVPictureInPictureController.isPictureInPictureSupported()
 
