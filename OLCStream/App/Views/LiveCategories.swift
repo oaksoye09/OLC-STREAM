@@ -32,7 +32,8 @@ struct LiveCategories: View {
 
     private var startGroup: String {
         let playing = start.flatMap { start in
-            groups.first { $0.group != .radio && $0.sections.contains { $0.items.contains { $0.id == start.id } } }
+            groups.first { $0.group != .radio && $0.channels.contains { $0.id == start.id } }
+                ?? groups.first { $0.group != .radio && $0.sections.contains { $0.items.contains { $0.id == start.id } } }
         }
         let first = groups.first { $0.group != .radio }
         return (playing ?? first)?.group.rawValue ?? Self.featuredID

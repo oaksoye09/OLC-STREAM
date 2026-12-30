@@ -37,22 +37,26 @@ extension [Programme] {
     }
 }
 
-extension Catalog {
+extension MediaItem {
     private static let filmStems = ["sinema", "film", "movie", "cine", "yesilcam"]
 
+    /// Adında sinema geçen kanal.
+    var isFilmChannel: Bool {
+        let words = name.searchKey.split { !($0.isLetter || $0.isNumber) }
+        return words.contains { word in Self.filmStems.contains { word.hasPrefix($0) } }
+            || zip(words, words.dropFirst()).contains { $0 == "box" && $1 == "office" }
+    }
+}
+
+extension Catalog {
     /// Adında sinema geçen kanallar. `preferred` (son izlenenler, favoriler) başa gelir, diğer ülkelerinkiler sona.
     public func filmChannels(preferred: [MediaItem] = [], limit: Int = 32) -> [MediaItem] {
-        let isFilm = { (item: MediaItem) in
-            let words = item.name.searchKey.split { !($0.isLetter || $0.isNumber) }
-            return words.contains { word in Self.filmStems.contains { word.hasPrefix($0) } }
-                || zip(words, words.dropFirst()).contains { $0 == "box" && $1 == "office" }
-        }
         let rank = { (group: LiveGroup) in group == .movies ? 0 : group == .abroad ? 2 : 1 }
         let groups = (0...2).flatMap { place in liveSections.filter { $0.group != .radio && rank($0.group) == place } }
         var names = Set<String>()
         var channels: [MediaItem] = []
         for item in preferred + groups.flatMap(\.sections).flatMap(\.items) where channels.count < limit {
-            if isFilm(item), names.insert(item.name.titleKey).inserted { channels.append(item) }
+            if item.isFilmChannel, names.insert(item.name.titleKey).inserted { channels.append(item) }
         }
         return channels
     }

@@ -126,13 +126,35 @@ public struct Catalog: Sendable {
             byPlatform[platform].map { PlatformGroup(platform: platform, items: mixed(onePerTitle(once($0)))) }
         }
 
-        let byGroup = Dictionary(grouping: sections) { LiveGroup(categoryName: $0.category.name) }
-        liveSections = LiveGroup.allCases.compactMap { group in
-            byGroup[group].map { sections in
-                let ids = Set(sections.map(\.id))
-                let all = items.filter { ids.contains(seen.contains($0.categoryID) ? $0.categoryID : Self.uncategorizedID) }
-                return LiveSection(group: group, sections: sections, channels: onePerTitle(once(all)))
+        let isLive = items.first?.kind == .live
+        let candidates = Dictionary(uniqueKeysWithValues: sections.map { section in
+            (section.id, isLive ? LiveGroup.candidates(categoryName: section.category.name) : [])
+        })
+        let adult = Set(isLive ? sections.filter { LiveGroup.isAdult($0.category.name) }.map(\.id) : [])
+        func sectionID(_ item: MediaItem) -> String { seen.contains(item.categoryID) ? item.categoryID : Self.uncategorizedID }
+        /// Önce hesabın verdiği kategori, sonra aynı kanalın öteki hesaplardaki kategorisi, en son kanalın adı.
+        func group(of item: MediaItem) -> LiveGroup {
+            let id = sectionID(item)
+            let own = candidates[id] ?? []
+            // Spor kategorisinin içindeki film kanalları da filmlerle listelenir.
+            if own.count == 1 { return own[0] == .sport && item.isFilmChannel ? .movies : own[0] }
+            guard isLive, !adult.contains(id) else { return .other }
+            for variant in variantsByID[item.id] ?? [] {
+                if let known = candidates[sectionID(variant)], known.count == 1, own.isEmpty || own.contains(known[0]) { return known[0] }
             }
+            return LiveGroup(channelName: item.name) ?? own.first ?? .other
+        }
+        let groups = Dictionary(items.map { ($0.id, group(of: $0)) }, uniquingKeysWith: { first, _ in first })
+        // Bütün kanalları aynı türden olan kategori de o türün altında durur.
+        let byGroup = Dictionary(grouping: sections) { section -> LiveGroup in
+            let usual = candidates[section.id].flatMap { $0.count == 1 ? $0[0] : nil } ?? .other
+            guard let first = section.items.first.flatMap({ groups[$0.id] }) else { return usual }
+            return section.items.allSatisfy { groups[$0.id] == first } ? first : usual
+        }
+        let channels = Dictionary(grouping: items) { groups[$0.id] ?? .other }
+        liveSections = LiveGroup.allCases.compactMap { group in
+            guard let channels = channels[group] else { return nil }
+            return LiveSection(group: group, sections: byGroup[group] ?? [], channels: onePerTitle(once(channels)))
         }
 
         let listedOnce = once(items)
@@ -204,8 +226,7 @@ public struct Catalog: Sendable {
     /// Kanalın türündeki (Spor, Haber) bütün kanallar. Kanal geçişi bunların içinde yapılır.
     public func channels(around item: MediaItem) -> [MediaItem] {
         guard let section = section(containing: item) else { return [] }
-        let all = liveSections.first { $0.sections.contains { $0.id == section.id } }?.channels ?? []
-        return all.contains { $0.id == item.id } ? all : section.items
+        return liveSections.first { $0.channels.contains { $0.id == item.id } }?.channels ?? section.items
     }
 
     /// Aynı kanalın bütün hesaplardaki ve kalitelerdeki karşılıkları. Liste hiç boş olmaz.
