@@ -496,7 +496,7 @@ struct LivePlayerView: View {
     private var info: some View {
         ChannelInfo(
             channel: channel, number: channels.count > 1 ? channels.firstIndex { $0.id == channel.id }.map { $0 + 1 } : nil,
-            details: [model.sourceName(of: stream), categoryName].compactMap { $0 }, programmes: programmes,
+            source: model.sourceName(of: stream), details: [categoryName].compactMap { $0 }, programmes: programmes,
             facts: { playback.embedded?.facts ?? StreamFormat.facts(of: playback.player.currentItem) },
             isCompact: !isFullscreen)
     }

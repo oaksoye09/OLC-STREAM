@@ -6,6 +6,8 @@ struct ChannelInfo: View {
     let channel: MediaItem
     /// Kategorisindeki sırası.
     let number: Int?
+    /// Yayının geldiği hesap, birden fazla hesap varsa. Her görünümde yazılır.
+    let source: String?
     let details: [String]
     let programmes: [Programme]
     /// Yayının ölçüleri oynarken değişir, bu yüzden her seferinde yeniden sorulur.
@@ -39,8 +41,9 @@ struct ChannelInfo: View {
                     }
                     .font(.headline)
                     .lineLimit(1)
-                    if !details.isEmpty, style == .flow || style == .panel {
-                        Text(details.joined(separator: " · ")).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                    let lines = [source].compactMap { $0 } + (style == .flow || style == .panel ? details : [])
+                    if !lines.isEmpty {
+                        Text(lines.joined(separator: " · ")).font(.caption).foregroundStyle(.secondary).lineLimit(1)
                     }
                     if style == .flow || style == .panel { measures }
                     guide(at: timeline.date)
