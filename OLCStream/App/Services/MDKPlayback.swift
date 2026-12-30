@@ -21,6 +21,7 @@ final class MDKPlayback: NSObject, EmbeddedPlayback, MTKViewDelegate {
     @ObservationIgnored private var polling: Task<Void, Never>?
     @ObservationIgnored private var isPrepared = false
     @ObservationIgnored private var isPaused = false
+    @ObservationIgnored private var isEnhanced = false
 
     var view: UIView { surface }
 
@@ -129,6 +130,16 @@ final class MDKPlayback: NSObject, EmbeddedPlayback, MTKViewDelegate {
         guard let player = core?.player else { return }
         player.activeSubtitleTracks = id.flatMap { Int($0) }.map { [$0] } ?? []
         readTracks(player)
+    }
+
+    let canEnhance = true
+
+    /// Sıfır değişiklik yok demektir.
+    func enhance(_ isOn: Bool) {
+        guard isOn != isEnhanced, let player = core?.player else { return }
+        isEnhanced = isOn
+        player.set(effect: .Contrast, values: [isOn ? 0.05 : 0])
+        player.set(effect: .Saturation, values: [isOn ? 0.18 : 0])
     }
 
     // MARK: - Durum

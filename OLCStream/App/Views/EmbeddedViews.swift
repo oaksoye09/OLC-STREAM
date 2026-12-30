@@ -3,6 +3,7 @@ import SwiftUI
 /// Gömülü oynatıcının görüntüsü.
 struct EmbeddedSurface: UIViewRepresentable {
     let playback: any EmbeddedPlayback
+    var enhances = false
 
     func makeUIView(context: Context) -> UIView {
         let container = UIView()
@@ -11,6 +12,7 @@ struct EmbeddedSurface: UIViewRepresentable {
     }
 
     func updateUIView(_ container: UIView, context: Context) {
+        playback.enhance(enhances)
         let video = playback.view
         guard video.superview !== container else { return }
         container.subviews.forEach { $0.removeFromSuperview() }
@@ -27,6 +29,7 @@ struct EmbeddedScreen: View {
     let toggleFloating: () -> Void
     @AppStorage(LiveSettings.controlSeconds) private var controlSeconds = LiveSettings.defaultControlSeconds
     @AppStorage(LiveSettings.skip) private var skip = LiveSettings.defaultSkip
+    @AppStorage(PictureEnhancement.storageKey) private var enhances = false
     @State private var screen = ScreenShape.shared
     @State private var showsControls = true
     @State private var scrubbing: Double?
@@ -42,7 +45,7 @@ struct EmbeddedScreen: View {
 
     var body: some View {
         ZStack {
-            PictureFrame { playback.videoSize } content: { EmbeddedSurface(playback: playback) }
+            PictureFrame { playback.videoSize } content: { EmbeddedSurface(playback: playback, enhances: enhances) }
                 .ignoresSafeArea(edges: screen.isLandscape ? .all : [])
             if playback.phase == .opening { ProgressView().tint(.white) }
             if playback.phase == .paused, !showsControls { PauseInfo(about: about).transition(.opacity) }
@@ -79,6 +82,9 @@ struct EmbeddedScreen: View {
         VStack {
             HStack(spacing: 20) {
                 Spacer()
+                if let effect = PictureEnhancement.effect(in: playback) {
+                    EnhanceButton(isOn: $enhances, effect: effect, showsName: true) { interactions += 1 }
+                }
                 RatioButton { interactions += 1 }
                 if playback.offersFloating { button("Küçük pencere", "pip.enter", action: toggleFloating) }
                 trackMenus

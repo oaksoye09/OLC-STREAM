@@ -10,6 +10,46 @@ import SwiftUI
 enum PictureEnhancement {
     static let storageKey = "goruntuIyilestirme"
     static let name = "Görüntü iyileştirme"
+
+    /// iPhone'un oynatıcısında renk ve netlik, VLC ile MDK'de yalnızca renk değişir. KSPlayer'da yoktur.
+    @MainActor
+    static func effect(in embedded: (any EmbeddedPlayback)?) -> String? {
+        guard let embedded else { return "Renk ve netlik" }
+        return embedded.canEnhance ? "Renk" : nil
+    }
+}
+
+/// Açıkken dolu görünen düğme.
+struct EnhanceButton: View {
+    @Binding var isOn: Bool
+    /// Neyi iyileştirdiği.
+    let effect: String
+    let showsName: Bool
+    let pressed: () -> Void
+
+    var body: some View {
+        Button {
+            pressed()
+            withAnimation(.smooth(duration: 0.25)) { isOn.toggle() }
+            FloatNotice.shared.show(isOn ? "\(effect) iyileştiriliyor" : "Görüntü iyileştirme kapandı", symbol: "sparkles", seconds: 2)
+        } label: {
+            if showsName {
+                Label("İyileştir", systemImage: "sparkles")
+                    .labelStyle(.titleAndIcon)
+                    .font(.subheadline.weight(.semibold))
+                    .lineLimit(1)
+                    .fixedSize()
+                    .foregroundStyle(isOn ? .black : .white)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 7)
+                    .background(.white.opacity(isOn ? 0.95 : 0.2), in: .capsule)
+            } else {
+                Image(systemName: "sparkles").foregroundStyle(isOn ? Color.yellow : .white)
+            }
+        }
+        .accessibilityLabel(PictureEnhancement.name)
+        .accessibilityValue(isOn ? "Açık" : "Kapalı")
+    }
 }
 
 /// iPhone'un oynatıcısının görüntüsünü alıp iyileştirilmiş halini tam üstüne çizer.

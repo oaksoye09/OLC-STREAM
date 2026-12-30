@@ -12,6 +12,8 @@ struct ChannelInfo: View {
     let programmes: [Programme]
     /// Yayının ölçüleri oynarken değişir, bu yüzden her seferinde yeniden sorulur.
     let facts: @MainActor () -> StreamFacts
+    /// Görüntü iyileştirme açıksa neyi değiştirdiği.
+    var enhancement: String?
     /// Dikeyde görüntü küçüktür: sıradaki program ve kutu zemini yazılmaz.
     var isCompact = false
     @AppStorage(LiveSettings.infoStyle) private var style = InfoBarStyle.flow
@@ -57,6 +59,14 @@ struct ChannelInfo: View {
         let labels = facts().labels
         if !labels.isEmpty {
             HStack(spacing: 5) {
+                if let enhancement {
+                    Label(enhancement, systemImage: "sparkles")
+                        .font(.caption2.weight(.semibold))
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 3)
+                        .foregroundStyle(.black)
+                        .background(.white.opacity(0.9), in: .rect(cornerRadius: 5))
+                }
                 ForEach(labels, id: \.self) { label in
                     Text(label)
                         .font(.caption2.weight(.semibold))

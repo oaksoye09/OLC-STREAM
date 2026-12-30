@@ -159,6 +159,22 @@ final class VLCPlayback: NSObject, EmbeddedPlayback {
         return isReady()
     }
 
+    let canEnhance = true
+    @ObservationIgnored private var isEnhanced = false
+
+    /// VLC değerleri oynatıcıda tutar, görüntü sonradan gelse de uygular.
+    func enhance(_ isOn: Bool) {
+        guard isOn != isEnhanced, !isStopped else { return }
+        isEnhanced = isOn
+        let filter = player.adjustFilter
+        if isOn {
+            filter.contrast.value = NSNumber(value: Float(1.06))
+            // iPhone'da VLC'nin 1 değeri rengi biraz soldurur, değişmeyen değer 1,11'dir.
+            filter.saturation.value = NSNumber(value: Float(1.32))
+        }
+        filter.isEnabled = isOn
+    }
+
     func seek(to seconds: Double) {
         guard length > 0 else { return }
         time = min(max(seconds, 0), length)
