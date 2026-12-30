@@ -123,7 +123,7 @@ enum VideoDecoder: String, CaseIterable, Identifiable {
 
     var name: String {
         switch self {
-        case .automatic: "Otomatik (önerilen)"
+        case .automatic: "Otomatik (Önerilen)"
         case .hardware: "Donanım (VideoToolbox)"
         case .software: "Yazılım (FFmpeg)"
         }
@@ -136,21 +136,26 @@ enum VideoDecoder: String, CaseIterable, Identifiable {
 
 /// 1080i yayınlarda hareketli yerlerde görülen tarak çizgilerinin giderilmesi.
 enum Deinterlacing: String, CaseIterable, Identifiable {
-    case smooth
-    case light
     case off
+    /// Yalnızca kendini taramalı diye bildiren yayında.
+    case automatic
+    /// Bildirmese de uygulanır, her yarım kareden bir kare çıkar.
+    case yadif
+    /// Bildirmese de uygulanır, kare sayısı değişmez.
+    case standard = "light"
 
     var id: Self { self }
 
     var name: String {
         switch self {
-        case .smooth: "Akıcı (Yadif, 50 kare)"
-        case .light: "Az pil (25 kare)"
         case .off: "Kapalı"
+        case .automatic: "Otomatik (yalnızca interlaced yayında)"
+        case .yadif: "Yadif (Yüksek Kalite, 2x)"
+        case .standard: "Standart (Hafif)"
         }
     }
 
     static var current: Self {
-        UserDefaults.standard.string(forKey: LiveSettings.deinterlacing).flatMap(Self.init) ?? .smooth
+        UserDefaults.standard.string(forKey: LiveSettings.deinterlacing).flatMap(Self.init) ?? .automatic
     }
 }
