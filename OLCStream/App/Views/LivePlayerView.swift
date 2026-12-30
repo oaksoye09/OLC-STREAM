@@ -457,7 +457,7 @@ struct LivePlayerView: View {
                     .overlay { if isCovered { Color.black } }
                     .overlay(alignment: .top) { TVOutputNotice().padding(.top, 60) }
             }
-            status
+            Group { status }.transition(.opacity).animation(.easeInOut(duration: 0.25), value: playback.phase == .opening)
             if playback.phase == .paused, !showsControls { PauseInfo(about: paused).transition(.opacity) }
             if showsControls {
                 controls

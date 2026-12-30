@@ -11,11 +11,11 @@ struct FramedCard: View {
         let shape = RoundedRectangle(cornerRadius: radius)
         shape
             .fill(Color(.secondarySystemBackground))
-            .overlay { if isSelected { shape.fill(.tint).opacity(0.14) } }
-            .overlay {
-                shape.strokeBorder(
-                    isSelected ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary.opacity(0.14)), lineWidth: isSelected ? 1.5 : 1)
-            }
+            .overlay { shape.fill(.tint).opacity(isSelected ? 0.14 : 0) }
+            .overlay { shape.strokeBorder(.primary.opacity(isSelected ? 0 : 0.14), lineWidth: 1) }
+            .overlay { shape.strokeBorder(.tint, lineWidth: 1.5).opacity(isSelected ? 1 : 0) }
+            // Çerçeve bir karttan ötekine yumuşak geçer. Yalnızca renk canlanır, satırlar yerinden oynamaz.
+            .animation(.easeInOut(duration: 0.25), value: isSelected)
     }
 }
 
@@ -66,7 +66,10 @@ struct CardSpace: ViewModifier {
 /// Liste satırının düğmesi. Basıldığı hemen belli olur.
 struct CardRowStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label.modifier(CardSpace()).opacity(configuration.isPressed ? 0.5 : 1)
+        configuration.label.modifier(CardSpace())
+            .opacity(configuration.isPressed ? 0.6 : 1)
+            .scaleEffect(configuration.isPressed ? 0.98 : 1)
+            .animation(.easeOut(duration: configuration.isPressed ? 0.08 : 0.25), value: configuration.isPressed)
     }
 }
 
