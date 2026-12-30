@@ -2,7 +2,7 @@ import AVFoundation
 import StreamCore
 import SwiftUI
 
-/// Yeni bölümün başında bir önceki bölümün özeti. Dokununca kapanır.
+/// Uzun aradan sonra açılan yeni bölümün başında bir önceki bölümün özeti. Dokununca kapanır.
 struct RecapCard: View {
     let episode: Episode
     @AppStorage(LiveSettings.recap) private var isOn = true

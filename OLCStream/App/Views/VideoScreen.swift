@@ -67,6 +67,14 @@ struct VideoScreen: View {
         _request = State(initialValue: request)
     }
 
+    /// Dizi en son bir haftadan uzun süre önce mi izlendi.
+    private var isBackAfterBreak: Bool {
+        guard let series = request.watched?.item else { return false }
+        let dates = model.variants(of: series).compactMap { model.progress.latest(of: $0)?.date }
+        guard let last = dates.max() else { return false }
+        return last.timeIntervalSinceNow < -7 * 24 * 3600
+    }
+
     var body: some View {
         ZStack {
             Color.black.ignoresSafeArea(edges: screen.isLandscape ? .all : [])
@@ -80,8 +88,8 @@ struct VideoScreen: View {
                     if playsNext { playNext() }
                 }
                 .overlay(alignment: .top) {
-                    // Yarıda kalan bölüme dönünce özet gerekmez.
-                    if let last = request.earlier.last, opened == request, start == 0 {
+                    // Yarıda kalan bölüme dönünce veya art arda izlerken özet gerekmez.
+                    if let last = request.earlier.last, opened == request, start == 0, isBackAfterBreak {
                         RecapCard(episode: last)
                             .id(last)
                             .padding(.horizontal)
