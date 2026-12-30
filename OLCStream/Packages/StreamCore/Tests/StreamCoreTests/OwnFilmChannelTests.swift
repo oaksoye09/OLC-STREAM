@@ -57,4 +57,32 @@ import Testing
         #expect(["7/24 Filmler", "24/7 Friends", "Kemal Sunal 7-24"].allSatisfy(OwnFilmChannel.isAllDay))
         #expect(!["Kanal 7", "Kanal 24", "Haber 17/24", "TV 247"].contains(where: OwnFilmChannel.isAllDay))
     }
+
+    @Test func onlyRealBroadcastersMergeInFilmCategories() {
+        #expect(["Müjde Ar", "Perihan Savaş HD", "TR: Komedi", "Aksiyon 1", "IMDB Top 250"].allSatisfy(LiveGroup.isMadeByProvider))
+        #expect(
+            !["Sinema TV Aksiyon", "beIN Movies Premiere", "TR: Movie Smart Türk", "Warner TV", "FX", "Dizi Smart Max", "Epic Drama", "Blu TV"]
+                .contains(where: LiveGroup.isMadeByProvider))
+        let (one, two) = (UUID(), UUID())
+        let names = ["Müjde Ar", "Warner TV", "Babam ve Oğlum"]
+        let accounts = [one, two].map {
+            account($0, category: "Sinema", channels: names)
+        }
+        let merged = Catalog(merging: accounts, films: ["Babam ve Oğlum".titleKey])
+        let shown = merged.liveSections.first { $0.group == .movies }?.channels.map(\.name) ?? []
+        #expect(shown.filter { $0 == "Müjde Ar" }.count == 2)
+        #expect(shown.filter { $0 == "Warner TV" }.count == 1)
+        #expect(shown.filter { $0 == "Babam ve Oğlum" }.count == 1)
+    }
+
+    @Test func mixesFilmChannelsButKeepsSameNamesTogether() throws {
+        let names = (1...4).map { "7/24 Adile Naşit \($0)" } + (0..<30).map { "Film adı \(String(UnicodeScalar(UInt8(97 + $0 % 26))))\($0)x" }
+        let items = names.map { MediaItem(id: $0, kind: .live, name: $0, categoryID: "f") }
+        let mixed = items.mixedByName(seed: 7)
+        #expect(mixed == items.mixedByName(seed: 7))
+        #expect(mixed != items.mixedByName(seed: 8))
+        #expect(Set(mixed) == Set(items) && mixed.count == items.count)
+        let first = try #require(mixed.firstIndex { $0.name.contains("Adile") })
+        #expect(mixed[first..<(first + 4)].map(\.name) == Array(names.prefix(4)))
+    }
 }

@@ -78,7 +78,8 @@ struct LiveCategories: View {
             play(favorites)
         } else if let group = groups.first(where: { $0.group.rawValue == id }), group.group != .radio {
             lastCategory = id
-            play(group.channels)
+            if group.group == .movies { FilmChannelOrder.shared.renew() }
+            play(FilmChannelOrder.shared.arranged(group))
         }
     }
 
@@ -93,11 +94,14 @@ struct LiveCategories: View {
 
 private struct GroupChannels: View {
     let group: Catalog.LiveSection
+    @State private var order = FilmChannelOrder.shared
+    @State private var arranges = false
 
     var body: some View {
         List {
+            if group.group == .movies { orderButtons }
             Section {
-                ChannelCards(channels: group.channels)
+                ChannelCards(channels: order.arranged(group))
             } footer: {
                 if hasActors { Text("Oyuncu fotoğrafları: Vikipedi, Wikimedia Commons") }
             }
@@ -110,7 +114,89 @@ private struct GroupChannels: View {
         }
     }
 
+    private var orderButtons: some View {
+        HStack(spacing: 8) {
+            Button("Kendim sırala", systemImage: "hand.draw") { arranges = true }.glassButton()
+            Button("Karıştır", systemImage: "shuffle") { order.mix() }.glassButton(isLit: order.isMixed)
+            Button("A-Z") { order.sortByName() }.glassButton(isLit: !order.isMixed)
+        }
+        .font(.subheadline.weight(.medium))
+        .lineLimit(1)
+        .minimumScaleFactor(0.8)
+        .listRowSeparator(.hidden)
+        .listRowBackground(Color.clear)
+        .sheet(isPresented: $arranges) { FilmChannelArranger(channels: group.channels) }
+    }
+
     private var hasActors: Bool { group.sections.contains { ActorPhotos.isActorCategory($0.category.name) } }
+}
+
+/// Film ve dizi kanallarından başa gelecekleri seçme ve sürükleyerek sıralama.
+private struct FilmChannelArranger: View {
+    @Environment(\.dismiss) private var dismiss
+    let channels: [MediaItem]
+    @State private var order = FilmChannelOrder.shared
+    @State private var query = ""
+
+    var body: some View {
+        let chosen = order.chosen(in: channels)
+        NavigationStack {
+            List {
+                if query.isEmpty {
+                    Section {
+                        ForEach(chosen) { row($0) }
+                            .onMove { from, to in
+                                var ids = chosen.map(\.id)
+                                ids.move(fromOffsets: from, toOffset: to)
+                                order.first = ids
+                            }
+                            .onDelete { offsets in
+                                let removed = Set(offsets.map { chosen[$0].id })
+                                order.first.removeAll(where: removed.contains)
+                            }
+                    } header: {
+                        Text("En üstte")
+                    } footer: {
+                        Text(chosen.isEmpty ? "Aşağıdan artıya bastığın kanallar buraya gelir." : "Sağdaki çizgilerden tutup sürükle.")
+                    }
+                }
+                Section("Bütün kanallar") {
+                    ForEach(others) { channel in
+                        Button { order.first.append(channel.id) } label: {
+                            HStack {
+                                row(channel)
+                                Spacer()
+                                Image(systemName: "plus.circle.fill").foregroundStyle(.green)
+                            }
+                            .contentShape(.rect)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("\(channel.name), başa al")
+                    }
+                }
+            }
+            .environment(\.editMode, .constant(.active))
+            .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Kanal ara")
+            .navigationTitle("Kendim sırala")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) { Button("Bitti") { dismiss() } }
+            }
+        }
+    }
+
+    private var others: [MediaItem] {
+        let ids = Set(order.first)
+        let key = query.searchKey
+        return channels.filter { !ids.contains($0.id) && (key.isEmpty || $0.name.searchKey.contains(key)) }
+    }
+
+    private func row(_ channel: MediaItem) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(channel.name)
+            SourceLabel(item: channel)
+        }
+    }
 }
 
 struct Chip: Identifiable {
