@@ -29,6 +29,8 @@ struct WidgetFeed: Codable, Sendable {
         var isMoving: Bool?
         /// Geçişler sürerken bu radyoda kalındı.
         var isPinned: Bool?
+        /// Çalan radyo bir widget listesindense o liste. Uygulamadaki kartlardan açıldıysa boştur.
+        var list: String?
     }
 
     var movies: [Title] = []

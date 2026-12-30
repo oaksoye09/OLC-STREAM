@@ -71,6 +71,11 @@ final class RadioPlayer {
     @ObservationIgnored private var isTourShuffled = false
     @ObservationIgnored private var lockCards = CardSection.radio
     @ObservationIgnored private var tourList: String?
+    /// Çalan radyo widget'ın listesindense o liste.
+    var playingList: String? {
+        guard let station, !isTouring, !isLockTour, tourStations.contains(where: { $0.id == station.id }) else { return nil }
+        return tourList
+    }
     /// Hesaplardaki radyolar, uygulama açılırken bağlanır.
     @ObservationIgnored var accountStations: (@MainActor () async -> [RadioStation])?
     /// Gezerken geri düğmesine basıldıysa -1.
@@ -229,9 +234,15 @@ final class RadioPlayer {
 
     /// Öne gelen kartın radyosunu çalar.
     func tour(_ station: RadioStation, in list: [RadioStation]) {
-        if isLockTour { endLockTour() }
+        if isLockTour {
+            endLockTour()
+            // Arka planda süren radyo kesilmez, kartlar ona gider.
+            if isTouring { return }
+        }
         guard !isHeld else { return }
-        if self.station != station || !isOn {
+        if self.station?.id == station.id, isOn {
+            self.list = list
+        } else {
             if isTouring, phase == .playing, let previous = self.station { lastTour = (previous, .now) }
             endScan()
             tune(to: station, in: list)
@@ -273,9 +284,17 @@ final class RadioPlayer {
         guard isLockTour else { return }
         // Kilit ekranında susturulan radyo, sayfaya dönünce kendiliğinden başlamaz.
         let staysSilent = lockSection == .radio && !isScanning
+        let keepsRadio = lockSection == .radio && isScanning && isOn
         isLockTour = false
         lockTracks = []
         endScan()
+        allowSleep()
+        // Çalan radyo dönünce kesilip yeniden açılmaz.
+        if keepsRadio {
+            isTouring = true
+            isHeld = heldBeforeLock
+            return
+        }
         stop()
         isHeld = staysSilent || heldBeforeLock
     }

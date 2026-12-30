@@ -210,6 +210,8 @@ struct RadioEntry: TimelineEntry {
     var emptyText = "Radyo listesi alınamadı"
     /// Radyolar sıralı veya karışık geziliyorsa.
     var tour: RadioTour?
+    /// Çalan radyonun geldiği liste. Widget'ın listesinden değilse o listenin adı yazmaz.
+    var list: String?
     /// Ayarda seçilen radyo. İleri düğmesiyle başkasına geçilmiş olabilir.
     var chosen: RadioStation?
 
@@ -226,6 +228,7 @@ struct RadioEntry: TimelineEntry {
         isOn = playing.isOn
         isMoving = playing.isMoving ?? false
         isPinned = playing.isPinned ?? false
+        list = playing.list
         picture = playing.picture
     }
 
@@ -422,7 +425,7 @@ private struct RadioWidgetView: View {
                 } else {
                     Text(name).font(.headline).lineLimit(entry.tour == nil ? 2 : 1)
                     if entry.tour != nil {
-                        if entry.station != nil, let tourName { Text(tourName).font(.caption).foregroundStyle(.secondary).lineLimit(1) }
+                        if entry.station != nil { Text(entry.list == entry.tour?.list ? tourName ?? "Radyo" : "Çalıyor").font(.caption).foregroundStyle(.secondary).lineLimit(1) }
                     } else {
                         Text(entry.isOn ? "Çalıyor" : "Radyo").font(.caption).foregroundStyle(.secondary)
                     }

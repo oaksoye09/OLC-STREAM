@@ -34,6 +34,8 @@ struct MixCarousel<Item: Identifiable, Accessory: View, Card: View>: View where 
     var rests = false
     /// Kullanıcının seçtiği karttan sonra "Geçişi sürdür"e basılınca çağrılır.
     var resumed: () -> Void = {}
+    /// Uygulamaya dönülünce arka planda çalan radyonun kartı. Kartlarda yoksa önce eklenir.
+    var playing: () -> String? = { nil }
     /// Ekran kilitlenince sesle sürebilen bölümde verilir.
     var lockTour: LockTour?
     /// Küçük pencerede gezilecek yayınlar. Verilmezse kilit ekranındakiler geçerlidir, radyonun görüntüsü yoktur.
@@ -134,6 +136,7 @@ struct MixCarousel<Item: Identifiable, Accessory: View, Card: View>: View where 
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {
                 RadioPlayer.shared.endLockTour()
+                if isActive, let onAir = playing() { centered = onAir }
                 // Kendiliğinden açılan pencere dönünce kapanır, kartlar kaldığı yerden sürer. Beğenilip kalınan yayın açık kalır.
                 if floating.owner == owner, floating.openedItself, !floating.isHeld || isStaying { floating.stop() }
             }
@@ -658,6 +661,12 @@ final class SongMix {
 
     func next() { round += 1 }
 
+    /// Arka planda sırası gelmiş radyonun kartı yoksa başa eklenir.
+    func include(_ station: RadioStation) {
+        guard !cards.contains(where: { $0.id == station.id }) else { return }
+        cards.insert(Card(station: station, song: nil, picture: nil), at: 0)
+    }
+
     func setShuffled(_ isOn: Bool) {
         guard isOn != isShuffled else { return }
         isShuffled = isOn
@@ -816,7 +825,17 @@ struct SongCarousel: View {
                 }
             }, rests: radio.isHeld && radio.isOn,
             resumed: { radio.resumeTour() },
-            lockTour: LockTour(section: .radio, isAudible: sounds) { mix.stations.map { LockTrack($0) } }
+            playing: {
+                guard radio.isTouring, radio.isOn, let station = radio.station else { return nil }
+                mix.include(station)
+                return station.id
+            },
+            // Önce ekrandaki kartlar, sonra öteki radyolar çalar.
+            lockTour: LockTour(section: .radio, isAudible: sounds) {
+                let shown = mix.cards.map(\.station)
+                let ids = Set(shown.map(\.id))
+                return (shown + mix.stations.filter { !ids.contains($0.id) }).map { LockTrack($0) }
+            }
         ) {
             HStack(spacing: 8) {
                 Button(isAudible ? "Sesi kapat" : "Sesi aç", systemImage: isAudible ? "speaker.wave.2.fill" : "speaker.slash.fill") {
@@ -842,6 +861,9 @@ struct SongCarousel: View {
                     guard turn.isPlaying, turn.requests > 0 || radio.isOn || !AVAudioSession.sharedInstance().isOtherAudioPlaying
                     else { return }
                     radio.tour(card.station, in: mix.cards.map(\.station))
+                    // Zaten çalıyorsa ses yeniden başlamaz, kartın süresi hemen işler.
+                    guard radio.phase == .playing, radio.station?.id == card.id else { return }
+                    Task { NotificationCenter.default.post(name: .previewStarted, object: card.id) }
                 }
                 .onChange(of: radio.phase) { _, phase in
                     if phase == .playing, isCentered, radio.station?.id == card.id {
