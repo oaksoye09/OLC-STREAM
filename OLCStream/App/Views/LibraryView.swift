@@ -20,7 +20,7 @@ struct LibraryView: View {
     @Environment(RadioPlayer.self) private var radio
 
     /// Yan çevrilince kanal bütün ekranı kaplar, arama alanı ve sayfa adı kalkar.
-    private var isCovered: Bool { showsPlayer && screen.isLandscape }
+    private var isCovered: Bool { showsPlayer && screen.isFull }
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -336,7 +336,7 @@ private struct ChannelsHere: ViewModifier {
 
     func body(content: Content) -> some View {
         let shown = root?.isActive == false ? nil : playing
-        let coversList = shown != nil && screen.isLandscape
+        let coversList = shown != nil && screen.isFull
         VStack(spacing: 0) {
             if let shown {
                 LivePlayerView(item: shown, follows: $playing, isRoot: root != nil)
