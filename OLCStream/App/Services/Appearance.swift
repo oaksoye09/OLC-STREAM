@@ -342,6 +342,7 @@ struct MenuTint: ViewModifier {
         let isPale = plain.map { $0 == .mono } ?? [.black, .silver].contains(color)
         content
             .tint(tint)
+            .environment(\.menuTint, tint)
             .toggleStyle(SwitchToggleStyle(tint: isPale ? Self.softWhite : tint))
     }
 }

@@ -13,14 +13,7 @@ extension View {
     }
 
     /// Ekranın asıl düğmesi.
-    @ViewBuilder
-    func mainButton() -> some View {
-        if #available(iOS 26, *) {
-            buttonStyle(.glassProminent)
-        } else {
-            buttonStyle(.borderedProminent)
-        }
-    }
+    func mainButton() -> some View { modifier(MainButton()) }
 
     /// İkinci derecedeki düğmeler.
     @ViewBuilder
@@ -53,6 +46,40 @@ extension View {
         clipShape(.rect(cornerRadius: radius))
             .overlay { RoundedRectangle(cornerRadius: radius).strokeBorder(.primary.opacity(0.08), lineWidth: 0.5) }
             .shadow(color: .black.opacity(0.14), radius: 8, y: 4)
+    }
+}
+
+/// Menü rengiyle dolan düğme. Yazısı beyazdır, bu yüzden açık renkler (siyah beyaz, gümüş, camgöbeği) koyultulur.
+private struct MainButton: ViewModifier {
+    @Environment(\.self) private var environment
+
+    func body(content: Content) -> some View {
+        if #available(iOS 26, *) {
+            content.buttonStyle(.glassProminent).tint(fill)
+        } else {
+            content.buttonStyle(.borderedProminent).tint(fill)
+        }
+    }
+
+    private var fill: Color {
+        let tint = environment.menuTint.resolve(in: environment)
+        let light = 0.2126 * tint.linearRed + 0.7152 * tint.linearGreen + 0.0722 * tint.linearBlue
+        guard light > 0.4 else { return environment.menuTint }
+        let share = 0.2 / light
+        return Color(
+            .sRGBLinear, red: Double(tint.linearRed * share), green: Double(tint.linearGreen * share), blue: Double(tint.linearBlue * share))
+    }
+}
+
+extension EnvironmentValues {
+    private struct MenuTintKey: EnvironmentKey {
+        static let defaultValue = Color.accentColor
+    }
+
+    /// Seçilen menü rengi. `.tint` ortamdan okunamadığı için ayrıca verilir.
+    var menuTint: Color {
+        get { self[MenuTintKey.self] }
+        set { self[MenuTintKey.self] = newValue }
     }
 }
 
