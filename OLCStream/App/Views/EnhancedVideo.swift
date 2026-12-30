@@ -5,8 +5,7 @@ import MetalKit
 import StreamCore
 import SwiftUI
 
-/// Görüntü iyileştirme: kareler ekranın çözünürlüğüne büyütülür, keskinleştirilir, renkleri biraz canlandırılır.
-/// Yayında olmayan ayrıntıyı eklemez.
+/// Görüntü iyileştirme: kareler büyütülür, araya kare eklenir (`PictureBooster`, iOS 26), keskinleştirilir, renkleri biraz canlandırılır.
 enum PictureEnhancement {
     static let storageKey = "goruntuIyilestirme"
     static let name = "Görüntü iyileştirme"
@@ -96,12 +95,51 @@ struct EnhancedVideo: UIViewRepresentable {
         private var output: AVPlayerItemVideoOutput?
         private weak var item: AVPlayerItem?
         private var frame: CVPixelBuffer?
+        private var isBoosted = false
+        /// İşlenmiş, görünme zamanını bekleyen kareler.
+        private var ready: [TimedPicture] = []
+        private var submit: ((TimedPicture) -> Void)?
+        private var resetBooster: (() -> Void)?
+        /// Kareler bu kadar önceden alınır ki işlenirken ses görüntüden öne geçmesin.
+        private static let lead = 0.12
         private var needsDrawing = false
 
         init(player: AVPlayer) {
             self.player = player
             queue = device?.makeCommandQueue()
             context = queue.map { CIContext(mtlCommandQueue: $0, options: [.cacheIntermediates: false]) }
+            super.init()
+            startBooster()
+        }
+
+        private func startBooster() {
+            #if !targetEnvironment(simulator)
+            guard #available(iOS 26.0, *), PictureBooster.isSupported else { return }
+            let booster = PictureBooster { [weak self] pictures in
+                DispatchQueue.main.async { [weak self] in self?.receive(pictures) }
+            } report: { label in
+                DispatchQueue.main.async { BoostStatus.shared.label = label }
+            }
+            submit = { booster.submit($0) }
+            resetBooster = { booster.reset() }
+            #endif
+        }
+
+        private func receive(_ pictures: [TimedPicture]) {
+            guard item != nil else { return }
+            ready.append(contentsOf: pictures)
+            ready.sort { $0.time < $1.time }
+        }
+
+        /// Zamanı gelen son kareyi öne alır.
+        private func advance(to now: CMTime) {
+            // Yayında geri ya da ileri atlanınca eski kareler beklemesin.
+            ready.removeAll { ($0.time - now).seconds > 2 }
+            guard let index = ready.lastIndex(where: { $0.time <= now }) else { return }
+            frame = ready[index].buffer
+            isBoosted = ready[index].isBoosted
+            ready.removeFirst(index + 1)
+            needsDrawing = true
         }
 
         func change(_ ratio: PictureRatio?) {
@@ -115,6 +153,8 @@ struct EnhancedVideo: UIViewRepresentable {
             output = nil
             item = nil
             frame = nil
+            ready = []
+            resetBooster?()
         }
 
         private func follow(_ next: AVPlayerItem?) {
@@ -138,12 +178,21 @@ struct EnhancedVideo: UIViewRepresentable {
             follow(player.currentItem)
             guard !player.isExternalPlaybackActive, let output else { return hide(view) }
             let time = output.itemTime(forHostTime: CACurrentMediaTime())
-            if output.hasNewPixelBuffer(forItemTime: time),
-                let next = output.copyPixelBuffer(forItemTime: time, itemTimeForDisplay: nil)
+            let wanted = submit == nil ? time : output.itemTime(forHostTime: CACurrentMediaTime() + Self.lead)
+            var shown = CMTime.invalid
+            if output.hasNewPixelBuffer(forItemTime: wanted),
+                let next = output.copyPixelBuffer(forItemTime: wanted, itemTimeForDisplay: &shown)
             {
-                frame = next
-                needsDrawing = true
+                if let submit, shown.isNumeric, !Self.isHDR(next) {
+                    submit(TimedPicture(buffer: next, time: shown))
+                } else {
+                    ready = []
+                    frame = next
+                    isBoosted = false
+                    needsDrawing = true
+                }
             }
+            if time.isNumeric { advance(to: time) }
             guard let frame, !Self.isHDR(frame) else { return hide(view) }
             guard needsDrawing, paint(frame, in: view) else { return }
             needsDrawing = false
@@ -177,7 +226,8 @@ struct EnhancedVideo: UIViewRepresentable {
             bigger.aspectRatio = Float(across / down)
             let sharper = CIFilter.sharpenLuminance()
             sharper.inputImage = bigger.outputImage
-            sharper.sharpness = 0.6
+            // Büyütülmüş kare zaten nettir, fazlası kenarlarda çizgi bırakır.
+            sharper.sharpness = isBoosted ? 0.3 : 0.6
             sharper.radius = 2
             let livelier = CIFilter.vibrance()
             livelier.inputImage = sharper.outputImage

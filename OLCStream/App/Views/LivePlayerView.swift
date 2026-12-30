@@ -580,6 +580,7 @@ struct LivePlayerView: View {
             if playback.player.isExternalPlaybackActive { return nil }
             if StreamFormat.badges(of: playback.player.currentItem).contains(where: untouched.contains) { return nil }
         }
+        if playback.embedded == nil, let label = BoostStatus.shared.label { return label }
         return PictureEnhancement.effect(in: playback.embedded)
     }
 
