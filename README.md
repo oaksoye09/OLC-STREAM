@@ -25,7 +25,7 @@ Kendi Xtream hesaplarındaki canlı yayın, film ve dizileri izlemek için kişi
 - Stalker portalı: sunucu ve MAC adresiyle eklenir. Portal filmleri küçük sayfalarla verdiği için her kategoriden en yeni beş sayfa listelenir.
 - DNS seçimi (DNS over HTTPS) uygulamanın kendi bağlantılarında geçerlidir. AVPlayer yayınları telefonun kendi DNS'iyle açabilir.
 - Aynı kanal birden çok hesapta varsa ilk açılışta hepsine aynı anda sorulur, ilk yanıt veren açılır. Sonraki açılışlarda ölçülen hız ve takılmalar kullanılır.
-- Radyo: hesaptaki radyo kategorileri, ayrıca Radio Browser'dan Türkiye ve dünya radyoları. Kilit ekranından denetlenir.
+- Radyo: hesaptaki radyo kategorileri, ayrıca Radio Browser'dan Türkiye ve dünya radyoları. Uygulama ekranda değilken kilit ekranında ve çentikte görünür, oradan denetlenir.
 - "Altyazı bul" OpenSubtitles'ta arar, altyazı ileri geri kaydırılabilir.
 - Bildirimler telefonun kendisinde hazırlanır: beklenen film hesaba gelince, sevilen türe film eklenince, yeni bölüm çıkınca ve program başlarken.
 - Widget'lar: "Yeni filmler" ve "Kısayollar". Simgeye basılı tutunca açılan menünün sırası Ayarlar'dan değiştirilir.

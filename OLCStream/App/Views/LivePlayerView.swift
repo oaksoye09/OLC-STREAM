@@ -96,7 +96,6 @@ struct LivePlayerView: View {
         }
         .sheet(isPresented: $showsSettings) { settingsPage }
         .sendsToTV(isChoosing: $choosesTV, usesEmbedded: { playback.embedded != nil }) { openStream(stream) }
-        .showsNowPlaying(nowPlaying, controls: .init(toggle: playback.togglePause, move: step))
         .task {
             playback.sendsToTV = true
             NotificationCenter.default.post(name: .channelWillOpen, object: nil)
@@ -199,13 +198,6 @@ struct LivePlayerView: View {
     private var paused: PlayingTitle {
         guard let programme else { return PlayingTitle(title: channel.name) }
         return PlayingTitle(title: programme.title, episode: channel.name)
-    }
-
-    private var nowPlaying: NowPlaying.Info? {
-        if case .failed = playback.phase { return nil }
-        return NowPlaying.Info(
-            title: channel.name, detail: programme?.title ?? "Canlı TV", isPlaying: playback.phase == .playing,
-            picture: channel.artworkURL)
     }
 
     private func updateChannels() {
