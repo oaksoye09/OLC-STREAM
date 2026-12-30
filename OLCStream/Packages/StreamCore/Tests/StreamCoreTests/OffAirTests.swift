@@ -3,6 +3,26 @@ import Testing
 @testable import StreamCore
 
 @Suite struct OffAirTests {
+    @Test func findsNoticesAboutTheChannelOrAccount() {
+        #expect(OffAir.isNotice(["Şu anda yayın bulunmuyor"]))
+        #expect(OffAir.isNotice(["Bu kanalda yayın yapılmıyor"]))
+        #expect(OffAir.isNotice(["Your subscription has expired"]))
+        #expect(OffAir.isNotice(["Too many connections"]))
+        #expect(!OffAir.isNotice(["Canlı yayın", "Bağlantı: Ankara"]))
+    }
+
+    @Test func tellsStillPicturesFromMovingOnes() {
+        let card = [UInt8](repeating: 40, count: 576)
+        var noisy = card
+        noisy[3] = 43
+        var moving = card
+        for index in 0..<40 { moving[index] = 90 }
+        #expect(OffAir.isStill([card, noisy, card, card]))
+        #expect(!OffAir.isStill([card, noisy, card]))
+        #expect(!OffAir.isStill([card, card, moving, card]))
+        #expect(!OffAir.isStill([]))
+    }
+
     @Test(arguments: [
         ["montana", "Bu kanalda şu an yayın yok", "Yayın başlayınca otomatik olarak açılacak."],
         ["Bu kanalda su an yayin yok"],

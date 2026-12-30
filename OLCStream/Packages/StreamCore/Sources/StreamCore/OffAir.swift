@@ -3,11 +3,15 @@ import Foundation
 /// IPTV sunucularının, yayını olmayan kanalda gösterdiği "yayın yok" ekranını üstündeki yazıdan tanır.
 public enum OffAir {
     private static let phrases = [
-        "yayin yok", "yayin bulunma", "yayinimiz yok", "yayinimiz bulunma", "yayin baslayinca", "yayin basladiginda", "yayin baslamadi",
+        "yayin yok", "yayin bulunm", "yayinimiz yok", "yayinimiz bulunm", "yayin yapmiyor", "yayin yapilmiyor", "yayin yapilmama",
+        "kanal kapali", "kanal bakimda", "bakim calismasi", "yayin baslayinca", "yayin basladiginda", "yayin baslamadi",
         "yayin baslamamis", "yayin saatinde acil", "yayin kapali", "yayin disi", "mac saatinde acil", "mac yok", "sinyal yok",
         "no signal", "no broadcast", "no event", "no live event", "no stream", "not broadcasting", "off air", "channel offline",
         "currently offline", "stream offline", "stream is offline", "currently unavailable", "event has not started",
         "event will start", "channel will be live", "currently not live",
+        // Hesabın kendi sorunu da bu kaynağı izlenmez yapar.
+        "aboneliginizin suresi", "abonelik suresi", "hesabinizin suresi", "subscription expired", "subscription has expired", "account expired",
+        "account has expired", "max connections", "maximum connections", "too many connections", "baglanti siniri", "baglanti limiti",
     ]
 
     /// Haber yazısıyla karışmayacak kadar açık olanlar. Uzun açıklaması olan ekranda da aranır.
@@ -15,6 +19,15 @@ public enum OffAir {
         "bu kanalda su an", "yayin su an", "su an yayin yok", "su anda yayin yok", "su an yayin yapmamakta", "su anda yayin yapmamakta",
         "kanal gecici olarak", "this channel is currently", "channel is offline",
     ]
+
+    /// Küçültülmüş gri kareler (0-255) birbirinin aynısı mı. Donmuş, siyah ya da sabit resimli yayın böyle tanınır.
+    public static func isStill(_ frames: [[UInt8]]) -> Bool {
+        guard frames.count >= 4, let first = frames.first, !first.isEmpty, frames.allSatisfy({ $0.count == first.count }) else { return false }
+        return frames.dropFirst().allSatisfy { frame in
+            let changes = zip(first, frame).map { abs(Int($0) - Int($1)) }
+            return changes.max()! <= 6 && changes.reduce(0, +) <= changes.count
+        }
+    }
 
     /// - Parameter lines: Görüntüde okunan satırlar.
     public static func isNotice(_ lines: [String]) -> Bool {

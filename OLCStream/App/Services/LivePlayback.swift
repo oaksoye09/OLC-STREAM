@@ -211,11 +211,11 @@ final class LivePlayback {
         embedded?.pauseInBackground()
     }
 
-    /// Açılan yayın "bu kanalda şu an yayın yok" ekranı mı veriyor.
-    func showsOffAirNotice() async -> Bool {
-        if let vlc = embedded as? VLCPlayback { return await OffAirScreen.isShown(in: vlc) }
-        guard embedded == nil, let item = player.currentItem else { return false }
-        return await OffAirScreen.isShown(in: item)
+    /// Oynayan yayından bir kare. "Yayın yok" ekranı ve donmuş görüntü bundan anlaşılır.
+    func look() async -> OffAirScreen.Look? {
+        if let vlc = embedded as? VLCPlayback { return await OffAirScreen.look(at: vlc) }
+        guard embedded == nil, let item = player.currentItem else { return nil }
+        return await OffAirScreen.look(at: item)
     }
 
     func stop() {

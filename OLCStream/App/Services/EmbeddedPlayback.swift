@@ -7,8 +7,8 @@ enum PlayerEngine: String, CaseIterable, Identifiable {
     // Ayarlardaki sıra budur. Otomatik deneme sırası `order` içindedir.
     case system
     case ksplayer
-    case aether
     case vlc
+    case aether
     case mdk
     case mpv
 
