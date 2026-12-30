@@ -90,7 +90,8 @@ private struct RatioGestures: ViewModifier {
     }
 
     private func change(_ move: TouchCatcher.Move) {
-        let choices = PictureRatio.common
+        // Dokunmak bütün oranları sırayla gezer, parmakları açıp kapatmak yalnızca büyütüp küçültür.
+        let choices = isSystemPlayer || move != .next ? PictureRatio.common : PictureRatio.allCases
         let index = choices.firstIndex(of: ratio)
         let next: PictureRatio =
             switch move {

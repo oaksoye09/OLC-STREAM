@@ -306,7 +306,7 @@ struct LivePlayerView: View {
                 }
                 Section {
                     EnginePicker()
-                    PictureRatioLink(isSystemPlayer: playback.embedded == nil)
+                    PictureRatioLink(isSystemPlayer: false)
                     StabilityPicker()
                     ControlTimePicker()
                 }
