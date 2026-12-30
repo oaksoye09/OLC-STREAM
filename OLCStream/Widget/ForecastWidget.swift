@@ -77,7 +77,7 @@ private struct ForecastWidgetProvider: AppIntentTimelineProvider {
         weather.background = choice.background
         weather.symbols = choice.symbols
         weather.isEveryTwoHours = choice.isEveryTwoHours
-        weather.smallLayout = .forecast
+        weather.smallView = .forecast
         return weather
     }
 }
