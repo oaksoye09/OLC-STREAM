@@ -17,8 +17,15 @@ final class MenuTestleri: XCTestCase {
         sleep(2)
         let url = URL(fileURLWithPath: folder)
         try? XCUIScreen.main.screenshot().pngRepresentation.write(to: url.appending(path: "\(name).png"))
-        let rows = app.buttons.allElementsBoundByIndex.map { "\($0.label) | \($0.isEnabled ? "açık" : "SİLİK")" }
+        // Kartlar kendiliğinden ilerlerken düğmeler tek tek okunursa arada kaybolanı denemeyi düşürür.
+        let rows = (try? app.snapshot()).map(buttons) ?? []
         try? rows.joined(separator: "\n").write(to: url.appending(path: "\(name).txt"), atomically: true, encoding: .utf8)
+    }
+
+    @MainActor
+    private func buttons(in element: any XCUIElementSnapshot) -> [String] {
+        let own = element.elementType == .button ? ["\(element.label) | \(element.isEnabled ? "açık" : "SİLİK")"] : []
+        return own + element.children.flatMap(buttons)
     }
 
     @MainActor

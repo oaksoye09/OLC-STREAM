@@ -87,6 +87,19 @@ struct ClockWeatherBadge: View {
     @AppStorage(WeatherModel.feelsKey) private var feels = false
 
     var body: some View {
+        // Düğmelerin yanında yer kalmazsa tarih yazılmaz, satır bölünmez.
+        ViewThatFits(in: .horizontal) {
+            row(showsDate: showsDate)
+            row(showsDate: false)
+        }
+        .font(.subheadline.weight(.semibold).monospacedDigit())
+        .foregroundStyle(.white)
+        .shadow(color: .black.opacity(0.8), radius: 3)
+        .allowsHitTesting(false)
+        .refreshesWeather(showsWeather)
+    }
+
+    private func row(showsDate: Bool) -> some View {
         HStack(spacing: 8) {
             if spot != .hidden, showsWeather, let weather = model.weather {
                 let temperature = model.temperatureText(feels: feels) ?? weather.temperatureText
@@ -95,11 +108,7 @@ struct ClockWeatherBadge: View {
             }
             if spot != .hidden { DateClock(showsDate: showsDate, showsClock: showsClock) }
         }
-        .font(.subheadline.weight(.semibold).monospacedDigit())
-        .foregroundStyle(.white)
-        .shadow(color: .black.opacity(0.8), radius: 3)
-        .allowsHitTesting(false)
-        .refreshesWeather(showsWeather)
+        .lineLimit(1)
     }
 }
 
