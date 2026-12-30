@@ -102,7 +102,7 @@ struct TVOutputNotice: View {
 
     var body: some View {
         if let text = floating.text {
-            Label(text, systemImage: "pip")
+            Label(text, systemImage: floating.symbol)
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(.white)
                 .padding(.horizontal, 14)

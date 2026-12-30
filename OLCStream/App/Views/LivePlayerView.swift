@@ -478,9 +478,11 @@ struct LivePlayerView: View {
                     .overlay { if enhances, playback.embedded == nil { EnhancedVideo(player: playback.player) } }
             }
             if let embedded = playback.embedded {
-                PictureFrame { embedded.videoSize } content: { EmbeddedSurface(playback: embedded) }
+                PictureFrame { embedded.videoSize } content: { EmbeddedSurface(playback: embedded, enhances: enhances) }
                     .overlay { if isCovered { Color.black } }
                     .overlay(alignment: .top) { TVOutputNotice().padding(.top, 60) }
+            } else {
+                TVOutputNotice().padding(.top, 60).frame(maxHeight: .infinity, alignment: .top)
             }
             if let held {
                 PictureFrame { held.videoSize } content: { HeldPictureView(picture: held) }
@@ -570,11 +572,22 @@ struct LivePlayerView: View {
         playback.embedded?.facts ?? StreamFormat.facts(of: playback.player.currentItem)
     }
 
+    /// Açık ve gerçekten uygulanıyorsa neyi değiştirdiği. AVPlayer'da HDR'ye ve televizyona gidene dokunulmaz.
+    private var enhancement: String? {
+        guard enhances else { return nil }
+        if playback.embedded == nil {
+            let untouched = ["HDR10", "HLG", "Dolby Vision"]
+            if playback.player.isExternalPlaybackActive { return nil }
+            if StreamFormat.badges(of: playback.player.currentItem).contains(where: untouched.contains) { return nil }
+        }
+        return PictureEnhancement.effect(in: playback.embedded)
+    }
+
     private var info: some View {
         ChannelInfo(
             channel: channel, number: channels.count > 1 ? channels.firstIndex { $0.id == channel.id }.map { $0 + 1 } : nil,
             source: model.sourceName(of: stream), details: [categoryName].compactMap { $0 }, programmes: programmes,
-            facts: { facts },
+            facts: { facts }, enhancement: enhancement,
             isCompact: !isFullscreen)
     }
 
@@ -585,13 +598,8 @@ struct LivePlayerView: View {
                 Spacer()
                 ClockWeatherBadge()
                 HStack(spacing: 18) {
-                    if playback.embedded == nil {
-                        Button(PictureEnhancement.name, systemImage: "sparkles") {
-                            revealControls()
-                            enhances.toggle()
-                        }
-                        .foregroundStyle(enhances ? Color.yellow : .white)
-                        .accessibilityValue(enhances ? "Açık" : "Kapalı")
+                    if let effect = PictureEnhancement.effect(in: playback.embedded) {
+                        EnhanceButton(isOn: $enhances, effect: effect, showsName: isFullscreen, pressed: revealControls)
                     }
                     RatioButton(pressed: revealControls)
                     if isFullscreen || isRoot {

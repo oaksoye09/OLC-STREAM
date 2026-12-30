@@ -106,11 +106,11 @@ struct PlayerSettingsView: View {
                 } footer: {
                     Text("Oynatıcı değişince video kaldığın yerden sürer. HDR için AVPlayer veya KSPlayer, Dolby Atmos için AVPlayer gerekir. \"Otomatik\" uygun olanı kendisi seçer.")
                 }
-                if embedded == nil {
+                if PictureEnhancement.effect(in: embedded) != nil {
                     Section {
                         Toggle(PictureEnhancement.name, isOn: $enhances)
                     } footer: {
-                        Text("Görüntüyü büyütüp keskinleştirir, renkleri biraz canlandırır. En çok düşük çözünürlüklü yayında fark eder, daha çok pil harcar. HDR'de çalışmaz.")
+                        Text("Renkleri biraz canlandırır, AVPlayer'da görüntüyü de keskinleştirir. Yayında olmayan ayrıntıyı eklemez, daha çok pil harcar. KSPlayer'da ve AVPlayer'ın HDR yayınlarında çalışmaz.")
                     }
                 }
                 Section {

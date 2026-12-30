@@ -103,12 +103,17 @@ protocol EmbeddedPlayback: AnyObject {
     func toggleFloating()
     /// Küçük pencereyi açar. Bu oynatıcıda açılamıyorsa `false` döner.
     func float() async -> Bool
+    /// Renkleri canlandırabiliyor mu.
+    var canEnhance: Bool { get }
+    func enhance(_ isOn: Bool)
 }
 
 extension EmbeddedPlayback {
     var canFloat: Bool { false }
     var isFloating: Bool { false }
     func toggleFloating() {}
+    var canEnhance: Bool { false }
+    func enhance(_ isOn: Bool) {}
 
     /// Kilitliyken ses kapalıysa videoyu durdurur. Kendiliğinden açılan küçük pencereye kısa süre tanınır.
     func pauseInBackground() {
