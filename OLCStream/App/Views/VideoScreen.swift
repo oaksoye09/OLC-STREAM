@@ -79,6 +79,15 @@ struct VideoScreen: View {
                 ) {
                     if playsNext { playNext() }
                 }
+                .overlay(alignment: .top) {
+                    // Yarıda kalan bölüme dönünce özet gerekmez.
+                    if let last = request.earlier.last, opened == request, start == 0 {
+                        RecapCard(episode: last)
+                            .id(last)
+                            .padding(.horizontal)
+                            .padding(.top, screen.isLandscape ? 60 : 100)
+                    }
+                }
             } else if let failure {
                 VStack(spacing: 12) {
                     Text(failure)

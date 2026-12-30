@@ -295,7 +295,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 0.9.91;
+				MARKETING_VERSION = 0.9.92;
 				OTHER_LDFLAGS = (
 					"$(inherited)",
 					"-framework",
@@ -371,7 +371,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 0.9.91;
+				MARKETING_VERSION = 0.9.92;
 				OTHER_LDFLAGS = (
 					"$(inherited)",
 					"-framework",
@@ -443,7 +443,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 0.9.91;
+				MARKETING_VERSION = 0.9.92;
 				PRODUCT_BUNDLE_IDENTIFIER = com.oaksoye09.OlcStream.Widget;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
@@ -465,7 +465,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 0.9.91;
+				MARKETING_VERSION = 0.9.92;
 				PRODUCT_BUNDLE_IDENTIFIER = com.oaksoye09.OlcStream.Widget;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;

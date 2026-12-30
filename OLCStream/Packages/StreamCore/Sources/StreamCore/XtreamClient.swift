@@ -223,11 +223,14 @@ private struct DetailsResponse: Decodable {
     struct EpisodeRecord: Decodable {
         struct Info: Decodable {
             let duration: String?
+            let plot: String?
 
-            enum CodingKeys: String, CodingKey { case duration }
+            enum CodingKeys: String, CodingKey { case duration, plot, overview }
 
             init(from decoder: any Decoder) throws {
-                duration = try decoder.container(keyedBy: CodingKeys.self).text(.duration)
+                let values = try decoder.container(keyedBy: CodingKeys.self)
+                duration = values.text(.duration)
+                plot = values.text(.plot) ?? values.text(.overview)
             }
         }
 
@@ -237,6 +240,7 @@ private struct DetailsResponse: Decodable {
         let title: String?
         let fileExtension: String?
         let duration: String?
+        let plot: String?
 
         enum CodingKeys: String, CodingKey {
             case id, title, season, info
@@ -252,7 +256,9 @@ private struct DetailsResponse: Decodable {
             number = values.integer(.number)
             title = values.text(.title)
             fileExtension = values.text(.fileExtension)
-            duration = (try? values.decode(Info.self, forKey: .info))?.duration
+            let info = try? values.decode(Info.self, forKey: .info)
+            duration = info?.duration
+            plot = info?.plot
         }
     }
 
@@ -290,7 +296,8 @@ private struct DetailsResponse: Decodable {
                             title: record.title ?? "\(number). bölüm",
                             fileExtension: record.fileExtension ?? "mp4",
                             duration: record.duration,
-                            season: season
+                            season: season,
+                            plot: record.plot
                         )
                     }
                 )

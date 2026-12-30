@@ -2,6 +2,46 @@ import AVFoundation
 import StreamCore
 import SwiftUI
 
+/// Yeni bölümün başında bir önceki bölümün özeti. Dokununca kapanır.
+struct RecapCard: View {
+    let episode: Episode
+    @AppStorage(LiveSettings.recap) private var isOn = true
+    @State private var isShown = true
+
+    var body: some View {
+        if isOn, isShown, let plot = episode.plot, !plot.isEmpty {
+            Button { hide() } label: {
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack {
+                        Text("Önceki bölümlerde").font(.headline)
+                        Spacer()
+                        Image(systemName: "xmark").font(.footnote.weight(.semibold))
+                    }
+                    Text(episode.title).font(.subheadline.weight(.semibold)).lineLimit(1)
+                    Text(plot).font(.footnote).lineLimit(5)
+                }
+                .multilineTextAlignment(.leading)
+                .foregroundStyle(.white)
+                .padding(14)
+                .frame(maxWidth: 420)
+                .background(.black.opacity(0.7), in: .rect(cornerRadius: 18))
+                .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint("Kapatır")
+            .transition(.opacity)
+            .task {
+                try? await Task.sleep(for: .seconds(12))
+                if !Task.isCancelled { hide() }
+            }
+        }
+    }
+
+    private func hide() {
+        withAnimation { isShown = false }
+    }
+}
+
 /// Jenerik sırasında "Jeneriği atla", bölümün sonunda "Sonraki bölüm" düğmesi.
 struct SkipButtons: View {
     /// Bölümün bitmesine bu kadar saniye kala sonraki bölüm önerilir.

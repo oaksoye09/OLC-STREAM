@@ -183,7 +183,7 @@ public struct PlexClient: Sendable {
                     Int(record.ratingKey).map {
                         Episode(
                             id: $0, number: record.index ?? 0, title: record.title, fileExtension: "",
-                            duration: record.durationText, season: number)
+                            duration: record.durationText, season: number, plot: record.summary)
                     }
                 })
         }

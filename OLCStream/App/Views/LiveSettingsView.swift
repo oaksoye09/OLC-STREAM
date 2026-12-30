@@ -46,6 +46,9 @@ struct LiveSettingsView: View {
     @AppStorage(LiveSettings.skipButton) private var showsSkip = true
     @AppStorage(LiveSettings.nextButton) private var showsNext = true
     @AppStorage(LiveSettings.mutedSubtitles) private var mutedSubtitles = false
+    @AppStorage(LiveSettings.recap) private var showsRecap = true
+    @AppStorage(LiveSettings.genres) private var showsGenres = true
+    @AppStorage(LiveSettings.buttonPlace) private var buttonPlace = PlayerButtonPlace.screen
     @AppStorage(StreamIdentity.storageKey) private var userAgent = ""
     @AppStorage(NewContentNotice.enabledKey) private var showsNewContent = true
 
@@ -63,11 +66,19 @@ struct LiveSettingsView: View {
             }
             Section {
                 EnginePicker().labelStyle(.titleOnly)
+                Picker("Oynatıcı düğmeleri", selection: $buttonPlace) {
+                    ForEach(PlayerButtonPlace.allCases) { Text($0.name).tag($0) }
+                }
+                Toggle("Jeneriği / özeti atla düğmesi", isOn: $showsSkip)
+                Toggle("Sonraki bölüm düğmesi", isOn: $showsNext)
+                Toggle("Önceki bölümlerde", isOn: $showsRecap)
+                Toggle("Sessizde otomatik altyazı", isOn: $mutedSubtitles)
+                EnhancementPicker()
                 Toggle("Sonraki bölümü otomatik aç", isOn: $playsNext)
             } header: {
-                Text("Video")
+                Text("Oynatıcı")
             } footer: {
-                Text("Filmlerde de geçerlidir. Otomatik, sırayla AVPlayer, VLC, KSPlayer, MDK ve mpv'yi dener. Birini seçersen yalnızca o kullanılır.")
+                Text("Filmlerde de geçerlidir. Otomatik, sırayla AVPlayer, VLC, KSPlayer, MDK ve mpv'yi dener. Birini seçersen yalnızca o kullanılır.\n\nDüğmeler film ve dizi içindir. Ekranda: oynat/duraklat ve ileri/geri ekranın ortasında büyük. Bilgi Barında: hepsi altta küçük. AVPlayer'ın düğmelerinin yeri değişmez.\n\nJenerik ve özet düğmesi yalnızca Plex ve Jellyfin sunucunda, sunucu yerini biliyorsa çıkar. Sonraki bölüm düğmesi son kırk saniyede görünür. Önceki bölümlerde, yeni bölüm açılınca bir öncekinin özetini kısa süre gösterir, hesabında özet varsa. Sessizde altyazı, ses sıfıra inince açılır, ses gelince kapanır.\n\n\(PictureEnhancement.name): Canlı / Spor hareketi akıcı ve net yapar. Sinema filmin doğal akışını korur, renge az dokunur. Güç, netliğin ve rengin ne kadar artacağıdır. Modlar ve güç AVPlayer'da çalışır, VLC, MDK ve mpv'de yalnızca renk canlanır.")
             }
             Section {
                 Toggle("Kendiliğinden küçük pencere", isOn: $floatsByItself)
@@ -118,11 +129,11 @@ struct LiveSettingsView: View {
                 Text("Yayında o dil varsa seçilir. Bir dizide oynatıcıdan elle seçtiğin ses o dizi için hatırlanır (VLC, KSPlayer ve MDK). Altyazı dili Ayarlar'daki Altyazı sayfasındadır.")
             }
             Section {
-                Toggle("Jeneriği atla düğmesi", isOn: $showsSkip)
-                Toggle("Sonraki bölüm düğmesi", isOn: $showsNext)
-                Toggle("Ses kapanınca altyazı aç", isOn: $mutedSubtitles)
+                Toggle("Türler menüsünü göster", isOn: $showsGenres)
+            } header: {
+                Text("Türler")
             } footer: {
-                Text("Jenerik düğmesi yalnızca Plex ve Jellyfin sunucunda, sunucu jeneriğin yerini biliyorsa çıkar. Sonraki bölüm düğmesi bölümün son kırk saniyesinde görünür. Ses sıfıra inince altyazı açılır, ses gelince kapanır.")
+                Text("Film ve Dizi sayfalarındaki korku, komedi gibi türler. Kapalıyken yalnızca hesabının kendi kategorileri görünür.")
             }
             Section {
                 Stepper(value: $guideShift, in: -12...12) {

@@ -30,6 +30,7 @@ struct EmbeddedScreen: View {
     @AppStorage(LiveSettings.controlSeconds) private var controlSeconds = LiveSettings.defaultControlSeconds
     @AppStorage(LiveSettings.skip) private var skip = LiveSettings.defaultSkip
     @AppStorage(PictureEnhancement.storageKey) private var enhances = false
+    @AppStorage(LiveSettings.buttonPlace) private var buttonPlace = PlayerButtonPlace.screen
     @State private var screen = ScreenShape.shared
     @State private var showsControls = true
     @State private var scrubbing: Double?
@@ -90,22 +91,31 @@ struct EmbeddedScreen: View {
                 trackMenus
             }
             Spacer()
-            HStack(spacing: 44) {
-                button("\(skip) saniye geri", "gobackward.\(skip)") { playback.seek(to: playback.time - Double(skip)) }
-                if playback.phase == .playing {
-                    button("Duraklat", "pause.fill") { playback.pause() }
-                } else {
-                    button("Oynat", "play.fill") { playback.play() }
+            if buttonPlace == .screen {
+                HStack(spacing: 44) { playButtons }.font(.largeTitle)
+                Spacer()
+                if playback.length > 0 { timeline }
+            } else {
+                HStack(spacing: 12) {
+                    HStack(spacing: 4) { playButtons }.font(.title3)
+                    if playback.length > 0 { timeline } else { Spacer() }
                 }
-                button("\(skip) saniye ileri", "goforward.\(skip)") { playback.seek(to: playback.time + Double(skip)) }
             }
-            .font(.largeTitle)
-            Spacer()
-            if playback.length > 0 { timeline }
         }
         .foregroundStyle(.white)
         .padding()
         .background(.black.opacity(0.45))
+    }
+
+    @ViewBuilder
+    private var playButtons: some View {
+        button("\(skip) saniye geri", "gobackward.\(skip)") { playback.seek(to: playback.time - Double(skip)) }
+        if playback.phase == .playing {
+            button("Duraklat", "pause.fill") { playback.pause() }
+        } else {
+            button("Oynat", "play.fill") { playback.play() }
+        }
+        button("\(skip) saniye ileri", "goforward.\(skip)") { playback.seek(to: playback.time + Double(skip)) }
     }
 
     private var timeline: some View {
@@ -205,10 +215,10 @@ struct EnginePicker: View {
     var body: some View {
         // Eski sürümden veya yedekten kalan, artık olmayan oynatıcı otomatik sayılır.
         Picker(selection: Binding(get: { PlayerEngine(rawValue: chosen)?.rawValue ?? "" }, set: { chosen = $0 })) {
-            Text("Otomatik").tag("")
+            Text("Otomatik (Önerilen)").tag("")
             ForEach(PlayerEngine.allCases) { Text($0.name).tag($0.rawValue) }
         } label: {
-            Label("Oynatıcı", systemImage: "play.rectangle.on.rectangle")
+            Label("Oynatıcı motoru", systemImage: "play.rectangle.on.rectangle")
         }
     }
 }

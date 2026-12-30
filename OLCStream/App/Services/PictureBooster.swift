@@ -51,6 +51,8 @@ final class PictureBooster: @unchecked Sendable {
     private var previous: TimedPicture?
     private var isSmooth = false
     private var load = 0.0
+    private var addsFrames = true
+    private var favoursMotion = false
     private var transfer: VTPixelTransferSession?
 
     init(deliver: @escaping Delivery, report: @escaping @Sendable (String?) -> Void) {
@@ -70,6 +72,15 @@ final class PictureBooster: @unchecked Sendable {
             lock.lock()
             waiting -= 1
             lock.unlock()
+        }
+    }
+
+    /// `favoursMotion` telefon yetişemeyince büyütmeyi önce bırakır, akıcılık kalır.
+    func tune(addsFrames: Bool, favoursMotion: Bool) {
+        queue.async { [self] in
+            self.addsFrames = addsFrames
+            self.favoursMotion = favoursMotion
+            close()
         }
     }
 
@@ -142,7 +153,7 @@ final class PictureBooster: @unchecked Sendable {
     }
 
     private func openSmoother() {
-        guard VTLowLatencyFrameInterpolationConfiguration.isSupported,
+        guard addsFrames, VTLowLatencyFrameInterpolationConfiguration.isSupported,
             let configuration = VTLowLatencyFrameInterpolationConfiguration(
                 frameWidth: width, frameHeight: height, numberOfInterpolatedFrames: 1)
         else { return }
@@ -257,7 +268,11 @@ final class PictureBooster: @unchecked Sendable {
         let isHot = ProcessInfo.processInfo.thermalState.rawValue >= ProcessInfo.ThermalState.serious.rawValue
         guard load > 0.85 || isHot else { return }
         load = 0
-        if smoother != nil, isSmooth || scaler == nil {
+        if favoursMotion, isSmooth, scaler != nil {
+            scaler?.processor.endSession()
+            scaler = nil
+            tell()
+        } else if smoother != nil, isSmooth || scaler == nil {
             smoother?.processor.endSession()
             smoother = nil
             isSmooth = false

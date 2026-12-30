@@ -113,7 +113,7 @@ public struct MediaServerClient: Sendable {
 
     public func seriesDetails(id: String) async throws -> SeriesDetails {
         async let show = record(id)
-        let query = [("UserId", access.userID)].urlQuery
+        let query = [("UserId", access.userID), ("Fields", "Overview")].urlQuery
         let page: Page = try await fetch("/Shows/\(id)/Episodes?\(query)")
         let bySeason = Dictionary(grouping: page.Items.elements) { $0.ParentIndexNumber ?? 0 }
         var number = 0
@@ -124,7 +124,7 @@ public struct MediaServerClient: Sendable {
                     number += 1
                     return Episode(
                         id: number, number: record.IndexNumber ?? 0, title: record.Name ?? "Bölüm", fileExtension: "",
-                        duration: record.durationText, addonID: record.Id, season: season)
+                        duration: record.durationText, addonID: record.Id, season: season, plot: record.Overview)
                 })
         }
         return SeriesDetails(plot: try await show.Overview, genre: try await show.genreText, seasons: seasons, cast: try await show.castText)
