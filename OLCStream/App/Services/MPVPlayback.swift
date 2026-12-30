@@ -87,9 +87,10 @@ final class MPVPlayback: NSObject, EmbeddedPlayback {
         var window = Int64(Int(bitPattern: Unmanaged.passUnretained(surface.metalLayer).toOpaque()))
         mpv_set_option(handle, "wid", MPV_FORMAT_INT64, &window)
         var options = [
-            "vo": "gpu-next", "gpu-api": "vulkan", "gpu-context": "moltenvk", "hwdec": VideoDecoder.current == .automatic ? "videotoolbox" : "no",
+            "vo": "gpu-next", "gpu-api": "vulkan", "gpu-context": "moltenvk", "hwdec": VideoDecoder.current == .software ? "no" : "videotoolbox",
             "video-rotate": "no", "profile": "fast", "network-timeout": "15", "load-scripts": "no", "osc": "no",
         ]
+        if VideoDecoder.current == .hardware { options["hwdec-software-fallback"] = "no" }
         if opensFast {
             // Biçim tanıma süresini kısaltır (saniye).
             options["demuxer-lavf-analyzeduration"] = "1"

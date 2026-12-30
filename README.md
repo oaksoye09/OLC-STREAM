@@ -34,7 +34,7 @@ Kendi Xtream hesaplarındaki canlı yayın, film ve dizileri izlemek için kişi
 
 ## Bilinen sınırlar
 
-- Önce iPhone'un yerleşik oynatıcısı denenir. Açamadığı yayınlar (HEVC taşıyan MPEG-TS, MKV, AVI…) gömülü VLC'ye, o da açamazsa KSPlayer ve MDK'ye geçer. Oynatıcı elle de seçilebilir, mpv yalnızca elle seçilir.
+- Önce iPhone'un yerleşik oynatıcısı denenir. Açamadığı yayınlar (HEVC taşıyan MPEG-TS, MKV, AVI…) gömülü VLC'ye, o da açamazsa sırayla KSPlayer, MDK ve mpv'ye geçer. Oynatıcı elle de seçilebilir.
 - VLCKit 4.0'ın deneme sürümü (LGPL 2.1, VideoLAN'ın resmi paketi), KSPlayer 2.3.4 ve FFmpegKit 6.1.5 (FFmpeg ve mpv, GPL 3) kullanılır. MDK 0.40.1 yalnızca ticari olmayan kullanımda ücretsizdir. IPA'yı büyütürler.
 - VLCKit kendi FFmpeg'ini dışarı açar. FFmpegKit kitaplıkları bağlama sırasında VLCKit'ten önce gelmezse KSPlayer yanlış sürüme bağlanıp kapanır. GPL parçalar ve MDK App Store sürümünde çıkarılmalıdır.
 - Sunucuların çoğu yalnızca `http` sunduğu için şifresiz bağlantıya izin verilir. Adres `http` ile başlıyorsa parola ağda şifresiz gider.

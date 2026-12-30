@@ -116,14 +116,16 @@ enum LiveFormat: String, CaseIterable, Identifiable {
 /// Görüntüyü telefonun video çipi mi yoksa işlemcisi mi çözsün.
 enum VideoDecoder: String, CaseIterable, Identifiable {
     case automatic
+    case hardware
     case software
 
     var id: Self { self }
 
     var name: String {
         switch self {
-        case .automatic: "Otomatik (donanım)"
-        case .software: "Yazılım"
+        case .automatic: "Otomatik (önerilen)"
+        case .hardware: "Donanım (VideoToolbox)"
+        case .software: "Yazılım (FFmpeg)"
         }
     }
 
@@ -142,7 +144,7 @@ enum Deinterlacing: String, CaseIterable, Identifiable {
 
     var name: String {
         switch self {
-        case .smooth: "Akıcı (50 kare)"
+        case .smooth: "Akıcı (Yadif, 50 kare)"
         case .light: "Az pil (25 kare)"
         case .off: "Kapalı"
         }

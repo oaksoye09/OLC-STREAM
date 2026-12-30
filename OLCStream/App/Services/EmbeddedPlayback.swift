@@ -8,7 +8,6 @@ enum PlayerEngine: String, CaseIterable, Identifiable {
     case vlc
     case ksplayer
     case mdk
-    /// Yalnızca elle seçilir.
     case mpv
 
     var id: Self { self }
@@ -45,7 +44,7 @@ enum PlayerEngine: String, CaseIterable, Identifiable {
     /// HDR'yi gömülülerden yalnızca KSPlayer olduğu gibi gösterir, `prefersHDR` onu öne alır.
     static func order(chosen: PlayerEngine?, needsEmbedded: Bool, prefersHDR: Bool = false) -> [PlayerEngine] {
         if let chosen { return [chosen] }
-        let order: [PlayerEngine] = prefersHDR ? [.system, .ksplayer, .vlc, .mdk] : [.system, .vlc, .ksplayer, .mdk]
+        let order: [PlayerEngine] = prefersHDR ? [.system, .ksplayer, .vlc, .mdk, .mpv] : [.system, .vlc, .ksplayer, .mdk, .mpv]
         return needsEmbedded ? order.filter { $0 != .system } : order
     }
 
