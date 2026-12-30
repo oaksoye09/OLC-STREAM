@@ -38,6 +38,17 @@ struct FilmsOnAirTests {
         #expect(catalog.filmChannels(preferred: [channel("MovieSmart", "tr")], limit: 2).map(\.name) == ["MovieSmart", "Sinema TV"])
     }
 
+    @Test func findsChannelsThatPlayFilmsAllDay() {
+        let catalog = Catalog(
+            categories: [MediaCategory(id: "f", name: "Sinema"), MediaCategory(id: "s", name: "Spor")],
+            items: [
+                channel("TR: Eyyvah Eyvah", "f"), channel("Kemal Sunal HD", "f"), channel("7/24 Aksiyon", "f"),
+                channel("TR: Yüzüklerin Efendisi 2", "f"), channel("Sinema 1", "f"), channel("FX", "f"), channel("A Spor", "s"),
+            ], films: ["Yüzüklerin Efendisi".titleKey])
+        #expect(Set(catalog.allDayFilmChannels().map(\.name))
+            == ["TR: Eyyvah Eyvah", "Kemal Sunal HD", "7/24 Aksiyon", "TR: Yüzüklerin Efendisi 2"])
+    }
+
     @Test func ranksKnownFilmsByRating() {
         func info(_ id: String, _ rating: Double) -> TitleInfo {
             TitleInfo(

@@ -50,7 +50,7 @@ extension MediaItem {
 
 extension Catalog {
     /// Adında sinema geçen kanallar. `preferred` (son izlenenler, favoriler) başa gelir, diğer ülkelerinkiler sona.
-    public func filmChannels(preferred: [MediaItem] = [], limit: Int = 32) -> [MediaItem] {
+    public func filmChannels(preferred: [MediaItem] = [], limit: Int = 160) -> [MediaItem] {
         let rank = { (group: LiveGroup) in group == .movies ? 0 : group == .abroad ? 2 : 1 }
         let groups = (0...2).flatMap { place in liveSections.filter { $0.group != .radio && rank($0.group) == place } }
         var names = Set<String>()
@@ -59,6 +59,15 @@ extension Catalog {
             if item.isFilmChannel, names.insert(item.name.titleKey).inserted { channels.append(item) }
         }
         return channels
+    }
+
+    /// Yayın akışı olmadan da film oynattığı bilinen kanallar: oyuncu kanalları, 7/24 kanalları ve adı hesaptaki
+    /// bir filmin veya dizinin adı olanlar.
+    public func allDayFilmChannels() -> [MediaItem] {
+        (liveSections.first { $0.group == .movies }?.channels ?? []).filter { item in
+            if OwnFilmChannel.isAllDay(item.name) || LiveGroup.isActorChannel(item.name) { return true }
+            return !item.isFilmChannel && item.name.filmKeys.contains(where: filmNames.contains)
+        }
     }
 }
 

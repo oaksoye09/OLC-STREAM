@@ -981,8 +981,35 @@ final class AppModel {
         return await Task.detached { catalog.filmChannels(preferred: preferred) }.value
     }
 
-    /// Sinema kanallarında şu an oynayan filmler. Sunucuyu yormamak için aynı anda dört kanala sorulur.
-    func filmsOnAir() async -> [FilmOnAir] {
+    /// Bütün gün film oynatan kanallar. Yayın akışı gerekmez.
+    func allDayFilmChannels() async -> [MediaItem] {
+        guard let catalog = catalog(of: .live) else { return [] }
+        return await Task.detached { catalog.allDayFilmChannels() }.value
+    }
+
+    /// Hesapların akış vermediği kanal sayısı. Akış veren hesap eksiye düşer ve sorulmaya devam eder.
+    @ObservationIgnored private var guideMisses: [UUID?: Int] = [:]
+
+    /// Kanalda şu an oynayan film. Bir hesap akış vermiyorsa aynı kanalın öteki hesaplarına bakılır.
+    private func filmProgramme(on channel: MediaItem) async -> Programme? {
+        var accounts = Set<UUID?>()
+        let rivals = ([channel] + variants(of: channel)).filter { accounts.insert($0.sourceID).inserted }
+        for stream in rivals.prefix(4) {
+            // Art arda on iki kanalda akışı çıkmayan hesap boşuna sorulmaz.
+            guard guideMisses[stream.sourceID, default: 0] < 12, !Task.isCancelled else { continue }
+            let programmes = await programmes(for: stream)
+            if programmes.contains(where: { $0.end > .now }) {
+                guideMisses[stream.sourceID] = -1000
+                return programmes.film(on: stream)
+            }
+            guideMisses[stream.sourceID, default: 0] += 1
+        }
+        return nil
+    }
+
+    /// Sinema kanallarında şu an oynayan filmler. Sunucuyu yormamak için aynı anda altı kanala sorulur.
+    /// `found`, arama sürerken bulunanları verir.
+    func filmsOnAir(found: @MainActor ([FilmOnAir]) -> Void = { _ in }) async -> [FilmOnAir] {
         if let known = onAir, known.checked.timeIntervalSinceNow > -10 * 60 {
             return known.films.filter { $0.programme.end > .now }
         }
@@ -990,24 +1017,29 @@ final class AppModel {
         let isComplete = !isLoading(.live)
         let channels = await filmChannels()
         let titles = titles
+        guideMisses = [:]
         var waiting = channels.makeIterator()
         var films: [FilmOnAir] = []
         await withTaskGroup(of: FilmOnAir?.self) { group in
             func ask() {
                 guard let channel = waiting.next() else { return }
                 group.addTask {
-                    guard let programme = await self.programmes(for: channel).film(on: channel) else { return nil }
+                    guard let programme = await self.filmProgramme(on: channel) else { return nil }
                     let info = try? await titles.film(named: programme.title)
                     return FilmOnAir(channel: channel, programme: programme, info: info)
                 }
             }
-            for _ in 0..<4 { ask() }
+            for _ in 0..<6 { ask() }
             for await film in group {
-                if let film { films.append(film) }
-                ask()
+                if let film {
+                    films.append(film)
+                    if films.count == 1 || films.count.isMultiple(of: 6) { found(films.ranked) }
+                }
+                if films.count < 40 { ask() }
             }
         }
-        guard !Task.isCancelled, isComplete else { return films.ranked }
+        // Boş sonuç saklanmaz, sunucu o an yanıt vermemiş olabilir.
+        guard !Task.isCancelled, isComplete, !films.isEmpty else { return films.ranked }
         onAir = (.now, films.ranked)
         return films.ranked
     }
