@@ -6,11 +6,27 @@ struct AccountRadio: Hashable {
     let id: String
 }
 
-/// Dokunulan radyo sayfadan çıkmadan çalar, çalan radyo listenin üstünde durur.
 struct AccountRadioView: View {
     @Environment(AppModel.self) private var model
-    @Environment(RadioPlayer.self) private var radio
     let category: AccountRadio
+
+    var body: some View {
+        let section = model.catalog(of: .live)?.section(id: category.id)
+        let title = section?.category.name ?? "Radyo"
+        AccountRadioList(items: section?.items ?? [], title: title)
+            .navigationTitle(title)
+            .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+/// Dokunulan radyo sayfadan çıkmadan çalar, çalan radyo listenin üstünde durur.
+struct AccountRadioList: View {
+    @Environment(AppModel.self) private var model
+    @Environment(RadioPlayer.self) private var radio
+    @Environment(\.channelHere) private var channelHere
+    @Environment(\.closesChannelHere) private var closesChannelHere
+    let items: [MediaItem]
+    let title: String
     /// Son dokunulan radyo ve aynı radyonun henüz denenmemiş hesapları.
     @State private var opened: MediaItem?
     @State private var left: [MediaItem] = []
@@ -19,9 +35,6 @@ struct AccountRadioView: View {
     @State private var opening: Task<Void, Never>?
 
     var body: some View {
-        let section = model.catalog(of: .live)?.section(id: category.id)
-        let title = section?.category.name ?? "Radyo"
-        let items = section?.items ?? []
         VStack(spacing: 0) {
             RadioBar().padding(.top, 8)
             if let opened, hasNoAddress || (radio.phase == .failed && left.isEmpty && isCurrent(opened)) {
@@ -32,13 +45,10 @@ struct AccountRadioView: View {
                     .buttonStyle(.plain)
                     .swipeActions { FavoriteButton(item: item).tint(.gray) }
                     .contextMenu { FavoriteButton(item: item) }
+                    .channelCard(isSelected: isCurrent(item))
             }
-            .listStyle(.insetGrouped)
+            .cardList()
         }
-        .background(Color(.systemGroupedBackground))
-        .animation(.default, value: radio.station == nil)
-        .navigationTitle(title)
-        .navigationBarTitleDisplayMode(.inline)
         .sensoryFeedback(.selection, trigger: opened?.id)
         // Radyo bu hesapta açılmadıysa öteki hesaptaki denenir.
         .onChange(of: radio.phase) { _, phase in
@@ -57,16 +67,22 @@ struct AccountRadioView: View {
         if isCurrent(item), radio.isOn { return radio.stay() }
         opened = item
         hasNoAddress = false
+        // Üstte açık televizyon kanalı kapanır, ikisi birden ses vermez.
+        let hadChannel = channelHere != nil
+        closesChannelHere?()
         left = model.streamHistory.ranked(model.variants(of: item))
         if left.isEmpty { left = [item] }
         model.markWatched(item)
-        openNext(item, in: items, title: title)
+        openNext(item, in: items, title: title, waits: hadChannel)
     }
 
-    private func openNext(_ item: MediaItem, in items: [MediaItem], title: String) {
+    private func openNext(_ item: MediaItem, in items: [MediaItem], title: String, waits: Bool = false) {
         let variant = left.removeFirst()
         opening?.cancel()
         opening = Task {
+            // Kapanan kanal hesabın bağlantısını ve kilit ekranını bırakmış olur.
+            if waits { try? await Task.sleep(for: .milliseconds(400)) }
+            guard !Task.isCancelled else { return }
             var url = variant.addonID == nil ? model.liveURL(for: variant) : nil
             if url == nil { url = try? await model.resolvedLiveURL(for: variant) }
             guard !Task.isCancelled else { return }
