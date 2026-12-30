@@ -271,7 +271,7 @@ private func client(_ responses: [String: String]) throws -> XtreamClient {
         ("DE: Sport", .abroad), ("Almanya", .abroad), ("YURT DIŞI", .abroad), ("ÇOCUK", .kids),
         ("Sinema & Dizi", .movies), ("Haber - Spor", .other), ("Yerel", .local), ("4K", .other),
         ("Sinema: beIN", .movies), ("beIN Spor", .sport), ("beIN Film - Spor", .other), ("TR: beIN", .sport),
-        ("NETFLIX", .movies), ("7/24 KANALLAR", .movies), ("Dini Kanallar", .religion), ("XXX Movies", .other),
+        ("NETFLIX", .movies), ("7/24 KANALLAR", .movies), ("Dini Kanallar", .religion), ("XXX Movies", .other), ("TR ⚡ Premium Seriler", .movies), ("Formula 1", .sport), ("Serie A", .other),
     ])
     func groupsLiveCategories(name: String, expected: LiveGroup) {
         #expect(LiveGroup(categoryName: name) == expected)
@@ -310,6 +310,9 @@ private func client(_ responses: [String: String]) throws -> XtreamClient {
         ("Star Gurme", nil), ("Star TV", .national), ("beIN 1 HD", .sport), ("NBA TV", .sport), ("NTV HD", .news), ("NTV Spor", .sport),
         ("DE: ProSieben", .abroad), ("Cartoon Network", .kids), ("Nat Geo Wild", .documentary), ("Number 1 Türk", .music),
         ("TRT 4K", .national), ("Kanal 23", nil), ("Radyo Fenomen", .radio), ("TR: KEMAL SUNAL FHD", .movies), ("Şener Şen", .movies), ("Jason Statham 2", .movies), ("XXX Film", nil),
+        ("F1: B**n Sp*rts 4 FHD [tr]", .sport), ("F1: ALEX Albon | Williams HD", .sport), ("En Çok İzlenenler", .movies), ("En Yüksek Puanlılar", .movies),
+        ("En Güzel Adalar", .documentary), ("TR: Ercan Saatci ile Cok Akustik", .music), ("TR: Eyyvah Eyvah", .movies), ("ErenAktan | Kick", nil),
+        ("TR: Eyüp Zalpaşa", nil),
     ])
     func sortsChannelsByName(name: String, expected: LiveGroup?) {
         #expect(LiveGroup(channelName: name) == expected)
@@ -324,6 +327,30 @@ private func client(_ responses: [String: String]) throws -> XtreamClient {
         }
         let catalog = Catalog(merging: [(UUID(), account("4K")), (UUID(), account("Belgesel"))])
         #expect(catalog.liveSections.filter { !$0.channels.isEmpty }.map(\.group) == [.documentary])
+    }
+
+    /// Hesabın sinema ve dizi kategorileri ile adı film adı olan kanallar Film ve Dizi'de toplanır.
+    @Test func filmChannelsAreFoundInEveryAccount() {
+        func catalog(_ kind: MediaKind, _ groups: [(String, [String])]) -> Catalog {
+            Catalog(
+                categories: groups.map { MediaCategory(id: $0.0, name: $0.0) },
+                items: groups.flatMap { group in
+                    group.1.map { MediaItem(id: "\(group.0)/\($0)", kind: kind, name: $0, categoryID: group.0) }
+                })
+        }
+        let films = Catalog.filmNames(in: [catalog(.movie, [("Yerli", ["TR: Neşeli Günler (1978)", "NF: Babam ve Oğlum (2005)", "Star"])])])
+        let live = Catalog(
+            merging: [(UUID(), catalog(.live, [
+                ("ꜱɪɴᴇᴍᴀ", ["Kanal Bir"]), ("TRSinema", ["Kanal İki"]), ("Sinema & Belgesel", ["Kanal Üç", "Discovery"]),
+                ("4K", ["TR: Neşeli Günler HD", "Kanal Dört", "TRT 1", "ATV"]),
+                ("VIP", ["Babam ve Oğlum", "Kemal Sunal", "TR: Eyyvah Eyvah", "Züğürt Ağa"]),
+            ]))], films: films)
+        func names(_ group: LiveGroup) -> Set<String> { Set(live.liveSections.first { $0.group == group }?.channels.map(\.name) ?? []) }
+        #expect(names(.movies) == [
+            "Kanal Bir", "Kanal İki", "Kanal Üç", "TR: Neşeli Günler HD", "Babam ve Oğlum", "Kemal Sunal", "TR: Eyyvah Eyvah", "Züğürt Ağa",
+        ])
+        #expect(names(.documentary) == ["Discovery"])
+        #expect(names(.other) == ["Kanal Dört"])
     }
 
     @Test func liveGroupsJoinEveryAccount() throws {
