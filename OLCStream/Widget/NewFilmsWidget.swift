@@ -4,18 +4,19 @@ import SwiftUI
 import UIKit
 import WidgetKit
 
+/// Ekleme listesindeki sıra: önce film, dizi ve kanallar, sonra hava, en sonda maçlar.
 @main
 struct OLCStreamWidgets: WidgetBundle {
     var body: some Widget {
         AccountFilmsWidget()
         AccountSeriesWidget()
         ContinueWidget()
-        NowPlayingWidget()
-        RadioWidget()
-        WeatherWidget()
-        CalendarWidget()
+        WhatToWatchWidget()
         NewFilmsWidget()
-        ShortcutsWidget()
+        ChannelsWidget()
+        WeatherWidget()
+        ForecastWidget()
+        RainWidget()
         LockScreenWidgets().body
     }
 }
