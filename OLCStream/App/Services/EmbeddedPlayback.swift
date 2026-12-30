@@ -20,6 +20,20 @@ enum PlayerEngine: String, CaseIterable, Identifiable {
         }
     }
 
+    /// Görüntünün üstüne sığan ad.
+    var shortName: String { self == .system ? "AVPlayer" : name }
+
+    /// Yayını o an açan oynatıcı.
+    @MainActor
+    static func inUse(_ embedded: (any EmbeddedPlayback)?) -> PlayerEngine {
+        switch embedded {
+        case is VLCPlayback: .vlc
+        case is KSPlayback: .ksplayer
+        case is MDKPlayback: .mdk
+        default: .system
+        }
+    }
+
     /// Ayarın saklandığı anahtar. Boş değer otomatik demektir.
     static let storageKey = "oynatici"
 
