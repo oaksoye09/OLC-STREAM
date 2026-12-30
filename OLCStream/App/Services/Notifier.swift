@@ -316,7 +316,7 @@ final class Notifier {
         var found: [Match] = []
         if !keys.isEmpty {
             func list(of group: LiveGroup) -> [MediaItem] {
-                model.catalog(of: .live)?.liveSections.first { $0.group == group }?.sections.flatMap(\.items) ?? []
+                model.catalog(of: .live)?.liveSections.first { $0.group == group }?.channels ?? []
             }
             // Maçlar çoğunlukla spor kanallarındadır.
             let (sport, national) = (list(of: .sport), list(of: .national))

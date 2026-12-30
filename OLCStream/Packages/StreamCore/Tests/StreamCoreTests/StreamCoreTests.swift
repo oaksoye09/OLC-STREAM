@@ -269,7 +269,9 @@ private func client(_ responses: [String: String]) throws -> XtreamClient {
     @Test(arguments: [
         ("TR | ULUSAL HD", LiveGroup.national), ("Spor Kanalları", .sport), ("BEIN SPORTS", .sport),
         ("DE: Sport", .abroad), ("Almanya", .abroad), ("YURT DIŞI", .abroad), ("ÇOCUK", .kids),
-        ("Sinema & Dizi", .movies), ("Haber - Spor", .other), ("Yerel", .other), ("4K", .other),
+        ("Sinema & Dizi", .movies), ("Haber - Spor", .other), ("Yerel", .local), ("4K", .other),
+        ("Sinema: beIN", .movies), ("beIN Spor", .sport), ("beIN Film - Spor", .other), ("TR: beIN", .sport),
+        ("NETFLIX", .movies), ("7/24 KANALLAR", .movies), ("Dini Kanallar", .religion), ("XXX Movies", .other),
     ])
     func groupsLiveCategories(name: String, expected: LiveGroup) {
         #expect(LiveGroup(categoryName: name) == expected)
@@ -282,6 +284,46 @@ private func client(_ responses: [String: String]) throws -> XtreamClient {
             items: names.map { MediaItem(id: $0, kind: .live, name: $0, categoryID: $0) })
         #expect(catalog.liveSections.map(\.group) == [.sport, .news, .radio])
         #expect(catalog.liveSections.flatMap(\.sections).count == names.count)
+    }
+
+    @Test func filmChannelsLeaveMixedCategories() throws {
+        func item(_ name: String, _ category: String) -> MediaItem {
+            MediaItem(id: name, kind: .live, name: name, categoryID: category)
+        }
+        let catalog = Catalog(
+            categories: ["TR: beIN", "4K", "FHD", "Karma"].map { MediaCategory(id: $0, name: $0) },
+            items: [
+                item("beIN Movies Stars", "TR: beIN"), item("beIN Sports 1", "TR: beIN"), item("Sinema TV", "4K"), item("Kanal A", "FHD"),
+                item("Movie Smart", "Karma"), item("Kanal B", "Karma"),
+            ])
+        func names(_ group: LiveGroup) -> [String] { catalog.liveSections.first { $0.group == group }?.channels.map(\.name) ?? [] }
+        #expect(Set(names(.movies)) == ["beIN Movies Stars", "Sinema TV", "Movie Smart"])
+        #expect(names(.sport) == ["beIN Sports 1"])
+        #expect(Set(names(.other)) == ["Kanal A", "Kanal B"])
+        #expect(catalog.liveSections.flatMap(\.sections).count == 4)
+        let film = item("Movie Smart", "Karma")
+        #expect(catalog.channels(around: film).map(\.name) == names(.movies))
+    }
+
+    @Test(arguments: [
+        ("HD: beIN MOVIES PREMIERE 2", LiveGroup?.some(.movies)), ("TR: TRT1 HD", .national), ("TV8.5 FHD", .national), ("4K TRT Haber", .news),
+        ("Star Gurme", nil), ("Star TV", .national), ("beIN 1 HD", .sport), ("NBA TV", .sport), ("NTV HD", .news), ("NTV Spor", .sport),
+        ("DE: ProSieben", .abroad), ("Cartoon Network", .kids), ("Nat Geo Wild", .documentary), ("Number 1 Türk", .music),
+        ("TRT 4K", .national), ("Kanal 23", nil), ("Radyo Fenomen", .radio), ("TR: KEMAL SUNAL FHD", .movies), ("Şener Şen", .movies), ("Jason Statham 2", .movies), ("XXX Film", nil),
+    ])
+    func sortsChannelsByName(name: String, expected: LiveGroup?) {
+        #expect(LiveGroup(channelName: name) == expected)
+    }
+
+    /// Bir hesabın "4K"ya koyduğu kanal, öteki hesapta Belgesel'deyse Belgesel'e gider.
+    @Test func mixedCategoryFollowsOtherAccounts() {
+        func account(_ category: String) -> Catalog {
+            Catalog(
+                categories: [MediaCategory(id: category, name: category)],
+                items: [MediaItem(id: category, kind: .live, name: "Doğa Dünyası", categoryID: category)])
+        }
+        let catalog = Catalog(merging: [(UUID(), account("4K")), (UUID(), account("Belgesel"))])
+        #expect(catalog.liveSections.filter { !$0.channels.isEmpty }.map(\.group) == [.documentary])
     }
 
     @Test func liveGroupsJoinEveryAccount() throws {
