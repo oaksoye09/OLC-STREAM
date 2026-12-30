@@ -207,7 +207,7 @@ final class WidgetLocation: NSObject, CLLocationManagerDelegate {
             return nil
         }
         // İzin varken de iPhone konumu widget'a her an vermez, o zaman son bilinen yer kullanılır.
-        guard manager.isAuthorizedForWidgetUpdates else { return Self.last }
+        guard manager.isAuthorizedForWidgetUpdates else { return manager.location ?? Self.last }
         let found = await ask()
         if let found { Self.last = found }
         return found ?? Self.last
@@ -263,7 +263,8 @@ final class WidgetLocation: NSObject, CLLocationManagerDelegate {
     }
 
     nonisolated func locationManager(_ manager: CLLocationManager, didFailWithError error: any Error) {
-        MainActor.assumeIsolated { finish(nil) }
+        // Yeni konum gelmese de iPhone'un bildiği eski konum işe yarar.
+        MainActor.assumeIsolated { finish(self.manager.location) }
     }
 }
 
