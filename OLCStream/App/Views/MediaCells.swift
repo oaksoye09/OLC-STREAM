@@ -4,6 +4,8 @@ import SwiftUI
 extension EnvironmentValues {
     /// Kanal yeni sayfada değil, bulunulan listenin üstünde açılacaksa bunu yapan işlem.
     @Entry var opensChannelHere: (@MainActor @Sendable (MediaItem) -> Void)?
+    /// Radyo çalmaya başlayınca listenin üstündeki kanalı kapatan işlem.
+    @Entry var closesChannelHere: (@MainActor @Sendable () -> Void)?
     /// Listenin üstünde açık olan kanal.
     @Entry var channelHere: String?
 }

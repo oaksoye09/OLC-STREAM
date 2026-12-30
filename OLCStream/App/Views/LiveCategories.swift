@@ -59,7 +59,8 @@ struct LiveCategories<Featured: View>: View {
     @ViewBuilder
     private func page(_ selected: String, _ group: Catalog.LiveSection?) -> some View {
         if let group, group.group == .radio {
-            List { CategoryLinks(sections: group.sections) }.listStyle(.insetGrouped)
+            // Bütün hesapların radyoları da kanallar gibi tek listede, alfabetik.
+            AccountRadioList(items: group.channels, title: group.group.rawValue)
         } else if let group {
             // Bütün hesapların o türdeki kanalları tek listede. Başka kategoriye geçince liste baştan başlar.
             GroupChannels(group: group).id(selected)

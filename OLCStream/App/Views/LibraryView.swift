@@ -302,18 +302,6 @@ private struct FreeTelevision: View {
     }
 }
 
-struct CategoryLinks: View {
-    let sections: [Catalog.Section]
-
-    var body: some View {
-        ForEach(sections) { section in
-            NavigationLink(value: section.category) {
-                CountRow(title: section.category.name, count: section.items.count)
-            }
-        }
-    }
-}
-
 struct CountRow: View {
     let title: String
     let count: Int
@@ -331,6 +319,8 @@ private struct ChannelsHere: ViewModifier {
     let root: Root?
     @State private var screen = ScreenShape.shared
     @State private var playing: MediaItem?
+    /// Radyo açılınca kapandı. Radyo durunca kanal kendiliğinden geri gelmez, sekmeye dönünce gelir.
+    @State private var isClosedForRadio = false
 
     /// Sekmenin ilk sayfası. Başka sekmeye ya da sayfaya geçince yayın kapanır, dönünce yeniden açılır.
     struct Root {
@@ -360,6 +350,10 @@ private struct ChannelsHere: ViewModifier {
                     // Görüntü zaten açıksa yalnızca kanal değişir, canlandırma listenin satırlarını oynatır.
                     if playing == nil { withAnimation(.snappy) { playing = item } } else { playing = item }
                 })
+                .environment(\.closesChannelHere, {
+                    isClosedForRadio = true
+                    playing = nil
+                })
                 .environment(\.channelHere, shown?.id)
                 // Üstte kanal açıkken kartların ön izlemesi hesabın ikinci bağlantısını almaz.
                 .transformEnvironment(\.isTabVisible) { if root != nil, shown != nil { $0 = false } }
@@ -372,7 +366,12 @@ private struct ChannelsHere: ViewModifier {
         .navigationTitle(root == nil ? shown?.name ?? title : title)
         .navigationBarTitleDisplayMode(.inline)
         // Liste sonradan gelirse ya da ayar açılırsa.
-        .onChange(of: first?.id) { if root != nil, playing == nil { playing = first } }
+        .onChange(of: first?.id) { if root != nil, playing == nil, !isClosedForRadio { playing = first } }
+        .onChange(of: root?.isActive) { _, isActive in
+            guard isActive == true, isClosedForRadio else { return }
+            isClosedForRadio = false
+            if playing == nil { playing = first }
+        }
         .onChange(of: shown != nil, initial: true) { _, isShown in root?.showsPlayer.wrappedValue = isShown }
     }
 }
