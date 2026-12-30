@@ -326,26 +326,6 @@ private func client(_ responses: [String: String]) throws -> XtreamClient {
         #expect(catalog.liveSections.filter { !$0.channels.isEmpty }.map(\.group) == [.documentary])
     }
 
-    @Test func storesOnlyTheArrangedHead() {
-        let list = ["a", "b", "c", "d"]
-        func after(_ from: Int, _ to: Int, stored: Int = 0) -> [String] {
-            let order = list.movedOrder(from: IndexSet(integer: from), to: to, stored: stored) { $0 }
-            return list.arranged(by: order) { $0 }
-        }
-        #expect(list.movedOrder(from: IndexSet(integer: 3), to: 0, stored: 0) { $0 } == ["d"])
-        #expect(after(3, 0) == ["d", "a", "b", "c"])
-        #expect(after(0, 3) == ["b", "c", "a", "d"])
-        #expect(after(1, 4, stored: 2) == ["a", "c", "d", "b"])
-    }
-
-    @Test func findsTheGroupOfAChannel() throws {
-        let catalog = Catalog(
-            categories: [MediaCategory(id: "s", name: "Spor")],
-            items: [MediaItem(id: "1", kind: .live, name: "A Spor", categoryID: "s")])
-        let channel = try #require(catalog.liveSections.first?.channels.first)
-        #expect(catalog.liveGroup(of: channel) == .sport)
-    }
-
     @Test func liveGroupsJoinEveryAccount() throws {
         let (home, work) = (UUID(), UUID())
         func account(_ category: String, _ names: [String]) -> Catalog {

@@ -59,6 +59,37 @@ import Testing
         #expect(old != StreamHistory())
     }
 
+    @Test func comparesAccounts() throws {
+        let (steady, sharp, fresh) = (UUID(), UUID(), UUID())
+        func channel(_ source: UUID) -> MediaItem {
+            MediaItem(id: "k", sourceID: source, kind: .live, name: "Kanal", categoryID: "1")
+        }
+        var history = StreamHistory()
+        for _ in 1...4 {
+            history.opened(channel(steady), after: 1)
+            history.showed(channel(steady), height: 720)
+            history.opened(channel(sharp), after: 1)
+            history.showed(channel(sharp), height: 1080)
+            history.stalled(channel(sharp))
+        }
+        history.opened(channel(fresh), after: 0.5)
+        history = try JSONDecoder().decode(StreamHistory.self, from: JSONEncoder().encode(history))
+        #expect(history.record(of: steady).picture == "HD" && history.record(of: sharp).picture == "Full HD")
+        #expect(history.record(of: sharp).stalls == 4 && history.record(of: sharp).opened == 4)
+        #expect(!history.record(of: fresh).isMeasured)
+        let order = AccountRecord.ranked([fresh, sharp, steady].map { (id: $0, record: history.record(of: $0)) }).map(\.id)
+        #expect(order == [steady, sharp, fresh])
+        history.clearRecords()
+        #expect(history.record(of: steady) == AccountRecord())
+    }
+
+    @Test func recordsFadeOverTime() {
+        var record = AccountRecord()
+        record.note(height: 1080)
+        for _ in 1...201 { record.noteOpening(after: 2) }
+        #expect(record.opened == 100 && record.picture == nil)
+    }
+
     @Test func manualChoiceWinsUntilAutomaticIsPicked() throws {
         var history = StreamHistory()
         history.choose(sd, among: all)

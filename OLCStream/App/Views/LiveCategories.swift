@@ -16,8 +16,6 @@ struct LiveCategories: View {
     let arrange: () -> Void
     let openMultiScreen: () -> Void
     @State private var chosen: String?
-    /// Kanallar sürüklenerek diziliyor.
-    @State private var isArranging = false
 
     private static var featuredID: String { "one-cikanlar" }
     private static var favoritesID: String { "favoriler" }
@@ -47,9 +45,7 @@ struct LiveCategories: View {
         let selected = chips.contains { $0.id == chosen } ? chosen ?? startGroup : startGroup
         let group = groups.first { $0.group.rawValue == selected }
         VStack(spacing: 0) {
-            ChipStrip(chips: chips, selected: selected, choose: { choose($0) }, openMultiScreen: openMultiScreen) {
-                arrangeButton(group)
-            }
+            ChipStrip(chips: chips, selected: selected, choose: { choose($0) }, arrange: arrange, openMultiScreen: openMultiScreen)
             // Yenileme yalnızca listeye verilir, yoksa kategori sırası da aşağı çekilip yenileniyor.
             page(selected, group).refreshable { await model.load(.live) }
         }
@@ -67,7 +63,7 @@ struct LiveCategories: View {
             AccountRadioList(items: group.channels, title: group.group.rawValue)
         } else if let group {
             // Bütün hesapların o türdeki kanalları tek listede. Başka kategoriye geçince liste baştan başlar.
-            GroupChannels(group: group, isArranging: isArranging).id(selected)
+            GroupChannels(group: group).id(selected)
         } else if selected == Self.favoritesID {
             List { ChannelCards(channels: favorites) }.cardList()
         } else {
@@ -75,38 +71,14 @@ struct LiveCategories: View {
         }
     }
 
-    /// Kanalları sürükleme yalnızca bir kategorinin bütün kanalları görünürken açılır, süzülmüş listede yerler şaşar.
-    @ViewBuilder
-    private func arrangeButton(_ group: Catalog.LiveSection?) -> some View {
-        if isArranging {
-            Button("Bitti", systemImage: "checkmark") { withAnimation { isArranging = false } }
-        } else {
-            Menu {
-                if let group, group.group != .radio {
-                    Button("Kanalları sırala", systemImage: "line.3.horizontal") { withAnimation { isArranging = true } }
-                    if !model.channelOrder(in: group.group).isEmpty {
-                        Button("Kanalları ilk sırasına döndür", systemImage: "arrow.uturn.backward") {
-                            withAnimation { model.setChannelOrder([], in: group.group) }
-                        }
-                    }
-                }
-                Button("Kategorileri sırala", systemImage: "square.grid.2x2", action: arrange)
-            } label: {
-                Image(systemName: "arrow.up.arrow.down").frame(width: 20, height: 20)
-            }
-            .accessibilityLabel("Sırala")
-        }
-    }
-
     private func choose(_ id: String) {
         guard id != chosen else { return }
         chosen = id
-        isArranging = false
         if id == Self.favoritesID {
             play(favorites)
         } else if let group = groups.first(where: { $0.group.rawValue == id }), group.group != .radio {
             lastCategory = id
-            play(group.channels.arranged(by: model.channelOrder(in: group.group), id: \.id))
+            play(group.channels)
         }
     }
 
@@ -120,24 +92,17 @@ struct LiveCategories: View {
 }
 
 private struct GroupChannels: View {
-    @Environment(AppModel.self) private var model
     let group: Catalog.LiveSection
-    let isArranging: Bool
 
     var body: some View {
-        let order = model.channelOrder(in: group.group)
-        let channels = group.channels.arranged(by: order, id: \.id)
         List {
             Section {
-                ChannelCards(channels: channels, move: isArranging ? { from, to in
-                    model.setChannelOrder(channels.movedOrder(from: from, to: to, stored: order.count, id: \.id), in: group.group)
-                } : nil)
+                ChannelCards(channels: group.channels)
             } footer: {
                 if hasActors { Text("Oyuncu fotoğrafları: Vikipedi, Wikimedia Commons") }
             }
         }
         .cardList()
-        .environment(\.editMode, .constant(isArranging ? .active : .inactive))
         .task {
             for section in group.sections where ActorPhotos.isActorCategory(section.category.name) {
                 await ActorPortraits.shared.load(section.items.map(\.name))
@@ -156,12 +121,12 @@ struct Chip: Identifiable {
 }
 
 /// Yana kayan seçim düğmeleri. Sağında hepsini alt alta gösteren menü ve sıralama durur.
-struct ChipStrip<Arrange: View>: View {
+struct ChipStrip: View {
     let chips: [Chip]
     let selected: String
     let choose: (String) -> Void
+    let arrange: () -> Void
     let openMultiScreen: () -> Void
-    @ViewBuilder let arrange: Arrange
     @State private var showsAll = false
 
     var body: some View {
@@ -189,7 +154,10 @@ struct ChipStrip<Arrange: View>: View {
                     Image(systemName: "list.bullet").frame(width: 20, height: 20)
                 }
                 .accessibilityLabel("Bütün kategoriler")
-                arrange.labelStyle(.iconOnly)
+                Button(action: arrange) {
+                    Image(systemName: "arrow.up.arrow.down").frame(width: 20, height: 20)
+                }
+                .accessibilityLabel("Sırala")
                 CategoryLockButton().labelStyle(.iconOnly)
             }
             .glassButton()

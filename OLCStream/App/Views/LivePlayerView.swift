@@ -149,6 +149,11 @@ struct LivePlayerView: View {
                 try? await Task.sleep(for: .seconds(6 + LiveSettings.bufferSeconds))
                 if !Task.isCancelled { leaveSlowSource() }
             } else if playback.phase == .playing {
+                // Görüntünün boyu ilk saniyelerde belli olmayabilir.
+                try? await Task.sleep(for: .seconds(5))
+                guard !Task.isCancelled else { return }
+                let height = facts.height
+                model.updateStreamHistory { $0.showed(stream, height: height) }
                 try? await Task.sleep(for: .seconds(3 * 60))
                 guard !Task.isCancelled else { return }
                 model.updateStreamHistory { $0.playedWell(stream) }
@@ -204,7 +209,7 @@ struct LivePlayerView: View {
 
     private func updateChannels() {
         let catalog = model.catalog(of: .live)
-        let around = model.channels(around: channel)
+        let around = catalog?.channels(around: channel) ?? []
         channels = around.isEmpty ? [channel] : around
         categoryName = catalog?.section(containing: channel)?.category.name
     }
@@ -299,6 +304,13 @@ struct LivePlayerView: View {
                             } label: {
                                 Label("Kalite ve kaynak", systemImage: "antenna.radiowaves.left.and.right")
                             }
+                        }
+                    }
+                }
+                if model.liveAccounts.count > 1 {
+                    Section {
+                        NavigationLink { AccountCompareView() } label: {
+                            Label(AccountCompareView.title, systemImage: "chart.bar.xaxis")
                         }
                     }
                 }
@@ -493,11 +505,15 @@ struct LivePlayerView: View {
         return isFullscreen || !isMissing
     }
 
+    private var facts: StreamFacts {
+        playback.embedded?.facts ?? StreamFormat.facts(of: playback.player.currentItem)
+    }
+
     private var info: some View {
         ChannelInfo(
             channel: channel, number: channels.count > 1 ? channels.firstIndex { $0.id == channel.id }.map { $0 + 1 } : nil,
-            details: [model.sourceName(of: stream), categoryName].compactMap { $0 }, programmes: programmes,
-            facts: { playback.embedded?.facts ?? StreamFormat.facts(of: playback.player.currentItem) },
+            source: model.sourceName(of: stream), details: [categoryName].compactMap { $0 }, programmes: programmes,
+            facts: { facts },
             isCompact: !isFullscreen)
     }
 

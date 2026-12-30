@@ -155,6 +155,11 @@ struct AccountListView: View {
             } footer: {
                 Text("Bütün hesapların kanalları aynı kategorilerde birleşir. Parolan yalnızca bu telefonda saklanır ve sadece kendi sunucuna gönderilir. Düzenlemek için hesaba dokun, silmek için sola kaydır. Sıralamak için basılı tutup sürükle: aynı kanal birkaç hesaptaysa üstteki hesabın adı ve resmi görünür.")
             }
+            if model.liveAccounts.count > 1 {
+                NavigationLink { AccountCompareView() } label: {
+                    Label(AccountCompareView.title, systemImage: "chart.bar.xaxis")
+                }
+            }
             UpdateSection()
         }
         .navigationTitle("Hesaplar")
