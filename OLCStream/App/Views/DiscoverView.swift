@@ -363,89 +363,47 @@ struct VideoListView: View {
     }
 }
 
-/// Canlı sekmesinin başı: kanallarda şu an oynayan filmler.
+/// Şu an film oynatan kanallar. Dokunulan kanal Canlı'nın üstündeki ekranda açılır, liste altında kalır.
 struct OnAirFilms: View {
-    /// Ana sayfada kapalı: iki sekme aynı anda hesabın bağlantısını kullanmasın.
-    private let allowsPreview: Bool
-    @Environment(AppModel.self) private var model
-    @State private var films: [FilmOnAir] = []
-    /// Ortadaki kart. Yalnızca onun kanalı sessizce oynar.
-    @State private var centered: String?
-    /// Kanal açılırken ön izleme bağlantıyı bırakır, tek bağlantılı hesaplar yoksa kanalı açamaz.
-    @State private var isOpening = false
-    @Environment(\.scenePhase) private var scenePhase
-    @Environment(\.isTabVisible) private var isTabVisible
-    @Environment(RadioPlayer.self) private var radio
-    @AppStorage(OnAirFilms.previewKey) private var showsPreview = true
-
     static let previewKey = "canliOnIzleme"
 
-    /// Film yokken boş sayfa yerine açıklama görünür.
-    private let showsEmpty: Bool
+    @Environment(AppModel.self) private var model
+    @State private var films: [FilmOnAir] = []
     @State private var hasLoaded = false
 
-    init(allowsPreview: Bool = true, showsEmpty: Bool = false) {
-        self.allowsPreview = allowsPreview
-        self.showsEmpty = showsEmpty
-    }
-
-    /// Liste yenilenince ortadaki kart listeden çıkmış olabilir, o zaman baştaki oynar.
-    private func preview(_ channel: MediaItem, id: String, in ids: [String]) -> MediaItem? {
-        let playing = centered.flatMap { ids.contains($0) ? $0 : nil } ?? ids.first
-        guard allowsPreview, showsPreview, playing == id, !isOpening, isTabVisible, !radio.isOn, scenePhase == .active else { return nil }
-        return channel
-    }
-
     var body: some View {
-        Group {
-            if !films.isEmpty {
-                section("Şu an oynayan filmler") {
-                    ForEach(films.prefix(15)) { film in
-                        NavigationLink(value: film.channel) {
-                            BigCard(
-                                picture: film.info?.backgroundURL, title: film.info?.name ?? film.programme.title,
-                                facts: facts(film), info: film.info,
-                                live: preview(film.channel, id: film.id, in: films.prefix(15).map(\.id)))
-                        }
-                        .modifier(BigCardFrame())
+        List { ChannelCards(channels: films.map(\.channel), details: details) }
+            .cardList()
+            .overlay {
+                if films.isEmpty {
+                    if hasLoaded {
+                        ContentUnavailableView(
+                            "Şu an film bulunamadı", systemImage: "film",
+                            description: Text("Kanalların yayın akışında film görününce burada çıkar."))
+                    } else {
+                        ProgressView()
                     }
                 }
-            } else if showsEmpty {
-                if hasLoaded {
-                    ContentUnavailableView(
-                        "Şu an film bulunamadı", systemImage: "film", description: Text("Kanalların yayın akışında film görününce burada çıkar."))
-                } else {
-                    ProgressView().frame(maxWidth: .infinity).padding(.top, 40)
-                }
-            } else {
-                // `task` bağlanacak bir görünüm ister.
-                Color.clear.frame(height: 0)
             }
-        }
-        .onAppear { isOpening = false }
-        .onReceive(NotificationCenter.default.publisher(for: .channelWillOpen)) { _ in isOpening = true }
-        .task(id: model.isLoading(.live)) {
-            while !Task.isCancelled {
-                let found = await model.filmsOnAir()
-                if !Task.isCancelled {
-                    films = found
-                    hasLoaded = true
+            .task(id: model.isLoading(.live)) {
+                while !Task.isCancelled {
+                    let found = await model.filmsOnAir()
+                    if !Task.isCancelled {
+                        films = found
+                        hasLoaded = true
+                    }
+                    try? await Task.sleep(for: .seconds(5 * 60))
                 }
-                try? await Task.sleep(for: .seconds(5 * 60))
             }
-        }
     }
 
-    private func section<Cards: View>(_ title: String, @ViewBuilder cards: () -> Cards) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text(title).font(.title2.bold()).accessibilityAddTraits(.isHeader).padding(.horizontal)
-            BigCards(content: cards).scrollPosition(id: $centered)
+    private var details: [String: String] {
+        var details: [String: String] = [:]
+        for film in films {
+            let end = film.programme.end.formatted(date: .omitted, time: .shortened)
+            details[film.channel.id] = "\(film.info?.name ?? film.programme.title) · bitiş \(end)"
         }
-    }
-
-    private func facts(_ film: FilmOnAir) -> String {
-        let end = film.programme.end.formatted(date: .omitted, time: .shortened)
-        return "\(film.channel.name) · bitiş \(end)"
+        return details
     }
 }
 
@@ -472,55 +430,6 @@ struct BigCardFrame: ViewModifier {
             .scrollTransition(.interactive, axis: .horizontal) { card, phase in
                 card.scaleEffect(phase.isIdentity ? 1 : 0.93).opacity(phase.isIdentity ? 1 : 0.7)
             }
-    }
-}
-
-/// Kartın arkasında oynayan kanal. Üstündeki yazı okunsun diye altı kararır.
-struct LiveBackdrop: View {
-    @AppStorage(PreviewSound.key) private var hasSound = PreviewSound.isOnAtFirst
-    let channel: MediaItem?
-
-    var body: some View {
-        if let channel {
-            SilentChannel(item: channel, delay: .milliseconds(300), hasSound: hasSound)
-                .overlay {
-                    LinearGradient(colors: [.clear, .black.opacity(0.7)], startPoint: .center, endPoint: .bottom)
-                }
-                .id("\(channel.id)-\(hasSound)")
-                .allowsHitTesting(false)
-                .accessibilityHidden(true)
-        }
-    }
-}
-
-private struct BigCard: View {
-    let picture: URL?
-    let title: String
-    let facts: String
-    var info: TitleInfo?
-    var live: MediaItem?
-
-    var body: some View {
-        WebPicture(url: picture)
-            .overlay { LiveBackdrop(channel: live) }
-            .overlay {
-                LinearGradient(colors: [.clear, .black.opacity(0.95)], startPoint: .center, endPoint: .bottom)
-            }
-            .overlay(alignment: .bottomLeading) {
-                HStack(alignment: .bottom) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(title).font(.title3.bold()).lineLimit(2)
-                        RatingLabel(info: info)
-                        Text(facts).font(.caption).opacity(0.85).lineLimit(2)
-                    }
-                    .multilineTextAlignment(.leading)
-                    Spacer()
-                    PlayBadge()
-                }
-                .foregroundStyle(.white)
-                .padding()
-            }
-            .cardShape(26)
     }
 }
 

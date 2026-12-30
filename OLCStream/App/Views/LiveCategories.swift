@@ -2,7 +2,7 @@ import StreamCore
 import SwiftUI
 
 /// Canlı'nın ilk sayfası: kategoriler üstte yana kayar, seçilenin kanalları altında listelenir.
-struct LiveCategories<Featured: View>: View {
+struct LiveCategories: View {
     @Environment(AppModel.self) private var model
     @Environment(RadioPlayer.self) private var radio
     @Environment(\.opensChannelHere) private var opensHere
@@ -15,7 +15,6 @@ struct LiveCategories<Featured: View>: View {
     let start: MediaItem?
     let arrange: () -> Void
     let openMultiScreen: () -> Void
-    @ViewBuilder let featured: Featured
     @State private var chosen: String?
 
     private static var featuredID: String { "one-cikanlar" }
@@ -67,9 +66,7 @@ struct LiveCategories<Featured: View>: View {
         } else if selected == Self.favoritesID {
             List { ChannelCards(channels: favorites) }.cardList()
         } else {
-            ScrollView {
-                LazyVStack(alignment: .leading, spacing: 28) { featured }.padding(.vertical)
-            }
+            OnAirFilms()
         }
     }
 

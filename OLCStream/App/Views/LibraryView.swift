@@ -227,9 +227,7 @@ private struct CatalogList: View {
         if kind == .live {
             VStack(spacing: 0) {
                 failures
-                LiveCategories(groups: liveGroups, start: start, arrange: arrange, openMultiScreen: openMultiScreen) {
-                    OnAirFilms(allowsPreview: false, showsEmpty: true)
-                }
+                LiveCategories(groups: liveGroups, start: start, arrange: arrange, openMultiScreen: openMultiScreen)
             }
         } else {
             ScrollView {

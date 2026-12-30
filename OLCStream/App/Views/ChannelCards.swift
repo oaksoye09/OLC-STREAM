@@ -22,9 +22,11 @@ struct FramedCard: View {
 /// Her biri kendi çerçevesinde duran kanal satırları.
 struct ChannelCards: View {
     let channels: [MediaItem]
+    /// Kanal kimliğine göre adın altında yazan açıklama.
+    var details: [String: String] = [:]
 
     var body: some View {
-        ForEach(channels) { FramedChannel(channel: $0) }
+        ForEach(channels) { FramedChannel(channel: $0, detail: details[$0.id]) }
     }
 }
 
@@ -32,9 +34,10 @@ struct ChannelCards: View {
 private struct FramedChannel: View {
     @Environment(\.channelHere) private var channelHere
     let channel: MediaItem
+    let detail: String?
 
     var body: some View {
-        MediaRow(item: channel).channelCard(isSelected: channel.id == channelHere)
+        MediaRow(item: channel, detail: detail).channelCard(isSelected: channel.id == channelHere)
     }
 }
 
