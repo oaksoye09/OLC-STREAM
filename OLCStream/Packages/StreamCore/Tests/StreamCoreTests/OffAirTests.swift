@@ -21,6 +21,9 @@ import Testing
         #expect(!OffAir.isStill([card, noisy, card]))
         #expect(!OffAir.isStill([card, card, moving, card]))
         #expect(!OffAir.isStill([]))
+        #expect(OffAir.isBlack([0, 16, 20]))
+        #expect(!OffAir.isBlack([0, 16, 90]))
+        #expect(!OffAir.isBlack([]))
     }
 
     @Test(arguments: [

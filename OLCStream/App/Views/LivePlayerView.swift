@@ -44,6 +44,9 @@ struct LivePlayerView: View {
     @State private var isMissing = false
     /// Kanalın hiçbir hesabında yayın yok.
     @State private var isOffAir = false
+    /// Yayın bulunamadığı için art arda kendiliğinden geçilen kanal sayısı.
+    @State private var skips = 0
+    private static let maximumSkips = 10
     /// Her dokunuşta artar, denetimlerin gizlenme süresini baştan başlatır.
     @State private var interactions = 0
 
@@ -200,9 +203,12 @@ struct LivePlayerView: View {
                 guard !Task.isCancelled else { return }
                 if look.isNotice { return leaveOffAirSource() }
                 frames = frames.suffix(3) + [look.gray]
-                if OffAir.isStill(frames) { return leaveStillSource() }
+                if OffAir.isStill(frames) { return leaveStillSource(isBlack: OffAir.isBlack(look.gray)) }
             }
         }
+        .modifier(OffAirSkip(
+            channel: channel.id, isOffAir: isOffAir, isPlaying: playback.phase == .playing, canSkip: canSkip,
+            skip: stepToOnAir, found: { skips = 0 }))
         .countsWatching(.live, name: channel.name) { playback.phase == .playing }
         .task(id: playback.phase) {
             guard hidesFirstFrames else { return isCovered = false }
@@ -258,6 +264,7 @@ struct LivePlayerView: View {
     private func play(_ next: MediaItem) {
         revealControls()
         guard next.id != channel.id else { return }
+        skips = 0
         holdPicture()
         channel = next
         follows?.wrappedValue = next
@@ -304,7 +311,14 @@ struct LivePlayerView: View {
         failedStreams.insert(stream.id)
         model.updateStreamHistory { $0.failed(stream) }
         let left = rankedVariants.filter { !failedStreams.contains($0.id) }
-        if let next = left.first(where: { !slowStreams.contains($0.id) }) ?? left.first { openStream(next) }
+        if let next = left.first(where: { !slowStreams.contains($0.id) }) ?? left.first { return openStream(next) }
+        guard channels.count > 1 else { return }
+        let failed = channel.id
+        Task {
+            guard await Connection.isOnline(), channel.id == failed, case .failed = playback.phase else { return }
+            for variant in model.variants(of: channel) { OffAirScreen.mark(variant.id) }
+            isOffAir = true
+        }
     }
 
     /// Çok takılan yayından aynı kanalın başka yayınına geçer. Hepsi denendiyse açık olanda kalır.
@@ -331,12 +345,23 @@ struct LivePlayerView: View {
         openStream(next)
     }
 
-    /// Donmuş, siyah ya da sabit resimli yayın. Müzik kanalı olabilir, bu yüzden yalnızca başka kaynak varsa bırakılır.
-    private func leaveStillSource() {
+    /// Donmuş, siyah ya da sabit resimli yayın. Siyah görüntü önce VLC ile denenir. Sabit resim müzik kanalı olabilir,
+    /// bu yüzden yalnızca başka kaynak varsa bırakılır.
+    private func leaveStillSource(isBlack: Bool) {
+        if isBlack, playback.retryWithVLC() {
+            openedAt = .now
+            return
+        }
         let tried = failedStreams.union(slowStreams).union([stream.id])
         guard isAutomatic,
             let next = rankedVariants.first(where: { !tried.contains($0.id) && !OffAirScreen.isKnown($0.id) })
-        else { return }
+        else {
+            if isBlack {
+                OffAirScreen.mark(stream.id)
+                isOffAir = true
+            }
+            return
+        }
         slowStreams.insert(stream.id)
         model.updateStreamHistory { $0.wentOffAir(stream) }
         openStream(next)
@@ -524,18 +549,35 @@ struct LivePlayerView: View {
             guard let candidate = next, model.variants(of: candidate).allSatisfy({ OffAirScreen.isKnown($0.id) }) else { break }
             next = channels.neighbor(of: candidate, step: 1)
         }
-        if let next { play(next) }
+        guard let next else { return }
+        let count = skips
+        play(next)
+        skips = count + 1
     }
+
+    private var canSkip: Bool { channels.count > 1 && skips < Self.maximumSkips && !TVOutput.shared.isOn }
 
     @ViewBuilder
     private var nextChannelButton: some View {
         if channels.count > 1 {
-            Button("Sonraki kanal", systemImage: "forward.end.fill", action: stepToOnAir)
-                .font(.subheadline.weight(.semibold))
+            HStack(spacing: 12) {
+                Button("Burada kal") {
+                    skips = Self.maximumSkips
+                    isOffAir = false
+                }
                 .padding(.horizontal, 14)
                 .frame(minHeight: 44)
                 .glass(in: .capsule, isInteractive: true)
-                .foregroundStyle(.white)
+                Button("Sonraki kanal", systemImage: "forward.end.fill") {
+                    skips = 0
+                    stepToOnAir()
+                }
+                .padding(.horizontal, 14)
+                .frame(minHeight: 44)
+                .glass(in: .capsule, isInteractive: true)
+            }
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(.white)
         }
     }
 
@@ -578,7 +620,7 @@ struct LivePlayerView: View {
         .overlay {
             if isOffAir {
                 VStack(spacing: 8) {
-                    Text("Hiçbir hesapta yayın yok").font(.subheadline).foregroundStyle(.white).shadow(radius: 4)
+                    Text(canSkip ? "Yayın yok, sonraki kanala geçiliyor" : "Hiçbir hesapta yayın yok").font(.subheadline).foregroundStyle(.white).shadow(radius: 4)
                     nextChannelButton
                 }
             }
@@ -630,10 +672,7 @@ struct LivePlayerView: View {
                 }
                 .allowsHitTesting(false)
             case .failed(let reason):
-                VStack(spacing: 0) {
-                    message(reason)
-                    nextChannelButton
-                }
+                if !isOffAir { message(reason) }
             case .playing, .paused:
                 EmptyView()
             }
@@ -789,6 +828,31 @@ struct LivePlayerView: View {
     static func rotate(to orientations: UIInterfaceOrientationMask) {
         let scene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first
         scene?.requestGeometryUpdate(.iOS(interfaceOrientations: orientations))
+    }
+}
+
+/// Yayını olmayan kanaldan birkaç saniye sonra sıradakine geçer.
+private struct OffAirSkip: ViewModifier {
+    let channel: String
+    let isOffAir: Bool
+    let isPlaying: Bool
+    let canSkip: Bool
+    let skip: () -> Void
+    /// Yayını olan kanala varıldı.
+    let found: () -> Void
+
+    func body(content: Content) -> some View {
+        content
+            .task(id: "\(channel) \(isOffAir)") {
+                guard isOffAir, canSkip else { return }
+                try? await Task.sleep(for: .seconds(4))
+                if !Task.isCancelled { skip() }
+            }
+            .task(id: "\(channel) \(isPlaying && !isOffAir)") {
+                guard isPlaying, !isOffAir else { return }
+                try? await Task.sleep(for: .seconds(20))
+                if !Task.isCancelled { found() }
+            }
     }
 }
 
