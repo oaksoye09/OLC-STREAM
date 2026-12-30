@@ -42,6 +42,8 @@ struct LivePlayerView: View {
     @State private var choosesTV = false
     @State private var showsSettings = false
     @State private var isMissing = false
+    /// Kanalın hiçbir hesabında yayın yok.
+    @State private var isOffAir = false
     /// Her dokunuşta artar, denetimlerin gizlenme süresini baştan başlatır.
     @State private var interactions = 0
 
@@ -189,11 +191,16 @@ struct LivePlayerView: View {
         .task(id: Playing(stream: stream.id, isPlaying: playback.phase == .playing)) {
             guard playback.phase == .playing else { return }
             // İlk kare boş gelebilir, bu yüzden birkaç kez bakılır.
-            for wait in [Duration.milliseconds(400), .seconds(2), .seconds(8)] {
-                guard (try? await Task.sleep(for: wait)) != nil, !TVOutput.shared.isOn else { return }
-                guard await playback.showsOffAirNotice() else { continue }
-                if !Task.isCancelled { leaveOffAirSource() }
-                return
+            // Yayın sonradan da kesilebilir, bu yüzden arada bir yine bakılır.
+            var waits = [Duration.milliseconds(400), .seconds(2), .seconds(5), .seconds(5), .seconds(5)].makeIterator()
+            var frames: [[UInt8]] = []
+            while true {
+                guard (try? await Task.sleep(for: waits.next() ?? .seconds(60))) != nil, !TVOutput.shared.isOn else { return }
+                guard let look = await playback.look() else { continue }
+                guard !Task.isCancelled else { return }
+                if look.isNotice { return leaveOffAirSource() }
+                frames = frames.suffix(3) + [look.gray]
+                if OffAir.isStill(frames) { return leaveStillSource() }
             }
         }
         .countsWatching(.live, name: channel.name) { playback.phase == .playing }
@@ -282,6 +289,7 @@ struct LivePlayerView: View {
         playback.stop()
         openedAt = nil
         isMissing = false
+        isOffAir = false
         race = Task {
             // Kanallar hızla geçilirken her biri için sorulmaz.
             if isFlicking { try? await Task.sleep(for: .milliseconds(150)) }
@@ -316,9 +324,21 @@ struct LivePlayerView: View {
     private func leaveOffAirSource() {
         OffAirScreen.mark(stream.id)
         model.updateStreamHistory { $0.wentOffAir(stream) }
+        // Elle seçilen hesapta da yayın yoksa beklenmez. Seçim durur, sonraki açılışta yine önce o denenir.
+        guard let next = rankedVariants.first(where: { !failedStreams.contains($0.id) && !OffAirScreen.isKnown($0.id) }) else {
+            return isOffAir = true
+        }
+        openStream(next)
+    }
+
+    /// Donmuş, siyah ya da sabit resimli yayın. Müzik kanalı olabilir, bu yüzden yalnızca başka kaynak varsa bırakılır.
+    private func leaveStillSource() {
+        let tried = failedStreams.union(slowStreams).union([stream.id])
         guard isAutomatic,
-            let next = rankedVariants.first(where: { !failedStreams.contains($0.id) && !OffAirScreen.isKnown($0.id) })
+            let next = rankedVariants.first(where: { !tried.contains($0.id) && !OffAirScreen.isKnown($0.id) })
         else { return }
+        slowStreams.insert(stream.id)
+        model.updateStreamHistory { $0.wentOffAir(stream) }
         openStream(next)
     }
 
@@ -331,6 +351,7 @@ struct LivePlayerView: View {
 
     private func openStream(_ item: MediaItem) {
         race?.cancel()
+        isOffAir = false
         stream = item
         openedAt = .now
         if item.addonID != nil {
@@ -496,6 +517,28 @@ struct LivePlayerView: View {
         if let next = channels.neighbor(of: channel, step: offset) { play(next) }
     }
 
+    /// Az önce hiçbir hesabında yayın bulunmayan kanallar atlanır.
+    private func stepToOnAir() {
+        var next = channels.neighbor(of: channel, step: 1)
+        for _ in 0..<20 {
+            guard let candidate = next, model.variants(of: candidate).allSatisfy({ OffAirScreen.isKnown($0.id) }) else { break }
+            next = channels.neighbor(of: candidate, step: 1)
+        }
+        if let next { play(next) }
+    }
+
+    @ViewBuilder
+    private var nextChannelButton: some View {
+        if channels.count > 1 {
+            Button("Sonraki kanal", systemImage: "forward.end.fill", action: stepToOnAir)
+                .font(.subheadline.weight(.semibold))
+                .padding(.horizontal, 14)
+                .frame(minHeight: 44)
+                .glass(in: .capsule, isInteractive: true)
+                .foregroundStyle(.white)
+        }
+    }
+
     private func revealControls() {
         interactions += 1
         withAnimation(.easeOut(duration: 0.15)) { showsControls = true }
@@ -530,6 +573,14 @@ struct LivePlayerView: View {
             } else {
                 PlacedClockWeather(usual: .topTrailing, sideSpace: isUpright ? 12 : 60)
                     .padding(.vertical, isFullscreen && isUpright ? 56 : 0)
+            }
+        }
+        .overlay {
+            if isOffAir {
+                VStack(spacing: 8) {
+                    Text("Hiçbir hesapta yayın yok").font(.subheadline).foregroundStyle(.white).shadow(radius: 4)
+                    nextChannelButton
+                }
             }
         }
         .contentShape(.rect)
@@ -579,7 +630,10 @@ struct LivePlayerView: View {
                 }
                 .allowsHitTesting(false)
             case .failed(let reason):
-                message(reason)
+                VStack(spacing: 0) {
+                    message(reason)
+                    nextChannelButton
+                }
             case .playing, .paused:
                 EmptyView()
             }
