@@ -65,6 +65,11 @@ struct LivePlayerView: View {
         let stalls: Int
     }
 
+    private struct Playing: Equatable {
+        let stream: String
+        let isPlaying: Bool
+    }
+
     var body: some View {
         VStack(spacing: 0) {
             VideoBox(fillsSpace: isFullscreen) { video }.framedVideo(!isFullscreen)
@@ -155,11 +160,21 @@ struct LivePlayerView: View {
                 let height = facts.height
                 model.updateStreamHistory { $0.showed(stream, height: height) }
                 try? await Task.sleep(for: .seconds(3 * 60))
-                guard !Task.isCancelled else { return }
+                guard !Task.isCancelled, !OffAirScreen.isKnown(stream.id) else { return }
                 model.updateStreamHistory { $0.playedWell(stream) }
                 // Sonradan yine takılırsa önce bırakılan yayınlara da dönülebilir.
                 slowStreams = []
                 failedStreams = []
+            }
+        }
+        .task(id: Playing(stream: stream.id, isPlaying: playback.phase == .playing)) {
+            guard playback.phase == .playing else { return }
+            // İlk kare boş gelebilir, bu yüzden birkaç kez bakılır.
+            for wait in [Duration.milliseconds(400), .seconds(2), .seconds(8)] {
+                guard (try? await Task.sleep(for: wait)) != nil, !TVOutput.shared.isOn else { return }
+                guard await playback.showsOffAirNotice() else { continue }
+                if !Task.isCancelled { leaveOffAirSource() }
+                return
             }
         }
         .countsWatching(.live, name: channel.name) { playback.phase == .playing }
@@ -231,7 +246,9 @@ struct LivePlayerView: View {
         race?.cancel()
         let isFlicking = switchedAt.map { ContinuousClock.now - $0 < .milliseconds(700) } ?? false
         switchedAt = .now
-        let ranked = rankedVariants
+        // Az önce yayını olmadığı görülen kaynaklara, başkası varken sorulmaz.
+        let onAir = rankedVariants.filter { !OffAirScreen.isKnown($0.id) }
+        let ranked = onAir.isEmpty ? rankedVariants : onAir
         let best = ranked.first ?? channel
         guard isAutomatic, ranked.count > 1, !model.streamHistory.isKnownFast(best) else { return openStream(best) }
         // Hızlısı henüz bilinmiyor: hesaplara aynı anda sorulur, ilk yanıt veren açılır.
@@ -259,7 +276,7 @@ struct LivePlayerView: View {
     private func leaveSlowSource() {
         guard isAutomatic, !TVOutput.shared.isOn else { return }
         let tried = failedStreams.union(slowStreams).union([stream.id])
-        guard let next = rankedVariants.first(where: { !tried.contains($0.id) }) else { return }
+        guard let next = rankedVariants.first(where: { !tried.contains($0.id) && !OffAirScreen.isKnown($0.id) }) else { return }
         if let start = openedAt {
             let duration = start.duration(to: .now) / .seconds(1)
             model.updateStreamHistory { $0.opened(stream, after: duration) }
@@ -268,8 +285,21 @@ struct LivePlayerView: View {
         openStream(next)
     }
 
+    /// "Yayın yok" ekranı veren yayından aynı kanalın yayını olan kaynağına geçer. Hiçbirinde yoksa olduğu yerde kalır.
+    private func leaveOffAirSource() {
+        OffAirScreen.mark(stream.id)
+        model.updateStreamHistory { $0.wentOffAir(stream) }
+        guard isAutomatic,
+            let next = rankedVariants.first(where: { !failedStreams.contains($0.id) && !OffAirScreen.isKnown($0.id) })
+        else { return }
+        openStream(next)
+    }
+
+    /// Elle kaynak seçilmediyse yayını olmadığı görülenler sona kalır.
     private var rankedVariants: [MediaItem] {
-        model.streamHistory.ranked(model.variants(of: channel))
+        let ranked = model.streamHistory.ranked(model.variants(of: channel))
+        guard isAutomatic else { return ranked }
+        return ranked.filter { !OffAirScreen.isKnown($0.id) } + ranked.filter { OffAirScreen.isKnown($0.id) }
     }
 
     private func openStream(_ item: MediaItem) {

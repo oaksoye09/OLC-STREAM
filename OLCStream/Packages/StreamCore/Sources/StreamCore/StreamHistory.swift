@@ -34,6 +34,9 @@ public struct StreamHistory: Codable, Equatable, Sendable {
         note(item) { $0.noteFailure() }
     }
 
+    /// Açıldı ama "yayın yok" ekranı verdi. Hesabın hatası sayılmaz, bu kanalda sona kalır.
+    public mutating func wentOffAir(_ item: MediaItem, at date: Date = .now) { add(3, to: item, at: date) }
+
     /// Uzun süre takılmadan oynadı.
     public mutating func playedWell(_ item: MediaItem, at date: Date = .now) { add(-3, to: item, at: date) }
 

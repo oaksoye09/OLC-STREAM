@@ -10,13 +10,20 @@ public enum OffAir {
         "event will start", "channel will be live", "currently not live",
     ]
 
+    /// Haber yazısıyla karışmayacak kadar açık olanlar. Uzun açıklaması olan ekranda da aranır.
+    private static let clearPhrases = [
+        "bu kanalda su an", "yayin su an", "su an yayin yok", "su anda yayin yok", "su an yayin yapmamakta", "su anda yayin yapmamakta",
+        "kanal gecici olarak", "this channel is currently", "channel is offline",
+    ]
+
     /// - Parameter lines: Görüntüde okunan satırlar.
     public static func isNotice(_ lines: [String]) -> Bool {
         let lines = lines.filter { $0.count > 1 }
         // Haber ve maç ekranında çok yazı olur, bu ekranda birkaç satır vardır.
-        guard !lines.isEmpty, lines.count <= 8 else { return false }
+        guard !lines.isEmpty, lines.count <= 14 else { return false }
         let text = lines.map(plain).joined(separator: " ")
-        return phrases.contains { " \(text) ".contains(" \($0)") }
+        if clearPhrases.contains(where: { " \(text) ".contains(" \($0)") }) { return true }
+        return lines.count <= 8 && phrases.contains { " \(text) ".contains(" \($0)") }
     }
 
     /// Yazı tanıma Türkçe harfleri şaşırabilir, bu yüzden harfler sadeleştirilir.

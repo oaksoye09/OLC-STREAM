@@ -202,7 +202,42 @@ final class WidgetLocation: NSObject, CLLocationManagerDelegate {
     }
 
     private func find() async -> CLLocation? {
-        guard manager.isAuthorizedForWidgetUpdates else { return nil }
+        guard Self.isAllowed(manager) else {
+            Self.last = nil
+            return nil
+        }
+        // İzin varken de iPhone konumu widget'a her an vermez, o zaman son bilinen yer kullanılır.
+        guard manager.isAuthorizedForWidgetUpdates else { return Self.last }
+        let found = await ask()
+        if let found { Self.last = found }
+        return found ?? Self.last
+    }
+
+    /// Konum neden yok, kısa ve ne yapılacağını söyler.
+    static var missingText: String {
+        let manager = CLLocationManager()
+        if !isAllowed(manager) { return "Konum izni yok. Uygulamada Hava sayfasını açıp izin ver" }
+        if !manager.isAuthorizedForWidgetUpdates { return "iPhone Ayarları'nda OLC STREAM'in konumunu widget'lar için de aç" }
+        return "Konum bulunamadı. Birazdan yeniden denenir"
+    }
+
+    private static func isAllowed(_ manager: CLLocationManager) -> Bool {
+        [.authorizedWhenInUse, .authorizedAlways].contains(manager.authorizationStatus)
+    }
+
+    /// Son bilinen yer, yaklaşık bir kilometreye yuvarlanır. Yalnızca telefonda, widget'ın kendi kaydında durur.
+    private static var last: CLLocation? {
+        get {
+            guard let spot = UserDefaults.standard.array(forKey: "sonKonum") as? [Double], spot.count == 2 else { return nil }
+            return CLLocation(latitude: spot[0], longitude: spot[1])
+        }
+        set {
+            let spot = newValue.map { [$0.coordinate.latitude, $0.coordinate.longitude].map { ($0 * 100).rounded() / 100 } }
+            UserDefaults.standard.set(spot, forKey: "sonKonum")
+        }
+    }
+
+    private func ask() async -> CLLocation? {
         if let known = manager.location, -known.timestamp.timeIntervalSinceNow < 30 * 60 { return known }
         manager.desiredAccuracy = kCLLocationAccuracyKilometer
         manager.delegate = self
@@ -260,7 +295,8 @@ struct WeatherWidgetProvider: AppIntentTimelineProvider {
     func snapshot(for choice: WeatherChoice, in context: Context) async -> WeatherEntry { await entry(for: choice) }
 
     func timeline(for choice: WeatherChoice, in context: Context) async -> Timeline<WeatherEntry> {
-        Timeline(entries: [await entry(for: choice)], policy: .after(.now.addingTimeInterval(30 * 60)))
+        let entry = await entry(for: choice)
+        return Timeline(entries: [entry], policy: .after(.now.addingTimeInterval(entry.weather == nil ? 10 * 60 : 30 * 60)))
     }
 
     func entry(for choice: WeatherChoice) async -> WeatherEntry {
@@ -285,8 +321,8 @@ struct WeatherWidgetProvider: AppIntentTimelineProvider {
         var entry = WeatherEntry(date: .now)
         let place = choice.location ?? .current
         guard let location = await place.location() else {
-            entry.emptyText = place.isCurrent
-                ? "Konum alınamadı. Uygulamada hava için konum izni ver" : "\(place.id) bulunamadı. Uzun bas, başka bir yer seç"
+            entry.emptyText = await place.isCurrent
+                ? WidgetLocation.missingText : "\(place.id) bulunamadı. Uzun bas, başka bir yer seç"
             return entry
         }
         entry.isHere = place.isCurrent

@@ -9,6 +9,10 @@ import Testing
         ["BU KANALDA ŞU AN", "YAYIN YOK"],
         ["YAYINIMIZ BULUNMAMAKTADIR"],
         ["NO SIGNAL"],
+        [
+            "E-752", "Yayın şu anda kapalı", "Bu kanalda şu anda yayın yok. Birkaç dakika sonra tekrar deneyin ya da başka bir", "kanal seçin.",
+            "SCAN ME", "WEB Sitemiz", "https://example.com", "Destek", "7/24", "QR",
+        ],
         ["This channel is currently offline"],
     ])
     func noticeIsRecognised(_ lines: [String]) {
