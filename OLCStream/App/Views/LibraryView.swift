@@ -255,11 +255,13 @@ private struct CatalogList: View {
         catalog.liveSections.arranged(by: model.order(of: .groups, in: kind), id: \.group.rawValue)
     }
 
+    @AppStorage(LiveSettings.genres) private var showsGenres = true
+
     @ViewBuilder
     private var filmLists: some View {
         TitleMix(title: kind == .movie ? "Filmlerde ne var?" : "Dizilerde ne var?", items: catalog.newest, section: kind == .movie ? .movie : .series) { EmptyView() }
         favoriteShelf
-        if !catalog.genres.isEmpty {
+        if showsGenres, !catalog.genres.isEmpty {
             RowGroup(title: "Türler") {
                 ForEach(catalog.genres.arranged(by: model.order(of: .groups, in: kind), id: \.genre.rawValue)) { group in
                     GroupRow(title: group.genre.rawValue, count: group.items.count, value: group.genre)

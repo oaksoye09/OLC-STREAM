@@ -34,12 +34,25 @@ enum LiveSettings {
     static let mutedSubtitles = "sessizdeAltyazi"
     static let skipButton = "jenerikDugmesi"
     static let nextButton = "sonrakiBolumDugmesi"
+    static let recap = "oncekiBolumlerde"
+    static let genres = "turlerMenusu"
+    static let buttonPlace = "oynaticiDugmeleri"
 
     static let defaultRefreshHours = 3
 
     static func isOn(_ key: String, default value: Bool) -> Bool {
         UserDefaults.standard.object(forKey: key) as? Bool ?? value
     }
+}
+
+/// Film ve dizide oynatma düğmelerinin yeri.
+enum PlayerButtonPlace: String, CaseIterable, Identifiable {
+    case screen
+    case bar
+
+    var id: Self { self }
+
+    var name: String { self == .screen ? "Ekranda" : "Bilgi Barında" }
 }
 
 /// Yayının ne kadar biriktirilip oynatılacağı. Çok biriktirmek geç açar ama az dondurur.

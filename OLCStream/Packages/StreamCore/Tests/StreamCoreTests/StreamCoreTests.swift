@@ -149,8 +149,8 @@ private func client(_ responses: [String: String]) throws -> XtreamClient {
     }
 
     @Test(arguments: [
-        #"{"info":{"plot":"Konu"},"episodes":{"10":[{"id":"30","episode_num":1}],"2":[{"id":"20","episode_num":"1","title":"Başlangıç","container_extension":"mp4","info":{"duration":"00:40:00"}},{"id":21,"info":[]}]}}"#,
-        #"{"info":{"plot":"Konu"},"episodes":[[{"id":"20","season":2,"episode_num":1,"title":"Başlangıç","container_extension":"mp4","info":{"duration":"00:40:00"}},{"id":"21","season":2}],[{"id":"30","season":10}]]}"#,
+        #"{"info":{"plot":"Konu"},"episodes":{"10":[{"id":"30","episode_num":1}],"2":[{"id":"20","episode_num":"1","title":"Başlangıç","container_extension":"mp4","info":{"duration":"00:40:00","plot":"Özet"}},{"id":21,"info":[]}]}}"#,
+        #"{"info":{"plot":"Konu"},"episodes":[[{"id":"20","season":2,"episode_num":1,"title":"Başlangıç","container_extension":"mp4","info":{"duration":"00:40:00","plot":"Özet"}},{"id":"21","season":2}],[{"id":"30","season":10}]]}"#,
     ])
     func loadsSeasonsInOrder(body: String) async throws {
         let details = try await client(["get_series_info": body]).seriesDetails(id: 1)
@@ -158,6 +158,7 @@ private func client(_ responses: [String: String]) throws -> XtreamClient {
         #expect(details.seasons[0].episodes.map(\.id) == [20, 21])
         #expect(details.seasons[0].episodes[0].title == "Başlangıç")
         #expect(details.seasons[0].episodes[0].duration == "00:40:00")
+        #expect(details.seasons[0].episodes[0].plot == "Özet")
         #expect(details.seasons[0].episodes[1].title == "2. bölüm")
     }
 

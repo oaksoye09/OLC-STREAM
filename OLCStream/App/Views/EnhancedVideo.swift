@@ -8,6 +8,9 @@ import SwiftUI
 /// Görüntü iyileştirme: kareler büyütülür, araya kare eklenir (`PictureBooster`, iOS 26), keskinleştirilir, renkleri biraz canlandırılır.
 enum PictureEnhancement {
     static let storageKey = "goruntuIyilestirme"
+    /// Canlı TV'nin kendi anahtarı. Hiç dokunulmadıysa eski ortak ayar geçerlidir.
+    static let liveKey = "canliIyilestirme"
+    static var isOnInLiveAtFirst: Bool { UserDefaults.standard.bool(forKey: storageKey) }
     static let name = "OLC Enhance"
 
     /// iPhone'un oynatıcısında renk ve netlik, VLC, MDK ve mpv'de yalnızca renk değişir. KSPlayer'da yoktur.
@@ -15,6 +18,86 @@ enum PictureEnhancement {
     static func effect(in embedded: (any EmbeddedPlayback)?) -> String? {
         guard let embedded else { return "Renk ve netlik" }
         return embedded.canEnhance ? "Renk" : nil
+    }
+}
+
+/// Canlı TV'de neyin öne alınacağı.
+enum EnhancementMode: String, CaseIterable, Identifiable {
+    case automatic
+    case sport
+    case cinema
+
+    static let storageKey = "canliIyilestirmeModu"
+
+    var id: Self { self }
+
+    var name: String {
+        switch self {
+        case .automatic: "Otomatik (Önerilen)"
+        case .sport: "Canlı / Spor"
+        case .cinema: "Sinema"
+        }
+    }
+
+    /// Sinemada filmin kendi 24 karelik akışı korunur.
+    var addsFrames: Bool { self != .cinema }
+    var sharpness: Float { [.automatic: 0.6, .sport: 0.75, .cinema: 0.4][self] ?? 0.6 }
+    var vibrance: Float { [.automatic: 0.25, .sport: 0.35, .cinema: 0.1][self] ?? 0.25 }
+    var contrast: Float { self == .cinema ? 1.02 : 1.04 }
+    var saturation: Float { self == .cinema ? 1 : 1.04 }
+}
+
+/// Canlı TV'de netlik ve rengin ne kadar değişeceği.
+enum EnhancementStrength: String, CaseIterable, Identifiable {
+    case light
+    case clear
+    case strong
+    case maximum
+
+    static let storageKey = "canliIyilestirmeGucu"
+
+    var id: Self { self }
+
+    var name: String {
+        switch self {
+        case .light: "Hafif"
+        case .clear: "Belirgin"
+        case .strong: "Güçlü"
+        case .maximum: "Maksimum"
+        }
+    }
+
+    var factor: Float {
+        switch self {
+        case .light: 0.5
+        case .clear: 1
+        case .strong: 1.6
+        case .maximum: 2.2
+        }
+    }
+}
+
+/// Üç mod ve kapalı, tek listede. Açıkken altında gücü de seçilir.
+struct EnhancementPicker: View {
+    @AppStorage(PictureEnhancement.liveKey) private var isOn = PictureEnhancement.isOnInLiveAtFirst
+    @AppStorage(EnhancementMode.storageKey) private var mode = EnhancementMode.automatic
+    @AppStorage(EnhancementStrength.storageKey) private var strength = EnhancementStrength.clear
+
+    var body: some View {
+        Picker("\(PictureEnhancement.name) (Canlı TV)", selection: Binding(get: { isOn ? mode : nil }, set: { choose($0) })) {
+            ForEach(EnhancementMode.allCases) { Text($0.name).tag(Optional($0)) }
+            Text("Kapalı").tag(EnhancementMode?.none)
+        }
+        if isOn {
+            Picker("\(PictureEnhancement.name) gücü", selection: $strength) {
+                ForEach(EnhancementStrength.allCases) { Text($0.name).tag($0) }
+            }
+        }
+    }
+
+    private func choose(_ next: EnhancementMode?) {
+        isOn = next != nil
+        if let next { mode = next }
     }
 }
 
@@ -57,6 +140,8 @@ struct EnhancedVideo: UIViewRepresentable {
     let player: AVPlayer
     /// Verilmezse görüntü esnetilmez, oranı dıştaki `PictureFrame` değiştirir.
     var ratio: PictureRatio?
+    var mode = EnhancementMode.automatic
+    var strength = EnhancementStrength.clear
 
     func makeCoordinator() -> Painter { Painter(player: player) }
 
@@ -76,6 +161,8 @@ struct EnhancedVideo: UIViewRepresentable {
     func updateUIView(_ view: MTKView, context: Context) {
         context.coordinator.player = player
         context.coordinator.change(ratio)
+        context.coordinator.change(mode)
+        context.coordinator.change(strength)
     }
 
     static func dismantleUIView(_ view: MTKView, coordinator: Painter) {
@@ -89,6 +176,8 @@ struct EnhancedVideo: UIViewRepresentable {
         let device = MTLCreateSystemDefaultDevice()
         var player: AVPlayer
         private var ratio: PictureRatio?
+        private var mode = EnhancementMode.automatic
+        private var strength = EnhancementStrength.clear
         private let queue: (any MTLCommandQueue)?
         private let context: CIContext?
         private let colors = CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB()
@@ -100,6 +189,7 @@ struct EnhancedVideo: UIViewRepresentable {
         private var ready: [TimedPicture] = []
         private var submit: ((TimedPicture) -> Void)?
         private var resetBooster: (() -> Void)?
+        private var tuneBooster: ((EnhancementMode) -> Void)?
         /// Kareler bu kadar önceden alınır ki işlenirken ses görüntüden öne geçmesin.
         private static let lead = 0.12
         private var needsDrawing = false
@@ -122,6 +212,7 @@ struct EnhancedVideo: UIViewRepresentable {
             }
             submit = { booster.submit($0) }
             resetBooster = { booster.reset() }
+            tuneBooster = { booster.tune(addsFrames: $0.addsFrames, favoursMotion: $0 == .sport) }
             #endif
         }
 
@@ -145,6 +236,19 @@ struct EnhancedVideo: UIViewRepresentable {
         func change(_ ratio: PictureRatio?) {
             guard ratio != self.ratio else { return }
             self.ratio = ratio
+            needsDrawing = true
+        }
+
+        func change(_ strength: EnhancementStrength) {
+            guard strength != self.strength else { return }
+            self.strength = strength
+            needsDrawing = true
+        }
+
+        func change(_ mode: EnhancementMode) {
+            guard mode != self.mode else { return }
+            self.mode = mode
+            tuneBooster?(mode)
             needsDrawing = true
         }
 
@@ -227,15 +331,15 @@ struct EnhancedVideo: UIViewRepresentable {
             let sharper = CIFilter.sharpenLuminance()
             sharper.inputImage = bigger.outputImage
             // Büyütülmüş kare zaten nettir, fazlası kenarlarda çizgi bırakır.
-            sharper.sharpness = isBoosted ? 0.3 : 0.6
+            sharper.sharpness = mode.sharpness * strength.factor * (isBoosted ? 0.5 : 1)
             sharper.radius = 2
             let livelier = CIFilter.vibrance()
             livelier.inputImage = sharper.outputImage
-            livelier.amount = 0.25
+            livelier.amount = min(mode.vibrance * strength.factor, 0.8)
             let deeper = CIFilter.colorControls()
             deeper.inputImage = livelier.outputImage
-            deeper.contrast = 1.04
-            deeper.saturation = 1.04
+            deeper.contrast = 1 + (mode.contrast - 1) * strength.factor
+            deeper.saturation = 1 + (mode.saturation - 1) * strength.factor
             deeper.brightness = 0
             guard let picture = deeper.outputImage else { return false }
 

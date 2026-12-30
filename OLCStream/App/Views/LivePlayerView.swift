@@ -31,7 +31,9 @@ struct LivePlayerView: View {
     @State private var programmes: [Programme] = []
     @AppStorage(PauseInfo.enabledKey) private var showsPauseInfo = true
     @AppStorage(PlayerLevels.enabledKey) private var changesLevels = true
-    @AppStorage(PictureEnhancement.storageKey) private var enhances = false
+    @AppStorage(PictureEnhancement.liveKey) private var enhances = PictureEnhancement.isOnInLiveAtFirst
+    @AppStorage(EnhancementMode.storageKey) private var enhancementMode = EnhancementMode.automatic
+    @AppStorage(EnhancementStrength.storageKey) private var enhancementStrength = EnhancementStrength.clear
     @State private var showsControls = true
     /// Temiz açılışta görüntünün ilk anları örtülür.
     @State private var isCovered = false
@@ -475,7 +477,7 @@ struct LivePlayerView: View {
             Color.black
             PictureFrame { playback.player.currentItem?.presentationSize ?? .zero } content: {
                 VideoLayer(player: playback.player, pictureInPicture: pictureInPicture)
-                    .overlay { if enhances, playback.embedded == nil { EnhancedVideo(player: playback.player) } }
+                    .overlay { if enhances, playback.embedded == nil { EnhancedVideo(player: playback.player, mode: enhancementMode, strength: enhancementStrength) } }
             }
             if let embedded = playback.embedded {
                 PictureFrame { embedded.videoSize } content: { EmbeddedSurface(playback: embedded, enhances: enhances) }

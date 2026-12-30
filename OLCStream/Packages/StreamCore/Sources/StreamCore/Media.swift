@@ -102,6 +102,7 @@ public struct Episode: Identifiable, Hashable, Sendable {
     /// Eklentinin bölüme verdiği kimlik.
     public var addonID: String? = nil
     public var season = 1
+    public var plot: String? = nil
 
     public var mark: WatchProgress.EpisodeMark { .init(season: season, number: number) }
 }
