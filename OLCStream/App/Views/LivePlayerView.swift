@@ -602,6 +602,11 @@ struct LivePlayerView: View {
                 .labelStyle(.iconOnly)
             }
             Spacer()
+            if isFullscreen, isUpright {
+                HStack(spacing: 28) { channelControls }
+                    .padding(.horizontal, 20)
+                    .glass(in: .capsule, isInteractive: true)
+            }
             if showsInfo { info.frame(maxWidth: .infinity, alignment: .leading) }
             HStack {
                 // "Otomatik" seçiliyken yayını hangisinin açtığı buradan anlaşılır.
@@ -614,13 +619,7 @@ struct LivePlayerView: View {
                 }
                 Spacer(minLength: 4)
                 HStack(spacing: 16) {
-                    control(
-                        playback.phase == .playing ? "Duraklat" : "Oynat",
-                        playback.phase == .playing ? "pause.fill" : "play.fill"
-                    ) {
-                        revealControls()
-                        playback.togglePause()
-                    }
+                    if !(isFullscreen && isUpright) { channelControls }
                     control("Televizyona gönder", "tv.badge.wifi") { choosesTV = true }
                     if pictureInPicture.isSupported, playback.embedded == nil {
                         control("Küçük pencere", "pip.enter") { pictureInPicture.toggle() }
@@ -667,6 +666,20 @@ struct LivePlayerView: View {
             .allowsHitTesting(false)
         }
         .transition(.opacity)
+    }
+
+    /// Durdur, tam ekranda yanında önceki ve sonraki kanal. Liste altındayken kanal oradan seçilir.
+    @ViewBuilder
+    private var channelControls: some View {
+        if isFullscreen, channels.count > 1 { control("Önceki kanal", "backward.end.fill") { step(-1) } }
+        control(
+            playback.phase == .playing ? "Duraklat" : "Oynat",
+            playback.phase == .playing ? "pause.fill" : "play.fill"
+        ) {
+            revealControls()
+            playback.togglePause()
+        }
+        if isFullscreen, channels.count > 1 { control("Sonraki kanal", "forward.end.fill") { step(1) } }
     }
 
     private func control(_ title: String, _ symbol: String, action: @escaping () -> Void) -> some View {
