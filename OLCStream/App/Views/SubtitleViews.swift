@@ -5,18 +5,33 @@ import SwiftUI
 struct CaptionView: View {
     let subtitles: OnlineSubtitles
     let time: @MainActor () -> Double
+    /// Altyazı sesli okunurken `true` gelir.
+    var speaking: (Bool) -> Void = { _ in }
     @AppStorage(SubtitleStyle.positionKey) private var position = SubtitleStyle.Position.low.rawValue
+    @AppStorage(SubtitleReader.storageKey) private var readsAloud = false
+    @State private var reader = SubtitleReader()
 
     var body: some View {
         if let subtitle = subtitles.subtitle {
             let position = SubtitleStyle.Position(rawValue: position) ?? .low
             TimelineView(.periodic(from: .now, by: 0.1)) { _ in
-                if let text = subtitle.text(at: time() - subtitles.delay) {
-                    CaptionText(text: text)
-                        .padding(.horizontal)
-                        .padding(.bottom, position.padding)
+                let cue = subtitle.cue(at: time() - subtitles.delay)
+                ZStack {
+                    if let cue {
+                        CaptionText(text: cue.text)
+                            .padding(.horizontal)
+                            .padding(.bottom, position.padding)
+                    }
+                }
+                .onChange(of: cue) { _, cue in
+                    // Yazı bitince okuma kesilmez, sıradaki yazı gelince ona geçilir.
+                    guard readsAloud, let cue else { return }
+                    reader.speakingChanged = speaking
+                    reader.read(cue.text, language: subtitles.selected?.language, seconds: cue.end - cue.start)
                 }
             }
+            .onChange(of: readsAloud) { if !readsAloud { reader.stop() } }
+            .onDisappear { reader.stop() }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
             .allowsHitTesting(false)
         }
@@ -235,6 +250,7 @@ struct SubtitleSettingsView: View {
     @AppStorage(SubtitleStyle.edgeKey) private var edge = SubtitleStyle.Edge.shadow
     @AppStorage(SubtitleStyle.positionKey) private var position = SubtitleStyle.Position.low
     @AppStorage(SubtitleStyle.languageKey) private var language = ""
+    @AppStorage(SubtitleReader.storageKey) private var readsAloud = false
 
     var body: some View {
         List {
@@ -278,6 +294,11 @@ struct SubtitleSettingsView: View {
                 }
             } footer: {
                 Text("Film veya bölüm açılınca bu dildeki altyazı OpenSubtitles'tan gelir, giriş gerekmez. Görünüm bu altyazılar içindir, videonun içindeki altyazıyı oynatıcı kendisi çizer.")
+            }
+            Section {
+                Toggle("Altyazıyı sesli oku", isOn: $readsAloud)
+            } footer: {
+                Text("Telefon altyazıyı kendi sesiyle okur. Film iPhone'un oynatıcısında açıldıysa o sırada sesi kısılır, öteki oynatıcılarda kısılmaz. OpenSubtitles'tan gelen ve Dosyalar'dan yüklediğin altyazıda çalışır. Daha doğal bir ses için iPhone'un Ayarlar > Erişilebilirlik bölümündeki konuşma ayarlarından yeni ses indirebilirsin.")
             }
         }
         // Ön izleme, ayarlar kaydırılırken de görünür.

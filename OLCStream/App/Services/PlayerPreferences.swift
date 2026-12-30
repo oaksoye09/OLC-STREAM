@@ -14,6 +14,8 @@ enum AudioLanguage: String, CaseIterable, Identifiable {
     case italian = "it"
     case russian = "ru"
     case arabic = "ar"
+    /// Yalnızca canlı TV'de: oynatıcıdan en son elle seçilen dil.
+    case last = "son"
 
     static let storageKey = "sesDili"
     static let liveKey = "canliSesDili"
@@ -32,16 +34,32 @@ enum AudioLanguage: String, CaseIterable, Identifiable {
         case .italian: "İtalyanca"
         case .russian: "Rusça"
         case .arabic: "Arapça"
+        case .last: "Otomatik (son seçtiğim)"
         }
     }
+
+    /// Film ve dizide seçilebilenler.
+    static let choices = allCases.filter { $0 != .last }
+    static let liveChoices: [Self] = [.last] + choices
+    /// Altyazıda da kullanılan gerçek diller.
+    static let languages = choices.filter { $0 != .original }
 
     static var current: Self {
         UserDefaults.standard.string(forKey: storageKey).flatMap(Self.init) ?? .original
     }
 
-    /// Canlı TV'nin dili. Seçilmediyse film ve dizininki geçerlidir.
+    /// Canlı TV'nin dili. Oynatıcıdan hiç seçilmediyse film ve dizininki geçerlidir.
     static var live: Self {
-        UserDefaults.standard.string(forKey: liveKey).flatMap(Self.init) ?? current
+        let chosen = UserDefaults.standard.string(forKey: liveKey).flatMap(Self.init) ?? .last
+        guard chosen == .last else { return chosen }
+        return UserDefaults.standard.string(forKey: LiveTracks.lastAudioKey).flatMap(Self.init) ?? current
+    }
+
+    /// Ses veya altyazının adından dili.
+    static func guess(from name: String) -> Self? { languages.first { $0.matches(name) } }
+
+    func matches(_ name: String) -> Bool {
+        !words.isDisjoint(with: name.searchKey.split { !$0.isLetter }.map(String.init))
     }
 
     // MARK: - Dizinin kendi sesi
@@ -61,7 +79,7 @@ enum AudioLanguage: String, CaseIterable, Identifiable {
     /// Dosyalarda dilin yazılma biçimleri.
     private var words: Set<String> {
         switch self {
-        case .original: []
+        case .original, .last: []
         case .turkish: ["tr", "tur", "turkish", "turkce", "turk", "dublaj"]
         case .english: ["en", "eng", "english", "ingilizce"]
         case .german: ["de", "ger", "deu", "german", "deutsch", "almanca"]
@@ -75,14 +93,13 @@ enum AudioLanguage: String, CaseIterable, Identifiable {
 
     @MainActor
     static func apply(_ language: Self, to playback: any EmbeddedPlayback, item: MediaItem? = nil) {
-        let words = language.words
         let tracks = playback.audioTracks
         if let item, let name = chosen[item.id], let own = tracks.first(where: { $0.name == name }) {
             if !own.isSelected { playback.selectAudio(own.id) }
             return
         }
-        guard !words.isEmpty, tracks.count > 1 else { return }
-        let match = tracks.first { !words.isDisjoint(with: $0.name.searchKey.split { !$0.isLetter }.map(String.init)) }
+        guard !language.words.isEmpty, tracks.count > 1 else { return }
+        let match = tracks.first { language.matches($0.name) }
         if let match, !match.isSelected { playback.selectAudio(match.id) }
     }
 

@@ -19,7 +19,7 @@ final class AetherPlayback: EmbeddedPlayback {
 
     @ObservationIgnored let view: UIView
     @ObservationIgnored var phaseChanged: ((EmbeddedPhase) -> Void)?
-    @ObservationIgnored private var player: AetherPlayer?
+    @ObservationIgnored private var player: (any AetherPlayer)?
     @ObservationIgnored private var polling: Task<Void, Never>?
     @ObservationIgnored private let url: URL
     @ObservationIgnored private var hasOpened = false
@@ -37,7 +37,7 @@ final class AetherPlayback: EmbeddedPlayback {
 
     init(url: URL) {
         self.url = url
-        let player = AetherPlayer()
+        let player = makeAetherPlayer()
         self.player = player
         view = player?.view ?? UIView()
     }
@@ -120,7 +120,7 @@ final class AetherPlayback: EmbeddedPlayback {
         if self[keyPath: path] != value { self[keyPath: path] = value }
     }
 
-    private static func track(_ index: Int, _ track: AetherPlayer.Track) -> EmbeddedTrack {
+    private static func track(_ index: Int, _ track: AetherTrack) -> EmbeddedTrack {
         var parts = [track.name, track.language ?? ""].filter { !$0.isEmpty }
         if track.isAtmos, !track.name.localizedCaseInsensitiveContains("atmos") { parts.append("Atmos") }
         return EmbeddedTrack(

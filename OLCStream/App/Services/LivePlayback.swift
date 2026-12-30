@@ -33,6 +33,11 @@ final class LivePlayback {
     /// Açık yayının oynarken takılma anları.
     private(set) var stalls: [Date] = []
 
+    /// iPhone'un oynatıcısındaki yayının ses ve altyazıları. Yayın başlayınca okunur.
+    private var systemTracks: SystemTracks?
+    var audioTracks: [EmbeddedTrack] { embedded?.audioTracks ?? systemTracks?.audio ?? [] }
+    var subtitles: [EmbeddedTrack] { embedded?.subtitles ?? systemTracks?.subtitles ?? [] }
+
     var isMuted = false {
         didSet {
             player.isMuted = isMuted
@@ -54,6 +59,7 @@ final class LivePlayback {
     /// Açılan yayın hemen küçük pencereye geçsin mi.
     @ObservationIgnored private var floatsNext = false
     @ObservationIgnored private var videoCheck: Task<Void, Never>?
+    @ObservationIgnored private var trackCheck: Task<Void, Never>?
     @ObservationIgnored private var openLimit: Task<Void, Never>?
     @ObservationIgnored private var lastOpen: ContinuousClock.Instant?
     @ObservationIgnored private var pendingOpen: Task<Void, Never>?
@@ -154,6 +160,52 @@ final class LivePlayback {
         }
     }
 
+    /// Kullanıcının oynatıcıdan seçtiği ses, sonraki kanallarda da aranır.
+    func chooseAudio(_ id: String) {
+        trackCheck?.cancel()
+        if let track = audioTracks.first(where: { $0.id == id }) { LiveTracks.rememberAudio(track.name) }
+        if let embedded { embedded.selectAudio(id) } else { systemTracks?.selectAudio(id) }
+    }
+
+    /// `nil` altyazıyı kapatır.
+    func chooseSubtitle(_ id: String?) {
+        trackCheck?.cancel()
+        LiveTracks.rememberSubtitle(id.flatMap { id in subtitles.first { $0.id == id }?.name })
+        selectSubtitle(id)
+    }
+
+    private func selectSubtitle(_ id: String?) {
+        if let embedded { embedded.selectSubtitle(id) } else { systemTracks?.selectSubtitle(id) }
+    }
+
+    private func applySubtitleChoice() {
+        switch LiveTracks.subtitle(among: subtitles) {
+        case .leave: break
+        case .off: selectSubtitle(nil)
+        case .track(let id): selectSubtitle(id)
+        }
+    }
+
+    /// Yayın başlayınca ses ve altyazı ayarını uygular. Gömülülerde altyazılar görüntüden biraz sonra bulunur.
+    private func applyTrackChoices() {
+        trackCheck?.cancel()
+        trackCheck = Task { [weak self] in
+            if let item = self?.embedded == nil ? self?.player.currentItem : nil {
+                let tracks = await SystemTracks(of: item)
+                guard !Task.isCancelled, let self, embedded == nil, item === player.currentItem else { return }
+                systemTracks = tracks
+                applySubtitleChoice()
+                return
+            }
+            for delay in [0.0, 2, 4] {
+                try? await Task.sleep(for: .seconds(delay))
+                guard !Task.isCancelled, let self, let embedded else { return }
+                AudioLanguage.apply(.live, to: embedded)
+                applySubtitleChoice()
+            }
+        }
+    }
+
     /// Uygulama arka plana geçti. iPhone'un oynatıcısı ayara kendisi uyar, gömülüler burada durdurulur.
     func enteredBackground() {
         embedded?.pauseInBackground()
@@ -182,6 +234,8 @@ final class LivePlayback {
         videoCheck?.cancel()
         habitCheck?.cancel()
         openLimit?.cancel()
+        trackCheck?.cancel()
+        systemTracks = nil
         itemObservation = nil
         player.replaceCurrentItem(with: nil)
         embedded?.stop()
@@ -315,7 +369,7 @@ final class LivePlayback {
         case .paused: phase = .paused
         case .playing:
             phase = .playing
-            if !hasPlayed, let embedded { AudioLanguage.apply(.live, to: embedded) }
+            if !hasPlayed { applyTrackChoices() }
             hasPlayed = true
             if let url { remember(attempts[attempt].engine, for: url) }
         case .ended, .failed: retry()
@@ -355,6 +409,7 @@ final class LivePlayback {
         switch player.timeControlStatus {
         case .playing:
             phase = .playing
+            if !hasPlayed { applyTrackChoices() }
             hasPlayed = true
             openLimit?.cancel()
             let isWeak = Self.stalledStreams.contains { $0 == url }

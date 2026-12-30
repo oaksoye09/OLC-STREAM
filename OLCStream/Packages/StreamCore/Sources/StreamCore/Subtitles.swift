@@ -41,7 +41,9 @@ public struct Subtitle: Equatable, Sendable {
     }
 
     /// O anda görünen yazı. Üst üste binen bölümlerden en son başlayanı gösterilir.
-    public func text(at time: Double) -> String? {
+    public func text(at time: Double) -> String? { cue(at: time)?.text }
+
+    public func cue(at time: Double) -> Cue? {
         var low = 0
         var high = cues.count
         while low < high {
@@ -49,7 +51,16 @@ public struct Subtitle: Equatable, Sendable {
             if cues[middle].start <= time { low = middle + 1 } else { high = middle }
         }
         guard low > 0, cues[low - 1].end > time else { return nil }
-        return cues[low - 1].text
+        return cues[low - 1]
+    }
+
+    /// Sesli okunacak hâli: "[kapı çalar]", "(müzik)" gibi açıklamalar, müzik işaretleri ve konuşma çizgileri okunmaz.
+    public static func spoken(_ text: String) -> String {
+        text.replacingOccurrences(of: "\\[[^\\]]*\\]|\\([^)]*\\)|[♪♫#]", with: " ", options: .regularExpression)
+            .split(whereSeparator: \.isNewline)
+            .map { $0.trimmingCharacters(in: CharacterSet(charactersIn: " -–—\t")) }
+            .filter { !$0.isEmpty }
+            .joined(separator: " ")
     }
 
     /// "00:01:02,500 --> 00:01:04,000"

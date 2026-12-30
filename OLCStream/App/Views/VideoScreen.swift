@@ -67,6 +67,14 @@ struct VideoScreen: View {
         _request = State(initialValue: request)
     }
 
+    /// Dizi en son bir haftadan uzun süre önce mi izlendi.
+    private var isBackAfterBreak: Bool {
+        guard let series = request.watched?.item else { return false }
+        let dates = model.variants(of: series).compactMap { model.progress.latest(of: $0)?.date }
+        guard let last = dates.max() else { return false }
+        return last.timeIntervalSinceNow < -7 * 24 * 3600
+    }
+
     var body: some View {
         ZStack {
             Color.black.ignoresSafeArea(edges: screen.isLandscape ? .all : [])
@@ -80,8 +88,8 @@ struct VideoScreen: View {
                     if playsNext { playNext() }
                 }
                 .overlay(alignment: .top) {
-                    // Yarıda kalan bölüme dönünce özet gerekmez.
-                    if let last = request.earlier.last, opened == request, start == 0 {
+                    // Yarıda kalan bölüme dönünce veya art arda izlerken özet gerekmez.
+                    if let last = request.earlier.last, opened == request, start == 0, isBackAfterBreak {
                         RecapCard(episode: last)
                             .id(last)
                             .padding(.horizontal)
@@ -219,7 +227,7 @@ private struct PlayerSurface: View {
             } else if let embedded = playback.embedded {
                 EmbeddedScreen(playback: embedded, about: about, toggleFloating: playback.toggleFloating)
                     .overlay(alignment: .top) { TVOutputNotice().padding(.top, 90) }
-                if let subtitles { CaptionView(subtitles: subtitles) { embedded.time } }
+                if let subtitles { CaptionView(subtitles: subtitles, time: { embedded.time }) }
             } else {
                 GeometryReader { screen in
                     SystemPlayer(
@@ -325,7 +333,11 @@ private struct PlayerSurface: View {
             // Oynatıcının kendi düğmeleri köşelerdedir. Bu katman uygulamanın ortamını almaz, hava elden verilir.
             PlacedClockWeather(usual: .top, bottomSpace: 70).environment(weather)
             if playback.showsPauseInfo { PauseInfo(about: about).transition(.opacity) }
-            if let subtitles { CaptionView(subtitles: subtitles) { playback.player.currentTime().seconds } }
+            if let subtitles {
+                CaptionView(
+                    subtitles: subtitles, time: { playback.player.currentTime().seconds },
+                    speaking: { playback.player.volume = $0 ? 0.3 : 1 })
+            }
         }
         .animation(.easeInOut, value: playback.showsPauseInfo)
         .animation(.easeOut(duration: 0.2), value: playback.hasPlayed)

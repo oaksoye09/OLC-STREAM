@@ -36,3 +36,8 @@ struct SubtitleTests {
         #expect(try await directory.subtitle(options[0]).cues.count == 2)
     }
 }
+
+@Test func preparesSubtitlesForReadingAloud() {
+    #expect(Subtitle.spoken("- Merhaba.\n- [kapı çalar] Kim o?") == "Merhaba. Kim o?")
+    #expect(Subtitle.spoken("♪ (müzik) ♪").isEmpty)
+}
