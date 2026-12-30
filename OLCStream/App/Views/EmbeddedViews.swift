@@ -215,7 +215,7 @@ struct EnginePicker: View {
     var body: some View {
         // Eski sürümden veya yedekten kalan, artık olmayan oynatıcı otomatik sayılır.
         Picker(selection: Binding(get: { PlayerEngine(rawValue: chosen)?.rawValue ?? "" }, set: { chosen = $0 })) {
-            Text("Otomatik (Önerilen)").tag("")
+            Text("Otomatik").tag("")
             ForEach(PlayerEngine.allCases) { Text($0.name).tag($0.rawValue) }
         } label: {
             Label("Oynatıcı motoru", systemImage: "play.rectangle.on.rectangle")

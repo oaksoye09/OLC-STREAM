@@ -4,12 +4,13 @@ import UIKit
 
 /// Yayını açabilecek oynatıcılar, otomatik deneme sırasıyla.
 enum PlayerEngine: String, CaseIterable, Identifiable {
+    // Ayarlardaki sıra budur. Otomatik deneme sırası `order` içindedir.
     case system
-    case vlc
     case ksplayer
+    case aether
+    case vlc
     case mdk
     case mpv
-    case aether
 
     var id: Self { self }
 
