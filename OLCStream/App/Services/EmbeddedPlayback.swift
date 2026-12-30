@@ -87,6 +87,8 @@ protocol EmbeddedPlayback: AnyObject {
     var canFloat: Bool { get }
     var isFloating: Bool { get }
     func toggleFloating()
+    /// Küçük pencereyi açar. Bu oynatıcıda açılamıyorsa `false` döner.
+    func float() async -> Bool
 }
 
 extension EmbeddedPlayback {
@@ -109,7 +111,6 @@ extension EmbeddedPlayback {
         canFloat || (phase == .playing && AVPictureInPictureController.isPictureInPictureSupported())
     }
 
-    /// Küçük pencereyi açar. Bu oynatıcıda açılamıyorsa `false` döner.
     func float() async -> Bool {
         guard canFloat else { return false }
         toggleFloating()

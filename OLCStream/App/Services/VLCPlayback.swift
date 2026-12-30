@@ -1,3 +1,4 @@
+import AVKit
 import Observation
 import StreamCore
 import UIKit
@@ -56,7 +57,8 @@ final class VLCPlayback: NSObject, EmbeddedPlayback {
         self.isSilent = isSilent
         let remote = VLCRemote(player: VLCMediaPlayer())
         self.remote = remote
-        screen = VLCScreen(remote: remote)
+        // Ön izlemeler (kısa tamponla açılanlar) uygulamadan çıkınca pencereye geçmez, izlenen yayının yerini alırdı.
+        screen = VLCScreen(remote: remote, floatsByItself: caching == nil && LiveSettings.floatsByItself)
         super.init()
         screen.windowReady = { [weak self] window in self?.attach(window) }
         view.backgroundColor = .black
@@ -125,6 +127,38 @@ final class VLCPlayback: NSObject, EmbeddedPlayback {
         }
     }
 
+    /// VLC'nin arkasındaki iPhone penceresi. Açılıp açılamayacağı yalnızca buradan öğrenilir.
+    private var systemWindow: AVPictureInPictureController? {
+        (floatingWindow as? NSObject)?.value(forKey: "avPipController") as? AVPictureInPictureController
+    }
+
+    /// iPhone ilk görüntüden sonra kısa süre pencereye izin vermeyebilir. Erken istek sessizce boşa gider, bu yüzden beklenir.
+    func float() async -> Bool {
+        guard await waits(4, for: { self.systemWindow?.isPictureInPicturePossible == true }) else {
+            FloatNotice.shared.show(
+                floatingWindow == nil
+                    ? "VLC bu yayında küçük pencere vermedi, KSPlayer deneniyor"
+                    : "iPhone VLC penceresine izin vermedi, KSPlayer deneniyor")
+            return false
+        }
+        for _ in 0..<2 {
+            guard !isStopped else { return false }
+            floatingWindow?.invalidatePlaybackState()
+            floatingWindow?.startPictureInPicture()
+            if await waits(3, for: { self.isFloating || self.systemWindow?.isPictureInPictureActive == true }) { return true }
+        }
+        FloatNotice.shared.show("VLC penceresi açılmadı, KSPlayer deneniyor")
+        return false
+    }
+
+    private func waits(_ seconds: Int, for isReady: () -> Bool) async -> Bool {
+        for _ in 0..<(seconds * 10) {
+            if isReady() { return true }
+            guard !isStopped, (try? await Task.sleep(for: .milliseconds(100))) != nil else { return false }
+        }
+        return isReady()
+    }
+
     func seek(to seconds: Double) {
         guard length > 0 else { return }
         time = min(max(seconds, 0), length)
@@ -190,14 +224,19 @@ private final class VLCScreen: UIView, VLCPictureInPictureDrawable {
     /// Oynatıcı bu görünümü sahiplenir. Güçlü bağ ikisinin de hiç silinmemesine yol açardı.
     private nonisolated(unsafe) weak var remote: VLCRemote?
     var windowReady: ((any VLCPictureInPictureWindowControlling) -> Void)?
+    private nonisolated let floatsByItself: Bool
 
-    init(remote: VLCRemote) {
+    init(remote: VLCRemote, floatsByItself: Bool) {
         self.remote = remote
+        self.floatsByItself = floatsByItself
         super.init(frame: .zero)
     }
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError() }
+
+    /// VLC bunu varsa sorar, yoksa pencereyi her zaman kendiliğinden açar.
+    @objc nonisolated func canStartPictureInPictureAutomaticallyFromInline() -> Bool { floatsByItself }
 
     nonisolated func mediaController() -> (any VLCPictureInPictureMediaControlling)! { remote }
 
@@ -242,7 +281,11 @@ private final class VLCRemote: NSObject, VLCPictureInPictureMediaControlling, @u
         completion?()
     }
 
-    func mediaLength() -> Int64 { max(Int64(player.media?.length.intValue ?? 0), 0) }
+    /// Sıfır, canlı yayın demektir. Canlı yayının birkaç saniyelik parçası uzunluk sayılırsa iPhone yayını bitmiş sanar.
+    func mediaLength() -> Int64 {
+        let length = Int64(player.media?.length.intValue ?? 0)
+        return player.isSeekable && length > 0 && mediaTime() <= length ? length : 0
+    }
     func mediaTime() -> Int64 { Int64(player.time.intValue) }
     func isMediaSeekable() -> Bool { player.isSeekable }
     func isMediaPlaying() -> Bool { player.isPlaying }

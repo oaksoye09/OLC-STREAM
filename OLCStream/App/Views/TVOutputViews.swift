@@ -98,9 +98,18 @@ private struct RoutePicker: UIViewRepresentable {
 /// Chromecast'e gönderilen yayının telefonda görünen yazısı.
 struct TVOutputNotice: View {
     @State private var output = TVOutput.shared
+    @State private var floating = FloatNotice.shared
 
     var body: some View {
-        if let device = output.chosen {
+        if let text = floating.text {
+            Label(text, systemImage: "pip")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(.white)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 8)
+                .background(.black.opacity(0.6), in: .capsule)
+                .allowsHitTesting(false)
+        } else if let device = output.chosen {
             Label("\(device.name) cihazında oynuyor", systemImage: "tv")
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(.white)
