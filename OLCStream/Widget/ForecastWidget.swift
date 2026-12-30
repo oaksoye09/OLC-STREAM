@@ -61,7 +61,8 @@ private struct ForecastWidgetProvider: AppIntentTimelineProvider {
     }
 
     func timeline(for choice: ForecastChoice, in context: Context) async -> Timeline<WeatherEntry> {
-        Timeline(entries: [await entry(for: choice)], policy: .after(.now.addingTimeInterval(30 * 60)))
+        let entry = await entry(for: choice)
+        return Timeline(entries: [entry], policy: .after(.now.addingTimeInterval(entry.weather == nil ? 10 * 60 : 30 * 60)))
     }
 
     private func entry(for choice: ForecastChoice) async -> WeatherEntry {

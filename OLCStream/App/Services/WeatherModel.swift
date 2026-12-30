@@ -1,6 +1,7 @@
 @preconcurrency import CoreLocation
 import Observation
 import StreamCore
+import WidgetKit
 
 /// Bulunulan yerin hava durumu. Konum yalnızca hava açıkken ve uygulama kullanılırken istenir.
 @MainActor
@@ -306,6 +307,8 @@ extension WeatherModel: CLLocationManagerDelegate {
     nonisolated func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
         guard let location = locations.last else { return }
         Task { @MainActor in
+            // Uygulama açıkken widget'lar da konumu alabilir, yerlerini tazelesinler.
+            for kind in ["hava", "havaTahmin", "yagmur", "radar"] { WidgetCenter.shared.reloadTimelines(ofKind: kind) }
             if place == nil { await load(location) }
         }
     }

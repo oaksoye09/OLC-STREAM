@@ -44,8 +44,9 @@ struct RadarProvider: AppIntentTimelineProvider {
 
     private func entry(for choice: RadarChoice, size: CGSize) async -> RadarEntry {
         var entry = RadarEntry(date: .now)
-        guard let location = await (choice.location ?? .current).location() else {
-            entry.emptyText = "Konum alınamadı. Uzun bas, Widget'ı Düzenle'den yerini seç"
+        let place = choice.location ?? .current
+        guard let location = await place.location() else {
+            entry.emptyText = await place.isCurrent ? WidgetLocation.missingText : "\(place.id) bulunamadı. Uzun bas, başka bir yer seç"
             return entry
         }
         guard let frame = try? await WeatherRadar.load(http: WidgetFetcher()).frames.last else { return entry }
