@@ -241,9 +241,6 @@ private struct PlayerSurface: View {
         // Tam ekrana geçiş bu ekranı yeniden gösterebilir, yayın baştan başlatılmaz.
         .onAppear { if !playback.hasStarted { open(at: start) } }
         .onChange(of: about.title, initial: true) { playback.title = about.title }
-        .showsNowPlaying(
-            playback.nowPlaying,
-            controls: .init(toggle: playback.togglePause, seek: { playback.embedded?.seek(to: $0) }))
         .onDisappear {
             report()
             playback.leave()
@@ -262,7 +259,6 @@ private struct PlayerSurface: View {
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(10))
                 report()
-                playback.updateNowPlaying()
             }
         }
         .toolbar {
@@ -370,8 +366,6 @@ private final class Playback {
     var title = "" {
         didSet { player.currentItem?.setTitle(title) }
     }
-    /// Gömülü oynatıcının kilit ekranı bilgisi. iPhone'un oynatıcısı kendisininkini gösterir.
-    private(set) var nowPlaying: NowPlaying.Info?
     /// Video her bittiğinde artar.
     private(set) var endings = 0
     @ObservationIgnored private(set) var lastPosition = 0.0
@@ -436,18 +430,6 @@ private final class Playback {
         guard pendingStart == 0, time.isFinite, length.isFinite, length > 0 else { return nil }
         lastPosition = time
         return (time, length)
-    }
-
-    func updateNowPlaying() {
-        guard let embedded else { return nowPlaying = nil }
-        nowPlaying = NowPlaying.Info(
-            title: title, detail: appName, isPlaying: embedded.phase == .playing,
-            position: embedded.length > 0 ? embedded.time : nil, length: embedded.length > 0 ? embedded.length : nil)
-    }
-
-    func togglePause() {
-        guard let embedded else { return }
-        if embedded.phase == .playing { embedded.pause() } else { embedded.play() }
     }
 
     func pause() {
@@ -554,7 +536,6 @@ private final class Playback {
                 pendingStart = 0
             default: break
             }
-            updateNowPlaying()
         }
         embedded = next
         next.play()
@@ -567,7 +548,6 @@ private final class Playback {
         hasStarted = false
         embedded?.stop()
         embedded = nil
-        nowPlaying = nil
     }
 
     func connectionLost() {
@@ -588,6 +568,8 @@ private struct SystemPlayer<Overlay: View>: UIViewControllerRepresentable {
 
     func makeUIViewController(context: Context) -> AVPlayerViewController {
         let controller = AVPlayerViewController()
+        // Çentikte ve kilit ekranında yalnızca radyo görünür.
+        controller.updatesNowPlayingInfoCenter = false
         context.coordinator.touched = touched
         let tap = UITapGestureRecognizer(target: context.coordinator, action: #selector(TouchWatcher.tapped))
         tap.cancelsTouchesInView = false

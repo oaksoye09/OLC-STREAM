@@ -94,6 +94,8 @@ final class RadioPlayer {
     @ObservationIgnored private var playerObservation: NSKeyValueObservation?
     @ObservationIgnored private var songReader: SongReader?
     @ObservationIgnored private var hasCommands = false
+    /// Uygulama ekranda değil. İlk geçişe kadar boştur, o zaman iPhone'a sorulur.
+    @ObservationIgnored private var isAway: Bool?
     /// Çalan şarkıcının resmi (iTunes). Şarkı değişince yeniden aranır.
     private var artistArtwork: [String: URL] = [:]
     /// Çalan şarkının resmi, bulunduysa.
@@ -122,6 +124,7 @@ final class RadioPlayer {
         }
         observeInterruptions()
         observeStreamEnd()
+        observeBackground()
     }
 
     func play(_ station: RadioStation, in list: [RadioStation]) {
@@ -815,9 +818,30 @@ final class RadioPlayer {
 
     // MARK: - Kilit ekranı
 
+    /// Çentikte ve kilit ekranında radyo yalnızca uygulama ekranda değilken görünür.
+    private func observeBackground() {
+        for (name, isAway) in [
+            (UIApplication.didEnterBackgroundNotification, true), (UIApplication.willEnterForegroundNotification, false),
+        ] {
+            NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated {
+                    guard let self else { return }
+                    self.isAway = isAway
+                    if self.station != nil { self.updateLockScreen() }
+                }
+            }
+        }
+    }
+
     private func updateLockScreen() {
         WidgetUpdates.shared.radioChanged(self)
         guard let station else { return }
+        let isAway = self.isAway ?? (UIApplication.shared.applicationState == .background)
+        setCommandsEnabled(isAway)
+        guard isAway else {
+            MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
+            return
+        }
         // Kilit ekranı: şarkıcı, şarkı adı ve radyonun adı ayrı ayrı görünür.
         let artist = song.flatMap { $0.artist.isEmpty ? nil : $0.artist }
         let title = song?.title ?? station.name
@@ -857,7 +881,6 @@ final class RadioPlayer {
     }
 
     private func connectCommands() {
-        setCommandsEnabled(true)
         guard !hasCommands else { return }
         hasCommands = true
         let center = MPRemoteCommandCenter.shared()
@@ -880,8 +903,10 @@ final class RadioPlayer {
     /// Video izlerken kilit ekranı düğmeleri radyoya gitmez.
     private func setCommandsEnabled(_ isEnabled: Bool) {
         let center = MPRemoteCommandCenter.shared()
-        center.nextTrackCommand.isEnabled = isEnabled
-        center.previousTrackCommand.isEnabled = isEnabled
+        for command in [
+            center.playCommand, center.pauseCommand, center.togglePlayPauseCommand, center.nextTrackCommand,
+            center.previousTrackCommand,
+        ] { command.isEnabled = isEnabled }
     }
 }
 
