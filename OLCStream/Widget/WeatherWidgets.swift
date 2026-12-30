@@ -69,7 +69,10 @@ extension WeatherEntry {
     /// Sistem zemini açık renk olabilir, öbürlerinde yazı beyazdır.
     var ink: Color { background == .system ? .primary : .white }
 
-    var isColored: Bool { symbols == .standard && background != .system }
+    var isColored: Bool { background == .standard || (symbols == .standard && background != .system) }
+
+    /// Varsayılan zeminde gündüz sıcaklıkları sarıdır.
+    func sunColor(_ isDay: Bool) -> Color? { background == .standard && isDay ? .yellow : nil }
 
     func symbol(_ name: String) -> String {
         symbols == .outlined ? name.replacingOccurrences(of: ".fill", with: "") : name
@@ -507,7 +510,7 @@ private struct SkyHeader: View {
                 Spacer(minLength: 0)
                 SkyRange(entry: entry)
             } else {
-                Text(entry.weather?.summary ?? "")
+                Text(entry.weather?.summary ?? "").foregroundStyle(entry.sunColor(true) ?? entry.ink)
                 SkyRange(entry: entry)
                 Spacer(minLength: 0)
                 SkyPlace(entry: entry)
@@ -527,7 +530,10 @@ private struct HourLine: View {
         VStack(spacing: 4) {
             SkyHeader(entry: entry)
             TemperatureLine(
-                points: moments.map { TemperatureLine.Point(temperature: $0.temperature, symbol: entry.symbol($0.symbol)) },
+                points: moments.map {
+                    TemperatureLine.Point(
+                        temperature: $0.temperature, symbol: entry.symbol($0.symbol), color: entry.sunColor($0.hour?.weather.isDay ?? true))
+                },
                 fontSize: family == .systemLarge ? 15 : 13, isColored: entry.isColored)
             if let extra { row(moments, extra) }
             SkyLabels(texts: moments.map(\.label))
@@ -585,7 +591,7 @@ private struct DayLines: View {
         let size: CGFloat = family == .systemLarge ? 14 : 11
         VStack(spacing: 0) {
             TemperatureLine(
-                points: days.map { TemperatureLine.Point(temperature: $0.high, symbol: entry.symbol($0.weather.symbol)) },
+                points: days.map { TemperatureLine.Point(temperature: $0.high, symbol: entry.symbol($0.weather.symbol), color: entry.sunColor(true)) },
                 fontSize: size, isColored: entry.isColored)
             TemperatureLine(points: days.map(night), fontSize: size, isTextBelow: true, isColored: entry.isColored).opacity(0.85)
         }

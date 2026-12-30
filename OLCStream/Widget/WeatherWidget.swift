@@ -97,13 +97,13 @@ enum WeatherSymbols: String, AppEnum {
 }
 
 enum WeatherBackground: String, AppEnum {
-    case sky, dynamic, plain, system, glass, smoke, iceGlass, purpleGlass
+    case standard, plain, dynamic, sky, system, glass, smoke, iceGlass, purpleGlass
     case sunny, warm, rain, navy, light, cloudy, night, black
     case turquoise, green, pink, red, brown
 
     static let typeDisplayRepresentation: TypeDisplayRepresentation = "Arka plan"
     static let caseDisplayRepresentations: [WeatherBackground: DisplayRepresentation] = [
-        .sky: "Gökyüzü resmi", .dynamic: "Dinamik", .plain: "Sade", .system: "Sistem",
+        .standard: "Varsayılan", .plain: "Sade", .dynamic: "Dinamik", .sky: "Gökyüzü resmi", .system: "Sistem",
         .glass: "Şeffaf cam", .smoke: "Füme cam", .iceGlass: "Buz mavisi cam", .purpleGlass: "Mor cam", .sunny: "Güneşli turuncu", .warm: "Sıcak turuncu",
         .rain: "Yağmur mavisi", .navy: "Yağmur laciverti", .light: "Açık mavi", .cloudy: "Bulut grisi", .night: "Gece moru",
         .black: "Derin siyah",
@@ -145,7 +145,7 @@ enum WeatherBackground: String, AppEnum {
         case .pink: (0xA8286F, 0xD0528E)
         case .red: (0x8E1420, 0xC9303A)
         case .brown: (0x4A2F1F, 0x8A5E3F)
-        case .plain: (0x2F3340, 0x1F222F)
+        case .standard, .plain: (0x2F3340, 0x1F222F)
         case .system, .black: (0, 0)
         }
     }
@@ -465,7 +465,7 @@ struct WeatherWidgetView: View {
     }
 
     /// Açık renk olabilen sistem zemininde beyaz bulut seçilmez, orada simge tek renk kalır.
-    private var isColored: Bool { entry.symbols == .standard && entry.background != .system }
+    private var isColored: Bool { entry.isColored }
 
     private var rainText: String? { entry.rain?.chance.map { "Yağış %\($0)" } }
 
@@ -517,7 +517,7 @@ struct WeatherWidgetView: View {
                         } else if let details = entry.details, showsRain(details) {
                             Label(RainChart.title(details.rainRates), systemImage: "cloud.rain").font(.caption).labelStyle(TightLabel())
                         } else {
-                            Text(weather.summary).font(.caption).foregroundStyle(ink.opacity(0.85))
+                            Text(weather.summary).font(.caption).foregroundStyle(entry.sunColor(true) ?? ink.opacity(0.85))
                         }
                       }
                     }
@@ -592,7 +592,7 @@ struct WeatherWidgetView: View {
         TemperatureLine(
             points: shown.map { hour in
                 let chance = (hour.chance ?? 0) >= 20 ? hour.chance.map { "%\($0)" } : nil
-                return TemperatureLine.Point(temperature: hour.weather.temperature, symbol: symbol(hour.weather), note: chance)
+                return TemperatureLine.Point(temperature: hour.weather.temperature, symbol: symbol(hour.weather), note: chance, color: entry.sunColor(hour.weather.isDay))
             }, noteColor: entry.background == .system ? .blue : .cyan, fontSize: hourSize, isColored: isColored)
         labels(shown.enumerated().map { index, hour in
             index == 0 ? "Şimdi" : hour.start.formatted(style(details).hour(.twoDigits(amPM: .omitted)))
@@ -616,7 +616,7 @@ struct WeatherWidgetView: View {
         let shown = Array(details.days.prefix(count))
         let size: CGFloat = family == .systemLarge ? 14 : 11
         VStack(spacing: 0) {
-            TemperatureLine(points: shown.map { TemperatureLine.Point(temperature: $0.high, symbol: symbol($0.weather)) }, fontSize: size, isColored: isColored)
+            TemperatureLine(points: shown.map { TemperatureLine.Point(temperature: $0.high, symbol: symbol($0.weather), color: entry.sunColor(true)) }, fontSize: size, isColored: isColored)
             TemperatureLine(
                 points: shown.map {
                     TemperatureLine.Point(temperature: $0.low, symbol: symbol(Weather(temperature: $0.low, code: $0.code, isDay: false)))

@@ -6,6 +6,8 @@ struct TemperatureLine: View {
         let temperature: Double
         let symbol: String
         var note: String?
+        /// Verilirse yalnızca bu sıcaklığın rengi.
+        var color: Color?
     }
 
     let points: [Point]
@@ -70,7 +72,7 @@ struct TemperatureLine: View {
             .symbolRenderingMode(isColored ? .multicolor : .monochrome)
             .accessibilityHidden(true)
             .overlay(alignment: .top) {
-                if !isTextBelow { text("\(Int(point.temperature.rounded()))°").foregroundStyle(tint).offset(y: -fontSize * 1.45) }
+                if !isTextBelow { text("\(Int(point.temperature.rounded()))°").foregroundStyle(point.color.map { AnyShapeStyle($0) } ?? tint).offset(y: -fontSize * 1.45) }
             }
             .overlay(alignment: .bottom) {
                 if isTextBelow {
