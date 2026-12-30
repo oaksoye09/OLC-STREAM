@@ -32,6 +32,8 @@ struct MediaRow: View {
     @Environment(AppModel.self) private var model
     @Environment(\.channelHere) private var channelHere
     let item: MediaItem
+    /// Adın altındaki açıklama, örneğin oynayan film.
+    var detail: String?
 
     var body: some View {
         MediaLink(item: item, isRow: true) {
@@ -41,6 +43,7 @@ struct MediaRow: View {
                     .clipShape(.rect(cornerRadius: 12))
                 VStack(alignment: .leading, spacing: 2) {
                     Text(item.name).lineLimit(2)
+                    if let detail { Text(detail).font(.subheadline).foregroundStyle(.secondary).lineLimit(2) }
                     SourceLabel(item: item)
                 }
                 Spacer(minLength: 0)

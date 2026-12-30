@@ -16,11 +16,18 @@ public struct FilmOnAir: Identifiable, Hashable, Sendable {
 }
 
 extension Programme {
+    /// Akışı bilinmeyen saatlere sunucuların yazdığı adlar, film adı değildir.
+    private static let placeholders: Set<String> = [
+        "canliyayin", "canli", "live", "livebroadcast", "yayinakisi", "bilgiyok", "programbilgisiyok", "noinformation", "noinfo", "tba",
+    ]
+
     /// Yayın akışı türü bildirmez. Sinema kanalındaki 70 dakikadan uzun program film sayılır.
     func isFilm(on channel: MediaItem, at date: Date) -> Bool {
         let minutes = end.timeIntervalSince(start) / 60
         // Akışı olmayan kanalda bazı sunucular kanalın kendi adını yazar.
-        return start <= date && end > date && (70...240).contains(minutes) && title.titleKey != channel.name.titleKey
+        let key = title.titleKey
+        return start <= date && end > date && (70...240).contains(minutes)
+            && key != channel.name.titleKey && !Self.placeholders.contains(key)
     }
 }
 

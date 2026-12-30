@@ -20,6 +20,7 @@ struct FilmsOnAirTests {
         #expect([programme("Önceki", from: -150, to: -30), film].film(on: cinema, at: now) == film)
         #expect([programme("Fragmanlar", from: -5, to: 20)].film(on: cinema, at: now) == nil)
         #expect([programme("Sinema 1", from: -30, to: 90)].film(on: cinema, at: now) == nil)
+        #expect([programme("Canlı Yayın", from: -30, to: 90)].film(on: cinema, at: now) == nil)
         #expect([programme("Yarın", from: 60, to: 180)].film(on: cinema, at: now) == nil)
     }
 
