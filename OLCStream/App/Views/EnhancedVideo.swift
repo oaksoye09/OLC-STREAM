@@ -10,7 +10,7 @@ enum PictureEnhancement {
     static let storageKey = "goruntuIyilestirme"
     static let name = "Görüntü iyileştirme"
 
-    /// iPhone'un oynatıcısında renk ve netlik, VLC ile MDK'de yalnızca renk değişir. KSPlayer'da yoktur.
+    /// iPhone'un oynatıcısında renk ve netlik, VLC, MDK ve mpv'de yalnızca renk değişir. KSPlayer'da yoktur.
     @MainActor
     static func effect(in embedded: (any EmbeddedPlayback)?) -> String? {
         guard let embedded else { return "Renk ve netlik" }

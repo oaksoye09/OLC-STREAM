@@ -8,6 +8,8 @@ enum PlayerEngine: String, CaseIterable, Identifiable {
     case vlc
     case ksplayer
     case mdk
+    /// Yalnızca elle seçilir.
+    case mpv
 
     var id: Self { self }
 
@@ -17,6 +19,7 @@ enum PlayerEngine: String, CaseIterable, Identifiable {
         case .vlc: "VLC"
         case .ksplayer: "KSPlayer"
         case .mdk: "MDK"
+        case .mpv: "mpv"
         }
     }
 
@@ -30,6 +33,7 @@ enum PlayerEngine: String, CaseIterable, Identifiable {
         case is VLCPlayback: .vlc
         case is KSPlayback: .ksplayer
         case is MDKPlayback: .mdk
+        case is MPVPlayback: .mpv
         default: .system
         }
     }
@@ -41,7 +45,7 @@ enum PlayerEngine: String, CaseIterable, Identifiable {
     /// HDR'yi gömülülerden yalnızca KSPlayer olduğu gibi gösterir, `prefersHDR` onu öne alır.
     static func order(chosen: PlayerEngine?, needsEmbedded: Bool, prefersHDR: Bool = false) -> [PlayerEngine] {
         if let chosen { return [chosen] }
-        let order: [PlayerEngine] = prefersHDR ? [.system, .ksplayer, .vlc, .mdk] : allCases
+        let order: [PlayerEngine] = prefersHDR ? [.system, .ksplayer, .vlc, .mdk] : [.system, .vlc, .ksplayer, .mdk]
         return needsEmbedded ? order.filter { $0 != .system } : order
     }
 
@@ -152,6 +156,7 @@ extension PlayerEngine {
         case .vlc: VLCPlayback(url: url, opensFast: opensFast, buffer: buffer, renderer: sendsToTV ? TVOutput.shared.chosen : nil)
         case .ksplayer: KSPlayback(url: url, opensFast: opensFast, buffer: buffer)
         case .mdk: MDKPlayback(url: url, opensFast: opensFast, buffer: buffer)
+        case .mpv: MPVPlayback(url: url, opensFast: opensFast, buffer: buffer)
         }
     }
 }
