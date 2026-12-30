@@ -32,7 +32,7 @@ struct LiveSettingsView: View {
     @AppStorage(LiveSettings.format) private var format = LiveFormat.transportStream
     @AppStorage(LiveSettings.floating) private var floatsByItself = true
     @AppStorage(LiveSettings.decoder) private var decoder = VideoDecoder.automatic
-    @AppStorage(LiveSettings.deinterlacing) private var deinterlacing = Deinterlacing.smooth
+    @AppStorage(LiveSettings.deinterlacing) private var deinterlacing = Deinterlacing.automatic
 
     @AppStorage(LiveSettings.skip) private var skip = LiveSettings.defaultSkip
     @AppStorage(LiveSettings.guideShift) private var guideShift = 0
@@ -188,11 +188,11 @@ struct LiveSettingsView: View {
                 Picker("Video kod çözücü", selection: $decoder) {
                     ForEach(VideoDecoder.allCases) { Text($0.name).tag($0) }
                 }
-                Picker("Taraklanma giderme", selection: $deinterlacing) {
+                Picker("Deinterlace filtresi", selection: $deinterlacing) {
                     ForEach(Deinterlacing.allCases) { Text($0.name).tag($0) }
                 }
             } footer: {
-                Text("Otomatik önce donanımı dener, açılmazsa yazılıma geçer. Donanım seçiliyse MDK ve mpv yazılıma geçmez. Görüntü bozuk veya yeşil geliyorsa Yazılım'ı dene, daha çok pil harcar. KSPlayer, MDK ve mpv içindir. Taraklanma giderme yalnızca 1080i yayınlarda kendiliğinden çalışır (KSPlayer). İkisi de sonraki kanalda geçerli olur.")
+                Text("Otomatik önce donanımı dener, açılmazsa yazılıma geçer. Donanım seçiliyse MDK ve mpv yazılıma geçmez. Görüntü bozuk veya yeşil geliyorsa Yazılım'ı dene, daha çok pil harcar. KSPlayer, MDK ve mpv içindir. Deinterlace, 1080i yayınlardaki taraklanmayı giderir (KSPlayer). Yadif ve Standart, yayın 1080i olduğunu bildirmese de çalışır. Yadif 25 kareyi akıcı 50 kareye çevirir ama daha çok pil harcar. İkisi de sonraki kanalda geçerli olur.")
             }
         }
         .navigationTitle("Oynatma ve Canlı TV")

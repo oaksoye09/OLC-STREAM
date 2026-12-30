@@ -4,14 +4,24 @@ import Observation
 import StreamCore
 import UIKit
 
-/// Taraklanma ayarını uygular. KSPlayer süzgeci yalnızca taramalı (1080i) yayına ekler.
+/// Taraklanma ayarını uygular. KSPlayer süzgeci kendisi yalnızca taramalı (1080i) diye bildirilen yayına ekler.
 private final class StreamOptions: KSOptions {
     private let deinterlacing = Deinterlacing.current
 
     override func process(assetTrack: some MediaPlayerTrack) {
         guard deinterlacing != .off else { return }
-        KSOptions.yadifMode = deinterlacing == .smooth ? 1 : 0
+        let doubles = deinterlacing != .standard
+        KSOptions.yadifMode = doubles ? 1 : 0
         super.process(assetTrack: assetTrack)
+        // Elle seçildiyse, yayın taramalı olduğunu bildirmese de uygulanır. 4K ve zaten 50 kare olan yayın taramalı değildir.
+        guard deinterlacing != .automatic, assetTrack.mediaType == .video, videoFilters.isEmpty,
+            assetTrack.naturalSize.height <= 1088, assetTrack.nominalFrameRate <= 31
+        else { return }
+        // Süzgeç yalnızca yazılımla çözülen karede çalışır.
+        hardwareDecode = false
+        asynchronousDecompression = false
+        videoFilters.append("yadif=mode=\(doubles ? 1 : 0):parity=-1:deint=0")
+        if doubles { assetTrack.nominalFrameRate *= 2 }
     }
 }
 
