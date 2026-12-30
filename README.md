@@ -34,9 +34,10 @@ Kendi Xtream hesaplarındaki canlı yayın, film ve dizileri izlemek için kişi
 
 ## Bilinen sınırlar
 
-- Önce iPhone'un yerleşik oynatıcısı denenir. Açamadığı yayınlar (HEVC taşıyan MPEG-TS, MKV, AVI…) gömülü VLC'ye, o da açamazsa sırayla KSPlayer, MDK ve mpv'ye geçer. Oynatıcı elle de seçilebilir.
+- Önce iPhone'un yerleşik oynatıcısı denenir. Açamadığı yayınlar (HEVC taşıyan MPEG-TS, MKV, AVI…) gömülü VLC'ye, o da açamazsa sırayla KSPlayer, MDK, mpv ve AetherEngine'e geçer. Oynatıcı elle de seçilebilir.
 - VLCKit 4.0'ın deneme sürümü (LGPL 2.1, VideoLAN'ın resmi paketi), KSPlayer 2.3.4 ve FFmpegKit 6.1.5 (FFmpeg ve mpv, GPL 3) kullanılır. MDK 0.40.1 yalnızca ticari olmayan kullanımda ücretsizdir. IPA'yı büyütürler.
 - VLCKit kendi FFmpeg'ini dışarı açar. FFmpegKit kitaplıkları bağlama sırasında VLCKit'ten önce gelmezse KSPlayer yanlış sürüme bağlanıp kapanır. GPL parçalar ve MDK App Store sürümünde çıkarılmalıdır.
+- AetherEngine 7.87.0 (LGPL 3) kendi FFmpeg'iyle gelir. Ötekilerle karışmasın diye `Packages/AetherKit` içinde ayrı bir dinamik kitaplıktır.
 - Sunucuların çoğu yalnızca `http` sunduğu için şifresiz bağlantıya izin verilir. Adres `http` ile başlıyorsa parola ağda şifresiz gider.
 - "Ücretsiz canlı TV" yalnızca yayıncının kendi alan adından şifresiz ve anahtarsız verdiği yayınlardır (`App/OpenChannels.swift`). Coğrafi engel veya anahtar aşılmaz.
 - YouTube yayınlarının listesi uygulamayla gelir (`App/ucretsiz-canli.json`). Bir yayının adresi değişirse kanalın o anki yayını denenir, o da olmazsa kendi sayfası uygulama içi tarayıcıda açılır.
@@ -48,7 +49,7 @@ Kendi Xtream hesaplarındaki canlı yayın, film ve dizileri izlemek için kişi
 
 ## Geliştirme
 
-`OLCStream/OLCStream.xcodeproj` dosyasını aç. Xcode 26 (Swift 6.2) ve iOS 17 veya üstü.
+`OLCStream/OLCStream.xcodeproj` dosyasını aç. Xcode 26 (Swift 6.2) ve iOS 17.4 veya üstü.
 
 - `OLCStream/App/`: ekranlar, oynatıcı, saklama
 - `OLCStream/Packages/StreamCore/`: Xtream istemcisi, M3U okuyucusu, birleştirme ve arama. Linux'ta da çalışır: `swift test --package-path OLCStream/Packages/StreamCore`

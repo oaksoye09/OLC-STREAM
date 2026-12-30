@@ -7,6 +7,8 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		A10000000000000000000080 /* AetherKit in Frameworks */ = {isa = PBXBuildFile; productRef = A10000000000000000000081 /* AetherKit */; };
+		A10000000000000000000082 /* AetherKit in Embed Frameworks */ = {isa = PBXBuildFile; productRef = A10000000000000000000081 /* AetherKit */; settings = {ATTRIBUTES = (CodeSignOnCopy, ); }; };
 		A10000000000000000000001 /* StreamCore in Frameworks */ = {isa = PBXBuildFile; productRef = A10000000000000000000002 /* StreamCore */; };
 		A10000000000000000000013 /* VLCKit in Frameworks */ = {isa = PBXBuildFile; productRef = A10000000000000000000014 /* VLCKit */; };
 		A10000000000000000000016 /* libmpv in Frameworks */ = {isa = PBXBuildFile; productRef = A10000000000000000000017 /* libmpv */; };
@@ -36,6 +38,17 @@
 				A10000000000000000000032 /* OLCStreamWidget.appex in Embed Foundation Extensions */,
 			);
 			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A10000000000000000000083 /* Embed Frameworks */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 10;
+			files = (
+				A10000000000000000000082 /* AetherKit in Embed Frameworks */,
+			);
+			name = "Embed Frameworks";
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXCopyFilesBuildPhase section */
@@ -73,6 +86,7 @@
 				A10000000000000000000019 /* KSPlayer in Frameworks */,
 				A10000000000000000000013 /* VLCKit in Frameworks */,
 				A10000000000000000000060 /* swift-mdk in Frameworks */,
+				A10000000000000000000080 /* AetherKit in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -116,6 +130,7 @@
 				A1000000000000000000000A /* Sources */,
 				A10000000000000000000005 /* Frameworks */,
 				A1000000000000000000000B /* Resources */,
+				A10000000000000000000083 /* Embed Frameworks */,
 				A10000000000000000000036 /* Embed Foundation Extensions */,
 			);
 			buildRules = (
@@ -134,6 +149,7 @@
 				A10000000000000000000017 /* libmpv */,
 				A10000000000000000000020 /* KSPlayer */,
 				A10000000000000000000061 /* swift-mdk */,
+				A10000000000000000000081 /* AetherKit */,
 			);
 			productName = OLCStream;
 			productReference = A10000000000000000000003 /* OLCStream.app */;
@@ -184,6 +200,7 @@
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
 				A1000000000000000000000E /* XCLocalSwiftPackageReference "Packages/StreamCore" */,
+				A10000000000000000000084 /* XCLocalSwiftPackageReference "Packages/AetherKit" */,
 				A10000000000000000000015 /* XCRemoteSwiftPackageReference "VLCKit" */,
 				A10000000000000000000018 /* XCRemoteSwiftPackageReference "FFmpegKit" */,
 				A10000000000000000000021 /* XCRemoteSwiftPackageReference "KSPlayer" */,
@@ -252,7 +269,7 @@
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				ENABLE_TESTABILITY = YES;
 				ENABLE_USER_SCRIPT_SANDBOXING = YES;
-				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.4;
 				ONLY_ACTIVE_ARCH = YES;
 				SDKROOT = iphoneos;
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
@@ -269,7 +286,7 @@
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				ENABLE_USER_SCRIPT_SANDBOXING = YES;
-				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.4;
 				SDKROOT = iphoneos;
 				SWIFT_COMPILATION_MODE = wholemodule;
 				SWIFT_VERSION = 6.0;
@@ -295,7 +312,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 0.9.93;
+				MARKETING_VERSION = 0.9.94;
 				OTHER_LDFLAGS = (
 					"$(inherited)",
 					"-framework",
@@ -371,7 +388,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 0.9.93;
+				MARKETING_VERSION = 0.9.94;
 				OTHER_LDFLAGS = (
 					"$(inherited)",
 					"-framework",
@@ -443,7 +460,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 0.9.93;
+				MARKETING_VERSION = 0.9.94;
 				PRODUCT_BUNDLE_IDENTIFIER = com.oaksoye09.OlcStream.Widget;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
@@ -465,7 +482,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 0.9.93;
+				MARKETING_VERSION = 0.9.94;
 				PRODUCT_BUNDLE_IDENTIFIER = com.oaksoye09.OlcStream.Widget;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
@@ -509,6 +526,10 @@
 		A1000000000000000000000E /* XCLocalSwiftPackageReference "Packages/StreamCore" */ = {
 			isa = XCLocalSwiftPackageReference;
 			relativePath = Packages/StreamCore;
+		};
+		A10000000000000000000084 /* XCLocalSwiftPackageReference "Packages/AetherKit" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = Packages/AetherKit;
 		};
 /* End XCLocalSwiftPackageReference section */
 
@@ -575,6 +596,10 @@
 		A10000000000000000000031 /* StreamCore */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = StreamCore;
+		};
+		A10000000000000000000081 /* AetherKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = AetherKit;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

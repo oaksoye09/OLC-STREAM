@@ -1,0 +1,135 @@
+import AetherKit
+import Observation
+import StreamCore
+import UIKit
+
+/// AetherEngine: MKV gibi dosyaları iPhone'un kendi oynatıcısına uygun hale getirir,
+/// böylece HDR, Dolby Vision ve Dolby Atmos olduğu gibi kalır.
+@MainActor
+@Observable
+final class AetherPlayback: EmbeddedPlayback {
+    private(set) var phase = EmbeddedPhase.opening
+    private(set) var time = 0.0
+    private(set) var length = 0.0
+    private(set) var audioTracks: [EmbeddedTrack] = []
+    private(set) var subtitles: [EmbeddedTrack] = []
+    private(set) var videoSize = CGSize.zero
+    private(set) var badges: [String] = []
+    private(set) var facts = StreamFacts()
+
+    @ObservationIgnored let view: UIView
+    @ObservationIgnored var phaseChanged: ((EmbeddedPhase) -> Void)?
+    @ObservationIgnored private var player: AetherPlayer?
+    @ObservationIgnored private var polling: Task<Void, Never>?
+    @ObservationIgnored private let url: URL
+    @ObservationIgnored private var hasOpened = false
+    @ObservationIgnored private var opening = Date.now
+
+    /// Bu süre içinde hiç açılmayan yayında sıradaki oynatıcıya geçilir.
+    private static let openingLimit = 25.0
+
+    @ObservationIgnored var isMuted = false {
+        didSet { player?.setMuted(isMuted) }
+    }
+    @ObservationIgnored var speed: Float = 1 {
+        didSet { player?.setRate(speed) }
+    }
+
+    init(url: URL) {
+        self.url = url
+        let player = AetherPlayer()
+        self.player = player
+        view = player?.view ?? UIView()
+    }
+
+    func play() {
+        guard let player else { return change(to: .failed) }
+        UIApplication.shared.isIdleTimerDisabled = true
+        guard polling == nil else { return player.play() }
+        opening = .now
+        player.open(url, headers: StreamIdentity.userAgent(for: url).map { ["User-Agent": $0] } ?? [:])
+        polling = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .milliseconds(150))
+                guard let self, !Task.isCancelled else { return }
+                readState()
+            }
+        }
+    }
+
+    func pause() {
+        player?.pause()
+        UIApplication.shared.isIdleTimerDisabled = false
+    }
+
+    func stop() {
+        phaseChanged = nil
+        polling?.cancel()
+        UIApplication.shared.isIdleTimerDisabled = false
+        player?.stop()
+        player = nil
+    }
+
+    func seek(to seconds: Double) {
+        guard length > 0 else { return }
+        time = min(max(seconds, 0), length)
+        player?.seek(to: time)
+    }
+
+    func selectAudio(_ id: String) {
+        if let id = Int(id) { player?.selectAudio(id) }
+    }
+
+    func selectSubtitle(_ id: String?) { player?.selectSubtitle(id.flatMap { Int($0) }) }
+
+    private func readState() {
+        guard let player else { return }
+        player.refreshCaptions()
+        time = player.time
+        length = player.length
+        let audio = player.audioTracks
+        update(\.audioTracks, audio.enumerated().map { Self.track($0.offset, $0.element) })
+        update(\.subtitles, player.subtitles.enumerated().map { Self.track($0.offset, $0.element) })
+        update(\.videoSize, player.videoSize)
+        let playing = audio.first(where: \.isSelected) ?? audio.first
+        let sound = playing.flatMap {
+            $0.isAtmos ? "Dolby Atmos" : StreamFormat.sound(ffmpeg: $0.codec, profile: -1, channels: $0.channels)
+        }
+        update(\.badges, [StreamFormat.size(player.videoSize), player.range, sound].compactMap { $0 })
+        facts = StreamFacts(
+            width: player.codedSize.width, height: player.codedSize.height, frameRate: player.frameRate,
+            video: player.videoCodec.flatMap { StreamFacts.name(of: $0) }, audio: playing.flatMap { StreamFacts.name(of: $0.codec) },
+            bitrate: player.bitrate)
+        switch player.phase {
+        case .opening:
+            if !hasOpened, Date.now.timeIntervalSince(opening) > Self.openingLimit { return change(to: .failed) }
+            change(to: .opening)
+        case .playing:
+            hasOpened = true
+            change(to: .playing)
+        case .paused:
+            // Yayın açılırken de kısa süre durmuş görünür.
+            if hasOpened { change(to: .paused) }
+        case .ended: change(to: .ended)
+        case .failed: change(to: .failed)
+        }
+    }
+
+    /// Aynı değer yeniden yazılıp ekran boşuna çizilmesin.
+    private func update<Value: Equatable>(_ path: ReferenceWritableKeyPath<AetherPlayback, Value>, _ value: Value) {
+        if self[keyPath: path] != value { self[keyPath: path] = value }
+    }
+
+    private static func track(_ index: Int, _ track: AetherPlayer.Track) -> EmbeddedTrack {
+        var parts = [track.name, track.language ?? ""].filter { !$0.isEmpty }
+        if track.isAtmos, !track.name.localizedCaseInsensitiveContains("atmos") { parts.append("Atmos") }
+        return EmbeddedTrack(
+            id: String(track.id), name: parts.isEmpty ? "Parça \(index + 1)" : parts.joined(separator: " · "), isSelected: track.isSelected)
+    }
+
+    private func change(to next: EmbeddedPhase) {
+        guard next != phase else { return }
+        phase = next
+        phaseChanged?(next)
+    }
+}

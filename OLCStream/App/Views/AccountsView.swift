@@ -214,6 +214,7 @@ private struct AboutView: View {
                 Link("Ay görüntüleri: NASA", destination: URL(string: "https://science.nasa.gov/svs/")!)
                 Link("KSPlayer (GPL 3)", destination: URL(string: "https://github.com/kingslay/KSPlayer")!)
                 Link("FFmpeg (GPL 3)", destination: URL(string: "https://github.com/kingslay/FFmpegKit")!)
+                Link("AetherEngine (LGPL 3)", destination: URL(string: "https://github.com/superuser404notfound/AetherEngine")!)
                 Link("mpv (GPL)", destination: URL(string: "https://mpv.io/")!)
                 Link("MDK (ticari olmayan kullanım)", destination: URL(string: "https://github.com/wang-bin/mdk-sdk")!)
                 Link("VLCKit (LGPL 2.1)", destination: URL(string: "https://code.videolan.org/videolan/VLCKit")!)
