@@ -5,7 +5,6 @@ import WidgetKit
 /// Bir widget paketi en çok on widget alır, sonrakiler buradadır.
 struct LockScreenWidgets: WidgetBundle {
     var body: some Widget {
-        RadarWidget()
         NowPlayingWidget()
         RadioWidget()
         CalendarWidget()

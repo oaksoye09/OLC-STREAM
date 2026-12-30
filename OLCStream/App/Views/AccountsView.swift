@@ -208,6 +208,7 @@ private struct AboutView: View {
                 Link("Film bilgisi: TMDB", destination: URL(string: "https://www.themoviedb.org/")!)
                 Link("Platform simgeleri: App Store", destination: URL(string: "https://www.apple.com/app-store/")!)
                 Link("Hava: Open-Meteo (CC BY 4.0)", destination: URL(string: "https://open-meteo.com/")!)
+                Link("Fırtınalar: GDACS", destination: URL(string: "https://www.gdacs.org/")!)
                 Link("Hava: MET Norway (CC BY 4.0)", destination: URL(string: "https://www.met.no/en")!)
                 Link("Hava: OpenWeather", destination: URL(string: "https://openweathermap.org/")!)
                 Link("Ay görüntüleri: NASA", destination: URL(string: "https://science.nasa.gov/svs/")!)
