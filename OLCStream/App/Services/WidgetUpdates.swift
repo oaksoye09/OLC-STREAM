@@ -160,7 +160,7 @@ final class WidgetUpdates {
             WidgetFeed.Playing(
                 station: $0.shareable, song: radio.song?.title, artist: radio.song?.artist, isOn: radio.isOn,
                 picture: pictures.lazy.compactMap { self.radioPictures[$0] }.first, startedBy: radio.widgetStation,
-                isMoving: radio.isScanning, isPinned: radio.isPinned)
+                isMoving: radio.isScanning, isPinned: radio.isPinned, list: radio.playingList)
         }
         let id = radio.station?.id
         radioTask = Task {

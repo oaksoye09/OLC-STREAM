@@ -103,7 +103,7 @@ struct RadioView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             // Kartların geçişini altlarındaki düğme durdurur. Kartsız listede gezinti buradan durur.
-            if radio.isScanning {
+            if radio.isScanning, !radio.isLockTour {
                 Button("Geçişi durdur") { radio.stay() }.accessibilityHint("Çalan radyoda kalır")
             }
         }
