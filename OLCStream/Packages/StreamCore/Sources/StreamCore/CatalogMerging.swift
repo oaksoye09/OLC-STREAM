@@ -107,7 +107,7 @@ extension [MediaItem] {
         return Set(
             lazy.filter { item in
                 actorCategories.contains(item.categoryID) || allDayCategories.contains(item.categoryID)
-                    || OwnFilmChannel.isAllDay(item.name)
+                    || OwnFilmChannel.isAllDay(item.name) || LiveGroup.isActorChannel(item.name)
                     || (!actors.isEmpty && item.name.channelKey.map(actors.contains) == true)
             }.map(\.id))
     }

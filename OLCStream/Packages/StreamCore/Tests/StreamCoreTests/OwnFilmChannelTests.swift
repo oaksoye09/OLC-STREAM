@@ -35,6 +35,17 @@ import Testing
         #expect(catalog.sections.flatMap(\.items).allSatisfy { catalog.variants(of: $0).count == 1 })
     }
 
+    /// Hiçbir hesap "Oyuncular" kategorisi vermese de kanalın adı yeter.
+    @Test func oyuncuAdıYeterlidir() throws {
+        let catalog = Catalog(merging: [
+            account(paris, category: "TR ⚡ Premium Seriler", channels: ["TR: Kemal Sunal", "TR: Vizontele", "Sinema TV"]),
+            account(ev, category: "Sinema", channels: ["KEMAL SUNAL HD", "VİZONTELE", "SİNEMA TV HD"]),
+        ])
+        let films = try #require(catalog.liveSections.first { $0.group == .movies }).channels
+        #expect(films.map(\.sourceID).count == 5)
+        #expect(films.filter { $0.name.searchKey.contains("kemal sunal") }.map(\.sourceID) == [paris, ev])
+    }
+
     @Test func normalKanalBirleşikKalır() {
         let catalog = Catalog(merging: [
             account(paris, category: "Ulusal", channels: ["TRT 1"]), account(ev, category: "Ulusal", channels: ["TRT 1 HD"]),

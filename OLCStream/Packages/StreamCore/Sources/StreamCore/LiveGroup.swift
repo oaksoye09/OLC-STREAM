@@ -193,9 +193,7 @@ public enum LiveGroup: String, CaseIterable, Sendable {
                 return
             }
         }
-        if zip(parts, parts.dropFirst()).contains(where: { Self.actors.contains("\($0) \($1)") })
-            || parts.contains(where: Self.actors.contains)
-        {
+        if Self.namesActor(parts) {
             self = .movies
             return
         }
@@ -214,6 +212,13 @@ public enum LiveGroup: String, CaseIterable, Sendable {
             return
         }
         return nil
+    }
+
+    /// Oyuncunun veya dizinin adını taşıyan kanal: "Kemal Sunal HD". Sağlayıcı kendisi hazırlar.
+    static func isActorChannel(_ name: String) -> Bool { namesActor(words(name).flatMap(parts)) }
+
+    private static func namesActor(_ parts: [String]) -> Bool {
+        zip(parts, parts.dropFirst()).contains { actors.contains("\($0) \($1)") } || parts.contains(where: actors.contains)
     }
 
     /// "tv8" → "tv", "8".
