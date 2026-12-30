@@ -194,7 +194,7 @@ struct DemoRoot: View {
         case "altyazi": NavigationStack { SubtitleSettingsView() }
         case "ayarlar": NavigationStack { LiveSettingsView() }
         case "bilgi-cubugu": NavigationStack { InfoBarStylePage() }
-        case "vlc", "ksplayer", "mdk", "mpv": NavigationStack { VideoScreen(request: PlayRequest(title: "4K film denemesi", video: .direct(URL(string: "http://127.0.0.1:8765/\(UserDefaults.standard.bool(forKey: "kucukPencere") ? "kucuk-pencere" : "4k-hevc").ts")!))) }
+        case "vlc", "ksplayer", "mdk", "mpv", "aether": NavigationStack { VideoScreen(request: PlayRequest(title: "4K film denemesi", video: .direct(URL(string: "http://127.0.0.1:8765/\(UserDefaults.standard.bool(forKey: "kucukPencere") ? "kucuk-pencere" : "4k-hevc").ts")!))) }
         case "vlc-kanal":
             NavigationStack {
                 LivePlayerView(

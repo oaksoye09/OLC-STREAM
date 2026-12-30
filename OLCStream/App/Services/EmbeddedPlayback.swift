@@ -9,6 +9,7 @@ enum PlayerEngine: String, CaseIterable, Identifiable {
     case ksplayer
     case mdk
     case mpv
+    case aether
 
     var id: Self { self }
 
@@ -19,11 +20,18 @@ enum PlayerEngine: String, CaseIterable, Identifiable {
         case .ksplayer: "KSPlayer"
         case .mdk: "MDK"
         case .mpv: "mpv"
+        case .aether: "AetherEngine (HDR / Atmos)"
         }
     }
 
     /// Görüntünün üstüne sığan ad.
-    var shortName: String { self == .system ? "AVPlayer" : name }
+    var shortName: String {
+        switch self {
+        case .system: "AVPlayer"
+        case .aether: "AetherEngine"
+        default: name
+        }
+    }
 
     /// Yayını o an açan oynatıcı.
     @MainActor
@@ -33,6 +41,7 @@ enum PlayerEngine: String, CaseIterable, Identifiable {
         case is KSPlayback: .ksplayer
         case is MDKPlayback: .mdk
         case is MPVPlayback: .mpv
+        case is AetherPlayback: .aether
         default: .system
         }
     }
@@ -41,10 +50,11 @@ enum PlayerEngine: String, CaseIterable, Identifiable {
     static let storageKey = "oynatici"
 
     /// `chosen` boşsa sırayla hepsi denenir. AVPlayer'ın hiç açamadığı biçimler doğrudan gömülülere gider.
-    /// HDR'yi gömülülerden yalnızca KSPlayer olduğu gibi gösterir, `prefersHDR` onu öne alır.
+    /// HDR'yi gömülülerden KSPlayer ve AetherEngine olduğu gibi gösterir, `prefersHDR` onları öne alır.
     static func order(chosen: PlayerEngine?, needsEmbedded: Bool, prefersHDR: Bool = false) -> [PlayerEngine] {
         if let chosen { return [chosen] }
-        let order: [PlayerEngine] = prefersHDR ? [.system, .ksplayer, .vlc, .mdk, .mpv] : [.system, .vlc, .ksplayer, .mdk, .mpv]
+        let order: [PlayerEngine] =
+            prefersHDR ? [.system, .ksplayer, .aether, .vlc, .mdk, .mpv] : [.system, .vlc, .ksplayer, .mdk, .mpv, .aether]
         return needsEmbedded ? order.filter { $0 != .system } : order
     }
 
@@ -156,6 +166,7 @@ extension PlayerEngine {
         case .ksplayer: KSPlayback(url: url, opensFast: opensFast, buffer: buffer)
         case .mdk: MDKPlayback(url: url, opensFast: opensFast, buffer: buffer)
         case .mpv: MPVPlayback(url: url, opensFast: opensFast, buffer: buffer)
+        case .aether: AetherPlayback(url: url)
         }
     }
 }
