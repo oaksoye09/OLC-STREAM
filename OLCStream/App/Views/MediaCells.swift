@@ -21,9 +21,9 @@ struct MediaLink<Label: View>: View {
     var body: some View {
         if item.kind == .live, let opensHere {
             let button = Button { opensHere(item) } label: { label().contentShape(.rect) }
-            if isRow { button.buttonStyle(.plain) } else { button }
+            if isRow { button.buttonStyle(CardRowStyle()) } else { button }
         } else {
-            NavigationLink(value: item, label: label)
+            NavigationLink(value: item) { label().modifier(CardSpace()) }
         }
     }
 }
