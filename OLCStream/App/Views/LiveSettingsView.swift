@@ -132,7 +132,7 @@ struct LiveSettingsView: View {
                     ForEach(GuideColor.allCases) { Text($0.name).tag($0) }
                 }
             } footer: {
-                Text("Canlı kanalda adın, programın ve yayının ölçülerinin nasıl görüneceği. Köşe ve Panel yatayda görüntünün üstünde durur. Renk, programın ilerleme çizgisindedir.")
+                Text("Canlı kanalda adın, programın ve yayının ölçülerinin nasıl görüneceği. Görüntünün üstünde kısa süre görünür, dokununca geri gelir. Renk, programın ilerleme çizgisindedir.")
             }
             Section {
                 Stepper(value: $guideShift, in: -12...12) {
