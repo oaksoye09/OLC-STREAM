@@ -15,13 +15,13 @@ public enum LiveGroup: String, CaseIterable, Sendable {
     case abroad = "Yurt Dışı"
     case other = "Diğer"
 
-    private static let sportStems = ["spor", "futbol", "football", "soccer"]
+    private static let sportStems = ["spor", "futbol", "football", "soccer", "formula", "f1", "motogp"]
 
     private static let stems: [(LiveGroup, [String])] = [
         (.national, ["ulusal", "national"]),
         (.sport, sportStems + ["bein"]),
         (.news, ["haber", "news"]),
-        (.movies, ["film", "sinema", "dizi", "movie", "cinema", "series", "yesilcam"]),
+        (.movies, ["film", "sinema", "dizi", "movie", "cine", "sine", "seriler", "series", "serial", "yesilcam", "boxoffice", "vod"]),
         (.documentary, ["belgesel", "documentar"]),
         (.kids, ["cocuk", "kids", "cizgi"]),
         (.music, ["muzik", "music"]),
@@ -48,19 +48,29 @@ public enum LiveGroup: String, CaseIterable, Sendable {
         self = groups.count == 1 ? groups[0] : .other
     }
 
+    /// Bazı hesaplar kanal adının harflerini yıldızla gizler: "B**n Sp*rts".
+    private static func readable(_ name: String) -> String {
+        let key = name.plainLetters.searchKey
+        guard key.contains("*") else { return key }
+        return key.replacing(/\bb[e*][i*]n\b/, with: "bein").replacing(/\bs[p*][o*]r/, with: "spor")
+    }
+
     private static func words(_ name: String) -> [String] {
-        name.searchKey.split { !($0.isLetter || $0.isNumber) }.map(String.init)
+        readable(name).split { !($0.isLetter || $0.isNumber) }.map(String.init)
     }
 
     private static func has(_ words: [String], _ stems: [String]) -> Bool {
         words.contains { word in stems.contains { word.hasPrefix($0) } }
     }
 
+    /// Önüne ülke veya paket adı bitişik yazılmış olabilir: "TRSinema", "PlusFilm".
+    private static func namesFilms(_ word: String) -> Bool { ["sinema", "film", "yesilcam"].contains(where: word.contains) }
+
     static func isAdult(_ name: String) -> Bool { has(words(name), adultStems) }
 
     /// Kategori adının uyduğu gruplar, adda geçiş sırasıyla. Bilinmiyorsa boştur.
     static func candidates(categoryName: String) -> [LiveGroup] {
-        let words = words(categoryName.searchKey.replacingOccurrences(of: "yurt disi", with: "yurtdisi"))
+        let words = words(readable(categoryName).replacingOccurrences(of: "yurt disi", with: "yurtdisi"))
         if has(words, adultStems) { return [] }
         // Radyolar ülkesine bakılmadan tek yerde toplanır.
         if has(words, ["radyo", "radio"]) { return [.radio] }
@@ -70,7 +80,9 @@ public enum LiveGroup: String, CaseIterable, Sendable {
 
         var found: [LiveGroup] = []
         for word in words {
-            for (group, stems) in stems where !found.contains(group) && stems.contains(where: word.hasPrefix) { found.append(group) }
+            for (group, stems) in stems where !found.contains(group) {
+                if stems.contains(where: word.hasPrefix) || (group == .movies && namesFilms(word)) { found.append(group) }
+            }
         }
         // "beIN" tek başına spordur, "Sinema: beIN" ise film kanallarıdır.
         if found.count > 1, !has(words, sportStems) { found.removeAll { $0 == .sport } }
@@ -113,18 +125,20 @@ public enum LiveGroup: String, CaseIterable, Sendable {
         (.kids, ["cocuk", "cizgi", "kids", "cartoon", "minika", "nickelodeon", "nicktoon", "boomerang", "baby", "pepee", "moonbug", "jimjam", "zarok"]),
         (.documentary, ["belgesel", "documentar", "discovery", "geographic", "history", "viasat", "docubox"]),
         (.movies, ["sinema", "film", "movie", "cine", "yesilcam", "dizi", "series", "netflix", "hbo", "axn"]),
-        (.sport, ["spor", "eurosport", "ssport", "futbol", "football", "soccer", "ufc", "wwe"]),
+        (.sport, ["spor", "eurosport", "ssport", "futbol", "football", "soccer", "ufc", "wwe", "formula", "f1", "motogp"]),
         (.news, ["haber", "news", "cnn", "bloomberg"]),
-        (.music, ["muzik", "music", "powerturk", "mtv", "mezzo", "vh1", "kralpop"]),
+        (.music, ["muzik", "music", "powerturk", "mtv", "mezzo", "vh1", "kralpop", "akustik", "konser"]),
     ]
 
-    /// Filmleri kesintisiz yayınlanan oyuncular. Kanala adları verilir ("Kemal Sunal HD").
+    /// Filmleri kesintisiz yayınlanan oyuncular ile yapımlar. Kanala adları verilir ("Kemal Sunal HD").
     private static let actors: Set<String> = [
         "adile nasit", "ahmet kural", "ata demirer", "ayhan isik", "aydemir akbas", "bulut aras", "cem yilmaz", "cuneyt arkin",
         "demet akbag", "ediz hun", "engin gunaydin", "fatma girik", "fikret hakan", "filiz akin", "haluk bilginer",
         "hababam sinifi", "halit akcatepe", "hulya kocyigit", "ilyas salman", "kadir inanir", "kartal tibet", "kemal sunal",
         "levent kirca", "metin akpinar", "munir ozkul", "murat cemcir", "necati sasmaz", "nejat uygur",
         "ozcan deniz", "recep ivedik", "sadri alisik", "sahan gokbakar", "sener sen", "sevket altug", "tarik akan", "turkan soray",
+        "eyyvah eyvah", "eyvah eyvah", "kurtlar vadisi", "arka sokaklar", "avrupa yakasi", "dugun dernek", "organize isler", "vizontele",
+        "kolpacino", "cakallarla dans", "deli yurek", "cennet mahallesi", "akasya duragi", "yaprak dokumu", "cocuklar duymasin", "leyla ile",
         "vahi oz", "yilmaz erdogan", "yilmaz guney", "zeki alasya", "zeki metin", "malkocoglu", "kara murat", "turist omer", "battal gazi",
         "adam sandler", "al pacino", "angelina jolie", "antonio banderas", "arnold schwarzenegger", "ben affleck", "ben stiller", "brad pitt",
         "bruce lee", "bruce willis", "bud spencer", "cameron diaz", "charlie chaplin", "christian bale", "chuck norris", "clint eastwood",
@@ -182,6 +196,16 @@ public enum LiveGroup: String, CaseIterable, Sendable {
         if zip(parts, parts.dropFirst()).contains(where: { Self.actors.contains("\($0) \($1)") })
             || parts.contains(where: Self.actors.contains)
         {
+            self = .movies
+            return
+        }
+        // Hesapların kendi hazırladığı kanallar: "En Çok İzlenenler" film, "En Güzel Adalar" doğa görüntüsü yayınlar.
+        let phrase = words.joined(separator: " ")
+        if phrase.contains("en guzel") {
+            self = .documentary
+            return
+        }
+        if ["en cok izlenen", "en yuksek puanli", "imdb", "vizyondakiler"].contains(where: phrase.contains) || OwnFilmChannel.isAllDay(channelName) {
             self = .movies
             return
         }

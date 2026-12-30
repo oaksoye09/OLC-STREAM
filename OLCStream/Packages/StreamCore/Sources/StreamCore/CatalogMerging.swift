@@ -7,7 +7,7 @@ extension Catalog {
     /// `allowed` verilirse yalnızca oradaki kategoriler alınır.
     public init(merging catalogs: [(sourceID: UUID, catalog: Catalog)], hiding hidden: Set<String> = [],
         only allowed: Set<String>? = nil,
-        seriesGenres: SeriesGenres = SeriesGenres()
+        seriesGenres: SeriesGenres = SeriesGenres(), films: Set<String> = []
     ) {
         var categories: [MediaCategory] = []
         var known: Set<String> = [Self.uncategorizedID]
@@ -54,7 +54,14 @@ extension Catalog {
         self.init(
             categories: categories, items: sorted,
             rows: sorted.sameChannels { [$0.categoryID, account($0)] },
-            variants: sorted.sameChannels { [countries[$0.categoryID] ?? "", account($0)] })
+            variants: sorted.sameChannels { [countries[$0.categoryID] ?? "", account($0)] }, films: films)
+    }
+
+    /// Hesaplardaki film ve dizilerin adları. Bütün gün tek film oynatan kanallar bunlarla tanınır.
+    public static func filmNames(in catalogs: [Catalog]) -> Set<String> {
+        var raw = Set<String>()
+        for catalog in catalogs { for section in catalog.sections { for item in section.items { raw.insert(item.name) } } }
+        return Set(raw.lazy.map { ProviderTitle($0).name.titleKey }.filter { $0.count >= String.shortestFilmKey })
     }
 
     /// Bütün hesapların kategorileri, birleşmiş kimlikleriyle. Gizlenenler de içindedir.
@@ -151,6 +158,19 @@ extension String {
     var channelKey: String? {
         let words = channelWords
         return words.isEmpty ? nil : words.joined().searchKey
+    }
+
+    /// Kısa adlar kanal adıyla karışır, onlara bakılmaz.
+    fileprivate static let shortestFilmKey = 8
+
+    /// Kanalın adı film adıysa olabileceği anahtarlar: "TR: Eyyvah Eyvah 2 HD" için "eyyvaheyvah2" ve "eyyvaheyvah".
+    var filmKeys: [String] {
+        var words = channelWords
+        if let last = words.last, last.count == 4, Int(last) != nil { words.removeLast() }
+        var keys: [String] = []
+        if words.count > 1 { keys.append(words.joined().titleKey) }
+        if words.count > 2, let last = words.last, Int(last) != nil { keys.append(words.dropLast().joined().titleKey) }
+        return keys.filter { $0.count >= Self.shortestFilmKey }
     }
 
     /// "TR | SPOR", "[TR] Spor" ve "spor" aynı anahtarı verir.

@@ -51,7 +51,7 @@ public struct Catalog: Sendable {
     /// `variants`, aynı kanalın bütün kategorilerdeki karşılıklarıdır.
     public init(
         categories: [MediaCategory], items: [MediaItem], rows: [[MediaItem]] = [], variants: [[MediaItem]] = [],
-        seriesGenres: SeriesGenres = SeriesGenres(), onlySections: Bool = false
+        seriesGenres: SeriesGenres = SeriesGenres(), onlySections: Bool = false, films: Set<String> = []
     ) {
         itemsByID = Dictionary(items.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         let variantsByID = Dictionary(
@@ -132,6 +132,17 @@ public struct Catalog: Sendable {
         })
         let adult = Set(isLive ? sections.filter { LiveGroup.isAdult($0.category.name) }.map(\.id) : [])
         func sectionID(_ item: MediaItem) -> String { seen.contains(item.categoryID) ? item.categoryID : Self.uncategorizedID }
+        /// Adından anlaşılan tür. Adı hesaptaki bir filmin veya dizinin adıysa film kanalıdır.
+        func named(_ item: MediaItem) -> LiveGroup? {
+            LiveGroup(channelName: item.name) ?? (!films.isEmpty && item.name.filmKeys.contains(where: films.contains) ? .movies : nil)
+        }
+        // Adı bir şey söylemeyen kategorinin tanınan kanalları çoğunlukla film kanalıysa ötekiler de öyledir.
+        let filmSections = Set(sections.filter { section in
+            guard isLive, section.id != Self.uncategorizedID, candidates[section.id]?.isEmpty == true, !adult.contains(section.id) else { return false }
+            let known = section.items.compactMap(named)
+            let count = known.count { $0 == .movies }
+            return count >= 3 && count * 2 > known.count && count * 4 >= section.items.count
+        }.map(\.id))
         /// Önce hesabın verdiği kategori, sonra aynı kanalın öteki hesaplardaki kategorisi, en son kanalın adı.
         func group(of item: MediaItem) -> LiveGroup {
             let id = sectionID(item)
@@ -142,7 +153,10 @@ public struct Catalog: Sendable {
             for variant in variantsByID[item.id] ?? [] {
                 if let known = candidates[sectionID(variant)], known.count == 1, own.isEmpty || own.contains(known[0]) { return known[0] }
             }
-            return LiveGroup(channelName: item.name) ?? own.first ?? .other
+            let name = named(item)
+            // "Sinema ve Belgesel" gibi kategorilerde adı başka bir şey söylemeyen kanal filmlerle listelenir.
+            if own.contains(.movies) { return name.flatMap { own.contains($0) ? $0 : nil } ?? .movies }
+            return name ?? own.first ?? (filmSections.contains(id) ? .movies : .other)
         }
         let groups = Dictionary(items.map { ($0.id, group(of: $0)) }, uniquingKeysWith: { first, _ in first })
         // Bütün kanalları aynı türden olan kategori de o türün altında durur.

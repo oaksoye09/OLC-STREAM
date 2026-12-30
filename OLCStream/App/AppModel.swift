@@ -69,6 +69,8 @@ final class AppModel {
     @ObservationIgnored private var parts: [Part: Catalog] = [:]
     @ObservationIgnored private var merging: [MediaKind: Task<Void, Never>] = [:]
     @ObservationIgnored private var waitingMerges: Set<MediaKind> = []
+    /// Hesaplardaki film ve dizi adları. Film oynatan kanallar bunlarla tanınır.
+    @ObservationIgnored private var filmNames: [MediaKind: Set<String>] = [:]
     /// Bir hesabın sunucusuna aynı anda tek liste sorulur.
     @ObservationIgnored private var fetchTurns: [UUID: Task<Void, Never>] = [:]
     @ObservationIgnored private var requested: Set<MediaKind> = []
@@ -770,8 +772,9 @@ final class AppModel {
         if catalogs.isEmpty, isLoading(kind) { return }
         let hiding = hiddenIDs(in: kind)
         let allowed = allowedIDs(in: kind)
+        let films = kind == .live ? filmNames.values.reduce(into: Set()) { $0.formUnion($1) } : []
         let result = catalogs.isEmpty
-            ? nil : await Self.merged(catalogs, hiding: hiding, only: allowed, seriesGenres: seriesGenres)
+            ? nil : await Self.merged(catalogs, hiding: hiding, only: allowed, seriesGenres: seriesGenres, films: films)
         // Bu sırada bir kategori kilitlendiyse veya hesap kaldırıldıysa eski sonuç gösterilmez, sıradaki birleştirme verir.
         guard hiding == hiddenIDs(in: kind), allowed == allowedIDs(in: kind), sourceIDs == shownSources.map(\.id) else {
             waitingMerges.insert(kind)
@@ -784,7 +787,14 @@ final class AppModel {
         merged[kind] = result?.catalog
         categories[kind] = result?.categories ?? []
         // Çocuk modunun kısa listesi kayıtlı radyoların yerine geçmez.
-        guard kind == .live, result != nil, !isChildMode else { return }
+        if kind != .live {
+            let names = await Self.filmNames(in: catalogs.map(\.catalog))
+            guard names != filmNames[kind] ?? [] else { return }
+            filmNames[kind] = names
+            if merged[.live] != nil || merging[.live] != nil { Task { await merge(.live) } }
+            return
+        }
+        guard result != nil, !isChildMode else { return }
         let radios = accountRadios
         await Self.save(radios, in: store)
     }
@@ -1287,10 +1297,13 @@ final class AppModel {
     @concurrent
     private nonisolated static func merged(
         _ catalogs: [(sourceID: UUID, catalog: Catalog)], hiding hidden: Set<String>, only allowed: Set<String>?,
-        seriesGenres: SeriesGenres
+        seriesGenres: SeriesGenres, films: Set<String>
     ) async -> (catalog: Catalog, categories: [MediaCategory]) {
-        (Catalog(merging: catalogs, hiding: hidden, only: allowed, seriesGenres: seriesGenres), Catalog.categories(merging: catalogs))
+        (Catalog(merging: catalogs, hiding: hidden, only: allowed, seriesGenres: seriesGenres, films: films), Catalog.categories(merging: catalogs))
     }
+
+    @concurrent
+    private nonisolated static func filmNames(in catalogs: [Catalog]) async -> Set<String> { Catalog.filmNames(in: catalogs) }
 
     // Büyük listeler arayüzü dondurmasın diye ana iş parçacığının dışında okunur ve yazılır.
     // Önbelleğe yazılamaması içeriği göstermeye engel değildir.
