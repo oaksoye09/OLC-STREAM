@@ -60,9 +60,8 @@ struct WeatherView: View {
     /// Saatlik çizgisi açılan ölçü.
     @State private var measure: WeatherMeasure?
     @State private var shared: UIImage?
-    @Environment(\.colorScheme) private var colorScheme
-    /// Beyaz bulut açık zeminde görünmez, renkli simgeler yalnızca koyu görünümdedir.
-    private var isColored: Bool { colorScheme == .dark }
+    /// Sayfanın zemini havanın rengindedir ve hep koyu görünümdedir, bu yüzden simgeler renklidir.
+    private let isColored = true
 
     var body: some View {
         NavigationStack {
@@ -70,24 +69,27 @@ struct WeatherView: View {
                 if let weather = model.weather {
                     Section {
                         header(weather)
-                            .listRowBackground(SkyPicture(weather: weather, spot: model.spot))
+                            .listRowBackground(Color.clear)
                             .listRowInsets(EdgeInsets())
                     }
                 } else {
                     noWeather
                 }
-                if let details = model.details {
-                    if !hidesWarnings { warnings(details) }
-                    if details.isRainNear { rain(details) }
-                    hours(details)
+                Group {
+                    if let details = model.details {
+                        if !hidesWarnings { warnings(details) }
+                        if details.isRainNear { rain(details) }
+                        hours(details)
+                        days(details)
+                        WeatherCards(details: details, spot: moonSpot, openWind: { measure = .wind }, openMoon: { showsMoon = true })
+                        facts(details)
+                    }
+                    pages
                 }
-                if let details = model.details {
-                    days(details)
-                    WeatherCards(details: details, spot: moonSpot, openWind: { measure = .wind }, openMoon: { showsMoon = true })
-                    facts(details)
-                }
-                pages
+                .listRowBackground(model.weather?.isDay == true ? Color.black.opacity(0.18) : Color.white.opacity(0.08))
             }
+            .scrollContentBackground(.hidden)
+            .background { SkyBackground(picture: skyName).ignoresSafeArea() }
             .navigationTitle("Hava")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -140,6 +142,11 @@ struct WeatherView: View {
                 showsRadar = true
             }
         }
+        .preferredColorScheme(.dark)
+    }
+
+    private var skyName: String? {
+        model.weather?.pictureName(sun: model.spot.flatMap { SunPhase(latitude: $0.latitude, longitude: $0.longitude, at: .now) })
     }
 
     private var moonSpot: MoonSky.Spot? { model.spot.map { MoonSky.Spot(latitude: $0.latitude, longitude: $0.longitude) } }
@@ -474,7 +481,50 @@ private struct RangeBar: View {
     }
 }
 
-/// Widget'ın gökyüzü resmi. Resimler yalnızca widget'ın içindedir, yoksa renk geçişi görünür.
+/// Sayfanın arkası: üstte havanın gökyüzü resmi, aşağı doğru aynı havanın rengine karışır.
+private struct SkyBackground: View {
+    /// Hava henüz bilinmiyorsa boştur.
+    let picture: String?
+    @State private var image: UIImage?
+    private static let fade: [Gradient.Stop] = [
+        .init(color: .clear, location: 0), .init(color: .black, location: 0.1), .init(color: .black, location: 0.55), .init(color: .clear, location: 1),
+    ]
+
+    var body: some View {
+        let tones = SkyTones(picture: picture ?? "")
+        GeometryReader { space in
+            let side = max(space.size.width, space.size.height * 0.72)
+            LinearGradient(
+                stops: [.init(color: color(tones.top), location: 0.45), .init(color: color(tones.bottom), location: 1)],
+                startPoint: .top, endPoint: .bottom)
+            if let image {
+                // Güneş ve ay resmin sağ üstündedir, kırpılmasın.
+                Image(uiImage: image).resizable()
+                    .frame(width: side, height: side)
+                    .frame(width: space.size.width, height: side, alignment: .trailing)
+                    .clipped()
+                    .mask { LinearGradient(stops: Self.fade, startPoint: .top, endPoint: .bottom) }
+                    // Gündüz resimleri açık renklidir, beyaz yazı okunsun.
+                    .opacity(picture?.hasSuffix("gunduz") == true ? 0.5 : 0.8)
+                    // Üstteki düğmelerin altında kalmasın.
+                    .offset(y: 40)
+                    .transition(.opacity)
+            }
+        }
+        .animation(.easeInOut(duration: 0.4), value: picture)
+        .task(id: picture) {
+            let next = picture.flatMap(SkyPicture.image)
+            withAnimation(.easeInOut(duration: 0.4)) { image = next }
+        }
+        .accessibilityHidden(true)
+    }
+
+    private func color(_ code: UInt32) -> Color {
+        Color(red: Double((code >> 16) & 0xFF) / 255, green: Double((code >> 8) & 0xFF) / 255, blue: Double(code & 0xFF) / 255)
+    }
+}
+
+/// Paylaşılan resimdeki gökyüzü, widget'ınkiyle aynıdır. Resimler yalnızca widget'ın içindedir, yoksa renk geçişi görünür.
 private struct SkyPicture: View {
     let weather: Weather
     let spot: (latitude: Double, longitude: Double)?
@@ -496,12 +546,15 @@ private struct SkyPicture: View {
     }
 
     private var picture: UIImage? {
-        let sun = spot.flatMap { SunPhase(latitude: $0.latitude, longitude: $0.longitude, at: .now) }
+        Self.image(weather.pictureName(sun: spot.flatMap { SunPhase(latitude: $0.latitude, longitude: $0.longitude, at: .now) }))
+    }
+
+    static func image(_ name: String) -> UIImage? {
         guard let folder = Bundle.main.builtInPlugInsURL,
             let bundles = try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
         else { return nil }
         for bundle in bundles {
-            let file = bundle.appending(path: weather.pictureName(sun: sun) + ".jpg")
+            let file = bundle.appending(path: name + ".jpg")
             if let picture = UIImage(contentsOfFile: file.path) { return picture }
         }
         return nil
