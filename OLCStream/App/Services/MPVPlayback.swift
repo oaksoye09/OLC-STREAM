@@ -1,6 +1,5 @@
 import libmpv
 import Observation
-import QuartzCore
 import StreamCore
 import UIKit
 
@@ -25,10 +24,10 @@ final class MPVPlayback: NSObject, EmbeddedPlayback {
     @ObservationIgnored private var isLoaded = false
     @ObservationIgnored private var isPaused = false
 
-    /// mpv kapanana kadar çizdiği katman da yaşamalıdır.
+    /// mpv kapanana kadar çizeri de yaşamalıdır.
     private struct Core: @unchecked Sendable {
         let handle: OpaquePointer
-        let layer: CAMetalLayer
+        let painter: MPVPainter
     }
 
     private enum Property: String, CaseIterable {
@@ -80,14 +79,13 @@ final class MPVPlayback: NSObject, EmbeddedPlayback {
 
     init(url: URL, opensFast: Bool, buffer: Int) {
         self.url = url
-        let surface = MetalView()
+        let surface = MPVSurface()
         view = surface
         super.init()
         guard let handle = mpv_create() else { return }
-        var window = Int64(Int(bitPattern: Unmanaged.passUnretained(surface.metalLayer).toOpaque()))
-        mpv_set_option(handle, "wid", MPV_FORMAT_INT64, &window)
         var options = [
-            "vo": "gpu-next", "gpu-api": "vulkan", "gpu-context": "moltenvk", "hwdec": VideoDecoder.current == .software ? "no" : "videotoolbox",
+            // Bu mpv kendi penceresini kuramaz, görüntüyü uygulamanın verdiği yüzeye çizer.
+            "vo": "libmpv", "hwdec": VideoDecoder.current == .software ? "no" : "auto-safe",
             "video-rotate": "no", "profile": "fast", "network-timeout": "15", "load-scripts": "no", "osc": "no",
         ]
         if VideoDecoder.current == .hardware { options["hwdec-software-fallback"] = "no" }
@@ -110,8 +108,13 @@ final class MPVPlayback: NSObject, EmbeddedPlayback {
             mpv_destroy(handle)
             return
         }
+        // Dosya açılmadan önce hazır olmalı, yoksa mpv yalnızca sesi oynatır.
+        guard surface.painter.open(handle) else {
+            mpv_terminate_destroy(handle)
+            return
+        }
         for property in Property.allCases { mpv_observe_property(handle, 0, property.rawValue, property.format) }
-        core = Core(handle: handle, layer: surface.metalLayer)
+        core = Core(handle: handle, painter: surface.painter)
 
         let center = NotificationCenter.default
         center.addObserver(
@@ -156,8 +159,8 @@ final class MPVPlayback: NSObject, EmbeddedPlayback {
         UIApplication.shared.isIdleTimerDisabled = false
         // Kapanış, görüntü iş parçacığının bitmesini beklediği için ana iş parçacığında yapılmaz.
         DispatchQueue.global(qos: .userInitiated).async {
+            core.painter.close()
             mpv_terminate_destroy(core.handle)
-            _ = core.layer
         }
     }
 
@@ -171,8 +174,15 @@ final class MPVPlayback: NSObject, EmbeddedPlayback {
     func selectSubtitle(_ id: String?) { set("sid", id ?? "no") }
 
     /// Uygulama arkadayken ekrana çizmek yasaktır, ses sürer.
-    @objc private func hideVideo() { set("vid", "no") }
-    @objc private func showVideo() { set("vid", "auto") }
+    @objc private func hideVideo() {
+        core?.painter.setActive(false)
+        set("vid", "no")
+    }
+
+    @objc private func showVideo() {
+        core?.painter.setActive(true)
+        set("vid", "auto")
+    }
 
     // MARK: - mpv
 
@@ -264,39 +274,5 @@ final class MPVPlayback: NSObject, EmbeddedPlayback {
             let name = [title, lang].compactMap { $0 }.joined(separator: " · ")
             return EmbeddedTrack(id: String(id), name: name.isEmpty ? "Parça \(id)" : name, isSelected: selected ?? false)
         }
-    }
-}
-
-private final class MetalView: UIView {
-    let metalLayer = MPVLayer()
-
-    init() {
-        super.init(frame: .zero)
-        backgroundColor = .black
-        isUserInteractionEnabled = false
-        metalLayer.framebufferOnly = true
-        metalLayer.backgroundColor = UIColor.black.cgColor
-        metalLayer.contentsScale = UITraitCollection.current.displayScale
-        layer.addSublayer(metalLayer)
-    }
-
-    @available(*, unavailable)
-    required init?(coder: NSCoder) { fatalError() }
-
-    override func layoutSubviews() {
-        super.layoutSubviews()
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-        metalLayer.frame = bounds
-        CATransaction.commit()
-    }
-}
-
-private final class MPVLayer: CAMetalLayer {
-    /// MoltenVK sunumu bitirmek için boyutu geçici olarak 1×1 yapar, bu görüntüyü titretir.
-    /// https://github.com/mpv-player/mpv/pull/13651
-    override var drawableSize: CGSize {
-        get { super.drawableSize }
-        set { if newValue.width > 1, newValue.height > 1 { super.drawableSize = newValue } }
     }
 }
