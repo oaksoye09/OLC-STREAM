@@ -573,7 +573,15 @@ struct LivePlayerView: View {
             Spacer()
             if showsInfo { info.frame(maxWidth: .infinity, alignment: .leading) }
             HStack {
-                Spacer()
+                // "Otomatik" seçiliyken yayını hangisinin açtığı buradan anlaşılır.
+                if playback.phase == .playing || playback.phase == .paused {
+                    Label(PlayerEngine.inUse(playback.embedded).shortName, systemImage: "play.square.stack")
+                        .font(.footnote.weight(.semibold))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                        .accessibilityLabel("Oynatıcı: \(PlayerEngine.inUse(playback.embedded).shortName)")
+                }
+                Spacer(minLength: 4)
                 HStack(spacing: 16) {
                     control(
                         playback.phase == .playing ? "Duraklat" : "Oynat",
