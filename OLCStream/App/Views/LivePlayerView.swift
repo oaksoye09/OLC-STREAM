@@ -53,8 +53,9 @@ struct LivePlayerView: View {
         _channels = State(initialValue: [item])
     }
 
-    /// Telefon yatayken görüntü bütün ekranı kaplar.
-    private var isFullscreen: Bool { screen.isLandscape }
+    /// Telefon yatayken ya da tam ekran düğmesiyle dikken görüntü bütün ekranı kaplar.
+    private var isFullscreen: Bool { screen.isFull }
+    private var isUpright: Bool { !screen.isLandscape }
 
     private struct Watch: Equatable {
         let stream: String
@@ -182,6 +183,7 @@ struct LivePlayerView: View {
             playback.enteredBackground()
         }
         .onDisappear {
+            screen.fillsPortrait = false
             race?.cancel()
             playback.stop()
         }
@@ -208,7 +210,7 @@ struct LivePlayerView: View {
 
     private func updateChannels() {
         let catalog = model.catalog(of: .live)
-        let around = catalog?.channels(around: channel) ?? []
+        let around = model.channels(around: channel)
         channels = around.isEmpty ? [channel] : around
         categoryName = catalog?.section(containing: channel)?.category.name
     }
@@ -228,7 +230,7 @@ struct LivePlayerView: View {
         isAutomatic = model.streamHistory.chosen(among: variants) == nil
         model.markWatched(channel)
         race?.cancel()
-        let ranked = model.streamHistory.ranked(variants)
+        let ranked = rankedVariants
         let best = ranked.first ?? channel
         guard isAutomatic, ranked.count > 1, !model.streamHistory.isKnownFast(best) else { return openStream(best) }
         // Hızlısı henüz bilinmiyor: hesaplara aynı anda sorulur, ilk yanıt veren açılır.
@@ -422,7 +424,8 @@ struct LivePlayerView: View {
             if showsControls {
                 controls
             } else {
-                PlacedClockWeather(usual: .topTrailing, sideSpace: isFullscreen ? 60 : 12)
+                PlacedClockWeather(usual: .topTrailing, sideSpace: isUpright ? 12 : 60)
+                    .padding(.vertical, isFullscreen && isUpright ? 56 : 0)
             }
         }
         .contentShape(.rect)
@@ -436,7 +439,7 @@ struct LivePlayerView: View {
                 revealControls()
             }
         }
-        .playerLevels(sideSpace: isFullscreen ? 60 : 14, isOn: !showsChannelPanel) { move in
+        .playerLevels(sideSpace: isUpright ? 14 : 60, isOn: !showsChannelPanel) { move in
             step(move < 0 ? 1 : -1)
         }
         .overlay(alignment: .trailing) {
@@ -446,7 +449,7 @@ struct LivePlayerView: View {
                     .clipShape(.rect(cornerRadius: 28))
                     .glass(in: .rect(cornerRadius: 28))
                     .frame(width: 320)
-                    .padding(.vertical, 10)
+                    .padding(.vertical, isUpright ? 60 : 10)
                     .transition(.move(edge: .trailing))
             }
         }
@@ -555,7 +558,15 @@ struct LivePlayerView: View {
                         isFullscreen ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right"
                     ) {
                         showsChannelPanel = false
-                        Self.rotate(to: isFullscreen ? .portrait : .landscape)
+                        revealControls()
+                        if screen.isLandscape { Self.rotate(to: .portrait) }
+                        screen.fillsPortrait = !isFullscreen
+                    }
+                    if isUpright {
+                        control("Yan çevir", "rotate.right") {
+                            screen.fillsPortrait = false
+                            Self.rotate(to: .landscape)
+                        }
                     }
                 }
                 .padding(.horizontal, 12)
@@ -563,8 +574,8 @@ struct LivePlayerView: View {
             }
         }
         .foregroundStyle(.white)
-        .padding(.vertical, isFullscreen ? 12 : 8)
-        .padding(.horizontal, isFullscreen ? 60 : 14)
+        .padding(.vertical, !isFullscreen ? 8 : isUpright ? 56 : 12)
+        .padding(.horizontal, isUpright ? 14 : 60)
         .background {
             LinearGradient(
                 // Dikeyde bilgi çubuğu görüntünün yarısını tutar, yazılar okunsun diye zemini daha koyudur.

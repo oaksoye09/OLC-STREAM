@@ -168,7 +168,7 @@ private struct WeatherAboveBars: ViewModifier {
     @State private var presence = PlayerPresence.shared
 
     func body(content: Content) -> some View {
-        let isShown = spot == .aboveBar && !presence.hidesWeatherRow && !screen.isLandscape
+        let isShown = spot == .aboveBar && !presence.hidesWeatherRow && !screen.isFull
         VStack(spacing: 0) {
             if isShown { ClockWeatherRow(edge: nil) }
             content.environment(\.hasSharedWeatherRow, isShown)

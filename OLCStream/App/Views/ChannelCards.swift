@@ -24,9 +24,12 @@ struct ChannelCards: View {
     let channels: [MediaItem]
     /// Kanal kimliğine göre adın altında yazan açıklama.
     var details: [String: String] = [:]
+    /// Doluysa satırlar sürüklenir.
+    var move: ((IndexSet, Int) -> Void)?
 
     var body: some View {
         ForEach(channels) { FramedChannel(channel: $0, detail: details[$0.id]) }
+            .onMove(perform: move)
     }
 }
 

@@ -7,6 +7,10 @@ import SwiftUI
 final class ScreenShape {
     static let shared = ScreenShape()
     var isLandscape = false
+    /// Canlı kanal telefon dikken de bütün ekranı kaplıyor.
+    var fillsPortrait = false
+    /// Kanal bütün ekranı kaplıyor, yatay ya da dik.
+    var isFull: Bool { isLandscape || fillsPortrait }
 }
 
 extension View {

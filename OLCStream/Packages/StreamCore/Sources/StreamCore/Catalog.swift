@@ -223,6 +223,11 @@ public struct Catalog: Sendable {
             .first { $0.items.contains { $0.id == item.id } }
     }
 
+    /// Kanalın listelendiği ana kategori.
+    public func liveGroup(of item: MediaItem) -> LiveGroup? {
+        liveSections.first { $0.channels.contains { $0.id == item.id } }?.group
+    }
+
     /// Kanalın türündeki (Spor, Haber) bütün kanallar. Kanal geçişi bunların içinde yapılır.
     public func channels(around item: MediaItem) -> [MediaItem] {
         guard let section = section(containing: item) else { return [] }
