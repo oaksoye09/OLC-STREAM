@@ -47,6 +47,7 @@ final class LivePlayback {
     /// Aynı yayının gömülü oynatıcıların daha kolay açtığı ham hâli.
     @ObservationIgnored private var rawURL: URL?
     @ObservationIgnored private var attempts: [Attempt] = []
+    @ObservationIgnored private var habitCheck: Task<Void, Never>?
     @ObservationIgnored private var attempt = 0
     @ObservationIgnored private var hasPlayed = false
     @ObservationIgnored private var floating: Task<Void, Never>?
@@ -179,6 +180,7 @@ final class LivePlayback {
     private func release() {
         pendingOpen?.cancel()
         videoCheck?.cancel()
+        habitCheck?.cancel()
         openLimit?.cancel()
         itemObservation = nil
         player.replaceCurrentItem(with: nil)
@@ -242,14 +244,23 @@ final class LivePlayback {
     private struct Habit: Codable {
         var engine: String
         var count: Int
+        /// Alışkanlığın başladığı an.
+        var since: Date
     }
 
-    private static let habitsKey = "hesapOynaticilari"
+    // Eski kayıt elle seçilen oynatıcıyı da alışkanlık saydığı için kullanılmaz.
+    private static let habitsKey = "hesapOynaticilari2"
+    /// AVPlayer'ın açamadığı hesap bu süreden sonra AVPlayer ile yeniden denenir.
+    private static let habitLife: TimeInterval = 24 * 3600
 
     /// Bir sunucunun kanalları art arda aynı gömülü oynatıcıyla açıldıysa sonrakiler doğrudan onunla başlar.
     private static func habit(of url: URL) -> PlayerEngine? {
-        guard let host = url.host, let habit = habits[host], habit.count >= 2 else { return nil }
+        guard let host = url.host, let habit = habits[host], habit.count >= 2, isFresh(habit) else { return nil }
         return PlayerEngine(rawValue: habit.engine)
+    }
+
+    private static func isFresh(_ habit: Habit) -> Bool {
+        habit.engine == PlayerEngine.system.rawValue || habit.since.timeIntervalSinceNow > -habitLife
     }
 
     /// Bu yayını iPhone'un oynatıcısı açamıyor mu. Ön izlemeler boşuna beklemeden VLC ile başlar.
@@ -261,15 +272,30 @@ final class LivePlayback {
 
     private func remember(_ engine: PlayerEngine, for url: URL) {
         // Televizyona gönderirken zorunlu olan oynatıcı alışkanlık sayılmaz.
-        if !isOnTV { Self.remember(engine, for: url) }
+        // Ayarlardan elle seçilen oynatıcı da sayılmaz, yoksa "Otomatik"e dönünce hep o açılırdı.
+        guard !isOnTV, (UserDefaults.standard.string(forKey: PlayerEngine.storageKey) ?? "").isEmpty else { return }
+        Self.knownEngines[url] = engine
+        habitCheck?.cancel()
+        guard engine != .system else { return Self.learn(engine, for: url) }
+        // H.265 kanalı AVPlayer'ın açamaması bütün hesap için geçerli değildir. Biçim yayın başladıktan sonra belli olur.
+        habitCheck = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(3))
+            guard !Task.isCancelled, let self, self.url == url, let embedded, embedded.phase == .playing,
+                let video = embedded.facts.video, video != "H.265"
+            else { return }
+            Self.learn(engine, for: url)
+        }
     }
 
-    private static func remember(_ engine: PlayerEngine, for url: URL) {
-        knownEngines[url] = engine
+    private static func learn(_ engine: PlayerEngine, for url: URL) {
         guard let host = url.host else { return }
         var all = habits
-        let count = all[host]?.engine == engine.rawValue ? all[host]!.count + 1 : 1
-        all[host] = Habit(engine: engine.rawValue, count: min(count, 3))
+        if var habit = all[host], habit.engine == engine.rawValue, isFresh(habit) {
+            habit.count = min(habit.count + 1, 3)
+            all[host] = habit
+        } else {
+            all[host] = Habit(engine: engine.rawValue, count: 1, since: .now)
+        }
         habits = all
     }
 
