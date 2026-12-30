@@ -10,19 +10,17 @@ struct ChannelInfo: View {
     let programmes: [Programme]
     /// Yayının ölçüleri oynarken değişir, bu yüzden her seferinde yeniden sorulur.
     let facts: @MainActor () -> StreamFacts
-    /// Görüntünün üstünde mi duruyor. Köşe ve Panel yalnızca orada zemin alır.
-    var isOverVideo = false
+    /// Dikeyde görüntü küçüktür: sıradaki program ve kutu zemini yazılmaz.
+    var isCompact = false
     @AppStorage(LiveSettings.infoStyle) private var style = InfoBarStyle.flow
     @AppStorage(LiveSettings.guideColor) private var color = GuideColor.app
 
     var body: some View {
-        let isBoxed = isOverVideo && (style == .corner || style == .panel)
+        let isBoxed = !isCompact && (style == .corner || style == .panel)
         content
             .padding(isBoxed ? 14 : 0)
             .background { if isBoxed { RoundedRectangle(cornerRadius: 22).fill(.black.opacity(0.55)) } }
-            .frame(maxWidth: isOverVideo ? style.width : .infinity)
-            // Yayın akışı ve ölçüler sonradan gelince alttaki liste aşağı kaymaz.
-            .frame(minHeight: isOverVideo ? nil : style.heightBelowVideo)
+            .frame(maxWidth: isCompact ? .infinity : style.width)
     }
 
     private var content: some View {
@@ -30,11 +28,11 @@ struct ChannelInfo: View {
             HStack(spacing: 14) {
                 if style != .simple {
                     Artwork(item: channel)
-                        .frame(width: style.pictureSize, height: style.pictureSize)
+                        .frame(width: isCompact ? 44 : style.pictureSize, height: isCompact ? 44 : style.pictureSize)
                         .clipShape(.rect(cornerRadius: 12))
                         .accessibilityHidden(true)
                 }
-                VStack(alignment: .leading, spacing: 5) {
+                VStack(alignment: .leading, spacing: isCompact ? 3 : 5) {
                     HStack(spacing: 8) {
                         if let number { Text("\(number)").monospacedDigit().foregroundStyle(.secondary) }
                         Text(channel.name)
@@ -88,7 +86,7 @@ struct ChannelInfo: View {
                 .tint(color.color)
                 .accessibilityHidden(true)
         }
-        if style != .simple, let next = programmes.filter({ $0.start > now }).min(by: { $0.start < $1.start }) {
+        if style != .simple, !isCompact, let next = programmes.filter({ $0.start > now }).min(by: { $0.start < $1.start }) {
             HStack(spacing: 8) {
                 Text(hours(of: next)).fixedSize()
                 Text(next.title).lineLimit(1)
@@ -128,9 +126,6 @@ enum InfoBarStyle: String, CaseIterable, Identifiable {
     }
 
     fileprivate var pictureSize: CGFloat { self == .corner ? 44 : 64 }
-
-    /// Bütün satırları doluyken kapladığı yer.
-    fileprivate var heightBelowVideo: CGFloat { self == .flow || self == .panel ? 122 : 84 }
 }
 
 /// Programın ilerleme çizgisinin rengi.

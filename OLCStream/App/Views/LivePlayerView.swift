@@ -66,13 +66,8 @@ struct LivePlayerView: View {
         VStack(spacing: 0) {
             VideoBox(fillsSpace: isFullscreen) { video }.framedVideo(!isFullscreen)
             if !isFullscreen {
-                info(isOverVideo: false)
-                    .padding(12)
-                    .background { FramedCard() }
-                    .padding(.horizontal, FramedCard.inset)
-                    .padding(.vertical, 8)
                 // Listenin üstünde açıldıysa altında zaten o liste durur.
-                if follows == nil { ChannelList(channels: channels, current: channel, select: play) }
+                if follows == nil { ChannelList(channels: channels, current: channel, select: play).padding(.top, 8) }
             }
         }
         .background { if isFullscreen { Color.black.ignoresSafeArea() } }
@@ -133,6 +128,8 @@ struct LivePlayerView: View {
                 openedAt = nil
                 let duration = start.duration(to: .now) / .seconds(1)
                 model.updateStreamHistory { $0.opened(stream, after: duration) }
+                // Bilgi çubuğunun süresi görüntü gelince başlar, yayının ölçüleri de o zaman bellidir.
+                revealControls()
             }
         }
         .onChange(of: playback.stalls) { old, stalls in
@@ -463,6 +460,9 @@ struct LivePlayerView: View {
             message("Kanal bulunamadı. Listeden kaldırılmış olabilir.")
         } else {
             switch playback.phase {
+            // Dikeyde orta bilgi çubuğunundur, dönen simge üst köşeye geçer.
+            case .opening where showsControls && !isFullscreen:
+                EmptyView()
             case .opening:
                 VStack(spacing: 10) {
                     Artwork(item: channel)
@@ -488,17 +488,24 @@ struct LivePlayerView: View {
             .padding(.bottom, 24)
     }
 
-    private func info(isOverVideo: Bool) -> some View {
+    /// Hata yazısı ortada durur, bilgi çubuğu üstüne binmez.
+    private var showsInfo: Bool {
+        if case .failed = playback.phase { return isFullscreen }
+        return isFullscreen || !isMissing
+    }
+
+    private var info: some View {
         ChannelInfo(
             channel: channel, number: channels.count > 1 ? channels.firstIndex { $0.id == channel.id }.map { $0 + 1 } : nil,
             details: [model.sourceName(of: stream), categoryName].compactMap { $0 }, programmes: programmes,
             facts: { playback.embedded?.facts ?? StreamFormat.facts(of: playback.player.currentItem) },
-            isOverVideo: isOverVideo)
+            isCompact: !isFullscreen)
     }
 
     private var controls: some View {
-        VStack {
+        VStack(spacing: isFullscreen ? nil : 4) {
             HStack(alignment: .top) {
+                if playback.phase == .opening, !isFullscreen { ProgressView().tint(.white) }
                 Spacer()
                 ClockWeatherBadge()
                 HStack(spacing: 18) {
@@ -519,8 +526,7 @@ struct LivePlayerView: View {
                 .labelStyle(.iconOnly)
             }
             Spacer()
-            // Dikeyde bu bilgiler görüntünün altında durur.
-            if isFullscreen { info(isOverVideo: true).frame(maxWidth: .infinity, alignment: .leading) }
+            if showsInfo { info.frame(maxWidth: .infinity, alignment: .leading) }
             HStack {
                 Spacer()
                 HStack(spacing: 16) {
@@ -557,11 +563,13 @@ struct LivePlayerView: View {
             }
         }
         .foregroundStyle(.white)
-        .padding(.vertical, 12)
+        .padding(.vertical, isFullscreen ? 12 : 8)
         .padding(.horizontal, isFullscreen ? 60 : 14)
         .background {
             LinearGradient(
-                colors: [.black.opacity(0.7), .clear, .clear, .black.opacity(0.7)],
+                // Dikeyde bilgi çubuğu görüntünün yarısını tutar, yazılar okunsun diye zemini daha koyudur.
+                colors: isFullscreen
+                    ? [.black.opacity(0.7), .clear, .clear, .black.opacity(0.7)] : [.black.opacity(0.6), .black.opacity(0.45), .black.opacity(0.8)],
                 startPoint: .top, endPoint: .bottom
             )
             .allowsHitTesting(false)
