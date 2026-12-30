@@ -64,7 +64,7 @@ private struct MainButton: ViewModifier {
     private var fill: Color {
         let tint = environment.menuTint.resolve(in: environment)
         let light = 0.2126 * tint.linearRed + 0.7152 * tint.linearGreen + 0.0722 * tint.linearBlue
-        guard light > 0.4 else { return environment.menuTint }
+        guard light > 0.5 else { return environment.menuTint }
         let share = 0.2 / light
         return Color(
             .sRGBLinear, red: Double(tint.linearRed * share), green: Double(tint.linearGreen * share), blue: Double(tint.linearBlue * share))
