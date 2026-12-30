@@ -97,16 +97,16 @@ enum WeatherSymbols: String, AppEnum {
 }
 
 enum WeatherBackground: String, AppEnum {
-    case sky, dynamic, system, glass, smoke, iceGlass, purpleGlass
-    case sunny, warm, rain, navy, light, cloudy, night, plain, black
+    case sky, dynamic, plain, system, glass, smoke, iceGlass, purpleGlass
+    case sunny, warm, rain, navy, light, cloudy, night, black
     case turquoise, green, pink, red, brown
 
     static let typeDisplayRepresentation: TypeDisplayRepresentation = "Arka plan"
     static let caseDisplayRepresentations: [WeatherBackground: DisplayRepresentation] = [
-        .sky: "Gökyüzü resmi", .dynamic: "Dinamik", .system: "Sistem",
+        .sky: "Gökyüzü resmi", .dynamic: "Dinamik", .plain: "Sade", .system: "Sistem",
         .glass: "Şeffaf cam", .smoke: "Füme cam", .iceGlass: "Buz mavisi cam", .purpleGlass: "Mor cam", .sunny: "Güneşli turuncu", .warm: "Sıcak turuncu",
         .rain: "Yağmur mavisi", .navy: "Yağmur laciverti", .light: "Açık mavi", .cloudy: "Bulut grisi", .night: "Gece moru",
-        .plain: "Sade koyu", .black: "Derin siyah",
+        .black: "Derin siyah",
         .turquoise: "Turkuaz", .green: "Orman yeşili", .pink: "Pembe", .red: "Kırmızı", .brown: "Kahverengi",
     ]
 
