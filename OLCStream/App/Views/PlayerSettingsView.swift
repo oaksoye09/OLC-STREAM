@@ -110,7 +110,7 @@ struct PlayerSettingsView: View {
                     Section {
                         Toggle(PictureEnhancement.name, isOn: $enhances)
                     } footer: {
-                        Text("Renkleri biraz canlandırır, AVPlayer'da görüntüyü de keskinleştirir. Yayında olmayan ayrıntıyı eklemez, daha çok pil harcar. KSPlayer'da ve AVPlayer'ın HDR yayınlarında çalışmaz.")
+                        Text("AVPlayer'da düşük çözünürlüklü görüntüyü yapay zekâyla büyütür, 25 karelik yayını akıcılaştırır, netliği ve rengi artırır. VLC ve MDK'de yalnızca renk değişir. Daha çok pil harcar, telefon ısınınca hafifler. KSPlayer'da ve AVPlayer'ın HDR yayınlarında çalışmaz.")
                     }
                 }
                 Section {

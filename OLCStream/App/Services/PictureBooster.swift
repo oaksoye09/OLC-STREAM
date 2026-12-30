@@ -1,0 +1,287 @@
+import CoreMedia
+import CoreVideo
+import Foundation
+import Observation
+import VideoToolbox
+
+/// Görünme zamanı belli tek kare.
+struct TimedPicture: @unchecked Sendable {
+    let buffer: CVPixelBuffer
+    let time: CMTime
+    var isBoosted = false
+}
+
+/// iPhone'un yapay zekâ çipinin o an yayına ne yaptığı.
+@MainActor
+@Observable
+final class BoostStatus {
+    static let shared = BoostStatus()
+    var label: String?
+}
+
+#if !targetEnvironment(simulator)
+/// Kareleri Apple'ın VideoToolbox modelleriyle büyütür ve aralarına yeni kare ekler. Her şey telefonda olur.
+/// Yetişemezse önce kare eklemeyi, sonra büyütmeyi bırakır; işlenemeyen kare olduğu gibi geri verilir.
+@available(iOS 26.0, *)
+final class PictureBooster: @unchecked Sendable {
+    typealias Delivery = @Sendable ([TimedPicture]) -> Void
+
+    static var isSupported: Bool {
+        VTLowLatencySuperResolutionScalerConfiguration.isSupported || VTLowLatencyFrameInterpolationConfiguration.isSupported
+    }
+
+    private struct Stage {
+        let processor: VTFrameProcessor
+        let source: CVPixelBufferPool
+        let destination: CVPixelBufferPool
+    }
+
+    private let deliver: Delivery
+    private let report: @Sendable (String?) -> Void
+    private let queue = DispatchQueue(label: "goruntu-iyilestirme", qos: .userInteractive)
+    private let lock = NSLock()
+    private var waiting = 0
+
+    // Aşağıdakilere yalnızca `queue` dokunur.
+    private var width = 0
+    private var height = 0
+    private var scaler: Stage?
+    private var scale: Float = 1
+    private var smoother: Stage?
+    private var previous: TimedPicture?
+    private var isSmooth = false
+    private var load = 0.0
+    private var transfer: VTPixelTransferSession?
+
+    init(deliver: @escaping Delivery, report: @escaping @Sendable (String?) -> Void) {
+        self.deliver = deliver
+        self.report = report
+        VTPixelTransferSessionCreate(allocator: nil, pixelTransferSessionOut: &transfer)
+    }
+
+    func submit(_ picture: TimedPicture) {
+        lock.lock()
+        let isBusy = waiting >= 4
+        if !isBusy { waiting += 1 }
+        lock.unlock()
+        guard !isBusy else { return deliver([picture]) }
+        queue.async { [self] in
+            handle(picture)
+            lock.lock()
+            waiting -= 1
+            lock.unlock()
+        }
+    }
+
+    /// Yayın değişti ya da iyileştirme kapandı.
+    func reset() {
+        queue.async { [self] in close() }
+    }
+
+    private func close() {
+        scaler?.processor.endSession()
+        smoother?.processor.endSession()
+        scaler = nil
+        smoother = nil
+        previous = nil
+        width = 0
+        height = 0
+        load = 0
+        isSmooth = false
+        report(nil)
+    }
+
+    private func handle(_ picture: TimedPicture) {
+        let newWidth = CVPixelBufferGetWidth(picture.buffer)
+        let newHeight = CVPixelBufferGetHeight(picture.buffer)
+        if newWidth != width || newHeight != height {
+            close()
+            width = newWidth
+            height = newHeight
+            openScaler()
+            openSmoother()
+            tell()
+        }
+        guard scaler != nil || smoother != nil else { return deliver([picture]) }
+
+        let started = CACurrentTime.now
+        let gap = previous.map { (picture.time - $0.time).seconds } ?? 0
+        var results: [TimedPicture] = []
+        // Yalnızca 24 ile 30 karelik yayın iki katına çıkar, 50 karelik zaten akıcıdır.
+        if let smoother, let input = copy(picture.buffer, into: smoother.source) {
+            if let previous, gap > 0.030, gap < 0.045, let middle = between(previous.buffer, input, on: smoother) {
+                CVBufferPropagateAttachments(picture.buffer, middle)
+                let time = previous.time + CMTime(seconds: gap / 2, preferredTimescale: 90_000)
+                results.append(enlarged(middle, at: time))
+                markSmooth(true)
+            } else if gap > 0, gap <= 0.030 {
+                markSmooth(false)
+            }
+            previous = TimedPicture(buffer: input, time: picture.time)
+        } else {
+            previous = picture
+        }
+        results.append(enlarged(picture.buffer, at: picture.time))
+        deliver(results)
+        watch(CACurrentTime.now - started, gap: gap)
+    }
+
+    // MARK: - Modeller
+
+    private func openScaler() {
+        // 1080p ve üstü zaten ekranın çözünürlüğüne yakındır.
+        guard height < 1000, VTLowLatencySuperResolutionScalerConfiguration.isSupported else { return }
+        let factors = VTLowLatencySuperResolutionScalerConfiguration.supportedScaleFactors(frameWidth: width, frameHeight: height)
+        guard let factor = factors.filter({ $0 > 1 }).min() else { return }
+        let configuration = VTLowLatencySuperResolutionScalerConfiguration(
+            frameWidth: width, frameHeight: height, scaleFactor: factor)
+        scale = factor
+        scaler = stage(
+            configuration, source: configuration.sourcePixelBufferAttributes, destination: configuration.destinationPixelBufferAttributes,
+            bigger: factor)
+    }
+
+    private func openSmoother() {
+        guard VTLowLatencyFrameInterpolationConfiguration.isSupported,
+            let configuration = VTLowLatencyFrameInterpolationConfiguration(
+                frameWidth: width, frameHeight: height, numberOfInterpolatedFrames: 1)
+        else { return }
+        smoother = stage(
+            configuration, source: configuration.sourcePixelBufferAttributes, destination: configuration.destinationPixelBufferAttributes,
+            bigger: 1)
+    }
+
+    private func stage(
+        _ configuration: any VTFrameProcessorConfiguration, source: [String: any Sendable], destination: [String: any Sendable],
+        bigger factor: Float
+    ) -> Stage? {
+        let processor = VTFrameProcessor()
+        guard let input = pool(source, width: width, height: height),
+            let output = pool(destination, width: Int(Float(width) * factor), height: Int(Float(height) * factor))
+        else { return nil }
+        do {
+            try processor.startSession(configuration: configuration)
+        } catch {
+            return nil
+        }
+        return Stage(processor: processor, source: input, destination: output)
+    }
+
+    private func pool(_ wanted: [String: any Sendable], width: Int, height: Int) -> CVPixelBufferPool? {
+        var attributes: [String: Any] = wanted
+        if let formats = attributes[kCVPixelBufferPixelFormatTypeKey as String] as? [Any] {
+            attributes[kCVPixelBufferPixelFormatTypeKey as String] = formats.first
+        }
+        if attributes[kCVPixelBufferPixelFormatTypeKey as String] == nil {
+            attributes[kCVPixelBufferPixelFormatTypeKey as String] = Int(kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange)
+        }
+        attributes[kCVPixelBufferWidthKey as String] = width
+        attributes[kCVPixelBufferHeightKey as String] = height
+        attributes[kCVPixelBufferMetalCompatibilityKey as String] = true
+        if attributes[kCVPixelBufferIOSurfacePropertiesKey as String] == nil {
+            attributes[kCVPixelBufferIOSurfacePropertiesKey as String] = [String: Any]()
+        }
+        var pool: CVPixelBufferPool?
+        CVPixelBufferPoolCreate(nil, nil, attributes as CFDictionary, &pool)
+        return pool
+    }
+
+    private func buffer(from pool: CVPixelBufferPool) -> CVPixelBuffer? {
+        var buffer: CVPixelBuffer?
+        CVPixelBufferPoolCreatePixelBuffer(nil, pool, &buffer)
+        return buffer
+    }
+
+    /// Modelin istediği biçimde kopya. Renk bilgisi aynen taşınır.
+    private func copy(_ picture: CVPixelBuffer, into pool: CVPixelBufferPool) -> CVPixelBuffer? {
+        guard let transfer, let copy = buffer(from: pool) else { return nil }
+        CVBufferPropagateAttachments(picture, copy)
+        return VTPixelTransferSessionTransferImage(transfer, from: picture, to: copy) == noErr ? copy : nil
+    }
+
+    // MARK: - Tek kare
+
+    private func between(_ first: CVPixelBuffer, _ second: CVPixelBuffer, on stage: Stage) -> CVPixelBuffer? {
+        guard let output = buffer(from: stage.destination),
+            let before = VTFrameProcessorFrame(buffer: first, presentationTimeStamp: CMTime(value: 0, timescale: 50)),
+            let after = VTFrameProcessorFrame(buffer: second, presentationTimeStamp: CMTime(value: 2, timescale: 50)),
+            let middle = VTFrameProcessorFrame(buffer: output, presentationTimeStamp: CMTime(value: 1, timescale: 50)),
+            let parameters = VTLowLatencyFrameInterpolationParameters(
+                sourceFrame: after, previousFrame: before, interpolationPhase: [0.5], destinationFrames: [middle])
+        else { return nil }
+        guard run(parameters, on: stage.processor) else {
+            smoother?.processor.endSession()
+            smoother = nil
+            markSmooth(false)
+            return nil
+        }
+        return output
+    }
+
+    private func enlarged(_ picture: CVPixelBuffer, at time: CMTime) -> TimedPicture {
+        let plain = TimedPicture(buffer: picture, time: time, isBoosted: false)
+        guard let scaler, let input = copy(picture, into: scaler.source), let output = buffer(from: scaler.destination),
+            let source = VTFrameProcessorFrame(buffer: input, presentationTimeStamp: time),
+            let target = VTFrameProcessorFrame(buffer: output, presentationTimeStamp: time)
+        else { return plain }
+        guard run(VTLowLatencySuperResolutionScalerParameters(sourceFrame: source, destinationFrame: target), on: scaler.processor) else {
+            scaler.processor.endSession()
+            self.scaler = nil
+            tell()
+            return plain
+        }
+        CVBufferPropagateAttachments(picture, output)
+        return TimedPicture(buffer: output, time: time, isBoosted: true)
+    }
+
+    private final class Outcome: @unchecked Sendable {
+        var isDone = false
+    }
+
+    private func run(_ parameters: any VTFrameProcessorParameters, on processor: VTFrameProcessor) -> Bool {
+        let outcome = Outcome()
+        let finished = DispatchSemaphore(value: 0)
+        processor.process(parameters: parameters) { _, error in
+            outcome.isDone = error == nil
+            finished.signal()
+        }
+        return finished.wait(timeout: .now() + 1) == .success && outcome.isDone
+    }
+
+    // MARK: - Hız
+
+    /// Bir karenin işi, sonraki kare gelene kadar bitmelidir. Telefon ısınınca da yük azaltılır.
+    private func watch(_ spent: Double, gap: Double) {
+        guard gap > 0.01, gap < 0.1 else { return }
+        load = load * 0.95 + spent / gap * 0.05
+        let isHot = ProcessInfo.processInfo.thermalState.rawValue >= ProcessInfo.ThermalState.serious.rawValue
+        guard load > 0.85 || isHot else { return }
+        load = 0
+        if smoother != nil, isSmooth || scaler == nil {
+            smoother?.processor.endSession()
+            smoother = nil
+            isSmooth = false
+            tell()
+        } else if !isHot, scaler != nil {
+            scaler?.processor.endSession()
+            scaler = nil
+            tell()
+        }
+    }
+
+    private func markSmooth(_ value: Bool) {
+        guard value != isSmooth else { return }
+        isSmooth = value
+        tell()
+    }
+
+    private func tell() {
+        let parts = [scaler == nil ? nil : "\(Int(Float(height) * scale))p", isSmooth ? "2 kat akıcı" : nil].compactMap { $0 }
+        report(parts.isEmpty ? nil : parts.joined(separator: " · "))
+    }
+}
+
+private enum CACurrentTime {
+    static var now: Double { ProcessInfo.processInfo.systemUptime }
+}
+#endif
