@@ -29,6 +29,9 @@ public enum OffAir {
         }
     }
 
+    /// Küçültülmüş kare simsiyah mı. Görüntü yoktur ya da oynatıcı onu çözememiştir.
+    public static func isBlack(_ frame: [UInt8]) -> Bool { !frame.isEmpty && frame.allSatisfy { $0 <= 20 } }
+
     /// - Parameter lines: Görüntüde okunan satırlar.
     public static func isNotice(_ lines: [String]) -> Bool {
         let lines = lines.filter { $0.count > 1 }

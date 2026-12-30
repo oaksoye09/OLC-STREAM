@@ -206,6 +206,17 @@ final class LivePlayback {
         }
     }
 
+    /// Görüntü gelmeyen yayını bir kez de VLC ile açar. Oynatıcı elle seçildiyse ya da zaten VLC ise `false` döner.
+    func retryWithVLC() -> Bool {
+        guard !(embedded is VLCPlayback), attempts.indices.contains(attempt), !isOnTV,
+            (UserDefaults.standard.string(forKey: PlayerEngine.storageKey) ?? "").isEmpty, let address = rawURL ?? url
+        else { return false }
+        attempts.insert(Attempt(engine: .vlc, url: address), at: attempt)
+        hasPlayed = false
+        connect(after: .milliseconds(500))
+        return true
+    }
+
     /// Uygulama arka plana geçti. iPhone'un oynatıcısı ayara kendisi uyar, gömülüler burada durdurulur.
     func enteredBackground() {
         embedded?.pauseInBackground()
