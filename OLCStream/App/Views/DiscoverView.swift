@@ -369,32 +369,51 @@ struct OnAirFilms: View {
 
     @Environment(AppModel.self) private var model
     @State private var films: [FilmOnAir] = []
+    @State private var allDay: [MediaItem] = []
     @State private var hasLoaded = false
 
     var body: some View {
-        List { ChannelCards(channels: films.map(\.channel), details: details) }
-            .cardList()
-            .overlay {
-                if films.isEmpty {
-                    if hasLoaded {
-                        ContentUnavailableView(
-                            "Şu an film bulunamadı", systemImage: "film",
-                            description: Text("Kanalların yayın akışında film görününce burada çıkar."))
-                    } else {
-                        ProgressView()
+        let playing = Set(films.map(\.channel.id))
+        let others = allDay.filter { !playing.contains($0.id) }
+        List {
+            if !films.isEmpty {
+                Section("Yayın akışına göre") { ChannelCards(channels: films.map(\.channel), details: details) }
+            }
+            if !others.isEmpty {
+                Section {
+                    ChannelCards(channels: others)
+                } header: {
+                    HStack {
+                        Text("Bütün gün film ve dizi")
+                        Spacer()
+                        if !hasLoaded { ProgressView() }
                     }
                 }
             }
-            .task(id: model.isLoading(.live)) {
-                while !Task.isCancelled {
-                    let found = await model.filmsOnAir()
-                    if !Task.isCancelled {
-                        films = found
-                        hasLoaded = true
-                    }
-                    try? await Task.sleep(for: .seconds(5 * 60))
+        }
+        .cardList()
+        .overlay {
+            if films.isEmpty, others.isEmpty {
+                if hasLoaded {
+                    ContentUnavailableView(
+                        "Şu an film bulunamadı", systemImage: "film",
+                        description: Text("Kanalların yayın akışında film görününce burada çıkar."))
+                } else {
+                    ProgressView()
                 }
             }
+        }
+        .task(id: model.isLoading(.live)) {
+            allDay = await model.allDayFilmChannels()
+            while !Task.isCancelled {
+                let found = await model.filmsOnAir { if films.isEmpty || !hasLoaded { films = $0 } }
+                if !Task.isCancelled {
+                    films = found
+                    hasLoaded = true
+                }
+                try? await Task.sleep(for: .seconds(5 * 60))
+            }
+        }
     }
 
     private var details: [String: String] {

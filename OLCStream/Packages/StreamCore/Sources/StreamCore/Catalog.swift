@@ -42,6 +42,8 @@ public struct Catalog: Sendable {
     /// Hesabın verdiği tarihe göre en son eklenenler, yeniden eskiye.
     public let newest: [MediaItem]
     private let searchable: [(key: String, item: MediaItem)]
+    /// Hesaplardaki film ve dizilerin adları, bütün gün aynı yapımı oynatan kanalları tanımak için.
+    let filmNames: Set<String>
     private let itemsByID: [String: MediaItem]
     private let variantsByID: [String: [MediaItem]]
     /// Listede gizlenen öğenin yerine görünen öğe.
@@ -53,6 +55,7 @@ public struct Catalog: Sendable {
         categories: [MediaCategory], items: [MediaItem], rows: [[MediaItem]] = [], variants: [[MediaItem]] = [],
         seriesGenres: SeriesGenres = SeriesGenres(), onlySections: Bool = false, films: Set<String> = []
     ) {
+        filmNames = films
         itemsByID = Dictionary(items.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         let variantsByID = Dictionary(
             variants.flatMap { group in group.map { ($0.id, group) } }, uniquingKeysWith: { first, _ in first })
