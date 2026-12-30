@@ -40,7 +40,9 @@ struct LiveSettingsView: View {
     @AppStorage(RadioPlayer.everywhereKey) private var radioEverywhere = false
     @AppStorage(LandscapeStart.storageKey) private var startsLandscape = false
     @AppStorage(AudioLanguage.storageKey) private var audioLanguage = AudioLanguage.original
-    @AppStorage(AudioLanguage.liveKey) private var liveLanguage = AudioLanguage.current
+    @AppStorage(AudioLanguage.liveKey) private var liveLanguage = AudioLanguage.last
+    @AppStorage(LiveTracks.subtitleKey) private var liveSubtitle = ""
+    @AppStorage(PauseInfo.enabledKey) private var showsPauseInfo = true
     @AppStorage(LiveSettings.infoStyle) private var infoStyle = InfoBarStyle.flow
     @AppStorage(LiveSettings.guideColor) private var guideColor = GuideColor.app
     @AppStorage(LiveSettings.skipButton) private var showsSkip = true
@@ -117,16 +119,21 @@ struct LiveSettingsView: View {
                 Text("Atlama süresi VLC, KSPlayer, MDK, mpv ve AetherEngine düğmelerinde geçerlidir.")
             }
             Section {
-                Picker("Film ve dizi", selection: $audioLanguage) {
-                    ForEach(AudioLanguage.allCases) { Text($0.name).tag($0) }
+                Picker("Film ve dizi ses dili", selection: $audioLanguage) {
+                    ForEach(AudioLanguage.choices) { Text($0.name).tag($0) }
                 }
-                Picker("Canlı TV", selection: $liveLanguage) {
-                    ForEach(AudioLanguage.allCases) { Text($0.name).tag($0) }
+                Picker("Canlı TV ses dili", selection: $liveLanguage) {
+                    ForEach(AudioLanguage.liveChoices) { Text($0.name).tag($0) }
+                }
+                Picker("Canlı TV altyazı", selection: $liveSubtitle) {
+                    Text(AudioLanguage.last.name).tag("")
+                    Text("Kapalı").tag(LiveTracks.off)
+                    ForEach(AudioLanguage.languages) { Text($0.name).tag($0.rawValue) }
                 }
             } header: {
-                Text("Ses dili")
+                Text("Ses ve altyazı dili")
             } footer: {
-                Text("Yayında o dil varsa seçilir. Bir dizide oynatıcıdan elle seçtiğin ses o dizi için hatırlanır (VLC, KSPlayer ve MDK). Altyazı dili Ayarlar'daki Altyazı sayfasındadır.")
+                Text("Seçilen dil yayında yoksa yayının kendi dili çalar. Dil, ses veya altyazının adından (TR, Türkçe, Dublaj, English) tahmin edilir. Otomatik, kanal açıkken Kalite, kaynak ve oynatıcı sayfasından son seçtiğin dili arar. KSPlayer canlı yayında altyazı göstermez. Bir dizide oynatıcıdan elle seçtiğin ses o dizi için hatırlanır, iPhone'un oynatıcısı dışında. Film ve dizi altyazısının dili Ayarlar'daki Altyazı sayfasındadır.")
             }
             Section {
                 Toggle("Türler menüsünü göster", isOn: $showsGenres)
@@ -134,6 +141,13 @@ struct LiveSettingsView: View {
                 Text("Türler")
             } footer: {
                 Text("Film ve Dizi sayfalarındaki korku, komedi gibi türler. Kapalıyken yalnızca hesabının kendi kategorileri görünür.")
+            }
+            Section {
+                Toggle("Film bilgi barını göster", isOn: $showsPauseInfo)
+            } header: {
+                Text("Bilgi barı")
+            } footer: {
+                Text("Durdurunca film, bölüm veya yayının bilgisi görüntünün üstünde çıkar.")
             }
             Section {
                 Stepper(value: $guideShift, in: -12...12) {

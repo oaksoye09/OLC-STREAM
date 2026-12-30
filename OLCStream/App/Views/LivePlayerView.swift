@@ -364,6 +364,7 @@ struct LivePlayerView: View {
                         }
                     }
                 }
+                trackPickers
                 if model.liveAccounts.count > 1 {
                     Section {
                         NavigationLink { AccountCompareView() } label: {
@@ -388,6 +389,36 @@ struct LivePlayerView: View {
             .toolbar { Button("Bitti") { showsSettings = false } }
         }
         .presentationDetents([.medium, .large])
+    }
+
+    /// Yayında tek ses varsa veya altyazı yoksa bu da yazılır, düğme aranmasın.
+    private var trackPickers: some View {
+        let audio = playback.audioTracks
+        let subtitles = playback.subtitles
+        return Section {
+            if audio.count > 1 {
+                Picker("Ses", selection: Binding(
+                    get: { audio.first(where: \.isSelected)?.id ?? "" }, set: { playback.chooseAudio($0) })
+                ) {
+                    if !audio.contains(where: \.isSelected) { Text("Seçilmedi").tag("") }
+                    ForEach(audio) { Text($0.name).tag($0.id) }
+                }
+            } else {
+                LabeledContent("Ses", value: "Tek ses")
+            }
+            if subtitles.isEmpty {
+                LabeledContent("Altyazı", value: "Yok")
+            } else {
+                Picker("Altyazı", selection: Binding(
+                    get: { subtitles.first(where: \.isSelected)?.id ?? "" }, set: { playback.chooseSubtitle($0.isEmpty ? nil : $0) })
+                ) {
+                    Text("Kapalı").tag("")
+                    ForEach(subtitles) { Text($0.name).tag($0.id) }
+                }
+            }
+        } footer: {
+            if audio.count > 1 || !subtitles.isEmpty { Text("Seçtiğin dil sonraki kanallarda da aranır.") }
+        }
     }
 
     @ViewBuilder
