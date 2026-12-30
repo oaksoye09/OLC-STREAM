@@ -35,6 +35,7 @@ struct LivePlayerView: View {
     @State private var showsControls = true
     /// Temiz açılışta görüntünün ilk anları örtülür.
     @State private var isCovered = false
+    @State private var held: HeldPicture?
     @State private var showsChannelPanel = false
     @State private var choosesTV = false
     @State private var showsSettings = false
@@ -58,6 +59,11 @@ struct LivePlayerView: View {
     /// Telefon yatayken ya da tam ekran düğmesiyle dikken görüntü bütün ekranı kaplar.
     private var isFullscreen: Bool { screen.isFull }
     private var isUpright: Bool { !screen.isLandscape }
+
+    private struct HeldWatch: Equatable {
+        let picture: UUID?
+        let phase: LivePlayback.Phase
+    }
 
     private struct Watch: Equatable {
         let stream: String
@@ -143,6 +149,17 @@ struct LivePlayerView: View {
             guard stalls.count > old.count else { return }
             model.updateStreamHistory { $0.stalled(stream) }
             if stalls.filter({ $0.timeIntervalSinceNow > -60 }).count >= 3 { leaveSlowSource() }
+        }
+        .task(id: HeldWatch(picture: held?.id, phase: playback.phase)) {
+            guard held != nil else { return }
+            switch playback.phase {
+            // Oynatıcı ilk kareden biraz önce haber verir.
+            case .playing: try? await Task.sleep(for: .milliseconds(300))
+            // Açılmayan kanalda önceki kanalın görüntüsü takılı kalmasın.
+            case .opening, .paused: try? await Task.sleep(for: .seconds(8))
+            case .failed: break
+            }
+            if !Task.isCancelled { withAnimation(.easeInOut(duration: 0.3)) { held = nil } }
         }
         .task(id: Watch(stream: stream.id, phase: playback.phase, stalls: playback.stalls.count)) {
             if playback.phase == .opening, !playback.stalls.isEmpty {
@@ -232,9 +249,17 @@ struct LivePlayerView: View {
     private func play(_ next: MediaItem) {
         revealControls()
         guard next.id != channel.id else { return }
+        holdPicture()
         channel = next
         follows?.wrappedValue = next
         open(next)
+    }
+
+    /// Hızla geçilirken ilk tutulan görüntü kalır, arada yenisi gelmemiştir.
+    private func holdPicture() {
+        guard playback.phase == .playing, !TVOutput.shared.isOn else { return }
+        let size = playback.embedded?.videoSize ?? playback.player.currentItem?.presentationSize ?? .zero
+        held = HeldPicture(of: playback.embedded?.view ?? pictureInPicture.screen, videoSize: size)
     }
 
     private func open(_ channel: MediaItem) {
@@ -456,6 +481,12 @@ struct LivePlayerView: View {
                 PictureFrame { embedded.videoSize } content: { EmbeddedSurface(playback: embedded) }
                     .overlay { if isCovered { Color.black } }
                     .overlay(alignment: .top) { TVOutputNotice().padding(.top, 60) }
+            }
+            if let held {
+                PictureFrame { held.videoSize } content: { HeldPictureView(picture: held) }
+                    .id(held.id)
+                    .transition(.opacity)
+                    .allowsHitTesting(false)
             }
             Group { status }.transition(.opacity).animation(.easeInOut(duration: 0.25), value: playback.phase == .opening)
             if playback.phase == .paused, !showsControls { PauseInfo(about: paused).transition(.opacity) }
@@ -723,6 +754,7 @@ private struct VideoLayer: UIViewRepresentable {
         view.isUserInteractionEnabled = false
         view.playerLayer.player = player
         view.playerLayer.videoGravity = .resizeAspect
+        pictureInPicture.screen = view
         pictureInPicture.attach(to: view.playerLayer)
         return view
     }
