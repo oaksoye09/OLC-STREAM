@@ -59,6 +59,18 @@ import Testing
         #expect(old != StreamHistory())
     }
 
+    /// En hızlı açılan yayın "yayın yok" ekranı veriyorsa öteki hesap öne geçer.
+    @Test func offAirStreamGoesLast() {
+        let items = ["a", "b"].map { MediaItem(id: $0, sourceID: UUID(), kind: .live, name: "Kanal", categoryID: "1") }
+        var history = StreamHistory()
+        history.opened(items[0], after: 1)
+        history.opened(items[1], after: 5)
+        #expect(history.ranked(items).first?.id == "a")
+        history.wentOffAir(items[0])
+        #expect(history.ranked(items).first?.id == "b")
+        #expect(!history.isKnownFast(items[0]))
+    }
+
     @Test func comparesAccounts() throws {
         let (steady, sharp, fresh) = (UUID(), UUID(), UUID())
         func channel(_ source: UUID) -> MediaItem {

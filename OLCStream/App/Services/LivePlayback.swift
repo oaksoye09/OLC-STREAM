@@ -158,6 +158,13 @@ final class LivePlayback {
         embedded?.pauseInBackground()
     }
 
+    /// Açılan yayın "bu kanalda şu an yayın yok" ekranı mı veriyor.
+    func showsOffAirNotice() async -> Bool {
+        if let vlc = embedded as? VLCPlayback { return await OffAirScreen.isShown(in: vlc) }
+        guard embedded == nil, let item = player.currentItem else { return false }
+        return await OffAirScreen.isShown(in: item)
+    }
+
     func stop() {
         floating?.cancel()
         release()
