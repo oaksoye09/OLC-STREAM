@@ -15,17 +15,13 @@ struct LibraryView: View {
     @State private var showsArrange = false
     /// Canlı'nın ilk sayfasında, listenin üstünde kanal açık mı.
     @State private var showsPlayer = false
-    @State private var screen = ScreenShape.shared
     @Environment(\.isTabVisible) private var isTabVisible
     @Environment(RadioPlayer.self) private var radio
-
-    /// Yan çevrilince kanal bütün ekranı kaplar, arama alanı ve sayfa adı kalkar.
-    private var isCovered: Bool { showsPlayer && screen.isFull }
 
     var body: some View {
         NavigationStack(path: $path) {
             content
-                .weatherOnTop(above: kind.title, hidesTitle: showsPlayer, isHidden: isCovered)
+                .weatherOnTop(above: kind.title, hidesTitle: showsPlayer, hidesWhenFull: showsPlayer)
                 .mediaDestinations()
                 .navigationDestination(for: MultiScreen.self) { _ in MultiScreenView() }
                 // Düğmeler listelerin yanında durur, üstte boş bir çubuk kalmasın.
@@ -84,7 +80,7 @@ struct LibraryView: View {
         case .loaded(let catalog):
             catalogPage(catalog)
                 .onAppear { openLive(catalog) }
-                .topSearch(text: $query, prompt: "\(kind.title) ara", isHidden: isCovered)
+                .topSearch(text: $query, prompt: "\(kind.title) ara", hidesWhenFull: showsPlayer)
                 .sheet(isPresented: $showsArrange) { ArrangeView(kind: kind, catalog: catalog, model: model) }
         }
     }
@@ -320,7 +316,6 @@ private struct ChannelsHere: ViewModifier {
     /// Sayfaya girince kendiliğinden açılacak kanal.
     let first: MediaItem?
     let root: Root?
-    @State private var screen = ScreenShape.shared
     @State private var playing: MediaItem?
     /// Radyo açılınca kapandı. Radyo durunca kanal kendiliğinden geri gelmez, sekmeye dönünce gelir.
     @State private var isClosedForRadio = false
@@ -341,13 +336,12 @@ private struct ChannelsHere: ViewModifier {
 
     func body(content: Content) -> some View {
         let shown = root?.isActive == false ? nil : playing
-        let coversList = shown != nil && screen.isFull
-        VStack(spacing: 0) {
+        PlayerOverList(hasPlayer: shown != nil) {
             if let shown {
                 LivePlayerView(item: shown, follows: $playing, isRoot: root != nil)
                     .transition(root == nil ? .move(edge: .top).combined(with: .opacity) : .identity)
             }
-            // Yatayda görüntü bütün ekranı kaplar. Liste kaldırılmaz, dönünce yeri değişmez.
+        } list: {
             content
                 .environment(\.opensChannelHere, { item in
                     // Görüntü zaten açıksa yalnızca kanal değişir, canlandırma listenin satırlarını oynatır.
@@ -360,11 +354,7 @@ private struct ChannelsHere: ViewModifier {
                 .environment(\.channelHere, shown?.id)
                 // Üstte kanal açıkken kartların ön izlemesi hesabın ikinci bağlantısını almaz.
                 .transformEnvironment(\.isTabVisible) { if root != nil, shown != nil { $0 = false } }
-                .frame(maxHeight: coversList ? 0 : .infinity)
-                .opacity(coversList ? 0 : 1)
-                .accessibilityHidden(coversList)
         }
-        .ignoresSafeArea(edges: coversList ? .all : [])
         .measuresScreen()
         .navigationTitle(root == nil ? shown?.name ?? title : title)
         .navigationBarTitleDisplayMode(.inline)
@@ -376,6 +366,60 @@ private struct ChannelsHere: ViewModifier {
             if playing == nil { playing = first }
         }
         .onChange(of: shown != nil, initial: true) { _, isShown in root?.showsPlayer.wrappedValue = isShown }
+    }
+}
+
+/// Kanal ile altındaki liste. Tam ekranda görüntü bütün ekranı kaplar, liste kaldırılmaz.
+/// Tam ekrana yalnızca burada bakılır: liste yeniden kurulmaz, geçiş basıldığı an olur.
+private struct PlayerOverList<Player: View, Items: View>: View {
+    let hasPlayer: Bool
+    @ViewBuilder let player: Player
+    @ViewBuilder let list: Items
+
+    var body: some View {
+        let coversList = hasPlayer && ScreenShape.shared.isFull
+        PlayerOverListLayout(coversList: coversList) {
+            player
+            list
+                .opacity(coversList ? 0 : 1)
+                .allowsHitTesting(!coversList)
+                .accessibilityHidden(coversList)
+                .layoutValue(key: IsList.self, value: true)
+        }
+        .ignoresSafeArea(edges: coversList ? .all : [])
+    }
+}
+
+private struct IsList: LayoutValueKey {
+    static let defaultValue = false
+}
+
+/// Üstte görüntü, kalan yerde liste. Görüntü bütün ekranı kaplarken liste son boyunda bekler:
+/// boyu sıfıra inip geri gelseydi bütün satırları her geçişte baştan kurulurdu.
+private struct PlayerOverListLayout: Layout {
+    let coversList: Bool
+
+    struct Cache { var list: CGRect? }
+
+    func makeCache(subviews: Subviews) -> Cache { Cache() }
+    func updateCache(_ cache: inout Cache, subviews: Subviews) {}
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout Cache) -> CGSize {
+        proposal.replacingUnspecifiedDimensions(by: CGSize(width: 320, height: 480))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout Cache) {
+        var top: CGFloat = 0
+        for player in subviews where !player[IsList.self] {
+            let height = player.sizeThatFits(ProposedViewSize(bounds.size)).height
+            player.place(at: bounds.origin, proposal: ProposedViewSize(width: bounds.width, height: coversList ? bounds.height : height))
+            top += height
+        }
+        for list in subviews where list[IsList.self] {
+            var place = CGRect(x: 0, y: top, width: bounds.width, height: max(0, bounds.height - top))
+            if coversList { place = cache.list ?? CGRect(origin: .zero, size: bounds.size) } else { cache.list = place }
+            list.place(at: CGPoint(x: bounds.minX + place.minX, y: bounds.minY + place.minY), proposal: ProposedViewSize(place.size))
+        }
     }
 }
 

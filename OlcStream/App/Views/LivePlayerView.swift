@@ -880,8 +880,12 @@ struct LivePlayerView: View {
                     ) {
                         showsChannelPanel = false
                         revealControls()
+                        let isLeaving = isFullscreen
                         if screen.isLandscape { Self.rotate(to: .portrait) }
-                        screen.fillsPortrait = !isFullscreen
+                        // Basıldığı an geçer, boyu yavaş yavaş büyümez.
+                        var instantly = Transaction()
+                        instantly.disablesAnimations = true
+                        withTransaction(instantly) { screen.fillsPortrait = !isLeaving }
                     }
                     if isUpright {
                         control("Yan çevir", "rotate.right") {

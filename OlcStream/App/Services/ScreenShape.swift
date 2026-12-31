@@ -13,6 +13,16 @@ final class ScreenShape {
     var isFull: Bool { isLandscape || fillsPortrait }
 }
 
+/// Kanal bütün ekranı kaplayınca kalkan parça. Tam ekrana yalnızca bu bakar, sayfanın kalanı yeniden kurulmaz.
+struct UnlessFull<Content: View>: View {
+    let hides: Bool
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        if !(hides && ScreenShape.shared.isFull) { content }
+    }
+}
+
 extension View {
     /// Bütün ekranı kaplayan sayfaya konur. Üstünde pencere açıkken alttaki sayfa ölçülmediği için oynatıcılarda da vardır.
     /// Sayfanın yalnızca bir bölümünü kaplayan oynatıcı ölçmez: dikeyde de eni boyundan büyüktür.

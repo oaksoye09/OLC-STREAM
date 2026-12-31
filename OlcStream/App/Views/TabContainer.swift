@@ -16,16 +16,14 @@ struct WideTabView<Page: View>: View {
     @State private var opened: Set<MainTab> = []
     /// Açık sekmenin düğmesine kaç kez yeniden basıldığı. Değişince o sekme baş sayfasına döner.
     @State private var returns: [MainTab: Int] = [:]
-    @State private var presence = PlayerPresence.shared
 
     private static var barHeight: CGFloat { 62 }
 
     var body: some View {
-        let showsBar = presence.openPlayers == 0
         ZStack {
             ForEach(tabs.filter { opened.contains($0) || $0 == selection }) { tab in
                 let isSelected = tab == selection
-                BarInset(height: showsBar ? Self.barHeight : 0, returns: returns[tab, default: 0], page: page(tab))
+                BarInset(height: Self.barHeight, isSelected: isSelected, returns: returns[tab, default: 0], page: page(tab))
                     .ignoresSafeArea()
                     .environment(\.isTabVisible, isSelected && isUncovered)
                     .opacity(isSelected ? 1 : 0)
@@ -35,7 +33,7 @@ struct WideTabView<Page: View>: View {
             }
         }
         .overlay(alignment: .bottom) {
-            if showsBar { bar.ignoresSafeArea(.keyboard) }
+            UnlessPlaying { bar.ignoresSafeArea(.keyboard) }
         }
         .onChange(of: selection, initial: true) { _, tab in opened.insert(tab) }
         .sensoryFeedback(.selection, trigger: selection)
@@ -70,30 +68,74 @@ struct WideTabView<Page: View>: View {
     }
 }
 
+/// Oynatıcı ekranı kaplayınca kalkan çubuk. Oynatıcıya yalnızca bu bakar, yoksa her geçişte bütün sekmeler yenilenirdi.
+private struct UnlessPlaying<Content: View>: View {
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        if PlayerPresence.shared.openPlayers == 0 { content }
+    }
+}
+
 /// `NavigationStack` kendi UIKit denetleyicisinde çizilir ve `safeAreaPadding`'i içeri geçirmez.
 /// Boşluk denetleyiciye verilince listeler, arama alanı ve radyo çubuğu alt çubuğun üstünde kalır.
 private struct BarInset<Page: View>: UIViewControllerRepresentable {
     let height: CGFloat
+    let isSelected: Bool
     let returns: Int
     let page: Page
 
+    /// Çubuğun boşluğunu sayfayı yenilemeden açıp kapatır. Gizli sekmelerin boşluğu, onlara geçilince düzelir.
+    @MainActor
     final class Coordinator {
         var returns: Int
-        init(returns: Int) { self.returns = returns }
+        var isSelected = false
+        private let height: CGFloat
+        private var showsBar = true
+        private weak var controller: UIViewController?
+
+        init(returns: Int, height: CGFloat) {
+            self.returns = returns
+            self.height = height
+        }
+
+        func follow(_ controller: UIViewController) {
+            self.controller = controller
+            controller.additionalSafeAreaInsets.bottom = height
+            watch()
+        }
+
+        private func watch() {
+            showsBar = withObservationTracking {
+                PlayerPresence.shared.openPlayers == 0
+            } onChange: { [weak self] in
+                // Haber değişiklikten hemen önce gelir.
+                Task { @MainActor [weak self] in self?.watch() }
+            }
+            fit()
+        }
+
+        func fit() {
+            let bottom = showsBar ? height : 0
+            guard isSelected, let controller, controller.additionalSafeAreaInsets.bottom != bottom else { return }
+            controller.additionalSafeAreaInsets.bottom = bottom
+        }
     }
 
-    func makeCoordinator() -> Coordinator { Coordinator(returns: returns) }
+    func makeCoordinator() -> Coordinator { Coordinator(returns: returns, height: height) }
 
     func makeUIViewController(context: Context) -> UIHostingController<AnyView> {
         let controller = UIHostingController(rootView: content(context))
         controller.view.backgroundColor = .clear
-        controller.additionalSafeAreaInsets.bottom = height
+        context.coordinator.isSelected = isSelected
+        context.coordinator.follow(controller)
         return controller
     }
 
     func updateUIViewController(_ controller: UIHostingController<AnyView>, context: Context) {
         controller.rootView = content(context)
-        if controller.additionalSafeAreaInsets.bottom != height { controller.additionalSafeAreaInsets.bottom = height }
+        context.coordinator.isSelected = isSelected
+        context.coordinator.fit()
         guard context.coordinator.returns != returns else { return }
         context.coordinator.returns = returns
         // Sayfa çizimi bitmeden gezinme değiştirilmez.
