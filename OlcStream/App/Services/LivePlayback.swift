@@ -424,6 +424,8 @@ final class LivePlayback {
             openLimit?.cancel()
             if !hasPlayed { applyTrackChoices() }
             hasPlayed = true
+            // Bazı oynatıcılar yayın açılmadan verilen ses ayarını tutmaz.
+            if isMuted { embedded?.isMuted = true }
             if let embedded { checkVideo(of: embedded) }
         case .ended, .failed: retry()
         }

@@ -841,8 +841,9 @@ struct LivePlayerView: View {
                 if playback.phase == .opening, !isFullscreen { ProgressView().tint(.white) }
                 Spacer()
                 ClockWeatherBadge { pick(.weather) }
-                HStack(spacing: 18) {
+                HStack(spacing: isFullscreen ? 18 : 14) {
                     EnhanceButton(isOpen: $isEnhancing, showsName: isFullscreen, pressed: revealControls) { enhancementLimits }
+                    soundButton
                     RatioButton(pressed: revealControls)
                     if isFullscreen || isRoot {
                         sourcePicker
@@ -936,6 +937,20 @@ struct LivePlayerView: View {
             playback.togglePause()
         }
         if isFullscreen, channels.count > 1 { control("Sonraki kanal", "forward.end.fill") { step(1) } }
+    }
+
+    /// Yalnızca yayının sesini kapatır, telefonun sesi değişmez. Kanal değişince de kapalı kalır.
+    private var soundButton: some View {
+        Button(
+            playback.isMuted ? "Sesi aç" : "Sesi kapat",
+            systemImage: playback.isMuted ? "speaker.slash.fill" : "speaker.wave.2.fill"
+        ) {
+            revealControls()
+            playback.isMuted.toggle()
+        }
+        .frame(minWidth: 32, minHeight: 32)
+        .contentShape(.rect)
+        .sensoryFeedback(.impact, trigger: playback.isMuted)
     }
 
     private func control(_ title: String, _ symbol: String, action: @escaping () -> Void) -> some View {
