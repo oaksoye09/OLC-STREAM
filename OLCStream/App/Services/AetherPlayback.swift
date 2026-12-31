@@ -47,6 +47,7 @@ final class AetherPlayback: EmbeddedPlayback {
         UIApplication.shared.isIdleTimerDisabled = true
         guard polling == nil else { return player.play() }
         opening = .now
+        player.setFloatsByItself(LiveSettings.floatsByItself)
         player.open(url, headers: StreamIdentity.userAgent(for: url).map { ["User-Agent": $0] } ?? [:])
         polling = Task { [weak self] in
             while !Task.isCancelled {
@@ -82,8 +83,37 @@ final class AetherPlayback: EmbeddedPlayback {
 
     func selectSubtitle(_ id: String?) { player?.selectSubtitle(id.flatMap { Int($0) }) }
 
+    // MARK: - Küçük pencere
+
+    var canFloat: Bool { (phase == .playing || phase == .paused) && FrameWindow.isSupported }
+    private(set) var isFloating = false
+
+    func toggleFloating() {
+        if isFloating { player?.stopFloating() } else { Task { _ = await float() } }
+    }
+
+    func float() async -> Bool {
+        guard await waits(4, for: { self.player?.canFloat == true }), let player else {
+            if self.player != nil { FloatNotice.shared.show("iPhone bu yayında küçük pencereye izin vermedi") }
+            return false
+        }
+        player.startFloating()
+        if await waits(3, for: { player.isFloating || player.floatError != nil }), player.isFloating { return true }
+        FloatNotice.shared.show("Küçük pencere açılmadı: \(player.floatError ?? "iPhone yanıt vermedi")")
+        return false
+    }
+
+    private func waits(_ seconds: Int, for isReady: () -> Bool) async -> Bool {
+        for _ in 0..<(seconds * 10) {
+            if isReady() { return true }
+            guard player != nil, (try? await Task.sleep(for: .milliseconds(100))) != nil else { return false }
+        }
+        return isReady()
+    }
+
     private func readState() {
         guard let player else { return }
+        update(\.isFloating, player.isFloating)
         player.refreshCaptions()
         time = player.time
         length = player.length

@@ -16,13 +16,17 @@ final class MPVPlayback: NSObject, EmbeddedPlayback {
     private(set) var audioTracks: [EmbeddedTrack] = []
     private(set) var subtitles: [EmbeddedTrack] = []
 
-    @ObservationIgnored let view: UIView
+    var view: UIView { surface }
+    @ObservationIgnored private let surface: MPVSurface
+    @ObservationIgnored private var window: FrameWindow!
     @ObservationIgnored var phaseChanged: ((EmbeddedPhase) -> Void)?
     @ObservationIgnored private var core: Core?
     @ObservationIgnored private var events: Task<Void, Never>?
     @ObservationIgnored private let url: URL
     @ObservationIgnored private var isLoaded = false
     @ObservationIgnored private var isPaused = false
+    @ObservationIgnored private var isHidden = false
+    @ObservationIgnored private var returnsToScreen = false
 
     /// mpv kapanana kadar çizeri de yaşamalıdır.
     private struct Core: @unchecked Sendable {
@@ -79,9 +83,13 @@ final class MPVPlayback: NSObject, EmbeddedPlayback {
 
     init(url: URL, opensFast: Bool, buffer: Int) {
         self.url = url
-        let surface = MPVSurface()
-        view = surface
+        let link = PlaybackLink()
+        let window = FrameWindow(setPlaying: { link.setPlaying($0) }, skip: { link.skip($0) })
+        self.window = window
+        surface = MPVSurface(window: window.screen)
         super.init()
+        link.playback = self
+        window.needsFrames = { [weak self] in self?.sendToWindow($0) }
         guard let handle = mpv_create() else { return }
         var options = [
             // Bu mpv kendi penceresini kuramaz, görüntüyü uygulamanın verdiği yüzeye çizer.
@@ -139,6 +147,8 @@ final class MPVPlayback: NSObject, EmbeddedPlayback {
             while !Task.isCancelled {
                 guard let self else { return }
                 readEvents()
+                if phase == .playing { window.prepare(size: videoSize) }
+                window.update(isPlaying: !isPaused, time: time, length: length)
                 try? await Task.sleep(for: .milliseconds(100))
             }
         }
@@ -153,6 +163,7 @@ final class MPVPlayback: NSObject, EmbeddedPlayback {
 
     func stop() {
         phaseChanged = nil
+        window.invalidate()
         events?.cancel()
         NotificationCenter.default.removeObserver(self)
         guard let core else { return }
@@ -176,13 +187,50 @@ final class MPVPlayback: NSObject, EmbeddedPlayback {
 
     /// Uygulama arkadayken ekrana çizmek yasaktır, ses sürer.
     @objc private func hideVideo() {
+        // Pencereye geçiş sürüyorsa bitmesi de burada beklenir.
         core?.painter.setActive(false)
+        guard !window.isOpen else { return }
+        isHidden = true
         set("vid", "no")
     }
 
     @objc private func showVideo() {
         core?.painter.setActive(true)
+        guard isHidden else { return }
+        isHidden = false
+        if returnsToScreen {
+            returnsToScreen = false
+            return sendToWindow(false)
+        }
         set("vid", "auto")
+    }
+
+    // MARK: - Küçük pencere
+
+    var canFloat: Bool { (phase == .playing || phase == .paused) && FrameWindow.isSupported }
+    var isFloating: Bool { window.isOpen }
+
+    func toggleFloating() {
+        if isFloating { window.close() } else { Task { _ = await window.open() } }
+    }
+
+    func float() async -> Bool { await window.open() }
+
+    /// Çizer değişirken mpv görüntüyü kapatır, sonra aynı parça yeniden açılır.
+    private func sendToWindow(_ isOn: Bool) {
+        guard let core else { return }
+        if !isOn, UIApplication.shared.applicationState == .background {
+            // Arka planda ekrana çizilemez, dönüş uygulama açılınca yapılır.
+            isHidden = true
+            returnsToScreen = true
+            return set("vid", "no")
+        }
+        let size = FrameFeed.fitted(videoSize)
+        surface.showsWindow(isOn)
+        set("vid", "no")
+        core.painter.send(to: isOn ? window.feed : nil, width: size.width, height: size.height) {
+            Task { @MainActor [weak self] in self?.set("vid", "auto") }
+        }
     }
 
     // MARK: - mpv

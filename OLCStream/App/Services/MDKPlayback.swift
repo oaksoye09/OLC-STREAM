@@ -2,6 +2,7 @@ import MetalKit
 import Observation
 import StreamCore
 import UIKit
+import mdk
 import swift_mdk
 
 /// MDK oynatıcısı. Olayları kendi iş parçacığından bildirdiği için durum düzenli aralıkla sorulur.
@@ -23,7 +24,8 @@ final class MDKPlayback: NSObject, EmbeddedPlayback, MTKViewDelegate {
     @ObservationIgnored private var isPaused = false
     @ObservationIgnored private var isEnhanced = false
 
-    var view: UIView { surface }
+    @ObservationIgnored let view = UIView()
+    @ObservationIgnored private var window: FrameWindow!
 
     @ObservationIgnored var isMuted = false {
         didSet { core?.player.mute = isMuted }
@@ -38,6 +40,8 @@ final class MDKPlayback: NSObject, EmbeddedPlayback, MTKViewDelegate {
 
     private struct Core: @unchecked Sendable {
         let player: swift_mdk.Player
+        /// Oynatıcının kendisini tutar, ondan sonra silinmelidir.
+        let frames: MDKFrames
         /// Oynatıcı görünümü sahiplenmeden kullanır, bu yüzden ondan önce silinmemelidir.
         let surface: MTKView
     }
@@ -56,10 +60,22 @@ final class MDKPlayback: NSObject, EmbeddedPlayback, MTKViewDelegate {
         surface = MTKView(frame: .zero, device: device)
         queue = device?.makeCommandQueue()
         super.init()
+        let link = PlaybackLink()
+        let window = FrameWindow(setPlaying: { link.setPlaying($0) }, skip: { link.skip($0) })
+        self.window = window
+        link.playback = self
+        view.backgroundColor = .black
+        view.isUserInteractionEnabled = false
         surface.backgroundColor = .black
-        surface.isUserInteractionEnabled = false
+        // Küçük pencerenin görünümü oynatıcının altında durur.
+        for part in [window.screen, surface] as [UIView] {
+            part.frame = view.bounds
+            part.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+            view.addSubview(part)
+        }
         guard let queue else { return }
-        let player = swift_mdk.Player()
+        let frames = MDKFrames(feed: window.feed)
+        guard let player = frames.makePlayer() else { return }
         player.videoDecoders = switch VideoDecoder.current {
         case .automatic: ["VT", "FFmpeg", "dav1d"]
         case .hardware: ["VT"]
@@ -74,7 +90,8 @@ final class MDKPlayback: NSObject, EmbeddedPlayback, MTKViewDelegate {
         }
         if let userAgent = StreamIdentity.userAgent(for: url) { player.setProperty(name: "avio.user_agent", value: userAgent) }
         player.media = url.absoluteString
-        core = Core(player: player, surface: surface)
+        core = Core(player: player, frames: frames, surface: surface)
+        window.needsFrames = { [weak self] in self?.sendToWindow($0) }
         surface.delegate = self
     }
 
@@ -104,6 +121,7 @@ final class MDKPlayback: NSObject, EmbeddedPlayback, MTKViewDelegate {
 
     func stop() {
         phaseChanged = nil
+        window.invalidate()
         polling?.cancel()
         surface.delegate = nil
         surface.isPaused = true
@@ -114,6 +132,7 @@ final class MDKPlayback: NSObject, EmbeddedPlayback, MTKViewDelegate {
         DispatchQueue.global(qos: .userInitiated).async {
             core.player.state = .Stopped
             _ = core.player.waitFor(.Stopped, timeout: 5_000)
+            core.frames.close()
             DispatchQueue.main.async { _ = core.surface }
         }
     }
@@ -150,6 +169,8 @@ final class MDKPlayback: NSObject, EmbeddedPlayback, MTKViewDelegate {
 
     private func readState() {
         guard let player = core?.player else { return }
+        if phase == .playing { window.prepare(size: videoSize) }
+        window.update(isPlaying: !isPaused, time: time, length: length)
         let status = player.mediaStatus.rawValue
         if status & Status.invalid != 0 { return change(to: .failed) }
         if status & Status.end != 0 { return change(to: .ended) }
@@ -202,6 +223,25 @@ final class MDKPlayback: NSObject, EmbeddedPlayback, MTKViewDelegate {
         phaseChanged?(next)
     }
 
+    // MARK: - Küçük pencere
+
+    var canFloat: Bool { (phase == .playing || phase == .paused) && FrameWindow.isSupported }
+    var isFloating: Bool { window.isOpen }
+
+    func toggleFloating() {
+        if isFloating { window.close() } else { Task { _ = await window.open() } }
+    }
+
+    func float() async -> Bool { await window.open() }
+
+    private func sendToWindow(_ isOn: Bool) {
+        guard let core else { return }
+        core.frames.show(isOn ? FrameFeed.fitted(videoSize) : nil)
+        // Pencere açıkken ekrana ayrıca çizilmez, arka planda çizmek de yasaktır.
+        surface.isPaused = isOn
+        surface.isHidden = isOn
+    }
+
     // MARK: - Çizim
 
     func mtkView(_ view: MTKView, drawableSizeWillChange size: CGSize) {
@@ -214,5 +254,76 @@ final class MDKPlayback: NSObject, EmbeddedPlayback, MTKViewDelegate {
         else { return }
         buffer.present(drawable)
         buffer.commit()
+    }
+}
+
+/// MDK'nın çözdüğü kareleri küçük pencereye verir. Swift paketi kare olayını açmadığı için oynatıcının C arayüzü kullanılır.
+private final class MDKFrames: @unchecked Sendable {
+    private let feed: FrameFeed
+    private let lock = NSLock()
+    private var api: UnsafePointer<mdkPlayerAPI>?
+    private var player: swift_mdk.Player?
+    private var size: (width: Int, height: Int)?
+    private var isListening = false
+
+    init(feed: FrameFeed) {
+        self.feed = feed
+    }
+
+    deinit {
+        player = nil
+        if api != nil { mdkPlayerAPI_delete(&api) }
+    }
+
+    func makePlayer() -> swift_mdk.Player? {
+        api = mdkPlayerAPI_new()
+        player = api.map { swift_mdk.Player($0) }
+        return player
+    }
+
+    /// `nil` kareleri durdurur.
+    func show(_ size: (width: Int, height: Int)?) {
+        lock.lock()
+        self.size = size
+        let starts = size != nil && !isListening
+        if starts { isListening = true }
+        lock.unlock()
+        guard starts, let api else { return }
+        var callback = mdkVideoCallback()
+        callback.cb = { frame, _, context in
+            guard let frame = frame?.pointee, let context else { return 0 }
+            Unmanaged<MDKFrames>.fromOpaque(context).takeUnretainedValue().received(frame)
+            return 0
+        }
+        callback.opaque = Unmanaged.passUnretained(self).toOpaque()
+        api.pointee.onVideo(api.pointee.object, callback)
+    }
+
+    /// Oynatıcı durduktan sonra çağrılır.
+    func close() {
+        show(nil)
+        if isListening, let api { api.pointee.onVideo(api.pointee.object, mdkVideoCallback()) }
+    }
+
+    private func received(_ frame: UnsafeMutablePointer<mdkVideoFrameAPI>) {
+        lock.lock()
+        let size = size
+        lock.unlock()
+        guard let size, let api, frame.pointee.width(frame.pointee.object, -1) > 0 else { return }
+        let time = frame.pointee.timestamp(frame.pointee.object)
+        let delay = time - Double(api.pointee.position(api.pointee.object)) / 1000
+        guard let made = frame.pointee.to(frame.pointee.object, MDK_PixelFormat_BGRA, Int32(size.width), Int32(size.height))
+        else { return }
+        var picture: UnsafeMutablePointer<mdkVideoFrameAPI>? = made
+        defer { if made != frame { mdkVideoFrameAPI_delete(&picture) } }
+        let width = Int(made.pointee.width(made.pointee.object, 0))
+        let height = Int(made.pointee.height(made.pointee.object, 0))
+        guard width > 0, height > 0, let source = made.pointee.bufferData(made.pointee.object, 0) else { return }
+        let line = Int(made.pointee.bytesPerLine(made.pointee.object, 0))
+        // Kare gösterileceği andan önce gelir. Saat uyuşmuyorsa beklenmez.
+        feed.draw(width: width, height: height, delay: (0...1).contains(delay) ? delay : 0) { address, stride in
+            for row in 0..<height { memcpy(address + row * stride, source + row * line, min(line, stride)) }
+            return true
+        }
     }
 }

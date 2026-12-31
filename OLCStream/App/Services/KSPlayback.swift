@@ -66,9 +66,14 @@ final class KSPlayback: EmbeddedPlayback {
             video: name(video), audio: name(audio), bitrate: Double((video?.bitRate ?? 0) + (audio?.bitRate ?? 0)))
     }
     @ObservationIgnored private var isPaused = false
+    /// Ana ekrana dönünce küçük pencere kendiliğinden açılsın mı.
+    @ObservationIgnored private let floatsByItself = LiveSettings.floatsByItself
     @ObservationIgnored private var isPrepared = false
     @ObservationIgnored private var isStopped = false
     @ObservationIgnored private var floating: Task<Void, Never>?
+    /// KSPlayer kendi penceresini açamazsa aynı kareler buradan gösterilir.
+    @ObservationIgnored private var window: FrameWindow!
+    @ObservationIgnored private var frames: Task<Void, Never>?
 
     init(url: URL, opensFast: Bool, buffer: Int) {
         let options = StreamOptions()
@@ -82,6 +87,13 @@ final class KSPlayback: EmbeddedPlayback {
         player = KSMEPlayer(url: url, options: options)
         view.backgroundColor = .black
         view.isUserInteractionEnabled = false
+        let link = PlaybackLink()
+        window = FrameWindow(setPlaying: { link.setPlaying($0) }, skip: { link.skip($0) })
+        link.playback = self
+        window.screen.frame = view.bounds
+        window.screen.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        view.addSubview(window.screen)
+        window.needsFrames = { [weak self] in self?.sendToWindow($0) }
         player.delegate = self
         player.contentMode = .scaleAspectFit
         if let video = player.view {
@@ -121,6 +133,8 @@ final class KSPlayback: EmbeddedPlayback {
         phaseChanged = nil
         clock?.cancel()
         floating?.cancel()
+        frames?.cancel()
+        window.invalidate()
         if player.pipController?.isPictureInPictureActive == true {
             player.pipController?.stopPictureInPicture()
         }
@@ -163,13 +177,49 @@ final class KSPlayback: EmbeddedPlayback {
 
     func toggleFloating() {
         if isFloating {
+            window.close()
             player.pipController?.stopPictureInPicture()
         } else {
             floatWhenPossible()
         }
     }
 
-    var isFloating: Bool { player.pipController?.isPictureInPictureActive == true }
+    var isFloating: Bool { window.isOpen || player.pipController?.isPictureInPictureActive == true }
+
+    /// Önce KSPlayer'ın kendi penceresi denenir, açılmazsa kareleri biz gösteririz.
+    func float() async -> Bool {
+        if await opens(within: 2, { self.player.pipController?.isPictureInPicturePossible == true }) {
+            player.pipController?.startPictureInPicture()
+            if await opens(within: 2, { self.isFloating }) { return true }
+        }
+        guard !isStopped else { return false }
+        window.prepare(size: videoSize, opensByItself: false)
+        return await window.open()
+    }
+
+    private func opens(within seconds: Int, _ isReady: () -> Bool) async -> Bool {
+        for _ in 0..<(seconds * 10) {
+            if isReady() { return true }
+            guard !isStopped, (try? await Task.sleep(for: .milliseconds(100))) != nil else { return false }
+        }
+        return isReady()
+    }
+
+    private func sendToWindow(_ isOn: Bool) {
+        frames?.cancel()
+        guard isOn else { return }
+        frames = Task { [weak self] in
+            var last: CVPixelBuffer?
+            while !Task.isCancelled {
+                guard let self else { return }
+                if let next = player.videoOutput?.pixelBuffer?.cvPixelBuffer, next !== last {
+                    last = next
+                    window.feed.show(next)
+                }
+                try? await Task.sleep(for: .milliseconds(15))
+            }
+        }
+    }
 
     /// Pencere ilk görüntüden sonra açılabilir, o yüzden kısa süre beklenir.
     func floatWhenPossible() {
@@ -177,8 +227,9 @@ final class KSPlayback: EmbeddedPlayback {
         floating = Task { [weak self] in
             for _ in 0..<75 {
                 guard !Task.isCancelled, let self, !isFloating else { return }
-                if phase == .playing, let window = player.pipController, window.isPictureInPicturePossible {
-                    return window.startPictureInPicture()
+                if phase == .playing {
+                    _ = await float()
+                    return
                 }
                 try? await Task.sleep(for: .milliseconds(200))
             }
@@ -188,6 +239,11 @@ final class KSPlayback: EmbeddedPlayback {
     private func updateTime() {
         time = player.currentPlaybackTime
         length = max(player.duration, 0)
+        window.update(isPlaying: !isPaused, time: time, length: length)
+        // Görüntünün biçimi değişince KSPlayer pencereyi yeniden kurar ve bu ayar kaybolur.
+        if phase == .playing, let own = player.pipController, own.canStartPictureInPictureAutomaticallyFromInline != floatsByItself {
+            own.canStartPictureInPictureAutomaticallyFromInline = floatsByItself
+        }
     }
 
     private func change(to next: EmbeddedPhase) {
@@ -205,8 +261,6 @@ extension KSPlayback: MediaPlayerDelegate {
     func changeLoadState(player: some MediaPlayerProtocol) {
         guard player.playbackState == .playing else { return }
         change(to: player.loadState == .playable ? .playing : .opening)
-        // Ana ekrana dönünce küçük pencere kendiliğinden açılır.
-        self.player.pipController?.canStartPictureInPictureAutomaticallyFromInline = LiveSettings.floatsByItself
     }
 
     func changeBuffering(player: some MediaPlayerProtocol, progress: Int) {}
