@@ -149,20 +149,37 @@ public struct Catalog: Sendable {
             let count = known.count { $0 == .movies }
             return count >= 3 && count * 2 > known.count && count * 4 >= section.items.count
         }.map(\.id))
-        /// Önce hesabın verdiği kategori, sonra aynı kanalın öteki hesaplardaki kategorisi, en son kanalın adı.
+        /// Hesabın kanalı koyduğu kategorinin türü. Kategori tek bir türü anlatmıyorsa boştur.
+        func placed(_ item: MediaItem) -> LiveGroup? {
+            guard let own = candidates[sectionID(item)], own.count == 1 else { return nil }
+            // Spor kategorisinin içindeki film ve çocuk kanalları sporla listelenmez.
+            guard own[0] == .sport else { return own[0] }
+            return item.isFilmChannel ? .movies : LiveGroup.strayFromSport(item.name) ?? .sport
+        }
+        /// Hesaplar aynı kanalı farklı türlere koyduysa çoğunluğun dediği olur. Eşitlikte kanalın adına bakılır.
+        func agreed(_ item: MediaItem, placed own: LiveGroup) -> LiveGroup {
+            guard own != .abroad, own != .radio, let variants = variantsByID[item.id] else { return own }
+            var votes: [LiveGroup: Set<UUID?>] = [:]
+            for variant in variants {
+                guard let group = placed(variant), group != .abroad, group != .radio else { continue }
+                votes[group, default: []].insert(variant.sourceID)
+            }
+            guard votes.count > 1, let most = votes.values.map(\.count).max() else { return own }
+            let leaders = LiveGroup.allCases.filter { votes[$0]?.count == most }
+            if leaders.count == 1 { return leaders[0] }
+            // "Ulusal" her şeyin konduğu kategori olduğu için eşitlikte öteki tür seçilir.
+            return leaders.first { $0 == LiveGroup(channelName: item.name) } ?? leaders.first { $0 != .national } ?? own
+        }
+        /// Önce hesapların verdiği kategori, en son kanalın adı.
         func group(of item: MediaItem) -> LiveGroup {
             let id = sectionID(item)
             let own = candidates[id] ?? []
-            // Spor kategorisinin içindeki film kanalları da filmlerle listelenir.
-            if own.count == 1 {
-                // Hesaplar "Ulusal"a bütün türleri doldurur: Nat Geo Wild, MovieSmart, Semerkand.
-                if own[0] == .national { return LiveGroup.strayFromNational(item.name) ?? .national }
-                guard own[0] == .sport else { return own[0] }
-                return item.isFilmChannel ? .movies : LiveGroup.strayFromSport(item.name) ?? .sport
-            }
+            if let placed = placed(item) { return agreed(item, placed: placed) }
             guard isLive, !adult.contains(id) else { return .other }
             for variant in variantsByID[item.id] ?? [] {
-                if let known = candidates[sectionID(variant)], known.count == 1, own.isEmpty || own.contains(known[0]) { return known[0] }
+                if let known = candidates[sectionID(variant)], known.count == 1, own.isEmpty || own.contains(known[0]) {
+                    return own.isEmpty ? agreed(variant, placed: known[0]) : known[0]
+                }
             }
             let name = named(item)
             // "Sinema ve Belgesel" gibi kategorilerde adı başka bir şey söylemeyen kanal filmlerle listelenir.

@@ -237,12 +237,6 @@ public enum LiveGroup: String, CaseIterable, Sendable {
         return [.kids, .documentary, .music, .religion].contains(group) ? group : nil
     }
 
-    /// Hesabın ulusal kategorisine karışmış, adından türü belli olan kanal: "Nat Geo Wild", "NTV".
-    static func strayFromNational(_ name: String) -> LiveGroup? {
-        guard let group = LiveGroup(channelName: name), group != .abroad else { return nil }
-        return group
-    }
-
     /// Sonunda "TV" yazsa da yazmasa da aynı olan kanallar: "Now" ile "Now TV", "Star" ile "Star TV".
     static let namesWithOptionalTV: Set<String> = Set(channels.keys.compactMap { name in
         guard name.hasSuffix(" tv") else { return nil }
