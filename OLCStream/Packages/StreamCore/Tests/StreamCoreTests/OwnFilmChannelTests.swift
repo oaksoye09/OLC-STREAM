@@ -111,14 +111,8 @@ import Testing
             ["Sinema TV", "Warner TV"], ["Babam ve Oğlum", "Hababam Sınıfı"], ["7/24 Adile Naşit", "Kemal Sunal"],
             ["Kurtlar Vadisi", "TR: Güzel Köylü", "Dizi Smart Max"],
         ])
-        #expect(films.channels == films.parts.flatMap { $0 })
-    }
-
-    @Test func beinChannelsLeadSports() throws {
-        let names = ["A Spor", "beIN MAX 1", "TR: beIN SPORTS 2 HD", "S Sport", "B**n Sp*rts 1 FHD", "beIN Sports Haber", "TRT Spor", "beINSPORTS 3"]
-        let catalog = Catalog(merging: [account(paris, category: "TR: Spor", channels: names)])
-        let sport = try #require(catalog.liveSections.first { $0.group == .sport }).channels.map(\.name)
-        #expect(sport == ["TR: beIN SPORTS 2 HD", "B**n Sp*rts 1 FHD", "beINSPORTS 3", "beIN MAX 1", "beIN Sports Haber", "A Spor", "S Sport", "TRT Spor"])
+        // Seçim yapılmayınca bölümlere ayrılmaz, hesabın sırası durur.
+        #expect(films.channels.map(\.name) == names)
     }
 
     /// Hesap "Tabii Çocuk"u spora koyduysa orada kalır.
@@ -143,10 +137,10 @@ import Testing
         #expect(shown(.news, [second, third, first]) == ["halktv", "ntv"])
     }
 
-    @Test func beinSportsStayFirstInSports() {
+    @Test func sportsKeepTheAccountOrder() {
         let names = ["TR: Tivibu Spor", "TR: beIN Sports 2", "TR: beIN Sports Haber", "TR: beIN Sports 1", "TR: A Spor"]
         let sport = Catalog(merging: [account(paris, category: "Spor", channels: names)]).liveSections.first { $0.group == .sport }
-        #expect(sport?.channels.map(\.name) == ["TR: beIN Sports 2", "TR: beIN Sports 1", "TR: beIN Sports Haber", "TR: Tivibu Spor", "TR: A Spor"])
+        #expect(sport?.channels.map(\.name) == names)
     }
 
     /// Hesapta olmayan "Diğer" kategorisi uydurulmaz, tanınmayan kategori kendi adıyla durur.
@@ -164,11 +158,11 @@ import Testing
         #expect(catalog.channels(in: .sport).map(\.name) == ["Tabii Spor 1", "Tabii Spor 2"])
     }
 
-    @Test func beinOfTheFirstAccountComesFirst() {
+    @Test func sportsJoinInAccountOrder() {
         let sport = Catalog(merging: [
             account(paris, category: "Spor", channels: ["S Sport", "HD: beIN Sports 1", "HD: beIN Sports 2"]),
             account(ev, category: "Spor", channels: ["HEVC: beIN Sport 1", "TR: beIN Sports 4K | RAW", "beIN Sports 3"]),
         ]).liveSections.first
-        #expect(sport?.channels.map(\.name) == ["HD: beIN Sports 1", "HD: beIN Sports 2", "beIN Sports 3", "TR: beIN Sports 4K | RAW", "S Sport"])
+        #expect(sport?.channels.map(\.name) == ["S Sport", "HD: beIN Sports 1", "HD: beIN Sports 2", "TR: beIN Sports 4K | RAW", "beIN Sports 3"])
     }
 }

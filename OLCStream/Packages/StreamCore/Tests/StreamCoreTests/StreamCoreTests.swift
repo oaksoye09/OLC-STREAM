@@ -152,6 +152,8 @@ private func client(_ responses: [String: String]) throws -> XtreamClient {
         let catalog = Catalog(categories: [MediaCategory(id: "1", name: "Haber")], items: items + [news])
         #expect(catalog.liveSections.map(\.title).contains("Kanallar") == false)
         #expect(catalog.item(id: "4") != nil)
+        let sport = MediaItem(id: "s", kind: .live, name: "TR: beIN Sports 1", categoryID: Catalog.uncategorizedID, remoteID: 8)
+        #expect(Catalog(categories: [], items: [sport]).liveSections.map(\.group) == [.sport])
         // Hesabın kendi kategorisine koyduğu Realbox yerinde kalır.
         let placed = items.map { MediaItem(id: $0.id, kind: .live, name: $0.name, categoryID: "v", remoteID: 1) }
         #expect(Catalog(categories: [MediaCategory(id: "v", name: "VIP")], items: placed).liveSections.map(\.title) == ["VIP"])
@@ -328,7 +330,7 @@ private func client(_ responses: [String: String]) throws -> XtreamClient {
             ])
         func names(_ group: LiveGroup) -> [String] { catalog.liveSections.first { $0.group == group }?.channels.map(\.name) ?? [] }
         #expect(names(.movies).isEmpty)
-        #expect(names(.sport) == ["beIN Sports 1", "beIN Movies Stars"])
+        #expect(names(.sport) == ["beIN Movies Stars", "beIN Sports 1"])
         #expect(catalog.liveSections.map(\.title) == ["Spor", "4K", "FHD", "Karma"])
         #expect(catalog.liveSections.flatMap(\.sections).count == 4)
         let film = item("Movie Smart", "Karma")
@@ -393,8 +395,7 @@ private func client(_ responses: [String: String]) throws -> XtreamClient {
         ])
         let sport = try #require(catalog.liveSections.first { $0.group == .sport })
         #expect(sport.sections.count == 2)
-        #expect(sport.channels.first?.name == "TR: beIN Sports 2")
-        #expect(sport.channels[1].name == "beIN Sports 1")
+        #expect(sport.channels.map(\.name) == ["TR: S Sport 1", "TR: beIN Sports 2", "beIN Sports 1"])
         #expect(catalog.channels(around: sport.channels[0]) == sport.channels)
         #expect(Set(sport.channels.map(\.id)).count == sport.channels.count)
     }
