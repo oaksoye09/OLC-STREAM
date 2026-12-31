@@ -1,6 +1,7 @@
 import AVFoundation
 internal import AetherEngine
 import AetherKit
+import Combine
 import UIKit
 
 @objc(OLCAetherFactory)
@@ -17,10 +18,14 @@ final class EnginePlayer: AetherPlayer {
     private let picture: AetherPlayerView
     private var loading: Task<Void, Never>?
     private var hasFailed = false
+    private let window: PictureInPictureSession
+    private var windowEvents: AnyCancellable?
+    private(set) var floatError: String?
 
     init?() {
         guard let engine = try? AetherEngine() else { return nil }
         self.engine = engine
+        window = PictureInPictureSession(engine: engine)
         picture = AetherPlayerView(frame: .zero)
         captions = CaptionLayer(frame: .zero)
         let container = UIView()
@@ -33,6 +38,10 @@ final class EnginePlayer: AetherPlayer {
         }
         view = container
         engine.bind(view: picture)
+        windowEvents = window.events.sink { [weak self] event in
+            guard case .failedToStart(let reason) = event else { return }
+            Task { @MainActor [weak self] in self?.floatError = reason }
+        }
     }
 
     func open(_ url: URL, headers: [String: String]) {
@@ -51,6 +60,9 @@ final class EnginePlayer: AetherPlayer {
 
     func stop() {
         loading?.cancel()
+        windowEvents = nil
+        window.canStartAutomaticallyFromInline = false
+        window.stop()
         engine.stop(finalTeardown: true)
         engine.unbind(view: picture)
     }
@@ -58,6 +70,17 @@ final class EnginePlayer: AetherPlayer {
     func seek(to seconds: Double) {
         Task { [engine] in await engine.seek(to: seconds) }
     }
+
+    var canFloat: Bool { window.isPossible }
+    var isFloating: Bool { window.isActive }
+    func setFloatsByItself(_ value: Bool) { window.canStartAutomaticallyFromInline = value }
+
+    func startFloating() {
+        floatError = nil
+        window.start()
+    }
+
+    func stopFloating() { window.stop() }
 
     func setMuted(_ isMuted: Bool) { engine.volume = isMuted ? 0 : 1 }
     func setRate(_ rate: Float) { engine.setRate(rate) }

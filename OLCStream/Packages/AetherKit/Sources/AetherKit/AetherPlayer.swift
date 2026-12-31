@@ -56,6 +56,15 @@ public protocol AetherPlayer: AnyObject {
     func selectAudio(_ id: Int)
     func selectSubtitle(_ id: Int?)
     func refreshCaptions()
+
+    /// Küçük pencere. Görüntü gelmeden `canFloat` yanlıştır.
+    var canFloat: Bool { get }
+    var isFloating: Bool { get }
+    /// Son denemede iPhone'un verdiği neden.
+    var floatError: String? { get }
+    func setFloatsByItself(_ value: Bool)
+    func startFloating()
+    func stopFloating()
 }
 
 public protocol AetherFactory: AnyObject {

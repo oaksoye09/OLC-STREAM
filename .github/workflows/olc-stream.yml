@@ -122,7 +122,7 @@ jobs:
           pad=$(xcrun simctl list devices available -j | jq -r '[.devices[][] | select(.name | startswith("iPad"))][0].udid')
           limit 240 xcrun simctl bootstatus "$pad" -b || true
           limit 60 xcrun simctl install "$pad" build/Build/Products/Debug-iphonesimulator/OLCStream.app || true
-          for screen in ksplayer vlc mdk; do
+          for screen in ksplayer vlc mdk mpv aether; do
             limit 60 xcrun simctl launch --terminate-running-process "$pad" com.oaksoye09.OlcStream -ekran "$screen" -oynatici "$screen" -kucukPencere YES || continue
             sleep 18
             limit 30 xcrun simctl io "$pad" screenshot "goruntu/pip-$screen-acik.png" || true

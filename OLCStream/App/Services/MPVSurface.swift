@@ -7,7 +7,7 @@ import libmpv
 final class MPVSurface: UIView {
     let painter: MPVPainter
 
-    init() {
+    init(window: FrameScreen) {
         let layer = CAEAGLLayer()
         painter = MPVPainter(layer: layer)
         super.init(frame: .zero)
@@ -15,11 +15,19 @@ final class MPVSurface: UIView {
         isUserInteractionEnabled = false
         layer.isOpaque = true
         layer.contentsScale = UITraitCollection.current.displayScale
+        // Küçük pencere açıkken mpv'nin katmanı gizlenir ve alttaki kareler görünür.
+        window.frame = bounds
+        window.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        addSubview(window)
         self.layer.addSublayer(layer)
     }
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError() }
+
+    func showsWindow(_ isOn: Bool) {
+        painter.layer.isHidden = isOn
+    }
 
     override func layoutSubviews() {
         super.layoutSubviews()
@@ -42,6 +50,9 @@ final class MPVPainter: @unchecked Sendable {
     private var width: GLint = 0
     private var height: GLint = 0
     private var isActive = true
+    private var player: OpaquePointer?
+    /// Doluysa kareler ekran yerine küçük pencereye verilir. Orada OpenGL kullanılmaz, arka planda da çalışır.
+    private var window: (feed: FrameFeed, width: Int, height: Int)?
 
     init(layer: CAEAGLLayer) {
         self.layer = layer
@@ -52,29 +63,66 @@ final class MPVPainter: @unchecked Sendable {
             guard let gl, EAGLContext.setCurrent(gl) else { return false }
             glGenFramebuffers(1, &frame)
             glGenRenderbuffers(1, &color)
-            var functions = mpv_opengl_init_params(
-                get_proc_address: { _, name in
-                    guard let name else { return nil }
-                    return dlsym(MPVPainter.library, name)
-                }, get_proc_address_ctx: nil)
-            let result = "opengl".withCString { api in
-                withUnsafeMutablePointer(to: &functions) { functions in
-                    var parameters = [
-                        mpv_render_param(type: MPV_RENDER_PARAM_API_TYPE, data: UnsafeMutableRawPointer(mutating: api)),
-                        mpv_render_param(type: MPV_RENDER_PARAM_OPENGL_INIT_PARAMS, data: UnsafeMutableRawPointer(functions)),
-                        mpv_render_param(type: MPV_RENDER_PARAM_INVALID, data: nil),
-                    ]
-                    return mpv_render_context_create(&renderer, player, &parameters)
-                }
+            self.player = player
+            return connect()
+        }
+    }
+
+    /// mpv'nin çizerini ekran ya da pencere için kurar.
+    private func connect() -> Bool {
+        guard let player else { return false }
+        if window != nil {
+            let result = "sw".withCString { api in
+                var parameters = [
+                    mpv_render_param(type: MPV_RENDER_PARAM_API_TYPE, data: UnsafeMutableRawPointer(mutating: api)),
+                    mpv_render_param(type: MPV_RENDER_PARAM_INVALID, data: nil),
+                ]
+                return mpv_render_context_create(&renderer, player, &parameters)
             }
-            guard result >= 0, let renderer else { return false }
-            mpv_render_context_set_update_callback(
-                renderer,
-                { context in
-                    guard let context else { return }
-                    Unmanaged<MPVPainter>.fromOpaque(context).takeUnretainedValue().frameReady()
-                }, Unmanaged.passUnretained(self).toOpaque())
-            return true
+            return listen(result)
+        }
+        var functions = mpv_opengl_init_params(
+            get_proc_address: { _, name in
+                guard let name else { return nil }
+                return dlsym(MPVPainter.library, name)
+            }, get_proc_address_ctx: nil)
+        let result = "opengl".withCString { api in
+            withUnsafeMutablePointer(to: &functions) { functions in
+                var parameters = [
+                    mpv_render_param(type: MPV_RENDER_PARAM_API_TYPE, data: UnsafeMutableRawPointer(mutating: api)),
+                    mpv_render_param(type: MPV_RENDER_PARAM_OPENGL_INIT_PARAMS, data: UnsafeMutableRawPointer(functions)),
+                    mpv_render_param(type: MPV_RENDER_PARAM_INVALID, data: nil),
+                ]
+                return mpv_render_context_create(&renderer, player, &parameters)
+            }
+        }
+        return listen(result)
+    }
+
+    private func listen(_ result: CInt) -> Bool {
+        guard result >= 0, let renderer else { return false }
+        mpv_render_context_set_update_callback(
+            renderer,
+            { context in
+                guard let context else { return }
+                Unmanaged<MPVPainter>.fromOpaque(context).takeUnretainedValue().frameReady()
+            }, Unmanaged.passUnretained(self).toOpaque())
+        return true
+    }
+
+    /// Kareleri pencereye çevirir, `nil` ekrana döndürür. mpv bu sırada görüntüyü kapatır,
+    /// `done` gelince görüntü parçası yeniden seçilmelidir.
+    func send(to feed: FrameFeed?, width: Int, height: Int, done: @escaping @Sendable () -> Void) {
+        queue.async { [self] in
+            guard player != nil, let gl, EAGLContext.setCurrent(gl) else { return }
+            if let renderer {
+                mpv_render_context_set_update_callback(renderer, nil, nil)
+                mpv_render_context_free(renderer)
+            }
+            renderer = nil
+            window = feed.map { ($0, width, height) }
+            _ = connect()
+            done()
         }
     }
 
@@ -87,6 +135,7 @@ final class MPVPainter: @unchecked Sendable {
                 mpv_render_context_free(renderer)
             }
             renderer = nil
+            player = nil
             glDeleteFramebuffers(1, &frame)
             glDeleteRenderbuffers(1, &color)
             EAGLContext.setCurrent(nil)
@@ -104,7 +153,7 @@ final class MPVPainter: @unchecked Sendable {
 
     func resize() {
         queue.async { [self] in
-            guard isActive, let gl, EAGLContext.setCurrent(gl) else { return }
+            guard isActive, player != nil, let gl, EAGLContext.setCurrent(gl) else { return }
             glBindFramebuffer(GLenum(GL_FRAMEBUFFER), frame)
             glBindRenderbuffer(GLenum(GL_RENDERBUFFER), color)
             guard gl.renderbufferStorage(Int(GL_RENDERBUFFER), from: layer) else {
@@ -128,6 +177,7 @@ final class MPVPainter: @unchecked Sendable {
     }
 
     private func draw() {
+        if let window { return draw(in: window) }
         guard isActive, width > 0, height > 0, let renderer, let gl, EAGLContext.setCurrent(gl) else { return }
         var target = mpv_opengl_fbo(fbo: Int32(frame), w: width, h: height, internal_format: 0)
         var isFlipped: CInt = 1
@@ -143,6 +193,29 @@ final class MPVPainter: @unchecked Sendable {
         }
         glBindRenderbuffer(GLenum(GL_RENDERBUFFER), color)
         gl.presentRenderbuffer(Int(GL_RENDERBUFFER))
+        mpv_render_context_report_swap(renderer)
+    }
+
+    private func draw(in window: (feed: FrameFeed, width: Int, height: Int)) {
+        guard let renderer else { return }
+        window.feed.draw(width: window.width, height: window.height) { address, stride in
+            var size = [CInt(window.width), CInt(window.height)]
+            var stride = stride
+            return "bgr0".withCString { format in
+                size.withUnsafeMutableBytes { size in
+                    withUnsafeMutablePointer(to: &stride) { stride in
+                        var parameters = [
+                            mpv_render_param(type: MPV_RENDER_PARAM_SW_SIZE, data: size.baseAddress),
+                            mpv_render_param(type: MPV_RENDER_PARAM_SW_FORMAT, data: UnsafeMutableRawPointer(mutating: format)),
+                            mpv_render_param(type: MPV_RENDER_PARAM_SW_STRIDE, data: UnsafeMutableRawPointer(stride)),
+                            mpv_render_param(type: MPV_RENDER_PARAM_SW_POINTER, data: address),
+                            mpv_render_param(type: MPV_RENDER_PARAM_INVALID, data: nil),
+                        ]
+                        return mpv_render_context_render(renderer, &parameters) >= 0
+                    }
+                }
+            }
+        }
         mpv_render_context_report_swap(renderer)
     }
 
