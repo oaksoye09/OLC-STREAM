@@ -958,9 +958,9 @@ final class RadioPlayer {
             let found = await ArtistArtwork(http: URLSessionFetcher()).artwork(for: artist, title: title)
             guard !Task.isCancelled, let self, self.station == station, let found else { return }
             self.artistArtwork[key] = found
-            if await LockScreenArtwork.load(found), self.station == station {
-                self.updateLockScreen()
-            }
+            // Kilit ekranına inmese de widget kendi yolundan dener.
+            _ = await LockScreenArtwork.load(found)
+            if self.station == station { self.updateLockScreen() }
         }
     }
 

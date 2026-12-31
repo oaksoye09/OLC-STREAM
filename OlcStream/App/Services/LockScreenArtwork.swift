@@ -6,6 +6,19 @@ import UIKit
 @MainActor
 enum LockScreenArtwork {
     nonisolated(unsafe) private static let cache = NSCache<NSURL, UIImage>()
+    /// Aynı resimlerin inen halleri. Radyo widget'ı da bunları kullanır, böylece ikisinde aynı resim görünür.
+    nonisolated(unsafe) private static let downloads: NSCache<NSURL, NSData> = {
+        let cache = NSCache<NSURL, NSData>()
+        cache.totalCostLimit = 20_000_000
+        return cache
+    }()
+
+    static func downloaded(_ url: URL) -> Data? { downloads.object(forKey: url as NSURL) as Data? }
+
+    private static func keep(_ image: UIImage, _ data: Data, for url: URL) {
+        cache.setObject(image, forKey: url as NSURL)
+        downloads.setObject(data as NSData, forKey: url as NSURL, cost: data.count)
+    }
 
     /// Resim inene kadar veya hiç yokken uygulamanın seçilen simgesi görünür.
     static func ready(for url: URL?) -> MPMediaItemArtwork? {
@@ -27,7 +40,7 @@ enum LockScreenArtwork {
         guard let url, cache.object(forKey: url as NSURL) == nil,
             let data = try? await URLSession.shared.data(from: url).0, let image = UIImage(data: data)
         else { return false }
-        cache.setObject(image, forKey: url as NSURL)
+        keep(image, data, for: url)
         return true
     }
 }
@@ -43,7 +56,7 @@ extension LockScreenArtwork {
         else { return false }
         defer { loadingStation.remove(logo) }
         guard let data = try? await URLSession.shared.data(from: logo).0, let image = UIImage(data: data) else { return false }
-        cache.setObject(image, forKey: logo as NSURL)
+        keep(image, data, for: logo)
         return true
     }
 }
