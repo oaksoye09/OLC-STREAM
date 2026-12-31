@@ -361,12 +361,12 @@ struct ClockWeatherSettings: View {
                     Text("Dinamik").tag("")
                     ForEach(WeatherProvider.allCases) { Text($0.name).tag($0.rawValue) }
                 }
-                keyField("OpenWeather anahtarı (isteğe bağlı)", text: $openWeatherKey)
-                keyField("Foreca anahtarı (isteğe bağlı)", text: $forecaKey)
-                keyField("WeatherAPI anahtarı (isteğe bağlı)", text: $weatherAPIKey)
-                keyField("Pirate Weather anahtarı (isteğe bağlı)", text: $pirateKey)
-                keyField("Tomorrow.io anahtarı (isteğe bağlı)", text: $tomorrowKey)
-                keyField("Visual Crossing anahtarı (isteğe bağlı)", text: $visualCrossingKey)
+                keyField(.openWeather, text: $openWeatherKey)
+                keyField(.foreca, text: $forecaKey)
+                keyField(.weatherAPI, text: $weatherAPIKey)
+                keyField(.pirateWeather, text: $pirateKey)
+                keyField(.tomorrow, text: $tomorrowKey)
+                keyField(.visualCrossing, text: $visualCrossingKey)
                 if !model.providers.isEmpty {
                     LabeledContent("Şu an gösterilen", value: WeatherProvider.names(model.providers))
                 }
@@ -381,11 +381,32 @@ struct ClockWeatherSettings: View {
         .onChange(of: provider) { model.reload() }
     }
 
-    private func keyField(_ title: String, text: Binding<String>) -> some View {
-        SecureField(title, text: text)
-            .textInputAutocapitalization(.never)
-            .autocorrectionDisabled()
-            .onSubmit { model.reload() }
+    /// Kutu doluyken içindeki yazı görünmez, bu yüzden sitenin adı hep üstünde durur.
+    private func keyField(_ source: WeatherProvider, text: Binding<String>) -> some View {
+        let isFilled = !text.wrappedValue.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        let isWorking = isFilled && model.providers.contains(source)
+        return VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Text(source.name)
+                Spacer()
+                if isFilled {
+                    Label(isWorking ? "Çalışıyor" : "Girildi", systemImage: isWorking ? "checkmark.circle.fill" : "key.fill")
+                        .font(.caption)
+                        .foregroundStyle(isWorking ? Color.green : Color.secondary)
+                } else {
+                    Text("İsteğe bağlı").font(.caption).foregroundStyle(.secondary)
+                }
+            }
+            SecureField("Anahtarı buraya yapıştır", text: text)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .accessibilityLabel("\(source.name) anahtarı")
+                .onSubmit { model.reload() }
+                .onChange(of: text.wrappedValue) { old, new in
+                    // Yapıştırınca klavyede onay beklenmez, harf harf yazarken sorulmaz.
+                    if new.isEmpty || new.count - old.count > 5 { model.reload() }
+                }
+        }
     }
 
     @ViewBuilder
