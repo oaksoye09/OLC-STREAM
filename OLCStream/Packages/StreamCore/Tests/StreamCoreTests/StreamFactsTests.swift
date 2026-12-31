@@ -12,6 +12,7 @@ import Testing
         #expect(StreamFacts().labels.isEmpty)
         #expect(StreamFacts(frameRate: .nan, bitrate: 32_000).labels == ["32 kbps"])
         #expect(StreamFacts(frameRate: 29.97, bitrate: 96_000).labels == ["30 FPS", "0,1 Mbps"])
+        #expect(StreamFacts(frameRate: 26.1).knownRate == 25)
     }
 
     @Test func measuredRateSettlesOnTheKnownOne() {

@@ -315,10 +315,10 @@ struct EnhancedVideo: UIViewRepresentable {
                 livelier.amount = min(max(plan.color.saturation, 0) * 1.5 * factor, 0.8)
                 let deeper = CIFilter.colorControls()
                 deeper.inputImage = livelier.outputImage
-                deeper.contrast = 1 + plan.color.contrast * factor
+                deeper.contrast = 1
                 deeper.saturation = 1 + plan.color.saturation * 0.3 * factor
                 deeper.brightness = 0
-                picture = deeper.outputImage
+                picture = deeper.outputImage.map { Self.deepened($0, by: plan.color.contrast * factor) }
             }
             guard let picture else { return false }
 
@@ -331,6 +331,20 @@ struct EnhancedVideo: UIViewRepresentable {
             commands.present(drawable)
             commands.commit()
             return true
+        }
+
+        /// Kontrast S eğrisiyle artar: siyah ve beyaz yerinde kalır, arası açılır.
+        /// `colorControls` kontrastı doğrusal ışıkta uygular, karanlık sahnede gölgeleri düz siyaha indirirdi.
+        private static func deepened(_ picture: CIImage, by amount: Float) -> CIImage {
+            let bend = CGFloat(min(max(amount * 2, 0), 0.4))
+            guard bend > 0 else { return picture }
+            let curve = CIVector(x: 0, y: 1 - bend, z: 3 * bend, w: -2 * bend)
+            return picture
+                .applyingFilter("CILinearToSRGBToneCurve")
+                .applyingFilter(
+                    "CIColorPolynomial",
+                    parameters: ["inputRedCoefficients": curve, "inputGreenCoefficients": curve, "inputBlueCoefficients": curve])
+                .applyingFilter("CISRGBToneCurveToLinear")
         }
 
         /// Alttaki görüntüyle aynı yer: ortada, sığdırılmış ya da "Uzat"ta bütün ekran.
