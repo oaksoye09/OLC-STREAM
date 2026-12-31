@@ -78,6 +78,18 @@ public enum SunPhase: Sendable {
 
     /// Güneşin yüksekliği eksi beş ile artı beş derece arasında değilse boştur.
     public init?(latitude: Double, longitude: Double, at date: Date) {
+        let sun = Self.sun(latitude: latitude, longitude: longitude, at: date)
+        guard abs(sun.height) <= 5 else { return nil }
+        self = sin(sun.hour) < 0 ? .rising : .setting
+    }
+
+    static func isDay(latitude: Double, longitude: Double, at date: Date) -> Bool {
+        // Güneş, ışığı kırıldığı için ufkun biraz altındayken doğar.
+        sun(latitude: latitude, longitude: longitude, at: date).height > -0.83
+    }
+
+    /// Yükseklik derece, saat açısı radyandır.
+    private static func sun(latitude: Double, longitude: Double, at date: Date) -> (height: Double, hour: Double) {
         let radians = Double.pi / 180
         let days = date.timeIntervalSince1970 / 86_400 + 2_440_587.5 - 2_451_545
         let anomaly = (357.529 + 0.98560028 * days) * radians
@@ -90,7 +102,6 @@ public enum SunPhase: Sendable {
         let hour = (sidereal + longitude) * radians - ascension
         let place = latitude * radians
         let height = asin(sin(place) * sin(declination) + cos(place) * cos(declination) * cos(hour)) / radians
-        guard abs(height) <= 5 else { return nil }
-        self = sin(hour) < 0 ? .rising : .setting
+        return (height, hour)
     }
 }

@@ -331,6 +331,7 @@ struct ClockWeatherSettings: View {
     @AppStorage(WeatherModel.forecaKey) private var forecaKey = ""
     @AppStorage(WeatherModel.weatherAPIKey) private var weatherAPIKey = ""
     @AppStorage(WeatherModel.pirateKey) private var pirateKey = ""
+    @AppStorage(WeatherModel.tomorrowKey) private var tomorrowKey = ""
     @AppStorage(PageWeatherSpot.storageKey) private var pageSpot = PageWeatherSpot.atFirst
     @AppStorage(PlayerWeatherSpot.storageKey) private var playerSpot = PlayerWeatherSpot.automatic
     @State private var placeText = ""
@@ -363,6 +364,7 @@ struct ClockWeatherSettings: View {
                 keyField("Foreca anahtarı (isteğe bağlı)", text: $forecaKey)
                 keyField("WeatherAPI anahtarı (isteğe bağlı)", text: $weatherAPIKey)
                 keyField("Pirate Weather anahtarı (isteğe bağlı)", text: $pirateKey)
+                keyField("Tomorrow.io anahtarı (isteğe bağlı)", text: $tomorrowKey)
                 if !model.providers.isEmpty {
                     LabeledContent("Şu an gösterilen", value: WeatherProvider.names(model.providers))
                 }
@@ -372,7 +374,7 @@ struct ClockWeatherSettings: View {
             }
             if showsWeather { place }
         } footer: {
-            Text("Sayfalardaki satıra basılı tutunca da açılıp kapanır ve yeri değişir. İzlerken düğmeler görününce yazı onlara yer açar. YouTube yayınlarında görüntünün üstüne konmaz. Dinamik, bütün kaynakların ortalamasını alır ve 80 kilometreden yakın havalimanı varsa oradaki gerçek ölçümle düzeltir. Widget'lar anahtar istemeyen iki kaynağın ortalamasını gösterir. OpenWeather, Foreca, WeatherAPI ve Pirate Weather için openweathermap.org, developer.foreca.com, weatherapi.com ve pirateweather.net'ten ücretsiz anahtar alınır. Yerini elle eklersen konum izni gerekmez. Konumun yaklaşık iki kilometreye yuvarlanıp sorulan kaynağa gönderilir, şehir adını Apple bulur.")
+            Text("Sayfalardaki satıra basılı tutunca da açılıp kapanır ve yeri değişir. İzlerken düğmeler görününce yazı onlara yer açar. YouTube yayınlarında görüntünün üstüne konmaz. Dinamik, bütün kaynakların ortalamasını alır ve 80 kilometreden yakın havalimanı varsa oradaki gerçek ölçümle düzeltir. Widget'lar anahtar istemeyen iki kaynağın ortalamasını gösterir. OpenWeather, Foreca, WeatherAPI, Pirate Weather ve Tomorrow.io için openweathermap.org, developer.foreca.com, weatherapi.com, pirateweather.net ve tomorrow.io'dan ücretsiz anahtar alınır. Yerini elle eklersen konum izni gerekmez. Konumun yaklaşık iki kilometreye yuvarlanıp sorulan kaynağa gönderilir, şehir adını Apple bulur.")
         }
         .onChange(of: provider) { model.reload() }
     }

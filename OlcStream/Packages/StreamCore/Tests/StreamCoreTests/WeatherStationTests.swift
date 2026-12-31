@@ -90,6 +90,17 @@ private struct Server: HTTPFetching {
         #expect(try WeatherProvider.pirateHours(from: Data(hours.utf8)) == [now: expected])
     }
 
+    @Test func readsTomorrow() throws {
+        // 31 Aralık 12:40 UTC, Adana'da gündüz; 23:00 UTC gece.
+        let place = #""location":{"lat":37,"lon":35.3}"#
+        let noon = #"{"time":"2026-12-31T12:40:00Z","values":{"temperature":7.5,"weatherCode":4201,"windSpeed":10}}"#
+        let night = #"{"time":"2026-12-31T23:00:00Z","values":{"temperature":3,"weatherCode":1000}}"#
+        let expected = Weather(temperature: 7.5, code: 65, isDay: true, wind: 36)
+        #expect(try WeatherProvider.tomorrow.weather(from: Data("{\"data\":\(noon),\(place)}".utf8)) == expected)
+        let hours = try WeatherProvider.tomorrowHours(from: Data("{\"timelines\":{\"hourly\":[\(noon),\(night)]},\(place)}".utf8))
+        #expect(hours.values.sorted { $0.temperature > $1.temperature } == [expected, Weather(temperature: 3, code: 0, isDay: false)])
+    }
+
     @Test func leavesOutTheSourceFarFromTheOthers() {
         #expect(WeatherProvider.steadyMean([10, 11, 20]) == 10.5)
         #expect(WeatherProvider.steadyMean([10, 20]) == 15)

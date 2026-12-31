@@ -8,6 +8,7 @@ public enum WeatherProvider: String, CaseIterable, Identifiable, Sendable {
     case foreca
     case weatherAPI
     case pirateWeather
+    case tomorrow
 
     public struct Report: Equatable, Sendable {
         /// Birden fazlaysa hava bunların ortalamasıdır.
@@ -29,6 +30,7 @@ public enum WeatherProvider: String, CaseIterable, Identifiable, Sendable {
         case .foreca: "Foreca"
         case .weatherAPI: "WeatherAPI"
         case .pirateWeather: "Pirate Weather"
+        case .tomorrow: "Tomorrow.io"
         }
     }
 
@@ -207,6 +209,24 @@ public enum WeatherProvider: String, CaseIterable, Identifiable, Sendable {
         return HTTPRequest(url: parts.url!, headers: ["apikey": key])
     }
 
+    /// Tomorrow.io'nun beş günlük saat saat tahmini.
+    static func tomorrowHours(latitude: Double, longitude: Double, key: String, http: any HTTPFetching) async throws -> [Date: Weather] {
+        var parts = URLComponents(string: "https://api.tomorrow.io/v4/weather/forecast")!
+        parts.queryItems = [
+            URLQueryItem(name: "location", value: "\(rounded(latitude)),\(rounded(longitude))"),
+            URLQueryItem(name: "timesteps", value: "1h"), URLQueryItem(name: "units", value: "metric"),
+        ]
+        return try tomorrowHours(from: await http.data(for: HTTPRequest(url: parts.url!, headers: ["apikey": key])))
+    }
+
+    static func tomorrowHours(from data: Data) throws -> [Date: Weather] {
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        let answer = try decoder.decode(TomorrowForecast.self, from: data)
+        return Dictionary(
+            answer.timelines.hourly.map { ($0.time, $0.weather(at: answer.location)) }, uniquingKeysWith: { first, _ in first })
+    }
+
     private static func snapped(_ degrees: Double) -> Double { (degrees * 50).rounded() / 50 }
 
     static func rounded(_ degrees: Double) -> String { String(snapped(degrees)) }
@@ -242,6 +262,10 @@ public enum WeatherProvider: String, CaseIterable, Identifiable, Sendable {
         case .weatherAPI:
             address = "https://api.weatherapi.com/v1/current.json"
             items = [URLQueryItem(name: "key", value: key), URLQueryItem(name: "q", value: "\(latitude),\(longitude)")]
+        case .tomorrow:
+            address = "https://api.tomorrow.io/v4/weather/realtime"
+            items = [URLQueryItem(name: "location", value: "\(latitude),\(longitude)"), URLQueryItem(name: "units", value: "metric")]
+            headers["apikey"] = key
         case .pirateWeather:
             return Self.pirateRequest(latitude: latitude, longitude: longitude, key: key, leavingOut: "minutely,hourly,alerts")
         }
@@ -287,6 +311,9 @@ public enum WeatherProvider: String, CaseIterable, Identifiable, Sendable {
             let answer = try decoder.decode(PirateAnswer.self, from: data)
             guard let current = answer.currently else { throw SourceError.unexpectedResponse }
             return answer.weather(at: current)
+        case .tomorrow:
+            let answer = try decoder.decode(TomorrowAnswer.self, from: data)
+            return answer.data.weather(at: answer.location)
         }
     }
 
@@ -347,6 +374,26 @@ public enum WeatherProvider: String, CaseIterable, Identifiable, Sendable {
         case 1240, 1243, 1246: 80
         case 1255, 1258: 85
         case 1087, 1273, 1276, 1279, 1282: 95
+        default: -1
+        }
+    }
+
+    fileprivate static func code(tomorrow id: Int) -> Int {
+        switch id {
+        case 1000: 0
+        case 1100: 1
+        case 1101: 2
+        case 1001, 1102: 3
+        case 2000, 2100: 45
+        case 4000: 51
+        case 4001, 4200: 61
+        case 4201: 65
+        case 5000, 5001, 5100: 71
+        case 5101: 75
+        case 6000: 56
+        case 6001, 6200, 6201: 66
+        case 7000, 7101, 7102: 68
+        case 8000: 95
         default: -1
         }
     }
@@ -483,6 +530,35 @@ private struct PirateAnswer: Decodable {
             return sunrise <= moment.time && moment.time < sunset
         }
     }
+}
+
+private struct TomorrowAnswer: Decodable {
+    struct Place: Decodable { let lat, lon: Double }
+    struct Moment: Decodable {
+        struct Values: Decodable {
+            let temperature: Double
+            let weatherCode: Int?
+            /// Saniyede metre.
+            let windSpeed: Double?
+        }
+        let time: Date
+        let values: Values
+
+        /// Gündüz olup olmadığını söylemez, güneşin yerinden bulunur.
+        func weather(at place: Place) -> Weather {
+            Weather(
+                temperature: values.temperature, code: WeatherProvider.code(tomorrow: values.weatherCode ?? 0),
+                isDay: SunPhase.isDay(latitude: place.lat, longitude: place.lon, at: time), wind: values.windSpeed.map { $0 * 3.6 })
+        }
+    }
+    let data: Moment
+    let location: Place
+}
+
+private struct TomorrowForecast: Decodable {
+    struct Timelines: Decodable { let hourly: [TomorrowAnswer.Moment] }
+    let timelines: Timelines
+    let location: TomorrowAnswer.Place
 }
 
 private struct OpenWeatherForecast: Decodable {

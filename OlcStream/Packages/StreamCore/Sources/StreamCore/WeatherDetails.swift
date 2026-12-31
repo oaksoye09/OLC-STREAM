@@ -80,7 +80,7 @@ public struct WeatherDetails: Equatable, Sendable {
     /// tahmini saat saat vermez, seçilirlerse Open-Meteo'nunki gösterilir. Foreca yanıt vermezse de öyle.
     public static func load(
         latitude: Double, longitude: Double, chosen: WeatherProvider? = nil, forecaKey: String = "", openWeatherKey: String = "", weatherAPIKey: String = "",
-        pirateKey: String = "",
+        pirateKey: String = "", tomorrowKey: String = "",
         http: any HTTPFetching,
         now: Date = .now
     ) async throws -> WeatherDetails {
@@ -98,6 +98,9 @@ public struct WeatherDetails: Equatable, Sendable {
         let fourthKey = pirateKey.trimmingCharacters(in: .whitespacesAndNewlines)
         async let pirateAnswer = chosen == nil && !fourthKey.isEmpty
             ? try? WeatherProvider.pirateHours(latitude: latitude, longitude: longitude, key: fourthKey, http: http) : nil
+        let fifthKey = tomorrowKey.trimmingCharacters(in: .whitespacesAndNewlines)
+        async let tomorrowAnswer = chosen == nil && !fifthKey.isEmpty
+            ? try? WeatherProvider.tomorrowHours(latitude: latitude, longitude: longitude, key: fifthKey, http: http) : nil
         let base: Result<WeatherDetails, any Error>
         do {
             base = .success(try await openMeteo(latitude: latitude, longitude: longitude, http: http))
@@ -107,7 +110,9 @@ public struct WeatherDetails: Equatable, Sendable {
         let known = try? base.get()
         let met = await metAnswer ?? [:]
         let openWeather = await openWeatherAnswer ?? [:]
-        let others = await [WeatherProvider.weatherAPI: weatherAPIAnswer ?? [:], .pirateWeather: pirateAnswer ?? [:]]
+        let others = await [
+            WeatherProvider.weatherAPI: weatherAPIAnswer ?? [:], .pirateWeather: pirateAnswer ?? [:], .tomorrow: tomorrowAnswer ?? [:],
+        ]
         guard let answer = await forecaAnswer,
             var foreca = WeatherDetails(foreca: answer, timeZone: known?.timeZone ?? .current, now: now)
         else { return try base.get().averaged(with: nil, met: met, openWeather: openWeather, others: others) }
