@@ -7,25 +7,64 @@ public enum MediaKind: String, Codable, CaseIterable, Sendable {
 }
 
 /// Listede görünen tek bir kanal, film veya dizi.
+///
+/// Hesaplarda yüz binlerce içerik olabilir ve aynı öğe birçok listede (kategori, tür, platform, arama) durur.
+/// Her listede bütün alanları yinelenmesin diye bilgiler tek yerde tutulur, listeler ona işaret eder.
 public struct MediaItem: Identifiable, Hashable, Codable, Sendable {
-    public let id: String
+    private let storage: Storage
+
+    private final class Storage: Sendable {
+        let id: String
+        let sourceID: UUID?
+        let kind: MediaKind
+        let name: String
+        /// Adresler metin olarak durur, `URL` nesnesi bellekte çok daha fazla yer tutar.
+        let artwork: String?
+        let categoryID: String
+        let remoteID: Int?
+        let fileExtension: String?
+        let genres: [Genre]
+        let addonID: String?
+        let addedAt: Int?
+        let direct: String?
+
+        init(
+            id: String, sourceID: UUID?, kind: MediaKind, name: String, artwork: String?, categoryID: String, remoteID: Int?,
+            fileExtension: String?, genres: [Genre], addonID: String?, addedAt: Int?, direct: String?
+        ) {
+            self.id = id
+            self.sourceID = sourceID
+            self.kind = kind
+            self.name = name
+            self.artwork = artwork
+            self.categoryID = categoryID
+            self.remoteID = remoteID
+            self.fileExtension = fileExtension
+            self.genres = genres
+            self.addonID = addonID
+            self.addedAt = addedAt
+            self.direct = direct
+        }
+    }
+
+    public var id: String { storage.id }
     /// Öğenin geldiği hesap. Hesaplar birleştirilirken doldurulur.
-    public let sourceID: UUID?
-    public let kind: MediaKind
-    public let name: String
-    public let artworkURL: URL?
-    public let categoryID: String
+    public var sourceID: UUID? { storage.sourceID }
+    public var kind: MediaKind { storage.kind }
+    public var name: String { storage.name }
+    public var artworkURL: URL? { storage.artwork.flatMap(URL.init(string:)) }
+    public var categoryID: String { storage.categoryID }
     /// Xtream sunucusundaki numara. M3U listelerinden gelen öğelerde boştur.
-    public let remoteID: Int?
-    public let fileExtension: String?
+    public var remoteID: Int? { storage.remoteID }
+    public var fileExtension: String? { storage.fileExtension }
     /// Hesabın listede verdiği türler. Çoğu hesap yalnızca dizilerde verir.
-    public let genres: [Genre]
+    public var genres: [Genre] { storage.genres }
     /// Eklentinin verdiği kimlik. Diğer hesap türlerinde boştur.
-    public let addonID: String?
+    public var addonID: String? { storage.addonID }
     /// Sunucuya eklendiği an (Unix saniyesi). Her hesap vermez.
-    public let addedAt: Int?
+    public var addedAt: Int? { storage.addedAt }
     /// M3U listesindeki adres. İçinde kullanıcı adı ve parola olabildiği için diske yazılmaz.
-    public let directURL: URL?
+    public var directURL: URL? { storage.direct.flatMap(URL.init(string:)) }
 
     private enum CodingKeys: String, CodingKey {
         case id, sourceID, kind, name, artworkURL, categoryID, remoteID, fileExtension, genres, addonID, addedAt
@@ -45,18 +84,46 @@ public struct MediaItem: Identifiable, Hashable, Codable, Sendable {
         addedAt: Int? = nil,
         directURL: URL? = nil
     ) {
-        self.id = id
-        self.sourceID = sourceID
-        self.kind = kind
-        self.name = name
-        self.artworkURL = artworkURL
-        self.categoryID = categoryID
-        self.remoteID = remoteID
-        self.fileExtension = fileExtension
-        self.genres = genres
-        self.addonID = addonID
-        self.addedAt = addedAt
-        self.directURL = directURL
+        storage = Storage(
+            id: id, sourceID: sourceID, kind: kind, name: name, artwork: artworkURL?.absoluteString, categoryID: categoryID,
+            remoteID: remoteID, fileExtension: fileExtension, genres: genres, addonID: addonID, addedAt: addedAt,
+            direct: directURL?.absoluteString)
+    }
+
+    /// Öğeyi birleşik listeye taşır. Adresler yeniden çözümlenmez.
+    func moved(to sourceID: UUID, categoryID: String) -> MediaItem {
+        MediaItem(
+            Storage(
+                id: "\(sourceID)/\(id)", sourceID: sourceID, kind: kind, name: name, artwork: storage.artwork, categoryID: categoryID,
+                remoteID: remoteID, fileExtension: fileExtension, genres: genres, addonID: addonID, addedAt: addedAt,
+                direct: storage.direct))
+    }
+
+    private init(_ storage: Storage) { self.storage = storage }
+
+    public static func == (first: MediaItem, second: MediaItem) -> Bool {
+        let (a, b) = (first.storage, second.storage)
+        return a === b
+            || (a.id == b.id && a.sourceID == b.sourceID && a.kind == b.kind && a.name == b.name && a.artwork == b.artwork
+                && a.categoryID == b.categoryID && a.remoteID == b.remoteID && a.fileExtension == b.fileExtension
+                && a.genres == b.genres && a.addonID == b.addonID && a.addedAt == b.addedAt && a.direct == b.direct)
+    }
+
+    public func hash(into hasher: inout Hasher) { hasher.combine(id) }
+
+    public func encode(to encoder: any Encoder) throws {
+        var values = encoder.container(keyedBy: CodingKeys.self)
+        try values.encode(id, forKey: .id)
+        try values.encodeIfPresent(sourceID, forKey: .sourceID)
+        try values.encode(kind, forKey: .kind)
+        try values.encode(name, forKey: .name)
+        try values.encodeIfPresent(storage.artwork, forKey: .artworkURL)
+        try values.encode(categoryID, forKey: .categoryID)
+        try values.encodeIfPresent(remoteID, forKey: .remoteID)
+        try values.encodeIfPresent(fileExtension, forKey: .fileExtension)
+        try values.encode(genres, forKey: .genres)
+        try values.encodeIfPresent(addonID, forKey: .addonID)
+        try values.encodeIfPresent(addedAt, forKey: .addedAt)
     }
 
     public init(from decoder: any Decoder) throws {

@@ -21,22 +21,7 @@ extension Catalog {
                 if known.insert(id).inserted {
                     categories.append(MediaCategory(id: id, name: section.category.name))
                 }
-                items += section.items.map { item in
-                    MediaItem(
-                        id: "\(sourceID)/\(item.id)",
-                        sourceID: sourceID,
-                        kind: item.kind,
-                        name: item.name,
-                        artworkURL: item.artworkURL,
-                        categoryID: id,
-                        remoteID: item.remoteID,
-                        fileExtension: item.fileExtension,
-                        genres: item.genres,
-                        addonID: item.addonID,
-                        addedAt: item.addedAt,
-                        directURL: item.directURL
-                    )
-                }
+                items += section.items.map { $0.moved(to: sourceID, categoryID: id) }
             }
         }
         guard items.first?.kind == .live else {
