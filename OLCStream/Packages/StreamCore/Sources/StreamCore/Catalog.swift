@@ -30,12 +30,12 @@ public struct Catalog: Sendable {
 
         /// Alttaki kategorilerin bütün kanalları tek listede, `items` sırasıyla. Aynı kanal bir kez görünür.
         public let channels: [MediaItem]
-        /// Film ve dizide `channels`ın bölümleri, sırasıyla: sinema kanalları, film adlılar, oyuncular, diziler. Ötekilerde tek bölümdür.
+        /// Karışık sırada korunan bölümler. Film ve dizide sinema kanalları, film adlılar, oyuncular, diziler. Ötekilerde tek bölümdür.
         public let parts: [[MediaItem]]
 
-        init(_ group: LiveGroup, sections: [Section], parts: [[MediaItem]]) {
+        init(_ group: LiveGroup, sections: [Section], channels: [MediaItem], parts: [[MediaItem]]) {
             (id, title, self.group) = (group.rawValue, group.rawValue, group)
-            (self.sections, self.parts, channels) = (sections, parts, parts.flatMap { $0 })
+            (self.sections, self.channels, self.parts) = (sections, channels, parts)
         }
 
         init(id: String, title: String, sections: [Section], channels: [MediaItem]) {
@@ -155,9 +155,11 @@ public struct Catalog: Sendable {
         // Yalnızca hesabın kategori vermediği kanallara bakılır, kategorisi olan kanalın yeri değişmez.
         let loose = sections.first { isLive && $0.id == Self.uncategorizedID }?.items ?? []
         let filmBrands = LiveGroup.filmBrands(in: loose.map(\.name))
-        func isFilmChannel(_ item: MediaItem) -> Bool {
-            LiveGroup.brand(of: item.name).map(filmBrands.contains) == true || LiveGroup(channelName: item.name) == .movies
+        func named(_ item: MediaItem) -> LiveGroup? {
+            if let group = LiveGroup(channelName: item.name) { return group }
+            let isFilm = LiveGroup.brand(of: item.name).map(filmBrands.contains) == true
                 || (!films.isEmpty && item.name.filmKeys.contains(where: films.contains))
+            return isFilm ? .movies : nil
         }
         /// Hesabın kanalı koyduğu kategorinin türü. İçinde ne varsa orada kalır. Kategori tek bir türü anlatmıyorsa boştur.
         func placed(_ item: MediaItem) -> LiveGroup? {
@@ -183,7 +185,7 @@ public struct Catalog: Sendable {
         /// Kanalın ortak kategorisi. Hesabın kategorisi bunlardan birine uymuyorsa boştur, kanal o kategoride kalır.
         func group(of item: MediaItem) -> LiveGroup? {
             if let placed = placed(item) { return agreed(item, placed: placed) }
-            return sectionID(item) == Self.uncategorizedID && isFilmChannel(item) ? .movies : nil
+            return sectionID(item) == Self.uncategorizedID ? named(item) : nil
         }
         var channels: [LiveGroup: [MediaItem]] = [:]
         var ownChannels: [String: [MediaItem]] = [:]
@@ -205,17 +207,13 @@ public struct Catalog: Sendable {
             .map(\.element.item)
             let listed = onePerTitle(once(ordered))
             var parts = [listed]
-            if group == .sport {
-                // beIN Sports 1, 2, 3 en başta, öteki beIN'ler arkasında. Kendi içlerinde yine hesapların sırasıyla.
-                let ranked = Dictionary(grouping: listed) { LiveGroup.beinRank($0.name) }
-                parts = [ranked.keys.sorted().flatMap { ranked[$0] ?? [] }]
-            } else if group == .movies {
+            if group == .movies {
                 let byPart = Dictionary(grouping: listed) {
                     FilmPart(channel: $0.name, category: categoryNames[sectionID($0)] ?? "", films: films, series: series)
                 }
                 parts = FilmPart.allCases.compactMap { byPart[$0] }
             }
-            return LiveSection(group, sections: byGroup[group] ?? [], parts: parts)
+            return LiveSection(group, sections: byGroup[group] ?? [], channels: listed, parts: parts)
         }
         // Hesapta olmayan kategori uydurulmaz: kategorisi bildirilmeyen kanal yalnızca aramada çıkar.
         // Hiç kategori vermeyen hesabın kanalları ise kaybolmasın diye "Kanallar" altında durur.
