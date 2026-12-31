@@ -214,6 +214,7 @@ private struct AboutView: View {
                 Link("Hava: Pirate Weather", destination: URL(string: "https://pirateweather.net/")!)
                 Link("Hava: Tomorrow.io", destination: URL(string: "https://www.tomorrow.io/")!)
                 Link("Hava: Visual Crossing", destination: URL(string: "https://www.visualcrossing.com/")!)
+                Link("Hava: Weatherbit", destination: URL(string: "https://www.weatherbit.io/")!)
                 Link("Hava ölçümleri: NOAA Aviation Weather Center", destination: URL(string: "https://aviationweather.gov/")!)
                 Link("Ay görüntüleri: NASA", destination: URL(string: "https://science.nasa.gov/svs/")!)
                 Link("KSPlayer (GPL 3)", destination: URL(string: "https://github.com/kingslay/KSPlayer")!)

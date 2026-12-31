@@ -116,6 +116,7 @@ struct DemoRoot: View {
                 ClimateView(latitude: 41, longitude: 29, comparesAtFirst: .init(name: "Berlin", latitude: 52.52, longitude: 13.4))
             }
         case "hava-ayar": NavigationStack { WeatherSettingsView() }
+        case "hava-anahtar": NavigationStack { WeatherKeysView() }
         case "spor":
             RootView(tab: .sports).task {
                 let teams = (try? await SportsDirectory(http: URLSessionFetcher()).teams(named: "Galatasaray")) ?? []

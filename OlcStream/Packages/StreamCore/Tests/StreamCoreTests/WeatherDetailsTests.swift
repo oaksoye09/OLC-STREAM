@@ -70,14 +70,14 @@ import Testing
         let minutely = #"{"forecast":[{"time":"2026-12-29T15:20+03:00","precipRate":0.4}],"resolution":1}"#
         let now = try Date("2026-12-29T12:20:00Z", strategy: .iso8601)
         let server = Server(answers: ["hourly": hourly, "daily": daily, "minutely": minutely])
-        let details = try await WeatherDetails.load(latitude: 37, longitude: 35.3, forecaKey: " anahtar ", http: server, now: now)
+        let details = try await WeatherDetails.load(latitude: 37, longitude: 35.3, keys: [.foreca: " anahtar "], http: server, now: now)
         #expect(details.providers == [.foreca] && details.humidity == 87 && details.isRainNear)
         #expect(details.hours.map(\.chance) == [66, nil] && details.hours[0].rain == 0.5)
         #expect(details.hours.map(\.weather.isDay) == [true, false] && details.hours[1].weather.code == 61)
         #expect(details.days.map(\.high) == [14])
         // Foreca yanıt vermezse Open-Meteo'nun tahmini gösterilir.
         let old = Server(answers: ["api.open-meteo.com": Self.forecast()])
-        #expect(try await WeatherDetails.load(latitude: 37, longitude: 35.3, forecaKey: "anahtar", http: old, now: now).providers == [.openMeteo])
+        #expect(try await WeatherDetails.load(latitude: 37, longitude: 35.3, keys: [.foreca: "anahtar"], http: old, now: now).providers == [.openMeteo])
     }
 
     @Test func averagesTheSourcesHourByHour() throws {

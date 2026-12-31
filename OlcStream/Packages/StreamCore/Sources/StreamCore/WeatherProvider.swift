@@ -10,6 +10,7 @@ public enum WeatherProvider: String, CaseIterable, Identifiable, Sendable {
     case pirateWeather
     case tomorrow
     case visualCrossing
+    case weatherbit
 
     public struct Report: Equatable, Sendable {
         /// Birden fazlaysa hava bunların ortalamasıdır.
@@ -33,6 +34,7 @@ public enum WeatherProvider: String, CaseIterable, Identifiable, Sendable {
         case .pirateWeather: "Pirate Weather"
         case .tomorrow: "Tomorrow.io"
         case .visualCrossing: "Visual Crossing"
+        case .weatherbit: "Weatherbit"
         }
     }
 
@@ -257,6 +259,21 @@ public enum WeatherProvider: String, CaseIterable, Identifiable, Sendable {
         return HTTPRequest(url: parts.url!)
     }
 
+    /// Weatherbit'in iki günlük saat saat tahmini. Ücretsiz planda yoktur, o zaman yalnızca şimdiki havası kullanılır.
+    static func weatherbitHours(latitude: Double, longitude: Double, key: String, http: any HTTPFetching) async throws -> [Date: Weather] {
+        var parts = URLComponents(string: "https://api.weatherbit.io/v2.0/forecast/hourly")!
+        parts.queryItems = [
+            URLQueryItem(name: "lat", value: rounded(latitude)), URLQueryItem(name: "lon", value: rounded(longitude)),
+            URLQueryItem(name: "hours", value: "48"), URLQueryItem(name: "key", value: key),
+        ]
+        return try weatherbitHours(from: await http.data(for: HTTPRequest(url: parts.url!)))
+    }
+
+    static func weatherbitHours(from data: Data) throws -> [Date: Weather] {
+        let hours = try JSONDecoder().decode(WeatherbitAnswer.self, from: data).data
+        return Dictionary(hours.map { (Date(timeIntervalSince1970: $0.ts), $0.weather) }, uniquingKeysWith: { first, _ in first })
+    }
+
     private static func snapped(_ degrees: Double) -> Double { (degrees * 50).rounded() / 50 }
 
     static func rounded(_ degrees: Double) -> String { String(snapped(degrees)) }
@@ -296,6 +313,12 @@ public enum WeatherProvider: String, CaseIterable, Identifiable, Sendable {
             address = "https://api.tomorrow.io/v4/weather/realtime"
             items = [URLQueryItem(name: "location", value: "\(latitude),\(longitude)"), URLQueryItem(name: "units", value: "metric")]
             headers["apikey"] = key
+        case .weatherbit:
+            address = "https://api.weatherbit.io/v2.0/current"
+            items = [
+                URLQueryItem(name: "lat", value: latitude), URLQueryItem(name: "lon", value: longitude),
+                URLQueryItem(name: "key", value: key),
+            ]
         case .visualCrossing:
             return Self.visualCrossingRequest(place: "\(latitude),\(longitude)/today", key: key, including: "current")
         case .pirateWeather:
@@ -350,6 +373,11 @@ public enum WeatherProvider: String, CaseIterable, Identifiable, Sendable {
             let answer = try decoder.decode(VisualCrossingAnswer.self, from: data)
             guard let weather = answer.currentConditions.flatMap(answer.weather) else { throw SourceError.unexpectedResponse }
             return weather
+        case .weatherbit:
+            guard let current = try decoder.decode(WeatherbitAnswer.self, from: data).data.first else {
+                throw SourceError.unexpectedResponse
+            }
+            return current.weather
         }
     }
 
@@ -431,6 +459,16 @@ public enum WeatherProvider: String, CaseIterable, Identifiable, Sendable {
         case 7000, 7101, 7102: 68
         case 8000: 95
         default: -1
+        }
+    }
+
+    /// Kodları OpenWeather'ınkilere benzer, birkaçı ayrılır.
+    fileprivate static func code(weatherbit id: Int) -> Int {
+        switch id {
+        case 610: 68
+        case 751: 45
+        case 900: 61
+        default: code(openWeather: id)
         }
     }
 
@@ -634,6 +672,31 @@ private struct VisualCrossingAnswer: Decodable {
             latitude: latitude, longitude: longitude, at: Date(timeIntervalSince1970: moment.datetimeEpoch))
         return Weather(temperature: temperature, code: code, isDay: isDay, wind: moment.windspeed)
     }
+}
+
+private struct WeatherbitAnswer: Decodable {
+    struct Moment: Decodable {
+        struct Sky: Decodable { let code: Int }
+        let ts: Double
+        let temp: Double
+        /// Saniyede metre.
+        let wind_spd: Double?
+        /// Gündüz "d", gece "n".
+        let pod: String?
+        let sky: Sky?
+
+        enum CodingKeys: String, CodingKey {
+            case ts, temp, wind_spd, pod
+            case sky = "weather"
+        }
+
+        var weather: Weather {
+            Weather(
+                temperature: temp, code: sky.map { WeatherProvider.code(weatherbit: $0.code) } ?? -1, isDay: pod != "n",
+                wind: wind_spd.map { $0 * 3.6 })
+        }
+    }
+    let data: [Moment]
 }
 
 private struct OpenWeatherForecast: Decodable {
