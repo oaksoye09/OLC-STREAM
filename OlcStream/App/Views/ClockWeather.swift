@@ -138,8 +138,8 @@ extension View {
     }
 
     /// Büyük sayfa adı hava satırının altında durur, sistemin başlığı hep en üstte kalırdı.
-    func weatherOnTop(above title: String, hidesTitle: Bool = false, isHidden: Bool = false) -> some View {
-        modifier(WeatherAndTitle(title: title, hidesTitle: hidesTitle, isHidden: isHidden))
+    func weatherOnTop(above title: String, hidesTitle: Bool = false, hidesWhenFull: Bool = false) -> some View {
+        modifier(WeatherAndTitle(title: title, hidesTitle: hidesTitle, hidesWhenFull: hidesWhenFull))
     }
 }
 
@@ -193,7 +193,7 @@ private struct WeatherAboveBars: ViewModifier {
 private struct WeatherAndTitle: ViewModifier {
     let title: String
     let hidesTitle: Bool
-    let isHidden: Bool
+    let hidesWhenFull: Bool
     /// Kaydırınca ad kapanır, listeye yer açılır.
     @State private var isScrolled = false
 
@@ -201,7 +201,7 @@ private struct WeatherAndTitle: ViewModifier {
         scrolling(content)
             .safeAreaInset(edge: .top, spacing: 0) {
                 VStack(alignment: .leading, spacing: 0) {
-                    if !isHidden { ClockWeatherRow(edge: .top) }
+                    UnlessFull(hides: hidesWhenFull) { ClockWeatherRow(edge: .top) }
                     if !isScrolled, !hidesTitle {
                         Text(title)
                             .font(.largeTitle.bold())
@@ -213,7 +213,7 @@ private struct WeatherAndTitle: ViewModifier {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .safeAreaInset(edge: .bottom, spacing: 0) { if !isHidden { ClockWeatherRow(edge: .bottom) } }
+            .safeAreaInset(edge: .bottom, spacing: 0) { UnlessFull(hides: hidesWhenFull) { ClockWeatherRow(edge: .bottom) } }
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             // Ad iki kez yazmasın.

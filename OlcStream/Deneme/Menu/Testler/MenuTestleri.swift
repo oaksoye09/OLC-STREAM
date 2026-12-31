@@ -132,6 +132,31 @@ final class MenuTestleri: XCTestCase {
         save("grup-donus", app)
     }
 
+    /// Dikeyde tam ekrana geçiş ve dönüş: liste kaybolur, dönünce aynı yerinde ve dokunulabilir durur.
+    @MainActor
+    func testDikeyTamEkran() {
+        let app = XCUIApplication(bundleIdentifier: "com.olcayaksoy01.OlcStream")
+        app.launchArguments = ["-ekran", "canli", "-bilgiSuresi", "<integer>30</integer>"]
+        app.launch()
+        let enter = app.buttons["Tam ekran"].firstMatch
+        XCTAssert(enter.waitForExistence(timeout: 30))
+        let group = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Spor,'")).firstMatch
+        XCTAssert(group.waitForExistence(timeout: 10))
+        sleep(3)
+        save("dikey-once", app)
+        let place = group.frame
+        enter.tap()
+        let leave = app.buttons["Tam ekrandan çık"].firstMatch
+        XCTAssert(leave.waitForExistence(timeout: 10))
+        save("dikey-tam", app)
+        XCTAssertFalse(group.isHittable)
+        leave.tap()
+        XCTAssert(enter.waitForExistence(timeout: 10))
+        save("dikey-donus", app)
+        XCTAssert(group.isHittable)
+        XCTAssertEqual(group.frame.minY, place.minY, accuracy: 1)
+    }
+
     @MainActor
     func testPlatformlar() {
         let app = open("ana")

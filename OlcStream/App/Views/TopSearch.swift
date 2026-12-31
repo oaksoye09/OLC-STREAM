@@ -3,8 +3,8 @@ import SwiftUI
 extension View {
     /// Sekmelerdeki arama alanı. iOS 27 sistemin alanını ekranın altına, kendi alt çubuğumuzun arkasına koyduğu için
     /// alan sayfanın üstünde bizim tarafımızdan çizilir.
-    func topSearch(text: Binding<String>, prompt: String, isHidden: Bool = false) -> some View {
-        safeAreaInset(edge: .top, spacing: 0) { if !isHidden { TopSearchField(text: text, prompt: prompt) } }
+    func topSearch(text: Binding<String>, prompt: String, hidesWhenFull: Bool = false) -> some View {
+        safeAreaInset(edge: .top, spacing: 0) { UnlessFull(hides: hidesWhenFull) { TopSearchField(text: text, prompt: prompt) } }
     }
 }
 
