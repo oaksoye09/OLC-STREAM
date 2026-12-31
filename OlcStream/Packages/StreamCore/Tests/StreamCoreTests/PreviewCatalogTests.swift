@@ -49,7 +49,7 @@ struct PreviewCatalogTests {
         let others = (0..<30).map { MediaItem(id: "o\($0)", sourceID: account, kind: .movie, name: "Başka film adı \($0)x", categoryID: "1") }
         let parts = (1...3).map { MediaItem(id: "r\($0)", sourceID: account, kind: .movie, name: "Recep İvedik \($0)", categoryID: "1") }
         let full = Catalog(categories: [MediaCategory(id: "1", name: "Film")], items: others + parts)
-        let short = Catalog(full.preview(perCategory: 2))
-        #expect(FilmSeries.all(in: short.sections.flatMap(\.items)).first?.films.map(\.id) == ["r1", "r2", "r3"])
+        let short = Catalog(full.preview(perCategory: 2, series: FilmSeries.all(in: full)))
+        #expect(FilmSeries.all(in: short).first?.films.map(\.id) == ["r1", "r2", "r3"])
     }
 }

@@ -274,11 +274,10 @@ public struct Catalog: Sendable {
     }
 
     /// Açılışta, asıl listeler hazırlanana kadar görünen kısa liste: her kategorinin başı, son eklenenler ve en büyük seriler.
-    /// `skipped` hesaplarının içeriği alınmaz.
-    public func preview(perCategory limit: Int = 12, skipping skipped: Set<UUID> = []) -> Snapshot {
+    /// `skipped` hesaplarının içeriği alınmaz. `series`, `FilmSeries.all(in:)` sonucudur.
+    public func preview(perCategory limit: Int = 12, skipping skipped: Set<UUID> = [], series: [FilmSeries] = []) -> Snapshot {
         // Seri satırı da sayfayla birlikte gelsin diye serilerin bütün filmleri alınır.
-        let series = FilmSeries.all(in: oncePerTitle(sections.flatMap(\.items))).prefix(20).flatMap(\.films)
-        let recent = Set((newest + series).map(\.id))
+        let recent = Set((newest + series.prefix(20).flatMap(\.films)).map(\.id))
         let items = sections.flatMap { section in
             section.items.enumerated().filter { $0.offset < limit || recent.contains($0.element.id) }.map(\.element)
         }
