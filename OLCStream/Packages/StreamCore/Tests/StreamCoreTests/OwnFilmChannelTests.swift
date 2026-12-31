@@ -88,4 +88,20 @@ import Testing
         let first = try #require(mixed.firstIndex { $0.name.contains("Adile") })
         #expect(mixed[first..<(first + 4)].map(\.name) == Array(names.prefix(4)))
     }
+
+    @Test func cinemaComesFirstThenActorsThenSeries() throws {
+        let names = [
+            "7/24 Adile Naşit", "Kurtlar Vadisi", "TR: Güzel Köylü", "Babam ve Oğlum", "Dizi Smart Max", "Kemal Sunal", "Sinema TV", "Warner TV",
+            "Hababam Sınıfı",
+        ]
+        let catalog = Catalog(
+            merging: [account(paris, category: "Sinema", channels: names)], films: ["Babam ve Oğlum".titleKey, "Güzel Köylü".titleKey],
+            series: ["Güzel Köylü".titleKey])
+        let films = try #require(catalog.liveSections.first { $0.group == .movies })
+        #expect(films.parts.map { Set($0.map(\.name)) } == [
+            ["Sinema TV", "Warner TV"], ["Babam ve Oğlum", "Hababam Sınıfı"], ["7/24 Adile Naşit", "Kemal Sunal"],
+            ["Kurtlar Vadisi", "TR: Güzel Köylü", "Dizi Smart Max"],
+        ])
+        #expect(films.channels == films.parts.flatMap { $0 })
+    }
 }

@@ -7,7 +7,7 @@ extension Catalog {
     /// `allowed` verilirse yalnızca oradaki kategoriler alınır.
     public init(merging catalogs: [(sourceID: UUID, catalog: Catalog)], hiding hidden: Set<String> = [],
         only allowed: Set<String>? = nil,
-        seriesGenres: SeriesGenres = SeriesGenres(), films: Set<String> = []
+        seriesGenres: SeriesGenres = SeriesGenres(), films: Set<String> = [], series: Set<String> = []
     ) {
         var categories: [MediaCategory] = []
         var known: Set<String> = [Self.uncategorizedID]
@@ -54,7 +54,7 @@ extension Catalog {
         self.init(
             categories: categories, items: sorted,
             rows: sorted.sameChannels { [$0.categoryID, account($0)] },
-            variants: sorted.sameChannels { [countries[$0.categoryID] ?? "", account($0)] }, films: films)
+            variants: sorted.sameChannels { [countries[$0.categoryID] ?? "", account($0)] }, films: films, series: series)
     }
 
     /// Hesaplardaki film ve dizilerin adları. Bütün gün tek film oynatan kanallar bunlarla tanınır.

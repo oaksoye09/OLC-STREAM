@@ -231,6 +231,30 @@ public enum LiveGroup: String, CaseIterable, Sendable {
         return LiveGroup(channelName: name) == nil && !has(words, broadcasters)
     }
 
+    /// `actors` içindeki dizi ve film adları. Oyuncu değildirler.
+    private static let shows: Set<String> = [
+        "kurtlar vadisi", "arka sokaklar", "avrupa yakasi", "deli yurek", "cennet mahallesi", "akasya duragi", "yaprak dokumu",
+        "cocuklar duymasin", "leyla ile", "mr bean",
+    ]
+    private static let filmSeries: Set<String> = [
+        "hababam sinifi", "recep ivedik", "eyyvah eyvah", "eyvah eyvah", "dugun dernek", "organize isler", "vizontele", "kolpacino",
+        "cakallarla dans", "malkocoglu", "kara murat", "turist omer", "battal gazi", "james bond",
+    ]
+
+    static func isShowChannel(_ name: String) -> Bool { names(shows, in: name) }
+
+    static func isFilmSeriesChannel(_ name: String) -> Bool { names(filmSeries, in: name) }
+
+    /// "Dizi Smart", "TR Dizi". "Seriler" film serisi de olabildiği için sayılmaz.
+    static func mentionsShows(_ name: String) -> Bool { has(words(name), ["dizi", "series"]) }
+
+    static func mentionsFilms(_ name: String) -> Bool { words(name).contains { namesFilms($0) || has([$0], ["movie", "cine", "sine"]) } }
+
+    private static func names(_ titles: Set<String>, in name: String) -> Bool {
+        let parts = words(name).flatMap(parts)
+        return zip(parts, parts.dropFirst()).contains { titles.contains("\($0) \($1)") } || parts.contains(where: titles.contains)
+    }
+
     private static func namesActor(_ parts: [String]) -> Bool {
         zip(parts, parts.dropFirst()).contains { actors.contains("\($0) \($1)") } || parts.contains(where: actors.contains)
     }
