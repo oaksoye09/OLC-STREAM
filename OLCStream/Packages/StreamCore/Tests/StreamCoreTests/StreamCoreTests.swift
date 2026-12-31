@@ -139,14 +139,18 @@ private func client(_ responses: [String: String]) throws -> XtreamClient {
         #expect(catalog.sections.map(\.category.name) == ["TR Sinema"])
     }
 
-    @Test func filmBrandsWithoutCategoryGoToFilms() async throws {
+    @Test func channelsWithoutCategoryAreNotSortedByName() {
         let names = ["TR: Realbox Vizyon", "TR: Realbox Action", "TR: Realbox Comedy", "TR: Realbox Gold", "TR: Bambaşka"]
         let items = names.enumerated().map {
             MediaItem(id: "\($0)", kind: .live, name: $1, categoryID: Catalog.uncategorizedID, remoteID: $0)
         }
         let sections = Catalog(categories: [], items: items).liveSections
-        #expect(sections.first { $0.group == .movies }?.channels.count == 4)
-        #expect(sections.first { $0.title == "Kategorisiz" }?.channels.map(\.name) == ["TR: Bambaşka"])
+        #expect(sections.first { $0.title == "Kanallar" }?.channels.map(\.name) == names)
+        // Kategorileri olan hesapta uydurma kategori görünmez, kanal aramada bulunur.
+        let news = MediaItem(id: "h", kind: .live, name: "Haber Bir", categoryID: "1", remoteID: 9)
+        let catalog = Catalog(categories: [MediaCategory(id: "1", name: "Haber")], items: items + [news])
+        #expect(catalog.liveSections.map(\.title).contains("Kanallar") == false)
+        #expect(catalog.item(id: "4") != nil)
     }
 
     @Test(arguments: ["null", "{}", "false", "[]"])
@@ -351,7 +355,7 @@ private func client(_ responses: [String: String]) throws -> XtreamClient {
         #expect(catalog.liveSections.filter { !$0.channels.isEmpty }.map(\.title) == ["Belgesel", "4K"])
     }
 
-    /// Hesabın sinema ve dizi kategorileri ile adı film adı olan kanallar Film ve Dizi'de toplanır.
+    /// Yalnızca kategorinin adına bakılır: içinde film kanalları olan "VIP" kendi adıyla durur.
     @Test func filmChannelsAreFoundInEveryAccount() {
         func catalog(_ kind: MediaKind, _ groups: [(String, [String])]) -> Catalog {
             Catalog(
@@ -368,10 +372,8 @@ private func client(_ responses: [String: String]) throws -> XtreamClient {
                 ("VIP", ["Babam ve Oğlum", "Kemal Sunal", "TR: Eyyvah Eyvah", "Züğürt Ağa"]),
             ]))], films: films)
         func names(_ group: LiveGroup) -> Set<String> { Set(live.liveSections.first { $0.group == group }?.channels.map(\.name) ?? []) }
-        #expect(names(.movies) == [
-            "Kanal Bir", "Kanal İki", "Babam ve Oğlum", "Kemal Sunal", "TR: Eyyvah Eyvah", "Züğürt Ağa",
-        ])
-        #expect(live.liveSections.map(\.title) == ["Film ve Dizi", "Sinema & Belgesel", "4K"])
+        #expect(names(.movies) == ["Kanal Bir", "Kanal İki"])
+        #expect(live.liveSections.map(\.title) == ["Film ve Dizi", "Sinema & Belgesel", "4K", "VIP"])
         #expect(live.liveSections.last?.channels.count == 4)
     }
 
