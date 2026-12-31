@@ -7,6 +7,9 @@ public enum WeatherProvider: String, CaseIterable, Identifiable, Sendable {
     case openWeather
     case foreca
     case weatherAPI
+    case pirateWeather
+    case tomorrow
+    case visualCrossing
 
     public struct Report: Equatable, Sendable {
         /// Birden fazlaysa hava bunların ortalamasıdır.
@@ -27,11 +30,14 @@ public enum WeatherProvider: String, CaseIterable, Identifiable, Sendable {
         case .openWeather: "OpenWeather"
         case .foreca: "Foreca"
         case .weatherAPI: "WeatherAPI"
+        case .pirateWeather: "Pirate Weather"
+        case .tomorrow: "Tomorrow.io"
+        case .visualCrossing: "Visual Crossing"
         }
     }
 
     /// Kullanıcının kendi ücretsiz anahtarını ister.
-    public var needsKey: Bool { self == .openWeather || self == .foreca || self == .weatherAPI }
+    public var needsKey: Bool { self != .openMeteo && self != .metNorway }
 
     /// "Open-Meteo, MET Norveç ortalaması"
     public static func names(_ providers: [WeatherProvider]) -> String {
@@ -184,6 +190,73 @@ public enum WeatherProvider: String, CaseIterable, Identifiable, Sendable {
             }, uniquingKeysWith: { first, _ in first })
     }
 
+    /// Pirate Weather'ın iki günlük saat saat tahmini.
+    static func pirateHours(latitude: Double, longitude: Double, key: String, http: any HTTPFetching) async throws -> [Date: Weather] {
+        let request = pirateRequest(
+            latitude: rounded(latitude), longitude: rounded(longitude), key: key, leavingOut: "currently,minutely,alerts")
+        return try pirateHours(from: await http.data(for: request))
+    }
+
+    static func pirateHours(from data: Data) throws -> [Date: Weather] {
+        let answer = try JSONDecoder().decode(PirateAnswer.self, from: data)
+        return Dictionary(
+            (answer.hourly?.data ?? []).map { (Date(timeIntervalSince1970: $0.time), answer.weather(at: $0)) },
+            uniquingKeysWith: { first, _ in first })
+    }
+
+    /// Anahtar adreste değil başlıkta gider. "ca": derece Celsius, rüzgâr saatte kilometre.
+    private static func pirateRequest(latitude: String, longitude: String, key: String, leavingOut blocks: String) -> HTTPRequest {
+        var parts = URLComponents(string: "https://api.pirateweather.net/forecast/key/\(latitude),\(longitude)")!
+        parts.queryItems = [URLQueryItem(name: "units", value: "ca"), URLQueryItem(name: "exclude", value: blocks)]
+        return HTTPRequest(url: parts.url!, headers: ["apikey": key])
+    }
+
+    /// Tomorrow.io'nun beş günlük saat saat tahmini.
+    static func tomorrowHours(latitude: Double, longitude: Double, key: String, http: any HTTPFetching) async throws -> [Date: Weather] {
+        var parts = URLComponents(string: "https://api.tomorrow.io/v4/weather/forecast")!
+        parts.queryItems = [
+            URLQueryItem(name: "location", value: "\(rounded(latitude)),\(rounded(longitude))"),
+            URLQueryItem(name: "timesteps", value: "1h"), URLQueryItem(name: "units", value: "metric"),
+        ]
+        return try tomorrowHours(from: await http.data(for: HTTPRequest(url: parts.url!, headers: ["apikey": key])))
+    }
+
+    static func tomorrowHours(from data: Data) throws -> [Date: Weather] {
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        let answer = try decoder.decode(TomorrowForecast.self, from: data)
+        return Dictionary(
+            answer.timelines.hourly.map { ($0.time, $0.weather(at: answer.location)) }, uniquingKeysWith: { first, _ in first })
+    }
+
+    /// Visual Crossing'in on beş günlük saat saat tahmini. Geçmiş saatler ayrıca sayıldığından yalnızca tahmin istenir.
+    static func visualCrossingHours(latitude: Double, longitude: Double, key: String, http: any HTTPFetching) async throws -> [Date: Weather] {
+        let request = visualCrossingRequest(
+            place: "\(rounded(latitude)),\(rounded(longitude))", key: key, including: "hours,fcst")
+        return try visualCrossingHours(from: await http.data(for: request))
+    }
+
+    static func visualCrossingHours(from data: Data) throws -> [Date: Weather] {
+        let answer = try JSONDecoder().decode(VisualCrossingAnswer.self, from: data)
+        return Dictionary(
+            (answer.days ?? []).flatMap { $0.hours ?? [] }.compactMap { hour in
+                answer.weather(at: hour).map { (Date(timeIntervalSince1970: hour.datetimeEpoch), $0) }
+            }, uniquingKeysWith: { first, _ in first })
+    }
+
+    /// "metric": derece Celsius, rüzgâr saatte kilometre.
+    private static func visualCrossingRequest(place: String, key: String, including sections: String) -> HTTPRequest {
+        var parts = URLComponents(
+            string: "https://weather.visualcrossing.com/VisualCrossingWebServices/rest/services/timeline/\(place)")!
+        parts.queryItems = [
+            URLQueryItem(name: "unitGroup", value: "metric"), URLQueryItem(name: "iconSet", value: "icons2"),
+            URLQueryItem(name: "include", value: sections),
+            URLQueryItem(name: "elements", value: "datetime,datetimeEpoch,temp,windspeed,cloudcover,icon"),
+            URLQueryItem(name: "contentType", value: "json"), URLQueryItem(name: "key", value: key),
+        ]
+        return HTTPRequest(url: parts.url!)
+    }
+
     private static func snapped(_ degrees: Double) -> Double { (degrees * 50).rounded() / 50 }
 
     static func rounded(_ degrees: Double) -> String { String(snapped(degrees)) }
@@ -219,6 +292,14 @@ public enum WeatherProvider: String, CaseIterable, Identifiable, Sendable {
         case .weatherAPI:
             address = "https://api.weatherapi.com/v1/current.json"
             items = [URLQueryItem(name: "key", value: key), URLQueryItem(name: "q", value: "\(latitude),\(longitude)")]
+        case .tomorrow:
+            address = "https://api.tomorrow.io/v4/weather/realtime"
+            items = [URLQueryItem(name: "location", value: "\(latitude),\(longitude)"), URLQueryItem(name: "units", value: "metric")]
+            headers["apikey"] = key
+        case .visualCrossing:
+            return Self.visualCrossingRequest(place: "\(latitude),\(longitude)/today", key: key, including: "current")
+        case .pirateWeather:
+            return Self.pirateRequest(latitude: latitude, longitude: longitude, key: key, leavingOut: "minutely,hourly,alerts")
         }
         var parts = URLComponents(string: address)!
         parts.queryItems = items
@@ -258,6 +339,17 @@ public enum WeatherProvider: String, CaseIterable, Identifiable, Sendable {
                 wind: current.windSpeed.map { $0 * 3.6 })
         case .weatherAPI:
             return try decoder.decode(WeatherAPIAnswer.self, from: data).current.weather
+        case .pirateWeather:
+            let answer = try decoder.decode(PirateAnswer.self, from: data)
+            guard let current = answer.currently else { throw SourceError.unexpectedResponse }
+            return answer.weather(at: current)
+        case .tomorrow:
+            let answer = try decoder.decode(TomorrowAnswer.self, from: data)
+            return answer.data.weather(at: answer.location)
+        case .visualCrossing:
+            let answer = try decoder.decode(VisualCrossingAnswer.self, from: data)
+            guard let weather = answer.currentConditions.flatMap(answer.weather) else { throw SourceError.unexpectedResponse }
+            return weather
         }
     }
 
@@ -318,6 +410,26 @@ public enum WeatherProvider: String, CaseIterable, Identifiable, Sendable {
         case 1240, 1243, 1246: 80
         case 1255, 1258: 85
         case 1087, 1273, 1276, 1279, 1282: 95
+        default: -1
+        }
+    }
+
+    fileprivate static func code(tomorrow id: Int) -> Int {
+        switch id {
+        case 1000: 0
+        case 1100: 1
+        case 1101: 2
+        case 1001, 1102: 3
+        case 2000, 2100: 45
+        case 4000: 51
+        case 4001, 4200: 61
+        case 4201: 65
+        case 5000, 5001, 5100: 71
+        case 5101: 75
+        case 6000: 56
+        case 6001, 6200, 6201: 66
+        case 7000, 7101, 7102: 68
+        case 8000: 95
         default: -1
         }
     }
@@ -412,6 +524,116 @@ private struct WeatherAPIForecast: Decodable {
     struct Days: Decodable { let forecastday: [Day] }
     struct Day: Decodable { let hour: [WeatherAPIAnswer.Moment] }
     let forecast: Days
+}
+
+private struct PirateAnswer: Decodable {
+    struct Hours: Decodable { let data: [Moment] }
+    struct Days: Decodable { let data: [Day] }
+    struct Moment: Decodable {
+        let time, temperature: Double
+        let icon: String
+        let windSpeed: Double?
+        /// 0 ile 1 arası.
+        let cloudCover: Double?
+    }
+    struct Day: Decodable { let sunriseTime, sunsetTime: Double? }
+    let currently: Moment?
+    let hourly: Hours?
+    let daily: Days?
+
+    func weather(at moment: Moment) -> Weather {
+        let code = switch moment.icon {
+        case "clear-day", "clear-night": 0
+        case "partly-cloudy-day", "partly-cloudy-night": 2
+        case "cloudy": 3
+        case "fog": 45
+        case "rain": 61
+        case "sleet": 68
+        case "snow": 71
+        case "thunderstorm": 95
+        // Rüzgârlı havada gökyüzünü ayrıca söylemez.
+        case "wind": (moment.cloudCover ?? 0) > 0.7 ? 3 : (moment.cloudCover ?? 0) > 0.3 ? 2 : 0
+        default: -1
+        }
+        return Weather(temperature: moment.temperature, code: code, isDay: isDay(moment), wind: moment.windSpeed)
+    }
+
+    private func isDay(_ moment: Moment) -> Bool {
+        if moment.icon.hasSuffix("-day") { return true }
+        if moment.icon.hasSuffix("-night") { return false }
+        return (daily?.data ?? []).contains { day in
+            guard let sunrise = day.sunriseTime, let sunset = day.sunsetTime else { return false }
+            return sunrise <= moment.time && moment.time < sunset
+        }
+    }
+}
+
+private struct TomorrowAnswer: Decodable {
+    struct Place: Decodable { let lat, lon: Double }
+    struct Moment: Decodable {
+        struct Values: Decodable {
+            let temperature: Double
+            let weatherCode: Int?
+            /// Saniyede metre.
+            let windSpeed: Double?
+        }
+        let time: Date
+        let values: Values
+
+        /// Gündüz olup olmadığını söylemez, güneşin yerinden bulunur.
+        func weather(at place: Place) -> Weather {
+            Weather(
+                temperature: values.temperature, code: WeatherProvider.code(tomorrow: values.weatherCode ?? 0),
+                isDay: SunPhase.isDay(latitude: place.lat, longitude: place.lon, at: time), wind: values.windSpeed.map { $0 * 3.6 })
+        }
+    }
+    let data: Moment
+    let location: Place
+}
+
+private struct TomorrowForecast: Decodable {
+    struct Timelines: Decodable { let hourly: [TomorrowAnswer.Moment] }
+    let timelines: Timelines
+    let location: TomorrowAnswer.Place
+}
+
+private struct VisualCrossingAnswer: Decodable {
+    struct Day: Decodable { let hours: [Moment]? }
+    struct Moment: Decodable {
+        let datetimeEpoch: Double
+        let temp: Double?
+        let windspeed: Double?
+        /// Yüzde.
+        let cloudcover: Double?
+        let icon: String?
+    }
+    let latitude, longitude: Double
+    let days: [Day]?
+    let currentConditions: Moment?
+
+    func weather(at moment: Moment) -> Weather? {
+        guard let temperature = moment.temp else { return nil }
+        let icon = moment.icon ?? ""
+        let clouds = moment.cloudcover ?? 0
+        let code = switch icon {
+        case "clear-day", "clear-night": 0
+        case "partly-cloudy-day", "partly-cloudy-night": 2
+        case "cloudy": 3
+        case "fog": 45
+        case "rain": 61
+        case "showers-day", "showers-night": 80
+        case "sleet", "rain-snow", "hail": 68
+        case "snow": 71
+        case "snow-showers-day", "snow-showers-night": 85
+        case _ where icon.hasPrefix("thunder"): 95
+        // Rüzgârlı havada gökyüzünü ayrıca söylemez.
+        case "wind": clouds > 90 ? 3 : clouds > 20 ? 2 : 0
+        default: -1
+        }
+        let isDay = icon.hasSuffix("-day") || !icon.hasSuffix("-night") && SunPhase.isDay(
+            latitude: latitude, longitude: longitude, at: Date(timeIntervalSince1970: moment.datetimeEpoch))
+        return Weather(temperature: temperature, code: code, isDay: isDay, wind: moment.windspeed)
+    }
 }
 
 private struct OpenWeatherForecast: Decodable {

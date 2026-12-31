@@ -330,6 +330,9 @@ struct ClockWeatherSettings: View {
     @AppStorage(WeatherModel.openWeatherKey) private var openWeatherKey = ""
     @AppStorage(WeatherModel.forecaKey) private var forecaKey = ""
     @AppStorage(WeatherModel.weatherAPIKey) private var weatherAPIKey = ""
+    @AppStorage(WeatherModel.pirateKey) private var pirateKey = ""
+    @AppStorage(WeatherModel.tomorrowKey) private var tomorrowKey = ""
+    @AppStorage(WeatherModel.visualCrossingKey) private var visualCrossingKey = ""
     @AppStorage(PageWeatherSpot.storageKey) private var pageSpot = PageWeatherSpot.atFirst
     @AppStorage(PlayerWeatherSpot.storageKey) private var playerSpot = PlayerWeatherSpot.automatic
     @State private var placeText = ""
@@ -358,9 +361,12 @@ struct ClockWeatherSettings: View {
                     Text("Dinamik").tag("")
                     ForEach(WeatherProvider.allCases) { Text($0.name).tag($0.rawValue) }
                 }
-                keyField("OpenWeather anahtarı (isteğe bağlı)", text: $openWeatherKey)
-                keyField("Foreca anahtarı (isteğe bağlı)", text: $forecaKey)
-                keyField("WeatherAPI anahtarı (isteğe bağlı)", text: $weatherAPIKey)
+                keyField(.openWeather, text: $openWeatherKey)
+                keyField(.foreca, text: $forecaKey)
+                keyField(.weatherAPI, text: $weatherAPIKey)
+                keyField(.pirateWeather, text: $pirateKey)
+                keyField(.tomorrow, text: $tomorrowKey)
+                keyField(.visualCrossing, text: $visualCrossingKey)
                 if !model.providers.isEmpty {
                     LabeledContent("Şu an gösterilen", value: WeatherProvider.names(model.providers))
                 }
@@ -370,16 +376,37 @@ struct ClockWeatherSettings: View {
             }
             if showsWeather { place }
         } footer: {
-            Text("Sayfalardaki satıra basılı tutunca da açılıp kapanır ve yeri değişir. İzlerken düğmeler görününce yazı onlara yer açar. YouTube yayınlarında görüntünün üstüne konmaz. Dinamik, bütün kaynakların ortalamasını alır ve 80 kilometreden yakın havalimanı varsa oradaki gerçek ölçümle düzeltir. Widget'lar anahtar istemeyen iki kaynağın ortalamasını gösterir. OpenWeather, Foreca ve WeatherAPI için openweathermap.org, developer.foreca.com ve weatherapi.com'dan ücretsiz anahtar alınır. Yerini elle eklersen konum izni gerekmez. Konumun yaklaşık iki kilometreye yuvarlanıp sorulan kaynağa gönderilir, şehir adını Apple bulur.")
+            Text("Sayfalardaki satıra basılı tutunca da açılıp kapanır ve yeri değişir. İzlerken düğmeler görününce yazı onlara yer açar. YouTube yayınlarında görüntünün üstüne konmaz. Dinamik, bütün kaynakların ortalamasını alır ve 80 kilometreden yakın havalimanı varsa oradaki gerçek ölçümle düzeltir. Widget'lar anahtar istemeyen iki kaynağın ortalamasını gösterir. OpenWeather, Foreca, WeatherAPI, Pirate Weather, Tomorrow.io ve Visual Crossing için openweathermap.org, developer.foreca.com, weatherapi.com, pirateweather.net, tomorrow.io ve visualcrossing.com'dan ücretsiz anahtar alınır. Yerini elle eklersen konum izni gerekmez. Konumun yaklaşık iki kilometreye yuvarlanıp sorulan kaynağa gönderilir, şehir adını Apple bulur.")
         }
         .onChange(of: provider) { model.reload() }
     }
 
-    private func keyField(_ title: String, text: Binding<String>) -> some View {
-        SecureField(title, text: text)
-            .textInputAutocapitalization(.never)
-            .autocorrectionDisabled()
-            .onSubmit { model.reload() }
+    /// Kutu doluyken içindeki yazı görünmez, bu yüzden sitenin adı hep üstünde durur.
+    private func keyField(_ source: WeatherProvider, text: Binding<String>) -> some View {
+        let isFilled = !text.wrappedValue.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        let isWorking = isFilled && model.providers.contains(source)
+        return VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Text(source.name)
+                Spacer()
+                if isFilled {
+                    Label(isWorking ? "Çalışıyor" : "Girildi", systemImage: isWorking ? "checkmark.circle.fill" : "key.fill")
+                        .font(.caption)
+                        .foregroundStyle(isWorking ? Color.green : Color.secondary)
+                } else {
+                    Text("İsteğe bağlı").font(.caption).foregroundStyle(.secondary)
+                }
+            }
+            SecureField("Anahtarı buraya yapıştır", text: text)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .accessibilityLabel("\(source.name) anahtarı")
+                .onSubmit { model.reload() }
+                .onChange(of: text.wrappedValue) { old, new in
+                    // Yapıştırınca klavyede onay beklenmez, harf harf yazarken sorulmaz.
+                    if new.isEmpty || new.count - old.count > 5 { model.reload() }
+                }
+        }
     }
 
     @ViewBuilder
