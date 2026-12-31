@@ -26,10 +26,10 @@ struct WeatherCards: View {
         HStack(spacing: 20) {
             VStack(spacing: 10) {
                 LabeledContent("Rüzgâr", value: speed(wind))
-                Divider()
+                Divider().overlay(.white.opacity(0.2))
                 if let gust = details.gust { 
                     LabeledContent("Ani rüzgâr", value: speed(gust))
-                    Divider()
+                    Divider().overlay(.white.opacity(0.2))
                 }
                 if let direction = details.direction {
                     LabeledContent("Yön", value: "\(Int(direction.rounded()))° \(WeatherDetails.compassPoint(direction))")
@@ -56,7 +56,7 @@ struct WeatherCards: View {
             .font(.subheadline.monospacedDigit())
             if let spot {
                 let light = MoonSky.sunCrossings(on: DateInterval(start: start, duration: 86_400), spot: spot, degrees: -6)
-                Divider()
+                Divider().overlay(.white.opacity(0.2))
                 if let first = light.rise { LabeledContent("İlk ışıklar", value: clock(first)) }
                 if let last = light.set { LabeledContent("Son ışıklar", value: clock(last)) }
             }
@@ -72,10 +72,10 @@ struct WeatherCards: View {
             VStack(spacing: 10) {
                 Text(moon.fullTitle).font(.headline).frame(maxWidth: .infinity, alignment: .leading)
                 LabeledContent("Aydınlık", value: "%\(MoonPhase.light(at: .now))")
-                Divider()
+                Divider().overlay(.white.opacity(0.2))
                 if let rise = moonrise {
                     LabeledContent("Doğuşu", value: clock(rise))
-                    Divider()
+                    Divider().overlay(.white.opacity(0.2))
                 }
                 LabeledContent("Dolunay", value: days == 0 ? "Bugün" : "\(days) gün sonra")
             }
@@ -152,7 +152,7 @@ private struct WindCompass: View {
                     let point = CGPoint(x: middle.x + sin(angle) * radius, y: middle.y - cos(angle) * radius)
                     if tick.isEmpty { tick.move(to: point) } else { tick.addLine(to: point) }
                 }
-                context.stroke(tick, with: .color(.gray.opacity(isStrong ? 0.9 : 0.4)), lineWidth: isStrong ? 1.5 : 1)
+                context.stroke(tick, with: .color(.white.opacity(isStrong ? 0.55 : 0.25)), lineWidth: isStrong ? 1.5 : 1)
             }
         }
     }
