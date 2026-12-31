@@ -111,7 +111,7 @@ struct PlayerSettingsView: View {
                 } header: {
                     Text(PictureEnhancement.name)
                 } footer: {
-                    Text("Seçimler Canlı TV'de de geçerlidir. Kare hızı ve çözünürlük daha çok pil harcar, telefon ısınınca hafifler. VLC'de keskinlik video yeniden açılınca değişir.")
+                    Text("Seçimler Canlı TV'de de geçerlidir. Kare hızı ve çözünürlük daha çok pil harcar, telefon ısınınca hafifler.")
                 }
                 Section {
                     Toggle(PlayerLevels.label, isOn: $changesLevels)

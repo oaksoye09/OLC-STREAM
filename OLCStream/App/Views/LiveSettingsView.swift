@@ -90,7 +90,7 @@ struct LiveSettingsView: View {
             } header: {
                 Text(PictureEnhancement.name)
             } footer: {
-                Text("Filmlerde de geçerlidir, oynatıcıdaki \(PictureEnhancement.name) düğmesinden de değişir. Güç, rengin ve keskinliğin ne kadar artacağıdır. Kare hızı ve çözünürlük AVPlayer, KSPlayer ve AetherEngine'de çalışır, iOS 26 ister ve daha çok pil harcar. Renk ve keskinlik bütün oynatıcılarda çalışır, VLC'de keskinlik kanal yeniden açılınca değişir.")
+                Text("Filmlerde de geçerlidir, oynatıcıdaki \(PictureEnhancement.name) düğmesinden de değişir. Güç, rengin ve keskinliğin ne kadar artacağıdır. Kare hızı ve çözünürlük AVPlayer, KSPlayer ve AetherEngine'de çalışır, iOS 26 ister ve daha çok pil harcar. Renk bütün oynatıcılarda, keskinlik VLC dışında hepsinde çalışır.")
             }
             Section {
                 Toggle("Kendiliğinden küçük pencere", isOn: $floatsByItself)
