@@ -79,18 +79,21 @@ public struct WeatherDetails: Equatable, Sendable {
     /// `chosen` boşsa Open-Meteo, MET Norveç ve anahtarı varsa Foreca ile OpenWeather'ın ortalaması. MET Norveç ve OpenWeather on günlük
     /// tahmini saat saat vermez, seçilirlerse Open-Meteo'nunki gösterilir. Foreca yanıt vermezse de öyle.
     public static func load(
-        latitude: Double, longitude: Double, chosen: WeatherProvider? = nil, forecaKey: String = "", openWeatherKey: String = "",
+        latitude: Double, longitude: Double, chosen: WeatherProvider? = nil, forecaKey: String = "", openWeatherKey: String = "", weatherAPIKey: String = "",
         http: any HTTPFetching,
         now: Date = .now
     ) async throws -> WeatherDetails {
         let key = forecaKey.trimmingCharacters(in: .whitespacesAndNewlines)
         let asksForeca = !key.isEmpty && (chosen == nil || chosen == .foreca)
-        let place = [longitude, latitude].map { String(($0 * 10).rounded() / 10) }.joined(separator: ",")
+        let place = [longitude, latitude].map(WeatherProvider.rounded).joined(separator: ",")
         async let forecaAnswer = asksForeca ? try? ForecaForecast.load(place: place, key: key, http: http) : nil
         async let metAnswer = chosen == nil ? try? WeatherProvider.metHours(latitude: latitude, longitude: longitude, http: http) : nil
         let secondKey = openWeatherKey.trimmingCharacters(in: .whitespacesAndNewlines)
         async let openWeatherAnswer = chosen == nil && !secondKey.isEmpty
             ? try? WeatherProvider.openWeatherHours(latitude: latitude, longitude: longitude, key: secondKey, http: http) : nil
+        let thirdKey = weatherAPIKey.trimmingCharacters(in: .whitespacesAndNewlines)
+        async let weatherAPIAnswer = chosen == nil && !thirdKey.isEmpty
+            ? try? WeatherProvider.weatherAPIHours(latitude: latitude, longitude: longitude, key: thirdKey, http: http) : nil
         let base: Result<WeatherDetails, any Error>
         do {
             base = .success(try await openMeteo(latitude: latitude, longitude: longitude, http: http))
@@ -100,21 +103,24 @@ public struct WeatherDetails: Equatable, Sendable {
         let known = try? base.get()
         let met = await metAnswer ?? [:]
         let openWeather = await openWeatherAnswer ?? [:]
+        let weatherAPI = await weatherAPIAnswer ?? [:]
         guard let answer = await forecaAnswer,
             var foreca = WeatherDetails(foreca: answer, timeZone: known?.timeZone ?? .current, now: now)
-        else { return try base.get().averaged(with: nil, met: met, openWeather: openWeather) }
+        else { return try base.get().averaged(with: nil, met: met, openWeather: openWeather, weatherAPI: weatherAPI) }
         foreca.airQuality = known?.airQuality
         let air = Dictionary((known?.hours ?? []).map { ($0.start, $0.airQuality) }, uniquingKeysWith: { first, _ in first })
         for index in foreca.hours.indices { foreca.hours[index].airQuality = air[foreca.hours[index].start].flatMap { $0 } }
-        return chosen == .foreca ? foreca : foreca.averaged(with: known, met: met, openWeather: openWeather)
+        return chosen == .foreca ? foreca : foreca.averaged(with: known, met: met, openWeather: openWeather, weatherAPI: weatherAPI)
     }
 
     /// Simge, gün doğumu gibi ortalaması olmayanlar bu tahminden kalır.
-    func averaged(with other: WeatherDetails?, met: [Date: Weather], openWeather: [Date: Weather] = [:]) -> WeatherDetails {
+    func averaged(
+        with other: WeatherDetails?, met: [Date: Weather], openWeather: [Date: Weather] = [:], weatherAPI: [Date: Weather] = [:]
+    ) -> WeatherDetails {
         var result = self
         func mean(_ values: Double?...) -> Double? { WeatherProvider.mean(values) }
         func mean(_ values: Int?...) -> Int? { WeatherProvider.mean(values.map { $0.map(Double.init) }).map { Int($0.rounded()) } }
-        var (usesMet, usesOpenWeather) = (false, false)
+        var (usesMet, usesOpenWeather, usesWeatherAPI) = (false, false, false)
         if let other {
             result.feelsLike = mean(feelsLike, other.feelsLike)
             result.humidity = mean(humidity, other.humidity)
@@ -133,14 +139,17 @@ public struct WeatherDetails: Equatable, Sendable {
             let openWeatherHour = openWeather[hour.start]
             if metHour != nil { usesMet = true }
             if openWeatherHour != nil { usesOpenWeather = true }
-            result.hours[index].weather = WeatherProvider.average([hour.weather, match?.weather, metHour, openWeatherHour].compactMap { $0 }) ?? hour.weather
+            let weatherAPIHour = weatherAPI[hour.start]
+            if weatherAPIHour != nil { usesWeatherAPI = true }
+            result.hours[index].weather = WeatherProvider.average([hour.weather, match?.weather, metHour, openWeatherHour, weatherAPIHour].compactMap { $0 }) ?? hour.weather
             result.hours[index].chance = mean(hour.chance, match?.chance)
             result.hours[index].gust = mean(hour.gust, match?.gust)
             result.hours[index].feelsLike = mean(hour.feelsLike, match?.feelsLike)
             result.hours[index].uv = mean(hour.uv, match?.uv)
             result.hours[index].rain = mean(hour.rain, match?.rain)
         }
-        result.wind = mean(wind, other?.wind, hours.first.flatMap { met[$0.start]?.wind }, hours.first.flatMap { openWeather[$0.start]?.wind })
+        result.wind = mean(wind, other?.wind, hours.first.flatMap { met[$0.start]?.wind }, hours.first.flatMap { openWeather[$0.start]?.wind },
+            hours.first.flatMap { weatherAPI[$0.start]?.wind })
 
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = timeZone
@@ -148,13 +157,13 @@ public struct WeatherDetails: Equatable, Sendable {
         func fullDays(_ hours: [Date: Weather]) -> [Date: [Double]] {
             Dictionary(grouping: hours, by: { calendar.startOfDay(for: $0.key) }).mapValues { $0.map(\.value.temperature) }.filter { $0.value.count >= 23 }
         }
-        let (metDays, openWeatherDays) = (fullDays(met), fullDays(openWeather))
+        let (metDays, openWeatherDays, weatherAPIDays) = (fullDays(met), fullDays(openWeather), fullDays(weatherAPI))
         for (index, day) in days.enumerated() {
             let start = calendar.startOfDay(for: day.start)
             let match = other?.days.first { calendar.startOfDay(for: $0.start) == start }
-            let (metDay, openWeatherDay) = (metDays[start], openWeatherDays[start])
-            result.days[index].high = mean(day.high, match?.high, metDay?.max(), openWeatherDay?.max()) ?? day.high
-            result.days[index].low = mean(day.low, match?.low, metDay?.min(), openWeatherDay?.min()) ?? day.low
+            let (metDay, openWeatherDay, weatherAPIDay) = (metDays[start], openWeatherDays[start], weatherAPIDays[start])
+            result.days[index].high = mean(day.high, match?.high, metDay?.max(), openWeatherDay?.max(), weatherAPIDay?.max()) ?? day.high
+            result.days[index].low = mean(day.low, match?.low, metDay?.min(), openWeatherDay?.min(), weatherAPIDay?.min()) ?? day.low
             result.days[index].feelsHigh = mean(day.feelsHigh, match?.feelsHigh)
             result.days[index].feelsLow = mean(day.feelsLow, match?.feelsLow)
             result.days[index].chance = mean(day.chance, match?.chance)
@@ -163,13 +172,34 @@ public struct WeatherDetails: Equatable, Sendable {
             result.days[index].uv = mean(day.uv, match?.uv)
         }
         result.providers = providers + (other?.providers ?? []) + (usesMet ? [.metNorway] : []) + (usesOpenWeather ? [.openWeather] : [])
+            + (usesWeatherAPI ? [.weatherAPI] : [])
         return result
     }
 
-    /// Konum onda bir dereceye (yaklaşık on kilometre) yuvarlanır.
+    /// İstasyonun ölçtüğü fark ilk saatlere de eklenir, saatler ilerledikçe söner.
+    public func corrected(by degrees: Double, now: Date = .now) -> WeatherDetails {
+        guard degrees != 0 else { return self }
+        var result = self
+        result.feelsLike = feelsLike.map { $0 + degrees }
+        for (index, hour) in hours.enumerated() {
+            let change = degrees * exp(-max(0, hour.start.timeIntervalSince(now)) / (4 * 3600))
+            let weather = hour.weather
+            result.hours[index].weather = Weather(
+                temperature: weather.temperature + change, code: weather.code, isDay: weather.isDay, wind: weather.wind)
+            result.hours[index].feelsLike = hour.feelsLike.map { $0 + change }
+        }
+        // Şu anki derece günün en yükseği ile en düşüğünün dışında kalmasın.
+        if let temperature = result.hours.first?.weather.temperature, let today = days.first {
+            result.days[0].high = max(today.high, temperature)
+            result.days[0].low = min(today.low, temperature)
+        }
+        return result
+    }
+
+    /// Konum yaklaşık iki kilometreye yuvarlanır.
     private static func openMeteo(latitude: Double, longitude: Double, http: any HTTPFetching) async throws -> WeatherDetails {
-        func rounded(_ degrees: Double) -> String { String((degrees * 10).rounded() / 10) }
-        let place = [URLQueryItem(name: "latitude", value: rounded(latitude)), URLQueryItem(name: "longitude", value: rounded(longitude))]
+        let place = [URLQueryItem(name: "latitude", value: WeatherProvider.rounded(latitude)),
+            URLQueryItem(name: "longitude", value: WeatherProvider.rounded(longitude))]
         func request(_ address: String, _ items: [URLQueryItem]) -> HTTPRequest {
             var parts = URLComponents(string: address)!
             parts.queryItems = place + items

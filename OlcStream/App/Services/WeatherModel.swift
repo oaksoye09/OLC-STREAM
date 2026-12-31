@@ -13,6 +13,7 @@ final class WeatherModel: NSObject {
     static let providerKey = "havaKaynagi"
     static let openWeatherKey = "openWeatherAnahtari"
     static let forecaKey = "forecaAnahtari"
+    static let weatherAPIKey = "weatherAPIAnahtari"
 
     private static let lastCodeKey = "sonHavaKodu"
     private static let lastDateKey = "sonHavaZamani"
@@ -46,6 +47,8 @@ final class WeatherModel: NSObject {
     /// Gösterilen havanın geldiği yer.
     /// Gösterilen havanın geldiği yerler.
     private(set) var providers: [WeatherProvider] = []
+    /// Dereceyi düzelten en yakın gerçek ölçüm.
+    private(set) var station: WeatherStation?
     private(set) var isDenied = false
     /// Rüzgâr, saatlik ve on günlük tahmin, uyarılar.
     private(set) var details: WeatherDetails?
@@ -60,7 +63,8 @@ final class WeatherModel: NSObject {
         return try await WeatherDetails.load(
             latitude: latitude, longitude: longitude, chosen: WeatherProvider(rawValue: defaults.string(forKey: providerKey) ?? ""),
             forecaKey: defaults.string(forKey: forecaKey) ?? "",
-            openWeatherKey: defaults.string(forKey: openWeatherKey) ?? "", http: http)
+            openWeatherKey: defaults.string(forKey: openWeatherKey) ?? "",
+            weatherAPIKey: defaults.string(forKey: weatherAPIKey) ?? "", http: http)
     }
 
     /// Tahminin ve radarın sorulduğu yer.
@@ -185,6 +189,7 @@ final class WeatherModel: NSObject {
         rainChance = nil
         details = nil
         providers = []
+        station = nil
         UserDefaults.standard.removeObject(forKey: Self.lastDateKey)
         reload()
     }
@@ -263,15 +268,17 @@ final class WeatherModel: NSObject {
             keys: [
                 .openWeather: defaults.string(forKey: Self.openWeatherKey) ?? "",
                 .foreca: defaults.string(forKey: Self.forecaKey) ?? "",
+                .weatherAPI: defaults.string(forKey: Self.weatherAPIKey) ?? "",
             ], http: http)
         guard current == request else { return }
         guard let report else {
             // Seçilen kaynak yanıt vermiyorsa eskimiş hava doğruymuş gibi durmaz.
-            if Date.now.timeIntervalSince(updated) > 3 * 60 * 60 { weather = nil; providers = [] }
+            if Date.now.timeIntervalSince(updated) > 3 * 60 * 60 { weather = nil; providers = []; station = nil }
             return
         }
         weather = report.weather
         providers = report.providers
+        station = report.station
         updated = .now
         async let newDetails = try? Self.loadDetails(latitude: coordinate.latitude, longitude: coordinate.longitude, http: http)
         defaults.set(report.weather.code, forKey: Self.lastCodeKey)
@@ -281,7 +288,7 @@ final class WeatherModel: NSObject {
         rainChance = forecast?.chance
         let latest = await newDetails
         guard current == request else { return }
-        details = latest ?? details
+        details = latest?.corrected(by: report.correction) ?? details
         // Üstteki satırla sayfa aynı tahmini göstersin.
         if let chance = latest?.hours.prefix(6).compactMap(\.chance).max() { rainChance = chance }
         if let name {
