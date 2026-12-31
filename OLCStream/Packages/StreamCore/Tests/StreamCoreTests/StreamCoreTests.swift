@@ -139,18 +139,22 @@ private func client(_ responses: [String: String]) throws -> XtreamClient {
         #expect(catalog.sections.map(\.category.name) == ["TR Sinema"])
     }
 
-    @Test func channelsWithoutCategoryAreNotSortedByName() {
+    @Test func filmChannelsWithoutCategoryGoToFilms() {
         let names = ["TR: Realbox Vizyon", "TR: Realbox Action", "TR: Realbox Comedy", "TR: Realbox Gold", "TR: Bambaşka"]
         let items = names.enumerated().map {
             MediaItem(id: "\($0)", kind: .live, name: $1, categoryID: Catalog.uncategorizedID, remoteID: $0)
         }
         let sections = Catalog(categories: [], items: items).liveSections
-        #expect(sections.first { $0.title == "Kanallar" }?.channels.map(\.name) == names)
+        #expect(sections.first { $0.title == "Kanallar" }?.channels.map(\.name) == ["TR: Bambaşka"])
+        #expect(sections.first { $0.group == .movies }?.channels.count == 4)
         // Kategorileri olan hesapta uydurma kategori görünmez, kanal aramada bulunur.
         let news = MediaItem(id: "h", kind: .live, name: "Haber Bir", categoryID: "1", remoteID: 9)
         let catalog = Catalog(categories: [MediaCategory(id: "1", name: "Haber")], items: items + [news])
         #expect(catalog.liveSections.map(\.title).contains("Kanallar") == false)
         #expect(catalog.item(id: "4") != nil)
+        // Hesabın kendi kategorisine koyduğu Realbox yerinde kalır.
+        let placed = items.map { MediaItem(id: $0.id, kind: .live, name: $0.name, categoryID: "v", remoteID: 1) }
+        #expect(Catalog(categories: [MediaCategory(id: "v", name: "VIP")], items: placed).liveSections.map(\.title) == ["VIP"])
     }
 
     @Test(arguments: ["null", "{}", "false", "[]"])

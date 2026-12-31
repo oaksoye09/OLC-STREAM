@@ -152,6 +152,13 @@ public struct Catalog: Sendable {
             (section.id, isLive ? LiveGroup.candidates(categoryName: section.category.name) : [])
         })
         func sectionID(_ item: MediaItem) -> String { seen.contains(item.categoryID) ? item.categoryID : Self.uncategorizedID }
+        // Yalnızca hesabın kategori vermediği kanallara bakılır, kategorisi olan kanalın yeri değişmez.
+        let loose = sections.first { isLive && $0.id == Self.uncategorizedID }?.items ?? []
+        let filmBrands = LiveGroup.filmBrands(in: loose.map(\.name))
+        func isFilmChannel(_ item: MediaItem) -> Bool {
+            LiveGroup.brand(of: item.name).map(filmBrands.contains) == true || LiveGroup(channelName: item.name) == .movies
+                || (!films.isEmpty && item.name.filmKeys.contains(where: films.contains))
+        }
         /// Hesabın kanalı koyduğu kategorinin türü. İçinde ne varsa orada kalır. Kategori tek bir türü anlatmıyorsa boştur.
         func placed(_ item: MediaItem) -> LiveGroup? {
             guard let own = candidates[sectionID(item)], own.count == 1 else { return nil }
@@ -176,7 +183,7 @@ public struct Catalog: Sendable {
         /// Kanalın ortak kategorisi. Hesabın kategorisi bunlardan birine uymuyorsa boştur, kanal o kategoride kalır.
         func group(of item: MediaItem) -> LiveGroup? {
             if let placed = placed(item) { return agreed(item, placed: placed) }
-            return nil
+            return sectionID(item) == Self.uncategorizedID && isFilmChannel(item) ? .movies : nil
         }
         var channels: [LiveGroup: [MediaItem]] = [:]
         var ownChannels: [String: [MediaItem]] = [:]
