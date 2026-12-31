@@ -40,9 +40,11 @@ public struct XtreamClient: Sendable {
             }
         async let categories: LossyList<CategoryRecord> = fetch(account.apiURL(action: categoryAction))
         async let items: LossyList<ItemRecord> = fetch(account.apiURL(action: itemAction))
+        let known = try await categories.elements
+        let ids = Set(known.map(\.id))
         return Catalog(
-            categories: try await categories.elements.map { MediaCategory(id: $0.id, name: $0.name) },
-            items: try await items.elements.map { $0.mediaItem(kind: kind) }
+            categories: known.map { MediaCategory(id: $0.id, name: $0.name) },
+            items: try await items.elements.map { $0.mediaItem(kind: kind, categories: ids) }
         )
     }
 
@@ -147,6 +149,8 @@ private struct ItemRecord: Decodable {
     let name: String
     let artwork: URL?
     let categoryID: String?
+    /// Bazı sunucular yayının kategorisini yalnızca burada bildirir.
+    let otherCategoryIDs: [String]
     let fileExtension: String?
     let genre: String?
     let addedAt: Int?
@@ -158,6 +162,7 @@ private struct ItemRecord: Decodable {
         case seriesID = "series_id"
         case icon = "stream_icon"
         case categoryID = "category_id"
+        case categoryIDs = "category_ids"
         case fileExtension = "container_extension"
     }
 
@@ -170,19 +175,23 @@ private struct ItemRecord: Decodable {
         name = values.text(.name) ?? "Adsız yayın"
         artwork = values.webURL(.icon) ?? values.webURL(.cover)
         categoryID = values.text(.categoryID)
+        otherCategoryIDs = (try? values.decode([Int].self, forKey: .categoryIDs))?.map(String.init)
+            ?? (try? values.decode([String].self, forKey: .categoryIDs)) ?? []
         fileExtension = values.text(.fileExtension)
         genre = values.text(.genre)
         // Dizilerde yeni bölümün geldiği an yazar.
         addedAt = values.integer(.added) ?? values.integer(.lastModified)
     }
 
-    func mediaItem(kind: MediaKind) -> MediaItem {
-        MediaItem(
+    func mediaItem(kind: MediaKind, categories: Set<String>) -> MediaItem {
+        let isKnown = categoryID.map(categories.contains) == true
+        let category = isKnown ? categoryID : otherCategoryIDs.first(where: categories.contains) ?? categoryID
+        return MediaItem(
             id: "\(kind.rawValue)-\(id)",
             kind: kind,
             name: name,
             artworkURL: artwork,
-            categoryID: categoryID ?? Catalog.uncategorizedID,
+            categoryID: category ?? Catalog.uncategorizedID,
             remoteID: id,
             fileExtension: fileExtension,
             genres: genre.map(Genre.all(in:)) ?? [],
