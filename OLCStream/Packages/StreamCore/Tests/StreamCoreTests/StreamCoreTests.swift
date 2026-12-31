@@ -298,8 +298,8 @@ private func client(_ responses: [String: String]) throws -> XtreamClient {
                 item("Movie Smart", "Karma"), item("Kanal B", "Karma"),
             ])
         func names(_ group: LiveGroup) -> [String] { catalog.liveSections.first { $0.group == group }?.channels.map(\.name) ?? [] }
-        #expect(Set(names(.movies)) == ["beIN Movies Stars", "Sinema TV", "Movie Smart"])
-        #expect(names(.sport) == ["beIN Sports 1"])
+        #expect(Set(names(.movies)) == ["Sinema TV", "Movie Smart"])
+        #expect(names(.sport) == ["beIN Sports 1", "beIN Movies Stars"])
         #expect(Set(names(.other)) == ["Kanal A", "Kanal B"])
         #expect(catalog.liveSections.flatMap(\.sections).count == 4)
         let film = item("Movie Smart", "Karma")

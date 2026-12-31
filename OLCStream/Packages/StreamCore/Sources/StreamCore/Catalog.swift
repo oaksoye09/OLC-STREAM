@@ -151,12 +151,10 @@ public struct Catalog: Sendable {
             let count = known.count { $0 == .movies }
             return count >= 3 && count * 2 > known.count && count * 4 >= section.items.count
         }.map(\.id))
-        /// Hesabın kanalı koyduğu kategorinin türü. Kategori tek bir türü anlatmıyorsa boştur.
+        /// Hesabın kanalı koyduğu kategorinin türü. İçinde ne varsa orada kalır. Kategori tek bir türü anlatmıyorsa boştur.
         func placed(_ item: MediaItem) -> LiveGroup? {
             guard let own = candidates[sectionID(item)], own.count == 1 else { return nil }
-            // Spor kategorisinin içindeki film ve çocuk kanalları sporla listelenmez.
-            guard own[0] == .sport else { return own[0] }
-            return item.isFilmChannel ? .movies : LiveGroup.strayFromSport(item.name) ?? .sport
+            return own[0]
         }
         /// Aynı kanalın sırada en önde duran, türü belli karşılığı.
         func leading(_ item: MediaItem) -> (position: Int, group: LiveGroup)? {
