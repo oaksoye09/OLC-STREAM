@@ -19,6 +19,33 @@ struct StabilityPicker: View {
     }
 }
 
+/// Oynatıcıda görüntü biçimine dokununca açılan seçimler.
+struct DecoderPickers: View {
+    @AppStorage(LiveSettings.decoder) private var decoder = VideoDecoder.automatic
+    @AppStorage(LiveSettings.deinterlacing) private var deinterlacing = Deinterlacing.automatic
+
+    var body: some View {
+        List {
+            Section("Video kod çözücü") {
+                Picker("Video kod çözücü", selection: $decoder) {
+                    ForEach(VideoDecoder.allCases) { Text($0.name).tag($0) }
+                }
+            }
+            Section {
+                Picker("Deinterlace filtresi", selection: $deinterlacing) {
+                    ForEach(Deinterlacing.allCases) { Text($0.name).tag($0) }
+                }
+            } header: {
+                Text("Deinterlace filtresi")
+            } footer: {
+                Text("Kod çözücü KSPlayer, MDK ve mpv'de, filtre KSPlayer'da geçerlidir. Değiştirip kapatınca yayın yeniden açılır.")
+            }
+        }
+        .pickerStyle(.inline)
+        .labelsHidden()
+    }
+}
+
 struct LiveSettingsView: View {
     @Enhancement private var enhancement
     @AppStorage(OpeningScene.enabledKey) private var showsOpening = true

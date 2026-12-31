@@ -21,16 +21,28 @@ public struct StreamFacts: Equatable, Sendable {
     }
 
     /// "1920×1080", "25 FPS", "H.264", "AAC", "4,0 Mbps".
-    public var labels: [String] {
-        var labels: [String] = []
-        if width > 0, height > 0 { labels.append("\(width)×\(height)") }
-        if let knownRate { labels.append("\(knownRate) FPS") }
-        labels += [video, audio].compactMap { $0 }
+    public var labels: [String] { parts.map(\.label) }
+
+    public enum Part: Hashable, Sendable { case size, rate, video, audio, bitrate }
+
+    public struct Fact: Identifiable, Sendable {
+        /// Yazının neyi anlattığı.
+        public let id: Part
+        public let label: String
+    }
+
+    /// Yazılar ve hangisinin neyi anlattığı.
+    public var parts: [Fact] {
+        var parts: [Fact] = []
+        if width > 0, height > 0 { parts.append(Fact(id: .size, label: "\(width)×\(height)")) }
+        if let knownRate { parts.append(Fact(id: .rate, label: "\(knownRate) FPS")) }
+        if let video { parts.append(Fact(id: .video, label: video)) }
+        if let audio { parts.append(Fact(id: .audio, label: audio)) }
         if bitrate.isFinite, bitrate >= 10_000 {
             let tenths = Int((bitrate / 100_000).rounded())
-            labels.append(tenths >= 1 ? "\(tenths / 10),\(tenths % 10) Mbps" : "\(Int(bitrate / 1000)) kbps")
+            parts.append(Fact(id: .bitrate, label: tenths >= 1 ? "\(tenths / 10),\(tenths % 10) Mbps" : "\(Int(bitrate / 1000)) kbps"))
         }
-        return labels
+        return parts
     }
 
     /// Ölçülen hız 25 ile 26 arasında oynar, yayının bilinen hızı yazılır.
