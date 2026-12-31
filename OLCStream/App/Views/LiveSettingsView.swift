@@ -2,7 +2,6 @@ import SwiftUI
 
 /// Oynatma kararlılığı seçimi. Hızlı açılış ve tampon ayarlarını birlikte değiştirir.
 struct StabilityPicker: View {
-    @Enhancement private var enhancement
     @AppStorage(LiveSettings.opensFast) private var opensFast = true
     @AppStorage(LiveSettings.buffer) private var buffer = 0
 
@@ -21,6 +20,7 @@ struct StabilityPicker: View {
 }
 
 struct LiveSettingsView: View {
+    @Enhancement private var enhancement
     @AppStorage(OpeningScene.enabledKey) private var showsOpening = true
     @AppStorage(VideoScreen.playsNext) private var playsNext = true
     @AppStorage(LiveSettings.opening) private var opening = LiveOpening.home
