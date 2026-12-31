@@ -27,6 +27,8 @@ public struct Catalog: Sendable {
 
         /// Alttaki kategorilerin bütün kanalları tek listede, `items` sırasıyla. Aynı kanal bir kez görünür.
         public let channels: [MediaItem]
+        /// Film ve dizide `channels`ın bölümleri, sırasıyla: sinema kanalları, film adlılar, oyuncular, diziler. Ötekilerde tek bölümdür.
+        public let parts: [[MediaItem]]
     }
 
     public static let uncategorizedID = "_diger"
@@ -53,7 +55,8 @@ public struct Catalog: Sendable {
     /// `variants`, aynı kanalın bütün kategorilerdeki karşılıklarıdır.
     public init(
         categories: [MediaCategory], items: [MediaItem], rows: [[MediaItem]] = [], variants: [[MediaItem]] = [],
-        seriesGenres: SeriesGenres = SeriesGenres(), onlySections: Bool = false, films: Set<String> = []
+        seriesGenres: SeriesGenres = SeriesGenres(), onlySections: Bool = false, films: Set<String> = [],
+        series: Set<String> = []
     ) {
         filmNames = films
         itemsByID = Dictionary(items.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
@@ -169,9 +172,18 @@ public struct Catalog: Sendable {
             return section.items.allSatisfy { groups[$0.id] == first } ? first : usual
         }
         let channels = Dictionary(grouping: items) { groups[$0.id] ?? .other }
+        let categoryNames = Dictionary(uniqueKeysWithValues: isLive ? sections.map { ($0.id, $0.category.name) } : [])
         liveSections = LiveGroup.allCases.compactMap { group in
             guard let channels = channels[group] else { return nil }
-            return LiveSection(group: group, sections: byGroup[group] ?? [], channels: onePerTitle(once(channels)))
+            let listed = onePerTitle(once(channels))
+            guard group == .movies else {
+                return LiveSection(group: group, sections: byGroup[group] ?? [], channels: listed, parts: [listed])
+            }
+            let byPart = Dictionary(grouping: listed) {
+                FilmPart(channel: $0.name, category: categoryNames[sectionID($0)] ?? "", films: films, series: series)
+            }
+            let parts = FilmPart.allCases.compactMap { byPart[$0] }
+            return LiveSection(group: group, sections: byGroup[group] ?? [], channels: parts.flatMap { $0 }, parts: parts)
         }
 
         let listedOnce = once(items)

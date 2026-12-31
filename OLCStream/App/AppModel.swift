@@ -773,8 +773,9 @@ final class AppModel {
         let hiding = hiddenIDs(in: kind)
         let allowed = allowedIDs(in: kind)
         let films = kind == .live ? filmNames.values.reduce(into: Set()) { $0.formUnion($1) } : []
+        let series = kind == .live ? (filmNames[.series] ?? []).subtracting(filmNames[.movie] ?? []) : []
         let result = catalogs.isEmpty
-            ? nil : await Self.merged(catalogs, hiding: hiding, only: allowed, seriesGenres: seriesGenres, films: films)
+            ? nil : await Self.merged(catalogs, hiding: hiding, only: allowed, seriesGenres: seriesGenres, films: films, series: series)
         // Bu sırada bir kategori kilitlendiyse veya hesap kaldırıldıysa eski sonuç gösterilmez, sıradaki birleştirme verir.
         guard hiding == hiddenIDs(in: kind), allowed == allowedIDs(in: kind), sourceIDs == shownSources.map(\.id) else {
             waitingMerges.insert(kind)
@@ -1329,9 +1330,9 @@ final class AppModel {
     @concurrent
     private nonisolated static func merged(
         _ catalogs: [(sourceID: UUID, catalog: Catalog)], hiding hidden: Set<String>, only allowed: Set<String>?,
-        seriesGenres: SeriesGenres, films: Set<String>
+        seriesGenres: SeriesGenres, films: Set<String>, series: Set<String>
     ) async -> (catalog: Catalog, categories: [MediaCategory]) {
-        (Catalog(merging: catalogs, hiding: hidden, only: allowed, seriesGenres: seriesGenres, films: films), Catalog.categories(merging: catalogs))
+        (Catalog(merging: catalogs, hiding: hidden, only: allowed, seriesGenres: seriesGenres, films: films, series: series), Catalog.categories(merging: catalogs))
     }
 
     @concurrent

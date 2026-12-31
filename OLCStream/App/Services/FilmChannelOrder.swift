@@ -45,8 +45,12 @@ final class FilmChannelOrder {
         if let known, known.key == key { return known.channels }
         let chosen = chosen(in: section.channels)
         let ids = Set(chosen.map(\.id))
-        let others = section.channels.filter { !ids.contains($0.id) }
-        let channels = chosen + (isMixed ? others.mixedByName(seed: seed) : others)
+        // Bölümlerin sırası karıştırınca da korunur: önce sinema, sonra oyuncular, en sonda diziler.
+        let others = section.parts.flatMap { part in
+            let part = part.filter { !ids.contains($0.id) }
+            return isMixed ? part.mixedByName(seed: seed) : part
+        }
+        let channels = chosen + others
         known = (key, channels)
         return channels
     }
