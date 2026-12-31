@@ -78,7 +78,7 @@ struct LiveCategories: View {
             play(favorites)
         } else if let group = groups.first(where: { $0.id == id }), group.group != .radio {
             lastCategory = id
-            if group.group == .movies { FilmChannelOrder.shared.renew() }
+            FilmChannelOrder.shared.renew(group)
             play(FilmChannelOrder.shared.arranged(group))
         }
     }
@@ -118,10 +118,8 @@ private struct GroupChannels: View {
     private var orderButtons: some View {
         HStack(spacing: 8) {
             Button("Kendim sırala", systemImage: "hand.draw") { arranges = true }.glassButton()
-            if group.group == .movies {
-                Button("Karıştır", systemImage: "shuffle") { order.mix() }.glassButton(isLit: order.isMixed)
-            }
-            Button(group.group == .movies ? "İPTV sırası" : "İPTV sırasına dön", systemImage: "arrow.uturn.backward") {
+            Button("Karıştır", systemImage: "shuffle") { order.mix(group) }.glassButton(isLit: order.isMixed(group))
+            Button("İPTV sırası") {
                 if order.chosen(in: group.channels).isEmpty { order.useAccountOrder(in: group) } else { asksReset = true }
             }
             .glassButton(isLit: order.isAccountOrder(in: group))
