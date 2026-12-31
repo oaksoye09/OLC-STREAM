@@ -4,7 +4,7 @@ import UIKit
 
 /// Yayını açabilecek oynatıcılar, otomatik deneme sırasıyla.
 enum PlayerEngine: String, CaseIterable, Identifiable {
-    // Ayarlardaki sıra budur. Otomatik deneme sırası `order` içindedir.
+    // Ayarlardaki sıra budur. Otomatik de bu sırayla dener, HDR filmde `order` içindeki sırayla.
     case system
     case ksplayer
     case vlc
@@ -55,7 +55,7 @@ enum PlayerEngine: String, CaseIterable, Identifiable {
     static func order(chosen: PlayerEngine?, needsEmbedded: Bool, prefersHDR: Bool = false) -> [PlayerEngine] {
         if let chosen { return [chosen] }
         let order: [PlayerEngine] =
-            prefersHDR ? [.system, .ksplayer, .aether, .vlc, .mdk, .mpv] : [.system, .ksplayer, .vlc, .mdk, .mpv, .aether]
+            prefersHDR ? [.system, .ksplayer, .aether, .vlc, .mdk, .mpv] : [.system, .ksplayer, .vlc, .aether, .mdk, .mpv]
         return needsEmbedded ? order.filter { $0 != .system } : order
     }
 
