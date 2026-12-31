@@ -134,6 +134,14 @@ final class EnginePlayer: AetherPlayer {
         if let id { engine.selectSubtitleTrack(index: id) } else { engine.clearSubtitle() }
     }
 
+    var systemPlayer: AVPlayer? { engine.currentAVPlayer }
+
+    func putOverVideo(_ cover: UIView) {
+        cover.frame = view.bounds
+        cover.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        view.insertSubview(cover, belowSubview: captions)
+    }
+
     /// Altyazıyı paket çizmez. Uygulama durumu her sorduğunda o anın yazısı gösterilir.
     func refreshCaptions() {
         let now = engine.sourceTime

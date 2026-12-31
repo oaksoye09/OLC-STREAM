@@ -1,3 +1,4 @@
+import AVFoundation
 import Foundation
 import UIKit
 
@@ -56,6 +57,11 @@ public protocol AetherPlayer: AnyObject {
     func selectAudio(_ id: Int)
     func selectSubtitle(_ id: Int?)
     func refreshCaptions()
+
+    /// Görüntüyü iPhone'un oynatıcısı gösteriyorsa odur.
+    var systemPlayer: AVPlayer? { get }
+    /// Verilen görünümü videonun üstüne, altyazının altına koyar.
+    func putOverVideo(_ cover: UIView)
 
     /// Küçük pencere. Görüntü gelmeden `canFloat` yanlıştır.
     var canFloat: Bool { get }

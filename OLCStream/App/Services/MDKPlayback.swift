@@ -1,4 +1,5 @@
 import MetalKit
+import MetalPerformanceShaders
 import Observation
 import StreamCore
 import UIKit
@@ -23,6 +24,8 @@ final class MDKPlayback: NSObject, EmbeddedPlayback, MTKViewDelegate {
     @ObservationIgnored private var isPrepared = false
     @ObservationIgnored private var isPaused = false
     @ObservationIgnored private var isEnhanced = false
+    @ObservationIgnored private var sharpener: MPSImageConvolution?
+    @ObservationIgnored private var untouched: (any MTLTexture)?
 
     @ObservationIgnored let view = UIView()
     @ObservationIgnored private var window: FrameWindow!
@@ -73,6 +76,9 @@ final class MDKPlayback: NSObject, EmbeddedPlayback, MTKViewDelegate {
             part.autoresizingMask = [.flexibleWidth, .flexibleHeight]
             view.addSubview(part)
         }
+        // Çizilen kare ekrana gitmeden netleştirilebilsin.
+        surface.framebufferOnly = false
+        if let device, MPSSupportsMTLDevice(device) { sharpener = Self.makeSharpener(device) }
         guard let queue else { return }
         let frames = MDKFrames(feed: window.feed)
         guard let player = frames.makePlayer() else { return }
@@ -248,10 +254,43 @@ final class MDKPlayback: NSObject, EmbeddedPlayback, MTKViewDelegate {
         core?.player.setVideoSurfaceSize(size.width, size.height)
     }
 
+    /// Her noktayı iki nokta ötesindeki komşularından biraz uzaklaştırır. Kare ekran boyunda olduğu için aralık geniştir.
+    private static func makeSharpener(_ device: any MTLDevice) -> MPSImageConvolution {
+        let edge: Float = -0.18
+        let weights: [Float] = [
+            0, 0, edge, 0, 0,
+            0, 0, 0, 0, 0,
+            edge, 0, 1 - 4 * edge, 0, edge,
+            0, 0, 0, 0, 0,
+            0, 0, edge, 0, 0,
+        ]
+        let filter = MPSImageConvolution(device: device, kernelWidth: 5, kernelHeight: 5, weights: weights)
+        filter.edgeMode = .clamp
+        return filter
+    }
+
+    /// Aynı doku hem okunup hem yazılamadığı için önce kopyası alınır.
+    private func sharpen(_ picture: any MTLTexture, with filter: MPSImageConvolution, in buffer: any MTLCommandBuffer) {
+        if untouched?.width != picture.width || untouched?.height != picture.height || untouched?.pixelFormat != picture.pixelFormat {
+            let shape = MTLTextureDescriptor.texture2DDescriptor(
+                pixelFormat: picture.pixelFormat, width: picture.width, height: picture.height, mipmapped: false)
+            shape.usage = .shaderRead
+            shape.storageMode = .private
+            untouched = buffer.device.makeTexture(descriptor: shape)
+        }
+        guard let untouched, let blit = buffer.makeBlitCommandEncoder() else { return }
+        blit.copy(from: picture, to: untouched)
+        blit.endEncoding()
+        filter.encode(commandBuffer: buffer, sourceTexture: untouched, destinationTexture: picture)
+    }
+
     func draw(in view: MTKView) {
         guard let player = core?.player, let drawable = view.currentDrawable, player.renderVideo() >= 0,
             let buffer = queue?.makeCommandBuffer()
         else { return }
+        if isEnhanced, let sharpener {
+            sharpen(drawable.texture, with: sharpener, in: buffer)
+        }
         buffer.present(drawable)
         buffer.commit()
     }

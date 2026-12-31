@@ -53,9 +53,13 @@ final class VLCPlayback: NSObject, EmbeddedPlayback {
     }
 
     /// `isSilent` ön izleme içindir: ses hiç açılmaz ve ekranın kararması engellenmez.
-    init(url: URL, opensFast: Bool, buffer: Int, isSilent: Bool = false, caching: Int? = nil, isAudioOnly: Bool = false, renderer: VLCRendererItem? = nil) {
+    init(url: URL, opensFast: Bool, buffer: Int, isSilent: Bool = false, caching: Int? = nil, isAudioOnly: Bool = false, sharpens: Bool = false, renderer: VLCRendererItem? = nil) {
         self.isSilent = isSilent
-        let remote = VLCRemote(player: VLCMediaPlayer())
+        // Chromecast'i bulan kitaplık başkadır, televizyona gönderirken netlik verilmez.
+        let sharpens = sharpens && renderer == nil
+        self.sharpens = sharpens
+        let player: VLCMediaPlayer = sharpens ? VLCMediaPlayer(library: Self.sharpening) : VLCMediaPlayer()
+        let remote = VLCRemote(player: player)
         self.remote = remote
         // Ön izlemeler (kısa tamponla açılanlar) uygulamadan çıkınca pencereye geçmez, izlenen yayının yerini alırdı.
         screen = VLCScreen(remote: remote, floatsByItself: caching == nil && LiveSettings.floatsByItself)
@@ -160,6 +164,9 @@ final class VLCPlayback: NSObject, EmbeddedPlayback {
     }
 
     let canEnhance = true
+    /// VLC netliği yalnızca yayın açılırken alır, sonradan açılan iyileştirmede renk değişir.
+    let sharpens: Bool
+    private static let sharpening = VLCLibrary(options: ["--video-filter=sharpen", "--sharpen-sigma=0.25"])
     @ObservationIgnored private var isEnhanced = false
 
     /// VLC değerleri oynatıcıda tutar, görüntü sonradan gelse de uygular.

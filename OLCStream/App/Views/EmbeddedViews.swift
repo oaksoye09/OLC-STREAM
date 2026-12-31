@@ -1,9 +1,25 @@
 import SwiftUI
 
-/// Gömülü oynatıcının görüntüsü.
-struct EmbeddedSurface: UIViewRepresentable {
+/// Gömülü oynatıcının görüntüsü. Kareleri okunabilen oynatıcıda OLC Enhance üstüne çizilir.
+struct EmbeddedSurface: View {
     let playback: any EmbeddedPlayback
     var enhances = false
+    var mode = EnhancementMode.automatic
+    var strength = EnhancementStrength.clear
+
+    var body: some View {
+        PlainSurface(playback: playback, enhances: enhances)
+            .overlay {
+                if enhances, playback.sharesFrames {
+                    EnhancedVideo(player: nil, embedded: playback, mode: mode, strength: strength)
+                }
+            }
+    }
+}
+
+private struct PlainSurface: UIViewRepresentable {
+    let playback: any EmbeddedPlayback
+    let enhances: Bool
 
     func makeUIView(context: Context) -> UIView {
         let container = UIView()
