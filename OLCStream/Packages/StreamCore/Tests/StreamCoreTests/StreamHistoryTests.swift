@@ -18,6 +18,15 @@ import Testing
         #expect(order(StreamHistory()) == ["fhd", "hd", "4k", "sd"])
     }
 
+    /// Adında kalite yazmayan yayının gerçek çözünürlüğü bir kez izlenince öğrenilir.
+    @Test func measuredPictureBeatsTheName() {
+        let plain = MediaItem(id: "plain", kind: .live, name: "Spor 1", categoryID: "1")
+        var history = StreamHistory()
+        #expect(history.ranked([plain, hd]).map(\.id) == ["hd", "plain"])
+        history.showed(plain, height: 1080)
+        #expect(history.ranked([hd, plain]).map(\.id) == ["plain", "hd"])
+    }
+
     @Test func troubledStreamsMoveBackUntilTheyRecover() {
         let start = Date(timeIntervalSince1970: 1_000_000)
         var history = StreamHistory()
