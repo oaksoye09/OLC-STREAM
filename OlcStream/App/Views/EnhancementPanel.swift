@@ -10,21 +10,26 @@ struct EnhancementRows: View {
             if limits.frames == nil, !plan.addsFrames || limits.framesNote == nil, let change = limits.frameChange {
                 Text(change).font(.caption).monospacedDigit().foregroundStyle(.secondary)
             }
-            Toggle("Kare Hızı Artırma", isOn: $plan.addsFrames).labelsHidden()
+            toggle("Kare Hızı Artırma", $plan.addsFrames, limit: limits.frames)
         }
         row("Çözünürlük Yükseltme", symbol: "arrow.up.left.and.arrow.down.right", limit: limits.size) {
-            Toggle("Çözünürlük Yükseltme", isOn: $plan.enlarges).labelsHidden()
+            toggle("Çözünürlük Yükseltme", $plan.enlarges, limit: limits.size)
         }
         row("Renk İyileştirme", symbol: "circle.lefthalf.filled", limit: limits.color) { colors }
         row("Keskinlik Artırma", symbol: "triangle.lefthalf.filled", limit: limits.sharpness) {
-            Toggle("Keskinlik Artırma", isOn: $plan.sharpens).labelsHidden()
+            toggle("Keskinlik Artırma", $plan.sharpens, limit: limits.sharpness)
         }
+    }
+
+    /// Bu yayında çalışmayan seçenek kapalı görünür, seçim sonraki yayın için saklı kalır.
+    private func toggle(_ title: String, _ choice: Binding<Bool>, limit: String?) -> some View {
+        Toggle(title, isOn: limit == nil ? choice : .constant(false)).labelsHidden()
     }
 
     private var colors: some View {
         HStack(spacing: 0) {
             step("Önceki renk", "chevron.left", by: -1)
-            Text(plan.color.name).font(.subheadline.weight(.semibold)).frame(width: 66)
+            Text(limits.color == nil ? plan.color.name : EnhancementColor.off.name).font(.subheadline.weight(.semibold)).frame(width: 66)
             step("Sonraki renk", "chevron.right", by: 1)
         }
     }
@@ -62,15 +67,20 @@ struct EnhancementRows: View {
     }
 }
 
-/// Seçeneklerden biri açıkken dolu görünür, dokununca dört ayarlı pencere açılır.
+/// Açık seçeneklerden biri bu yayında çalışırken dolu görünür, dokununca dört ayarlı pencere açılır.
 struct EnhanceButton: View {
     @Binding var isOpen: Bool
     @Enhancement private var plan
     let showsName: Bool
-    /// Pencere açılınca okunur, yayının ölçüleri oynarken değişir.
+    /// Yayının ölçüleri oynarken değiştiği için iki saniyede bir okunur.
     let limits: () -> EnhancementLimits
 
     var body: some View {
+        TimelineView(.periodic(from: .now, by: 2)) { _ in button(isActive: plan.isOn && limits().allows(plan)) }
+            .popover(isPresented: $isOpen) { panel }
+    }
+
+    private func button(isActive: Bool) -> some View {
         Button { isOpen = true } label: {
             if showsName {
                 Label(PictureEnhancement.name, systemImage: "sparkles")
@@ -78,17 +88,16 @@ struct EnhanceButton: View {
                     .font(.subheadline.weight(.semibold))
                     .lineLimit(1)
                     .fixedSize()
-                    .foregroundStyle(plan.isOn ? .black : .white)
+                    .foregroundStyle(isActive ? .black : .white)
                     .padding(.horizontal, 12)
                     .padding(.vertical, 7)
-                    .background(.white.opacity(plan.isOn ? 0.95 : 0.2), in: .capsule)
+                    .background(.white.opacity(isActive ? 0.95 : 0.2), in: .capsule)
             } else {
-                Image(systemName: "sparkles").foregroundStyle(plan.isOn ? Color.yellow : .white)
+                Image(systemName: "sparkles").foregroundStyle(isActive ? Color.yellow : .white)
             }
         }
         .accessibilityLabel(PictureEnhancement.name)
-        .accessibilityValue(plan.isOn ? "Açık" : "Kapalı")
-        .popover(isPresented: $isOpen) { panel }
+        .accessibilityValue(isActive ? "Açık" : "Kapalı")
     }
 
     private var panel: some View {

@@ -69,9 +69,12 @@ final class KSPlayback: EmbeddedPlayback {
         func name(_ track: (any MediaPlayerTrack)?) -> String? {
             track?.formatDescription.flatMap { StreamFacts.name(of: CMFormatDescriptionGetMediaSubType($0)) }
         }
+        // Canlı yayın hızını çoğu zaman yazmaz, o zaman gelen veriden ölçülür. Yalnızca sesin hızı gösterilmez.
+        let written = Int(video?.bitRate ?? 0)
+        let videoRate = written > 0 ? written : player.dynamicInfo?.videoBitrate ?? 0
         return StreamFacts(
             width: Int(videoSize.width), height: Int(videoSize.height), frameRate: Double(video?.nominalFrameRate ?? 0),
-            video: name(video), audio: name(audio), bitrate: Double((video?.bitRate ?? 0) + (audio?.bitRate ?? 0)))
+            video: name(video), audio: name(audio), bitrate: videoRate > 0 ? Double(videoRate + Int(audio?.bitRate ?? 0)) : 0)
     }
     @ObservationIgnored private var isPaused = false
     /// Ana ekrana dönünce küçük pencere kendiliğinden açılsın mı.
