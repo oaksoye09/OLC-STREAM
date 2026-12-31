@@ -167,7 +167,7 @@ final class VLCPlayback: NSObject, EmbeddedPlayback {
     func enhance(_ plan: EnhancementPlan) {
         guard plan != self.plan, !isStopped else { return }
         self.plan = plan
-        let factor = plan.strength.factor
+        let factor = plan.colorStrength.factor
         let filter = player.adjustFilter
         if plan.color != .off {
             filter.contrast.value = NSNumber(value: 1 + plan.color.contrast * factor)

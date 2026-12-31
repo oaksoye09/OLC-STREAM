@@ -77,10 +77,10 @@ final class MPVPlayback: NSObject, EmbeddedPlayback {
     func enhance(_ plan: EnhancementPlan) {
         guard plan != self.plan else { return }
         self.plan = plan
-        let factor = plan.strength.factor
+        let factor = plan.colorStrength.factor
         set("contrast", String(Int(plan.color.contrast * factor * 100)))
         set("saturation", String(Int(plan.color.saturation * factor * 100)))
-        set("sharpen", plan.sharpens ? String(factor) : "0")
+        set("sharpen", plan.sharpens ? String(plan.sharpness.factor) : "0")
     }
 
     init(url: URL, opensFast: Bool, buffer: Int) {

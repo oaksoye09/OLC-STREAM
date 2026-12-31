@@ -24,14 +24,12 @@ enum EnhancementColor: String, CaseIterable, Identifiable {
     var saturation: Float { [.natural: 0.15, .dynamic: 0.28, .cinema: -0.05][self] ?? 0 }
 }
 
-/// Olc Enhance'in gücü: netliğin ve rengin ne kadar değişeceği.
+/// Rengin ya da keskinliğin ne kadar değişeceği. İkisinin gücü ayrı seçilir.
 enum EnhancementStrength: String, CaseIterable, Identifiable {
     case light
     case clear
     case strong
     case maximum
-
-    static let storageKey = "canliIyilestirmeGucu"
 
     var id: Self { self }
 
@@ -56,23 +54,34 @@ enum EnhancementStrength: String, CaseIterable, Identifiable {
 
 /// Olc Enhance'te seçilenler.
 struct EnhancementPlan: Equatable {
+    /// Kapalıyken seçimler saklanır ama hiçbiri uygulanmaz.
+    var isEnabled = true
     /// 25 karelik yayını 50 kareye çıkarır.
     var addsFrames = false
     /// Düşük çözünürlüklü görüntüyü büyütür.
     var enlarges = false
     var color = EnhancementColor.off
+    var colorStrength = EnhancementStrength.clear
     var sharpens = false
-    var strength = EnhancementStrength.clear
+    var sharpness = EnhancementStrength.clear
 
-    var isOn: Bool { addsFrames || enlarges || color != .off || sharpens }
+    var isOn: Bool { isEnabled && (addsFrames || enlarges || color != .off || sharpens) }
+    /// Görüntüye uygulanacak olan. Hepsi kapatıldıysa boştur.
+    var applied: EnhancementPlan { isEnabled ? self : EnhancementPlan(isEnabled: false) }
     /// Karelerin telefonun yapay zekâ çipinden geçmesi gerekiyor mu.
     var needsModels: Bool { addsFrames || enlarges }
 
+    static let enabledKey = "iyilestirmeAcik"
     static let framesKey = "iyilestirmeKareHizi"
     static let sizeKey = "iyilestirmeCozunurluk"
     static let colorKey = "iyilestirmeRenk"
     static let sharpnessKey = "iyilestirmeKeskinlik"
-    static let keys = [framesKey, sizeKey, colorKey, sharpnessKey, EnhancementStrength.storageKey]
+    static let colorStrengthKey = "canliIyilestirmeGucu"
+    static let sharpnessStrengthKey = "iyilestirmeKeskinlikGucu"
+    static let keys = [enabledKey, framesKey, sizeKey, colorKey, sharpnessKey, colorStrengthKey, sharpnessStrengthKey]
+
+    /// Eskiden rengin ve keskinliğin gücü ortaktı, keskinlik onunla başlar.
+    static let sharpnessAtFirst = UserDefaults.standard.string(forKey: colorStrengthKey).flatMap(EnhancementStrength.init) ?? .clear
 
     /// Tek düğmeli eski sürümde açık bırakıldıysa hepsi açık başlar, eski modun rengi seçilir.
     static let atFirst: EnhancementPlan = {
@@ -84,41 +93,41 @@ struct EnhancementPlan: Equatable {
             addsFrames: mode != "cinema", enlarges: true,
             color: mode == "sport" ? .dynamic : mode == "cinema" ? .cinema : .natural, sharpens: true)
     }()
-
-    /// Görünüm dışında okumak için.
-    static var current: EnhancementPlan {
-        let stored = UserDefaults.standard
-        return EnhancementPlan(
-            addsFrames: stored.object(forKey: framesKey) as? Bool ?? atFirst.addsFrames,
-            enlarges: stored.object(forKey: sizeKey) as? Bool ?? atFirst.enlarges,
-            color: stored.string(forKey: colorKey).flatMap(EnhancementColor.init) ?? atFirst.color,
-            sharpens: stored.object(forKey: sharpnessKey) as? Bool ?? atFirst.sharpens,
-            strength: stored.string(forKey: EnhancementStrength.storageKey).flatMap(EnhancementStrength.init) ?? .clear)
-    }
 }
 
 /// Seçilenleri okuyup saklar, değişince görünümü yeniler.
 @propertyWrapper
 struct Enhancement: DynamicProperty {
+    @AppStorage(EnhancementPlan.enabledKey) private var isEnabled = true
     @AppStorage(EnhancementPlan.framesKey) private var addsFrames = EnhancementPlan.atFirst.addsFrames
     @AppStorage(EnhancementPlan.sizeKey) private var enlarges = EnhancementPlan.atFirst.enlarges
     @AppStorage(EnhancementPlan.colorKey) private var color = EnhancementPlan.atFirst.color
     @AppStorage(EnhancementPlan.sharpnessKey) private var sharpens = EnhancementPlan.atFirst.sharpens
-    @AppStorage(EnhancementStrength.storageKey) private var strength = EnhancementStrength.clear
+    @AppStorage(EnhancementPlan.colorStrengthKey) private var colorStrength = EnhancementStrength.clear
+    @AppStorage(EnhancementPlan.sharpnessStrengthKey) private var sharpness = EnhancementPlan.sharpnessAtFirst
 
-    var wrappedValue: EnhancementPlan {
-        get { EnhancementPlan(addsFrames: addsFrames, enlarges: enlarges, color: color, sharpens: sharpens, strength: strength) }
+    /// Görüntüye uygulanacak olan. Ayarlar `$` ile okunur ve değiştirilir.
+    var wrappedValue: EnhancementPlan { chosen.applied }
+
+    private var chosen: EnhancementPlan {
+        get {
+            EnhancementPlan(
+                isEnabled: isEnabled, addsFrames: addsFrames, enlarges: enlarges, color: color, colorStrength: colorStrength,
+                sharpens: sharpens, sharpness: sharpness)
+        }
         nonmutating set {
+            if newValue.isEnabled != isEnabled { isEnabled = newValue.isEnabled }
             if newValue.addsFrames != addsFrames { addsFrames = newValue.addsFrames }
             if newValue.enlarges != enlarges { enlarges = newValue.enlarges }
             if newValue.color != color { color = newValue.color }
             if newValue.sharpens != sharpens { sharpens = newValue.sharpens }
-            if newValue.strength != strength { strength = newValue.strength }
+            if newValue.colorStrength != colorStrength { colorStrength = newValue.colorStrength }
+            if newValue.sharpness != sharpness { sharpness = newValue.sharpness }
         }
     }
 
     @MainActor var projectedValue: Binding<EnhancementPlan> {
-        Binding(get: { wrappedValue }, set: { wrappedValue = $0 })
+        Binding(get: { chosen }, set: { chosen = $0 })
     }
 }
 
@@ -129,6 +138,8 @@ struct EnhancementLimits {
     var size: String?
     var color: String?
     var sharpness: String?
+    /// Keskinliğin gücü bu oynatıcıda seçilebiliyor mu.
+    var hasSharpnessStrength = true
     /// "25 → 50 FPS".
     var frameChange: String?
     /// Kare hızı açık ama telefon ara kareyi bir süreliğine bıraktı.
@@ -151,6 +162,7 @@ struct EnhancementLimits {
             return
         }
         if engine == .vlc { sharpness = "VLC desteklemiyor" }
+        hasSharpnessStrength = engine != .mdk
         if let embedded, !embedded.boosts {
             frames = "\(engine.shortName) desteklemiyor"
             size = frames
@@ -164,8 +176,8 @@ struct EnhancementLimits {
 
     /// Açık seçeneklerden en az biri bu yayında çalışabiliyor mu.
     func allows(_ plan: EnhancementPlan) -> Bool {
-        (plan.addsFrames && frames == nil) || (plan.enlarges && size == nil)
-            || (plan.color != .off && color == nil) || (plan.sharpens && sharpness == nil)
+        plan.isOn && ((plan.addsFrames && frames == nil) || (plan.enlarges && size == nil)
+            || (plan.color != .off && color == nil) || (plan.sharpens && sharpness == nil))
     }
 
     private static let missingModels: String? = {

@@ -1,24 +1,44 @@
 import SwiftUI
 
-/// Olc Enhance'in dört ayarı. Oynatıcıdaki pencerede ve ayar sayfalarında aynı satırlar kullanılır.
+/// Olc Enhance'in ana düğmesi ve ayarları. Oynatıcıdaki pencerede ve ayar sayfalarında aynı satırlar kullanılır.
 struct EnhancementRows: View {
     @Binding var plan: EnhancementPlan
     var limits = EnhancementLimits()
 
     var body: some View {
-        row("Kare Hızı Artırma", symbol: "gauge.with.dots.needle.67percent", limit: limits.frames, note: plan.addsFrames ? limits.framesNote : nil) {
-            if limits.frames == nil, !plan.addsFrames || limits.framesNote == nil, let change = limits.frameChange {
-                Text(change).font(.caption).monospacedDigit().foregroundStyle(.secondary)
+        row(PictureEnhancement.name, symbol: "sparkles") {
+            Toggle(PictureEnhancement.name, isOn: $plan.isEnabled).labelsHidden()
+        }
+        Group {
+            row("Kare Hızı Artırma", symbol: "gauge.with.dots.needle.67percent", limit: limits.frames, note: plan.addsFrames ? limits.framesNote : nil) {
+                if limits.frames == nil, !plan.addsFrames || limits.framesNote == nil, let change = limits.frameChange {
+                    Text(change).font(.caption).monospacedDigit().foregroundStyle(.secondary)
+                }
+                toggle("Kare Hızı Artırma", $plan.addsFrames, limit: limits.frames)
             }
-            toggle("Kare Hızı Artırma", $plan.addsFrames, limit: limits.frames)
+            row("Çözünürlük Yükseltme", symbol: "arrow.up.left.and.arrow.down.right", limit: limits.size) {
+                toggle("Çözünürlük Yükseltme", $plan.enlarges, limit: limits.size)
+            }
+            row("Renk İyileştirme", symbol: "circle.lefthalf.filled", limit: limits.color) {
+                ChoiceStepper(title: "renk", choices: EnhancementColor.allCases, choice: $plan.color, name: \.name)
+            }
+            if plan.color != .off {
+                row("Renk Gücü", symbol: "slider.horizontal.3", limit: limits.color) {
+                    ChoiceStepper(title: "renk gücü", choices: EnhancementStrength.allCases, choice: $plan.colorStrength, name: \.name)
+                }
+            }
+            row("Keskinlik Artırma", symbol: "triangle.lefthalf.filled", limit: limits.sharpness) {
+                toggle("Keskinlik Artırma", $plan.sharpens, limit: limits.sharpness)
+            }
+            // MDK'nın süzgecinin gücü değişmez.
+            if plan.sharpens, limits.hasSharpnessStrength {
+                row("Keskinlik Gücü", symbol: "slider.horizontal.3", limit: limits.sharpness) {
+                    ChoiceStepper(title: "keskinlik gücü", choices: EnhancementStrength.allCases, choice: $plan.sharpness, name: \.name)
+                }
+            }
         }
-        row("Çözünürlük Yükseltme", symbol: "arrow.up.left.and.arrow.down.right", limit: limits.size) {
-            toggle("Çözünürlük Yükseltme", $plan.enlarges, limit: limits.size)
-        }
-        row("Renk İyileştirme", symbol: "circle.lefthalf.filled", limit: limits.color) { colors }
-        row("Keskinlik Artırma", symbol: "triangle.lefthalf.filled", limit: limits.sharpness) {
-            toggle("Keskinlik Artırma", $plan.sharpens, limit: limits.sharpness)
-        }
+        .disabled(!plan.isEnabled)
+        .opacity(plan.isEnabled ? 1 : 0.4)
     }
 
     /// Bu yayında çalışmayan seçenek kapalı görünür, seçim sonraki yayın için saklı kalır.
@@ -26,30 +46,8 @@ struct EnhancementRows: View {
         Toggle(title, isOn: limit == nil ? choice : .constant(false)).labelsHidden()
     }
 
-    private var colors: some View {
-        HStack(spacing: 0) {
-            step("Önceki renk", "chevron.left", by: -1)
-            Text(limits.color == nil ? plan.color.name : EnhancementColor.off.name).font(.subheadline.weight(.semibold)).frame(width: 66)
-            step("Sonraki renk", "chevron.right", by: 1)
-        }
-    }
-
-    private func step(_ name: String, _ symbol: String, by offset: Int) -> some View {
-        let all = EnhancementColor.allCases
-        let next = (all.firstIndex(of: plan.color) ?? 0) + offset
-        return Button {
-            if all.indices.contains(next) { plan.color = all[next] }
-        } label: {
-            Image(systemName: symbol).font(.footnote.weight(.bold)).frame(width: 36, height: 36).contentShape(.rect)
-        }
-        .buttonStyle(.plain)
-        .disabled(!all.indices.contains(next))
-        .opacity(all.indices.contains(next) ? 1 : 0.3)
-        .accessibilityLabel(name)
-    }
-
     private func row(
-        _ title: String, symbol: String, limit: String?, note: String? = nil, @ViewBuilder control: () -> some View
+        _ title: String, symbol: String, limit: String? = nil, note: String? = nil, @ViewBuilder control: () -> some View
     ) -> some View {
         HStack(spacing: 10) {
             Image(systemName: symbol).frame(width: 24).accessibilityHidden(true)
@@ -67,37 +65,87 @@ struct EnhancementRows: View {
     }
 }
 
-/// Açık seçeneklerden biri bu yayında çalışırken dolu görünür, dokununca dört ayarlı pencere açılır.
+/// Oklarla sırayla değişen seçim.
+private struct ChoiceStepper<Choice: Equatable>: View {
+    let title: String
+    let choices: [Choice]
+    @Binding var choice: Choice
+    let name: (Choice) -> String
+
+    var body: some View {
+        HStack(spacing: 0) {
+            step("Önceki \(title)", "chevron.left", by: -1)
+            Text(name(choice)).font(.subheadline.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.7).frame(width: 78)
+            step("Sonraki \(title)", "chevron.right", by: 1)
+        }
+    }
+
+    private func step(_ label: String, _ symbol: String, by offset: Int) -> some View {
+        let next = (choices.firstIndex(of: choice) ?? 0) + offset
+        return Button {
+            if choices.indices.contains(next) { choice = choices[next] }
+        } label: {
+            Image(systemName: symbol).font(.footnote.weight(.bold)).frame(width: 36, height: 36).contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .disabled(!choices.indices.contains(next))
+        .opacity(choices.indices.contains(next) ? 1 : 0.3)
+        .accessibilityLabel(label)
+    }
+}
+
+/// Dokununca hepsini açıp kapatır, basılı tutunca ayarları gösterir. Bir seçenek bu yayında çalışırken dolu görünür.
 struct EnhanceButton: View {
     @Binding var isOpen: Bool
     @Enhancement private var plan
     let showsName: Bool
+    /// Düğmeler gizlenmesin diye basıldığını bildirir.
+    var pressed: () -> Void = {}
     /// Yayının ölçüleri oynarken değiştiği için iki saniyede bir okunur.
     let limits: () -> EnhancementLimits
 
     var body: some View {
-        TimelineView(.periodic(from: .now, by: 2)) { _ in button(isActive: plan.isOn && limits().allows(plan)) }
+        TimelineView(.periodic(from: .now, by: 2)) { _ in label(isActive: limits().allows(plan)) }
+            .contentShape(.rect)
+            .onTapGesture(perform: toggle)
+            .onLongPressGesture(minimumDuration: 0.4) { isOpen = true }
+            .sensoryFeedback(.selection, trigger: isOpen)
+            .sensoryFeedback(.selection, trigger: plan.isEnabled)
+            .accessibilityElement(children: .ignore)
+            .accessibilityAddTraits(.isButton)
+            .accessibilityLabel(PictureEnhancement.name)
+            .accessibilityValue(plan.isOn ? "Açık" : "Kapalı")
+            .accessibilityAction(perform: toggle)
+            .accessibilityAction(named: "Ayarlar") { isOpen = true }
             .popover(isPresented: $isOpen) { panel }
     }
 
-    private func button(isActive: Bool) -> some View {
-        Button { isOpen = true } label: {
-            if showsName {
-                Label(PictureEnhancement.name, systemImage: "sparkles")
-                    .labelStyle(.titleAndIcon)
-                    .font(.subheadline.weight(.semibold))
-                    .lineLimit(1)
-                    .fixedSize()
-                    .foregroundStyle(isActive ? .black : .white)
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 7)
-                    .background(.white.opacity(isActive ? 0.95 : 0.2), in: .capsule)
-            } else {
-                Image(systemName: "sparkles").foregroundStyle(isActive ? Color.yellow : .white)
-            }
+    /// Açınca bu yayında değişen bir şey olmayacaksa nedeni görünsün diye ayarlar açılır.
+    private func toggle() {
+        pressed()
+        var next = $plan.wrappedValue
+        next.isEnabled = !limits().allows(plan)
+        $plan.wrappedValue = next
+        if next.isEnabled, !limits().allows(next) { isOpen = true }
+    }
+
+    @ViewBuilder
+    private func label(isActive: Bool) -> some View {
+        if showsName {
+            Label(PictureEnhancement.name, systemImage: "sparkles")
+                .labelStyle(.titleAndIcon)
+                .font(.subheadline.weight(.semibold))
+                .lineLimit(1)
+                .fixedSize()
+                .foregroundStyle(isActive ? .black : .white)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 7)
+                .background(.white.opacity(isActive ? 0.95 : 0.2), in: .capsule)
+        } else {
+            Image(systemName: "sparkles")
+                .foregroundStyle(isActive ? Color.yellow : .white)
+                .frame(minWidth: 32, minHeight: 32)
         }
-        .accessibilityLabel(PictureEnhancement.name)
-        .accessibilityValue(isActive ? "Açık" : "Kapalı")
     }
 
     private var panel: some View {
@@ -105,7 +153,7 @@ struct EnhanceButton: View {
             VStack(spacing: 6) {
                 Group { EnhancementRows(plan: $plan, limits: limits()) }
                     .padding(.horizontal, 12)
-                    .frame(minHeight: 48)
+                    .frame(minHeight: 44)
                     .background(.white.opacity(0.08), in: .rect(cornerRadius: 12))
             }
         }

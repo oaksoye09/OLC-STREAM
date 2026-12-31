@@ -769,7 +769,7 @@ struct LivePlayerView: View {
                 Spacer()
                 ClockWeatherBadge()
                 HStack(spacing: 18) {
-                    EnhanceButton(isOpen: $isEnhancing, showsName: isFullscreen) { enhancementLimits }
+                    EnhanceButton(isOpen: $isEnhancing, showsName: isFullscreen, pressed: revealControls) { enhancementLimits }
                     RatioButton(pressed: revealControls)
                     if isFullscreen || isRoot {
                         sourcePicker
