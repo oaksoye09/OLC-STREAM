@@ -176,6 +176,12 @@ public struct Catalog: Sendable {
         liveSections = LiveGroup.allCases.compactMap { group in
             guard let channels = channels[group] else { return nil }
             let listed = onePerTitle(once(channels))
+            if group == .sport {
+                // beIN Sports 1, 2, 3 en başta, öteki beIN'ler arkasında.
+                let ranked = Dictionary(grouping: listed) { LiveGroup.beinRank($0.name) }
+                let channels = ranked.keys.sorted().flatMap { ranked[$0] ?? [] }
+                return LiveSection(group: group, sections: byGroup[group] ?? [], channels: channels, parts: [channels])
+            }
             guard group == .movies else {
                 return LiveSection(group: group, sections: byGroup[group] ?? [], channels: listed, parts: [listed])
             }
