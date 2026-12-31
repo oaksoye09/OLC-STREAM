@@ -24,6 +24,6 @@ import Testing
         return 0.2126 * part(16) + 0.7152 * part(8) + 0.0722 * part(0)
     }
     for (name, tones) in SkyTones.all {
-        for color in [tones.top, tones.bottom] { #expect(1.05 / (light(color) + 0.05) >= 3.8, "\(name)") }
+        for color in [tones.top, tones.middle, tones.bottom].compactMap({ $0 }) { #expect(1.05 / (light(color) + 0.05) >= 3.8, "\(name)") }
     }
 }

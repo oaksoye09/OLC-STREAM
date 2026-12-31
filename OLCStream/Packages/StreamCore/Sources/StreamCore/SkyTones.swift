@@ -3,10 +3,15 @@ public struct SkyTones: Equatable, Sendable {
     /// 0xRRGGBB
     public let top: UInt32
     public let bottom: UInt32
+    /// Yalnızca gün doğumu ve batımında: sayfanın ortası ve kartlar, iPhone'un Hava Durumu'ndaki gibi.
+    public let middle: UInt32?
+    public let card: UInt32?
 
-    init(_ top: UInt32, _ bottom: UInt32) {
+    init(_ top: UInt32, _ bottom: UInt32, middle: UInt32? = nil, card: UInt32? = nil) {
         self.top = top
         self.bottom = bottom
+        self.middle = middle
+        self.card = card
     }
 
     /// `Weather.pictureName` ile bulunur.
@@ -31,6 +36,7 @@ public struct SkyTones: Equatable, Sendable {
         "hava-buz-gunduz": Self(0x26607C, 0x3C7893), "hava-buz-gece": Self(0x153158, 0x2B4B78),
         "hava-sis-gunduz": Self(0x574F64, 0x6F6A84), "hava-sis-gece": Self(0x1D1A22, 0x3A3848),
         "hava-toz-gunduz": Self(0x6E5227, 0x86693C), "hava-toz-gece": Self(0x3D2811, 0x5A4020),
-        "hava-dogum": Self(0x2E2548, 0x75587C), "hava-batim": Self(0x2A1030, 0x86435D),
+        "hava-dogum": Self(0x202F4E, 0x84687F, middle: 0x464A6D, card: 0x3E3478),
+        "hava-batim": Self(0x232B4F, 0x8C6273, middle: 0x55486C, card: 0x3E3478),
     ]
 }

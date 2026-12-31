@@ -86,9 +86,11 @@ struct WeatherView: View {
                     }
                     pages
                 }
-                .listRowBackground(model.weather?.isDay == true ? Color.black.opacity(0.18) : Color.white.opacity(0.08))
+                .listRowBackground(cardColor)
+                .listRowSeparatorTint(.white.opacity(0.22))
             }
             .scrollContentBackground(.hidden)
+            .softTopEdge()
             .background { SkyBackground(picture: skyName).ignoresSafeArea() }
             .navigationTitle("Hava")
             .navigationBarTitleDisplayMode(.inline)
@@ -148,6 +150,11 @@ struct WeatherView: View {
 
     private var skyName: String? {
         model.weather?.pictureName(sun: model.spot.flatMap { SunPhase(latitude: $0.latitude, longitude: $0.longitude, at: .now) })
+    }
+
+    private var cardColor: Color {
+        if let card = skyName.flatMap({ SkyTones(picture: $0).card }) { return Color(code: card).opacity(0.32) }
+        return model.weather?.isDay == true ? Color.black.opacity(0.18) : Color.white.opacity(0.08)
     }
 
     private var moonSpot: MoonSky.Spot? { model.spot.map { MoonSky.Spot(latitude: $0.latitude, longitude: $0.longitude) } }
@@ -349,7 +356,7 @@ struct WeatherView: View {
                         Text(day.start == details.days.first?.start ? "Bugün" : day.start.formatted(style(details).weekday(.abbreviated)))
                             .frame(width: 54, alignment: .leading)
                         Image(systemName: day.weather.symbol).symbolRenderingMode(isColored ? .multicolor : .monochrome).frame(width: 28)
-                        Text((day.chance ?? 0) >= 10 ? "%\(day.chance ?? 0)" : "").font(.caption).foregroundStyle(.blue).frame(width: 36)
+                        Text((day.chance ?? 0) >= 10 ? "%\(day.chance ?? 0)" : "").font(.caption).foregroundStyle(.cyan).frame(width: 36)
                         Text(degrees(low(day))).foregroundStyle(.secondary).frame(width: 36, alignment: .trailing)
                         RangeBar(low: low(day), high: high(day), lowest: lowest, highest: highest)
                         Text(degrees(high(day))).fontWeight(.semibold).frame(width: 36, alignment: .leading)
@@ -473,12 +480,48 @@ private struct RangeBar: View {
             let scale = space.size.width / max(1, highest - lowest)
             Capsule().fill(.quaternary)
             Capsule()
-                .fill(LinearGradient(colors: [.blue, .orange], startPoint: .leading, endPoint: .trailing))
+                .fill(LinearGradient(colors: Self.colors(from: low, to: high), startPoint: .leading, endPoint: .trailing))
                 .frame(width: max(6, (high - low) * scale))
                 .offset(x: (low - lowest) * scale)
         }
         .frame(height: 6)
         .accessibilityHidden(true)
+    }
+
+    /// iPhone'un Hava Durumu'ndaki gibi her sıcaklığın kendi rengi var: soğuk mavi, ılık yeşil, sıcak turuncu.
+    private static let scale: [(degrees: Double, color: SIMD3<Double>)] = [
+        (-15, [0.36, 0.42, 0.90]), (0, [0.36, 0.68, 0.96]), (5, [0.48, 0.79, 0.88]), (10, [0.55, 0.82, 0.70]),
+        (16, [0.73, 0.82, 0.44]), (21, [0.96, 0.82, 0.30]), (28, [0.98, 0.60, 0.22]), (36, [0.93, 0.30, 0.25]),
+    ]
+
+    private static func colors(from low: Double, to high: Double) -> [Color] {
+        (0...4).map { step in
+            let value = color(at: low + (high - low) * Double(step) / 4)
+            return Color(red: value.x, green: value.y, blue: value.z)
+        }
+    }
+
+    private static func color(at degrees: Double) -> SIMD3<Double> {
+        guard let next = scale.firstIndex(where: { $0.degrees >= degrees }) else { return scale[scale.count - 1].color }
+        guard next > 0 else { return scale[0].color }
+        let (cold, warm) = (scale[next - 1], scale[next])
+        let share = (degrees - cold.degrees) / (warm.degrees - cold.degrees)
+        return cold.color + (warm.color - cold.color) * share
+    }
+}
+
+private extension View {
+    /// Kaydırınca üstte sert bir çizgi görünmesin.
+    @ViewBuilder
+    func softTopEdge() -> some View {
+        if #available(iOS 26, *) { scrollEdgeEffectStyle(.soft, for: .top) } else { self }
+    }
+}
+
+private extension Color {
+    /// 0xRRGGBB
+    init(code: UInt32) {
+        self.init(red: Double((code >> 16) & 0xFF) / 255, green: Double((code >> 8) & 0xFF) / 255, blue: Double(code & 0xFF) / 255)
     }
 }
 
@@ -488,27 +531,29 @@ private struct SkyBackground: View {
     let picture: String?
     @State private var image: UIImage?
     private static let fade: [Gradient.Stop] = [
-        .init(color: .clear, location: 0), .init(color: .black, location: 0.1), .init(color: .black, location: 0.55), .init(color: .clear, location: 1),
+        .init(color: .clear, location: 0), .init(color: .black, location: 0.1), .init(color: .black, location: 0.3), .init(color: .clear, location: 0.58),
     ]
 
     var body: some View {
         let tones = SkyTones(picture: picture ?? "")
         GeometryReader { space in
             let side = max(space.size.width, space.size.height * 0.72)
-            LinearGradient(
-                stops: [.init(color: color(tones.top), location: 0.45), .init(color: color(tones.bottom), location: 1)],
-                startPoint: .top, endPoint: .bottom)
+            LinearGradient(stops: stops(tones), startPoint: .top, endPoint: .bottom)
             if let image {
                 // Güneş ve ay resmin sağ üstündedir, kırpılmasın.
                 Image(uiImage: image).resizable()
                     .frame(width: side, height: side)
+                    // Resmin en sağında siyah bir çizgi var, dışarıda kalsın.
+                    .offset(x: 4)
                     .frame(width: space.size.width, height: side, alignment: .trailing)
                     .clipped()
                     .mask { LinearGradient(stops: Self.fade, startPoint: .top, endPoint: .bottom) }
                     // Gündüz resimleri açık renklidir, beyaz yazı okunsun.
-                    .opacity(picture?.hasSuffix("gunduz") == true ? 0.5 : 0.8)
+                    .opacity(tones.middle != nil ? 0.3 : picture?.hasSuffix("gunduz") == true ? 0.5 : 0.8)
                     // Üstteki düğmelerin altında kalmasın.
                     .offset(y: 40)
+                    // Doğuş ve batışta resmin pembesi değil, yalnızca bulutları görünür.
+                    .blendMode(tones.middle != nil ? .luminosity : .normal)
                     .transition(.opacity)
             }
         }
@@ -520,8 +565,14 @@ private struct SkyBackground: View {
         .accessibilityHidden(true)
     }
 
-    private func color(_ code: UInt32) -> Color {
-        Color(red: Double((code >> 16) & 0xFF) / 255, green: Double((code >> 8) & 0xFF) / 255, blue: Double(code & 0xFF) / 255)
+    private func stops(_ tones: SkyTones) -> [Gradient.Stop] {
+        guard let middle = tones.middle else {
+            return [.init(color: Color(code: tones.top), location: 0.45), .init(color: Color(code: tones.bottom), location: 1)]
+        }
+        return [
+            .init(color: Color(code: tones.top), location: 0), .init(color: Color(code: middle), location: 0.5),
+            .init(color: Color(code: tones.bottom), location: 1),
+        ]
     }
 }
 
