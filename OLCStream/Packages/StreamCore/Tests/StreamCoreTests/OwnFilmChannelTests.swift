@@ -108,7 +108,7 @@ import Testing
         let names = ["A Spor", "beIN MAX 1", "TR: beIN SPORTS 2 HD", "S Sport", "B**n Sp*rts 1 FHD", "beIN Sports Haber", "TRT Spor", "beINSPORTS 3"]
         let catalog = Catalog(merging: [account(paris, category: "TR: Spor", channels: names)])
         let sport = try #require(catalog.liveSections.first { $0.group == .sport }).channels.map(\.name)
-        #expect(sport == ["B**n Sp*rts 1 FHD", "TR: beIN SPORTS 2 HD", "beINSPORTS 3", "beIN MAX 1", "beIN Sports Haber", "A Spor", "S Sport", "TRT Spor"])
+        #expect(sport == ["TR: beIN SPORTS 2 HD", "B**n Sp*rts 1 FHD", "beINSPORTS 3", "beIN MAX 1", "beIN Sports Haber", "A Spor", "S Sport", "TRT Spor"])
     }
 
     /// Hesap "Tabii Çocuk"u spora koyduysa orada kalır.
@@ -136,6 +136,29 @@ import Testing
     @Test func beinSportsStayFirstInSports() {
         let names = ["TR: Tivibu Spor", "TR: beIN Sports 2", "TR: beIN Sports Haber", "TR: beIN Sports 1", "TR: A Spor"]
         let sport = Catalog(merging: [account(paris, category: "Spor", channels: names)]).liveSections.first { $0.group == .sport }
-        #expect(sport?.channels.map(\.name) == ["TR: beIN Sports 1", "TR: beIN Sports 2", "TR: beIN Sports Haber", "TR: Tivibu Spor", "TR: A Spor"])
+        #expect(sport?.channels.map(\.name) == ["TR: beIN Sports 2", "TR: beIN Sports 1", "TR: beIN Sports Haber", "TR: Tivibu Spor", "TR: A Spor"])
+    }
+
+    /// Hesapta olmayan "Diğer" kategorisi uydurulmaz, tanınmayan kategori kendi adıyla durur.
+    @Test func unknownCategoriesKeepTheirSharedName() throws {
+        let catalog = Catalog(merging: [
+            account(paris, category: "TR: OLİMPİYAT", channels: ["Tabii Spor 1", "Tabii Çocuk"]),
+            account(ev, category: "OLİMPİYAT KANALLARI 4K", channels: ["TABII SPOR 1 HD", "Tabii Spor 2"]),
+            account(UUID(), category: "4K", channels: ["TRT 1"]),
+            account(UUID(), category: "Ulusal", channels: ["TRT 1", "ATV"]),
+        ])
+        #expect(catalog.liveSections.map(\.title) == ["Ulusal", "OLİMPİYAT", "4K"])
+        #expect(Set(catalog.liveSections.map(\.id)).count == 3)
+        #expect(catalog.liveSections[0].channels.map(\.name) == ["TRT 1", "ATV"])
+        #expect(catalog.liveSections[1].channels.map(\.name) == ["Tabii Spor 1", "Tabii Çocuk", "Tabii Spor 2"])
+        #expect(catalog.channels(in: .sport).map(\.name) == ["Tabii Spor 1", "Tabii Spor 2"])
+    }
+
+    @Test func beinOfTheFirstAccountComesFirst() {
+        let sport = Catalog(merging: [
+            account(paris, category: "Spor", channels: ["S Sport", "HD: beIN Sports 1", "HD: beIN Sports 2"]),
+            account(ev, category: "Spor", channels: ["HEVC: beIN Sport 1", "TR: beIN Sports 4K | RAW", "beIN Sports 3"]),
+        ]).liveSections.first
+        #expect(sport?.channels.map(\.name) == ["HD: beIN Sports 1", "HD: beIN Sports 2", "beIN Sports 3", "TR: beIN Sports 4K | RAW", "S Sport"])
     }
 }

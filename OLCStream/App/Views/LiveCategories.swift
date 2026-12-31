@@ -26,7 +26,7 @@ struct LiveCategories: View {
         var chips = [Chip(id: Self.featuredID, title: "Oynayan filmler", symbol: "film")]
         if !favorites.isEmpty { chips.append(Chip(id: Self.favoritesID, title: "Favoriler", symbol: "star.fill")) }
         return chips + groups.map { group in
-            Chip(id: group.group.rawValue, title: group.group.rawValue, count: group.channels.count)
+            Chip(id: group.id, title: group.title, count: group.channels.count)
         }
     }
 
@@ -36,14 +36,14 @@ struct LiveCategories: View {
                 ?? groups.first { $0.group != .radio && $0.sections.contains { $0.items.contains { $0.id == start.id } } }
         }
         let first = groups.first { $0.group != .radio }
-        return (playing ?? first)?.group.rawValue ?? Self.featuredID
+        return (playing ?? first)?.id ?? Self.featuredID
     }
 
     var body: some View {
         let chips = self.chips
         // Hesap gizlenince ya da favoriler boşalınca seçili kategori kalkmış olabilir.
         let selected = chips.contains { $0.id == chosen } ? chosen ?? startGroup : startGroup
-        let group = groups.first { $0.group.rawValue == selected }
+        let group = groups.first { $0.id == selected }
         VStack(spacing: 0) {
             ChipStrip(chips: chips, selected: selected, choose: { choose($0) }, arrange: arrange, openMultiScreen: openMultiScreen)
             // Yenileme yalnızca listeye verilir, yoksa kategori sırası da aşağı çekilip yenileniyor.
@@ -51,7 +51,7 @@ struct LiveCategories: View {
         }
         .onAppear {
             guard chosen == nil else { return }
-            let returns = opening == .lastCategory && groups.contains { $0.group.rawValue == lastCategory }
+            let returns = opening == .lastCategory && groups.contains { $0.id == lastCategory }
             chosen = returns ? lastCategory : startGroup
         }
     }
@@ -60,7 +60,7 @@ struct LiveCategories: View {
     private func page(_ selected: String, _ group: Catalog.LiveSection?) -> some View {
         if let group, group.group == .radio {
             // Bütün hesapların radyoları da kanallar gibi tek listede, alfabetik.
-            AccountRadioList(items: group.channels, title: group.group.rawValue)
+            AccountRadioList(items: group.channels, title: group.title)
         } else if let group {
             // Bütün hesapların o türdeki kanalları tek listede. Başka kategoriye geçince liste baştan başlar.
             GroupChannels(group: group).id(selected)
@@ -76,7 +76,7 @@ struct LiveCategories: View {
         chosen = id
         if id == Self.favoritesID {
             play(favorites)
-        } else if let group = groups.first(where: { $0.group.rawValue == id }), group.group != .radio {
+        } else if let group = groups.first(where: { $0.id == id }), group.group != .radio {
             lastCategory = id
             if group.group == .movies { FilmChannelOrder.shared.renew() }
             play(FilmChannelOrder.shared.arranged(group))
@@ -96,6 +96,7 @@ private struct GroupChannels: View {
     let group: Catalog.LiveSection
     @State private var order = FilmChannelOrder.shared
     @State private var arranges = false
+    @State private var asksReset = false
 
     var body: some View {
         List {
@@ -119,14 +120,22 @@ private struct GroupChannels: View {
             Button("Kendim sırala", systemImage: "hand.draw") { arranges = true }.glassButton()
             if group.group == .movies {
                 Button("Karıştır", systemImage: "shuffle") { order.mix() }.glassButton(isLit: order.isMixed)
-                Button("İPTV sırası") { order.useAccountOrder() }.glassButton(isLit: !order.isMixed)
             }
+            Button(group.group == .movies ? "İPTV sırası" : "İPTV sırasına dön", systemImage: "arrow.uturn.backward") {
+                if order.chosen(in: group.channels).isEmpty { order.useAccountOrder(in: group) } else { asksReset = true }
+            }
+            .glassButton(isLit: order.isAccountOrder(in: group))
         }
         .font(.subheadline.weight(.medium))
         .lineLimit(1)
         .minimumScaleFactor(0.8)
         .listRowSeparator(.hidden)
         .listRowBackground(Color.clear)
+        .confirmationDialog("İPTV sırasına dönülsün mü?", isPresented: $asksReset, titleVisibility: .visible) {
+            Button("İPTV sırasına dön", role: .destructive) { order.useAccountOrder(in: group) }
+        } message: {
+            Text("\(group.title) kategorisinde kendi yaptığın sıralama silinir.")
+        }
         .sheet(isPresented: $arranges) { FilmChannelArranger(channels: group.channels) }
     }
 
