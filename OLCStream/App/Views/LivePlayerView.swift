@@ -87,7 +87,8 @@ struct LivePlayerView: View {
         let isPlaying: Bool
     }
 
-    var body: some View {
+    // Zincir dört parça: tek parça olunca derleyici çözemiyor.
+    private var page: some View {
         VStack(spacing: 0) {
             VideoBox(fillsSpace: isFullscreen) { video }.framedVideo(!isFullscreen)
             if !isFullscreen {
@@ -120,6 +121,10 @@ struct LivePlayerView: View {
         }
         .sheet(isPresented: $showsSettings) { settingsPage }
         .sendsToTV(isChoosing: $choosesTV, usesEmbedded: { playback.embedded != nil }) { openStream(stream) }
+    }
+
+    private var opening: some View {
+        page
         .task {
             playback.sendsToTV = true
             NotificationCenter.default.post(name: .channelWillOpen, object: nil)
@@ -161,6 +166,10 @@ struct LivePlayerView: View {
             model.updateStreamHistory { $0.stalled(stream) }
             if stalls.filter({ $0.timeIntervalSinceNow > -60 }).count >= 3 { leaveSlowSource() }
         }
+    }
+
+    private var watched: some View {
+        opening
         .task(id: HeldWatch(picture: held?.id, phase: playback.phase)) {
             guard held != nil else { return }
             switch playback.phase {
@@ -195,23 +204,11 @@ struct LivePlayerView: View {
                 failedStreams = []
             }
         }
-        .task(id: Playing(stream: stream.id, isPlaying: playback.phase == .playing)) {
-            guard playback.phase == .playing else { return }
-            // İlk kare boş gelebilir, bu yüzden birkaç kez bakılır.
-            // Yayın sonradan da kesilebilir, bu yüzden arada bir yine bakılır.
-            var waits = [Duration.milliseconds(400), .seconds(2), .seconds(5), .seconds(5), .seconds(5)].makeIterator()
-            var frames: [[UInt8]] = []
-            var fillers: [OffAir.Filler] = []
-            while true {
-                guard (try? await Task.sleep(for: waits.next() ?? .seconds(60))) != nil, !TVOutput.shared.isOn else { return }
-                guard let look = await playback.look() else { continue }
-                guard !Task.isCancelled else { return }
-                fillers = fillers.suffix(3) + [look.filler]
-                if look.isNotice || OffAir.isFiller(fillers) { return leaveOffAirSource() }
-                frames = frames.suffix(3) + [look.gray]
-                if OffAir.isStill(frames) { return leaveStillSource(isBlack: OffAir.isBlack(look.gray)) }
-            }
-        }
+        .task(id: Playing(stream: stream.id, isPlaying: playback.phase == .playing)) { await watchPicture() }
+    }
+
+    var body: some View {
+        watched
         .modifier(OffAirSkip(
             channel: channel.id, isOffAir: isOffAir, isPlaying: playback.phase == .playing, canSkip: canSkip,
             skip: stepToOnAir, found: { skips = 0 }))
@@ -246,6 +243,25 @@ struct LivePlayerView: View {
             screen.fillsPortrait = false
             race?.cancel()
             playback.stop()
+        }
+    }
+
+    /// Yayın yok ekranını, donmuş ve siyah görüntüyü arar.
+    private func watchPicture() async {
+        guard playback.phase == .playing else { return }
+        // İlk kare boş gelebilir, bu yüzden birkaç kez bakılır.
+        // Yayın sonradan da kesilebilir, bu yüzden arada bir yine bakılır.
+        var waits = [Duration.milliseconds(400), .seconds(2), .seconds(5), .seconds(5), .seconds(5)].makeIterator()
+        var frames: [[UInt8]] = []
+        var fillers: [OffAir.Filler] = []
+        while true {
+            guard (try? await Task.sleep(for: waits.next() ?? .seconds(60))) != nil, !TVOutput.shared.isOn else { return }
+            guard let look = await playback.look() else { continue }
+            guard !Task.isCancelled else { return }
+            fillers = fillers.suffix(3) + [look.filler]
+            if look.isNotice || OffAir.isFiller(fillers) { return leaveOffAirSource() }
+            frames = frames.suffix(3) + [look.gray]
+            if OffAir.isStill(frames) { return leaveStillSource(isBlack: OffAir.isBlack(look.gray)) }
         }
     }
 
