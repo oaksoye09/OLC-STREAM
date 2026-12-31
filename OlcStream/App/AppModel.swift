@@ -51,6 +51,8 @@ final class AppModel {
     /// Kullanıcının tür ve kategorilere verdiği sıra.
     private var orders: [String: [String]]
     private var merged: [MediaKind: Catalog] = [:]
+    /// Film ve dizi serileri. Listeler hazır olunca arkada bulunur, sekme açılınca beklenmez.
+    private var titleSeries: [MediaKind: [FilmSeries]] = [:]
     /// Yalnızca açık eklentilerin listeleri. Ana sayfada hesapların içeriğinden ayrı durur.
     private var addonMerged: [MediaKind: Catalog] = [:]
     private var loading: Set<Part> = []
@@ -69,6 +71,9 @@ final class AppModel {
     @ObservationIgnored private var parts: [Part: Catalog] = [:]
     @ObservationIgnored private var merging: [MediaKind: Task<Void, Never>] = [:]
     @ObservationIgnored private var waitingMerges: Set<MediaKind> = []
+    @ObservationIgnored private var seriesSearches: [MediaKind: Task<Void, Never>] = [:]
+    /// Eldeki serilerin hangi hesap ve kategorilerden çıktığı.
+    @ObservationIgnored private var seriesScopes: [MediaKind: SeriesScope] = [:]
     /// Hesaplardaki film ve dizi adları. Film oynatan kanallar bunlarla tanınır.
     @ObservationIgnored private var filmNames: [MediaKind: Set<String>] = [:]
     /// Bir hesabın sunucusuna aynı anda tek liste sorulur.
@@ -540,6 +545,8 @@ final class AppModel {
         merged[kind]
     }
 
+    func series(of kind: MediaKind) -> [FilmSeries] { titleSeries[kind] ?? [] }
+
     func addonLists(of kind: MediaKind) -> [Catalog.Section] {
         addonMerged[kind]?.sections ?? []
     }
@@ -624,31 +631,58 @@ final class AppModel {
         guard merged[kind] == nil, !isChildMode else { return }
         let hiding = hiddenIDs(in: kind)
         let shown = Set(shownSources.map(\.id))
-        guard let preview = await Self.preview(kind, store: store, sources: shown, hiding: hiding), !preview.isEmpty,
+        guard let (preview, series) = await Self.preview(kind, store: store, sources: shown, hiding: hiding), !preview.isEmpty,
             merged[kind] == nil, !isChildMode, hiding == hiddenIDs(in: kind), shown == Set(shownSources.map(\.id))
         else { return }
+        titleSeries[kind] = series
+        seriesScopes[kind] = SeriesScope(sources: shownSources.map(\.id), hidden: hiding, allowed: nil)
         merged[kind] = preview
     }
 
     private func savePreview(_ kind: MediaKind) async {
+        await seriesSearches[kind]?.value
         guard let catalog = merged[kind], !isChildMode, !isLoading(kind) else { return }
         // M3U adresleri parola içerebildiği için saklanmaz, adresi olmayan kanal da açılamaz.
         let skipped = Set(sources.filter { $0.kind == .playlistURL || $0.kind == .playlistFile }.map(\.id))
-        await Self.save(catalog, kind, skipping: skipped, in: store)
+        await Self.save(catalog, kind, skipping: skipped, series: series(of: kind), in: store)
     }
 
     @concurrent
     private nonisolated static func preview(
         _ kind: MediaKind, store: LibraryStore, sources: Set<UUID>, hiding: Set<String>
-    ) async -> Catalog? {
-        store.loadPreview(kind).map { Catalog($0.filtered(sources: sources, hiding: hiding)) }
+    ) async -> (Catalog, [FilmSeries])? {
+        guard let preview = store.loadPreview(kind) else { return nil }
+        let catalog = Catalog(preview.filtered(sources: sources, hiding: hiding))
+        return (catalog, kind == .live ? [] : FilmSeries.all(in: catalog))
     }
 
     @concurrent
     private nonisolated static func save(
-        _ catalog: Catalog, _ kind: MediaKind, skipping skipped: Set<UUID>, in store: LibraryStore
+        _ catalog: Catalog, _ kind: MediaKind, skipping skipped: Set<UUID>, series: [FilmSeries], in store: LibraryStore
     ) async {
-        try? store.savePreview(catalog.preview(skipping: skipped), kind)
+        try? store.savePreview(catalog.preview(skipping: skipped, series: series), kind)
+    }
+
+    private struct SeriesScope: Equatable {
+        let sources: [UUID]
+        let hidden: Set<String>
+        let allowed: Set<String>?
+    }
+
+    /// Serileri arkada arar. Yenisi gelene kadar eldekiler durur, gizlenen veya kilitlenen içerikten çıkanlar hemen kalkar.
+    private func findSeries(_ kind: MediaKind, in catalog: Catalog?, scope: SeriesScope) {
+        guard kind != .live else { return }
+        seriesSearches[kind]?.cancel()
+        if catalog == nil || seriesScopes[kind] != scope { titleSeries[kind] = nil }
+        seriesScopes[kind] = scope
+        guard let catalog else { return }
+        let isFirst = titleSeries[kind] == nil
+        seriesSearches[kind] = Task {
+            // Hesaplar art arda yenilenirken her biri için baştan aranmaz.
+            if !isFirst { guard (try? await Task.sleep(for: .seconds(2))) != nil else { return } }
+            let found = await Task.detached(priority: isFirst ? .userInitiated : .utility) { FilmSeries.all(in: catalog) }.value
+            if !Task.isCancelled { titleSeries[kind] = found }
+        }
     }
 
     /// Eskimiş listeleri yeniler. `minimum`, "her açılışta" seçiliyken açık duran uygulamanın durmadan yenilemesini önler.
@@ -785,6 +819,7 @@ final class AppModel {
         let lists = catalogs.filter { addons.contains($0.sourceID) }
         let mergedAddons = lists.isEmpty || isChildMode ? nil : Catalog(merging: lists)
         addonMerged[kind] = mergedAddons
+        findSeries(kind, in: result?.catalog, scope: SeriesScope(sources: sourceIDs, hidden: hiding, allowed: allowed))
         merged[kind] = result?.catalog
         categories[kind] = result?.categories ?? []
         // Çocuk modunun kısa listesi kayıtlı radyoların yerine geçmez.
@@ -876,6 +911,8 @@ final class AppModel {
         UserDefaults.standard.set(isOn, forKey: Self.childModeKey)
         // Yeni liste gelene kadar eskisi görünmez.
         merged = [:]
+        seriesSearches.values.forEach { $0.cancel() }
+        titleSeries = [:]
         addonMerged = [:]
         remergeAll()
     }

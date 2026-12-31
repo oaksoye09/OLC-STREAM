@@ -1,35 +1,21 @@
 import StreamCore
 import SwiftUI
 
-/// Film sayfasında aynı serinin filmleri, Dizi sayfasında aynı evrenin dizileri. Bütün adlar okunduğu için arka planda hazırlanır.
+/// Film sayfasında aynı serinin filmleri, Dizi sayfasında aynı evrenin dizileri.
 struct FilmSeriesShelf: View {
     private static let limit = 20
 
+    @Environment(AppModel.self) private var model
     let kind: MediaKind
-    let catalog: Catalog
-    @State private var series: [FilmSeries] = []
-
-    /// Liste yenilenince seriler yeniden aranır.
-    private struct Version: Equatable {
-        let sections: Int
-        let newest: String?
-    }
 
     var body: some View {
-        VStack(spacing: 0) {
-            if !series.isEmpty {
-                Shelf(title: kind.seriesTitle) {
-                    NavigationLink("Tümü", value: FilmSeriesList(title: kind.seriesTitle, series: series))
-                } content: {
-                    ForEach(series.prefix(Self.limit)) { SeriesCard(series: $0).posterWidth() }
-                }
+        let series = model.series(of: kind)
+        if !series.isEmpty {
+            Shelf(title: kind.seriesTitle) {
+                NavigationLink("Tümü", value: FilmSeriesList(title: kind.seriesTitle, series: series))
+            } content: {
+                ForEach(series.prefix(Self.limit)) { SeriesCard(series: $0).posterWidth() }
             }
-        }
-        .task(id: Version(sections: catalog.sections.count, newest: catalog.newest.first?.id)) {
-            let catalog = catalog
-            series = await Task.detached(priority: .userInitiated) {
-                FilmSeries.all(in: catalog.oncePerTitle(catalog.sections.flatMap(\.items)))
-            }.value
         }
     }
 }

@@ -11,6 +11,11 @@ public struct FilmSeries: Identifiable, Hashable, Sendable {
     /// Bu kadar çok filmi olan ortak ad bir seri değil, sağlayıcının koyduğu bir etikettir.
     private static let limit = 40
 
+    /// Listedeki bütün seriler. Hesaplarda ortak olan film bir kez sayılır.
+    public static func all(in catalog: Catalog) -> [FilmSeries] {
+        all(in: catalog.oncePerTitle(catalog.sections.flatMap(\.items)))
+    }
+
     /// En çok filmi olan başta. Kanallar sayılmaz.
     public static func all(in items: [MediaItem]) -> [FilmSeries] {
         var groups: [String: [Film]] = [:]
