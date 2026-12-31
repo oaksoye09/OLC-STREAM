@@ -4,7 +4,7 @@ import SwiftUI
 /// Uygulama açılırken görünen kısa sahne: televizyondaki simgeden geriye çekilince başındaki aile görünür. Dokununca hemen kapanır.
 struct OpeningScene: ViewModifier {
     static let enabledKey = "acilisAnimasyonu"
-    private static let duration = 3.0
+    private static let duration = 3.4
 
     @Environment(WeatherModel.self) private var weather
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -14,12 +14,15 @@ struct OpeningScene: ViewModifier {
     @Environment(\.colorScheme) private var scheme
     @State private var isFinished = false
     @State private var start = Date.now
+    /// Televizyonda her açılışta maç veya film oynar.
+    @State private var programme = FamilyScene.Programme.allCases.randomElement() ?? .match
 
     func body(content: Content) -> some View {
         content.overlay {
             if isEnabled, !isFinished, !reduceMotion {
                 TimelineView(.animation) { timeline in
-                    FamilyScene(sky: sky, isDay: isDay, icon: icon, time: timeline.date.timeIntervalSince(start))
+                    FamilyScene(sky: sky, isDay: isDay, icon: icon, time: timeline.date.timeIntervalSince(start),
+                        programme: programme)
                 }
                 .environment(\.colorScheme, alwaysDark ? .dark : scheme)
                 .ignoresSafeArea()
@@ -68,9 +71,16 @@ struct FamilyScene: View {
     /// Televizyonda görünen simge.
     let icon: AppColor
     let time: Double
+    var programme = Programme.match
+
+    enum Programme: CaseIterable { case match, film }
 
     private static let wall = Color(hex: 0x171A24)
     private static let skin = Color(hex: 0xE8B58F)
+    /// Televizyondaki maçta topun ağlara gittiği, filmde arabanın uçtuğu an. Çocuklar da o an kollarını kaldırır.
+    private static let goalTime = 1.95
+    /// Pencerelerin sol kenarı.
+    private static let windows = [18.0, 318.0]
 
     var body: some View {
         Canvas { context, size in
@@ -95,8 +105,8 @@ struct FamilyScene: View {
 
     private func draw(in context: GraphicsContext) {
         let light = 0.88 + 0.12 * sin(time * 9)
-        drawWindow(x: 18, hasSun: false, in: context)
-        drawWindow(x: 318, hasSun: true, in: context)
+        drawWindow(x: Self.windows[0], hasSun: false, in: context)
+        drawWindow(x: Self.windows[1], hasSun: true, in: context)
 
         let glow = Color(hex: 0x8A6AFF)
         context.fill(
@@ -110,17 +120,19 @@ struct FamilyScene: View {
         context.oval(
             200, 330, 190, 34,
             Color(red: (70 + 30 * light) / 255, green: (60 + 30 * light) / 255, blue: (84 + 40 * light) / 255))
+        for x in Self.windows { drawSunOnFloor(x: x, in: context) }
 
         drawPlant(in: context)
         drawCat(in: context)
 
-        let cheer = ease((time - 1.7) / 0.35)
+        let cheer = ease((time - Self.goalTime) / 0.35)
         drawPerson(x: 92, y: 352, scale: 1.12, hair: 0x2B211D, shirt: 0x3F7D6B, phase: 0, in: context)
         drawPerson(x: 308, y: 354, scale: 1.05, hair: 0x6B3F26, shirt: 0xB5475F, style: .long, phase: 1.6, in: context)
         drawPerson(x: 166, y: 380, scale: 0.8, hair: 0x3A2A20, shirt: 0xE0A13A, phase: 3, arms: cheer, in: context)
         drawPerson(
             x: 236, y: 380, scale: 0.8, hair: 0x5A3521, shirt: 0x7B62C9, style: .pigtails, phase: 4.4, arms: cheer,
             in: context)
+        for x in Self.windows { drawSunbeam(x: x, in: context) }
         drawSofa(in: context)
 
         var title = context
@@ -207,6 +219,60 @@ struct FamilyScene: View {
         context.box(x - 7, 178, 78, 7, 3, Color(hex: 0x4A4F5E))
     }
 
+    /// Pencereden giren güneşin gücü, 0 ile 1 arası. Yalnızca gündüz ve hava açıkken, oda görünürken yavaşça artar.
+    private var sunlight: Double {
+        sky == .clear && isDay ? ease((time - 0.9) / 1.3) : 0
+    }
+
+    /// Güneş sağ üstte durduğu için ışık sola doğru iner. Pencerenin dört camı yere eğik düşer.
+    private func drawSunOnFloor(x: Double, in context: GraphicsContext) {
+        guard sunlight > 0 else { return }
+        var floor = context
+        floor.blendMode = .plusLighter
+        floor.addFilter(.blur(radius: 1.6))
+        /// `across` ve `down` camın içindeki yerdir, 0 ile 1 arası.
+        func point(_ across: Double, _ down: Double) -> CGPoint {
+            CGPoint(x: x - 14 - 38 * down + (64 + 8 * down) * across, y: 272 + 64 * down)
+        }
+        for (left, right) in [(0.0, 0.46), (0.54, 1.0)] {
+            for (top, bottom) in [(0.0, 0.46), (0.54, 1.0)] {
+                var pane = Path()
+                pane.addLines([point(left, top), point(right, top), point(right, bottom), point(left, bottom)])
+                pane.closeSubpath()
+                floor.fill(pane, with: .color(Color(hex: 0xFFC766).opacity(0.42 * sunlight)))
+            }
+        }
+    }
+
+    /// Pencereden yere inen ışık huzmesi ve içinde uçuşan tozlar.
+    private func drawSunbeam(x: Double, in context: GraphicsContext) {
+        guard sunlight > 0 else { return }
+        let warm = Color(hex: 0xFFD98A)
+        var beam = context
+        beam.blendMode = .plusLighter
+        var shape = Path()
+        shape.addLines([
+            CGPoint(x: x, y: 60), CGPoint(x: x + 64, y: 60), CGPoint(x: x + 64, y: 176),
+            CGPoint(x: x + 20, y: 336), CGPoint(x: x - 52, y: 336),
+        ])
+        shape.closeSubpath()
+        var soft = beam
+        soft.addFilter(.blur(radius: 5))
+        soft.fill(
+            shape,
+            with: .linearGradient(
+                Gradient(colors: [warm.opacity(0.3 * sunlight), warm.opacity(0.05 * sunlight)]),
+                startPoint: CGPoint(x: x + 40, y: 60), endPoint: CGPoint(x: x - 16, y: 336)))
+        for index in 0..<9 {
+            let number = Double(index)
+            let down = (Double(index * 41 % 97) / 97 + time * 0.03).truncatingRemainder(dividingBy: 1)
+            let across = 0.15 + 0.7 * Double(index * 29 % 31) / 31
+            let left = x - 52 * down + 64 * across + 3 * sin(time * 1.1 + number)
+            let twinkle = 0.5 + 0.5 * sin(time * 2 + number * 1.7)
+            beam.oval(left, 70 + 250 * down, 1.1, 1.1, warm.opacity(0.75 * twinkle * sunlight))
+        }
+    }
+
     private var ground: (UInt32, UInt32) {
         switch sky {
         case .snow: (0xDFE8F5, 0xCFDCEE)
@@ -257,9 +323,20 @@ struct FamilyScene: View {
             with: .linearGradient(
                 Gradient(colors: [.black.opacity(0.35), .black.opacity(0.8)]),
                 startPoint: picture.origin, endPoint: CGPoint(x: picture.maxX, y: picture.maxY)))
+        let broadcast = ease((time - 1.05) / 0.35)
+        if broadcast > 0 {
+            var show = context
+            show.clip(to: screen)
+            show.opacity = broadcast
+            switch programme {
+            case .match: drawMatch(in: show)
+            case .film: drawFilm(in: show)
+            }
+        }
         // Yakındayken simge ekranı kaplamasın diye odadan daha yavaş küçülür.
         let size = pow(zoom, -0.66)
         var symbol = context
+        symbol.opacity = 1 - broadcast
         symbol.translateBy(x: 200, y: 154)
         symbol.scaleBy(x: size, y: size)
         let square = CGRect(x: -48, y: -48, width: 96, height: 96)
@@ -276,6 +353,129 @@ struct FamilyScene: View {
         context.box(100, 248, 10, 14, 2, Color(hex: 0x3A2D25))
         context.box(290, 248, 10, 14, 2, Color(hex: 0x3A2D25))
         context.box(170, 218, 60, 14, 3, Color(hex: 0x0B0C10))
+    }
+
+    /// Televizyondaki kısa futbol sahnesi: oyuncu vurur, kaleci yetişemez, gol olur.
+    private func drawMatch(in context: GraphicsContext) {
+        let kick = Self.goalTime - 0.45
+        let isGoal = time >= Self.goalTime
+        context.box(103, 97, 194, 36, 0, Color(hex: 0x26304D))
+        let shirts: [UInt32] = [0xE25B5B, 0xF2C14E, 0xE9EDF5, 0x5BA4E2]
+        for index in 0..<60 {
+            let row = Double(index / 20)
+            let jump = isGoal ? 2.4 * abs(sin(time * 11 + Double(index))) : 0.5 * sin(time * 3 + Double(index))
+            context.oval(
+                108 + Double(index % 20) * 9.7 + row * 3, 108 + row * 9 - jump, 3, 3.4,
+                Color(hex: shirts[index * 7 % 4]).opacity(0.85))
+        }
+        context.box(103, 131, 194, 7, 0, Color(hex: 0xF0F2F7))
+        for index in 0..<7 {
+            context.box(103 + Double(index) * 28, 138, 28, 74, 0, Color(hex: index.isMultiple(of: 2) ? 0x3E9B4F : 0x48AA5A))
+        }
+
+        let white = Color.white
+        var net = Path()
+        for step in 0...6 {
+            let x = 250 + Double(step) * 6
+            net.move(to: CGPoint(x: x, y: 122))
+            net.addLine(to: CGPoint(x: x, y: 170))
+            net.move(to: CGPoint(x: 250, y: 122 + Double(step) * 8))
+            net.addLine(to: CGPoint(x: 286, y: 122 + Double(step) * 8))
+        }
+        context.stroke(net, with: .color(white.opacity(0.45)), lineWidth: 0.6)
+        var posts = Path()
+        posts.addLines([CGPoint(x: 250, y: 170), CGPoint(x: 250, y: 122), CGPoint(x: 286, y: 122), CGPoint(x: 286, y: 170)])
+        context.stroke(posts, with: .color(white), lineWidth: 2.2)
+
+        let run = min(1, max(0, (time - 1.05) / (kick - 1.05)))
+        drawPlayer(x: 122 + 24 * run, y: 190, shirt: 0xE23B3B, lean: 0, stride: time < kick ? sin(time * 22) : 0.9, in: context)
+        let dive = ease((time - kick - 0.12) / 0.4)
+        drawPlayer(x: 262 - 8 * dive, y: 170 - 4 * dive, shirt: 0xF2C14E, lean: -1.1 * dive, stride: 0.3, in: context)
+
+        let flight = min(1, max(0, (time - kick) / 0.45))
+        let drop = ease((time - Self.goalTime) / 0.4)
+        let ball = CGPoint(
+            x: 158 + 120 * flight, y: 189 - 56 * flight - 14 * sin(flight * .pi) + 32 * drop)
+        context.oval(ball.x, ball.y, 4, 4, white)
+        context.oval(ball.x, ball.y, 1.5, 1.5, Color(hex: 0x20242E))
+
+        guard isGoal else { return }
+        let pop = 0.5 + 0.5 * ease((time - Self.goalTime) / 0.25) + 0.05 * sin(time * 9)
+        var shout = context
+        shout.translateBy(x: 186, y: 158)
+        shout.rotate(by: .degrees(-5))
+        shout.scaleBy(x: pop, y: pop)
+        shout.addFilter(.shadow(color: .black.opacity(0.55), radius: 3, y: 2))
+        shout.draw(
+            Text("GOL!").font(.system(size: 40, weight: .black, design: .rounded)).foregroundStyle(Color(hex: 0xFFE15A)),
+            at: .zero)
+    }
+
+    /// Televizyondaki kısa film sahnesi: gün batımında giden araba yıkık köprünün üstünden atlar.
+    private func drawFilm(in context: GraphicsContext) {
+        context.fill(
+            Path(CGRect(x: 103, y: 97, width: 194, height: 114)),
+            with: .linearGradient(
+                Gradient(colors: [Color(hex: 0x3B2C6E), Color(hex: 0xE0607A), Color(hex: 0xFFB45E)]),
+                startPoint: CGPoint(x: 200, y: 97), endPoint: CGPoint(x: 200, y: 180)))
+        context.oval(232, 160, 21, 21, Color(hex: 0xFFE3A0))
+        // Uzaktaki binalar yavaş, yakındaki yol hızlı kayar.
+        for index in 0..<14 {
+            let height = 18 + Double(index * 37 % 30)
+            let x = 100 + (Double(index) * 20 - time * 14 + 280).truncatingRemainder(dividingBy: 280) - 40
+            context.box(x, 180 - height, 16, height, 0, Color(hex: 0x4A2F63))
+            context.box(x + 4, 186 - height, 3, 3, 0, Color(hex: 0xFFD98A).opacity(0.8))
+        }
+        let gapStart = 200 - (time - Self.goalTime) * 150
+        let road = Color(hex: 0x241A33)
+        context.box(-200, 180, gapStart + 200, 40, 0, road)
+        context.box(gapStart + 62, 180, 500, 40, 0, road)
+        for index in 0..<30 {
+            let x = gapStart - 14 - Double(index) * 24
+            context.box(x - 10, 187, 10, 1.8, 0, Color(hex: 0xFFD98A).opacity(0.8))
+            context.box(gapStart + 72 + Double(index) * 24, 187, 10, 1.8, 0, Color(hex: 0xFFD98A).opacity(0.8))
+        }
+
+        // Yol 62 birimlik boşluğu yaklaşık 0,4 saniyede geçer, araba biraz önce kalkıp biraz sonra iner.
+        let jump = min(1, max(0, (time - Self.goalTime + 0.2) / 0.85))
+        var car = context
+        car.translateBy(x: 180, y: 180 - 26 * sin(jump * .pi) + (jump == 0 ? 0.5 * sin(time * 40) : 0))
+        car.rotate(by: .radians(-0.24 * sin(jump * 2 * .pi)))
+        car.box(-24, -14, 48, 10, 4, Color(hex: 0xE23B3B))
+        car.box(-13, -22, 26, 11, 5, Color(hex: 0xC92F2F))
+        car.box(-10, -20, 9, 7, 2, Color(hex: 0xBFE3FF))
+        car.box(1, -20, 9, 7, 2, Color(hex: 0xBFE3FF))
+        car.box(21, -12, 4, 3, 1, Color(hex: 0xFFF1B8))
+        for x in [-14.0, 14] {
+            car.oval(x, -4, 5, 5, Color(hex: 0x14121A))
+            car.oval(x, -4, 2, 2, Color(hex: 0xC9CDD6))
+        }
+        // Sinema şeritleri.
+        context.box(103, 97, 194, 12, 0, .black)
+        context.box(103, 199, 194, 12, 0, .black)
+    }
+
+    /// Televizyondaki küçük oyuncu. `y` ayağının yeridir.
+    private func drawPlayer(
+        x: Double, y: Double, shirt: UInt32, lean: Double, stride: Double, in context: GraphicsContext
+    ) {
+        var player = context
+        player.translateBy(x: x, y: y)
+        player.rotate(by: .radians(lean))
+        for side in [-1.0, 1.0] {
+            var leg = Path()
+            leg.move(to: CGPoint(x: 0, y: -13))
+            leg.addLine(to: CGPoint(x: 6 * stride * side, y: 0))
+            player.stroke(leg, with: .color(Self.skin), style: StrokeStyle(lineWidth: 3, lineCap: .round))
+            var arm = Path()
+            arm.move(to: CGPoint(x: 0, y: -24))
+            arm.addLine(to: CGPoint(x: 7 * side, y: lean == 0 ? -18 : -32))
+            player.stroke(arm, with: .color(Color(hex: shirt)), style: StrokeStyle(lineWidth: 2.6, lineCap: .round))
+        }
+        player.box(-4.5, -27, 9, 13, 3, Color(hex: shirt))
+        player.box(-4.5, -16, 9, 5, 1.5, .white)
+        player.oval(0, -31, 4, 4.4, Self.skin)
+        player.oval(0, -33, 4, 2.6, Color(hex: 0x2B211D))
     }
 
     private func drawPlant(in context: GraphicsContext) {

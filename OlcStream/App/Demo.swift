@@ -134,6 +134,7 @@ struct DemoRoot: View {
             DiscoverView(path: path)
         case "resmi-kanal": NavigationStack { OfficialChannelView(channel: OfficialChannel.all[0]).mediaDestinations() }
         case "acilis": FamilyScene(sky: .rain, isDay: false, icon: .blue, time: 2.6).ignoresSafeArea()
+        case "acilis-gunes": FamilyScene(sky: .clear, isDay: true, icon: .blue, time: 2.2, programme: .film).ignoresSafeArea()
         case "ne-izlesem": NavigationStack { SuggestionsView().mediaDestinations() }
         case "takip": NavigationStack { FollowedProgrammesView().mediaDestinations() }
         case "istatistik": NavigationStack { WatchStatsView() }.onAppear { WatchCounter.shared.show(.sample) }
