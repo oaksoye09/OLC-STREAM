@@ -199,7 +199,7 @@ private struct PlayerSurface: View {
     let ended: () -> Void
     @AppStorage(PlayerEngine.storageKey) private var engine = ""
     @AppStorage(PictureRatio.storageKey) private var ratio = PictureRatio.automatic
-    @AppStorage(PictureEnhancement.storageKey) private var enhances = false
+    @Enhancement private var enhancement
     @AppStorage(LiveSettings.controlSeconds) private var controlSeconds = LiveSettings.defaultControlSeconds
     @State private var screen = ScreenShape.shared
     @Environment(WeatherModel.self) private var weather
@@ -329,7 +329,7 @@ private struct PlayerSurface: View {
     /// Altyazı ve durdurunca çıkan bilgi, iPhone'un oynatıcısının kendi katmanına konur.
     private var overlay: some View {
         ZStack {
-            if enhances { EnhancedVideo(player: playback.player, ratio: ratio) }
+            if enhancement.isOn { EnhancedVideo(player: playback.player, ratio: ratio, plan: enhancement) }
             if let camera = about.camera, !playback.hasPlayed { CameraPoster(camera: camera) }
             // Oynatıcının kendi düğmeleri köşelerdedir. Bu katman uygulamanın ortamını almaz, hava elden verilir.
             PlacedClockWeather(usual: .top, bottomSpace: 70).environment(weather)
@@ -672,8 +672,7 @@ private final class Playback {
         // Bu ikisi ilk görüntüyü hemen gösterip oynarken biriktirir. VLC hep açılıştaki tamponu kullanır, onunki uzun kalır.
         let opensFast = PlaybackStability.filmBuffer == 0 && (engine == .ksplayer || engine == .mdk)
         guard let next = engine.makeEmbedded(
-            url: url, opensFast: opensFast, buffer: PlaybackStability.filmBuffer,
-            enhances: UserDefaults.standard.bool(forKey: PictureEnhancement.storageKey), sendsToTV: true) else { return openSystem(url) }
+            url: url, opensFast: opensFast, buffer: PlaybackStability.filmBuffer, sendsToTV: true) else { return openSystem(url) }
         var hasChosenAudio = false
         next.phaseChanged = { [weak self, weak next] phase in
             guard let self else { return }

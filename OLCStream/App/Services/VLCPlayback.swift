@@ -57,7 +57,6 @@ final class VLCPlayback: NSObject, EmbeddedPlayback {
         self.isSilent = isSilent
         // Chromecast'i bulan kitaplık başkadır, televizyona gönderirken netlik verilmez.
         let sharpens = sharpens && renderer == nil
-        self.sharpens = sharpens
         let player: VLCMediaPlayer = sharpens ? VLCMediaPlayer(library: Self.sharpening) : VLCMediaPlayer()
         let remote = VLCRemote(player: player)
         self.remote = remote
@@ -164,22 +163,22 @@ final class VLCPlayback: NSObject, EmbeddedPlayback {
     }
 
     let canEnhance = true
-    /// VLC netliği yalnızca yayın açılırken alır, sonradan açılan iyileştirmede renk değişir.
-    let sharpens: Bool
+    /// VLC netliği yalnızca yayın açılırken alır, sonradan değişen seçim bir sonraki açılışta geçerlidir.
     private static let sharpening = VLCLibrary(options: ["--video-filter=sharpen", "--sharpen-sigma=0.25"])
-    @ObservationIgnored private var isEnhanced = false
+    @ObservationIgnored private var plan = EnhancementPlan()
 
     /// VLC değerleri oynatıcıda tutar, görüntü sonradan gelse de uygular.
-    func enhance(_ isOn: Bool) {
-        guard isOn != isEnhanced, !isStopped else { return }
-        isEnhanced = isOn
+    func enhance(_ plan: EnhancementPlan) {
+        guard plan != self.plan, !isStopped else { return }
+        self.plan = plan
+        let factor = plan.strength.factor
         let filter = player.adjustFilter
-        if isOn {
-            filter.contrast.value = NSNumber(value: Float(1.06))
+        if plan.color != .off {
+            filter.contrast.value = NSNumber(value: 1 + plan.color.contrast * factor)
             // iPhone'da VLC'nin 1 değeri rengi biraz soldurur, değişmeyen değer 1,11'dir.
-            filter.saturation.value = NSNumber(value: Float(1.32))
+            filter.saturation.value = NSNumber(value: 1.11 * (1 + plan.color.saturation * factor))
         }
-        filter.isEnabled = isOn
+        filter.isEnabled = plan.color != .off
     }
 
     func seek(to seconds: Double) {

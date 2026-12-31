@@ -23,7 +23,7 @@ final class MDKPlayback: NSObject, EmbeddedPlayback, MTKViewDelegate {
     @ObservationIgnored private var polling: Task<Void, Never>?
     @ObservationIgnored private var isPrepared = false
     @ObservationIgnored private var isPaused = false
-    @ObservationIgnored private var isEnhanced = false
+    @ObservationIgnored private var plan = EnhancementPlan()
     @ObservationIgnored private var sharpener: MPSImageConvolution?
     @ObservationIgnored private var untouched: (any MTLTexture)?
 
@@ -164,11 +164,12 @@ final class MDKPlayback: NSObject, EmbeddedPlayback, MTKViewDelegate {
     let canEnhance = true
 
     /// Sıfır değişiklik yok demektir.
-    func enhance(_ isOn: Bool) {
-        guard isOn != isEnhanced, let player = core?.player else { return }
-        isEnhanced = isOn
-        player.set(effect: .Contrast, values: [isOn ? 0.05 : 0])
-        player.set(effect: .Saturation, values: [isOn ? 0.18 : 0])
+    func enhance(_ plan: EnhancementPlan) {
+        guard plan != self.plan, let player = core?.player else { return }
+        self.plan = plan
+        let factor = plan.strength.factor
+        player.set(effect: .Contrast, values: [plan.color.contrast * factor])
+        player.set(effect: .Saturation, values: [plan.color.saturation * factor])
     }
 
     // MARK: - Durum
@@ -288,7 +289,7 @@ final class MDKPlayback: NSObject, EmbeddedPlayback, MTKViewDelegate {
         guard let player = core?.player, let drawable = view.currentDrawable, player.renderVideo() >= 0,
             let buffer = queue?.makeCommandBuffer()
         else { return }
-        if isEnhanced, let sharpener {
+        if plan.sharpens, let sharpener {
             sharpen(drawable.texture, with: sharpener, in: buffer)
         }
         buffer.present(drawable)

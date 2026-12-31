@@ -119,9 +119,11 @@ protocol EmbeddedPlayback: AnyObject {
     func float() async -> Bool
     /// Görüntüyü iyileştirebiliyor mu.
     var canEnhance: Bool { get }
-    /// Renkten başka netliği de artırıyor mu.
-    var sharpens: Bool { get }
-    func enhance(_ isOn: Bool)
+    /// Kareleri çipten geçirilebiliyor mu: kare hızı ve çözünürlük yalnızca o zaman artar.
+    var boosts: Bool { get }
+    func enhance(_ plan: EnhancementPlan)
+    /// Kareleri bu kadar saniye önce gösterir.
+    func showEarly(_ seconds: Double)
     /// Kareleri okunabiliyor mu. Öyleyse iyileştirme görüntünün üstüne çizilir.
     var sharesFrames: Bool { get }
     /// Ekrandaki karenin kendisi.
@@ -133,8 +135,9 @@ extension EmbeddedPlayback {
     var isFloating: Bool { false }
     func toggleFloating() {}
     var canEnhance: Bool { false }
-    var sharpens: Bool { true }
-    func enhance(_ isOn: Bool) {}
+    var boosts: Bool { false }
+    func enhance(_ plan: EnhancementPlan) {}
+    func showEarly(_ seconds: Double) {}
     var sharesFrames: Bool { false }
     var pixels: CVPixelBuffer? { nil }
 
@@ -167,15 +170,14 @@ extension EmbeddedPlayback {
 extension PlayerEngine {
     /// AVPlayer için `nil`. `opensFast` küçük tamponla başlar, canlı yayında geçişi kısaltır.
     /// `buffer` kullanıcının seçtiği tampondur, sıfırsa oynatıcının kendi değeri kullanılır.
-    /// `enhances` OLC Enhance'in açık olduğunu bildirir, VLC netliği açılırken ister.
     /// `sendsToTV` verilirse VLC, seçilen Chromecast'e gönderir.
     @MainActor
-    func makeEmbedded(url: URL, opensFast: Bool = false, buffer: Int = 0, enhances: Bool = false, sendsToTV: Bool = false) -> (any EmbeddedPlayback)? {
+    func makeEmbedded(url: URL, opensFast: Bool = false, buffer: Int = 0, sendsToTV: Bool = false) -> (any EmbeddedPlayback)? {
         switch self {
         case .system: nil
         case .vlc:
             VLCPlayback(
-                url: url, opensFast: opensFast, buffer: buffer, sharpens: enhances,
+                url: url, opensFast: opensFast, buffer: buffer, sharpens: EnhancementPlan.current.sharpens,
                 renderer: sendsToTV ? TVOutput.shared.chosen : nil)
         case .ksplayer: KSPlayback(url: url, opensFast: opensFast, buffer: buffer)
         case .mdk: MDKPlayback(url: url, opensFast: opensFast, buffer: buffer)

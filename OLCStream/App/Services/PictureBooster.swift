@@ -16,7 +16,13 @@ struct TimedPicture: @unchecked Sendable {
 @Observable
 final class BoostStatus {
     static let shared = BoostStatus()
-    var label: String?
+    private(set) var height: Int?
+    private(set) var isSmooth = false
+
+    func update(height: Int?, isSmooth: Bool) {
+        if height != self.height { self.height = height }
+        if isSmooth != self.isSmooth { self.isSmooth = isSmooth }
+    }
 }
 
 #if !targetEnvironment(simulator)
@@ -37,7 +43,7 @@ final class PictureBooster: @unchecked Sendable {
     }
 
     private let deliver: Delivery
-    private let report: @Sendable (String?) -> Void
+    private let report: @Sendable (_ height: Int?, _ isSmooth: Bool) -> Void
     private let queue = DispatchQueue(label: "goruntu-iyilestirme", qos: .userInteractive)
     private let lock = NSLock()
     private var waiting = 0
@@ -52,10 +58,11 @@ final class PictureBooster: @unchecked Sendable {
     private var isSmooth = false
     private var load = 0.0
     private var addsFrames = true
+    private var enlarges = true
     private var favoursMotion = false
     private var transfer: VTPixelTransferSession?
 
-    init(deliver: @escaping Delivery, report: @escaping @Sendable (String?) -> Void) {
+    init(deliver: @escaping Delivery, report: @escaping @Sendable (_ height: Int?, _ isSmooth: Bool) -> Void) {
         self.deliver = deliver
         self.report = report
         VTPixelTransferSessionCreate(allocator: nil, pixelTransferSessionOut: &transfer)
@@ -76,9 +83,10 @@ final class PictureBooster: @unchecked Sendable {
     }
 
     /// `favoursMotion` telefon yetişemeyince büyütmeyi önce bırakır, akıcılık kalır.
-    func tune(addsFrames: Bool, favoursMotion: Bool) {
+    func tune(addsFrames: Bool, enlarges: Bool, favoursMotion: Bool) {
         queue.async { [self] in
             self.addsFrames = addsFrames
+            self.enlarges = enlarges
             self.favoursMotion = favoursMotion
             close()
         }
@@ -99,7 +107,7 @@ final class PictureBooster: @unchecked Sendable {
         height = 0
         load = 0
         isSmooth = false
-        report(nil)
+        report(nil, false)
     }
 
     private func handle(_ picture: TimedPicture) {
@@ -141,7 +149,7 @@ final class PictureBooster: @unchecked Sendable {
 
     private func openScaler() {
         // 1080p ve üstü zaten ekranın çözünürlüğüne yakındır.
-        guard height < 1000, VTLowLatencySuperResolutionScalerConfiguration.isSupported else { return }
+        guard enlarges, height < 1000, VTLowLatencySuperResolutionScalerConfiguration.isSupported else { return }
         let factors = VTLowLatencySuperResolutionScalerConfiguration.supportedScaleFactors(frameWidth: width, frameHeight: height)
         guard let factor = factors.filter({ $0 > 1 }).min() else { return }
         let configuration = VTLowLatencySuperResolutionScalerConfiguration(
@@ -291,8 +299,7 @@ final class PictureBooster: @unchecked Sendable {
     }
 
     private func tell() {
-        let parts = [scaler == nil ? nil : "\(Int(Float(height) * scale))p", isSmooth ? "2 kat akıcı" : nil].compactMap { $0 }
-        report(parts.isEmpty ? nil : parts.joined(separator: " · "))
+        report(scaler == nil ? nil : Int(Float(height) * scale), isSmooth)
     }
 }
 

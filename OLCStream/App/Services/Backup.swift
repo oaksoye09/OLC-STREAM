@@ -35,10 +35,10 @@ enum BackupSettings {
         SubtitleStyle.colorKey, SubtitleStyle.backgroundKey, SubtitleStyle.sizeKey, SubtitleStyle.weightKey, SubtitleStyle.fontKey, SubtitleStyle.edgeKey, SubtitleStyle.positionKey, SubtitleStyle.languageKey, SubtitleReader.storageKey,
         LiveSettings.floating, MainTab.storageKey, ColorMode.storageKey, TextStyle.storageKey, TextScale.storageKey, PosterSize.storageKey,
         EpisodeLayout.storageKey, HomeRow.storageKey, HomeRow.hiddenKey, CategoryRules.hiddenKey, CategoryRules.childKey, LiveSettings.skip, LiveSettings.guideShift, LiveSettings.background, OnAirFilms.previewKey, TitlePreview.enabledKey, SongMix.enabledKey, PreviewSound.key, PreviewSound.radioKey, PreviewSound.cameraKey, CardOrder.key, CardDurations.key, FloatingTour.opensItselfKey,
-        LandscapeStart.storageKey, AudioLanguage.storageKey, StreamIdentity.storageKey, NewContentNotice.enabledKey, PictureRatio.storageKey, PictureEnhancement.storageKey, PauseInfo.enabledKey, PlayerLevels.enabledKey, Notifier.followedKey,
-        AudioLanguage.liveKey, LiveTracks.subtitleKey, LiveTracks.lastAudioKey, LiveTracks.lastSubtitleKey, StreamIdentity.accountsKey, LiveSettings.infoStyle, LiveSettings.guideColor, LiveSettings.mutedSubtitles, LiveSettings.skipButton, LiveSettings.nextButton, LiveSettings.buttonPlace, LiveSettings.recap, LiveSettings.genres, PictureEnhancement.liveKey, EnhancementMode.storageKey, EnhancementStrength.storageKey,
+        LandscapeStart.storageKey, AudioLanguage.storageKey, StreamIdentity.storageKey, NewContentNotice.enabledKey, PictureRatio.storageKey, PauseInfo.enabledKey, PlayerLevels.enabledKey, Notifier.followedKey,
+        AudioLanguage.liveKey, LiveTracks.subtitleKey, LiveTracks.lastAudioKey, LiveTracks.lastSubtitleKey, StreamIdentity.accountsKey, LiveSettings.infoStyle, LiveSettings.guideColor, LiveSettings.mutedSubtitles, LiveSettings.skipButton, LiveSettings.nextButton, LiveSettings.buttonPlace, LiveSettings.recap, LiveSettings.genres, 
         TraktAccount.clientKey, TraktAccount.reportsKey, TraktAccount.readsKey, MatchCenterModel.keyName,
-    ] + LockSection.allCases.map(\.key)
+    ] + EnhancementPlan.keys + LockSection.allCases.map(\.key)
 
     static func read() throws -> Data {
         let values = UserDefaults.standard.dictionaryRepresentation().filter { keys.contains($0.key) }

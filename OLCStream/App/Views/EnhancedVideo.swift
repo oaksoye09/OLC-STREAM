@@ -6,134 +6,9 @@ import StreamCore
 import SwiftUI
 import VideoToolbox
 
-/// Görüntü iyileştirme: kareler büyütülür, araya kare eklenir (`PictureBooster`, iOS 26), keskinleştirilir, renkleri biraz canlandırılır.
+/// Görüntü iyileştirme: kareler büyütülür, araya kare eklenir (`PictureBooster`, iOS 26), keskinleştirilir, renkleri canlandırılır.
 enum PictureEnhancement {
-    static let storageKey = "goruntuIyilestirme"
-    /// Canlı TV'nin kendi anahtarı. Hiç dokunulmadıysa eski ortak ayar geçerlidir.
-    static let liveKey = "canliIyilestirme"
-    static var isOnInLiveAtFirst: Bool { UserDefaults.standard.bool(forKey: storageKey) }
-    static var isOnInLive: Bool { UserDefaults.standard.object(forKey: liveKey) as? Bool ?? isOnInLiveAtFirst }
     static let name = "OLC Enhance"
-
-    /// Neyi değiştirdiği. İyileştiremeyen yayında `nil` olur.
-    @MainActor
-    static func effect(in embedded: (any EmbeddedPlayback)?) -> String? {
-        guard let embedded else { return "Renk ve netlik" }
-        return !embedded.canEnhance ? nil : embedded.sharpens ? "Renk ve netlik" : "Renk"
-    }
-}
-
-/// Canlı TV'de neyin öne alınacağı.
-enum EnhancementMode: String, CaseIterable, Identifiable {
-    case automatic
-    case sport
-    case cinema
-
-    static let storageKey = "canliIyilestirmeModu"
-
-    var id: Self { self }
-
-    var name: String {
-        switch self {
-        case .automatic: "Otomatik (Önerilen)"
-        case .sport: "Canlı / Spor"
-        case .cinema: "Sinema"
-        }
-    }
-
-    /// Sinemada filmin kendi 24 karelik akışı korunur.
-    var addsFrames: Bool { self != .cinema }
-    var sharpness: Float { [.automatic: 0.6, .sport: 0.75, .cinema: 0.4][self] ?? 0.6 }
-    var vibrance: Float { [.automatic: 0.25, .sport: 0.35, .cinema: 0.1][self] ?? 0.25 }
-    var contrast: Float { self == .cinema ? 1.02 : 1.04 }
-    var saturation: Float { self == .cinema ? 1 : 1.04 }
-}
-
-/// Canlı TV'de netlik ve rengin ne kadar değişeceği.
-enum EnhancementStrength: String, CaseIterable, Identifiable {
-    case light
-    case clear
-    case strong
-    case maximum
-
-    static let storageKey = "canliIyilestirmeGucu"
-
-    var id: Self { self }
-
-    var name: String {
-        switch self {
-        case .light: "Hafif"
-        case .clear: "Belirgin"
-        case .strong: "Güçlü"
-        case .maximum: "Maksimum"
-        }
-    }
-
-    var factor: Float {
-        switch self {
-        case .light: 0.5
-        case .clear: 1
-        case .strong: 1.6
-        case .maximum: 2.2
-        }
-    }
-}
-
-/// Üç mod ve kapalı, tek listede. Açıkken altında gücü de seçilir.
-struct EnhancementPicker: View {
-    @AppStorage(PictureEnhancement.liveKey) private var isOn = PictureEnhancement.isOnInLiveAtFirst
-    @AppStorage(EnhancementMode.storageKey) private var mode = EnhancementMode.automatic
-    @AppStorage(EnhancementStrength.storageKey) private var strength = EnhancementStrength.clear
-
-    var body: some View {
-        Picker("\(PictureEnhancement.name) (Canlı TV)", selection: Binding(get: { isOn ? mode : nil }, set: { choose($0) })) {
-            ForEach(EnhancementMode.allCases) { Text($0.name).tag(Optional($0)) }
-            Text("Kapalı").tag(EnhancementMode?.none)
-        }
-        if isOn {
-            Picker("\(PictureEnhancement.name) gücü", selection: $strength) {
-                ForEach(EnhancementStrength.allCases) { Text($0.name).tag($0) }
-            }
-        }
-    }
-
-    private func choose(_ next: EnhancementMode?) {
-        isOn = next != nil
-        if let next { mode = next }
-    }
-}
-
-/// Açıkken dolu görünen düğme.
-struct EnhanceButton: View {
-    @Binding var isOn: Bool
-    /// Neyi iyileştirdiği.
-    let effect: String
-    let showsName: Bool
-    let pressed: () -> Void
-
-    var body: some View {
-        Button {
-            pressed()
-            withAnimation(.smooth(duration: 0.25)) { isOn.toggle() }
-            FloatNotice.shared.show(isOn ? "\(PictureEnhancement.name): \(effect)" : "\(PictureEnhancement.name) kapandı", symbol: "sparkles", seconds: 2)
-        } label: {
-            if showsName {
-                Label(PictureEnhancement.name, systemImage: "sparkles")
-                    .labelStyle(.titleAndIcon)
-                    .font(.subheadline.weight(.semibold))
-                    .lineLimit(1)
-                    .fixedSize()
-                    .foregroundStyle(isOn ? .black : .white)
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 7)
-                    .background(.white.opacity(isOn ? 0.95 : 0.2), in: .capsule)
-            } else {
-                Image(systemName: "sparkles").foregroundStyle(isOn ? Color.yellow : .white)
-            }
-        }
-        .accessibilityLabel(PictureEnhancement.name)
-        .accessibilityValue(isOn ? "Açık" : "Kapalı")
-    }
 }
 
 /// iPhone'un oynatıcısının ya da KSPlayer'ın görüntüsünü alıp iyileştirilmiş halini tam üstüne çizer.
@@ -144,8 +19,7 @@ struct EnhancedVideo: UIViewRepresentable {
     var embedded: (any EmbeddedPlayback)?
     /// Verilmezse görüntü esnetilmez, oranı dıştaki `PictureFrame` değiştirir.
     var ratio: PictureRatio?
-    var mode = EnhancementMode.automatic
-    var strength = EnhancementStrength.clear
+    let plan: EnhancementPlan
 
     func makeCoordinator() -> Painter { Painter(player: player) }
 
@@ -170,8 +44,7 @@ struct EnhancedVideo: UIViewRepresentable {
         context.coordinator.player = player
         context.coordinator.change(embedded)
         context.coordinator.change(ratio)
-        context.coordinator.change(mode)
-        context.coordinator.change(strength)
+        context.coordinator.change(plan)
     }
 
     static func dismantleUIView(_ view: MTKView, coordinator: Painter) {
@@ -191,8 +64,7 @@ struct EnhancedVideo: UIViewRepresentable {
         private var pool: CVPixelBufferPool?
         private var poolSize = CGSize.zero
         private var ratio: PictureRatio?
-        private var mode = EnhancementMode.automatic
-        private var strength = EnhancementStrength.clear
+        private var plan = EnhancementPlan()
         private let queue: (any MTLCommandQueue)?
         private let context: CIContext?
         private let colors = CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB()
@@ -204,17 +76,22 @@ struct EnhancedVideo: UIViewRepresentable {
         private var ready: [TimedPicture] = []
         private var submit: ((TimedPicture) -> Void)?
         private var resetBooster: (() -> Void)?
-        private var tuneBooster: ((EnhancementMode) -> Void)?
+        private var tuneBooster: ((EnhancementPlan) -> Void)?
+        /// Kareler çipten geçiyor mu.
+        private var boosts: Bool { submit != nil && plan.needsModels }
+        /// Gömülü oynatıcının son karesinin zamanı ve karelerin arası.
+        private var stamp = 0.0
+        private var rhythm = 0.04
         /// Kareler bu kadar önceden alınır ki işlenirken ses görüntüden öne geçmesin.
         private static let lead = 0.12
         private var needsDrawing = false
 
-        init(player: AVPlayer?, boosts: Bool = true) {
+        init(player: AVPlayer?) {
             self.player = player
             queue = device?.makeCommandQueue()
             context = queue.map { CIContext(mtlCommandQueue: $0, options: [.cacheIntermediates: false]) }
             super.init()
-            if player != nil, boosts { startBooster() }
+            startBooster()
         }
 
         private func startBooster() {
@@ -222,17 +99,17 @@ struct EnhancedVideo: UIViewRepresentable {
             guard #available(iOS 26.0, *), PictureBooster.isSupported else { return }
             let booster = PictureBooster { [weak self] pictures in
                 DispatchQueue.main.async { [weak self] in self?.receive(pictures) }
-            } report: { label in
-                DispatchQueue.main.async { BoostStatus.shared.label = label }
+            } report: { height, isSmooth in
+                DispatchQueue.main.async { BoostStatus.shared.update(height: height, isSmooth: isSmooth) }
             }
             submit = { booster.submit($0) }
             resetBooster = { booster.reset() }
-            tuneBooster = { booster.tune(addsFrames: $0.addsFrames, favoursMotion: $0 == .sport) }
+            tuneBooster = { booster.tune(addsFrames: $0.addsFrames, enlarges: $0.enlarges, favoursMotion: $0.color == .dynamic) }
             #endif
         }
 
         private func receive(_ pictures: [TimedPicture]) {
-            guard item != nil else { return }
+            guard item != nil || embedded != nil else { return }
             ready.append(contentsOf: pictures)
             ready.sort { $0.time < $1.time }
         }
@@ -256,21 +133,20 @@ struct EnhancedVideo: UIViewRepresentable {
 
         func change(_ embedded: (any EmbeddedPlayback)?) {
             guard embedded !== self.embedded else { return }
+            self.embedded?.showEarly(0)
             self.embedded = embedded
+            ready = []
+            resetBooster?()
+            stamp = 0
             original = nil
             frame = nil
         }
 
-        func change(_ strength: EnhancementStrength) {
-            guard strength != self.strength else { return }
-            self.strength = strength
-            needsDrawing = true
-        }
-
-        func change(_ mode: EnhancementMode) {
-            guard mode != self.mode else { return }
-            self.mode = mode
-            tuneBooster?(mode)
+        func change(_ plan: EnhancementPlan) {
+            guard plan != self.plan else { return }
+            let old = self.plan
+            self.plan = plan
+            if old.addsFrames != plan.addsFrames || old.enlarges != plan.enlarges || old.color != plan.color { tuneBooster?(plan) }
             needsDrawing = true
         }
 
@@ -278,6 +154,7 @@ struct EnhancedVideo: UIViewRepresentable {
             if let output { item?.remove(output) }
             output = nil
             item = nil
+            embedded?.showEarly(0)
             embedded = nil
             original = nil
             frame = nil
@@ -308,12 +185,12 @@ struct EnhancedVideo: UIViewRepresentable {
             follow(player.currentItem)
             guard !player.isExternalPlaybackActive, let output else { return hide(view) }
             let time = output.itemTime(forHostTime: CACurrentMediaTime())
-            let wanted = submit == nil ? time : output.itemTime(forHostTime: CACurrentMediaTime() + Self.lead)
+            let wanted = !boosts ? time : output.itemTime(forHostTime: CACurrentMediaTime() + Self.lead)
             var shown = CMTime.invalid
             if output.hasNewPixelBuffer(forItemTime: wanted),
                 let next = output.copyPixelBuffer(forItemTime: wanted, itemTimeForDisplay: &shown)
             {
-                if let submit, shown.isNumeric, !Self.isHDR(next) {
+                if boosts, let submit, shown.isNumeric, !Self.isHDR(next) {
                     submit(TimedPicture(buffer: next, time: shown))
                 } else {
                     ready = []
@@ -333,17 +210,39 @@ struct EnhancedVideo: UIViewRepresentable {
             // Küçük pencere açıkken ekranda oynatıcının kendi yazısı durur.
             guard !embedded.isFloating, let next = embedded.pixels, !Self.isHDR(next) else {
                 original = nil
+                embedded.showEarly(0)
                 return hide(view)
             }
+            // Kareler çipten geçerken geçen süre kadar önce istenir, ses görüntüden öne geçmez.
+            embedded.showEarly(boosts ? Self.lead : 0)
+            let now = CACurrentMediaTime()
             if next !== original {
                 original = next
-                frame = readable(next)
-                needsDrawing = true
+                if let picture = readable(next) {
+                    if boosts, let submit {
+                        submit(TimedPicture(buffer: picture, time: CMTime(seconds: due(now, in: embedded), preferredTimescale: 90_000)))
+                    } else {
+                        ready = []
+                        frame = picture
+                        isBoosted = false
+                        needsDrawing = true
+                    }
+                }
             }
+            advance(to: CMTime(seconds: now, preferredTimescale: 90_000))
             guard let frame else { return hide(view) }
             guard needsDrawing, paint(frame, in: view) else { return }
             needsDrawing = false
             if view.layer.opacity == 0 { view.layer.opacity = 1 }
+        }
+
+        /// Karenin görüneceği an. Oynatıcı kareleri ekranın ritmine yuvarlayarak verir, araları yayının kendi hızına göre eşitlenir.
+        private func due(_ now: Double, in embedded: any EmbeddedPlayback) -> Double {
+            let rate = embedded.facts.frameRate
+            if rate >= 10, rate <= 120 { rhythm = 1 / rate }
+            let expected = stamp + rhythm
+            stamp = abs(expected - now - Self.lead) < 0.06 ? expected : now + Self.lead
+            return stamp
         }
 
         /// Yazılımla çözülen kareler Core Image'ın okuyamayabileceği düzende gelir, bilinen düzene çevrilir.
@@ -400,20 +299,28 @@ struct EnhancedVideo: UIViewRepresentable {
             bigger.inputImage = source
             bigger.scale = Float(down)
             bigger.aspectRatio = Float(across / down)
-            let sharper = CIFilter.sharpenLuminance()
-            sharper.inputImage = bigger.outputImage
-            // Büyütülmüş kare zaten nettir, fazlası kenarlarda çizgi bırakır.
-            sharper.sharpness = mode.sharpness * strength.factor * (isBoosted ? 0.5 : 1)
-            sharper.radius = 2
-            let livelier = CIFilter.vibrance()
-            livelier.inputImage = sharper.outputImage
-            livelier.amount = min(mode.vibrance * strength.factor, 0.8)
-            let deeper = CIFilter.colorControls()
-            deeper.inputImage = livelier.outputImage
-            deeper.contrast = 1 + (mode.contrast - 1) * strength.factor
-            deeper.saturation = 1 + (mode.saturation - 1) * strength.factor
-            deeper.brightness = 0
-            guard let picture = deeper.outputImage else { return false }
+            var picture = bigger.outputImage
+            let factor = plan.strength.factor
+            if plan.sharpens {
+                let sharper = CIFilter.sharpenLuminance()
+                sharper.inputImage = picture
+                // Büyütülmüş kare zaten nettir, fazlası kenarlarda çizgi bırakır.
+                sharper.sharpness = 0.6 * factor * (isBoosted ? 0.5 : 1)
+                sharper.radius = 2
+                picture = sharper.outputImage
+            }
+            if plan.color != .off {
+                let livelier = CIFilter.vibrance()
+                livelier.inputImage = picture
+                livelier.amount = min(max(plan.color.saturation, 0) * 1.5 * factor, 0.8)
+                let deeper = CIFilter.colorControls()
+                deeper.inputImage = livelier.outputImage
+                deeper.contrast = 1 + plan.color.contrast * factor
+                deeper.saturation = 1 + plan.color.saturation * 0.3 * factor
+                deeper.brightness = 0
+                picture = deeper.outputImage
+            }
+            guard let picture else { return false }
 
             let bounds = CGRect(origin: .zero, size: screen)
             let result = picture
