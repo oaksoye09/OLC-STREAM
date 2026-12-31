@@ -120,4 +120,20 @@ import Testing
         #expect(shown(.kids) == ["TR: Tabii Çocuk"])
         #expect(shown(.documentary) == ["Discovery"])
     }
+
+    @Test func strayChannelsLeaveNational() throws {
+        let names = [
+            "TR: Kudüs TV", "TR: Lalegül TV", "Meclis TV", "TR: MOVIESMART Türk", "TR: Nat Geo Wild - QHD", "TR: National Geographic - QHD",
+            "NOW ʜᴅ 1080", "TR: Now TV", "TR: NTV", "TR: Semerkand", "TR: ATV", "TR: Show TV", "TR: Star Gurme",
+        ]
+        let catalog = Catalog(merging: [account(paris, category: "TR: Ulusal", channels: names)])
+        func shown(_ group: LiveGroup) -> Set<String>? { catalog.liveSections.first { $0.group == group }.map { Set($0.channels.map(\.name)) } }
+        let national = try #require(shown(.national))
+        #expect(national.count == 5)
+        #expect(national.isSuperset(of: ["Meclis TV", "TR: ATV", "TR: Show TV", "TR: Star Gurme"]))
+        #expect(shown(.religion) == ["TR: Kudüs TV", "TR: Lalegül TV", "TR: Semerkand"])
+        #expect(shown(.documentary) == ["TR: Nat Geo Wild - QHD", "TR: National Geographic - QHD"])
+        #expect(shown(.movies) == ["TR: MOVIESMART Türk"])
+        #expect(shown(.news) == ["TR: NTV"])
+    }
 }

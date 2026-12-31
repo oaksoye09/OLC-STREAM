@@ -116,7 +116,7 @@ public enum LiveGroup: String, CaseIterable, Sendable {
             (.kids, ["trt diyanet cocuk", "duck tv", "disney junior", "disney channel", "disney jr", "nick jr"]),
             (.music, ["kral tv", "kral pop", "power tv", "number one", "number 1", "nr 1", "dream turk", "dream tv", "tatlises tv"]),
             (.movies, ["box office", "epic drama", "fx"]),
-            (.religion, ["semerkand", "semerkand tv", "diyanet tv", "trt diyanet", "lalegul tv", "rehber tv", "dost tv"]),
+            (.religion, ["semerkand", "semerkand tv", "diyanet tv", "trt diyanet", "lalegul tv", "rehber tv", "dost tv", "kudus tv", "kabe tv", "mekke tv", "medine tv", "hilal tv", "meltem tv", "vav tv"]),
         ]
         return Dictionary(names.flatMap { group, names in names.map { ($0, group) } }, uniquingKeysWith: { first, _ in first })
     }()
@@ -236,6 +236,19 @@ public enum LiveGroup: String, CaseIterable, Sendable {
         guard !has(words(name), sportStems + ["bein"]), let group = LiveGroup(channelName: name) else { return nil }
         return [.kids, .documentary, .music, .religion].contains(group) ? group : nil
     }
+
+    /// Hesabın ulusal kategorisine karışmış, adından türü belli olan kanal: "Nat Geo Wild", "NTV".
+    static func strayFromNational(_ name: String) -> LiveGroup? {
+        guard let group = LiveGroup(channelName: name), group != .abroad else { return nil }
+        return group
+    }
+
+    /// Sonunda "TV" yazsa da yazmasa da aynı olan kanallar: "Now" ile "Now TV", "Star" ile "Star TV".
+    static let namesWithOptionalTV: Set<String> = Set(channels.keys.compactMap { name in
+        guard name.hasSuffix(" tv") else { return nil }
+        let short = String(name.dropLast(3))
+        return channels[short] == channels[name] ? name.filter { $0 != " " } : nil
+    })
 
     /// Spor listesindeki yeri: 0 "beIN Sports 1", 1 öteki beIN kanalları, 2 kalanlar.
     static func beinRank(_ name: String) -> Int {

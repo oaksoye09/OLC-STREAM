@@ -155,6 +155,8 @@ public struct Catalog: Sendable {
             let own = candidates[id] ?? []
             // Spor kategorisinin içindeki film kanalları da filmlerle listelenir.
             if own.count == 1 {
+                // Hesaplar "Ulusal"a bütün türleri doldurur: Nat Geo Wild, MovieSmart, Semerkand.
+                if own[0] == .national { return LiveGroup.strayFromNational(item.name) ?? .national }
                 guard own[0] == .sport else { return own[0] }
                 return item.isFilmChannel ? .movies : LiveGroup.strayFromSport(item.name) ?? .sport
             }

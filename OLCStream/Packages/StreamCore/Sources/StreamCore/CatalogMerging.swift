@@ -196,7 +196,9 @@ extension String {
     /// "TR: TRT 1 FHD", "TRT1 HD" ve "TRT 1" aynı anahtarı verir. "TRT 1" ile "TRT 11" ayrı kalır.
     var channelKey: String? {
         let words = channelWords
-        return words.isEmpty ? nil : words.joined().searchKey
+        guard !words.isEmpty else { return nil }
+        let key = words.joined().searchKey
+        return LiveGroup.namesWithOptionalTV.contains(key) ? String(key.dropLast(2)) : key
     }
 
     /// Kısa adlar kanal adıyla karışır, onlara bakılmaz.
