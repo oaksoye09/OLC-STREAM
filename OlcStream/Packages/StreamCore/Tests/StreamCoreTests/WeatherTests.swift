@@ -32,10 +32,11 @@ private let openWeather = #"{"weather":[{"id":803,"icon":"04n"}],"main":{"temp":
         ])
         let report = await current(server, key: " anahtar ")
         #expect(report?.providers == [.openMeteo, .metNorway, .openWeather])
-        #expect(abs((report?.weather.temperature ?? 0) - 11.3 / 3) < 0.001)
-        let asked = await server.asked
+        #expect(abs((report?.weather.temperature ?? 0) - 5.85) < 0.001)
+        // İstasyon ölçümü ayrıca sorulur.
+        let asked = await server.asked.filter { !$0.contains("aviationweather") }
         #expect(asked.count == 3)
-        #expect(asked.allSatisfy { $0.contains("41.0&") && $0.contains("29.0") && !$0.contains("41.03") })
+        #expect(asked.allSatisfy { $0.contains("41.04&") && $0.contains("28.98") && !$0.contains("41.037") })
     }
 
     @Test func dynamicFallsBackWhenASourceIsDown() async {
@@ -49,7 +50,7 @@ private let openWeather = #"{"weather":[{"id":803,"icon":"04n"}],"main":{"temp":
         #expect(report?.providers == [.openMeteo, .metNorway])
         #expect(report?.weather.summary == "Karlı")
         #expect(report?.weather.temperatureText == "3°")
-        #expect(await server.asked.count == 2)
+        #expect(await server.asked.filter { !$0.contains("aviationweather") }.count == 2)
     }
 
     @Test func windAndColdChangeTheName() async {
@@ -111,6 +112,6 @@ private let openWeather = #"{"weather":[{"id":803,"icon":"04n"}],"main":{"temp":
         let report = await current(server, chosen: .foreca, foreca: "anahtar")
         #expect(report == .init(providers: [.foreca], weather: Weather(temperature: -1.6, code: 71, isDay: false)))
         // Boylam önce yazılır, anahtar adreste görünmez.
-        #expect(await server.asked == ["https://weatherapi.foreca.net/api/v1/current/29.0,41.0?tempunit=C"])
+        #expect(await server.asked == ["https://weatherapi.foreca.net/api/v1/current/28.98,41.04?tempunit=C"])
     }
 }

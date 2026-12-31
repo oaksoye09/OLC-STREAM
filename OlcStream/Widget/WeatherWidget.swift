@@ -338,9 +338,10 @@ struct WeatherWidgetProvider: AppIntentTimelineProvider {
         let (latitude, longitude) = (location.coordinate.latitude, location.coordinate.longitude)
         async let details = try? WeatherDetails.load(latitude: latitude, longitude: longitude, http: WidgetFetcher())
         async let rain = try? RainForecast.load(latitude: latitude, longitude: longitude, length: 168, asksMET: true, http: WidgetFetcher())
-        entry.weather = await WeatherProvider.current(
-            latitude: latitude, longitude: longitude, chosen: nil, keys: [:], http: WidgetFetcher())?.weather
-        entry.details = await details
+        let report = await WeatherProvider.current(
+            latitude: latitude, longitude: longitude, chosen: nil, keys: [:], http: WidgetFetcher())
+        entry.weather = report?.weather
+        entry.details = await details?.corrected(by: report?.correction ?? 0)
         entry.rain = await rain
         if entry.weather?.isWet == true { entry.wetUntil = .now.addingTimeInterval(60 * 60) }
         if entry.weather == nil { entry.emptyText = "Hava alınamadı" }

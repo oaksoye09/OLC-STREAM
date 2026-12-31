@@ -6,11 +6,16 @@ public enum WeatherProvider: String, CaseIterable, Identifiable, Sendable {
     case metNorway
     case openWeather
     case foreca
+    case weatherAPI
 
     public struct Report: Equatable, Sendable {
         /// Birden fazlaysa hava bunların ortalamasıdır.
         public let providers: [WeatherProvider]
         public let weather: Weather
+        /// Yakındaki gerçek ölçüme göre sıcaklığa eklenen derece.
+        public var correction = 0.0
+        /// Ölçümün yapıldığı en yakın istasyon.
+        public var station: WeatherStation?
     }
 
     public var id: Self { self }
@@ -21,11 +26,12 @@ public enum WeatherProvider: String, CaseIterable, Identifiable, Sendable {
         case .metNorway: "MET Norveç"
         case .openWeather: "OpenWeather"
         case .foreca: "Foreca"
+        case .weatherAPI: "WeatherAPI"
         }
     }
 
     /// Kullanıcının kendi ücretsiz anahtarını ister.
-    public var needsKey: Bool { self == .openWeather || self == .foreca }
+    public var needsKey: Bool { self == .openWeather || self == .foreca || self == .weatherAPI }
 
     /// "Open-Meteo, MET Norveç ortalaması"
     public static func names(_ providers: [WeatherProvider]) -> String {
@@ -37,9 +43,17 @@ public enum WeatherProvider: String, CaseIterable, Identifiable, Sendable {
         return known.isEmpty ? nil : known.reduce(0, +) / Double(known.count)
     }
 
+    /// Üç ve daha çok kaynakta ortancadan üç dereceden fazla sapan katılmaz.
+    static func steadyMean(_ values: [Double]) -> Double? {
+        guard values.count > 2 else { return mean(values) }
+        let sorted = values.sorted()
+        let median = (sorted[(sorted.count - 1) / 2] + sorted[sorted.count / 2]) / 2
+        return mean(values.filter { abs($0 - median) <= 3 }) ?? median
+    }
+
     /// Sayıların ortalaması alınır. Gökyüzünün ortalaması olmaz: en çok kaynağın dediği, eşitlikte sıradaki ilk kaynağınki alınır.
     static func average(_ weathers: [Weather]) -> Weather? {
-        guard let first = weathers.first, let temperature = mean(weathers.map(\.temperature)) else { return nil }
+        guard let first = weathers.first, let temperature = steadyMean(weathers.map(\.temperature)) else { return nil }
         let known = weathers.filter { $0.code >= 0 }
         let votes = Dictionary(grouping: known, by: \.symbol).mapValues(\.count)
         let most = votes.values.max()
@@ -47,14 +61,16 @@ public enum WeatherProvider: String, CaseIterable, Identifiable, Sendable {
         return Weather(temperature: temperature, code: sky.code, isDay: first.isDay, wind: mean(weathers.map(\.wind)))
     }
 
-    /// `chosen` boşsa bütün kaynaklara sorar ve ortalamalarını alır.
-    /// Konum onda bir dereceye (yaklaşık on kilometre) yuvarlanır, tam yer gönderilmez.
+    /// `chosen` boşsa bütün kaynaklara sorar, ortalamalarını alır ve yakındaki istasyonun ölçümüyle düzeltir.
+    /// Konum yaklaşık iki kilometreye yuvarlanır, tam yer gönderilmez. Daha kabası dağ ve sahilde dereceyi şaşırtır.
     public static func current(
         latitude: Double, longitude: Double, chosen: WeatherProvider?, keys: [WeatherProvider: String], http: any HTTPFetching
     ) async -> Report? {
         let keys = keys.mapValues { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
         let providers = (chosen.map { [$0] } ?? allCases).filter { !$0.needsKey || keys[$0]?.isEmpty == false }
         let place = (latitude: rounded(latitude), longitude: rounded(longitude))
+        async let measured = chosen == nil
+            ? WeatherStation.quickCorrection(latitude: snapped(latitude), longitude: snapped(longitude), http: http) : nil
         let reports = await withTaskGroup(of: Report?.self) { group in
             for provider in providers {
                 let key = keys[provider] ?? ""
@@ -71,7 +87,13 @@ public enum WeatherProvider: String, CaseIterable, Identifiable, Sendable {
         }
         let ordered = providers.compactMap { provider in reports.first { $0.providers == [provider] } }
         guard let weather = average(ordered.map(\.weather)) else { return nil }
-        return Report(providers: ordered.flatMap(\.providers), weather: weather)
+        let sources = ordered.flatMap(\.providers)
+        guard let found = await measured else { return Report(providers: sources, weather: weather) }
+        return Report(
+            providers: sources,
+            weather: Weather(
+                temperature: weather.temperature + found.degrees, code: weather.code, isDay: weather.isDay, wind: weather.wind),
+            correction: found.degrees, station: found.station)
     }
 
     /// MET Norveç'in saat saat sıcaklığı ve rüzgârı, ilk iki üç gün için.
@@ -144,9 +166,27 @@ public enum WeatherProvider: String, CaseIterable, Identifiable, Sendable {
         return hours
     }
 
-    private static func rounded(_ degrees: Double) -> String {
-        String((degrees * 10).rounded() / 10)
+    /// WeatherAPI'nin üç günlük saat saat tahmini.
+    static func weatherAPIHours(latitude: Double, longitude: Double, key: String, http: any HTTPFetching) async throws -> [Date: Weather] {
+        var parts = URLComponents(string: "https://api.weatherapi.com/v1/forecast.json")!
+        parts.queryItems = [
+            URLQueryItem(name: "key", value: key), URLQueryItem(name: "q", value: "\(rounded(latitude)),\(rounded(longitude))"),
+            URLQueryItem(name: "days", value: "3"), URLQueryItem(name: "aqi", value: "no"), URLQueryItem(name: "alerts", value: "no"),
+        ]
+        return try weatherAPIHours(from: await http.data(for: HTTPRequest(url: parts.url!)))
     }
+
+    static func weatherAPIHours(from data: Data) throws -> [Date: Weather] {
+        let days = try JSONDecoder().decode(WeatherAPIForecast.self, from: data).forecast.forecastday
+        return Dictionary(
+            days.flatMap(\.hour).compactMap { hour in
+                hour.time_epoch.map { (Date(timeIntervalSince1970: $0), hour.weather) }
+            }, uniquingKeysWith: { first, _ in first })
+    }
+
+    private static func snapped(_ degrees: Double) -> Double { (degrees * 50).rounded() / 50 }
+
+    static func rounded(_ degrees: Double) -> String { String(snapped(degrees)) }
 
     private func request(latitude: String, longitude: String, key: String) -> HTTPRequest {
         let address: String
@@ -176,6 +216,9 @@ public enum WeatherProvider: String, CaseIterable, Identifiable, Sendable {
             address = "https://weatherapi.foreca.net/api/v1/current/\(longitude),\(latitude)"
             items = [URLQueryItem(name: "tempunit", value: "C")]
             headers["Authorization"] = "Bearer \(key)"
+        case .weatherAPI:
+            address = "https://api.weatherapi.com/v1/current.json"
+            items = [URLQueryItem(name: "key", value: key), URLQueryItem(name: "q", value: "\(latitude),\(longitude)")]
         }
         var parts = URLComponents(string: address)!
         parts.queryItems = items
@@ -213,6 +256,8 @@ public enum WeatherProvider: String, CaseIterable, Identifiable, Sendable {
                 temperature: current.temperature, code: Self.code(foreca: current.symbol),
                 isDay: !current.symbol.hasPrefix("n"),
                 wind: current.windSpeed.map { $0 * 3.6 })
+        case .weatherAPI:
+            return try decoder.decode(WeatherAPIAnswer.self, from: data).current.weather
         }
     }
 
@@ -253,6 +298,27 @@ public enum WeatherProvider: String, CaseIterable, Identifiable, Sendable {
         case 3, 4: return 3
         case 6: return 45
         default: return -1
+        }
+    }
+
+    fileprivate static func code(weatherAPI id: Int) -> Int {
+        switch id {
+        case 1000: 0
+        case 1003: 2
+        case 1006, 1009: 3
+        case 1030, 1135, 1147: 45
+        case 1150, 1153: 51
+        case 1072, 1168, 1171: 56
+        case 1063, 1180, 1183, 1186, 1189: 61
+        case 1192, 1195: 65
+        case 1198, 1201: 66
+        case 1069, 1204, 1207, 1237, 1249, 1252, 1261, 1264: 68
+        case 1066, 1210, 1213, 1216, 1219: 71
+        case 1114, 1117, 1222, 1225: 75
+        case 1240, 1243, 1246: 80
+        case 1255, 1258: 85
+        case 1087, 1273, 1276, 1279, 1282: 95
+        default: -1
         }
     }
 
@@ -323,6 +389,29 @@ private struct ForecaAnswer: Decodable {
         let windSpeed: Double?
     }
     let current: Current
+}
+
+private struct WeatherAPIAnswer: Decodable {
+    struct Moment: Decodable {
+        struct Condition: Decodable { let code: Int }
+        /// Yalnızca saatlik tahminde gelir.
+        let time_epoch: Double?
+        let temp_c: Double
+        let is_day: Int
+        let wind_kph: Double?
+        let condition: Condition
+
+        var weather: Weather {
+            Weather(temperature: temp_c, code: WeatherProvider.code(weatherAPI: condition.code), isDay: is_day == 1, wind: wind_kph)
+        }
+    }
+    let current: Moment
+}
+
+private struct WeatherAPIForecast: Decodable {
+    struct Days: Decodable { let forecastday: [Day] }
+    struct Day: Decodable { let hour: [WeatherAPIAnswer.Moment] }
+    let forecast: Days
 }
 
 private struct OpenWeatherForecast: Decodable {
