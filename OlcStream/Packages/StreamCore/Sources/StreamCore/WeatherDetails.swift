@@ -80,7 +80,7 @@ public struct WeatherDetails: Equatable, Sendable {
     /// tahmini saat saat vermez, seçilirlerse Open-Meteo'nunki gösterilir. Foreca yanıt vermezse de öyle.
     public static func load(
         latitude: Double, longitude: Double, chosen: WeatherProvider? = nil, forecaKey: String = "", openWeatherKey: String = "", weatherAPIKey: String = "",
-        pirateKey: String = "", tomorrowKey: String = "",
+        pirateKey: String = "", tomorrowKey: String = "", visualCrossingKey: String = "",
         http: any HTTPFetching,
         now: Date = .now
     ) async throws -> WeatherDetails {
@@ -101,6 +101,9 @@ public struct WeatherDetails: Equatable, Sendable {
         let fifthKey = tomorrowKey.trimmingCharacters(in: .whitespacesAndNewlines)
         async let tomorrowAnswer = chosen == nil && !fifthKey.isEmpty
             ? try? WeatherProvider.tomorrowHours(latitude: latitude, longitude: longitude, key: fifthKey, http: http) : nil
+        let sixthKey = visualCrossingKey.trimmingCharacters(in: .whitespacesAndNewlines)
+        async let visualCrossingAnswer = chosen == nil && !sixthKey.isEmpty
+            ? try? WeatherProvider.visualCrossingHours(latitude: latitude, longitude: longitude, key: sixthKey, http: http) : nil
         let base: Result<WeatherDetails, any Error>
         do {
             base = .success(try await openMeteo(latitude: latitude, longitude: longitude, http: http))
@@ -112,6 +115,7 @@ public struct WeatherDetails: Equatable, Sendable {
         let openWeather = await openWeatherAnswer ?? [:]
         let others = await [
             WeatherProvider.weatherAPI: weatherAPIAnswer ?? [:], .pirateWeather: pirateAnswer ?? [:], .tomorrow: tomorrowAnswer ?? [:],
+            .visualCrossing: visualCrossingAnswer ?? [:],
         ]
         guard let answer = await forecaAnswer,
             var foreca = WeatherDetails(foreca: answer, timeZone: known?.timeZone ?? .current, now: now)

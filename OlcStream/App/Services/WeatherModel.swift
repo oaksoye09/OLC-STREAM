@@ -16,6 +16,7 @@ final class WeatherModel: NSObject {
     static let weatherAPIKey = "weatherAPIAnahtari"
     static let pirateKey = "pirateWeatherAnahtari"
     static let tomorrowKey = "tomorrowAnahtari"
+    static let visualCrossingKey = "visualCrossingAnahtari"
 
     private static let lastCodeKey = "sonHavaKodu"
     private static let lastDateKey = "sonHavaZamani"
@@ -67,7 +68,8 @@ final class WeatherModel: NSObject {
             forecaKey: defaults.string(forKey: forecaKey) ?? "",
             openWeatherKey: defaults.string(forKey: openWeatherKey) ?? "",
             weatherAPIKey: defaults.string(forKey: weatherAPIKey) ?? "",
-            pirateKey: defaults.string(forKey: pirateKey) ?? "", tomorrowKey: defaults.string(forKey: tomorrowKey) ?? "", http: http)
+            pirateKey: defaults.string(forKey: pirateKey) ?? "", tomorrowKey: defaults.string(forKey: tomorrowKey) ?? "",
+            visualCrossingKey: defaults.string(forKey: visualCrossingKey) ?? "", http: http)
     }
 
     /// Tahminin ve radarın sorulduğu yer.
@@ -274,6 +276,7 @@ final class WeatherModel: NSObject {
                 .weatherAPI: defaults.string(forKey: Self.weatherAPIKey) ?? "",
                 .pirateWeather: defaults.string(forKey: Self.pirateKey) ?? "",
                 .tomorrow: defaults.string(forKey: Self.tomorrowKey) ?? "",
+                .visualCrossing: defaults.string(forKey: Self.visualCrossingKey) ?? "",
             ], http: http)
         guard current == request else { return }
         guard let report else {

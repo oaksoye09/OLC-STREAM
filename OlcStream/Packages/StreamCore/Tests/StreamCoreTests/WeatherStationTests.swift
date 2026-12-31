@@ -101,6 +101,20 @@ private struct Server: HTTPFetching {
         #expect(hours.values.sorted { $0.temperature > $1.temperature } == [expected, Weather(temperature: 3, code: 0, isDay: false)])
     }
 
+    @Test func readsVisualCrossing() throws {
+        // 31 Aralık 12:40 UTC, Adana'da gündüz; 23:00 UTC gece. Sıcaklığı olmayan saat atlanır.
+        let noon = #"{"datetimeEpoch":1798720800,"temp":7.5,"windspeed":36,"cloudcover":95,"icon":"wind"}"#
+        let night = #"{"datetimeEpoch":1798758000,"temp":3,"windspeed":null,"icon":"thunder-rain"}"#
+        let empty = #"{"datetimeEpoch":1798761600,"temp":null,"icon":null}"#
+        let json = Data("""
+            {"latitude":37,"longitude":35.3,"currentConditions":\(noon),"days":[{"hours":[\(noon),\(night)]},{"hours":[\(empty)]}]}
+            """.utf8)
+        let expected = Weather(temperature: 7.5, code: 3, isDay: true, wind: 36)
+        #expect(try WeatherProvider.visualCrossing.weather(from: json) == expected)
+        let hours = try WeatherProvider.visualCrossingHours(from: json)
+        #expect(hours.values.sorted { $0.temperature > $1.temperature } == [expected, Weather(temperature: 3, code: 95, isDay: false)])
+    }
+
     @Test func leavesOutTheSourceFarFromTheOthers() {
         #expect(WeatherProvider.steadyMean([10, 11, 20]) == 10.5)
         #expect(WeatherProvider.steadyMean([10, 20]) == 15)
