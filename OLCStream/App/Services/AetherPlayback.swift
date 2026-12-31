@@ -1,4 +1,6 @@
+import AVFoundation
 import AetherKit
+import MetalKit
 import Observation
 import StreamCore
 import UIKit
@@ -66,6 +68,7 @@ final class AetherPlayback: EmbeddedPlayback {
     func stop() {
         phaseChanged = nil
         polling?.cancel()
+        removeCanvas()
         UIApplication.shared.isIdleTimerDisabled = false
         player?.stop()
         player = nil
@@ -82,6 +85,44 @@ final class AetherPlayback: EmbeddedPlayback {
     }
 
     func selectSubtitle(_ id: String?) { player?.selectSubtitle(id.flatMap { Int($0) }) }
+
+    // MARK: - Görüntü iyileştirme
+
+    /// Videoyu iPhone'un oynatıcısı gösterirken ve HDR değilken çalışır.
+    private(set) var canEnhance = false
+    @ObservationIgnored private var isEnhanced = false
+    @ObservationIgnored private var painter: EnhancedVideo.Painter?
+    @ObservationIgnored private var canvas: MTKView?
+
+    func enhance(_ isOn: Bool) {
+        // Yayın durumu her okunduğunda uygulanır.
+        isEnhanced = isOn
+    }
+
+    /// AetherEngine ses değişince oynatıcısını yeniler, bu yüzden düzenli bakılır.
+    private func updateCanvas() {
+        let source = player?.range == nil ? player?.systemPlayer : nil
+        update(\.canEnhance, source != nil && phase != .opening)
+        guard isEnhanced, let source, phase != .opening else { return removeCanvas() }
+        if let painter {
+            painter.player = source
+            return
+        }
+        let painter = EnhancedVideo.Painter(player: source, boosts: false)
+        let canvas = EnhancedVideo.canvas(for: painter)
+        self.painter = painter
+        self.canvas = canvas
+        player?.putOverVideo(canvas)
+    }
+
+    private func removeCanvas() {
+        canvas?.isPaused = true
+        canvas?.delegate = nil
+        canvas?.removeFromSuperview()
+        painter?.detach()
+        canvas = nil
+        painter = nil
+    }
 
     // MARK: - Küçük pencere
 
@@ -114,6 +155,7 @@ final class AetherPlayback: EmbeddedPlayback {
     private func readState() {
         guard let player else { return }
         update(\.isFloating, player.isFloating)
+        updateCanvas()
         player.refreshCaptions()
         time = player.time
         length = player.length

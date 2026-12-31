@@ -600,7 +600,7 @@ struct LivePlayerView: View {
                     .overlay { if enhances, playback.embedded == nil { EnhancedVideo(player: playback.player, mode: enhancementMode, strength: enhancementStrength) } }
             }
             if let embedded = playback.embedded {
-                PictureFrame { embedded.videoSize } content: { EmbeddedSurface(playback: embedded, enhances: enhances) }
+                PictureFrame { embedded.videoSize } content: { EmbeddedSurface(playback: embedded, enhances: enhances, mode: enhancementMode, strength: enhancementStrength) }
                     .overlay { if isCovered { Color.black } }
                     .overlay(alignment: .top) { TVOutputNotice().padding(.top, 60) }
             } else {
@@ -705,8 +705,10 @@ struct LivePlayerView: View {
     /// Açık ve gerçekten uygulanıyorsa neyi değiştirdiği. AVPlayer'da HDR'ye ve televizyona gidene dokunulmaz.
     private var enhancement: String? {
         guard enhances else { return nil }
-        if playback.embedded == nil {
-            let untouched = ["HDR10", "HLG", "Dolby Vision"]
+        let untouched = ["HDR10", "HLG", "Dolby Vision"]
+        if let embedded = playback.embedded {
+            if embedded.sharesFrames, embedded.badges.contains(where: untouched.contains) { return nil }
+        } else {
             if playback.player.isExternalPlaybackActive { return nil }
             if StreamFormat.badges(of: playback.player.currentItem).contains(where: untouched.contains) { return nil }
         }

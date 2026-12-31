@@ -283,7 +283,8 @@ final class LivePlayback {
         try? audio.setCategory(.playback, mode: .moviePlayback)
         try? audio.setActive(true)
         if let embedded = current.engine.makeEmbedded(
-            url: current.url, opensFast: opensFast, buffer: embeddedBuffer, sendsToTV: sendsToTV) {
+            url: current.url, opensFast: opensFast, buffer: embeddedBuffer, enhances: PictureEnhancement.isOnInLive,
+            sendsToTV: sendsToTV) {
             embedded.phaseChanged = { [weak self] in self?.embeddedChanged($0) }
             embedded.isMuted = isMuted
             self.embedded = embedded

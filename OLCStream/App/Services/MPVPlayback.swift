@@ -79,6 +79,7 @@ final class MPVPlayback: NSObject, EmbeddedPlayback {
         isEnhanced = isOn
         set("contrast", isOn ? "5" : "0")
         set("saturation", isOn ? "15" : "0")
+        set("sharpen", isOn ? "1" : "0")
     }
 
     init(url: URL, opensFast: Bool, buffer: Int) {

@@ -4,6 +4,7 @@ import CoreImage.CIFilterBuiltins
 import MetalKit
 import StreamCore
 import SwiftUI
+import VideoToolbox
 
 /// Görüntü iyileştirme: kareler büyütülür, araya kare eklenir (`PictureBooster`, iOS 26), keskinleştirilir, renkleri biraz canlandırılır.
 enum PictureEnhancement {
@@ -11,13 +12,14 @@ enum PictureEnhancement {
     /// Canlı TV'nin kendi anahtarı. Hiç dokunulmadıysa eski ortak ayar geçerlidir.
     static let liveKey = "canliIyilestirme"
     static var isOnInLiveAtFirst: Bool { UserDefaults.standard.bool(forKey: storageKey) }
+    static var isOnInLive: Bool { UserDefaults.standard.object(forKey: liveKey) as? Bool ?? isOnInLiveAtFirst }
     static let name = "OLC Enhance"
 
-    /// iPhone'un oynatıcısında renk ve netlik, VLC, MDK ve mpv'de yalnızca renk değişir. KSPlayer'da yoktur.
+    /// Neyi değiştirdiği. İyileştiremeyen yayında `nil` olur.
     @MainActor
     static func effect(in embedded: (any EmbeddedPlayback)?) -> String? {
         guard let embedded else { return "Renk ve netlik" }
-        return embedded.canEnhance ? "Renk" : nil
+        return !embedded.canEnhance ? nil : embedded.sharpens ? "Renk ve netlik" : "Renk"
     }
 }
 
@@ -134,10 +136,12 @@ struct EnhanceButton: View {
     }
 }
 
-/// iPhone'un oynatıcısının görüntüsünü alıp iyileştirilmiş halini tam üstüne çizer.
+/// iPhone'un oynatıcısının ya da KSPlayer'ın görüntüsünü alıp iyileştirilmiş halini tam üstüne çizer.
 /// Kare gelmezse (HDR, televizyona gönderme) gizli kalır, alttaki asıl görüntü görünür.
 struct EnhancedVideo: UIViewRepresentable {
-    let player: AVPlayer
+    let player: AVPlayer?
+    /// Kareleri okunabilen gömülü oynatıcı. Verilirse `player` kullanılmaz.
+    var embedded: (any EmbeddedPlayback)?
     /// Verilmezse görüntü esnetilmez, oranı dıştaki `PictureFrame` değiştirir.
     var ratio: PictureRatio?
     var mode = EnhancementMode.automatic
@@ -146,7 +150,11 @@ struct EnhancedVideo: UIViewRepresentable {
     func makeCoordinator() -> Painter { Painter(player: player) }
 
     func makeUIView(context: Context) -> MTKView {
-        let view = MTKView(frame: .zero, device: context.coordinator.device)
+        Self.canvas(for: context.coordinator)
+    }
+
+    static func canvas(for painter: Painter) -> MTKView {
+        let view = MTKView(frame: .zero, device: painter.device)
         view.isUserInteractionEnabled = false
         view.framebufferOnly = false
         view.preferredFramesPerSecond = 60
@@ -154,12 +162,13 @@ struct EnhancedVideo: UIViewRepresentable {
         // Boyutu değişince yerine yenisi çizilene kadar bozuk kare görünmesin.
         view.contentMode = .scaleAspectFit
         view.layer.opacity = 0
-        view.delegate = context.coordinator
+        view.delegate = painter
         return view
     }
 
     func updateUIView(_ view: MTKView, context: Context) {
         context.coordinator.player = player
+        context.coordinator.change(embedded)
         context.coordinator.change(ratio)
         context.coordinator.change(mode)
         context.coordinator.change(strength)
@@ -174,7 +183,13 @@ struct EnhancedVideo: UIViewRepresentable {
     @MainActor
     final class Painter: NSObject, MTKViewDelegate {
         let device = MTLCreateSystemDefaultDevice()
-        var player: AVPlayer
+        var player: AVPlayer?
+        private var embedded: (any EmbeddedPlayback)?
+        /// Oynatıcıdan alınan son kare. Çizilen, bunun çevrilmiş hali olabilir.
+        private var original: CVPixelBuffer?
+        private var transfer: VTPixelTransferSession?
+        private var pool: CVPixelBufferPool?
+        private var poolSize = CGSize.zero
         private var ratio: PictureRatio?
         private var mode = EnhancementMode.automatic
         private var strength = EnhancementStrength.clear
@@ -194,12 +209,12 @@ struct EnhancedVideo: UIViewRepresentable {
         private static let lead = 0.12
         private var needsDrawing = false
 
-        init(player: AVPlayer) {
+        init(player: AVPlayer?, boosts: Bool = true) {
             self.player = player
             queue = device?.makeCommandQueue()
             context = queue.map { CIContext(mtlCommandQueue: $0, options: [.cacheIntermediates: false]) }
             super.init()
-            startBooster()
+            if player != nil, boosts { startBooster() }
         }
 
         private func startBooster() {
@@ -239,6 +254,13 @@ struct EnhancedVideo: UIViewRepresentable {
             needsDrawing = true
         }
 
+        func change(_ embedded: (any EmbeddedPlayback)?) {
+            guard embedded !== self.embedded else { return }
+            self.embedded = embedded
+            original = nil
+            frame = nil
+        }
+
         func change(_ strength: EnhancementStrength) {
             guard strength != self.strength else { return }
             self.strength = strength
@@ -256,6 +278,8 @@ struct EnhancedVideo: UIViewRepresentable {
             if let output { item?.remove(output) }
             output = nil
             item = nil
+            embedded = nil
+            original = nil
             frame = nil
             ready = []
             resetBooster?()
@@ -279,6 +303,8 @@ struct EnhancedVideo: UIViewRepresentable {
         func draw(in view: MTKView) {
             // iPhone arka plandaki uygulamaya ekran çipini kullandırmaz.
             guard UIApplication.shared.applicationState != .background else { return }
+            if let embedded { return draw(embedded, in: view) }
+            guard let player else { return hide(view) }
             follow(player.currentItem)
             guard !player.isExternalPlaybackActive, let output else { return hide(view) }
             let time = output.itemTime(forHostTime: CACurrentMediaTime())
@@ -301,6 +327,52 @@ struct EnhancedVideo: UIViewRepresentable {
             guard needsDrawing, paint(frame, in: view) else { return }
             needsDrawing = false
             if view.layer.opacity == 0 { view.layer.opacity = 1 }
+        }
+
+        private func draw(_ embedded: any EmbeddedPlayback, in view: MTKView) {
+            // Küçük pencere açıkken ekranda oynatıcının kendi yazısı durur.
+            guard !embedded.isFloating, let next = embedded.pixels, !Self.isHDR(next) else {
+                original = nil
+                return hide(view)
+            }
+            if next !== original {
+                original = next
+                frame = readable(next)
+                needsDrawing = true
+            }
+            guard let frame else { return hide(view) }
+            guard needsDrawing, paint(frame, in: view) else { return }
+            needsDrawing = false
+            if view.layer.opacity == 0 { view.layer.opacity = 1 }
+        }
+
+        /// Yazılımla çözülen kareler Core Image'ın okuyamayabileceği düzende gelir, bilinen düzene çevrilir.
+        private func readable(_ picture: CVPixelBuffer) -> CVPixelBuffer? {
+            let known = [
+                kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange, kCVPixelFormatType_420YpCbCr8BiPlanarFullRange,
+                kCVPixelFormatType_32BGRA,
+            ]
+            if known.contains(CVPixelBufferGetPixelFormatType(picture)) { return picture }
+            let size = CGSize(width: CVPixelBufferGetWidth(picture), height: CVPixelBufferGetHeight(picture))
+            if transfer == nil { VTPixelTransferSessionCreate(allocator: nil, pixelTransferSessionOut: &transfer) }
+            if pool == nil || size != poolSize {
+                pool = nil
+                poolSize = size
+                let shape: [String: Any] = [
+                    kCVPixelBufferPixelFormatTypeKey as String: Int(kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange),
+                    kCVPixelBufferWidthKey as String: Int(size.width),
+                    kCVPixelBufferHeightKey as String: Int(size.height),
+                    kCVPixelBufferMetalCompatibilityKey as String: true,
+                    kCVPixelBufferIOSurfacePropertiesKey as String: [String: Any](),
+                ]
+                CVPixelBufferPoolCreate(nil, nil, shape as CFDictionary, &pool)
+            }
+            guard let transfer, let pool else { return nil }
+            var result: CVPixelBuffer?
+            CVPixelBufferPoolCreatePixelBuffer(nil, pool, &result)
+            guard let result, VTPixelTransferSessionTransferImage(transfer, from: picture, to: result) == noErr else { return nil }
+            CVBufferPropagateAttachments(picture, result)
+            return result
         }
 
         private func hide(_ view: MTKView) {
@@ -356,7 +428,7 @@ struct EnhancedVideo: UIViewRepresentable {
 
         /// Alttaki görüntüyle aynı yer: ortada, sığdırılmış ya da "Uzat"ta bütün ekran.
         private func target(of picture: CGSize, on screen: CGSize) -> CGRect {
-            let shown = item?.presentationSize ?? .zero
+            let shown = embedded?.videoSize ?? item?.presentationSize ?? .zero
             let shape = shown.width > 0 && shown.height > 0 ? shown : picture
             if let ratio, ratio == .stretch || (ratio == .fit && ratio.scale(video: shape, screen: screen) != CGSize(width: 1, height: 1)) {
                 return CGRect(origin: .zero, size: screen)

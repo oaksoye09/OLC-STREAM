@@ -48,6 +48,9 @@ final class KSPlayback: EmbeddedPlayback {
     var videoSize: CGSize { player.naturalSize }
     /// Ekrandaki kare.
     var frame: CGImage? { player.videoOutput?.pixelBuffer?.cgImage() }
+    let canEnhance = true
+    let sharesFrames = true
+    var pixels: CVPixelBuffer? { isStopped ? nil : player.videoOutput?.pixelBuffer?.cvPixelBuffer }
     var badges: [String] {
         let video = player.tracks(mediaType: .video).first { $0.isEnabled }
         let audio = player.tracks(mediaType: .audio).first { $0.isEnabled }
