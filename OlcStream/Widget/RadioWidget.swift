@@ -399,6 +399,7 @@ private struct RadioWidgetView: View {
             }
             .buttonStyle(.plain)
             .lineLimit(1)
+            .minimumScaleFactor(0.6)
             .frame(maxWidth: .infinity, alignment: .leading)
             .widgetURL(URL(string: "olcstream://sayfa/radyo"))
         default: card
@@ -418,18 +419,18 @@ private struct RadioWidgetView: View {
                 }
                 Spacer(minLength: 0)
                 if let song = entry.song, !song.isEmpty {
-                    Text(song).font(.headline).lineLimit(1)
+                    Text(song).font(.headline).lineLimit(2).minimumScaleFactor(0.7)
                     let artist = entry.artist.flatMap { $0.isEmpty ? nil : $0 }
                     if family == .systemSmall {
-                        Text([artist, name].compactMap(\.self).joined(separator: " · ")).font(.caption).lineLimit(1)
+                        Text([artist, name].compactMap(\.self).joined(separator: " · ")).font(.caption).lineLimit(2).minimumScaleFactor(0.8)
                     } else {
-                        if let artist { Text(artist).font(.subheadline).lineLimit(1) }
-                        Text(name).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                        if let artist { Text(artist).font(.subheadline).lineLimit(2).minimumScaleFactor(0.8) }
+                        Text(name).font(.caption).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.7)
                     }
                 } else {
-                    Text(name).font(.headline).lineLimit(entry.tour == nil ? 2 : 1)
+                    Text(name).font(.headline).lineLimit(2).minimumScaleFactor(0.7)
                     if entry.tour != nil {
-                        if entry.station != nil { Text(entry.list == entry.tour?.list ? tourName ?? "Radyo" : "Çalıyor").font(.caption).foregroundStyle(.secondary).lineLimit(1) }
+                        if entry.station != nil { Text(entry.list == entry.tour?.list ? tourName ?? "Radyo" : "Çalıyor").font(.caption).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.7) }
                     } else {
                         Text(entry.isOn ? "Çalıyor" : "Radyo").font(.caption).foregroundStyle(.secondary)
                     }

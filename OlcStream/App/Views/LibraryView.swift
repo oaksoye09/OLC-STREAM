@@ -15,7 +15,6 @@ struct LibraryView: View {
     @State private var showsArrange = false
     /// Canlı'nın ilk sayfasında, listenin üstünde kanal açık mı.
     @State private var showsPlayer = false
-    @Environment(\.isTabVisible) private var isTabVisible
     @Environment(RadioPlayer.self) private var radio
 
     var body: some View {
@@ -95,7 +94,7 @@ struct LibraryView: View {
             list.modifier(
                 ChannelsHere(
                     title: kind.title, first: startsByItself ? firstChannel(catalog) : nil,
-                    root: .init(isActive: isTabVisible && path.isEmpty, showsPlayer: $showsPlayer)))
+                    root: .init(isFirstPage: path.isEmpty, showsPlayer: $showsPlayer)))
         } else {
             list
         }
@@ -316,13 +315,15 @@ private struct ChannelsHere: ViewModifier {
     /// Sayfaya girince kendiliğinden açılacak kanal.
     let first: MediaItem?
     let root: Root?
+    /// Burada okunur: sekme değişince liste yeniden kurulmaz.
+    @Environment(\.isTabVisible) private var isTabVisible
     @State private var playing: MediaItem?
     /// Radyo açılınca kapandı. Radyo durunca kanal kendiliğinden geri gelmez, sekmeye dönünce gelir.
     @State private var isClosedForRadio = false
 
     /// Sekmenin ilk sayfası. Başka sekmeye ya da sayfaya geçince yayın kapanır, dönünce yeniden açılır.
     struct Root {
-        let isActive: Bool
+        let isFirstPage: Bool
         let showsPlayer: Binding<Bool>
     }
 
@@ -334,8 +335,11 @@ private struct ChannelsHere: ViewModifier {
         _playing = State(initialValue: first)
     }
 
+    /// Sekmenin ilk sayfası değilse boştur.
+    private var isActive: Bool? { root.map { $0.isFirstPage && isTabVisible } }
+
     func body(content: Content) -> some View {
-        let shown = root?.isActive == false ? nil : playing
+        let shown = isActive == false ? nil : playing
         PlayerOverList(hasPlayer: shown != nil) {
             if let shown {
                 LivePlayerView(item: shown, follows: $playing, isRoot: root != nil)
@@ -360,7 +364,7 @@ private struct ChannelsHere: ViewModifier {
         .navigationBarTitleDisplayMode(.inline)
         // Liste sonradan gelirse ya da ayar açılırsa.
         .onChange(of: first?.id) { if root != nil, playing == nil, !isClosedForRadio { playing = first } }
-        .onChange(of: root?.isActive) { _, isActive in
+        .onChange(of: isActive) { _, isActive in
             guard isActive == true, isClosedForRadio else { return }
             isClosedForRadio = false
             if playing == nil { playing = first }

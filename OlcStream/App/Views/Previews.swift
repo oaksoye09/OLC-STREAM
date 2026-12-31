@@ -97,11 +97,12 @@ struct SilentChannel: View {
         .task {
             guard (try? await Task.sleep(for: delay)) != nil else { return }
             // Sessiz de olsa oynatmak başka uygulamadaki müziği durdurur.
-            while yieldsToMusic, AVAudioSession.sharedInstance().isOtherAudioPlaying {
+            while yieldsToMusic, await PreviewSound.isOtherPlaying() {
                 guard (try? await Task.sleep(for: .seconds(3))) != nil else { return }
             }
             if skipsOffAir, OffAirScreen.isKnown(item.id) { return fail() }
-            if hasSound { PreviewSound.activate() }
+            if hasSound { await PreviewSound.activateQuietly() }
+            if Task.isCancelled { return }
             for attempt in 0..<2 {
                 // Sunucunun eski bağlantıyı bırakması beklenir, çoğu hesap tek bağlantıya izin verir.
                 if attempt > 0 { guard (try? await Task.sleep(for: .seconds(1))) != nil else { return } }

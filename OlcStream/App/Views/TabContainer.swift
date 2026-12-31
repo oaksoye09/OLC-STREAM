@@ -59,6 +59,7 @@ struct WideTabView<Page: View>: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(tab.title)
+                .accessibilityIdentifier("sekme-\(tab.title)")
                 .accessibilityAddTraits(isSelected ? .isSelected : [])
             }
         }
@@ -133,7 +134,9 @@ private struct BarInset<Page: View>: UIViewControllerRepresentable {
     }
 
     func updateUIViewController(_ controller: UIHostingController<AnyView>, context: Context) {
-        controller.rootView = content(context)
+        // Kapalı duran sekmeler geçişte yenilenmez, yoksa her dokunuşta açılmış bütün sayfalar baştan kurulur.
+        // Bu arada değişen görünüm ayarları, sekmeye geçilince gelir.
+        if isSelected || context.coordinator.isSelected { controller.rootView = content(context) }
         context.coordinator.isSelected = isSelected
         context.coordinator.fit()
         guard context.coordinator.returns != returns else { return }
