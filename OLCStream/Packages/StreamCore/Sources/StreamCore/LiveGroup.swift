@@ -231,6 +231,12 @@ public enum LiveGroup: String, CaseIterable, Sendable {
         return LiveGroup(channelName: name) == nil && !has(words, broadcasters)
     }
 
+    /// Hesabın spor kategorisine karışmış başka türden kanal: "Tabii Çocuk".
+    static func strayFromSport(_ name: String) -> LiveGroup? {
+        guard !has(words(name), sportStems + ["bein"]), let group = LiveGroup(channelName: name) else { return nil }
+        return [.kids, .documentary, .music, .religion].contains(group) ? group : nil
+    }
+
     /// Spor listesindeki yeri: 0 "beIN Sports 1", 1 öteki beIN kanalları, 2 kalanlar.
     static func beinRank(_ name: String) -> Int {
         let parts = words(name).flatMap(parts)

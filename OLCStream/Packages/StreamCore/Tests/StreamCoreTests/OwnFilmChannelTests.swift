@@ -111,4 +111,13 @@ import Testing
         let sport = try #require(catalog.liveSections.first { $0.group == .sport }).channels.map(\.name)
         #expect(sport == ["B**n Sp*rts 1 FHD", "TR: beIN SPORTS 2 HD", "beINSPORTS 3", "beIN MAX 1", "beIN Sports Haber", "A Spor", "S Sport", "TRT Spor"])
     }
+
+    @Test func strayChannelsLeaveSportsAndCapitalsSortTogether() throws {
+        let names = ["TR: TABII SPOR 3 HD", "TR: Tabii Çocuk", "TR: Tabii Spor 1", "HD: TABII SPOR 10", "TR: Tabii Spor 4", "Viasat Sport", "Discovery"]
+        let catalog = Catalog(merging: [account(paris, category: "TR: Spor", channels: names)])
+        func shown(_ group: LiveGroup) -> [String]? { catalog.liveSections.first { $0.group == group }?.channels.map(\.name) }
+        #expect(shown(.sport) == ["TR: Tabii Spor 1", "TR: TABII SPOR 3 HD", "TR: Tabii Spor 4", "HD: TABII SPOR 10", "Viasat Sport"])
+        #expect(shown(.kids) == ["TR: Tabii Çocuk"])
+        #expect(shown(.documentary) == ["Discovery"])
+    }
 }

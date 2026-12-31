@@ -83,7 +83,11 @@ extension [MediaItem] {
     /// Ada göre alfabetik sıra. "TRT 2", "TRT 11"den önce gelir. Ülke öneki sırayı etkilemez.
     fileprivate var sortedByChannelName: [MediaItem] {
         let turkish = Locale(identifier: "tr_TR")
-        return map { (name: $0.name.channelWords.joined(separator: " "), item: $0) }
+        // "TABII" ile "Tabii" yan yana durur: hesaplar büyük İ yerine I yazar.
+        func key(_ name: String) -> String {
+            name.channelWords.joined(separator: " ").replacing("I", with: "i").replacing("İ", with: "i").replacing("ı", with: "i")
+        }
+        return map { (name: key($0.name), item: $0) }
             .enumerated()
             .sorted { left, right in
                 switch left.element.name.compare(

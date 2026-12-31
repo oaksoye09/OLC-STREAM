@@ -154,7 +154,10 @@ public struct Catalog: Sendable {
             let id = sectionID(item)
             let own = candidates[id] ?? []
             // Spor kategorisinin içindeki film kanalları da filmlerle listelenir.
-            if own.count == 1 { return own[0] == .sport && item.isFilmChannel ? .movies : own[0] }
+            if own.count == 1 {
+                guard own[0] == .sport else { return own[0] }
+                return item.isFilmChannel ? .movies : LiveGroup.strayFromSport(item.name) ?? .sport
+            }
             guard isLive, !adult.contains(id) else { return .other }
             for variant in variantsByID[item.id] ?? [] {
                 if let known = candidates[sectionID(variant)], known.count == 1, own.isEmpty || own.contains(known[0]) { return known[0] }
