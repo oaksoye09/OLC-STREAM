@@ -3,15 +3,13 @@ import SwiftUI
 /// Gömülü oynatıcının görüntüsü. Kareleri okunabilen oynatıcıda OLC Enhance üstüne çizilir.
 struct EmbeddedSurface: View {
     let playback: any EmbeddedPlayback
-    var enhances = false
-    var mode = EnhancementMode.automatic
-    var strength = EnhancementStrength.clear
+    var plan = EnhancementPlan()
 
     var body: some View {
-        PlainSurface(playback: playback, enhances: enhances)
+        PlainSurface(playback: playback, plan: plan)
             .overlay {
-                if enhances, playback.sharesFrames {
-                    EnhancedVideo(player: nil, embedded: playback, mode: mode, strength: strength)
+                if plan.isOn, playback.sharesFrames {
+                    EnhancedVideo(player: nil, embedded: playback, plan: plan)
                 }
             }
     }
@@ -19,7 +17,7 @@ struct EmbeddedSurface: View {
 
 private struct PlainSurface: UIViewRepresentable {
     let playback: any EmbeddedPlayback
-    let enhances: Bool
+    let plan: EnhancementPlan
 
     func makeUIView(context: Context) -> UIView {
         let container = UIView()
@@ -28,7 +26,7 @@ private struct PlainSurface: UIViewRepresentable {
     }
 
     func updateUIView(_ container: UIView, context: Context) {
-        playback.enhance(enhances)
+        playback.enhance(plan)
         let video = playback.view
         guard video.superview !== container else { return }
         container.subviews.forEach { $0.removeFromSuperview() }
@@ -45,7 +43,8 @@ struct EmbeddedScreen: View {
     let toggleFloating: () -> Void
     @AppStorage(LiveSettings.controlSeconds) private var controlSeconds = LiveSettings.defaultControlSeconds
     @AppStorage(LiveSettings.skip) private var skip = LiveSettings.defaultSkip
-    @AppStorage(PictureEnhancement.storageKey) private var enhances = false
+    @Enhancement private var enhancement
+    @State private var isEnhancing = false
     @AppStorage(LiveSettings.buttonPlace) private var buttonPlace = PlayerButtonPlace.screen
     @State private var screen = ScreenShape.shared
     @State private var showsControls = true
@@ -62,7 +61,7 @@ struct EmbeddedScreen: View {
 
     var body: some View {
         ZStack {
-            PictureFrame { playback.videoSize } content: { EmbeddedSurface(playback: playback, enhances: enhances) }
+            PictureFrame { playback.videoSize } content: { EmbeddedSurface(playback: playback, plan: enhancement) }
                 .ignoresSafeArea(edges: screen.isLandscape ? .all : [])
             if playback.phase == .opening { ProgressView().tint(.white) }
             if playback.phase == .paused, !showsControls { PauseInfo(about: about).transition(.opacity) }
@@ -90,17 +89,18 @@ struct EmbeddedScreen: View {
         #endif
         .task(id: interactions) {
             try? await Task.sleep(for: .seconds(controlSeconds))
-            guard !Task.isCancelled, scrubbing == nil else { return }
+            guard !Task.isCancelled, scrubbing == nil, !isEnhancing else { return }
             withAnimation { showsControls = false }
         }
+        .onChange(of: isEnhancing) { interactions += 1 }
     }
 
     private var controls: some View {
         VStack {
             HStack(spacing: 20) {
                 Spacer()
-                if let effect = PictureEnhancement.effect(in: playback) {
-                    EnhanceButton(isOn: $enhances, effect: effect, showsName: true) { interactions += 1 }
+                EnhanceButton(isOpen: $isEnhancing, showsName: true) {
+                    EnhancementLimits(embedded: playback, facts: playback.facts, badges: playback.badges)
                 }
                 RatioButton { interactions += 1 }
                 if playback.offersFloating { button("Küçük pencere", "pip.enter", action: toggleFloating) }

@@ -49,7 +49,12 @@ final class KSPlayback: EmbeddedPlayback {
     /// Ekrandaki kare.
     var frame: CGImage? { player.videoOutput?.pixelBuffer?.cgImage() }
     let canEnhance = true
+    let boosts = true
     let sharesFrames = true
+    @ObservationIgnored private let options: KSOptions
+    func showEarly(_ seconds: Double) {
+        if options.videoDelay != -seconds { options.videoDelay = -seconds }
+    }
     var pixels: CVPixelBuffer? { isStopped ? nil : player.videoOutput?.pixelBuffer?.cvPixelBuffer }
     var badges: [String] {
         let video = player.tracks(mediaType: .video).first { $0.isEnabled }
@@ -88,6 +93,7 @@ final class KSPlayback: EmbeddedPlayback {
         // Mikrosaniye. Yanıt vermeyen sunucuda sıradaki oynatıcıya geçilebilsin.
         options.formatContextOptions["rw_timeout"] = 15_000_000
         if let userAgent = StreamIdentity.userAgent(for: url) { options.userAgent = userAgent }
+        self.options = options
         player = KSMEPlayer(url: url, options: options)
         view.backgroundColor = .black
         view.isUserInteractionEnabled = false

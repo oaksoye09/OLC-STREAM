@@ -33,7 +33,7 @@ struct PlayerSettingsView: View {
     @State private var connections: String?
     @AppStorage(PauseInfo.enabledKey) private var showsPauseInfo = true
     @AppStorage(PlayerLevels.enabledKey) private var changesLevels = true
-    @AppStorage(PictureEnhancement.storageKey) private var enhances = false
+    @Enhancement private var enhancement
     @Environment(\.dismiss) private var dismiss
     /// Oynatıcının parçaları değişince liste yeniden okunur.
     @State private var changes = 0
@@ -106,12 +106,12 @@ struct PlayerSettingsView: View {
                 } footer: {
                     Text("Oynatıcı değişince video kaldığın yerden sürer. HDR için AVPlayer veya KSPlayer, Dolby Atmos için AVPlayer gerekir. \"Otomatik\" uygun olanı kendisi seçer.")
                 }
-                if PictureEnhancement.effect(in: embedded) != nil {
-                    Section {
-                        Toggle(PictureEnhancement.name, isOn: $enhances)
-                    } footer: {
-                        Text("AVPlayer'da düşük çözünürlüklü görüntüyü yapay zekâyla büyütür, 25 karelik yayını akıcılaştırır, netliği ve rengi artırır. Öteki oynatıcılarda netliği ve rengi artırır, VLC'de netlik video yeniden açılınca gelir. Daha çok pil harcar, telefon ısınınca hafifler. AVPlayer, KSPlayer ve AetherEngine'de HDR görüntüye dokunmaz.")
-                    }
+                Section {
+                    EnhancementRows(plan: $enhancement, limits: EnhancementLimits(embedded: embedded, facts: embedded?.facts ?? StreamFacts(), badges: badges))
+                } header: {
+                    Text(PictureEnhancement.name)
+                } footer: {
+                    Text("Seçimler Canlı TV'de de geçerlidir. Kare hızı ve çözünürlük daha çok pil harcar, telefon ısınınca hafifler. VLC'de keskinlik video yeniden açılınca değişir.")
                 }
                 Section {
                     Toggle(PlayerLevels.label, isOn: $changesLevels)

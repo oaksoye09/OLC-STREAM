@@ -2,6 +2,7 @@ import SwiftUI
 
 /// Oynatma kararlılığı seçimi. Hızlı açılış ve tampon ayarlarını birlikte değiştirir.
 struct StabilityPicker: View {
+    @Enhancement private var enhancement
     @AppStorage(LiveSettings.opensFast) private var opensFast = true
     @AppStorage(LiveSettings.buffer) private var buffer = 0
 
@@ -75,12 +76,21 @@ struct LiveSettingsView: View {
                 Toggle("Sonraki bölüm düğmesi", isOn: $showsNext)
                 Toggle("Önceki bölümlerde", isOn: $showsRecap)
                 Toggle("Sessizde otomatik altyazı", isOn: $mutedSubtitles)
-                EnhancementPicker()
                 Toggle("Sonraki bölümü otomatik aç", isOn: $playsNext)
             } header: {
                 Text("Oynatıcı")
             } footer: {
-                Text("Filmlerde de geçerlidir. Otomatik, sırayla AVPlayer, VLC, KSPlayer, MDK, mpv ve AetherEngine'i dener. Birini seçersen yalnızca o kullanılır. AetherEngine, MKV gibi dosyalarda HDR, Dolby Vision ve Dolby Atmos'u korumak içindir.\n\nDüğmeler film ve dizi içindir. Ekranda: oynat/duraklat ve ileri/geri ekranın ortasında büyük. Bilgi Barında: hepsi altta küçük. AVPlayer'ın düğmelerinin yeri değişmez.\n\nJenerik ve özet düğmesi yalnızca Plex ve Jellyfin sunucunda, sunucu yerini biliyorsa çıkar. Sonraki bölüm düğmesi son kırk saniyede görünür. Önceki bölümlerde, diziye bir haftadan uzun aradan sonra dönünce bir önceki bölümün özetini kısa süre gösterir, hesabında özet varsa. Sessizde altyazı, ses sıfıra inince açılır, ses gelince kapanır.\n\n\(PictureEnhancement.name): Canlı / Spor hareketi akıcı ve net yapar. Sinema filmin doğal akışını korur, renge az dokunur. Güç, netliğin ve rengin ne kadar artacağıdır. Modlar ve güç AVPlayer'da çalışır, VLC, MDK ve mpv'de yalnızca renk canlanır.")
+                Text("Filmlerde de geçerlidir. Otomatik, sırayla AVPlayer, KSPlayer, VLC, AetherEngine, MDK ve mpv'yi dener. Birini seçersen yalnızca o kullanılır. AetherEngine, MKV gibi dosyalarda HDR, Dolby Vision ve Dolby Atmos'u korumak içindir.\n\nDüğmeler film ve dizi içindir. Ekranda: oynat/duraklat ve ileri/geri ekranın ortasında büyük. Bilgi Barında: hepsi altta küçük. AVPlayer'ın düğmelerinin yeri değişmez.\n\nJenerik ve özet düğmesi yalnızca Plex ve Jellyfin sunucunda, sunucu yerini biliyorsa çıkar. Sonraki bölüm düğmesi son kırk saniyede görünür. Önceki bölümlerde, diziye bir haftadan uzun aradan sonra dönünce bir önceki bölümün özetini kısa süre gösterir, hesabında özet varsa. Sessizde altyazı, ses sıfıra inince açılır, ses gelince kapanır.")
+            }
+            Section {
+                EnhancementRows(plan: $enhancement)
+                Picker("Güç", selection: $enhancement.strength) {
+                    ForEach(EnhancementStrength.allCases) { Text($0.name).tag($0) }
+                }
+            } header: {
+                Text(PictureEnhancement.name)
+            } footer: {
+                Text("Filmlerde de geçerlidir, oynatıcıdaki \(PictureEnhancement.name) düğmesinden de değişir. Güç, rengin ve keskinliğin ne kadar artacağıdır. Kare hızı ve çözünürlük AVPlayer, KSPlayer ve AetherEngine'de çalışır, iOS 26 ister ve daha çok pil harcar. Renk ve keskinlik bütün oynatıcılarda çalışır, VLC'de keskinlik kanal yeniden açılınca değişir.")
             }
             Section {
                 Toggle("Kendiliğinden küçük pencere", isOn: $floatsByItself)

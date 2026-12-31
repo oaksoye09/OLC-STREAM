@@ -90,25 +90,28 @@ final class AetherPlayback: EmbeddedPlayback {
 
     /// Videoyu iPhone'un oynatıcısı gösterirken ve HDR değilken çalışır.
     private(set) var canEnhance = false
-    @ObservationIgnored private var isEnhanced = false
+    let boosts = true
+    @ObservationIgnored private var plan = EnhancementPlan()
     @ObservationIgnored private var painter: EnhancedVideo.Painter?
     @ObservationIgnored private var canvas: MTKView?
 
-    func enhance(_ isOn: Bool) {
+    func enhance(_ plan: EnhancementPlan) {
         // Yayın durumu her okunduğunda uygulanır.
-        isEnhanced = isOn
+        self.plan = plan
     }
 
     /// AetherEngine ses değişince oynatıcısını yeniler, bu yüzden düzenli bakılır.
     private func updateCanvas() {
         let source = player?.range == nil ? player?.systemPlayer : nil
         update(\.canEnhance, source != nil && phase != .opening)
-        guard isEnhanced, let source, phase != .opening else { return removeCanvas() }
+        guard plan.isOn, let source, phase != .opening else { return removeCanvas() }
         if let painter {
             painter.player = source
+            painter.change(plan)
             return
         }
-        let painter = EnhancedVideo.Painter(player: source, boosts: false)
+        let painter = EnhancedVideo.Painter(player: source)
+        painter.change(plan)
         let canvas = EnhancedVideo.canvas(for: painter)
         self.painter = painter
         self.canvas = canvas

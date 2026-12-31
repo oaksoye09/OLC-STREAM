@@ -31,9 +31,13 @@ struct LivePlayerView: View {
     @State private var programmes: [Programme] = []
     @AppStorage(PauseInfo.enabledKey) private var showsPauseInfo = true
     @AppStorage(PlayerLevels.enabledKey) private var changesLevels = true
-    @AppStorage(PictureEnhancement.liveKey) private var enhances = PictureEnhancement.isOnInLiveAtFirst
-    @AppStorage(EnhancementMode.storageKey) private var enhancementMode = EnhancementMode.automatic
-    @AppStorage(EnhancementStrength.storageKey) private var enhancementStrength = EnhancementStrength.clear
+    @Enhancement private var enhancement
+    #if DEBUG
+    /// Derleme işi pencereyi dokunmadan açar.
+    @State private var isEnhancing = UserDefaults.standard.bool(forKey: "iyilestirmePenceresi")
+    #else
+    @State private var isEnhancing = false
+    #endif
     @State private var showsControls = true
     /// Temiz açılışta görüntünün ilk anları örtülür.
     @State private var isCovered = false
@@ -220,9 +224,10 @@ struct LivePlayerView: View {
             }
         }
         .onChange(of: engine) { openStream(stream) }
-        .task(id: interactions) {
+        // Pencere düğmeye bağlıdır, düğmeler gizlenirse o da kapanırdı.
+        .task(id: interactions + (isEnhancing ? 1_000_000 : 0)) {
             try? await Task.sleep(for: .seconds(controlSeconds))
-            guard !Task.isCancelled, !showsChannelPanel else { return }
+            guard !Task.isCancelled, !showsChannelPanel, !isEnhancing else { return }
             withAnimation { showsControls = false }
         }
         .onReceive(
@@ -597,10 +602,10 @@ struct LivePlayerView: View {
             Color.black
             PictureFrame { playback.player.currentItem?.presentationSize ?? .zero } content: {
                 VideoLayer(player: playback.player, pictureInPicture: pictureInPicture)
-                    .overlay { if enhances, playback.embedded == nil { EnhancedVideo(player: playback.player, mode: enhancementMode, strength: enhancementStrength) } }
+                    .overlay { if enhancement.isOn, playback.embedded == nil { EnhancedVideo(player: playback.player, plan: enhancement) } }
             }
             if let embedded = playback.embedded {
-                PictureFrame { embedded.videoSize } content: { EmbeddedSurface(playback: embedded, enhances: enhances, mode: enhancementMode, strength: enhancementStrength) }
+                PictureFrame { embedded.videoSize } content: { EmbeddedSurface(playback: embedded, plan: enhancement) }
                     .overlay { if isCovered { Color.black } }
                     .overlay(alignment: .top) { TVOutputNotice().padding(.top, 60) }
             } else {
@@ -702,25 +707,33 @@ struct LivePlayerView: View {
         playback.embedded?.facts ?? StreamFormat.facts(of: playback.player.currentItem)
     }
 
-    /// Açık ve gerçekten uygulanıyorsa neyi değiştirdiği. AVPlayer'da HDR'ye ve televizyona gidene dokunulmaz.
-    private var enhancement: String? {
-        guard enhances else { return nil }
-        let untouched = ["HDR10", "HLG", "Dolby Vision"]
-        if let embedded = playback.embedded {
-            if embedded.sharesFrames, embedded.badges.contains(where: untouched.contains) { return nil }
-        } else {
-            if playback.player.isExternalPlaybackActive { return nil }
-            if StreamFormat.badges(of: playback.player.currentItem).contains(where: untouched.contains) { return nil }
-        }
-        if playback.embedded == nil, let label = BoostStatus.shared.label { return label }
-        return PictureEnhancement.effect(in: playback.embedded)
+    private var enhancementLimits: EnhancementLimits {
+        let embedded = playback.embedded
+        return EnhancementLimits(
+            embedded: embedded, facts: facts, badges: embedded?.badges ?? StreamFormat.badges(of: playback.player.currentItem))
+    }
+
+    /// Açık ve gerçekten uygulanıyorsa neyi değiştirdiği.
+    private var enhancementLabel: String? {
+        guard enhancement.isOn, playback.embedded != nil || !playback.player.isExternalPlaybackActive else { return nil }
+        let limits = enhancementLimits
+        let looks = [
+            enhancement.color != .off && limits.color == nil ? "Renk" : nil,
+            enhancement.sharpens && limits.sharpness == nil ? "Netlik" : nil,
+        ].compactMap { $0 }.joined(separator: " & ")
+        let boost = BoostStatus.shared
+        let parts = [
+            looks.isEmpty ? nil : looks, boost.height.map { "\($0)p" },
+            boost.isSmooth ? "\(Int(facts.frameRate.rounded()) * 2) FPS" : nil,
+        ].compactMap { $0 }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 
     private var info: some View {
         ChannelInfo(
             channel: channel, number: channels.count > 1 ? channels.firstIndex { $0.id == channel.id }.map { $0 + 1 } : nil,
             source: model.sourceName(of: stream), details: [categoryName].compactMap { $0 }, programmes: programmes,
-            facts: { facts }, enhancement: enhancement,
+            facts: { facts }, enhancement: enhancementLabel,
             isCompact: !isFullscreen)
     }
 
@@ -731,9 +744,7 @@ struct LivePlayerView: View {
                 Spacer()
                 ClockWeatherBadge()
                 HStack(spacing: 18) {
-                    if let effect = PictureEnhancement.effect(in: playback.embedded) {
-                        EnhanceButton(isOn: $enhances, effect: effect, showsName: isFullscreen, pressed: revealControls)
-                    }
+                    EnhanceButton(isOpen: $isEnhancing, showsName: isFullscreen) { enhancementLimits }
                     RatioButton(pressed: revealControls)
                     if isFullscreen || isRoot {
                         sourcePicker
