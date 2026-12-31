@@ -115,7 +115,7 @@ struct EnhanceButton: View {
             .accessibilityAddTraits(.isButton)
             .accessibilityLabel(PictureEnhancement.name)
             .accessibilityValue(plan.isOn ? "Açık" : "Kapalı")
-            .accessibilityAction(perform: toggle)
+            .accessibilityAction { toggle() }
             .accessibilityAction(named: "Ayarlar") { isOpen = true }
             .popover(isPresented: $isOpen) { panel }
     }
