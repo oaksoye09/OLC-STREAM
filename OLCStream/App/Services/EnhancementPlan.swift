@@ -138,7 +138,7 @@ struct EnhancementLimits {
 
     init(embedded: (any EmbeddedPlayback)?, facts: StreamFacts, badges: [String]) {
         let engine = PlayerEngine.inUse(embedded)
-        let rate = facts.knownRate ?? 0
+        let rate = BoostStatus.shared.rate ?? facts.knownRate ?? 0
         if (23...31).contains(rate) { frameChange = "\(rate) → \(rate * 2) FPS" }
         if engine != .vlc, engine != .mdk, engine != .mpv, badges.contains(where: { ["HDR10", "HDR10+", "HLG", "Dolby Vision"].contains($0) }) {
             let reason = "HDR görüntüye dokunulmaz"
