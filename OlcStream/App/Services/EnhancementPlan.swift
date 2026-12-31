@@ -161,7 +161,7 @@ struct EnhancementLimits {
             (frames, size, color, sharpness) = (reason, reason, reason, reason)
             return
         }
-        if engine == .vlc { sharpness = "VLC desteklemiyor" }
+        if engine == .vlc { (color, sharpness) = ("VLC'de telefonu ısıtıyor", "VLC desteklemiyor") }
         hasSharpnessStrength = engine != .mdk
         if let embedded, !embedded.boosts {
             frames = "\(engine.shortName) desteklemiyor"
