@@ -99,7 +99,7 @@ struct EmbeddedScreen: View {
         VStack {
             HStack(spacing: 20) {
                 Spacer()
-                EnhanceButton(isOpen: $isEnhancing, showsName: true) {
+                EnhanceButton(isOpen: $isEnhancing, showsName: true, pressed: { interactions += 1 }) {
                     EnhancementLimits(embedded: playback, facts: playback.facts, badges: playback.badges)
                 }
                 RatioButton { interactions += 1 }

@@ -167,7 +167,7 @@ final class MDKPlayback: NSObject, EmbeddedPlayback, MTKViewDelegate {
     func enhance(_ plan: EnhancementPlan) {
         guard plan != self.plan, let player = core?.player else { return }
         self.plan = plan
-        let factor = plan.strength.factor
+        let factor = plan.colorStrength.factor
         player.set(effect: .Contrast, values: [plan.color.contrast * factor])
         player.set(effect: .Saturation, values: [plan.color.saturation * factor])
     }

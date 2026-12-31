@@ -300,16 +300,16 @@ struct EnhancedVideo: UIViewRepresentable {
             bigger.scale = Float(down)
             bigger.aspectRatio = Float(across / down)
             var picture = bigger.outputImage
-            let factor = plan.strength.factor
             if plan.sharpens {
                 let sharper = CIFilter.sharpenLuminance()
                 sharper.inputImage = picture
                 // Büyütülmüş kare zaten nettir, fazlası kenarlarda çizgi bırakır.
-                sharper.sharpness = 0.6 * factor * (isBoosted ? 0.5 : 1)
+                sharper.sharpness = 0.6 * plan.sharpness.factor * (isBoosted ? 0.5 : 1)
                 sharper.radius = 2
                 picture = sharper.outputImage
             }
             if plan.color != .off {
+                let factor = plan.colorStrength.factor
                 let livelier = CIFilter.vibrance()
                 livelier.inputImage = picture
                 livelier.amount = min(max(plan.color.saturation, 0) * 1.5 * factor, 0.8)
