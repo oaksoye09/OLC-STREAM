@@ -176,9 +176,7 @@ extension PlayerEngine {
         switch self {
         case .system: nil
         case .vlc:
-            VLCPlayback(
-                url: url, opensFast: opensFast, buffer: buffer, sharpens: EnhancementPlan.current.sharpens,
-                renderer: sendsToTV ? TVOutput.shared.chosen : nil)
+            VLCPlayback(url: url, opensFast: opensFast, buffer: buffer, renderer: sendsToTV ? TVOutput.shared.chosen : nil)
         case .ksplayer: KSPlayback(url: url, opensFast: opensFast, buffer: buffer)
         case .mdk: MDKPlayback(url: url, opensFast: opensFast, buffer: buffer)
         case .mpv: MPVPlayback(url: url, opensFast: opensFast, buffer: buffer)

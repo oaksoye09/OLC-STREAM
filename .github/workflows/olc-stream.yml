@@ -90,7 +90,28 @@ jobs:
           xcrun simctl status_bar "$device" override --time 2027-01-01T21:00:00.000+03:00 --batteryLevel 100 --batteryState charged || true
           xcrun simctl install "$device" build/Build/Products/Debug-iphonesimulator/OLCStream.app
           echo "device=$device" >> "$GITHUB_ENV"
-          mkdir -p goruntu menu
+          mkdir -p goruntu menu deneme
+          # Oynatıcılar OLC Enhance açıkken kapanmadan oynatmalıdır. Sürüm verilmeden önce ilk buna bakılır.
+          python3 -m http.server 8765 --bind 127.0.0.1 --directory Deneme >/dev/null 2>&1 &
+          server=$!
+          for screen in vlc vlc-kanal ksplayer mdk mpv aether kanal; do
+            case "$screen" in vlc-kanal|kanal) engine="" ;; *) engine="-oynatici $screen" ;; esac
+            limit 60 xcrun simctl launch --terminate-running-process "$device" com.oaksoye09.OlcStream -ekran "$screen" $engine -goruntuIyilestirme YES || continue
+            sleep 10
+            limit 30 xcrun simctl io "$device" screenshot "deneme/$screen.png" || true
+            xcrun simctl spawn "$device" launchctl list | grep OlcStream >> deneme/acik.txt && echo "$screen acik" >> deneme/acik.txt || echo "$screen KAPANDI" >> deneme/acik.txt
+          done
+          kill "$server" || true
+          sleep 5
+          cp ~/Library/Logs/DiagnosticReports/OLCStream*.ips deneme/ 2>/dev/null || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: oynatici-denemesi-${{ matrix.runner }}
+          path: OLCStream/deneme
+      - name: Menüler
+        run: |
+          limit() { perl -e 'alarm shift; exec @ARGV' "$@"; }
           # Menüler dokununca açılır, bu yüzden ayrı bir denemeyle açılıp görüntüsü alınır.
           TEST_RUNNER_GORUNTU="$PWD/menu" limit 900 xcodebuild test -project Deneme/Menu/Menu.xcodeproj -scheme Menu \
             -destination "id=$device" -derivedDataPath build-menu > menu/menu.log 2>&1 || true
