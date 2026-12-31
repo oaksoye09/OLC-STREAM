@@ -6,8 +6,8 @@ struct EnhancementRows: View {
     var limits = EnhancementLimits()
 
     var body: some View {
-        row("Kare Hızı Artırma", symbol: "gauge.with.dots.needle.67percent", limit: limits.frames) {
-            if limits.frames == nil, let change = limits.frameChange {
+        row("Kare Hızı Artırma", symbol: "gauge.with.dots.needle.67percent", limit: limits.frames, note: plan.addsFrames ? limits.framesNote : nil) {
+            if limits.frames == nil, !plan.addsFrames || limits.framesNote == nil, let change = limits.frameChange {
                 Text(change).font(.caption).monospacedDigit().foregroundStyle(.secondary)
             }
             Toggle("Kare Hızı Artırma", isOn: $plan.addsFrames).labelsHidden()
@@ -44,13 +44,13 @@ struct EnhancementRows: View {
     }
 
     private func row(
-        _ title: String, symbol: String, limit: String?, @ViewBuilder control: () -> some View
+        _ title: String, symbol: String, limit: String?, note: String? = nil, @ViewBuilder control: () -> some View
     ) -> some View {
         HStack(spacing: 10) {
             Image(systemName: symbol).frame(width: 24).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 1) {
                 Text(title).font(.subheadline.weight(.medium))
-                if let limit { Text(limit).font(.caption2).foregroundStyle(.secondary) }
+                if let text = limit ?? note { Text(text).font(.caption2).foregroundStyle(.secondary) }
             }
             .lineLimit(1)
             .minimumScaleFactor(0.8)

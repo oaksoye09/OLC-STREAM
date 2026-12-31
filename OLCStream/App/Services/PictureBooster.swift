@@ -11,6 +11,19 @@ struct TimedPicture: @unchecked Sendable {
     var isBoosted = false
 }
 
+/// Ara karenin neden bir süreliğine bırakıldığı.
+enum BoostPause: Sendable {
+    case hot
+    case slow
+
+    var text: String {
+        switch self {
+        case .hot: "Telefon ısındı, soğuyunca sürer"
+        case .slow: "Telefon yetişemedi, yeniden denenecek"
+        }
+    }
+}
+
 /// iPhone'un yapay zekâ çipinin o an yayına ne yaptığı.
 @MainActor
 @Observable
@@ -18,9 +31,11 @@ final class BoostStatus {
     static let shared = BoostStatus()
     private(set) var height: Int?
     private(set) var isSmooth = false
+    private(set) var pause: BoostPause?
 
-    func update(height: Int?, isSmooth: Bool) {
+    func update(height: Int?, isSmooth: Bool, pause: BoostPause?) {
         if height != self.height { self.height = height }
+        if pause != self.pause { self.pause = pause }
         if isSmooth != self.isSmooth { self.isSmooth = isSmooth }
     }
 }
@@ -43,7 +58,7 @@ final class PictureBooster: @unchecked Sendable {
     }
 
     private let deliver: Delivery
-    private let report: @Sendable (_ height: Int?, _ isSmooth: Bool) -> Void
+    private let report: @Sendable (_ height: Int?, _ isSmooth: Bool, _ pause: BoostPause?) -> Void
     private let queue = DispatchQueue(label: "goruntu-iyilestirme", qos: .userInteractive)
     private let lock = NSLock()
     private var waiting = 0
@@ -57,12 +72,18 @@ final class PictureBooster: @unchecked Sendable {
     private var previous: TimedPicture?
     private var isSmooth = false
     private var load = 0.0
+    /// Modelin ilk kareleri hazırlık yüzünden uzun sürer, yüke sayılmaz.
+    private var warmUp = 0
+    /// Bırakılan ara kare bu anda yeniden denenir, her seferinde daha uzun beklenir.
+    private var pause: BoostPause?
+    private var retryAt = 0.0
+    private var patience = 15.0
     private var addsFrames = true
     private var enlarges = true
     private var favoursMotion = false
     private var transfer: VTPixelTransferSession?
 
-    init(deliver: @escaping Delivery, report: @escaping @Sendable (_ height: Int?, _ isSmooth: Bool) -> Void) {
+    init(deliver: @escaping Delivery, report: @escaping @Sendable (_ height: Int?, _ isSmooth: Bool, _ pause: BoostPause?) -> Void) {
         self.deliver = deliver
         self.report = report
         VTPixelTransferSessionCreate(allocator: nil, pixelTransferSessionOut: &transfer)
@@ -107,7 +128,9 @@ final class PictureBooster: @unchecked Sendable {
         height = 0
         load = 0
         isSmooth = false
-        report(nil, false)
+        pause = nil
+        patience = 15
+        report(nil, false, nil)
     }
 
     private func handle(_ picture: TimedPicture) {
@@ -121,6 +144,7 @@ final class PictureBooster: @unchecked Sendable {
             openSmoother()
             tell()
         }
+        resumeSmoother()
         guard scaler != nil || smoother != nil else { return deliver([picture]) }
 
         let started = CACurrentTime.now
@@ -147,6 +171,16 @@ final class PictureBooster: @unchecked Sendable {
 
     // MARK: - Modeller
 
+    private func resumeSmoother() {
+        guard pause != nil, smoother == nil, addsFrames, CACurrentTime.now >= retryAt else { return }
+        guard !Self.isHot else { return retryAt = CACurrentTime.now + 10 }
+        pause = nil
+        load = 0
+        previous = nil
+        openSmoother()
+        tell()
+    }
+
     private func openScaler() {
         // 1080p ve üstü zaten ekranın çözünürlüğüne yakındır.
         guard enlarges, height < 1000, VTLowLatencySuperResolutionScalerConfiguration.isSupported else { return }
@@ -158,6 +192,7 @@ final class PictureBooster: @unchecked Sendable {
         scaler = stage(
             configuration, source: configuration.sourcePixelBufferAttributes, destination: configuration.destinationPixelBufferAttributes,
             bigger: factor)
+        warmUp = 12
     }
 
     private func openSmoother() {
@@ -168,6 +203,7 @@ final class PictureBooster: @unchecked Sendable {
         smoother = stage(
             configuration, source: configuration.sourcePixelBufferAttributes, destination: configuration.destinationPixelBufferAttributes,
             bigger: 1)
+        warmUp = 12
     }
 
     private func stage(
@@ -269,11 +305,15 @@ final class PictureBooster: @unchecked Sendable {
 
     // MARK: - Hız
 
+    private static var isHot: Bool {
+        ProcessInfo.processInfo.thermalState.rawValue >= ProcessInfo.ThermalState.serious.rawValue
+    }
+
     /// Bir karenin işi, sonraki kare gelene kadar bitmelidir. Telefon ısınınca da yük azaltılır.
     private func watch(_ spent: Double, gap: Double) {
         guard gap > 0.01, gap < 0.1 else { return }
-        load = load * 0.95 + spent / gap * 0.05
-        let isHot = ProcessInfo.processInfo.thermalState.rawValue >= ProcessInfo.ThermalState.serious.rawValue
+        if warmUp > 0 { warmUp -= 1 } else { load = load * 0.95 + min(spent / gap, 3) * 0.05 }
+        let isHot = Self.isHot
         guard load > 0.85 || isHot else { return }
         load = 0
         if favoursMotion, isSmooth, scaler != nil {
@@ -284,6 +324,9 @@ final class PictureBooster: @unchecked Sendable {
             smoother?.processor.endSession()
             smoother = nil
             isSmooth = false
+            pause = isHot ? .hot : .slow
+            retryAt = CACurrentTime.now + patience
+            patience = min(patience * 2, 120)
             tell()
         } else if !isHot, scaler != nil {
             scaler?.processor.endSession()
@@ -299,7 +342,7 @@ final class PictureBooster: @unchecked Sendable {
     }
 
     private func tell() {
-        report(scaler == nil ? nil : Int(Float(height) * scale), isSmooth)
+        report(scaler == nil ? nil : Int(Float(height) * scale), isSmooth, pause)
     }
 }
 
