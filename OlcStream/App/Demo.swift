@@ -134,6 +134,16 @@ struct DemoRoot: View {
             DiscoverView(path: path)
         case "resmi-kanal": NavigationStack { OfficialChannelView(channel: OfficialChannel.all[0]).mediaDestinations() }
         case "acilis": FamilyScene(sky: .rain, isDay: false, icon: .blue, time: 2.6).ignoresSafeArea()
+        case "acilis-gunes": FamilyScene(sky: .clear, isDay: true, icon: .blue, time: 2.2, programme: .film).ignoresSafeArea()
+        case "acilis-gece": FamilyScene(sky: .clear, isDay: false, icon: .blue, time: 2.25, programme: .space).ignoresSafeArea()
+        case "acilis-film":
+            FamilyScene(
+                sky: .rain, isDay: true, icon: .blue, time: 2.4, programme: .newFilm,
+                newFilm: OpeningFilm(name: "Yeni Eklenen Örnek Film", poster: Image(AppColor.purple.picture), ratio: 0.67)
+            ).ignoresSafeArea()
+        case "acilis-konser": FamilyScene(sky: .leaves, isDay: true, icon: .blue, time: 2.5, programme: .concert).ignoresSafeArea()
+        case "acilis-kar": FamilyScene(sky: .snow, isDay: true, icon: .blue, time: 2.3, programme: .cartoon).ignoresSafeArea()
+        case "acilis-bulut": FamilyScene(sky: .cloudy, isDay: true, icon: .blue, time: 2.15, programme: .dolphin).ignoresSafeArea()
         case "ne-izlesem": NavigationStack { SuggestionsView().mediaDestinations() }
         case "takip": NavigationStack { FollowedProgrammesView().mediaDestinations() }
         case "istatistik": NavigationStack { WatchStatsView() }.onAppear { WatchCounter.shared.show(.sample) }
