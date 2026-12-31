@@ -396,6 +396,16 @@ private final class Playback {
     /// Bu yayın hiç oynamaya başladı mı.
     private(set) var hasPlayed = false
     @ObservationIgnored private var isCamera = false
+    /// Bu videoda ekrana görüntü geldi mi.
+    @ObservationIgnored private var hasPicture = false
+    @ObservationIgnored private var pictureCheck: Task<Void, Never>?
+    /// Görüntü vermeden yalnızca ses çalan ilk oynatıcı. Ötekiler de görüntü vermezse ona dönülür.
+    @ObservationIgnored private var firstSound: PlayerEngine?
+    @ObservationIgnored private var soundTries = 0
+    @ObservationIgnored private var acceptsSound = false
+    @ObservationIgnored private var openTimeouts = 0
+    /// Videoyu görüntüsüyle açmış oynatıcılar. Uygulama açıkken aynı video doğrudan onunla başlar.
+    private static var knownEngines: [URL: PlayerEngine] = [:]
     /// Sesi hatırlanan dizi.
     @ObservationIgnored var item: MediaItem?
     var title = "" {
@@ -439,7 +449,12 @@ private final class Playback {
             hasPlayed = true
             isRecovering = false
             openLimit?.cancel()
-            if let url { Self.systemFailures[Self.kind(of: url)] = nil }
+            if embedded == nil, let item = player.currentItem {
+                checkPicture(time: { item.currentTime().seconds }) { [weak self] in
+                    // AirPlay'de görüntü televizyondadır.
+                    item.presentationSize != .zero || self?.player.isExternalPlaybackActive != false
+                }
+            }
             // Görüntü gelince tampon sınırı kalkar, yayın takılmaz.
             if isCamera { player.currentItem?.preferredForwardBufferDuration = 0 }
         }
@@ -527,6 +542,7 @@ private final class Playback {
         recovery?.cancel()
         recovery = nil
         (losses, isRecovering, lostAt, clock) = (0, false, nil, (position, 0))
+        (hasPicture, firstSound, soundTries, acceptsSound, openTimeouts) = (false, nil, 0, false, 0)
         floating?.cancel()
         // Sessiz moddayken de ses gelsin.
         let audio = AVAudioSession.sharedInstance()
@@ -539,6 +555,9 @@ private final class Playback {
         if chosen == nil, !isCamera, engines.count > 1, engines.first == .system, !TVOutput.shared.isOn,
             Self.systemFailures[Self.kind(of: url), default: 0] >= 2 {
             engines.append(engines.removeFirst())
+        }
+        if chosen == nil, !TVOutput.shared.isOn, let known = Self.knownEngines[url], let index = engines.firstIndex(of: known) {
+            engines.insert(engines.remove(at: index), at: 0)
         }
         openNext(url)
         watchClock()
@@ -553,9 +572,42 @@ private final class Playback {
 
     /// Açılmayan video sıradaki oynatıcıyla denenir, oynarken kopan aynı oynatıcıyla kaldığı yerden sürer.
     private func failed(_ url: URL) {
-        if hasPlayed || isRecovering { return recover() }
+        if (hasPlayed && (hasPicture || acceptsSound || isCamera)) || isRecovering { return recover() }
         if engine == .system { Self.systemFailures[Self.kind(of: url), default: 0] += 1 }
         openNext(url)
+    }
+
+    /// Ses gelip görüntü gelmiyorsa video, kaldığı yerden sıradaki oynatıcıda sürer.
+    private func checkPicture(time: @escaping @MainActor () -> Double, isShown: @escaping @MainActor () -> Bool) {
+        pictureCheck?.cancel()
+        guard !hasPicture, !acceptsSound, !isCamera, !TVOutput.shared.isOn else { return }
+        let engine = engine
+        pictureCheck = Task { [weak self] in
+            let arrived = await PictureCheck.arrives(
+                within: PictureCheck.limit(for: engine), needsTime: true, time: time, hasPicture: isShown)
+            guard !Task.isCancelled, let self, let url = self.url, let arrived else { return }
+            guard !arrived else {
+                hasPicture = true
+                Self.knownEngines[url] = engine
+                if engine == .system { Self.systemFailures[Self.kind(of: url)] = nil }
+                return
+            }
+            if engine == .system { Self.systemFailures[Self.kind(of: url), default: 0] += 1 }
+            if soundTries < PictureCheck.tries, !engines.isEmpty {
+                soundTries += 1
+                if firstSound == nil { firstSound = engine }
+            } else {
+                // Hiçbiri görüntü vermedi: videonun yalnızca sesi var.
+                acceptsSound = true
+                guard let firstSound, firstSound != engine else { return }
+                engines.insert(firstSound, at: 0)
+            }
+            pendingStart = pendingStart > 0 ? pendingStart : clock.time
+            lastPosition = pendingStart
+            hasPlayed = false
+            isRecovering = false
+            openNext(url)
+        }
     }
 
     private func recover() {
@@ -626,9 +678,25 @@ private final class Playback {
         openLimit?.cancel()
         guard !isCamera, !TVOutput.shared.isOn, isRecovering || !engines.isEmpty else { return }
         openLimit = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(10))
-            guard !Task.isCancelled, let self, item === player.currentItem, item.status == .unknown, !hasPlayed else { return }
-            failed(url)
+            for (wait, isReadyToo) in [(5.0, false), (7.0, true)] {
+                guard (try? await Task.sleep(for: .seconds(wait))) != nil, let self, item === player.currentItem, !hasPlayed,
+                    player.timeControlStatus != .paused || item.status == .unknown
+                else { return }
+                if isReadyToo || item.status == .unknown { return failed(url) }
+            }
+        }
+    }
+
+    /// Gömülü oynatıcı da yanıt gelmezse uzun bekler. İki kez süre dolduysa sunucu yavaştır, sonraki beklenir.
+    private func limitOpening(of current: any EmbeddedPlayback, _ url: URL) {
+        guard !isCamera, !TVOutput.shared.isOn, !isRecovering, !engines.isEmpty, openTimeouts < 2 else { return }
+        openLimit = Task { [weak self, weak current] in
+            try? await Task.sleep(for: .seconds(8 + Double(PlaybackStability.filmBuffer)))
+            guard !Task.isCancelled, let self, let current, embedded === current, current.phase == .opening, !hasPlayed else { return }
+            openTimeouts += 1
+            // Yavaş açılan oynatıcı bozuk sayılmaz, sona alınır.
+            engines.append(engine)
+            openNext(url)
         }
     }
 
@@ -661,6 +729,8 @@ private final class Playback {
 
     private func openNext(_ url: URL) {
         leave()
+        pictureCheck?.cancel()
+        openLimit?.cancel()
         statusObservation = nil
         player.replaceCurrentItem(with: nil)
         guard !engines.isEmpty else {
@@ -684,6 +754,10 @@ private final class Playback {
             if phase == .playing {
                 hasPlayed = true
                 isRecovering = false
+                openLimit?.cancel()
+                checkPicture(time: { [weak next] in next?.time ?? 0 }) { [weak next] in next?.hasPicture ?? true }
+            } else {
+                pictureCheck?.cancel()
             }
             switch phase {
             case .failed: failed(url)
@@ -694,6 +768,7 @@ private final class Playback {
         }
         embedded = next
         next.play()
+        limitOpening(of: next, url)
     }
 
     /// Kalınan yere gider. Bazı oynatıcılar uzunluğu görüntüden biraz sonra öğrenir, öncesinde istenen yer boşa gider.
@@ -717,6 +792,7 @@ private final class Playback {
             recovery = nil
             hasStarted = false
         }
+        pictureCheck?.cancel()
         guard embedded != nil else { return }
         // Ekrana dönülürse video yeniden açılır.
         hasStarted = false

@@ -50,10 +50,18 @@ enum PlayerEngine: String, CaseIterable, Identifiable {
     /// Ayarın saklandığı anahtar. Boş değer otomatik demektir.
     static let storageKey = "oynatici"
 
-    /// `chosen` boşsa sırayla hepsi denenir. AVPlayer'ın hiç açamadığı biçimler doğrudan gömülülere gider.
+    /// Derleme işi her oynatıcıyı tek başına dener, yerine başkası geçerse deneme bir şey göstermez.
+    private static var isTested: Bool {
+        UserDefaults.standard.volatileDomain(forName: UserDefaults.argumentDomain)[storageKey] != nil
+    }
+
+    /// `chosen` boşsa sırayla hepsi denenir. Elle seçilen önce denenir, görüntü vermezse yerine başkası geçer. AVPlayer'ın hiç açamadığı biçimler doğrudan gömülülere gider.
     /// HDR'yi gömülülerden KSPlayer ve AetherEngine olduğu gibi gösterir, `prefersHDR` onları öne alır.
     static func order(chosen: PlayerEngine?, needsEmbedded: Bool, prefersHDR: Bool = false) -> [PlayerEngine] {
-        if let chosen { return [chosen] }
+        if let chosen {
+            let backups = isTested ? [] : [PlayerEngine.system, .ksplayer, .vlc]
+            return [chosen] + backups.filter { $0 != chosen && !($0 == .system && needsEmbedded) }
+        }
         let order: [PlayerEngine] =
             prefersHDR ? [.system, .ksplayer, .aether, .vlc, .mdk, .mpv] : [.system, .ksplayer, .vlc, .aether, .mdk, .mpv]
         return needsEmbedded ? order.filter { $0 != .system } : order
@@ -97,6 +105,8 @@ protocol EmbeddedPlayback: AnyObject {
     var speed: Float { get set }
     /// Görüntü gelmeden sıfırdır.
     var videoSize: CGSize { get }
+    /// Ekrana en az bir kare geldi mi.
+    var hasPicture: Bool { get }
     /// "4K", "HDR10", "Dolby Digital Plus 5.1" gibi, yalnızca oynatıcının bildirdikleri.
     var badges: [String] { get }
     var facts: StreamFacts { get }
@@ -131,6 +141,7 @@ protocol EmbeddedPlayback: AnyObject {
 }
 
 extension EmbeddedPlayback {
+    var hasPicture: Bool { videoSize.width > 0 && videoSize.height > 0 }
     var canFloat: Bool { false }
     var isFloating: Bool { false }
     func toggleFloating() {}

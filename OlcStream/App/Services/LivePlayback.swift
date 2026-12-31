@@ -61,6 +61,14 @@ final class LivePlayback {
     @ObservationIgnored private var videoCheck: Task<Void, Never>?
     @ObservationIgnored private var trackCheck: Task<Void, Never>?
     @ObservationIgnored private var openLimit: Task<Void, Never>?
+    /// Bu yayını açmayı deneyen oynatıcılar.
+    @ObservationIgnored private var started: Set<PlayerEngine> = []
+    /// Görüntü vermeden yalnızca ses çalan ilk deneme. Ötekiler de görüntü vermezse ona dönülür.
+    @ObservationIgnored private var firstSound: Attempt?
+    @ObservationIgnored private var soundTries = 0
+    /// Yayının yalnızca sesi olduğu anlaşıldı.
+    @ObservationIgnored private var acceptsSound = false
+    @ObservationIgnored private var openTimeouts = 0
     /// Takılan yayın bu sürede dönmezse aynı yayına yeniden bağlanılır.
     @ObservationIgnored private var stallLimit: Task<Void, Never>?
     @ObservationIgnored private var stallWatch: Task<Void, Never>?
@@ -109,7 +117,7 @@ final class LivePlayback {
         stalls = []
         let chosen = PlayerEngine(rawValue: UserDefaults.standard.string(forKey: PlayerEngine.storageKey) ?? "")
         var engines = PlayerEngine.order(chosen: chosen, needsEmbedded: PlaybackSupport.needsEmbeddedPlayer(url))
-        if let known = Self.knownEngines[url] ?? Self.habit(of: url), let index = engines.firstIndex(of: known) {
+        if chosen == nil, let known = Self.knownEngines[url] ?? Self.habit(of: url), let index = engines.firstIndex(of: known) {
             engines.insert(engines.remove(at: index), at: 0)
         }
         if sendsToTV { engines = PlayerEngine.orderForTV(engines, needsEmbedded: PlaybackSupport.needsEmbeddedPlayer(url)) }
@@ -122,6 +130,8 @@ final class LivePlayback {
         attempts.append(Attempt(engine: last, url: last == .system ? url : second))
         attempt = 0
         hasPlayed = false
+        started = []
+        (firstSound, soundTries, acceptsSound, openTimeouts) = (nil, 0, false, 0)
         floating?.cancel()
         floatsNext = false
     }
@@ -215,12 +225,12 @@ final class LivePlayback {
         }
     }
 
-    /// Görüntü gelmeyen yayını bir kez de VLC ile açar. Oynatıcı elle seçildiyse ya da zaten VLC ise `false` döner.
-    func retryWithVLC() -> Bool {
-        guard !(embedded is VLCPlayback), attempts.indices.contains(attempt), !isOnTV,
-            (UserDefaults.standard.string(forKey: PlayerEngine.storageKey) ?? "").isEmpty, let address = rawURL ?? url
+    /// Siyah kalan yayını denenmemiş bir oynatıcıyla açar. Hepsi denendiyse `false` döner.
+    func retryWithAnother() -> Bool {
+        guard attempts.indices.contains(attempt), !isOnTV, !acceptsSound, let address = rawURL ?? url,
+            let next = [PlayerEngine.vlc, .ksplayer].first(where: { !started.contains($0) })
         else { return false }
-        attempts.insert(Attempt(engine: .vlc, url: address), at: attempt)
+        attempts.insert(Attempt(engine: next, url: address), at: attempt)
         hasPlayed = false
         connect(after: .milliseconds(500))
         return true
@@ -230,6 +240,9 @@ final class LivePlayback {
     func enteredBackground() {
         embedded?.pauseInBackground()
     }
+
+    /// Açık oynatıcının kareleri okunabiliyor mu.
+    var canLook: Bool { embedded == nil || embedded is VLCPlayback || embedded is KSPlayback }
 
     /// Oynayan yayından bir kare. "Yayın yok" ekranı ve donmuş görüntü bundan anlaşılır.
     func look() async -> OffAirScreen.Look? {
@@ -278,6 +291,7 @@ final class LivePlayback {
     private func start() {
         guard attempts.indices.contains(attempt) else { return }
         let current = attempts[attempt]
+        started.insert(current.engine)
         // Sessiz moddayken de ses gelsin.
         let audio = AVAudioSession.sharedInstance()
         try? audio.setCategory(.playback, mode: .moviePlayback)
@@ -291,6 +305,7 @@ final class LivePlayback {
             if let vlc = embedded as? VLCPlayback, !isOnTV { watchStalls(of: vlc, isFast: !isWeak) }
             if floatsNext { (embedded as? KSPlayback)?.floatWhenPossible() }
             floatsNext = false
+            limitOpening(of: embedded)
             return
         }
 
@@ -313,6 +328,17 @@ final class LivePlayback {
         openLimit = Task { [weak self] in
             try? await Task.sleep(for: .seconds((self?.isOnTV == true ? 12 : 3) + LiveSettings.bufferSeconds))
             guard !Task.isCancelled, let self, item === player.currentItem, phase == .opening, !hasPlayed else { return }
+            retry()
+        }
+    }
+
+    /// Gömülü oynatıcı da yanıt gelmezse uzun bekler. İki kez süre dolduysa yayın yavaştır, sonraki beklenir.
+    private func limitOpening(of current: any EmbeddedPlayback) {
+        guard attempts.indices.contains(attempt + 1), openTimeouts < 2, !isOnTV else { return }
+        openLimit = Task { [weak self, weak current] in
+            try? await Task.sleep(for: .seconds(8 + LiveSettings.bufferSeconds))
+            guard !Task.isCancelled, let self, let current, embedded === current, phase == .opening, !hasPlayed else { return }
+            openTimeouts += 1
             retry()
         }
     }
@@ -388,15 +414,17 @@ final class LivePlayback {
     private func embeddedChanged(_ state: EmbeddedPhase) {
         switch state {
         case .opening:
+            videoCheck?.cancel()
             if phase == .playing { noteStall() }
             phase = .opening
         case .paused: phase = .paused
         case .playing:
             phase = .playing
             stallLimit?.cancel()
+            openLimit?.cancel()
             if !hasPlayed { applyTrackChoices() }
             hasPlayed = true
-            if let url { remember(attempts[attempt].engine, for: url) }
+            if let embedded { checkVideo(of: embedded) }
         case .ended, .failed: retry()
         }
     }
@@ -405,16 +433,48 @@ final class LivePlayback {
     private func checkVideo(of item: AVPlayerItem) {
         videoCheck?.cancel()
         videoCheck = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(2.5))
-            guard !Task.isCancelled, let self, item === player.currentItem else { return }
-            // AirPlay'de görüntü televizyondadır.
-            guard item.presentationSize == .zero, !player.isExternalPlaybackActive else {
-                if let url { remember(.system, for: url) }
-                return
-            }
-            hasPlayed = false
-            retry()
+            let arrived = await PictureCheck.arrives(
+                within: PictureCheck.limit(for: .system), needsTime: false, time: { item.currentTime().seconds },
+                // AirPlay'de görüntü televizyondadır.
+                hasPicture: { item.presentationSize != .zero || self?.player.isExternalPlaybackActive != false })
+            guard !Task.isCancelled, let self, item === player.currentItem, let arrived else { return }
+            checked(arrived, engine: .system)
         }
+    }
+
+    private func checkVideo(of current: any EmbeddedPlayback) {
+        videoCheck?.cancel()
+        guard attempts.indices.contains(attempt), !isOnTV else { return }
+        let engine = attempts[attempt].engine
+        videoCheck = Task { [weak self, weak current] in
+            let arrived = await PictureCheck.arrives(
+                within: PictureCheck.limit(for: engine), needsTime: false, time: { current?.time ?? 0 },
+                hasPicture: { current?.hasPicture ?? true })
+            guard !Task.isCancelled, let self, let current, embedded === current, let arrived else { return }
+            checked(arrived, engine: engine)
+        }
+    }
+
+    /// Görüntü geldiyse oynatıcı hatırlanır, gelmediyse sıradakine geçilir.
+    private func checked(_ hasPicture: Bool, engine: PlayerEngine) {
+        if hasPicture {
+            if let url { remember(engine, for: url) }
+            return
+        }
+        guard !acceptsSound, attempts.indices.contains(attempt) else { return }
+        let current = attempts[attempt]
+        if soundTries < PictureCheck.tries, attempts.indices.contains(attempt + 1), attempts[attempt + 1].engine != engine {
+            soundTries += 1
+            if firstSound == nil { firstSound = current }
+            hasPlayed = false
+            return retry()
+        }
+        // Hiçbiri görüntü vermedi: yayının yalnızca sesi var.
+        acceptsSound = true
+        guard let firstSound, firstSound.engine != engine else { return }
+        attempts.insert(firstSound, at: attempt)
+        hasPlayed = false
+        connect(after: .milliseconds(500))
     }
 
     private func itemChanged() {
