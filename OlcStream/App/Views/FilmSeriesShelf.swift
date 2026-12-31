@@ -1,10 +1,11 @@
 import StreamCore
 import SwiftUI
 
-/// Film sayfasında aynı serinin filmleri. Bütün adlar okunduğu için arka planda hazırlanır.
+/// Film sayfasında aynı serinin filmleri, Dizi sayfasında aynı evrenin dizileri. Bütün adlar okunduğu için arka planda hazırlanır.
 struct FilmSeriesShelf: View {
     private static let limit = 20
 
+    let kind: MediaKind
     let catalog: Catalog
     @State private var series: [FilmSeries] = []
 
@@ -17,8 +18,8 @@ struct FilmSeriesShelf: View {
     var body: some View {
         VStack(spacing: 0) {
             if !series.isEmpty {
-                Shelf(title: "Film serileri") {
-                    NavigationLink("Tümü", value: FilmSeriesList(series: series))
+                Shelf(title: kind.seriesTitle) {
+                    NavigationLink("Tümü", value: FilmSeriesList(title: kind.seriesTitle, series: series))
                 } content: {
                     ForEach(series.prefix(Self.limit)) { SeriesCard(series: $0).posterWidth() }
                 }
@@ -33,7 +34,12 @@ struct FilmSeriesShelf: View {
     }
 }
 
+extension MediaKind {
+    fileprivate var seriesTitle: String { self == .series ? "Dizi serileri" : "Film serileri" }
+}
+
 struct FilmSeriesList: Hashable {
+    let title: String
     let series: [FilmSeries]
 }
 
@@ -48,7 +54,7 @@ struct FilmSeriesPage: View {
             }
             .padding()
         }
-        .navigationTitle("Film serileri")
+        .navigationTitle(list.title)
         .navigationBarTitleDisplayMode(.inline)
     }
 }
@@ -72,7 +78,7 @@ private struct SeriesCard: View {
                     .font(.caption)
                     .multilineTextAlignment(.leading)
                     .lineLimit(2)
-                Text("\(series.films.count) film").font(.caption2).foregroundStyle(.secondary)
+                Text("\(series.films.count) \(series.films.first?.kind == .series ? "dizi" : "film")").font(.caption2).foregroundStyle(.secondary)
             }
         }
         .buttonStyle(.card)

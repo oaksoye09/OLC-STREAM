@@ -4,6 +4,29 @@ import Testing
 @testable import StreamCore
 
 @Suite struct FilmSeriesTests {
+    private func shows(_ names: String...) -> [FilmSeries] {
+        FilmSeries.all(in: names.enumerated().map { MediaItem(id: "\($0.offset)", kind: .series, name: $0.element, categoryID: "1") })
+    }
+
+    @Test func groupsShowsOfTheSameWorld() {
+        #expect(shows("CSI: Miami", "CSI: NY (2004)", "TR | CSI: Miami", "Dexter").map(\.title) == ["CSI"])
+        #expect(shows("Better Call Saul", "Breaking Bad (2008)").first?.films.count == 2)
+        #expect(shows("9-1-1", "9-1-1: Lone Star").first?.films.count == 2)
+        #expect(shows("Dexter", "Dexter's Laboratory").isEmpty)
+        #expect(shows("Netflix: Dark", "Netflix: Ozark").isEmpty)
+        #expect(shows("Arka Sokaklar", "Arka Sokaklar 4K", "The Office (US)", "The Office (UK)").isEmpty)
+    }
+
+    @Test func countsAFilmOnceAcrossAccounts() {
+        let found = series(
+            "Orumcek Adam", "Örümcek Adam (2002)", "Orumcek Adam 2 | 2004 | TR-EN", "Örümcek Adam 2: Doktor Ahtapot (2004)",
+            "Orumcek Adam 2", "Örümcek Adam 3 (2007)", "ÖRÜMCEK ADAM 3 | 2007 | TR")
+        #expect(found.map(\.title) == ["Örümcek Adam"])
+        #expect(found.first?.films.map(\.id) == ["0", "3", "5"])
+        #expect(series("Testere (2004)", "Testere (2023)", "Testere 2").first?.films.count == 3)
+        #expect(series("Açlık Oyunları 3: Alaycı Kuş Bölüm 1", "Açlık Oyunları 3: Alaycı Kuş Bölüm 2").first?.films.count == 2)
+    }
+
     private func series(_ names: String...) -> [FilmSeries] {
         FilmSeries.all(in: names.enumerated().map { MediaItem(id: "\($0.offset)", kind: .movie, name: $0.element, categoryID: "1") })
     }

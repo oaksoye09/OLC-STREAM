@@ -208,6 +208,18 @@ struct ProviderTitle: Equatable {
         "bluray", "brrip", "bdrip", "webrip", "webdl", "dublaj", "dublajli", "dual", "altyazi", "altyazili", "imax",
     ]
 
+    private static let languages: Set<String> = [
+        "tr", "en", "tur", "eng", "de", "ger", "fr", "fra", "ar", "ru", "es", "it", "turkce", "ingilizce", "multi", "sub", "dub",
+    ]
+
+    /// Yalnızca dil ve kalite yazan bölüm: "TR-EN", "TR Dublaj 1080p".
+    private static func isTag(_ text: Substring) -> Bool {
+        text.split { !($0.isLetter || $0.isNumber) }.allSatisfy {
+            let word = String($0).searchKey
+            return languages.contains(word) || noise.contains(word)
+        }
+    }
+
     private static func year(_ text: Substring) -> Int? {
         let digits = text.drop(while: \.isWhitespace).prefix { !$0.isWhitespace }
         guard digits.utf8.count == 4, digits.hasPrefix("19") || digits.hasPrefix("20"), let year = Int(digits),
@@ -223,11 +235,27 @@ struct ProviderTitle: Equatable {
             let label = text[..<mark].trimmingCharacters(in: CharacterSet(charactersIn: " ["))
             let isLabel = label.count <= 3 && label.allSatisfy { $0.isUppercase || $0.isNumber } || label.allSatisfy(\.isWhitespace)
             guard isLabel || Self.noise.contains(label.searchKey) else { break }
+            // "CSI: Miami", "FBI: Most Wanted"
+            if text[mark] == ":", label == "CSI" || label == "FBI" { break }
+            // "IT | 2017 | TR-EN": ardından yıl geliyorsa kısa söz adın kendisidir.
+            if text[mark] == "|", !label.isEmpty, Self.year(text[text.index(after: mark)...].prefix { $0 != "|" }) != nil { break }
             text = String(text[text.index(after: mark)...])
         }
         // Yıl ayraç içinde veya en sonda yazar. "2012" ve "Blade Runner 2049" adın kendisidir.
         // On binlerce ad ayıklandığı için düzenli ifade kullanılmaz.
         var year: Int?
+        if text.contains("|") {
+            // "Molly | 1999 | TR-EN"
+            var kept: [Substring] = []
+            for part in text.split(separator: "|") {
+                if !kept.isEmpty, let found = Self.year(part) {
+                    year = found
+                } else if kept.isEmpty || !Self.isTag(part) {
+                    kept.append(part)
+                }
+            }
+            text = kept.joined(separator: "|")
+        }
         var plain = ""
         var rest = text[...]
         while let open = rest.firstIndex(where: { $0 == "(" || $0 == "[" }),

@@ -21,6 +21,10 @@ private struct GuideServer: HTTPFetching {
         ("Blade Runner 2049", "Blade Runner 2049", nil),
         ("2012 (2009)", "2012", 2009),
         ("Dune: Part Two", "Dune: Part Two", nil),
+        ("Molly | 1999 | TR-EN", "Molly", 1999),
+        ("IT | 2017 | TR-EN", "IT", 2017),
+        ("TR | Ayla | 2017 | TR Dublaj 1080p", "Ayla", 2017),
+        ("Ad | Alt başlık", "Ad | Alt başlık", nil),
     ])
     func readsProviderNames(raw: String, name: String, year: Int?) {
         let title = ProviderTitle(raw)

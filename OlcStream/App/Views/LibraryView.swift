@@ -259,7 +259,7 @@ private struct CatalogList: View {
     private var filmLists: some View {
         TitleMix(title: kind == .movie ? "Filmlerde ne var?" : "Dizilerde ne var?", items: catalog.newest, section: kind == .movie ? .movie : .series) { EmptyView() }
         favoriteShelf
-        if kind == .movie { FilmSeriesShelf(catalog: catalog) }
+        FilmSeriesShelf(kind: kind, catalog: catalog)
         if showsGenres, !catalog.genres.isEmpty {
             RowGroup(title: "Türler") {
                 ForEach(catalog.genres.arranged(by: model.order(of: .groups, in: kind), id: \.genre.rawValue)) { group in
