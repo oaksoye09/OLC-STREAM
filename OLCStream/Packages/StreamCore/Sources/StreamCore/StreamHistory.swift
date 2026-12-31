@@ -17,6 +17,9 @@ public struct StreamHistory: Codable, Equatable, Sendable {
     /// Hesabın kanalları ortalama kaç saniyede açılıyor. İlk kez açılan kanalda da hızlı hesap böyle bilinir.
     /// Eski kayıtlarda bulunmaz.
     private var accounts: [String: Double]?
+    /// Yayınların ölçülen görüntü yüksekliği. Kalitesi adında yazmayan veya yanlış yazan yayın böyle bilinir.
+    /// Eski kayıtlarda bulunmaz.
+    private var heights: [String: Int]?
     /// Hesapların karşılaştırma sayfasında görünen ölçümleri. Eski kayıtlarda bulunmaz.
     private var records: [String: AccountRecord]?
     /// Kullanıcının elle seçtiği yayınlar.
@@ -52,6 +55,7 @@ public struct StreamHistory: Codable, Equatable, Sendable {
     /// Oynayan yayının görüntü yüksekliği.
     public mutating func showed(_ item: MediaItem, height: Int) {
         note(item) { $0.note(height: height) }
+        if height > 0 { heights = (heights ?? [:]).merging([item.id: height]) { $1 } }
     }
 
     public func record(of account: UUID) -> AccountRecord { records?[account.uuidString] ?? AccountRecord() }
@@ -78,9 +82,19 @@ public struct StreamHistory: Codable, Equatable, Sendable {
     /// Önce kullanıcının seçtiği, sonra en az sorun çıkaran, sonra hızlı açılan, eşitlikte görüntüsü daha iyi olan.
     public func ranked(_ variants: [MediaItem], at date: Date = .now) -> [MediaItem] {
         variants.enumerated()
-            .map { (rank: [chosen.contains($1.id) ? 0 : 1, points(of: $1, at: date), slowness(of: $1), $1.quality.rank, $0], item: $1) }
+            .map { (rank: [chosen.contains($1.id) ? 0 : 1, points(of: $1, at: date), slowness(of: $1), quality(of: $1).rank, $0], item: $1) }
             .sorted { $0.rank.lexicographicallyPrecedes($1.rank) }
             .map(\.item)
+    }
+
+    private func quality(of item: MediaItem) -> StreamQuality? {
+        switch heights?[item.id] {
+        case nil: item.quality
+        case .some(..<650): .standard
+        case .some(..<1000): .hd
+        case .some(..<1400): .fullHD
+        default: .ultraHD
+        }
     }
 
     private func opening(of item: MediaItem) -> Double? {

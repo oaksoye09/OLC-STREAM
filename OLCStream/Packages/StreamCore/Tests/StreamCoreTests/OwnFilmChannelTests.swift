@@ -53,7 +53,7 @@ import Testing
     }
 
     @Test func kaliteAyrıYazılıncaDaBirleşir() {
-        let names = ["Sinema tv 1080 p", "Sinema HD TV", "Sinema TV Full HD", "TR: SİNEMA TV H.265", "Sinema TV 1080i", "SINEMA TV Ultra HD"]
+        let names = ["Sinema tv 1080 p", "Sinema HD TV", "Sinema TV Full HD", "TR: SİNEMA TV H.265", "Sinema TV 1080i", "SINEMA TV Ultra HD", "Sinema TV"]
         #expect(Set(names.map(\.channelKey)) == ["sinematv"])
         #expect(Set(["Sinema TV 2 1080 p", "Sinema TV 2 HD"].map(\.channelKey)) == ["sinematv2"])
         #expect("Kanal P".channelKey == "kanalp")
