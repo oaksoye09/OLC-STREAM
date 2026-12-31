@@ -70,6 +70,14 @@ struct TMDBClient: Sendable {
         return answer.imdb_id.flatMap { $0.hasPrefix("tt") ? $0 : nil }
     }
 
+    /// Filmden yazısız sahneler, en beğenilen başta.
+    func scenes(of id: Int, _ kind: MediaKind) async throws -> [URL] {
+        struct Answer: Decodable { let backdrops: LossyList<Picture> }
+        struct Picture: Decodable { let file_path: String }
+        let answer: Answer = try await get("\(Self.type(kind))/\(id)/images", ["include_image_language": "null"])
+        return answer.backdrops.elements.compactMap { URL(webAddress: "https://image.tmdb.org/t/p/w780\($0.file_path)") }
+    }
+
     func plot(of id: Int, _ kind: MediaKind) async throws -> String? {
         let answer: Record = try await get("\(Self.type(kind))/\(id)", ["language": "tr-TR"])
         return answer.info(kind).plot

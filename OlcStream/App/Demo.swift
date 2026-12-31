@@ -139,7 +139,8 @@ struct DemoRoot: View {
         case "acilis-film":
             FamilyScene(
                 sky: .rain, isDay: true, icon: .blue, time: 2.4, programme: .newFilm,
-                newFilm: OpeningFilm(name: "Yeni Eklenen Örnek Film", poster: Image(AppColor.purple.picture), ratio: 0.67)
+                newFilm: OpeningFilm(name: "Yeni Eklenen Örnek Film", poster: Image(AppColor.purple.picture), ratio: 0.67,
+                    scenes: [AppColor.blue, .purple].map { .init(picture: Image($0.picture), ratio: 1) })
             ).ignoresSafeArea()
         case "acilis-konser": FamilyScene(sky: .leaves, isDay: true, icon: .blue, time: 2.5, programme: .concert).ignoresSafeArea()
         case "acilis-kar": FamilyScene(sky: .snow, isDay: true, icon: .blue, time: 2.3, programme: .cartoon).ignoresSafeArea()
