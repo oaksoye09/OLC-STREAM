@@ -5,7 +5,20 @@ import SwiftUI
 struct OpeningScene: ViewModifier {
     static let enabledKey = "acilisAnimasyonu"
     private static let duration = 3.4
+    /// Televizyonda her açılışta sıradaki yayın oynar, hepsi bitmeden aynısı gelmez.
+    private static let programme: FamilyScene.Programme = {
+        let key = "acilisYayini"
+        let all = FamilyScene.Programme.allCases
+        var index = UserDefaults.standard.integer(forKey: key) % all.count
+        // Hesaplardan saklanmış film yoksa sıradakine geçilir.
+        if all[index] == .newFilm, newFilm == nil { index = (index + 1) % all.count }
+        UserDefaults.standard.set((index + 1) % all.count, forKey: key)
+        return all[index]
+    }()
 
+    private static let newFilm = OpeningFilm.saved()
+
+    @Environment(AppModel.self) private var model
     @Environment(WeatherModel.self) private var weather
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @AppStorage(Self.enabledKey) private var isEnabled = true
@@ -14,15 +27,13 @@ struct OpeningScene: ViewModifier {
     @Environment(\.colorScheme) private var scheme
     @State private var isFinished = false
     @State private var start = Date.now
-    /// Televizyonda her açılışta maç veya film oynar.
-    @State private var programme = FamilyScene.Programme.allCases.randomElement() ?? .match
 
     func body(content: Content) -> some View {
         content.overlay {
             if isEnabled, !isFinished, !reduceMotion {
                 TimelineView(.animation) { timeline in
                     FamilyScene(sky: sky, isDay: isDay, icon: icon, time: timeline.date.timeIntervalSince(start),
-                        programme: programme)
+                        programme: Self.programme, newFilm: Self.newFilm, isStormy: weather.recentCode.map { (95...99).contains($0) } ?? false)
                 }
                 .environment(\.colorScheme, alwaysDark ? .dark : scheme)
                 .ignoresSafeArea()
@@ -49,6 +60,15 @@ struct OpeningScene: ViewModifier {
                 }
             }
         }
+        .task(id: model.lastRefresh) {
+            guard isEnabled, model.lastRefresh != nil else { return }
+            // Açılışı yavaşlatmasın diye listeler geldikten sonra hazırlanır.
+            repeat {
+                try? await Task.sleep(for: .seconds(8))
+                guard !Task.isCancelled else { return }
+            } while model.isLoading(.movie)
+            await OpeningFilm.prepareNext(from: model)
+        }
     }
 
     private var sky: Sky {
@@ -72,12 +92,16 @@ struct FamilyScene: View {
     let icon: AppColor
     let time: Double
     var programme = Programme.match
+    /// `newFilm` yayınında afişi gösterilen film.
+    var newFilm: OpeningFilm?
+    /// Gök gürültülü havada bir kez şimşek çakar.
+    var isStormy = false
 
-    enum Programme: CaseIterable { case match, film }
+    enum Programme: CaseIterable { case newFilm, match, film, dolphin, space, cartoon, concert }
 
     private static let wall = Color(hex: 0x171A24)
     private static let skin = Color(hex: 0xE8B58F)
-    /// Televizyondaki maçta topun ağlara gittiği, filmde arabanın uçtuğu an. Çocuklar da o an kollarını kaldırır.
+    /// Televizyondaki maçta topun ağlara gittiği, öteki yayınlarda en heyecanlı an. Çocuklar da o an kollarını kaldırır.
     private static let goalTime = 1.95
     /// Pencerelerin sol kenarı.
     private static let windows = [18.0, 318.0]
@@ -123,6 +147,7 @@ struct FamilyScene: View {
         for x in Self.windows { drawSunOnFloor(x: x, in: context) }
 
         drawPlant(in: context)
+        drawRoomDetails(in: context)
         drawCat(in: context)
 
         let cheer = ease((time - Self.goalTime) / 0.35)
@@ -134,6 +159,9 @@ struct FamilyScene: View {
             in: context)
         for x in Self.windows { drawSunbeam(x: x, in: context) }
         drawSofa(in: context)
+        if lightning > 0 {
+            context.box(-1000, -1000, 2400, 3000, 0, Color(hex: 0xBFD0FF).opacity(0.14 * lightning))
+        }
 
         var title = context
         title.opacity = min(1, max(0, (time - 1.8) / 0.4))
@@ -200,7 +228,10 @@ struct FamilyScene: View {
         var view = context
         view.clip(to: Path(roundedRect: CGRect(x: x, y: 60, width: 64, height: 116), cornerRadius: 5))
         view.box(x, 60, 64, 116, 0, Color(hex: isDay ? (isGrey ? 0x7F90A8 : 0x8CC8F2) : 0x1B2A4A))
+        if !isDay, !isGrey { drawStars(x: x, in: view) }
         if isGrey {
+            // Bulutlar yavaşça kayar.
+            let x = x + 5 * sin(time * 0.5 + x)
             let cloud = Color(hex: isDay ? 0xC3CCD9 : 0x5B6680)
             view.oval(x + 8, 70, 16, 11, cloud)
             view.oval(x + 28, 66, 20, 14, cloud)
@@ -212,19 +243,145 @@ struct FamilyScene: View {
         let (near, far) = ground
         view.oval(x + 20, 184, 46, 20, Color(hex: near))
         view.oval(x + 58, 186, 40, 16, Color(hex: far))
+        if !isDay { drawTownLights(x: x, in: view) }
+        if sky == .cloudy, isDay { drawBird(x: x, in: view) }
+        if sky == .snow, !hasSun { drawSnowman(x: x + 46, in: view) }
         drawFalling(x: x, in: view)
+        if sky == .rain { drawDrops(x: x, in: view) }
+        if sky == .snow { drawFrost(x: x, in: view) }
+        if lightning > 0 { view.box(x, 60, 64, 116, 0, Color(hex: 0xE6EEFF).opacity(0.75 * lightning)) }
 
         context.box(x + 30.5, 60, 3, 116, 0, frame)
         context.box(x, 116, 64, 3, 0, frame)
         context.box(x - 7, 178, 78, 7, 3, Color(hex: 0x4A4F5E))
+        if sky == .snow {
+            // Pervazda biriken kar.
+            let snow = Color(hex: isDay ? 0xF4F8FF : 0xC9D6EC)
+            context.box(x - 5, 174.5, 74, 5, 2.5, snow)
+            context.oval(x + 14, 175.5, 13, 4, snow)
+            context.oval(x + 48, 175.5, 16, 5, snow)
+        }
     }
 
-    /// Pencereden giren güneşin gücü, 0 ile 1 arası. Yalnızca gündüz ve hava açıkken, oda görünürken yavaşça artar.
+    /// Şimşeğin parlaklığı, 0 ile 1 arası. Göz yormasın diye tek sefer çakar ve yumuşak söner.
+    private var lightning: Double {
+        guard isStormy, time > 1.6 else { return 0 }
+        return max(0, 1 - (time - 1.6) / 0.6)
+    }
+
+    private func drawStars(x: Double, in context: GraphicsContext) {
+        for index in 0..<11 {
+            let twinkle = 0.45 + 0.55 * abs(sin(time * 1.8 + Double(index) * 1.3))
+            let size = 0.6 + 0.35 * Double(index % 3)
+            context.oval(
+                x + 4 + Double(index * 23 % 58), 65 + Double(index * 31 % 80), size, size, .white.opacity(twinkle))
+        }
+        // Sol pencereden bir yıldız kayar.
+        let fall = (time - 2) / 0.5
+        guard x < 100, fall > 0, fall < 1 else { return }
+        var trail = Path()
+        trail.move(to: CGPoint(x: x + 56 - 44 * fall, y: 68 + 30 * fall))
+        trail.addLine(to: CGPoint(x: x + 70 - 44 * fall, y: 58.5 + 30 * fall))
+        context.stroke(
+            trail, with: .color(.white.opacity(0.9 * (1 - fall))), style: StrokeStyle(lineWidth: 1.4, lineCap: .round))
+    }
+
+    /// Gece tepelerin üstünde yanan ev ışıkları.
+    private func drawTownLights(x: Double, in context: GraphicsContext) {
+        for index in 0..<6 {
+            context.box(
+                x + 5 + Double(index) * 10, 170 + Double(index * 5 % 7) - 2, 1.8, 1.8, 0.4,
+                Color(hex: 0xFFD27A).opacity(0.7 + 0.3 * sin(time * 2 + Double(index))))
+        }
+    }
+
+    private func drawBird(x: Double, in context: GraphicsContext) {
+        let left = x - 8 + (time * 26).truncatingRemainder(dividingBy: 84)
+        let flap = 3 * sin(time * 12)
+        var wings = Path()
+        wings.move(to: CGPoint(x: left - 5, y: 102 - flap))
+        wings.addQuadCurve(to: CGPoint(x: left, y: 103), control: CGPoint(x: left - 2, y: 99 - flap))
+        wings.addQuadCurve(to: CGPoint(x: left + 5, y: 102 - flap), control: CGPoint(x: left + 2, y: 99 - flap))
+        context.stroke(wings, with: .color(Color(hex: 0x3A4356)), style: StrokeStyle(lineWidth: 1.3, lineCap: .round))
+    }
+
+    private func drawSnowman(x: Double, in context: GraphicsContext) {
+        let body = Color(hex: isDay ? 0xFFFFFF : 0xD6E0F2)
+        let coal = Color(hex: 0x20242E)
+        context.oval(x, 163, 9.5, 9, body)
+        context.oval(x, 149, 6.5, 6.5, body)
+        context.box(x - 6, 154, 12, 2.6, 1.2, Color(hex: 0xE23B3B))
+        context.oval(x - 2.2, 148, 0.8, 0.8, coal)
+        context.oval(x + 2.2, 148, 0.8, 0.8, coal)
+        context.box(x, 149.6, 5, 1.4, 0.7, Color(hex: 0xFF9A3C))
+        context.box(x - 6, 142, 12, 1.6, 0.6, coal)
+        context.box(x - 4, 136, 8, 6.5, 1, coal)
+    }
+
+    /// Camdan aşağı süzülen damlalar.
+    private func drawDrops(x: Double, in context: GraphicsContext) {
+        for index in 0..<8 {
+            let speed = 9 + Double(index % 4) * 6
+            let y = 60 + (Double(index * 53 % 116) + time * speed).truncatingRemainder(dividingBy: 116)
+            let left = x + 4 + Double(index * 19 % 57)
+            context.box(left - 0.5, y - 11, 1, 11, 0.5, .white.opacity(0.22))
+            context.oval(left, y, 1.7, 2.3, Color(hex: 0xDDEEFF).opacity(0.85))
+        }
+    }
+
+    /// Camın köşelerindeki buz.
+    private func drawFrost(x: Double, in context: GraphicsContext) {
+        var frost = context
+        frost.addFilter(.blur(radius: 2.5))
+        for (left, top) in [(x, 60.0), (x + 64, 60), (x, 176), (x + 64, 176)] {
+            frost.oval(left, top, 17, 13, .white.opacity(0.55))
+        }
+    }
+
+    /// Havaya göre odadaki küçük ayrıntılar: yağmurda şemsiye ve çizme, karda sıcak içecek.
+    private func drawRoomDetails(in context: GraphicsContext) {
+        switch sky {
+        case .rain:
+            var umbrella = Path()
+            umbrella.move(to: CGPoint(x: 60, y: 206))
+            umbrella.addLine(to: CGPoint(x: 51, y: 254))
+            umbrella.addLine(to: CGPoint(x: 69, y: 254))
+            umbrella.closeSubpath()
+            context.box(59, 254, 2, 13, 1, Color(hex: 0x2B2E38))
+            context.fill(umbrella, with: .color(Color(hex: 0xE2574C)))
+            context.box(59, 200, 2, 10, 1, Color(hex: 0xC98A5A))
+            context.oval(60, 268, 15, 3, Color(hex: 0x9CC7F0).opacity(0.35))
+            for left in [22.0, 36] {
+                context.box(left, 248, 9, 18, 2.5, Color(hex: 0xF2C14E))
+                context.box(left, 260, 14, 7, 3, Color(hex: 0xF2C14E))
+            }
+        case .snow:
+            for (index, left) in [112.0, 278].enumerated() {
+                context.box(left, 221, 11, 11, 2.5, Color(hex: index == 0 ? 0xE2574C : 0x5BA4E2))
+                for step in 0..<3 {
+                    let rise = (time * 0.7 + Double(step) / 3).truncatingRemainder(dividingBy: 1)
+                    context.oval(
+                        left + 5.5 + 2.5 * sin(time * 3 + Double(step) * 2), 218 - 16 * rise, 2 + 2 * rise, 2 + 2 * rise,
+                        .white.opacity(0.32 * (1 - rise)))
+                }
+            }
+        case .leaves:
+            // Pencereden giren bir yaprak halıya konar.
+            let fall = min(1, max(0, (time - 1) / 1.6))
+            var leaf = context
+            leaf.translateBy(x: 330 - 66 * fall + 12 * sin(fall * 9), y: 150 + 178 * fall)
+            leaf.rotate(by: .radians(5 * fall))
+            leaf.oval(0, 0, 6, 3.2, Color(hex: 0xE08A2E))
+        case .clear, .cloudy: break
+        }
+    }
+
+    /// Pencereden giren ışığın gücü, 0 ile 1 arası. Hava açıkken gündüz güneş, gece daha hafif ay ışığı girer.
     private var sunlight: Double {
-        sky == .clear && isDay ? ease((time - 0.9) / 1.3) : 0
+        sky == .clear ? ease((time - 0.9) / 1.3) * (isDay ? 1 : 0.5) : 0
     }
 
-    /// Güneş sağ üstte durduğu için ışık sola doğru iner. Pencerenin dört camı yere eğik düşer.
+    /// Güneş ve ay sağ üstte durduğu için ışık sola doğru iner. Pencerenin dört camı yere eğik düşer.
     private func drawSunOnFloor(x: Double, in context: GraphicsContext) {
         guard sunlight > 0 else { return }
         var floor = context
@@ -239,7 +396,7 @@ struct FamilyScene: View {
                 var pane = Path()
                 pane.addLines([point(left, top), point(right, top), point(right, bottom), point(left, bottom)])
                 pane.closeSubpath()
-                floor.fill(pane, with: .color(Color(hex: 0xFFC766).opacity(0.42 * sunlight)))
+                floor.fill(pane, with: .color(Color(hex: isDay ? 0xFFC766 : 0x9DB8FF).opacity(0.42 * sunlight)))
             }
         }
     }
@@ -247,7 +404,7 @@ struct FamilyScene: View {
     /// Pencereden yere inen ışık huzmesi ve içinde uçuşan tozlar.
     private func drawSunbeam(x: Double, in context: GraphicsContext) {
         guard sunlight > 0 else { return }
-        let warm = Color(hex: 0xFFD98A)
+        let warm = Color(hex: isDay ? 0xFFD98A : 0xAFC6FF)
         var beam = context
         beam.blendMode = .plusLighter
         var shape = Path()
@@ -329,8 +486,13 @@ struct FamilyScene: View {
             show.clip(to: screen)
             show.opacity = broadcast
             switch programme {
+            case .newFilm: if let newFilm { drawNewFilm(newFilm, in: show) }
             case .match: drawMatch(in: show)
             case .film: drawFilm(in: show)
+            case .dolphin: drawDolphin(in: show)
+            case .space: drawSpace(in: show)
+            case .cartoon: drawCartoon(in: show)
+            case .concert: drawConcert(in: show)
             }
         }
         // Yakındayken simge ekranı kaplamasın diye odadan daha yavaş küçülür.
@@ -455,6 +617,190 @@ struct FamilyScene: View {
         context.box(103, 199, 194, 12, 0, .black)
     }
 
+    /// IPTV'ye yeni eklenen filmin afişi: arkada büyüyen karartılmış hâli, önde kendisi ve adı.
+    private func drawNewFilm(_ film: OpeningFilm, in context: GraphicsContext) {
+        fillPicture([0x14121A, 0x0A0910], in: context)
+        var back = context
+        back.opacity *= 0.4
+        let width = 206 + 14 * max(0, time - 1)
+        let height = width / film.ratio
+        back.draw(film.poster, in: CGRect(x: 200 - width / 2, y: 154 - height * 0.4, width: width, height: height))
+
+        let slide = ease((time - 1.3) / 0.5)
+        let posterWidth = min(82, 98 * film.ratio)
+        let frame = CGRect(x: 113 - 24 * (1 - slide), y: 105, width: posterWidth, height: 98)
+        var front = context
+        front.opacity *= slide
+        var shadow = front
+        shadow.addFilter(.shadow(color: .black.opacity(0.7), radius: 5, y: 2))
+        shadow.fill(Path(roundedRect: frame, cornerRadius: 4), with: .color(.black))
+        var card = front
+        card.clip(to: Path(roundedRect: frame, cornerRadius: 4))
+        card.draw(film.poster, in: frame)
+
+        let left = 113 + posterWidth + 10
+        front.box(left, 118, 52, 13, 6.5, Color(hex: 0xE23B3B))
+        front.draw(
+            Text("YENİ FİLM").font(.system(size: 8, weight: .heavy)).foregroundStyle(.white),
+            at: CGPoint(x: left + 26, y: 124.5))
+        front.draw(
+            Text(film.name).font(.system(size: 12, weight: .bold)).foregroundStyle(.white),
+            in: CGRect(x: left, y: 137, width: 291 - left, height: 62))
+    }
+
+    private func fillPicture(_ colors: [UInt32], in context: GraphicsContext) {
+        context.fill(
+            Path(CGRect(x: 103, y: 97, width: 194, height: 114)),
+            with: .linearGradient(
+                Gradient(colors: colors.map { Color(hex: $0) }), startPoint: CGPoint(x: 200, y: 97),
+                endPoint: CGPoint(x: 200, y: 211)))
+    }
+
+    /// Belgesel: denizden bir yunus sıçrar.
+    private func drawDolphin(in context: GraphicsContext) {
+        fillPicture([0x6CC3F2, 0xCDEFFC], in: context)
+        context.oval(262, 118, 10, 10, Color(hex: 0xFFE27A))
+        drawWave(y: 172, height: 3, speed: 2, color: 0x3E9FCF, in: context)
+
+        let leap = min(1, max(0, (time - Self.goalTime + 0.4) / 1.1))
+        if leap > 0, leap < 1 {
+            var dolphin = context
+            dolphin.translateBy(x: 145 + 110 * leap, y: 192 - 66 * sin(leap * .pi))
+            dolphin.rotate(by: .radians(-0.95 * cos(leap * .pi)))
+            let skin = Color(hex: 0x4C6A8C)
+            dolphin.oval(0, 0, 21, 7.5, skin)
+            dolphin.oval(2, 3, 14, 4, Color(hex: 0xD5E3EF))
+            dolphin.oval(22, 1.5, 7, 2.4, skin)
+            var fins = Path()
+            fins.addLines([CGPoint(x: -3, y: -6), CGPoint(x: -9, y: -15), CGPoint(x: 6, y: -6)])
+            fins.closeSubpath()
+            fins.addLines([CGPoint(x: -17, y: 0), CGPoint(x: -31, y: -8), CGPoint(x: -26, y: 0), CGPoint(x: -31, y: 8)])
+            fins.closeSubpath()
+            dolphin.fill(fins, with: .color(skin))
+            dolphin.oval(14, -2, 1.1, 1.1, Color(hex: 0x14121A))
+        }
+        drawWave(y: 184, height: 4, speed: 3, color: 0x2A83B8, in: context)
+        drawWave(y: 197, height: 3, speed: 4, color: 0x1C6A9C, in: context)
+    }
+
+    private func drawWave(y: Double, height: Double, speed: Double, color: UInt32, in context: GraphicsContext) {
+        var wave = Path()
+        wave.move(to: CGPoint(x: 100, y: 214))
+        for step in 0...40 {
+            let x = 100 + Double(step) * 5
+            wave.addLine(to: CGPoint(x: x, y: y + height * sin(x * 0.09 + time * speed)))
+        }
+        wave.addLine(to: CGPoint(x: 300, y: 214))
+        wave.closeSubpath()
+        context.fill(wave, with: .color(Color(hex: color)))
+    }
+
+    /// Bilim kurgu: roket halkalı gezegenin önünden geçer.
+    private func drawSpace(in context: GraphicsContext) {
+        fillPicture([0x0B0D26, 0x2A1B55], in: context)
+        for index in 0..<34 {
+            let drift = (Double(index * 67 % 200) - time * Double(6 + index % 3 * 6) + 400).truncatingRemainder(dividingBy: 200)
+            let size = 0.6 + 0.4 * Double(index % 3)
+            context.oval(100 + drift, 100 + Double(index * 43 % 108), size, size, .white.opacity(0.85))
+        }
+        context.oval(248, 134, 22, 22, Color(hex: 0xE58A5A))
+        context.oval(242, 128, 13, 10, Color(hex: 0xF3AE7C))
+        var ring = context
+        ring.translateBy(x: 248, y: 134)
+        ring.rotate(by: .radians(-0.35))
+        ring.stroke(
+            Path(ellipseIn: CGRect(x: -36, y: -7, width: 72, height: 14)), with: .color(Color(hex: 0xFFE1B0)), lineWidth: 2.4)
+
+        let boost = max(0, time - Self.goalTime)
+        var rocket = context
+        rocket.translateBy(x: 140 + 22 * (time - 1) + 150 * boost * boost, y: 178 - 9 * (time - 1) - 60 * boost * boost)
+        rocket.rotate(by: .radians(-0.38))
+        let flame = (boost > 0 ? 26 : 13) + 4 * sin(time * 45)
+        rocket.oval(-20 - flame / 2, 0, flame / 2 + 3, 5, Color(hex: 0xFF8A3C))
+        rocket.oval(-19 - flame / 4, 0, flame / 4 + 2, 3, Color(hex: 0xFFE27A))
+        for side in [-1.0, 1.0] {
+            var fin = Path()
+            fin.addLines([CGPoint(x: -8, y: 6 * side), CGPoint(x: -22, y: 14 * side), CGPoint(x: -18, y: 4 * side)])
+            fin.closeSubpath()
+            rocket.fill(fin, with: .color(Color(hex: 0xE23B3B)))
+        }
+        rocket.oval(0, 0, 22, 8, Color(hex: 0xF0F2F7))
+        rocket.oval(17, 0, 6, 4.4, Color(hex: 0xE23B3B))
+        rocket.oval(5, 0, 3.6, 3.6, Color(hex: 0x5BA4E2))
+    }
+
+    /// Çizgi film: fareyi kovalayan kedi muz kabuğuna basıp takla atar.
+    private func drawCartoon(in context: GraphicsContext) {
+        fillPicture([0xFFE9A8, 0xFFD27A], in: context)
+        for index in 0..<5 {
+            let x = 100 + (Double(index) * 56 - time * 60 + 560).truncatingRemainder(dividingBy: 280) - 40
+            context.box(x, 116, 26, 30, 3, Color(hex: 0xE59A6B))
+            context.box(x + 3, 119, 20, 24, 2, Color(hex: index.isMultiple(of: 2) ? 0x8CC8F2 : 0x9ED39A))
+        }
+        context.box(100, 188, 200, 26, 0, Color(hex: 0xA8653F))
+
+        let hop = 3 * abs(sin(time * 14))
+        let mouse = 234 + 60 * max(0, time - Self.goalTime)
+        context.oval(mouse, 181 - hop, 9, 6.5, Color(hex: 0x8D93A6))
+        context.oval(mouse + 9, 177 - hop, 5, 4.6, Color(hex: 0x8D93A6))
+        context.oval(mouse + 6, 171 - hop, 3.6, 3.6, Color(hex: 0xF2B6C0))
+        context.oval(mouse + 11, 176 - hop, 0.9, 0.9, Color(hex: 0x14121A))
+        context.box(mouse + 14, 175 - hop, 8, 6, 1, Color(hex: 0xFFC93C))
+
+        let tumble = min(1, max(0, (time - Self.goalTime) / 0.6))
+        context.oval(182 - 60 * max(0, time - 1.7), 187, 7, 2, Color(hex: 0xFFE04A))
+        var cat = context
+        cat.translateBy(x: 160 + 22 * tumble, y: 172 - (tumble > 0 ? 34 * sin(tumble * .pi) : 1.4 * hop))
+        cat.rotate(by: .radians(-2 * .pi * tumble))
+        let fur = Color(hex: 0x4E566E)
+        for (index, x) in [-13.0, -6, 6, 13].enumerated() {
+            cat.oval(x + 5 * sin(time * 20 + Double(index) * 1.6), 13, 3, 5, fur)
+        }
+        cat.oval(0, 4, 20, 10, fur)
+        cat.oval(20, -7, 10, 9, fur)
+        for x in [14.0, 24] {
+            var ear = Path()
+            ear.addLines([CGPoint(x: x - 3.5, y: -12), CGPoint(x: x, y: -23), CGPoint(x: x + 4.5, y: -12)])
+            ear.closeSubpath()
+            cat.fill(ear, with: .color(fur))
+        }
+        for x in [18.0, 25] {
+            cat.oval(x, -9, 3, 3.6, .white)
+            cat.oval(x + 1, -9, 1.3, 1.8, Color(hex: 0x14121A))
+        }
+    }
+
+    /// Konser: sahne ışıkları gezinir, nakaratta konfeti yağar.
+    private func drawConcert(in context: GraphicsContext) {
+        fillPicture([0x1A0F33, 0x4A1F6B], in: context)
+        let lights: [UInt32] = [0xFF5CA8, 0x5BD0FF, 0xFFE15A, 0x9C7BFF]
+        for (index, light) in lights.enumerated() {
+            let x = 124 + Double(index) * 50
+            let sway = 34 * sin(time * 2.2 + Double(index) * 1.5)
+            var beam = Path()
+            beam.addLines([CGPoint(x: x, y: 97), CGPoint(x: x + sway + 18, y: 190), CGPoint(x: x + sway - 18, y: 190)])
+            beam.closeSubpath()
+            context.fill(beam, with: .color(Color(hex: light).opacity(0.3)))
+        }
+        context.box(130, 178, 140, 10, 2, Color(hex: 0x0E0A1C))
+        drawPlayer(x: 200, y: 178, shirt: 0xFFE15A, lean: 0.12 * sin(time * 8), stride: 0.7, in: context)
+        drawPlayer(x: 158, y: 178, shirt: 0x5BD0FF, lean: 0.08 * sin(time * 8 + 1), stride: 0.6, in: context)
+        drawPlayer(x: 242, y: 178, shirt: 0xFF5CA8, lean: 0.08 * sin(time * 8 + 2), stride: 0.6, in: context)
+        if time > Self.goalTime {
+            for index in 0..<36 {
+                let fall = (time - Self.goalTime) * Double(60 + index % 4 * 18)
+                let x = 106 + Double(index * 47 % 188) + 4 * sin(time * 5 + Double(index))
+                context.box(x, 92 + fall - Double(index % 5) * 7, 3, 4, 0.6, Color(hex: lights[index % 4]))
+            }
+        }
+        for index in 0..<17 {
+            let x = 106 + Double(index) * 11.8
+            let bounce = 3 * abs(sin(time * 8 + Double(index) * 0.7))
+            context.oval(x, 206 - bounce, 6, 7, Color(hex: 0x0A0714))
+            context.box(x + 4, 190 - bounce, 2.6, 16, 1.3, Color(hex: 0x0A0714))
+        }
+    }
+
     /// Televizyondaki küçük oyuncu. `y` ayağının yeridir.
     private func drawPlayer(
         x: Double, y: Double, shirt: UInt32, lean: Double, stride: Double, in context: GraphicsContext
@@ -499,6 +845,7 @@ struct FamilyScene: View {
         cat.stroke(tail, with: .color(Color(hex: 0xE9964A)), style: StrokeStyle(lineWidth: 6, lineCap: .round))
         cat.oval(0, 4, 16, 18, fur)
         cat.oval(0, -17, 11.5, 10.5, fur)
+        if sky == .snow { cat.box(-9, -9, 18, 5, 2.5, Color(hex: 0xE2574C)) }
         for side in [-1.0, 1.0] {
             var ear = Path()
             ear.move(to: CGPoint(x: 3 * side, y: -25))
