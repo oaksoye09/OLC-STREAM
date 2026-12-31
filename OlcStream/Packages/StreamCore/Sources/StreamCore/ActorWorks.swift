@@ -42,7 +42,7 @@ public struct ActorWorks: Sendable {
         var components = URLComponents(string: "https://query.wikidata.org/sparql")
         components?.queryItems = [URLQueryItem(name: "query", value: Self.query(actor))]
         guard let url = components?.url else { throw SourceError.invalidAddress }
-        let headers = ["Accept": "application/sparql-results+json", "User-Agent": "OLCStream (iOS)"]
+        let headers = ["Accept": "application/sparql-results+json", "User-Agent": "OlcStream (iOS)"]
         let data = try await http.data(for: HTTPRequest(url: url, headers: headers))
         guard let answer = try? JSONDecoder().decode(Answer.self, from: data) else { throw SourceError.unexpectedResponse }
         // Aynı adlı kişilerden en çok yapımı olan alınır.

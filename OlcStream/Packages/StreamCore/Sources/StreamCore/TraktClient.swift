@@ -228,7 +228,7 @@ public struct TraktClient: Sendable {
 
     private func headers(_ tokens: TraktTokens?) -> [String: String] {
         var headers = [
-            "Content-Type": "application/json", "User-Agent": "OLCStream/1.0", "trakt-api-version": "2", "trakt-api-key": clientID,
+            "Content-Type": "application/json", "User-Agent": "OlcStream/1.0", "trakt-api-version": "2", "trakt-api-key": clientID,
         ]
         if let tokens { headers["Authorization"] = "Bearer \(tokens.access)" }
         return headers

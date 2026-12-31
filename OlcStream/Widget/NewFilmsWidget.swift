@@ -6,7 +6,7 @@ import WidgetKit
 
 /// Ekleme listesindeki sıra: önce film, dizi ve kanallar, sonra hava, en sonda maçlar.
 @main
-struct OLCStreamWidgets: WidgetBundle {
+struct OlcStreamWidgets: WidgetBundle {
     var body: some Widget {
         AccountFilmsWidget()
         AccountSeriesWidget()

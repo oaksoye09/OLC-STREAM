@@ -45,13 +45,13 @@ Kendi Xtream hesaplarındaki canlı yayın, film ve dizileri izlemek için kişi
 
 ## Kurulum dosyası
 
-`OLCStream/` altında bir değişiklik gönderilince GitHub Actions imzasız `OLC-STREAM.ipa` ve widget'ları çıkarılmış `OLC-STREAM-widgetsiz.ipa` üretir. Dosya Feather gibi bir araçla kendi sertifikanla imzalanıp kurulur. Özel yetki gerektirmez. Widget'lı dosya imzalanamazsa widget'sız olan kurulur.
+`OlcStream/` altında bir değişiklik gönderilince GitHub Actions imzasız `OLC-STREAM.ipa` ve widget'ları çıkarılmış `OLC-STREAM-widgetsiz.ipa` üretir. Dosya Feather gibi bir araçla kendi sertifikanla imzalanıp kurulur. Özel yetki gerektirmez. Widget'lı dosya imzalanamazsa widget'sız olan kurulur.
 
 ## Geliştirme
 
-`OLCStream/OLCStream.xcodeproj` dosyasını aç. Xcode 26 (Swift 6.2) ve iOS 17.4 veya üstü.
+`OlcStream/OlcStream.xcodeproj` dosyasını aç. Xcode 26 (Swift 6.2) ve iOS 17.4 veya üstü.
 
-- `OLCStream/App/`: ekranlar, oynatıcı, saklama
-- `OLCStream/Packages/StreamCore/`: Xtream istemcisi, M3U okuyucusu, birleştirme ve arama. Linux'ta da çalışır: `swift test --package-path OLCStream/Packages/StreamCore`
+- `OlcStream/App/`: ekranlar, oynatıcı, saklama
+- `OlcStream/Packages/StreamCore/`: Xtream istemcisi, M3U okuyucusu, birleştirme ve arama. Linux'ta da çalışır: `swift test --package-path OlcStream/Packages/StreamCore`
 
 Hata ayıklama sürümü hazır içerikle açılabilir: `xcrun simctl launch booted com.olcayaksoy01.OlcStream -ekran canli`

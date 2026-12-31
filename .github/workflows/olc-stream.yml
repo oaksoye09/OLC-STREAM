@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   push:
     paths:
-      - OLCStream/**
+      - OlcStream/**
       - .github/workflows/olc-stream.yml
 
 permissions:
@@ -17,7 +17,7 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-      - run: swift test --package-path OLCStream/Packages/StreamCore
+      - run: swift test --package-path OlcStream/Packages/StreamCore
 
   # macOS makineleri uzun sıra beklediği için yalnızca testler geçince başlar.
   build:
@@ -34,49 +34,49 @@ jobs:
     timeout-minutes: 100
     defaults:
       run:
-        working-directory: OLCStream
+        working-directory: OlcStream
     steps:
       - uses: actions/checkout@v4
       - name: İmzasız IPA
         run: |
           # GitHub'ın makinesi ara sıra internete çıkamaz, paketler birkaç kez denenir.
           for try in 1 2 3 4; do
-            perl -e 'alarm shift; exec @ARGV' 900 xcodebuild -resolvePackageDependencies -quiet -project OLCStream.xcodeproj \
-              -scheme OLCStream -derivedDataPath build && break
+            perl -e 'alarm shift; exec @ARGV' 900 xcodebuild -resolvePackageDependencies -quiet -project OlcStream.xcodeproj \
+              -scheme OlcStream -derivedDataPath build && break
             sleep 20
           done
-          xcodebuild build -quiet -project OLCStream.xcodeproj -scheme OLCStream -configuration Release \
+          xcodebuild build -quiet -project OlcStream.xcodeproj -scheme OlcStream -configuration Release \
             -destination 'generic/platform=iOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO
           # VLCKit kendi FFmpeg'ini dışarı açar ve sürümü farklıdır. KSPlayer ona bağlanırsa açılışta kapanır.
-          if xcrun nm -m build/Build/Products/Release-iphoneos/OLCStream.app/OLCStream | grep 'from VLCKit' | grep -E ' _(av|sw|ass_|pl_)'; then
+          if xcrun nm -m build/Build/Products/Release-iphoneos/OlcStream.app/OlcStream | grep 'from VLCKit' | grep -E ' _(av|sw|ass_|pl_)'; then
             echo '::error::FFmpeg VLCKit içinden bağlandı'
             exit 1
           fi
           # AetherEngine'in FFmpeg'i yalnızca kendi kitaplığından kullanılmalı ve uygulamanın içinde bulunmalıdır.
-          app=build/Build/Products/Release-iphoneos/OLCStream.app
+          app=build/Build/Products/Release-iphoneos/OlcStream.app
           ls "$app/Frameworks"
           test -d "$app/Frameworks/AetherLibavcodec.framework"
           xcrun nm -m "$app/Frameworks/AetherKit.framework/AetherKit" | grep '_avcodec_open2 (from AetherLibavcodec)'
-          if xcrun nm -m "$app/OLCStream" | grep 'from AetherLib'; then
+          if xcrun nm -m "$app/OlcStream" | grep 'from AetherLib'; then
             echo "::error::Uygulama AetherEngine'in FFmpeg'ine bağlandı"
             exit 1
           fi
           mkdir -p cikti/Payload
-          cp -R build/Build/Products/Release-iphoneos/OLCStream.app cikti/Payload/
+          cp -R build/Build/Products/Release-iphoneos/OlcStream.app cikti/Payload/
           # Xcode bu alana hedefin adını yazar, bildirimlerde ise uygulamanın adı görünmeli.
-          /usr/libexec/PlistBuddy -c 'Set :CFBundleName Olc Stream' cikti/Payload/OLCStream.app/Info.plist
-          /usr/libexec/PlistBuddy -c 'Set :CFBundleName Olc Stream' cikti/Payload/OLCStream.app/PlugIns/OLCStreamWidget.appex/Info.plist
+          /usr/libexec/PlistBuddy -c 'Set :CFBundleName Olc Stream' cikti/Payload/OlcStream.app/Info.plist
+          /usr/libexec/PlistBuddy -c 'Set :CFBundleName Olc Stream' cikti/Payload/OlcStream.app/PlugIns/OlcStreamWidget.appex/Info.plist
           (cd cikti && zip -qry OLC-STREAM.ipa Payload)
           # Bazı sertifikalar widget eklentisini imzalayamaz, onlar için eklentisiz sürüm.
-          (cd cikti && rm -r Payload/OLCStream.app/PlugIns && zip -qry OLC-STREAM-widgetsiz.ipa Payload && rm -r Payload)
+          (cd cikti && rm -r Payload/OlcStream.app/PlugIns && zip -qry OLC-STREAM-widgetsiz.ipa Payload && rm -r Payload)
       - uses: actions/upload-artifact@v4
         with:
           name: OLC-STREAM-ipa-${{ matrix.runner }}
-          path: OLCStream/cikti/*.ipa
+          path: OlcStream/cikti/*.ipa
           if-no-files-found: error
       - name: Menü denemesi
         run: |
-          xcodebuild build -quiet -project OLCStream.xcodeproj -scheme OLCStream -configuration Debug \
+          xcodebuild build -quiet -project OlcStream.xcodeproj -scheme OlcStream -configuration Debug \
             -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGNING_ALLOWED=NO
           device=$(xcrun simctl list devices available -j | jq -r '[.devices[][] | select(.name | startswith("iPhone 17"))][0].udid')
           # Simülatör ara sıra açılırken veya bir komutta takılıp kalır. macOS'ta `timeout` yoktur.
@@ -88,7 +88,7 @@ jobs:
             sleep 5
           done
           xcrun simctl status_bar "$device" override --time 2027-01-01T21:00:00.000+03:00 --batteryLevel 100 --batteryState charged || true
-          xcrun simctl install "$device" build/Build/Products/Debug-iphonesimulator/OLCStream.app
+          xcrun simctl install "$device" build/Build/Products/Debug-iphonesimulator/OlcStream.app
           echo "device=$device" >> "$GITHUB_ENV"
           mkdir -p goruntu menu deneme
           # Oynatıcılar Olc Enhance açıkken kapanmadan oynatmalıdır. Sürüm verilmeden önce ilk buna bakılır.
@@ -104,12 +104,12 @@ jobs:
           done
           kill "$server" || true
           sleep 5
-          cp ~/Library/Logs/DiagnosticReports/OLCStream*.ips deneme/ 2>/dev/null || true
+          cp ~/Library/Logs/DiagnosticReports/OlcStream*.ips deneme/ 2>/dev/null || true
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: oynatici-denemesi-${{ matrix.runner }}
-          path: OLCStream/deneme
+          path: OlcStream/deneme
       - name: Menüler
         run: |
           limit() { perl -e 'alarm shift; exec @ARGV' "$@"; }
@@ -120,7 +120,7 @@ jobs:
         if: always()
         with:
           name: menu-goruntuleri-${{ matrix.runner }}
-          path: OLCStream/menu
+          path: OlcStream/menu
       - name: Ekran görüntüleri
         run: |
           limit() { perl -e 'alarm shift; exec @ARGV' "$@"; }
@@ -143,7 +143,7 @@ jobs:
           limit 60 xcrun simctl shutdown "$device" || true
           pad=$(xcrun simctl list devices available -j | jq -r '[.devices[][] | select(.name | startswith("iPad"))][0].udid')
           limit 240 xcrun simctl bootstatus "$pad" -b || true
-          limit 60 xcrun simctl install "$pad" build/Build/Products/Debug-iphonesimulator/OLCStream.app || true
+          limit 60 xcrun simctl install "$pad" build/Build/Products/Debug-iphonesimulator/OlcStream.app || true
           for screen in ksplayer vlc mdk mpv aether; do
             limit 60 xcrun simctl launch --terminate-running-process "$pad" com.olcayaksoy01.OlcStream -ekran "$screen" -oynatici "$screen" -kucukPencere YES || continue
             sleep 18
@@ -154,9 +154,9 @@ jobs:
           done
           # Kapanan ekranların nedeni ekran görüntülerinin yanına konur.
           sleep 10
-          cp ~/Library/Logs/DiagnosticReports/OLCStream*.ips goruntu/ 2>/dev/null || true
+          cp ~/Library/Logs/DiagnosticReports/OlcStream*.ips goruntu/ 2>/dev/null || true
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: ekran-goruntuleri-${{ matrix.runner }}
-          path: OLCStream/goruntu
+          path: OlcStream/goruntu
