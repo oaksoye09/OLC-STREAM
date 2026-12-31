@@ -164,7 +164,7 @@ public enum WeatherProvider: String, CaseIterable, Identifiable, Sendable {
             address = "https://api.met.no/weatherapi/locationforecast/2.0/compact"
             items = [URLQueryItem(name: "lat", value: latitude), URLQueryItem(name: "lon", value: longitude)]
             // Servis uygulamanın kendini tanıtmasını şart koşar.
-            headers["User-Agent"] = "OLCStream"
+            headers["User-Agent"] = "OlcStream"
         case .openWeather:
             address = "https://api.openweathermap.org/data/2.5/weather"
             items = [

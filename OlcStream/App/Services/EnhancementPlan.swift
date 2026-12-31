@@ -162,6 +162,12 @@ struct EnhancementLimits {
         }
     }
 
+    /// Açık seçeneklerden en az biri bu yayında çalışabiliyor mu.
+    func allows(_ plan: EnhancementPlan) -> Bool {
+        (plan.addsFrames && frames == nil) || (plan.enlarges && size == nil)
+            || (plan.color != .off && color == nil) || (plan.sharpens && sharpness == nil)
+    }
+
     private static let missingModels: String? = {
         #if targetEnvironment(simulator)
         return nil

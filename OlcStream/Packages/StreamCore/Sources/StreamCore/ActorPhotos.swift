@@ -37,7 +37,7 @@ public struct ActorPhotos: Sendable {
             "titles": names.map(Self.title).joined(separator: "|"),
         ].sorted { $0.key < $1.key }.map { URLQueryItem(name: $0.key, value: $0.value) }
         guard let url = components?.url else { return [:] }
-        let data = try await http.data(for: HTTPRequest(url: url, headers: ["User-Agent": "OLCStream (iOS)"]))
+        let data = try await http.data(for: HTTPRequest(url: url, headers: ["User-Agent": "OlcStream (iOS)"]))
         guard let query = try JSONDecoder().decode(Answer.self, from: data).query else { return [:] }
 
         let moves = Dictionary(
