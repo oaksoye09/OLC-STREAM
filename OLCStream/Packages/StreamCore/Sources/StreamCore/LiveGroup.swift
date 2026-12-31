@@ -267,6 +267,27 @@ public enum LiveGroup: String, CaseIterable, Sendable {
 
     static func mentionsFilms(_ name: String) -> Bool { words(name).contains { namesFilms($0) || has([$0], ["movie", "cine", "sine"]) } }
 
+    /// Hesabın kategorisini bildirmediği film kanalları: "Realbox Vizyon", "Realbox Comedy", "Realbox DRAM".
+    /// Aynı markanın en az üç kanalı film türü taşıyorsa markanın hepsi film kanalıdır.
+    static func filmBrands(in names: [String]) -> Set<String> {
+        var counts: [String: Int] = [:]
+        for name in names where has(Array(words(name).dropFirst()), filmGenres) {
+            if let brand = brand(of: name) { counts[brand, default: 0] += 1 }
+        }
+        return Set(counts.filter { $0.value >= 3 }.keys)
+    }
+
+    /// Kanal adının ülke önekinden sonraki ilk sözü.
+    static func brand(of name: String) -> String? {
+        let words = words(name)
+        return words.count > 1 && words[0] == "tr" ? words[1] : words.first
+    }
+
+    private static let filmGenres = [
+        "vizyon", "aksiyon", "action", "bilim", "komedi", "comedy", "dram", "fantas", "korku", "horror", "gerilim", "thriller",
+        "animasyon", "romantik", "romance", "macera", "adventure", "western", "suc", "crime",
+    ]
+
     private static func names(_ titles: Set<String>, in name: String) -> Bool {
         let parts = words(name).flatMap(parts)
         return zip(parts, parts.dropFirst()).contains { titles.contains("\($0) \($1)") } || parts.contains(where: titles.contains)
