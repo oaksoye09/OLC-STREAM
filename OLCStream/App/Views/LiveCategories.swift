@@ -96,7 +96,6 @@ private struct GroupChannels: View {
     let group: Catalog.LiveSection
     @State private var order = FilmChannelOrder.shared
     @State private var arranges = false
-    @State private var asksReset = false
 
     var body: some View {
         List {
@@ -116,24 +115,22 @@ private struct GroupChannels: View {
     }
 
     private var orderButtons: some View {
-        HStack(spacing: 8) {
-            Button("Kendim sırala", systemImage: "hand.draw") { arranges = true }.glassButton()
-            Button("Karıştır", systemImage: "shuffle") { order.mix(group) }.glassButton(isLit: order.isMixed(group))
-            Button("İPTV sırası") {
-                if order.chosen(in: group.channels).isEmpty { order.useAccountOrder(in: group) } else { asksReset = true }
+        let mode = order.mode(of: group)
+        return HStack(spacing: 8) {
+            // Seçiliyken yeniden dokununca dizme sayfası açılır.
+            Button("Kendi sıram", systemImage: "hand.draw") {
+                if mode == .own || order.chosen(in: group.channels).isEmpty { arranges = true }
+                order.use(.own, in: group)
             }
-            .glassButton(isLit: order.isAccountOrder(in: group))
+            .glassButton(isLit: mode == .own)
+            Button("İPTV sırası") { order.use(.accounts, in: group) }.glassButton(isLit: mode == .accounts)
+            Button("Karışık", systemImage: "shuffle") { order.use(.mixed, in: group) }.glassButton(isLit: mode == .mixed)
         }
         .font(.subheadline.weight(.medium))
         .lineLimit(1)
         .minimumScaleFactor(0.8)
         .listRowSeparator(.hidden)
         .listRowBackground(Color.clear)
-        .confirmationDialog("İPTV sırasına dönülsün mü?", isPresented: $asksReset, titleVisibility: .visible) {
-            Button("İPTV sırasına dön", role: .destructive) { order.useAccountOrder(in: group) }
-        } message: {
-            Text("\(group.title) kategorisinde kendi yaptığın sıralama silinir.")
-        }
         .sheet(isPresented: $arranges) { FilmChannelArranger(channels: group.channels) }
     }
 
@@ -187,7 +184,7 @@ private struct FilmChannelArranger: View {
             }
             .environment(\.editMode, .constant(.active))
             .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Kanal ara")
-            .navigationTitle("Kendim sırala")
+            .navigationTitle("Kendi sıram")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) { Button("Bitti") { dismiss() } }
