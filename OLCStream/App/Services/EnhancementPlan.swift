@@ -131,6 +131,8 @@ struct EnhancementLimits {
     var sharpness: String?
     /// "25 → 50 FPS".
     var frameChange: String?
+    /// Kare hızı açık ama telefon ara kareyi bir süreliğine bıraktı.
+    var framesNote: String?
 
     init() {}
 
@@ -155,7 +157,7 @@ struct EnhancementLimits {
         } else if let reason = Self.missingModels {
             (frames, size) = (reason, reason)
         } else {
-            if rate > 31 { frames = "Zaten \(rate) FPS" }
+            if rate > 31 { frames = "Zaten \(rate) FPS" } else { framesNote = BoostStatus.shared.pause?.text }
             if facts.height >= 1000 { size = "Zaten \(facts.height > 1500 ? "4K" : "1080p")" }
         }
     }
