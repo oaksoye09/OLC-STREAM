@@ -55,7 +55,7 @@ enum PlayerEngine: String, CaseIterable, Identifiable {
     static func order(chosen: PlayerEngine?, needsEmbedded: Bool, prefersHDR: Bool = false) -> [PlayerEngine] {
         if let chosen { return [chosen] }
         let order: [PlayerEngine] =
-            prefersHDR ? [.system, .ksplayer, .aether, .vlc, .mdk, .mpv] : [.system, .vlc, .ksplayer, .mdk, .mpv, .aether]
+            prefersHDR ? [.system, .ksplayer, .aether, .vlc, .mdk, .mpv] : [.system, .ksplayer, .vlc, .mdk, .mpv, .aether]
         return needsEmbedded ? order.filter { $0 != .system } : order
     }
 

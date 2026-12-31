@@ -143,6 +143,7 @@ struct WeatherView: View {
             }
         }
         .preferredColorScheme(.dark)
+        .environment(\.colorScheme, .dark)
     }
 
     private var skyName: String? {

@@ -60,6 +60,11 @@ enum OffAirScreen {
         return nil
     }
 
+    static func look(at playback: KSPlayback) async -> Look? {
+        guard let image = playback.frame else { return nil }
+        return await read(.image(image))
+    }
+
     /// Kare tek bir işe verilir, başka yerde değiştirilmez.
     private enum Frame: @unchecked Sendable {
         case buffer(CVPixelBuffer)

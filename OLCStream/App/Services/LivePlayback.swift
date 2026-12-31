@@ -225,6 +225,7 @@ final class LivePlayback {
     /// Oynayan yayından bir kare. "Yayın yok" ekranı ve donmuş görüntü bundan anlaşılır.
     func look() async -> OffAirScreen.Look? {
         if let vlc = embedded as? VLCPlayback { return await OffAirScreen.look(at: vlc) }
+        if let ksplayer = embedded as? KSPlayback { return await OffAirScreen.look(at: ksplayer) }
         guard embedded == nil, let item = player.currentItem else { return nil }
         return await OffAirScreen.look(at: item)
     }

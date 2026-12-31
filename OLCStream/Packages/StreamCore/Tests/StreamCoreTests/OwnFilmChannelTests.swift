@@ -64,15 +64,18 @@ import Testing
             !["Sinema TV Aksiyon", "beIN Movies Premiere", "TR: Movie Smart Türk", "Warner TV", "FX", "Dizi Smart Max", "Epic Drama", "Blu TV"]
                 .contains(where: LiveGroup.isMadeByProvider))
         let (one, two) = (UUID(), UUID())
-        let names = ["Müjde Ar", "Warner TV", "Babam ve Oğlum"]
+        let names = ["Müjde Ar", "Warner TV", "HD: JOHN WICK"]
         let accounts = [one, two].map {
             account($0, category: "Sinema", channels: names)
         }
-        let merged = Catalog(merging: accounts, films: ["Babam ve Oğlum".titleKey])
+        let merged = Catalog(merging: accounts, films: ["John Wick".titleKey])
         let shown = merged.liveSections.first { $0.group == .movies }?.channels.map(\.name) ?? []
         #expect(shown.filter { $0 == "Müjde Ar" }.count == 2)
         #expect(shown.filter { $0 == "Warner TV" }.count == 1)
-        #expect(shown.filter { $0 == "Babam ve Oğlum" }.count == 1)
+        #expect(shown.filter { $0 == "HD: JOHN WICK" }.count == 2)
+        // Kategorisinin adı bir şey söylemese de.
+        let unnamed = Catalog(merging: [one, two].map { account($0, category: "TR Premium", channels: ["John Wick", "TRT 1"]) }, films: ["John Wick".titleKey])
+        #expect(unnamed.sections.flatMap(\.items).count == 3)
     }
 
     @Test func mixesFilmChannelsButKeepsSameNamesTogether() throws {

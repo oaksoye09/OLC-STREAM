@@ -98,7 +98,7 @@ extension [MediaItem] {
     }
 
     /// Her hesapta başka film oynayan kanallar. Bunlar hesaplar arasında birleşmez, listede alt alta durur.
-    /// Adı hesaptaki bir filmin adı olan kanal her hesapta o filmi oynatır, birleşik kalır.
+    /// Film adı taşıyanlar da böyledir: "John Wick" bir hesapta ilk filmi, ötekinde üçüncüyü oynatır.
     fileprivate func ownFilmChannels(in categories: [MediaCategory], films: Set<String>) -> Set<String> {
         let names = Dictionary(categories.map { ($0.id, $0.name) }, uniquingKeysWith: { first, _ in first })
         let actorCategories = Set(names.filter { ActorPhotos.isActorCategory($0.value) }.keys)
@@ -110,8 +110,8 @@ extension [MediaItem] {
             lazy.filter { item in
                 actorCategories.contains(item.categoryID) || allDayCategories.contains(item.categoryID)
                     || OwnFilmChannel.isAllDay(item.name) || LiveGroup.isActorChannel(item.name)
-                    || (filmCategories.contains(item.categoryID) && LiveGroup.isMadeByProvider(item.name)
-                        && !item.name.filmKeys.contains(where: films.contains))
+                    || (LiveGroup.isMadeByProvider(item.name)
+                        && (filmCategories.contains(item.categoryID) || item.name.filmKeys.contains(where: films.contains)))
                     || (!actors.isEmpty && item.name.channelKey.map(actors.contains) == true)
             }.map(\.id))
     }
