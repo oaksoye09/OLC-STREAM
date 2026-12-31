@@ -95,7 +95,8 @@ jobs:
           python3 -m http.server 8765 --bind 127.0.0.1 --directory Deneme >/dev/null 2>&1 &
           server=$!
           for screen in vlc vlc-kanal ksplayer mdk mpv aether kanal; do
-            case "$screen" in vlc-kanal|kanal) engine="" ;; *) engine="-oynatici $screen" ;; esac
+            # 4K örneği 4 saniyedir. VLC bitince ekranı karartır, bu yüzden ona uzun örnek verilir.
+            case "$screen" in vlc-kanal|kanal) engine="" ;; vlc) engine="-oynatici vlc -kucukPencere YES" ;; *) engine="-oynatici $screen" ;; esac
             limit 60 xcrun simctl launch --terminate-running-process "$device" com.oaksoye09.OlcStream -ekran "$screen" $engine -goruntuIyilestirme YES || continue
             sleep 10
             limit 30 xcrun simctl io "$device" screenshot "deneme/$screen.png" || true
