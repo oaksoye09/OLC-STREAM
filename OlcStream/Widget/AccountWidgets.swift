@@ -130,9 +130,13 @@ extension WidgetFeed {
     static func current() async -> WidgetFeed {
         if let url = URL(string: "http://127.0.0.1:\(port)/") {
             let request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 4)
-            if let (data, _) = try? await URLSession.shared.data(for: request),
-                let feed = try? JSONDecoder().decode(WidgetFeed.self, from: data)
-            {
+            var answer = try? await URLSession.shared.data(for: request).0
+            if answer == nil {
+                // Uygulama bağlantısını o an yeniliyor olabilir, durmuş sayılmadan önce bir kez daha sorulur.
+                try? await Task.sleep(for: .milliseconds(700))
+                answer = try? await URLSession.shared.data(for: request).0
+            }
+            if let answer, let feed = try? JSONDecoder().decode(WidgetFeed.self, from: answer) {
                 // Uygulama yeni açıldıysa listeler henüz gelmemiştir, eskiler kalır.
                 var kept = saved
                 if !feed.movies.isEmpty { kept.movies = feed.movies }

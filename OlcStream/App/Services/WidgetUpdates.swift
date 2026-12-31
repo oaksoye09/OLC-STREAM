@@ -68,13 +68,27 @@ final class WidgetUpdates {
         }
     }
 
-    /// Widget düğmeye basılınca hemen yeniden okur, bu yüzden beklemeden yazılır.
+    /// Widget'a yenilenmesini söylemeden önce bağlantının gerçekten yanıt verdiğine bakar, vermiyorsa yeniden açar.
+    /// Yanıt alamayan widget radyo çalarken de "durdu" görünür.
+    private func ensureAnswering() async {
+        guard let url = URL(string: "http://127.0.0.1:\(WidgetFeed.port)\(Self.probe)") else { return }
+        let request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 2)
+        for _ in 0..<4 {
+            if (try? await URLSession.shared.data(for: request)) != nil || Task.isCancelled { return }
+            start()
+            guard (try? await Task.sleep(for: .milliseconds(400))) != nil else { return }
+        }
+    }
+
+    private nonisolated static let probe = "/yokla"
 
     private func answer(_ connection: NWConnection) {
         guard let body = try? JSONEncoder().encode(feed) else { return connection.cancel() }
-        let head = "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: \(body.count)\r\nConnection: close\r\n\r\n"
         connection.start(queue: .main)
         connection.receive(minimumIncompleteLength: 1, maximumLength: 8192) { request, _, _, _ in
+            let isProbe = request.map { String(decoding: $0.prefix(32), as: UTF8.self).hasPrefix("GET \(Self.probe)") } ?? false
+            let body = isProbe ? Data() : body
+            let head = "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: \(body.count)\r\nConnection: close\r\n\r\n"
             if let tour = request.flatMap(Self.choice) { Task { @MainActor in await RadioPlayer.shared.widgetChoiceChanged(to: tour) } }
             connection.send(content: Data(head.utf8) + body, completion: .contentProcessed { _ in connection.cancel() })
         }
@@ -195,6 +209,8 @@ final class WidgetUpdates {
         let id = radio.station?.id
         radioTask = Task {
             guard (try? await Task.sleep(for: .milliseconds(300))) != nil else { return }
+            await ensureAnswering()
+            guard !Task.isCancelled else { return }
             Self.reloadRadio()
             for url in pictures {
                 if radioPictures[url] != nil { return }
