@@ -15,70 +15,117 @@ struct OpeningFilm {
     /// Filmden durağan kareler. Bulunamadıysa boştur.
     var scenes: [Scene] = []
 
-    private static let nameKey = "acilisFilmi"
-    /// Açılışta görünmüş filmler, en son görünen sonda.
-    private static let shownKey = "acilisGosterilenFilmler"
-    private static let sceneCountKey = "acilisFilmiSahneleri"
+    /// Resimleri inmiş, açılışta gösterilmeye hazır film.
+    private struct Ready: Codable {
+        let name: String
+        /// Resimlerin durduğu klasör.
+        let folder: String
+        let sceneCount: Int
+        var isShown = false
 
-    private static func file(_ name: String) -> URL { .cachesDirectory.appending(path: "acilis-\(name).jpg") }
-
-    /// Önceden hazırlanan film. Her film bir kez alınır, sonraki açılışta başkası görünür.
-    static func takeNext() -> OpeningFilm? {
-        let defaults = UserDefaults.standard
-        guard let name = defaults.string(forKey: nameKey), let poster = picture("afis") else { return nil }
-        defaults.removeObject(forKey: nameKey)
-        let shown = (defaults.stringArray(forKey: shownKey) ?? []).filter { $0 != name } + [name]
-        defaults.set(Array(shown.suffix(200)), forKey: shownKey)
-        let scenes = (0..<defaults.integer(forKey: sceneCountKey)).compactMap { picture("sahne\($0)") }
-        return OpeningFilm(name: name, poster: poster.picture, ratio: poster.ratio, scenes: scenes)
+        var url: URL { OpeningFilm.home.appending(path: folder) }
+        var poster: URL { url.appending(path: "afis.jpg") }
+        func scene(_ index: Int) -> URL { url.appending(path: "sahne\(index).jpg") }
     }
 
-    private static func picture(_ name: String) -> Scene? {
-        guard let image = UIImage(contentsOfFile: file(name).path(percentEncoded: false)), image.size.height > 0 else {
+    private static let readyKey = "acilisHazirFilmler"
+    /// Açılışta görünmüş filmler, en son görünen sonda.
+    private static let shownKey = "acilisGosterilenFilmler"
+    /// Uygulama art arda açılıp kapatılsa da her açılışta başka film çıksın diye önden hazırlananlar.
+    private static let readyCount = 6
+
+    private static var home: URL { .cachesDirectory.appending(path: "acilis-filmleri") }
+
+    private static var ready: [Ready] {
+        get {
+            UserDefaults.standard.data(forKey: readyKey).flatMap { try? JSONDecoder().decode([Ready].self, from: $0) } ?? []
+        }
+        set { UserDefaults.standard.set(try? JSONEncoder().encode(newValue), forKey: readyKey) }
+    }
+
+    /// Sıradaki film. Yenisi hazırlanamadıysa en eski görünen yeniden gelir.
+    static func takeNext() -> OpeningFilm? {
+        // Sistem yer açmak için resimleri silmiş olabilir.
+        var films = ready.filter { FileManager.default.fileExists(atPath: $0.poster.path(percentEncoded: false)) }
+        guard let index = films.firstIndex(where: { !$0.isShown }) ?? films.indices.first,
+            let poster = picture(films[index].poster) else { return nil }
+        var film = films.remove(at: index)
+        film.isShown = true
+        ready = films + [film]
+        let defaults = UserDefaults.standard
+        let shown = (defaults.stringArray(forKey: shownKey) ?? []).filter { $0 != film.name } + [film.name]
+        defaults.set(Array(shown.suffix(200)), forKey: shownKey)
+        let scenes = (0..<film.sceneCount).compactMap { picture(film.scene($0)) }
+        return OpeningFilm(name: film.name, poster: poster.picture, ratio: poster.ratio, scenes: scenes)
+    }
+
+    private static func picture(_ file: URL) -> Scene? {
+        guard let image = UIImage(contentsOfFile: file.path(percentEncoded: false)), image.size.height > 0 else {
             return nil
         }
         return Scene(picture: Image(uiImage: image), ratio: image.size.width / image.size.height)
     }
 
-    /// Sonraki açılış için, henüz görünmemiş en yeni filmi saklar. Hepsi göründüyse en eski görünenden yeniden başlar. Gizli, kilitli ve yetişkin kategorileri katılmaz.
+    /// Sonraki açılışlar için, henüz görünmemiş en yeni filmleri saklar. Hepsi göründüyse en eski görünenden yeniden başlar. Gizli, kilitli ve yetişkin kategorileri katılmaz.
     @MainActor
     static func prepareNext(from model: AppModel) async {
         guard let catalog = model.catalog(of: .movie) else { return }
-        let defaults = UserDefaults.standard
         let adult = Set(model.allCategories(of: .movie).filter(\.isAdult).map(\.id))
-        let ready = defaults.string(forKey: nameKey)
-        let shown = defaults.stringArray(forKey: shownKey) ?? []
+        let shown = UserDefaults.standard.stringArray(forKey: shownKey) ?? []
         let films = catalog.newest.filter { $0.artworkURL != nil && !adult.contains($0.categoryID) }
-        guard !films.isEmpty else {
-            defaults.removeObject(forKey: nameKey)
-            return
-        }
-        // Afişi inmeyen film atlanır.
+        let names = Set(films.map(\.name))
+        // Bu arada gizlenen ya da listeden kalkan film de çıkarılır.
+        ready = ready.filter { names.contains($0.name) }
         let unseen = films.filter { !shown.contains($0.name) }
         let seen = films.filter { shown.contains($0.name) }
             .sorted { (shown.firstIndex(of: $0.name) ?? 0) < (shown.firstIndex(of: $1.name) ?? 0) }
-        for film in (unseen + seen).prefix(4) {
-            if film.name == ready { return }
-            guard let poster = await download(model.artworkURL(of: film), width: 320) else { continue }
-            var info = await model.info(for: film)
-            if info == nil { info = try? await model.titles.film(named: film.name) }
-            var scenes: [Data] = []
-            if let info {
-                for url in await model.titles.scenes(of: info).prefix(3) {
-                    if let scene = await download(url, width: 780) { scenes.append(scene) }
-                }
+        var next: [Ready] = []
+        // Afişi inmeyen film atlanır.
+        for film in (unseen + seen).prefix(readyCount * 2) where next.count < readyCount {
+            if let known = ready.first(where: { $0.name == film.name }) {
+                // Yeni film gelmediyse ekranda duran film hemen yeniden sıraya girmez.
+                if !known.isShown { next.append(known) }
+                continue
             }
+            guard let new = await download(film, from: model) else { continue }
             guard !Task.isCancelled else { return }
-            // Yarım kalırsa eski ad yeni resimlerle görünmesin.
-            defaults.removeObject(forKey: nameKey)
-            do {
-                try poster.write(to: file("afis"), options: .atomic)
-                for (index, scene) in scenes.enumerated() { try scene.write(to: file("sahne\(index)"), options: .atomic) }
-            } catch { return }
-            defaults.set(scenes.count, forKey: sceneCountKey)
-            defaults.set(film.name, forKey: nameKey)
-            return
+            next.append(new)
+            // Uygulama yarıda kapatılırsa inenler kaybolmaz.
+            ready = arranged(next)
         }
+        ready = arranged(next)
+        let kept = Set(ready.map(\.folder))
+        for folder in (try? FileManager.default.contentsOfDirectory(atPath: home.path(percentEncoded: false))) ?? []
+        where !kept.contains(folder) {
+            try? FileManager.default.removeItem(at: home.appending(path: folder))
+        }
+    }
+
+    /// Önce sıradakiler, sonra henüz bakılmayan hazırlar, en sonda görünenlerin yenileri.
+    private static func arranged(_ next: [Ready]) -> [Ready] {
+        let names = Set(next.map(\.name))
+        let others = ready.filter { !names.contains($0.name) }
+        return next + others.filter { !$0.isShown }.prefix(max(0, readyCount - next.count)) + others.filter(\.isShown).suffix(readyCount)
+    }
+
+    @MainActor
+    private static func download(_ film: MediaItem, from model: AppModel) async -> Ready? {
+        guard let poster = await download(model.artworkURL(of: film), width: 320) else { return nil }
+        var info = await model.info(for: film)
+        if info == nil { info = try? await model.titles.film(named: film.name) }
+        var scenes: [Data] = []
+        if let info {
+            for url in await model.titles.scenes(of: info).prefix(3) {
+                if let scene = await download(url, width: 780) { scenes.append(scene) }
+            }
+        }
+        let new = Ready(name: film.name, folder: UUID().uuidString, sceneCount: scenes.count)
+        do {
+            try FileManager.default.createDirectory(at: new.url, withIntermediateDirectories: true)
+            try poster.write(to: new.poster, options: .atomic)
+            for (index, scene) in scenes.enumerated() { try scene.write(to: new.scene(index), options: .atomic) }
+        } catch { return nil }
+        return new
     }
 
     private static func download(_ url: URL?, width: Double) async -> Data? {
