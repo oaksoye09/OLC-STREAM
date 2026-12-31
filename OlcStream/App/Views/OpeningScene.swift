@@ -63,7 +63,7 @@ struct OpeningScene: ViewModifier {
             guard isEnabled, model.lastRefresh != nil else { return }
             // Açılışı yavaşlatmasın diye listeler geldikten sonra hazırlanır.
             repeat {
-                try? await Task.sleep(for: .seconds(8))
+                try? await Task.sleep(for: .seconds(4))
                 guard !Task.isCancelled else { return }
             } while model.isLoading(.movie)
             await OpeningFilm.prepareNext(from: model)
