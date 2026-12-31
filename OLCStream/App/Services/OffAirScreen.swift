@@ -21,6 +21,7 @@ enum OffAirScreen {
     /// Bir karenin üstündeki yazı ve kareleri karşılaştırmaya yarayan küçük gri hâli.
     struct Look: Sendable {
         var isNotice = false
+        var filler = OffAir.Filler.none
         var gray: [UInt8] = []
     }
 
@@ -116,7 +117,9 @@ enum OffAirScreen {
                 }
             var look = Look(gray: gray(frame))
             if (try? handler.perform([request])) != nil {
-                look.isNotice = OffAir.isNotice((request.results ?? []).compactMap { $0.topCandidates(1).first?.string })
+                let lines = (request.results ?? []).compactMap { $0.topCandidates(1).first?.string }
+                look.isNotice = OffAir.isNotice(lines)
+                look.filler = OffAir.filler(lines)
             }
             return look
         }.value

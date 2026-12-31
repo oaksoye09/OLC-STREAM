@@ -201,11 +201,13 @@ struct LivePlayerView: View {
             // Yayın sonradan da kesilebilir, bu yüzden arada bir yine bakılır.
             var waits = [Duration.milliseconds(400), .seconds(2), .seconds(5), .seconds(5), .seconds(5)].makeIterator()
             var frames: [[UInt8]] = []
+            var fillers: [OffAir.Filler] = []
             while true {
                 guard (try? await Task.sleep(for: waits.next() ?? .seconds(60))) != nil, !TVOutput.shared.isOn else { return }
                 guard let look = await playback.look() else { continue }
                 guard !Task.isCancelled else { return }
-                if look.isNotice { return leaveOffAirSource() }
+                fillers = fillers.suffix(3) + [look.filler]
+                if look.isNotice || OffAir.isFiller(fillers) { return leaveOffAirSource() }
                 frames = frames.suffix(3) + [look.gray]
                 if OffAir.isStill(frames) { return leaveStillSource(isBlack: OffAir.isBlack(look.gray)) }
             }
