@@ -119,7 +119,7 @@ private struct GroupChannels: View {
             Button("Kendim sırala", systemImage: "hand.draw") { arranges = true }.glassButton()
             if group.group == .movies {
                 Button("Karıştır", systemImage: "shuffle") { order.mix() }.glassButton(isLit: order.isMixed)
-                Button("A-Z") { order.sortByName() }.glassButton(isLit: !order.isMixed)
+                Button("İPTV sırası") { order.useAccountOrder() }.glassButton(isLit: !order.isMixed)
             }
         }
         .font(.subheadline.weight(.medium))

@@ -45,16 +45,15 @@ extension Catalog {
                 categories: categories, items: items, rows: items.rows(from: groups), variants: groups, seriesGenres: seriesGenres)
             return
         }
-        let sorted = items.sortedByChannelName
         let countries = Dictionary(uniqueKeysWithValues: categories.map { ($0.id, $0.name.countryPrefix) })
-        let ownFilms = sorted.ownFilmChannels(in: categories, films: films)
+        let ownFilms = items.ownFilmChannels(in: categories, films: films)
         func account(_ item: MediaItem) -> String {
             ownFilms.contains(item.id) ? item.sourceID?.uuidString ?? "" : ""
         }
         self.init(
-            categories: categories, items: sorted,
-            rows: sorted.sameChannels { [$0.categoryID, account($0)] },
-            variants: sorted.sameChannels { [countries[$0.categoryID] ?? "", account($0)] }, films: films, series: series)
+            categories: categories, items: items,
+            rows: items.sameChannels { [$0.categoryID, account($0)] },
+            variants: items.sameChannels { [countries[$0.categoryID] ?? "", account($0)] }, films: films, series: series)
     }
 
     /// Hesaplardaki film ve dizilerin adları. Bütün gün tek film oynatan kanallar bunlarla tanınır.
@@ -81,7 +80,7 @@ extension Catalog {
 
 extension [MediaItem] {
     /// Ada göre alfabetik sıra. "TRT 2", "TRT 11"den önce gelir. Ülke öneki sırayı etkilemez.
-    fileprivate var sortedByChannelName: [MediaItem] {
+    var sortedByChannelName: [MediaItem] {
         let turkish = Locale(identifier: "tr_TR")
         // "TABII" ile "Tabii" yan yana durur: hesaplar büyük İ yerine I yazar.
         func key(_ name: String) -> String {

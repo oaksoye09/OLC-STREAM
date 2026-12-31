@@ -17,9 +17,9 @@ import Testing
         catalog.sections.flatMap(\.items).map(\.name)
     }
 
-    @Test func listsSameChannelOnceInAlphabeticalOrder() throws {
+    @Test func listsSameChannelOnceInAccountOrder() throws {
         let catalog = merged([["TRT 11", "TRT 1 HD", "Çay TV", "atv", "TRT 2"], ["TR: ATV FHD", "Cem TV", "TR | TRT1 4K"]])
-        #expect(names(catalog) == ["atv", "Cem TV", "Çay TV", "TRT 1 HD", "TRT 2", "TRT 11"])
+        #expect(names(catalog) == ["TRT 11", "TRT 1 HD", "Çay TV", "atv", "TRT 2", "Cem TV"])
 
         let channel = try #require(catalog.search("trt 1 hd").first)
         let variants = catalog.variants(of: channel)
@@ -32,10 +32,10 @@ import Testing
 
     @Test func singleAccountListsQualitiesOnce() throws {
         let catalog = merged([["Kanal D", "atv HD", "atv 4K"]])
-        #expect(names(catalog) == ["atv HD", "Kanal D"])
+        #expect(names(catalog) == ["Kanal D", "atv HD"])
         let channel = try #require(catalog.search("atv").first)
         #expect(catalog.variants(of: channel).map(\.quality) == [.hd, .ultraHD])
-        #expect(names(merged([["Kanal D", "atv"]])) == ["atv", "Kanal D"])
+        #expect(names(merged([["Kanal D", "atv"]])) == ["Kanal D", "atv"])
     }
 
     /// Kalite adın başında da sonunda da yazılabilir.

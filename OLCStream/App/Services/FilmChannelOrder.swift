@@ -33,7 +33,7 @@ final class FilmChannelOrder {
         if isMixed { seed = .random(in: .min ... .max) }
     }
 
-    func sortByName() {
+    func useAccountOrder() {
         isMixed = false
         UserDefaults.standard.set(false, forKey: Self.storageKey)
     }

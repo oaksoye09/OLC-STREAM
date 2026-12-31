@@ -14,17 +14,16 @@ import Testing
         return (id, Catalog(categories: [MediaCategory(id: "k", name: category)], items: items))
     }
 
-    @Test func oyuncuKanalıHerHesaptaAyrıSatırdaAltAlta() throws {
+    @Test func oyuncuKanalıHerHesaptaAyrıSatırda() throws {
         let catalog = Catalog(merging: [
             account(paris, category: "OYUNCULAR", channels: ["TR: Brad Pitt", "TR: Arnold Schwarzenegger"]),
             account(ev, category: "TR | Oyuncular", channels: ["HD: ARNOLD SCHWARZENEGGER", "FHD: ARNOLD SCHWARZENEGGER"]),
         ])
         let items = try #require(catalog.sections.first).items
-        #expect(items.map(\.sourceID) == [paris, ev, paris])
-        #expect(items.map(\.name.localizedLowercase).prefix(2).allSatisfy { $0.contains("arnold") })
+        #expect(items.map(\.sourceID) == [paris, paris, ev])
         // Aynı hesabın iki kalitesi aynı filmi oynatır, birleşik kalır.
         #expect(catalog.variants(of: items[0]).count == 1)
-        #expect(catalog.variants(of: items[1]).count == 2)
+        #expect(catalog.variants(of: items[2]).count == 2)
     }
 
     @Test func oyuncuKanalıBaşkaKategorideDeBirleşmez() {
@@ -112,29 +111,32 @@ import Testing
         #expect(sport == ["B**n Sp*rts 1 FHD", "TR: beIN SPORTS 2 HD", "beINSPORTS 3", "beIN MAX 1", "beIN Sports Haber", "A Spor", "S Sport", "TRT Spor"])
     }
 
-    @Test func strayChannelsLeaveSportsAndCapitalsSortTogether() throws {
+    @Test func strayChannelsLeaveSports() throws {
         let names = ["TR: TABII SPOR 3 HD", "TR: Tabii Çocuk", "TR: Tabii Spor 1", "HD: TABII SPOR 10", "TR: Tabii Spor 4", "Viasat Sport", "Discovery"]
         let catalog = Catalog(merging: [account(paris, category: "TR: Spor", channels: names)])
         func shown(_ group: LiveGroup) -> [String]? { catalog.liveSections.first { $0.group == group }?.channels.map(\.name) }
-        #expect(shown(.sport) == ["TR: Tabii Spor 1", "TR: TABII SPOR 3 HD", "TR: Tabii Spor 4", "HD: TABII SPOR 10", "Viasat Sport"])
+        #expect(shown(.sport) == ["TR: TABII SPOR 3 HD", "TR: Tabii Spor 1", "HD: TABII SPOR 10", "TR: Tabii Spor 4", "Viasat Sport"])
         #expect(shown(.kids) == ["TR: Tabii Çocuk"])
         #expect(shown(.documentary) == ["Discovery"])
     }
 
-    @Test func providersDecideTheCategoryTogether() throws {
-        let third = UUID()
-        let catalog = Catalog(merging: [
-            account(paris, category: "TR: Ulusal", channels: ["TR: Kudüs TV", "NOW ʜᴅ 1080", "TR: Now TV", "TR: NTV", "Meclis TV", "TR: Lalegül TV"]),
-            account(ev, category: "Dini", channels: ["Kudüs TV HD", "Lalegül TV"]),
-            account(third, category: "Haber", channels: ["NTV HD"]),
-            account(UUID(), category: "Ulusal", channels: ["Lalegül TV"]),
-        ])
-        func shown(_ group: LiveGroup) -> [String]? {
-            catalog.liveSections.first { $0.group == group }?.channels.compactMap(\.name.channelKey).sorted()
+    /// Listede önde duran hesap hem kanalın yerini hem sırasını belirler.
+    @Test func firstAccountDecidesPlaceAndOrder() throws {
+        let first = account(paris, category: "TR: Ulusal", channels: ["TR: Now TV", "TR: NTV", "SD: Kanal D", "TR: ATV"])
+        let second = account(ev, category: "Haber", channels: ["Halk TV", "NTV HD"])
+        let third = account(UUID(), category: "Ulusal", channels: ["Beyaz TV", "ATV HD", "Kanal D HD", "NOW ʜᴅ 1080", "Halk TV"])
+        func shown(_ group: LiveGroup, _ accounts: [(sourceID: UUID, catalog: Catalog)]) -> [String]? {
+            Catalog(merging: accounts).liveSections.first { $0.group == group }?.channels.compactMap(\.name.channelKey)
         }
-        // Lalegül'ü iki hesap Ulusal'a, biri Dini'ye koymuş.
-        #expect(shown(.national) == ["lalegultv", "meclistv", "now"])
-        #expect(shown(.religion) == ["kudustv"])
-        #expect(shown(.news) == ["ntv"])
+        #expect(shown(.national, [first, second, third]) == ["now", "ntv", "kanald", "atv", "beyaztv"])
+        #expect(shown(.news, [first, second, third]) == ["halktv"])
+        #expect(shown(.national, [second, third, first]) == ["beyaztv", "atv", "kanald", "now"])
+        #expect(shown(.news, [second, third, first]) == ["halktv", "ntv"])
+    }
+
+    @Test func beinSportsStayFirstInSports() {
+        let names = ["TR: Tivibu Spor", "TR: beIN Sports 2", "TR: beIN Sports Haber", "TR: beIN Sports 1", "TR: A Spor"]
+        let sport = Catalog(merging: [account(paris, category: "Spor", channels: names)]).liveSections.first { $0.group == .sport }
+        #expect(sport?.channels.map(\.name) == ["TR: beIN Sports 1", "TR: beIN Sports 2", "TR: beIN Sports Haber", "TR: Tivibu Spor", "TR: A Spor"])
     }
 }

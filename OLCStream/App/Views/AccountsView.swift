@@ -151,7 +151,7 @@ struct AccountListView: View {
                 .onMove { model.moveAccounts(from: $0, to: $1) }
                 Button("Hesap ekle", systemImage: "plus") { showsAddSource = true }
             } footer: {
-                Text("Bütün hesapların kanalları aynı kategorilerde birleşir. Parolan yalnızca bu telefonda saklanır ve sadece kendi sunucuna gönderilir. Düzenlemek için hesaba dokun, silmek için sola kaydır. Sıralamak için basılı tutup sürükle: aynı kanal birkaç hesaptaysa üstteki hesabın adı ve resmi görünür.")
+                Text("Bütün hesapların kanalları aynı kategorilerde birleşir. Parolan yalnızca bu telefonda saklanır ve sadece kendi sunucuna gönderilir. Düzenlemek için hesaba dokun, silmek için sola kaydır. Sıralamak için basılı tutup sürükle: Canlı'da her kategoride önce üstteki hesabın kanalları gelir, aynı kanal birkaç hesaptaysa onun adı ve resmi görünür.")
             }
             if model.liveAccounts.count > 1 {
                 NavigationLink { AccountCompareView() } label: {
