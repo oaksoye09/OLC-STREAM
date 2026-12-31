@@ -19,7 +19,7 @@ struct EnhancementRows: View {
             row("Çözünürlük Yükseltme", symbol: "arrow.up.left.and.arrow.down.right", limit: limits.size) {
                 toggle("Çözünürlük Yükseltme", $plan.enlarges, limit: limits.size)
             }
-            row("Renk İyileştirme", symbol: "circle.lefthalf.filled", limit: limits.color) {
+            row("Renk İyileştirme", symbol: "circle.lefthalf.filled", limit: limits.color, note: limits.colorNote) {
                 ChoiceStepper(title: "renk", choices: EnhancementColor.allCases, choice: $plan.color, name: \.name)
             }
             if plan.color != .off {

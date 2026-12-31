@@ -77,8 +77,10 @@ struct MixCarousel<Item: Identifiable, Accessory: View, Card: View>: View where 
         let ids = items.map(\.id)
         // Kartlar yenilenince ortadaki listeden çıkmış olabilir, o zaman baştaki geçerlidir.
         let current = centered.flatMap { ids.contains($0) ? $0 : nil } ?? ids.first
-        // Derleyici uzun zinciri tek parça çözemez, ikiye bölünür.
-        tracked(cards(current: current, ids: ids), current: current, ids: ids)
+        // Derleyici uzun zinciri tek parça çözemez, bölünür.
+        let linked = linkedToWindow(cards(current: current, ids: ids), ids: ids)
+        let followed = tracked(linked, current: current, ids: ids)
+        timed(followed, current: current, ids: ids)
             .onChange(of: isTabVisible) {
                 // Küçük pencerede oynayan ve kullanıcının durdurduğu ya da sabitlediği kart yerinde kalır.
                 guard isTabVisible, startsFresh, hasPlayed, !isHeld, !isStopped, !floating.isOn, ids.count > 1 else { return }
@@ -120,17 +122,39 @@ struct MixCarousel<Item: Identifiable, Accessory: View, Card: View>: View where 
         }
     }
 
+    private func timed(_ content: some View, current: String?, ids: [String]) -> some View {
+        let turn = Turn(centered: current, isActive: isActive, ids: ids, seconds: chosenSeconds, rests: rests || isStaying)
+        return content
+            .onReceive(NotificationCenter.default.publisher(for: .previewStarted)) { note in
+                previewStarted(note.object as? String, current: current)
+            }
+            .onReceive(NotificationCenter.default.publisher(for: .channelPreviewFailed)) { note in
+                previewFailed(note.object as? String, current: current, ids: ids)
+            }
+            .task(id: turn) { await waitForTurn(from: current, in: ids) }
+    }
+
     private func tracked(_ content: some View, current: String?, ids: [String]) -> some View {
+        content
+            .onAppear { isOpening = false }
+            .onReceive(NotificationCenter.default.publisher(for: .channelWillOpen)) { _ in isOpening = true }
+            .onChange(of: ids) { old, new in itemsChanged(from: old, to: new) }
+            .onChange(of: current) {
+                started = nil
+                floating.disarm(owner)
+            }
+            .onChange(of: isActive) {
+                started = nil
+                if !isActive { floating.disarm(owner) }
+            }
+            .onDisappear { floating.disarm(owner) }
+            .onChange(of: scenePhase) { _, phase in phaseChanged(to: phase, current: current) }
+    }
+
+    private func linkedToWindow(_ content: some View, ids: [String]) -> some View {
         content
             .onChange(of: isStaying) {
                 if floating.owner == owner { floating.setHeld(isStaying) }
-            }
-            .onAppear { isOpening = false }
-            .onReceive(NotificationCenter.default.publisher(for: .channelWillOpen)) { _ in isOpening = true }
-            .onChange(of: ids) { old, ids in
-                // Kalınan kart yeni listede de varsa, ya da yalnızca sona kart eklendiyse yerinde durur.
-                if let centered, ids.contains(centered), isStaying || ids.starts(with: old) { return }
-                centered = ids.first
             }
             .onChange(of: isStopped) {
                 if isStopped { stopped() }
@@ -143,58 +167,61 @@ struct MixCarousel<Item: Identifiable, Accessory: View, Card: View>: View where 
             .onChange(of: windowTour?.isAudible) { _, isAudible in
                 if floating.owner == owner, let isAudible { floating.setAudible(isAudible) }
             }
-            .onChange(of: current) {
-                started = nil
+    }
+
+    /// Kalınan kart yeni listede de varsa, ya da yalnızca sona kart eklendiyse yerinde durur.
+    private func itemsChanged(from old: [String], to ids: [String]) {
+        if let centered, ids.contains(centered), isStaying || ids.starts(with: old) { return }
+        centered = ids.first
+    }
+
+    private func previewStarted(_ id: String?, current: String?) {
+        guard let current, id == current else { return }
+        started = current
+        hasPlayed = true
+        if startsFresh { SeenCards.remember(current, in: section) }
+        if isActive, let windowTour { floating.arm(windowTour, id: current, owner: owner) }
+    }
+
+    /// Kapalı kanalın önünde beklenmez.
+    private func previewFailed(_ id: String?, current: String?, ids: [String]) {
+        guard isActive, id == current, ids.count > 1, !isStaying || started != current else { return }
+        advance(from: current, in: ids)
+    }
+
+    private func waitForTurn(from current: String?, in ids: [String]) async {
+        guard isActive, !rests, !isStaying, ids.count > 1 else { return }
+        if chosenSeconds > 0, waitsForPlayback {
+            // Açılmayan yayının önünde 8 saniyeden çok beklenmez.
+            for _ in 0..<80 {
+                if started == current { break }
+                guard (try? await Task.sleep(for: .milliseconds(100))) != nil else { return }
+            }
+        }
+        let wait: Duration = chosenSeconds > 0 ? .seconds(chosenSeconds) : pause
+        guard (try? await Task.sleep(for: wait)) != nil else { return }
+        advance(from: current, in: ids)
+    }
+
+    private func phaseChanged(to phase: ScenePhase, current: String?) {
+        if phase == .active {
+            RadioPlayer.shared.endLockTour()
+            if isActive, let onAir = playing() { centered = onAir }
+            // Kendiliğinden açılan pencere dönünce kapanır, kartlar kaldığı yerden sürer. Beğenilip kalınan yayın açık kalır.
+            if floating.owner == owner, floating.openedItself, !floating.isHeld || isStaying { floating.stop() }
+        }
+        guard phase == .background, !floating.isOn, isTabVisible, !isOpening, !isStopped else { return }
+        guard floating.armedOwner == owner else { return continueWithSound(from: current) }
+        // Ana ekrana çıkınca pencere açılır. Ekran kilitlendiyse açılmaz, o zaman yalnızca ses sürer.
+        let time = UIApplication.shared.beginBackgroundTask()
+        Task {
+            try? await Task.sleep(for: .seconds(1))
+            if UIApplication.shared.applicationState == .background, !floating.adoptOpenWindow(owner) {
                 floating.disarm(owner)
+                continueWithSound(from: current)
             }
-            .onChange(of: isActive) {
-                started = nil
-                if !isActive { floating.disarm(owner) }
-            }
-            .onDisappear { floating.disarm(owner) }
-            .onChange(of: scenePhase) { _, phase in
-                if phase == .active {
-                    RadioPlayer.shared.endLockTour()
-                    if isActive, let onAir = playing() { centered = onAir }
-                    // Kendiliğinden açılan pencere dönünce kapanır, kartlar kaldığı yerden sürer. Beğenilip kalınan yayın açık kalır.
-                    if floating.owner == owner, floating.openedItself, !floating.isHeld || isStaying { floating.stop() }
-                }
-                guard phase == .background, !floating.isOn, isTabVisible, !isOpening, !isStopped else { return }
-                guard floating.armedOwner == owner else { return continueWithSound(from: current) }
-                // Ana ekrana çıkınca pencere açılır. Ekran kilitlendiyse açılmaz, o zaman yalnızca ses sürer.
-                let time = UIApplication.shared.beginBackgroundTask()
-                Task {
-                    try? await Task.sleep(for: .seconds(1))
-                    if UIApplication.shared.applicationState == .background, !floating.adoptOpenWindow(owner) {
-                        floating.disarm(owner)
-                        continueWithSound(from: current)
-                    }
-                    UIApplication.shared.endBackgroundTask(time)
-                }
-            }
-            .onReceive(NotificationCenter.default.publisher(for: .previewStarted)) { ready in
-                guard let current, ready.object as? String == current else { return }
-                started = current
-                hasPlayed = true
-                if startsFresh { SeenCards.remember(current, in: section) }
-                if isActive, let windowTour { floating.arm(windowTour, id: current, owner: owner) }
-            }
-            // Kapalı kanalın önünde beklenmez.
-            .onReceive(NotificationCenter.default.publisher(for: .channelPreviewFailed)) { failed in
-                if isActive, !isStaying || started != current, ids.count > 1, failed.object as? String == current { advance(from: current, in: ids) }
-            }
-            .task(id: Turn(centered: current, isActive: isActive, ids: ids, seconds: chosenSeconds, rests: rests || isStaying)) {
-                guard isActive, !rests, !isStaying, ids.count > 1 else { return }
-                if chosenSeconds > 0, waitsForPlayback {
-                    // Açılmayan yayının önünde 8 saniyeden çok beklenmez.
-                    for _ in 0..<80 {
-                        if started == current { break }
-                        guard (try? await Task.sleep(for: .milliseconds(100))) != nil else { return }
-                    }
-                }
-                guard (try? await Task.sleep(for: chosenSeconds > 0 ? .seconds(chosenSeconds) : pause)) != nil else { return }
-                advance(from: current, in: ids)
-            }
+            UIApplication.shared.endBackgroundTask(time)
+        }
     }
 
     private func holdButton(_ current: String?) -> some View {

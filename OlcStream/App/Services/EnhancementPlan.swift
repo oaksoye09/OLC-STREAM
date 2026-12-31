@@ -144,6 +144,8 @@ struct EnhancementLimits {
     var frameChange: String?
     /// Kare hızı açık ama telefon ara kareyi bir süreliğine bıraktı.
     var framesNote: String?
+    /// Renk çalışır ama bir bedeli var.
+    var colorNote: String?
 
     init() {}
 
@@ -161,7 +163,7 @@ struct EnhancementLimits {
             (frames, size, color, sharpness) = (reason, reason, reason, reason)
             return
         }
-        if engine == .vlc { (color, sharpness) = ("VLC'de telefonu ısıtıyor", "VLC desteklemiyor") }
+        if engine == .vlc { (colorNote, sharpness) = ("VLC'de telefonu ısıtabilir", "VLC desteklemiyor") }
         hasSharpnessStrength = engine != .mdk
         if let embedded, !embedded.boosts {
             frames = "\(engine.shortName) desteklemiyor"
