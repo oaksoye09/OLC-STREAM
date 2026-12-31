@@ -17,7 +17,7 @@ final class FilmChannelOrder {
         didSet { UserDefaults.standard.set(first, forKey: Self.firstKey) }
     }
     private var seed = UInt64.random(in: .min ... .max)
-    @ObservationIgnored private var known: [LiveGroup: (key: String, channels: [MediaItem])] = [:]
+    @ObservationIgnored private var known: [String: (key: String, channels: [MediaItem])] = [:]
 
     private init() {}
 
@@ -33,16 +33,24 @@ final class FilmChannelOrder {
         if isMixed { seed = .random(in: .min ... .max) }
     }
 
-    func useAccountOrder() {
+    /// Kategorinin kullanıcı sıralamasını siler, kanallar hesapların sırasına döner.
+    func useAccountOrder(in section: Catalog.LiveSection) {
+        let ids = Set(section.channels.map(\.id))
+        first.removeAll(where: ids.contains)
+        guard section.group == .movies else { return }
         isMixed = false
         UserDefaults.standard.set(false, forKey: Self.storageKey)
+    }
+
+    func isAccountOrder(in section: Catalog.LiveSection) -> Bool {
+        !(isMixed && section.group == .movies) && chosen(in: section.channels).isEmpty
     }
 
     func arranged(_ section: Catalog.LiveSection) -> [MediaItem] {
         let isMixed = isMixed && section.group == .movies
         guard isMixed || !first.isEmpty else { return section.channels }
         let key = "\(isMixed ? seed : 0) \(first.joined(separator: " ")) \(section.channels.count) \(section.channels.first?.id ?? "") \(section.channels.last?.id ?? "")"
-        if let known = known[section.group], known.key == key { return known.channels }
+        if let known = known[section.id], known.key == key { return known.channels }
         let chosen = chosen(in: section.channels)
         let ids = Set(chosen.map(\.id))
         // Bölümlerin sırası karıştırınca da korunur: önce sinema, sonra oyuncular, en sonda diziler.
@@ -51,7 +59,7 @@ final class FilmChannelOrder {
             return isMixed ? part.mixedByName(seed: seed) : part
         }
         let channels = chosen + others
-        known[section.group] = (key, channels)
+        known[section.id] = (key, channels)
         return channels
     }
 

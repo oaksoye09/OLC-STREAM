@@ -25,7 +25,7 @@ struct ArrangeView: View {
     init(kind: MediaKind, catalog: Catalog, model: AppModel) {
         self.kind = kind
         let groups = kind == .live
-            ? catalog.liveSections.map { Row(id: $0.group.rawValue, name: $0.group.rawValue) }
+            ? catalog.liveSections.map { Row(id: $0.id, name: $0.title) }
             : catalog.genres.map { Row(id: $0.genre.rawValue, name: $0.genre.rawValue) }
         let categories = catalog.sections.map { Row(id: $0.category.id, name: $0.category.name) }
         _groups = State(initialValue: groups.arranged(by: model.order(of: .groups, in: kind), id: \.id))

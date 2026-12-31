@@ -113,7 +113,7 @@ struct LibraryView: View {
     /// En son izlenen kanal, yoksa listenin ilk kanalı.
     private func firstChannel(_ catalog: Catalog) -> MediaItem? {
         if let last = model.recents.first(where: { catalog.section(containing: $0) != nil }) { return last }
-        let groups = catalog.liveSections.arranged(by: model.order(of: .groups, in: .live), id: \.group.rawValue)
+        let groups = catalog.liveSections.arranged(by: model.order(of: .groups, in: .live), id: \.id)
         return groups.first { $0.group != .radio }?.channels.first
     }
 
@@ -254,7 +254,7 @@ private struct CatalogList: View {
 
     /// Ana kategoriler, kullanıcının verdiği sırayla.
     private var liveGroups: [Catalog.LiveSection] {
-        catalog.liveSections.arranged(by: model.order(of: .groups, in: kind), id: \.group.rawValue)
+        catalog.liveSections.arranged(by: model.order(of: .groups, in: kind), id: \.id)
     }
 
     @AppStorage(LiveSettings.genres) private var showsGenres = true

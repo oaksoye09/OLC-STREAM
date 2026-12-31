@@ -243,6 +243,8 @@ public enum LiveGroup: String, CaseIterable, Sendable {
         let parts = words(name).flatMap(parts)
         guard let bein = parts.firstIndex(where: { $0.hasPrefix("bein") }) else { return 2 }
         let rest = parts[(bein + 1)...].drop { $0 == "sport" || $0 == "sports" || $0 == "spor" }
+        // "beIN Sports 4K" dördüncü kanal değildir.
+        if rest.dropFirst().first == "k" { return 1 }
         return rest.first.flatMap { Int($0) }.map { $0 < 10 } == true ? 0 : 1
     }
 

@@ -21,7 +21,10 @@ public struct Catalog: Sendable {
     }
 
     public struct LiveSection: Identifiable, Sendable {
-        public var id: LiveGroup { group }
+        /// Ortak kategoride türün adı, hesabın kendi kategorisinde adının anahtarı.
+        public let id: String
+        /// Ortak kategori: "Ulusal", "Spor". Adı bunlardan birine uymayan kategori kendi adıyla listelenir ve `other` olur.
+        public let title: String
         public let group: LiveGroup
         public let sections: [Section]
 
@@ -29,6 +32,16 @@ public struct Catalog: Sendable {
         public let channels: [MediaItem]
         /// Film ve dizide `channels`ın bölümleri, sırasıyla: sinema kanalları, film adlılar, oyuncular, diziler. Ötekilerde tek bölümdür.
         public let parts: [[MediaItem]]
+
+        init(_ group: LiveGroup, sections: [Section], parts: [[MediaItem]]) {
+            (id, title, self.group) = (group.rawValue, group.rawValue, group)
+            (self.sections, self.parts, channels) = (sections, parts, parts.flatMap { $0 })
+        }
+
+        init(id: String, title: String, sections: [Section], channels: [MediaItem]) {
+            (self.id, self.title, group) = ("kategori:" + id, title, .other)
+            (self.sections, self.parts, self.channels) = (sections, [channels], channels)
+        }
     }
 
     public static let uncategorizedID = "_diger"
@@ -172,32 +185,23 @@ public struct Catalog: Sendable {
             guard own != .abroad, own != .radio, variantsByID[item.id] != nil else { return own }
             return leading(item)?.group ?? own
         }
-        /// Önce hesapların verdiği kategori, en son kanalın adı.
-        func group(of item: MediaItem) -> LiveGroup {
-            let id = sectionID(item)
-            let own = candidates[id] ?? []
+        /// Kanalın ortak kategorisi. Hesabın kategorisi bunlardan birine uymuyorsa boştur, kanal o kategoride kalır.
+        func group(of item: MediaItem) -> LiveGroup? {
             if let placed = placed(item) { return agreed(item, placed: placed) }
-            guard isLive, !adult.contains(id) else { return .other }
-            for variant in variantsByID[item.id] ?? [] {
-                if let known = candidates[sectionID(variant)], known.count == 1, own.isEmpty || own.contains(known[0]) {
-                    return own.isEmpty ? agreed(variant, placed: known[0]) : known[0]
-                }
-            }
-            let name = named(item)
-            // "Sinema ve Belgesel" gibi kategorilerde adı başka bir şey söylemeyen kanal filmlerle listelenir.
-            if own.contains(.movies) { return name.flatMap { own.contains($0) ? $0 : nil } ?? .movies }
-            return name ?? own.first ?? (filmSections.contains(id) ? .movies : .other)
+            let id = sectionID(item)
+            if filmSections.contains(id) { return .movies }
+            return id == Self.uncategorizedID ? named(item) : nil
         }
-        let groups = Dictionary(items.map { ($0.id, group(of: $0)) }, uniquingKeysWith: { first, _ in first })
-        // Bütün kanalları aynı türden olan kategori de o türün altında durur.
-        let byGroup = Dictionary(grouping: sections) { section -> LiveGroup in
-            let usual = candidates[section.id].flatMap { $0.count == 1 ? $0[0] : nil } ?? .other
-            guard let first = section.items.first.flatMap({ groups[$0.id] }) else { return usual }
-            return section.items.allSatisfy { groups[$0.id] == first } ? first : usual
+        var channels: [LiveGroup: [MediaItem]] = [:]
+        var ownChannels: [String: [MediaItem]] = [:]
+        for item in isLive ? items : [] {
+            if let group = group(of: item) { channels[group, default: []].append(item) } else { ownChannels[sectionID(item), default: []].append(item) }
         }
-        let channels = Dictionary(grouping: items) { groups[$0.id] ?? .other }
+        let byGroup = Dictionary(grouping: isLive ? sections : []) { section -> LiveGroup? in
+            filmSections.contains(section.id) ? .movies : candidates[section.id].flatMap { $0.count == 1 ? $0[0] : nil }
+        }
         let categoryNames = Dictionary(uniqueKeysWithValues: isLive ? sections.map { ($0.id, $0.category.name) } : [])
-        liveSections = LiveGroup.allCases.compactMap { group in
+        let shared = LiveGroup.allCases.compactMap { group -> LiveSection? in
             guard let channels = channels[group] else { return nil }
             // Her kategoride önce ilk hesabın kanalları kendi sırasıyla, sonra ötekilerde fazladan olanlar. Radyolar alfabetik.
             let ordered = group == .radio ? channels.sortedByChannelName : channels.map { item in
@@ -207,20 +211,32 @@ public struct Catalog: Sendable {
             .sorted { ($0.element.position, $0.offset) < ($1.element.position, $1.offset) }
             .map(\.element.item)
             let listed = onePerTitle(once(ordered))
+            var parts = [listed]
             if group == .sport {
-                // beIN Sports 1, 2, 3 en başta, öteki beIN'ler arkasında.
+                // beIN Sports 1, 2, 3 en başta, öteki beIN'ler arkasında. Kendi içlerinde yine hesapların sırasıyla.
                 let ranked = Dictionary(grouping: listed) { LiveGroup.beinRank($0.name) }
-                let channels = ranked.keys.sorted().flatMap { $0 == 0 ? (ranked[$0] ?? []).sortedByChannelName : ranked[$0] ?? [] }
-                return LiveSection(group: group, sections: byGroup[group] ?? [], channels: channels, parts: [channels])
+                parts = [ranked.keys.sorted().flatMap { ranked[$0] ?? [] }]
+            } else if group == .movies {
+                let byPart = Dictionary(grouping: listed) {
+                    FilmPart(channel: $0.name, category: categoryNames[sectionID($0)] ?? "", films: films, series: series)
+                }
+                parts = FilmPart.allCases.compactMap { byPart[$0] }
             }
-            guard group == .movies else {
-                return LiveSection(group: group, sections: byGroup[group] ?? [], channels: listed, parts: [listed])
-            }
-            let byPart = Dictionary(grouping: listed) {
-                FilmPart(channel: $0.name, category: categoryNames[sectionID($0)] ?? "", films: films, series: series)
-            }
-            let parts = FilmPart.allCases.compactMap { byPart[$0] }
-            return LiveSection(group: group, sections: byGroup[group] ?? [], channels: parts.flatMap { $0 }, parts: parts)
+            return LiveSection(group, sections: byGroup[group] ?? [], parts: parts)
+        }
+        // Kalan kategoriler hesaptaki adıyla. "TR: Tabii" ile "TABII HD" tek kategori olur.
+        var ownKeys: [String] = []
+        var ownSections: [String: [Section]] = [:]
+        for section in isLive ? sections : [] where ownChannels[section.id] != nil {
+            let key = section.category.name.sharedCategoryKey ?? section.id
+            if ownSections[key] == nil { ownKeys.append(key) }
+            ownSections[key, default: []].append(section)
+        }
+        liveSections = shared + ownKeys.map { key in
+            let sections = ownSections[key] ?? []
+            let channels = sections.flatMap { ownChannels[$0.id] ?? [] }.sorted { (positions[$0.id] ?? .max) < (positions[$1.id] ?? .max) }
+            let name = sections.first.map { $0.id == Self.uncategorizedID ? "Kategorisiz" : $0.category.name.sharedCategoryName }
+            return LiveSection(id: key, title: name ?? key, sections: sections, channels: onePerTitle(once(channels)))
         }
 
         let listedOnce = once(items)
@@ -310,6 +326,12 @@ public struct Catalog: Sendable {
     public func added(after date: Int) -> [MediaItem] {
         let new = searchable.lazy.map(\.item).filter { ($0.addedAt ?? 0) > date }
         return oncePerTitle(new.sorted { ($0.addedAt ?? 0) > ($1.addedAt ?? 0) })
+    }
+
+    /// Türün kanalları, ardından kendi adıyla listelenen kategorilerdeki aynı türden kanallar: "Exxen" içindeki "Exxen Spor 1".
+    public func channels(in group: LiveGroup) -> [MediaItem] {
+        let own = liveSections.filter { $0.group == .other }.flatMap(\.channels).filter { LiveGroup(channelName: $0.name) == group }
+        return oncePerTitle((liveSections.first { $0.group == group }?.channels ?? []) + own)
     }
 
     public func item(id: String) -> MediaItem? {

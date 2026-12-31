@@ -229,7 +229,7 @@ extension AppModel {
     }
 
     func liveChannels(in group: LiveGroup) -> [MediaItem] {
-        catalog(of: .live)?.liveSections.first { $0.group == group }?.channels ?? []
+        catalog(of: .live)?.channels(in: group) ?? []
     }
 
     /// Spor ve ulusal kanallar, aynı ad bir kez.

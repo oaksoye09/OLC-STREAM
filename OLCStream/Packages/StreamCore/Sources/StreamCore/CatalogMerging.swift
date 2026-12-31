@@ -196,7 +196,9 @@ extension String {
     var channelKey: String? {
         let words = channelWords
         guard !words.isEmpty else { return nil }
-        let key = words.joined().searchKey
+        var key = words.joined().searchKey
+        // "beIN Sport 1" ile "beIN Sports 1" aynı kanaldır.
+        if key.hasPrefix("beinsport"), !key.hasPrefix("beinsports") { key = "beinsports" + key.dropFirst("beinsport".count) }
         return LiveGroup.namesWithOptionalTV.contains(key) ? String(key.dropLast(2)) : key
     }
 
@@ -211,6 +213,33 @@ extension String {
         if words.count > 1 { keys.append(words.joined().titleKey) }
         if words.count > 2, let last = words.last, Int(last) != nil { keys.append(words.dropLast().joined().titleKey) }
         return keys.filter { $0.count >= Self.shortestFilmKey }
+    }
+
+    /// Kategori adındaki, kategoriyi ayırmayan sözler.
+    private static let categoryFillers: Set<String> = ["tr", "kanal", "kanallar", "kanallari", "channel", "channels", "paket", "paketi"]
+
+    /// Hesapların aynı kategorisini birleştiren ad: "TR: TABII 4K", "Tabii Kanalları" ve "TABII" için "tabii".
+    var sharedCategoryKey: String? {
+        let words = plainLetters.searchKey.split { !($0.isLetter || $0.isNumber || $0 == "+" || $0 == "&") }.map(String.init)
+        let telling = words.filter { !Self.categoryFillers.contains($0) }
+        let name = telling.filter { !Self.qualityWords.contains($0) }
+        let key = (name.isEmpty ? telling : name).joined()
+        return key.isEmpty ? categoryKey : key
+    }
+
+    /// Kategorinin ekranda görünen adı, başındaki "TR:" ve süsler olmadan.
+    var sharedCategoryName: String {
+        func trimmed(_ text: Substring) -> Substring {
+            var text = text.drop { !($0.isLetter || $0.isNumber) }
+            while let last = text.last, !(last.isLetter || last.isNumber || "+)!".contains(last)) { text.removeLast() }
+            return text
+        }
+        var name = trimmed(self[...])
+        if name.prefix(2).lowercased() == "tr", let next = name.dropFirst(2).first, !(next.isLetter || next.isNumber) {
+            let rest = trimmed(name.dropFirst(2))
+            if !rest.isEmpty { name = rest }
+        }
+        return name.isEmpty ? self : String(name)
     }
 
     /// "TR | SPOR", "[TR] Spor" ve "spor" aynı anahtarı verir.
