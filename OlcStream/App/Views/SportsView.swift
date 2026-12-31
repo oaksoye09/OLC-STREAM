@@ -237,7 +237,7 @@ struct SportsView: View {
 
     private func loadCalendar() {
         phone.refreshStatus()
-        calendarMatches = phone.matches(teams: sports.teams)
+        Task { calendarMatches = await phone.matches(teams: sports.teams) }
     }
 
     private var calendarSection: some View {

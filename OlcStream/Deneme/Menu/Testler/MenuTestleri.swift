@@ -177,6 +177,28 @@ final class MenuTestleri: XCTestCase {
         save("ana-basa-donus", app)
     }
 
+    /// Sekmeler art arda hızla gezilince her sayfa yerine gelir, dönülen sekme de çalışır.
+    @MainActor
+    func testHizliSekmeler() {
+        let app = open("ana")
+        XCTAssert(app.buttons["Ana sayfa"].firstMatch.waitForExistence(timeout: 30))
+        for _ in 0..<2 {
+            for name in ["Film", "Dizi", "Radyo", "Kamera", "Spor", "Canlı", "Ana sayfa"] {
+                let tab = app.buttons["sekme-\(name)"].firstMatch
+                XCTAssert(tab.waitForExistence(timeout: 10), name)
+                tab.tap()
+                XCTAssert(tab.isSelected, name)
+            }
+        }
+        save("sekmeler-ana", app)
+        app.buttons["sekme-Spor"].firstMatch.tap()
+        XCTAssert(app.staticTexts["Favori takımlar"].firstMatch.waitForExistence(timeout: 10))
+        app.buttons["sekme-Film"].firstMatch.tap()
+        save("sekmeler-film", app)
+        app.buttons["sekme-Ana sayfa"].firstMatch.tap()
+        XCTAssert(app.buttons["Netflix"].firstMatch.waitForExistence(timeout: 10))
+    }
+
     @MainActor
     func testNeIzlesem() {
         let app = open("ana")

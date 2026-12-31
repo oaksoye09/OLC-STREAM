@@ -208,7 +208,7 @@ private struct FreePlayer: View {
         case .stream(let url):
             SilentChannel(
                 item: MediaItem(id: card.id, kind: .live, name: card.title, categoryID: "ucretsiz", directURL: url),
-                delay: .milliseconds(300), hasSound: hasSound
+                delay: PreviewSound.settling, hasSound: hasSound
             )
             .allowsHitTesting(false)
             .accessibilityHidden(true)

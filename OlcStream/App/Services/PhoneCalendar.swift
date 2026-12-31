@@ -88,8 +88,15 @@ final class PhoneCalendar {
     }
 
     /// Takvimlerdeki maçlar, önümüzdeki iki ay.
-    func matches(teams: [SportsTeam]) -> [MatchEntry] {
-        guard isAllowed, let end = Calendar.current.date(byAdding: .month, value: 2, to: .now) else { return [] }
+    /// Takvim yavaş yanıt verebilir, ekran donmasın diye arka planda okunur.
+    func matches(teams: [SportsTeam]) async -> [MatchEntry] {
+        guard isAllowed else { return [] }
+        return await Task.detached(priority: .userInitiated) { Self.readMatches(teams: teams) }.value
+    }
+
+    private nonisolated static func readMatches(teams: [SportsTeam]) -> [MatchEntry] {
+        guard let end = Calendar.current.date(byAdding: .month, value: 2, to: .now) else { return [] }
+        let store = EKEventStore()
         let events = store.events(matching: store.predicateForEvents(withStart: .now, end: end, calendars: nil))
         var found: [MatchEntry] = []
         for event in events {

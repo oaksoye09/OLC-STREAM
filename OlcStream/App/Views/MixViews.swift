@@ -225,6 +225,22 @@ enum PreviewSound {
         try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .moviePlayback)
         try? AVAudioSession.sharedInstance().setActive(true)
     }
+
+    /// Kartlar kendiliğinden başlarken: iPhone'un yanıtı beklenirken ekran donmasın diye arka planda yapılır.
+    static func activateQuietly(forRadio isRadio: Bool = false) async {
+        await Task.detached(priority: .userInitiated) {
+            try? AVAudioSession.sharedInstance().setCategory(.playback, mode: isRadio ? .default : .moviePlayback)
+            try? AVAudioSession.sharedInstance().setActive(true)
+        }.value
+    }
+
+    /// Başka uygulamada müzik çalıyor mu.
+    static func isOtherPlaying() async -> Bool {
+        await Task.detached(priority: .userInitiated) { AVAudioSession.sharedInstance().isOtherAudioPlaying }.value
+    }
+
+    /// Sekmeler hızla gezilirken geçilen her kart için oynatıcı açılmaz.
+    static let settling = Duration.milliseconds(700)
 }
 
 struct PreviewSoundButton: View {
@@ -518,11 +534,11 @@ struct TitlePreview: View {
         .task {
             // Kaydırırken geçilen her filme bağlanılmaz.
             if yieldsToMusic {
-                guard (try? await Task.sleep(for: .milliseconds(400))) != nil,
-                    !AVAudioSession.sharedInstance().isOtherAudioPlaying
-                else { return }
+                guard (try? await Task.sleep(for: PreviewSound.settling)) != nil else { return }
+                if await PreviewSound.isOtherPlaying() { return }
             }
-            if hasSound { PreviewSound.activate() }
+            if hasSound { await PreviewSound.activateQuietly() }
+            if Task.isCancelled { return }
             let start = ContinuousClock.now
             for copy in copies {
                 // Açılmayan başlığın önünde uzun beklenmez.
@@ -856,10 +872,16 @@ struct SongCarousel: View {
         } card: { card, isCentered in
             Button { radio.choose(card.station, in: mix.cards.map(\.station)) } label: { label(card) }
                 .accessibilityHint("Radyoyu açar")
-                .onChange(of: Turn(isPlaying: isCentered && sounds, requests: radio.tourRequests), initial: true) { _, turn in
-                    // Başka uygulamada müzik çalarken ses ancak kullanıcı isterse açılır.
-                    guard turn.isPlaying, turn.requests > 0 || radio.isOn || !AVAudioSession.sharedInstance().isOtherAudioPlaying
-                    else { return }
+                .task(id: Turn(isPlaying: isCentered && sounds, requests: radio.tourRequests)) {
+                    guard isCentered, sounds else { return }
+                    if !radio.isOn {
+                        // Hızla geçilen sekmede radyo açılmaz.
+                        guard (try? await Task.sleep(for: PreviewSound.settling)) != nil else { return }
+                        // Başka uygulamada müzik çalarken ses ancak kullanıcı isterse açılır.
+                        if radio.tourRequests == 0, await PreviewSound.isOtherPlaying() { return }
+                        await PreviewSound.activateQuietly(forRadio: true)
+                        if Task.isCancelled { return }
+                    }
                     radio.tour(card.station, in: mix.cards.map(\.station))
                     // Zaten çalıyorsa ses yeniden başlamaz, kartın süresi hemen işler.
                     guard radio.phase == .playing, radio.station?.id == card.id else { return }

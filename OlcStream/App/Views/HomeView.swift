@@ -1,6 +1,23 @@
 import StreamCore
 import SwiftUI
 
+/// Maçlar yalnızca Spor sekmesinde görünür. Takım seçilmişse widget ve bildirim için ana sayfadan da yenilenir,
+/// açılışı yavaşlatmasın diye listelerden sonra. Ayrı durur: sekme değişince ana sayfa yeniden kurulmaz.
+private struct MatchRefresh: ViewModifier {
+    @Environment(AppModel.self) private var model
+    @Environment(\.isTabVisible) private var isTabVisible
+
+    func body(content: Content) -> some View {
+        content.task(id: isTabVisible) {
+            guard isTabVisible, !SportsModel.shared.teams.isEmpty else { return }
+            try? await Task.sleep(for: .seconds(4))
+            guard !Task.isCancelled else { return }
+            await SportsModel.shared.refresh()
+            await SportsModel.shared.findChannels(in: model)
+        }
+    }
+}
+
 /// Hesaplardaki kanal, film ve diziler. Tanıtım ve eklenti sıraları yalnızca açık bir eklenti varken eklenir.
 struct HomeView: View {
     private enum Page: Hashable {
@@ -24,7 +41,6 @@ struct HomeView: View {
     @State private var refreshes = 0
     @State private var showsSettings = false
     @State private var showsAccounts = false
-    @Environment(\.isTabVisible) private var isTabVisible
 
     private var shelves: [TitleShelf] {
         TitleShelf.all(hasTMDBKey: model.titles.hasTMDBKey, year: Calendar.current.component(.year, from: .now))
@@ -103,7 +119,7 @@ struct HomeView: View {
                 }
             }
         }
-        .environment(\.isTabVisible, isTabVisible && !showsSettings && !showsAccounts)
+        .transformEnvironment(\.isTabVisible) { if showsSettings || showsAccounts { $0 = false } }
         .sheet(isPresented: $showsSettings) { AccountsView() }
         .sheet(isPresented: $showsAccounts) {
             NavigationStack {
@@ -116,15 +132,7 @@ struct HomeView: View {
         .task {
             await model.loadAllIfNeeded()
         }
-        .task(id: isTabVisible) {
-            // Maçlar yalnızca Spor sekmesinde görünür. Takım seçilmişse widget ve bildirim için buradan da yenilenir,
-            // açılışı yavaşlatmasın diye listelerden sonra.
-            guard isTabVisible, !SportsModel.shared.teams.isEmpty else { return }
-            try? await Task.sleep(for: .seconds(4))
-            guard !Task.isCancelled else { return }
-            await SportsModel.shared.refresh()
-            await SportsModel.shared.findChannels(in: model)
-        }
+        .modifier(MatchRefresh())
     }
 
     @ViewBuilder
