@@ -324,9 +324,13 @@ private struct RadioProvider: AppIntentTimelineProvider {
         }
         var station = choice.station.flatMap { RadioStation(code: $0.id) }
         if station == nil { station = try? await RadioDirectory(http: WidgetFetcher()).stations(in: "TR").first }
-        if let playing = await WidgetFeed.current().playing, playing.isOn, playing.station.id == station?.id || playing.startedBy != nil && playing.startedBy == station?.id {
+        // Yalnızca başka bir tek radyolu widget'ın başlattığı radyo burada görünmez, o kendi widget'ındadır.
+        if let playing = await WidgetFeed.current().playing, playing.isOn,
+            playing.station.id == station?.id || playing.startedBy == nil || playing.startedBy == station?.id
+        {
             var entry = RadioEntry(playing)
-            entry.chosen = station
+            // Uygulamada açılan radyoda düğme seçili radyoyu başlatmaz, çalanı durdurur.
+            if playing.startedBy != nil { entry.chosen = station }
             return await entry.withLogo(within: 2)
         }
         return await RadioEntry(station: station).withLogo()

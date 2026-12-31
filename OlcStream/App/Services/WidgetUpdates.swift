@@ -15,6 +15,9 @@ final class WidgetUpdates {
         return feed
     }()
     private var listener: NWListener?
+    /// Art arda açılamayan bağlantı sayısı.
+    private var attempts = 0
+    private var retrying: Task<Void, Never>?
     /// Widget'a verilen içerik, dokununca hemen açılabilsin diye telefonda tutulur.
     private var listed: [MediaItem] = []
     private var radioTask: Task<Void, Never>?
@@ -30,12 +33,39 @@ final class WidgetUpdates {
         guard let port = NWEndpoint.Port(rawValue: WidgetFeed.port) else { return }
         // Yalnızca telefonun kendisi bağlanabilir.
         parameters.requiredLocalEndpoint = .hostPort(host: "127.0.0.1", port: port)
-        guard let listener = try? NWListener(using: parameters) else { return }
+        guard let listener = try? NWListener(using: parameters) else { return retry() }
         listener.newConnectionHandler = { connection in
             MainActor.assumeIsolated { WidgetUpdates.shared.answer(connection) }
         }
-        listener.start(queue: .main)
+        listener.stateUpdateHandler = { [weak listener] state in
+            MainActor.assumeIsolated {
+                let updates = WidgetUpdates.shared
+                guard let listener, updates.listener === listener else { return }
+                switch state {
+                case .ready:
+                    // Bağlantı kapalıyken okuyan widget eskiyi göstermiştir.
+                    if updates.attempts > 0, updates.feed.playing?.isOn == true { Self.reloadRadio() }
+                    updates.attempts = 0
+                case .failed, .waiting: updates.retry()
+                default: break
+                }
+            }
+        }
         self.listener = listener
+        listener.start(queue: .main)
+    }
+
+    /// Eski bağlantı kapanmadan yenisi açılamaz. O zaman widget'lar uygulamayı kapalı sanıp hiç değişmez.
+    private func retry() {
+        listener?.cancel()
+        listener = nil
+        guard attempts < 10 else { return }
+        attempts += 1
+        retrying?.cancel()
+        retrying = Task {
+            guard (try? await Task.sleep(for: .milliseconds(300))) != nil else { return }
+            start()
+        }
     }
 
     /// Widget düğmeye basılınca hemen yeniden okur, bu yüzden beklemeden yazılır.
@@ -180,12 +210,18 @@ final class WidgetUpdates {
         for kind in ["simdiCalan", "radyo"] { WidgetCenter.shared.reloadTimelines(ofKind: kind) }
     }
 
-    /// Şarkı veya durum değişince indirme yarıda kesilip baştan başlamaz, açılmayan resim yeniden denenmez.
+    /// Şarkı veya durum değişince indirme yarıda kesilip baştan başlamaz. Açılmayan resim sonraki haberde yeniden denenir.
     private func radioPicture(_ url: URL) async -> Data? {
-        if radioDownloads.count > 40 { (radioDownloads, radioPictures) = ([:], [:]) }
+        if radioPictures.count > 40 { radioPictures = [:] }
+        // Çentikte ve kilit ekranında görünen resim zaten indiyse aynısı kullanılır.
+        if let data = LockScreenArtwork.downloaded(url), let picture = WidgetPicture.shrink(data, width: 480) {
+            radioPictures[url] = picture
+            return picture
+        }
         let download = radioDownloads[url] ?? Task { await WidgetPicture.load(url, width: 480) }
         radioDownloads[url] = download
         let picture = await download.value
+        radioDownloads[url] = nil
         if let picture { radioPictures[url] = picture }
         return picture
     }
