@@ -137,6 +137,7 @@ private struct FilmChannelArranger: View {
     let channels: [MediaItem]
     @State private var order = FilmChannelOrder.shared
     @State private var query = ""
+    @State private var isCopied = false
 
     var body: some View {
         let chosen = order.chosen(in: channels)
@@ -181,7 +182,15 @@ private struct FilmChannelArranger: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) { Button("Bitti") { dismiss() } }
+                ToolbarItem(placement: .topBarLeading) {
+                    Button(isCopied ? "Kopyalandı" : "Listeyi kopyala") {
+                        UIPasteboard.general.string = chosen.enumerated().map { "\($0.offset + 1). \($0.element.name)" }.joined(separator: "\n")
+                        isCopied = true
+                    }
+                    .disabled(chosen.isEmpty)
+                }
             }
+            .onChange(of: order.first) { isCopied = false }
         }
     }
 
