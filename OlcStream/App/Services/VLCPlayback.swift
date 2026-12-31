@@ -165,22 +165,9 @@ final class VLCPlayback: NSObject, EmbeddedPlayback {
     }
 
     let canEnhance = true
-    // iPhone'un VLC'si netlik seçeneklerini tanımaz, verilirse kitaplık açılamaz ve uygulama kapanır.
-    @ObservationIgnored private var plan = EnhancementPlan()
-
-    /// VLC değerleri oynatıcıda tutar, görüntü sonradan gelse de uygular.
-    func enhance(_ plan: EnhancementPlan) {
-        guard plan != self.plan, !isStopped else { return }
-        self.plan = plan
-        let factor = plan.colorStrength.factor
-        let filter = player.adjustFilter
-        if plan.color != .off {
-            filter.contrast.value = NSNumber(value: 1 + plan.color.contrast * factor)
-            // iPhone'da VLC'nin 1 değeri rengi biraz soldurur, değişmeyen değer 1,11'dir.
-            filter.saturation.value = NSNumber(value: 1.11 * (1 + plan.color.saturation * factor))
-        }
-        filter.isEnabled = plan.color != .off
-    }
+    /// VLC'nin renk ayarı kullanılmaz: her kareyi işlemcide boyar, telefonu ısıtır ve belleği doldurur
+    /// (iPhone'un işlemci raporunda sürenin yarıdan çoğu buydu). Netlik seçeneklerini de tanımaz, verilirse uygulama kapanır.
+    func enhance(_ plan: EnhancementPlan) {}
 
     func seek(to seconds: Double) {
         guard length > 0 else { return }
