@@ -117,6 +117,14 @@ public struct TitleCatalog: Sendable {
         return try? await tmdb.plot(of: id, info.kind)
     }
 
+    /// Filmden sahneler. TMDB anahtarı yoksa yalnızca bilinen arka plan resmi döner.
+    public func scenes(of info: TitleInfo) async -> [URL] {
+        if let tmdb, let id = info.tmdbID, let scenes = try? await tmdb.scenes(of: id, info.kind), !scenes.isEmpty {
+            return scenes
+        }
+        return [info.backgroundURL].compactMap { $0 }
+    }
+
     /// Konusu bulunabiliyorsa Türkçe olan bilgi. IMDb puanı değişmez.
     public func inTurkish(_ info: TitleInfo) async -> TitleInfo {
         var info = info

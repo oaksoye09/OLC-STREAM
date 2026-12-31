@@ -54,6 +54,18 @@ private struct Pages: HTTPFetching {
         #expect(try await TitleCatalog(http: http, tmdbKey: "").works(of: "Önder Selen").isEmpty)
     }
 
+    @Test func readsScenesOfAFilm() async throws {
+        let http = Pages(pages: [
+            "person/7/combined_credits": #"{"cast":[{"id":4,"media_type":"movie","title":"Film","backdrop_path":"/ana.jpg"}]}"#,
+            "search/person": #"{"results":[{"id":7,"name":"Oyuncu"}]}"#,
+            "movie/4/images": #"{"backdrops":[{"file_path":"/bir.jpg"},{"width":3},{"file_path":"/iki.jpg"}]}"#,
+        ])
+        let titles = TitleCatalog(http: http, tmdbKey: "k")
+        let film = try #require(try await titles.works(of: "Oyuncu").first)
+        #expect(await titles.scenes(of: film).map(\.lastPathComponent) == ["bir.jpg", "iki.jpg"])
+        #expect(await TitleCatalog(http: http, tmdbKey: "").scenes(of: film).map(\.lastPathComponent) == ["ana.jpg"])
+    }
+
     @Test func readsTurkishAndOriginalNames() async throws {
         let works = try await ActorWorks(http: Wikidata()).all("Kate \"Winslet")
         #expect(works.map(\.name) == ["Titanik", "Maria", "The Regime"])

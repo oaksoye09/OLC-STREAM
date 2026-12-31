@@ -5,18 +5,17 @@ import SwiftUI
 struct OpeningScene: ViewModifier {
     static let enabledKey = "acilisAnimasyonu"
     private static let duration = 3.4
-    /// Televizyonda her açılışta sıradaki yayın oynar, hepsi bitmeden aynısı gelmez.
+    /// Televizyonda her açılışta yeni eklenen başka bir film oynar. Hazır film yoksa sıradaki çizim gelir.
     private static let programme: FamilyScene.Programme = {
+        if newFilm != nil { return .newFilm }
         let key = "acilisYayini"
-        let all = FamilyScene.Programme.allCases
-        var index = UserDefaults.standard.integer(forKey: key) % all.count
-        // Hesaplardan saklanmış film yoksa sıradakine geçilir.
-        if all[index] == .newFilm, newFilm == nil { index = (index + 1) % all.count }
+        let all = FamilyScene.Programme.allCases.filter { $0 != .newFilm }
+        let index = UserDefaults.standard.integer(forKey: key) % all.count
         UserDefaults.standard.set((index + 1) % all.count, forKey: key)
         return all[index]
     }()
 
-    private static let newFilm = OpeningFilm.saved()
+    private static let newFilm = OpeningFilm.takeNext()
 
     @Environment(AppModel.self) private var model
     @Environment(WeatherModel.self) private var weather
@@ -617,18 +616,25 @@ struct FamilyScene: View {
         context.box(103, 199, 194, 12, 0, .black)
     }
 
-    /// IPTV'ye yeni eklenen filmin afişi: arkada büyüyen karartılmış hâli, önde kendisi ve adı.
+    /// IPTV'ye yeni eklenen film: arkada sahneleri akar, yoksa afişin karartılmış hâli büyür. Önde afişi ve adı.
     private func drawNewFilm(_ film: OpeningFilm, in context: GraphicsContext) {
         fillPicture([0x14121A, 0x0A0910], in: context)
-        var back = context
-        back.opacity *= 0.4
-        let width = 206 + 14 * max(0, time - 1)
-        let height = width / film.ratio
-        back.draw(film.poster, in: CGRect(x: 200 - width / 2, y: 154 - height * 0.4, width: width, height: height))
+        if film.scenes.isEmpty {
+            var back = context
+            back.opacity *= 0.4
+            let width = 206 + 14 * max(0, time - 1)
+            let height = width / film.ratio
+            back.draw(film.poster, in: CGRect(x: 200 - width / 2, y: 154 - height * 0.4, width: width, height: height))
+        } else {
+            drawScenes(film.scenes, in: context)
+        }
 
         let slide = ease((time - 1.3) / 0.5)
-        let posterWidth = min(82, 98 * film.ratio)
-        let frame = CGRect(x: 113 - 24 * (1 - slide), y: 105, width: posterWidth, height: 98)
+        // Sahneler görünsün diye afiş küçülüp alta iner.
+        let posterHeight = film.scenes.isEmpty ? 98.0 : 64
+        let posterWidth = min(82, posterHeight * film.ratio)
+        let top = 204 - posterHeight
+        let frame = CGRect(x: 111 - 24 * (1 - slide), y: top, width: posterWidth, height: posterHeight)
         var front = context
         front.opacity *= slide
         var shadow = front
@@ -638,14 +644,37 @@ struct FamilyScene: View {
         card.clip(to: Path(roundedRect: frame, cornerRadius: 4))
         card.draw(film.poster, in: frame)
 
-        let left = 113 + posterWidth + 10
-        front.box(left, 118, 52, 13, 6.5, Color(hex: 0xE23B3B))
+        let left = 111 + posterWidth + 9
+        let label = film.scenes.isEmpty ? 118.0 : 158
+        front.box(left, label, 52, 13, 6.5, Color(hex: 0xE23B3B))
         front.draw(
             Text("YENİ FİLM").font(.system(size: 8, weight: .heavy)).foregroundStyle(.white),
-            at: CGPoint(x: left + 26, y: 124.5))
+            at: CGPoint(x: left + 26, y: label + 6.5))
         front.draw(
             Text(film.name).font(.system(size: 12, weight: .bold)).foregroundStyle(.white),
-            in: CGRect(x: left, y: 137, width: 291 - left, height: 62))
+            in: CGRect(x: left, y: label + 17, width: 291 - left, height: 206 - label - 17))
+    }
+
+    /// Film sahneleri yavaşça büyüyerek birbirine karışır.
+    private func drawScenes(_ scenes: [OpeningFilm.Scene], in context: GraphicsContext) {
+        let length = 2.4 / Double(scenes.count)
+        for (index, scene) in scenes.enumerated() {
+            let age = time - 1 - Double(index) * length
+            guard age > 0 || index == 0, age < length + 0.3 else { continue }
+            var picture = context
+            if index > 0 { picture.opacity *= min(1, age / 0.25) }
+            // Resim ekranı doldurur, taşan yanları kesilir.
+            let height = max(114, 194 / scene.ratio) * (1.02 + 0.05 * max(0, age))
+            let width = height * scene.ratio
+            let drift = (index.isMultiple(of: 2) ? 1.0 : -1) * 3 * max(0, age)
+            picture.draw(
+                scene.picture, in: CGRect(x: 200 - width / 2 + drift, y: 154 - height / 2, width: width, height: height))
+        }
+        context.fill(
+            Path(CGRect(x: 103, y: 97, width: 194, height: 114)),
+            with: .linearGradient(
+                Gradient(colors: [.clear, .black.opacity(0.8)]), startPoint: CGPoint(x: 200, y: 130),
+                endPoint: CGPoint(x: 200, y: 211)))
     }
 
     private func fillPicture(_ colors: [UInt32], in context: GraphicsContext) {
