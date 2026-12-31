@@ -742,7 +742,7 @@ struct LivePlayerView: View {
         let boost = BoostStatus.shared
         let parts = [
             looks.isEmpty ? nil : looks, boost.height.map { "\($0)p" },
-            boost.isSmooth ? facts.knownRate.map { "\($0) → \($0 * 2) FPS" } : nil,
+            boost.isSmooth ? (boost.rate ?? facts.knownRate).map { "\($0) → \($0 * 2) FPS" } : nil,
         ].compactMap { $0 }
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }

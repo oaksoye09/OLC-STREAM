@@ -99,8 +99,8 @@ struct EnhancedVideo: UIViewRepresentable {
             guard #available(iOS 26.0, *), PictureBooster.isSupported else { return }
             let booster = PictureBooster { [weak self] pictures in
                 DispatchQueue.main.async { [weak self] in self?.receive(pictures) }
-            } report: { height, isSmooth, pause in
-                DispatchQueue.main.async { BoostStatus.shared.update(height: height, isSmooth: isSmooth, pause: pause) }
+            } report: { height, isSmooth, pause, rate in
+                DispatchQueue.main.async { BoostStatus.shared.update(height: height, isSmooth: isSmooth, pause: pause, rate: rate) }
             }
             submit = { booster.submit($0) }
             resetBooster = { booster.reset() }

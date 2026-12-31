@@ -32,8 +32,11 @@ final class BoostStatus {
     private(set) var height: Int?
     private(set) var isSmooth = false
     private(set) var pause: BoostPause?
+    /// Karelerin kendi zamanından bulunan hız. iPhone'un anlık ölçüsü 24 ile 27 arasında oynar.
+    private(set) var rate: Int?
 
-    func update(height: Int?, isSmooth: Bool, pause: BoostPause?) {
+    func update(height: Int?, isSmooth: Bool, pause: BoostPause?, rate: Int?) {
+        if rate != self.rate { self.rate = rate }
         if height != self.height { self.height = height }
         if pause != self.pause { self.pause = pause }
         if isSmooth != self.isSmooth { self.isSmooth = isSmooth }
@@ -58,7 +61,7 @@ final class PictureBooster: @unchecked Sendable {
     }
 
     private let deliver: Delivery
-    private let report: @Sendable (_ height: Int?, _ isSmooth: Bool, _ pause: BoostPause?) -> Void
+    private let report: @Sendable (_ height: Int?, _ isSmooth: Bool, _ pause: BoostPause?, _ rate: Int?) -> Void
     private let queue = DispatchQueue(label: "goruntu-iyilestirme", qos: .userInteractive)
     private let lock = NSLock()
     private var waiting = 0
@@ -78,12 +81,15 @@ final class PictureBooster: @unchecked Sendable {
     private var pause: BoostPause?
     private var retryAt = 0.0
     private var patience = 15.0
+    /// Kareler arasındaki sürelerin toplamı ve sayısı.
+    private var rhythm = (seconds: 0.0, count: 0)
+    private var rate: Int?
     private var addsFrames = true
     private var enlarges = true
     private var favoursMotion = false
     private var transfer: VTPixelTransferSession?
 
-    init(deliver: @escaping Delivery, report: @escaping @Sendable (_ height: Int?, _ isSmooth: Bool, _ pause: BoostPause?) -> Void) {
+    init(deliver: @escaping Delivery, report: @escaping @Sendable (_ height: Int?, _ isSmooth: Bool, _ pause: BoostPause?, _ rate: Int?) -> Void) {
         self.deliver = deliver
         self.report = report
         VTPixelTransferSessionCreate(allocator: nil, pixelTransferSessionOut: &transfer)
@@ -106,10 +112,12 @@ final class PictureBooster: @unchecked Sendable {
     /// `favoursMotion` telefon yetişemeyince büyütmeyi önce bırakır, akıcılık kalır.
     func tune(addsFrames: Bool, enlarges: Bool, favoursMotion: Bool) {
         queue.async { [self] in
+            // Renk değişince modeller baştan kurulmaz, akıcılık kesilmez.
+            let changes = addsFrames != self.addsFrames || enlarges != self.enlarges
             self.addsFrames = addsFrames
             self.enlarges = enlarges
             self.favoursMotion = favoursMotion
-            close()
+            if changes { close() }
         }
     }
 
@@ -130,7 +138,9 @@ final class PictureBooster: @unchecked Sendable {
         isSmooth = false
         pause = nil
         patience = 15
-        report(nil, false, nil)
+        rhythm = (0, 0)
+        rate = nil
+        report(nil, false, nil, nil)
     }
 
     private func handle(_ picture: TimedPicture) {
@@ -149,6 +159,7 @@ final class PictureBooster: @unchecked Sendable {
 
         let started = CACurrentTime.now
         let gap = previous.map { (picture.time - $0.time).seconds } ?? 0
+        measure(gap)
         var results: [TimedPicture] = []
         // Yalnızca 24 ile 30 karelik yayın iki katına çıkar, 50 karelik zaten akıcıdır.
         if let smoother, let input = copy(picture.buffer, into: smoother.source) {
@@ -170,6 +181,18 @@ final class PictureBooster: @unchecked Sendable {
     }
 
     // MARK: - Modeller
+
+    /// 25 karede bir ortalama alınır, atlanan kareler sayılmaz.
+    private func measure(_ gap: Double) {
+        guard gap > 0.015, gap < 0.045 else { return }
+        rhythm = (rhythm.seconds + gap, rhythm.count + 1)
+        guard rhythm.count == 25 else { return }
+        let measured = Int((25 / rhythm.seconds).rounded())
+        rhythm = (0, 0)
+        guard measured != rate else { return }
+        rate = measured
+        tell()
+    }
 
     private func resumeSmoother() {
         guard pause != nil, smoother == nil, addsFrames, CACurrentTime.now >= retryAt else { return }
@@ -342,7 +365,7 @@ final class PictureBooster: @unchecked Sendable {
     }
 
     private func tell() {
-        report(scaler == nil ? nil : Int(Float(height) * scale), isSmooth, pause)
+        report(scaler == nil ? nil : Int(Float(height) * scale), isSmooth, pause, rate)
     }
 }
 
