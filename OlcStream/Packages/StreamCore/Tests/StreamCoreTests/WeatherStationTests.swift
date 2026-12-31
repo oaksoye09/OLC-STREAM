@@ -73,6 +73,33 @@ private struct Server: HTTPFetching {
         #expect(details.days.first?.high == 12)
     }
 
+    @Test func currentHourShowsTheCurrentWeather() throws {
+        let answer = #"""
+            {"timezone":"GMT","current":{},
+             "hourly":{"time":[1798720800,1798724400],"temperature_2m":[13,11],"weather_code":[0,0],"is_day":[1,0],
+              "precipitation_probability":[],"wind_speed_10m":[],"wind_gusts_10m":[],"apparent_temperature":[],"uv_index":[]},
+             "daily":{"time":[1798675200],"weather_code":[0],"temperature_2m_max":[15],"temperature_2m_min":[4],
+              "precipitation_probability_max":[],"precipitation_sum":[],"wind_gusts_10m_max":[],"uv_index_max":[],
+              "apparent_temperature_max":[],"apparent_temperature_min":[],"sunrise":[],"sunset":[]}}
+            """#
+        let details = try WeatherDetails(data: Data(answer.utf8))
+        let current = Weather(temperature: 12, code: 0, isDay: false)
+        let shown = details.corrected(by: 0, current: current, now: Date(timeIntervalSince1970: 1_798_723_300))
+        #expect(shown.hours.map(\.weather.temperature) == [12, 11])
+        #expect(shown.hours.first?.weather.summary == "Açık")
+        // Eskimiş tahminin ilk saati şimdiki saat değildir.
+        #expect(details.corrected(by: 0, current: current, now: Date(timeIntervalSince1970: 1_798_724_500)).hours == details.hours)
+    }
+
+    /// Adana'da 31 Aralık'ta güneş 17.20 ile 17.32 arasında batar.
+    @Test func daylightFollowsTheSun() throws {
+        let weather = Weather(temperature: 12, code: 0, isDay: true)
+        let evening = weather.lit(latitude: 37, longitude: 35.3, at: try Date("2026-12-31T14:42:00Z", strategy: .iso8601))
+        #expect(evening.summary == "Açık")
+        #expect(evening.symbol == "moon.stars.fill")
+        #expect(weather.lit(latitude: 37, longitude: 35.3, at: try Date("2026-12-31T14:00:00Z", strategy: .iso8601)) == weather)
+    }
+
     @Test func readsWeatherAPI() throws {
         let moment = #"{"time_epoch":1798720800,"temp_c":7.5,"is_day":0,"wind_kph":11,"condition":{"code":1183}}"#
         let expected = Weather(temperature: 7.5, code: 61, isDay: false, wind: 11)

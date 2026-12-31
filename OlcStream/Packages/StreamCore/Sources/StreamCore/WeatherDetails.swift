@@ -197,8 +197,8 @@ public struct WeatherDetails: Equatable, Sendable {
     }
 
     /// İstasyonun ölçtüğü fark ilk saatlere de eklenir, saatler ilerledikçe söner.
-    public func corrected(by degrees: Double, now: Date = .now) -> WeatherDetails {
-        guard degrees != 0 else { return self }
+    /// `current` verilirse içinde bulunulan saatte saat başının tahmini yerine şimdiki hava yazar.
+    public func corrected(by degrees: Double, current: Weather? = nil, now: Date = .now) -> WeatherDetails {
         var result = self
         result.feelsLike = feelsLike.map { $0 + degrees }
         for (index, hour) in hours.enumerated() {
@@ -207,6 +207,9 @@ public struct WeatherDetails: Equatable, Sendable {
             result.hours[index].weather = Weather(
                 temperature: weather.temperature + change, code: weather.code, isDay: weather.isDay, wind: weather.wind)
             result.hours[index].feelsLike = hour.feelsLike.map { $0 + change }
+        }
+        if let current, let start = hours.first?.start, (0..<3600).contains(now.timeIntervalSince(start)) {
+            result.hours[0].weather = current
         }
         // Şu anki derece günün en yükseği ile en düşüğünün dışında kalmasın.
         if let temperature = result.hours.first?.weather.temperature, let today = days.first {

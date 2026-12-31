@@ -72,7 +72,8 @@ public enum WeatherProvider: String, CaseIterable, Identifiable, Sendable {
     /// `chosen` boşsa bütün kaynaklara sorar, ortalamalarını alır ve yakındaki istasyonun ölçümüyle düzeltir.
     /// Konum yaklaşık iki kilometreye yuvarlanır, tam yer gönderilmez. Daha kabası dağ ve sahilde dereceyi şaşırtır.
     public static func current(
-        latitude: Double, longitude: Double, chosen: WeatherProvider?, keys: [WeatherProvider: String], http: any HTTPFetching
+        latitude: Double, longitude: Double, chosen: WeatherProvider?, keys: [WeatherProvider: String], http: any HTTPFetching,
+        now: Date = .now
     ) async -> Report? {
         let keys = keys.mapValues { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
         let providers = (chosen.map { [$0] } ?? allCases).filter { !$0.needsKey || keys[$0]?.isEmpty == false }
@@ -94,7 +95,7 @@ public enum WeatherProvider: String, CaseIterable, Identifiable, Sendable {
             }
         }
         let ordered = providers.compactMap { provider in reports.first { $0.providers == [provider] } }
-        guard let weather = average(ordered.map(\.weather)) else { return nil }
+        guard let weather = average(ordered.map { $0.weather.lit(latitude: latitude, longitude: longitude, at: now) }) else { return nil }
         let sources = ordered.flatMap(\.providers)
         guard let found = await measured else { return Report(providers: sources, weather: weather) }
         return Report(
