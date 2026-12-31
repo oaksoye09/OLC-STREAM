@@ -837,19 +837,24 @@ struct LivePlayerView: View {
 
     private var controls: some View {
         VStack(spacing: isFullscreen ? nil : 4) {
-            HStack(alignment: .top) {
+            HStack {
                 if playback.phase == .opening, !isFullscreen { ProgressView().tint(.white) }
                 Spacer()
                 ClockWeatherBadge { pick(.weather) }
-                HStack(spacing: 18) {
+                HStack(spacing: isFullscreen ? 8 : 0) {
                     EnhanceButton(isOpen: $isEnhancing, showsName: isFullscreen, pressed: revealControls) { enhancementLimits }
-                    RatioButton(pressed: revealControls)
+                    soundButton
+                    RatioButton(pressed: revealControls).buttonStyle(WideTapStyle())
                     if isFullscreen || isRoot {
-                        sourcePicker
+                        sourcePicker.buttonStyle(WideTapStyle())
                         FavoriteButton(item: channel)
+                            .font(.title3)
+                            .buttonStyle(WideTapStyle())
                     }
                 }
                 .labelStyle(.iconOnly)
+                // Dokunma alanı simgeden geniştir, simge kenardan uzaklaşmasın.
+                .padding(.trailing, -8)
             }
             Spacer()
             if isFullscreen, isUpright {
@@ -870,7 +875,7 @@ struct LivePlayerView: View {
                         .opens(.engine, pick)
                 }
                 Spacer(minLength: 4)
-                HStack(spacing: 16) {
+                HStack(spacing: 8) {
                     if !(isFullscreen && isUpright) { channelControls }
                     control("Televizyona gönder", "tv.badge.wifi") { choosesTV = true }
                     if pictureInPicture.isSupported, playback.embedded == nil {
@@ -938,12 +943,24 @@ struct LivePlayerView: View {
         if isFullscreen, channels.count > 1 { control("Sonraki kanal", "forward.end.fill") { step(1) } }
     }
 
+    /// Yalnızca yayının sesini kapatır, telefonun sesi değişmez. Kanal değişince de kapalı kalır.
+    private var soundButton: some View {
+        Button(
+            playback.isMuted ? "Sesi aç" : "Sesi kapat",
+            systemImage: playback.isMuted ? "speaker.slash.fill" : "speaker.wave.2.fill"
+        ) {
+            revealControls()
+            playback.isMuted.toggle()
+        }
+        .buttonStyle(WideTapStyle())
+        .sensoryFeedback(.impact, trigger: playback.isMuted)
+    }
+
     private func control(_ title: String, _ symbol: String, action: @escaping () -> Void) -> some View {
         Button(title, systemImage: symbol, action: action)
             .labelStyle(.iconOnly)
             .font(.title3)
-            .frame(minWidth: 32, minHeight: 44)
-            .contentShape(.rect)
+            .buttonStyle(WideTapStyle(width: 40))
     }
 
     static func rotate(to orientations: UIInterfaceOrientationMask) {

@@ -144,7 +144,7 @@ struct EnhanceButton: View {
         } else {
             Image(systemName: "sparkles")
                 .foregroundStyle(isActive ? Color.yellow : .white)
-                .frame(minWidth: 32, minHeight: 32)
+                .frame(minWidth: 44, minHeight: 44)
         }
     }
 
