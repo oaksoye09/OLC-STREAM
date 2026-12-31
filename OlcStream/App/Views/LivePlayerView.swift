@@ -848,6 +848,9 @@ struct LivePlayerView: View {
                     if isFullscreen || isRoot {
                         sourcePicker
                         FavoriteButton(item: channel)
+                            .font(.title3)
+                            .frame(minWidth: 32, minHeight: 32)
+                            .contentShape(.rect)
                     }
                 }
                 .labelStyle(.iconOnly)
