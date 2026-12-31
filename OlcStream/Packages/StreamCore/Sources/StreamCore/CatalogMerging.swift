@@ -296,6 +296,15 @@ extension MediaCategory {
     /// Adında çocuklar için olduğu yazan kategori: "TR | Çocuk", "Çizgi Film".
     public var isForChildren: Bool { !isAdult && !nameWords.isDisjoint(with: Self.childWords) }
 
+    /// Şehir ve manzara kameraları: "TR | Şehir Kameraları", "City Cam". Gizli kamera şakaları, kamera arkası yayınları ve polis kameraları sayılmaz.
+    public var isForCameras: Bool {
+        let words = nameWords
+        guard !isAdult, words.isDisjoint(with: ["gizli", "arkasi", "hidden", "polis", "police", "mobese"]) else { return false }
+        if words.contains(where: { word in ["kamera", "camera", "webcam"].contains { word.hasPrefix($0) } }) { return true }
+        // "Cam" tek başına başka yayınlara da verilen addır.
+        return !words.isDisjoint(with: ["cam", "cams"]) && !words.isDisjoint(with: ["city", "sehir", "traffic", "trafik", "beach", "earth"])
+    }
+
     /// Adı başka bir ülkeyle başlayan kategori: "DE | Sport", "[FR] Cinéma", "Almanya Spor".
     /// "TV Dizileri" ve "AT Yarışı" ülke kodu sayılmasın diye kodun ardından ayraç aranır.
     public var isForeign: Bool {
