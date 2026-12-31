@@ -125,7 +125,7 @@ struct CameraPhoto: View {
     private func load() async {
         guard let address = camera.picture else { return }
         let request = URLRequest(url: address, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 15)
-        let data = try? await URLSession.shared.data(for: request).0
+        let data = try? await PictureCache.unsaved.data(for: request).0
         guard !Task.isCancelled else { return }
         guard let image = data.flatMap(UIImage.init(data:)) else {
             hasFailed = true
