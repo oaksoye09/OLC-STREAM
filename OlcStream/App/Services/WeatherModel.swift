@@ -11,12 +11,15 @@ final class WeatherModel: NSObject {
     static let weatherKey = "havaDurumu"
     static let dateKey = "saatYanindaTarih"
     static let providerKey = "havaKaynagi"
-    static let openWeatherKey = "openWeatherAnahtari"
-    static let forecaKey = "forecaAnahtari"
-    static let weatherAPIKey = "weatherAPIAnahtari"
-    static let pirateKey = "pirateWeatherAnahtari"
-    static let tomorrowKey = "tomorrowAnahtari"
-    static let visualCrossingKey = "visualCrossingAnahtari"
+    /// Anahtar isteyen kaynaklar, sayfadaki sırayla.
+    static let keyedProviders = WeatherProvider.allCases.filter(\.needsKey)
+
+    /// Kaynağın anahtarının ayarlardaki adı.
+    static func keyName(_ provider: WeatherProvider) -> String { provider.rawValue + "Anahtari" }
+
+    static var savedKeys: [WeatherProvider: String] {
+        Dictionary(uniqueKeysWithValues: keyedProviders.map { ($0, UserDefaults.standard.string(forKey: keyName($0)) ?? "") })
+    }
 
     private static let lastCodeKey = "sonHavaKodu"
     private static let lastDateKey = "sonHavaZamani"
@@ -65,11 +68,7 @@ final class WeatherModel: NSObject {
         let defaults = UserDefaults.standard
         return try await WeatherDetails.load(
             latitude: latitude, longitude: longitude, chosen: WeatherProvider(rawValue: defaults.string(forKey: providerKey) ?? ""),
-            forecaKey: defaults.string(forKey: forecaKey) ?? "",
-            openWeatherKey: defaults.string(forKey: openWeatherKey) ?? "",
-            weatherAPIKey: defaults.string(forKey: weatherAPIKey) ?? "",
-            pirateKey: defaults.string(forKey: pirateKey) ?? "", tomorrowKey: defaults.string(forKey: tomorrowKey) ?? "",
-            visualCrossingKey: defaults.string(forKey: visualCrossingKey) ?? "", http: http)
+            keys: savedKeys, http: http)
     }
 
     /// Tahminin ve radarın sorulduğu yer.
@@ -270,14 +269,7 @@ final class WeatherModel: NSObject {
         let report = await WeatherProvider.current(
             latitude: coordinate.latitude, longitude: coordinate.longitude,
             chosen: WeatherProvider(rawValue: defaults.string(forKey: Self.providerKey) ?? ""),
-            keys: [
-                .openWeather: defaults.string(forKey: Self.openWeatherKey) ?? "",
-                .foreca: defaults.string(forKey: Self.forecaKey) ?? "",
-                .weatherAPI: defaults.string(forKey: Self.weatherAPIKey) ?? "",
-                .pirateWeather: defaults.string(forKey: Self.pirateKey) ?? "",
-                .tomorrow: defaults.string(forKey: Self.tomorrowKey) ?? "",
-                .visualCrossing: defaults.string(forKey: Self.visualCrossingKey) ?? "",
-            ], http: http)
+            keys: Self.savedKeys, http: http)
         guard current == request else { return }
         guard let report else {
             // Seçilen kaynak yanıt vermiyorsa eskimiş hava doğruymuş gibi durmaz.

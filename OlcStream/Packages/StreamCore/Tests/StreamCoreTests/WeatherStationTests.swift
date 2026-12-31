@@ -115,6 +115,16 @@ private struct Server: HTTPFetching {
         #expect(hours.values.sorted { $0.temperature > $1.temperature } == [expected, Weather(temperature: 3, code: 95, isDay: false)])
     }
 
+    @Test func readsWeatherbit() throws {
+        let data = Data(#"{"data":[{"ts":1798720800,"temp":7.5,"wind_spd":10,"pod":"d","weather":{"code":751}},{"ts":1798758000,"temp":3,"pod":"n","weather":{"code":610}}]}"#.utf8)
+        let expected = Weather(temperature: 7.5, code: 45, isDay: true, wind: 36)
+        #expect(try WeatherProvider.weatherbit.weather(from: data) == expected)
+        let hours = try WeatherProvider.weatherbitHours(from: data)
+        #expect(hours.values.sorted { $0.temperature > $1.temperature } == [expected, Weather(temperature: 3, code: 68, isDay: false)])
+        // Süresi biten anahtarın yanıtı ortalamaya girmez.
+        #expect(throws: (any Error).self) { try WeatherProvider.weatherbit.weather(from: Data(#"{"error":"API key not valid"}"#.utf8)) }
+    }
+
     @Test func leavesOutTheSourceFarFromTheOthers() {
         #expect(WeatherProvider.steadyMean([10, 11, 20]) == 10.5)
         #expect(WeatherProvider.steadyMean([10, 20]) == 15)

@@ -79,31 +79,36 @@ public struct WeatherDetails: Equatable, Sendable {
     /// `chosen` boşsa Open-Meteo, MET Norveç ve anahtarı varsa Foreca ile OpenWeather'ın ortalaması. MET Norveç ve OpenWeather on günlük
     /// tahmini saat saat vermez, seçilirlerse Open-Meteo'nunki gösterilir. Foreca yanıt vermezse de öyle.
     public static func load(
-        latitude: Double, longitude: Double, chosen: WeatherProvider? = nil, forecaKey: String = "", openWeatherKey: String = "", weatherAPIKey: String = "",
-        pirateKey: String = "", tomorrowKey: String = "", visualCrossingKey: String = "",
+        latitude: Double, longitude: Double, chosen: WeatherProvider? = nil, keys: [WeatherProvider: String] = [:],
         http: any HTTPFetching,
         now: Date = .now
     ) async throws -> WeatherDetails {
-        let key = forecaKey.trimmingCharacters(in: .whitespacesAndNewlines)
+        let keys = keys.mapValues { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+        // Anahtarı boş olan kaynağa sorulmaz.
+        func extraKey(_ provider: WeatherProvider) -> String? { keys[provider].flatMap { chosen == nil && !$0.isEmpty ? $0 : nil } }
+        let key = keys[.foreca] ?? ""
         let asksForeca = !key.isEmpty && (chosen == nil || chosen == .foreca)
         let place = [longitude, latitude].map(WeatherProvider.rounded).joined(separator: ",")
         async let forecaAnswer = asksForeca ? try? ForecaForecast.load(place: place, key: key, http: http) : nil
         async let metAnswer = chosen == nil ? try? WeatherProvider.metHours(latitude: latitude, longitude: longitude, http: http) : nil
-        let secondKey = openWeatherKey.trimmingCharacters(in: .whitespacesAndNewlines)
-        async let openWeatherAnswer = chosen == nil && !secondKey.isEmpty
-            ? try? WeatherProvider.openWeatherHours(latitude: latitude, longitude: longitude, key: secondKey, http: http) : nil
-        let thirdKey = weatherAPIKey.trimmingCharacters(in: .whitespacesAndNewlines)
-        async let weatherAPIAnswer = chosen == nil && !thirdKey.isEmpty
-            ? try? WeatherProvider.weatherAPIHours(latitude: latitude, longitude: longitude, key: thirdKey, http: http) : nil
-        let fourthKey = pirateKey.trimmingCharacters(in: .whitespacesAndNewlines)
-        async let pirateAnswer = chosen == nil && !fourthKey.isEmpty
-            ? try? WeatherProvider.pirateHours(latitude: latitude, longitude: longitude, key: fourthKey, http: http) : nil
-        let fifthKey = tomorrowKey.trimmingCharacters(in: .whitespacesAndNewlines)
-        async let tomorrowAnswer = chosen == nil && !fifthKey.isEmpty
-            ? try? WeatherProvider.tomorrowHours(latitude: latitude, longitude: longitude, key: fifthKey, http: http) : nil
-        let sixthKey = visualCrossingKey.trimmingCharacters(in: .whitespacesAndNewlines)
-        async let visualCrossingAnswer = chosen == nil && !sixthKey.isEmpty
-            ? try? WeatherProvider.visualCrossingHours(latitude: latitude, longitude: longitude, key: sixthKey, http: http) : nil
+        let secondKey = extraKey(.openWeather)
+        async let openWeatherAnswer = secondKey != nil
+            ? try? WeatherProvider.openWeatherHours(latitude: latitude, longitude: longitude, key: secondKey ?? "", http: http) : nil
+        let thirdKey = extraKey(.weatherAPI)
+        async let weatherAPIAnswer = thirdKey != nil
+            ? try? WeatherProvider.weatherAPIHours(latitude: latitude, longitude: longitude, key: thirdKey ?? "", http: http) : nil
+        let fourthKey = extraKey(.pirateWeather)
+        async let pirateAnswer = fourthKey != nil
+            ? try? WeatherProvider.pirateHours(latitude: latitude, longitude: longitude, key: fourthKey ?? "", http: http) : nil
+        let fifthKey = extraKey(.tomorrow)
+        async let tomorrowAnswer = fifthKey != nil
+            ? try? WeatherProvider.tomorrowHours(latitude: latitude, longitude: longitude, key: fifthKey ?? "", http: http) : nil
+        let sixthKey = extraKey(.visualCrossing)
+        async let visualCrossingAnswer = sixthKey != nil
+            ? try? WeatherProvider.visualCrossingHours(latitude: latitude, longitude: longitude, key: sixthKey ?? "", http: http) : nil
+        let seventhKey = extraKey(.weatherbit)
+        async let weatherbitAnswer = seventhKey != nil
+            ? try? WeatherProvider.weatherbitHours(latitude: latitude, longitude: longitude, key: seventhKey ?? "", http: http) : nil
         let base: Result<WeatherDetails, any Error>
         do {
             base = .success(try await openMeteo(latitude: latitude, longitude: longitude, http: http))
@@ -115,7 +120,7 @@ public struct WeatherDetails: Equatable, Sendable {
         let openWeather = await openWeatherAnswer ?? [:]
         let others = await [
             WeatherProvider.weatherAPI: weatherAPIAnswer ?? [:], .pirateWeather: pirateAnswer ?? [:], .tomorrow: tomorrowAnswer ?? [:],
-            .visualCrossing: visualCrossingAnswer ?? [:],
+            .visualCrossing: visualCrossingAnswer ?? [:], .weatherbit: weatherbitAnswer ?? [:],
         ]
         guard let answer = await forecaAnswer,
             var foreca = WeatherDetails(foreca: answer, timeZone: known?.timeZone ?? .current, now: now)

@@ -29,7 +29,7 @@ enum BackupSettings {
         LiveSettings.opening, LiveSettings.startsChannel, LiveSettings.opensFast, LiveSettings.hidesFirstFrames,
         LiveSettings.format, LiveSettings.buffer, LiveSettings.controlSeconds, LiveSettings.decoder, LiveSettings.deinterlacing, LiveSettings.lastCategory, LiveSettings.refreshHours, CustomGuide.hoursKey, PlayerEngine.storageKey,
         VideoScreen.playsNext, WeatherModel.clockKey, WeatherModel.dateKey, WeatherModel.weatherKey, WeatherModel.providerKey, WeatherModel.placeKey, WeatherModel.placesKey, PageWeatherSpot.storageKey, PlayerWeatherSpot.storageKey,
-        WeatherModel.openWeatherKey, WeatherModel.forecaKey, WeatherModel.weatherAPIKey, WeatherModel.pirateKey, WeatherModel.tomorrowKey, WeatherModel.visualCrossingKey, AppModel.tmdbKey, AppModel.hiddenKey, RadioPlayer.favoritesKey, RadioPlayer.everywhereKey, OpeningScene.enabledKey,
+        AppModel.tmdbKey, AppModel.hiddenKey, RadioPlayer.favoritesKey, RadioPlayer.everywhereKey, OpeningScene.enabledKey,
         HomeScreenAction.storageKey, Notifier.enabledKey, Notifier.genresKey, Notifier.wishesKey, Notifier.episodesKey, Notifier.filmsKey, Notifier.rainKey, Notifier.rainLeadKey, Notifier.warningsKey, Notifier.warningLeadKey, Notifier.matchesKey, Notifier.matchLeadKey, SportsModel.teamsKey, SportsModel.leaguesKey, WeatherModel.feelsKey, WeatherModel.hourExtraKey, WeatherModel.hidesWarningsKey, "platformlar",
         SecureDNS.storageKey, SecureDNS.customKey, AppColor.iconKey, FilmChannelOrder.storageKey, FilmChannelOrder.firstKey, IconTheme.storageKey, IconGroup.skippedKey, AppColor.alwaysDarkKey, AppColor.dailyKey, AppColor.menuKey,
         SubtitleStyle.colorKey, SubtitleStyle.backgroundKey, SubtitleStyle.sizeKey, SubtitleStyle.weightKey, SubtitleStyle.fontKey, SubtitleStyle.edgeKey, SubtitleStyle.positionKey, SubtitleStyle.languageKey, SubtitleReader.storageKey,
@@ -38,7 +38,7 @@ enum BackupSettings {
         LandscapeStart.storageKey, AudioLanguage.storageKey, StreamIdentity.storageKey, NewContentNotice.enabledKey, PictureRatio.storageKey, PauseInfo.enabledKey, PlayerLevels.enabledKey, Notifier.followedKey,
         AudioLanguage.liveKey, LiveTracks.subtitleKey, LiveTracks.lastAudioKey, LiveTracks.lastSubtitleKey, StreamIdentity.accountsKey, LiveSettings.infoStyle, LiveSettings.guideColor, LiveSettings.mutedSubtitles, LiveSettings.skipButton, LiveSettings.nextButton, LiveSettings.buttonPlace, LiveSettings.recap, LiveSettings.genres, 
         TraktAccount.clientKey, TraktAccount.reportsKey, TraktAccount.readsKey, MatchCenterModel.keyName,
-    ] + EnhancementPlan.keys + LockSection.allCases.map(\.key)
+    ] + EnhancementPlan.keys + LockSection.allCases.map(\.key) + WeatherModel.keyedProviders.map { WeatherModel.keyName($0) }
 
     static func read() throws -> Data {
         let values = UserDefaults.standard.dictionaryRepresentation().filter { keys.contains($0.key) }
