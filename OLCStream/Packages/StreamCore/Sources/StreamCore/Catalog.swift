@@ -151,20 +151,7 @@ public struct Catalog: Sendable {
         let candidates = Dictionary(uniqueKeysWithValues: sections.map { section in
             (section.id, isLive ? LiveGroup.candidates(categoryName: section.category.name) : [])
         })
-        let adult = Set(isLive ? sections.filter { LiveGroup.isAdult($0.category.name) }.map(\.id) : [])
         func sectionID(_ item: MediaItem) -> String { seen.contains(item.categoryID) ? item.categoryID : Self.uncategorizedID }
-        /// Adından anlaşılan tür. Adı hesaptaki bir filmin veya dizinin adıysa film kanalıdır.
-        func named(_ item: MediaItem) -> LiveGroup? {
-            LiveGroup(channelName: item.name) ?? (!films.isEmpty && item.name.filmKeys.contains(where: films.contains) ? .movies : nil)
-        }
-        // Adı bir şey söylemeyen kategorinin tanınan kanalları çoğunlukla film kanalıysa ötekiler de öyledir.
-        let filmSections = Set(sections.filter { section in
-            guard isLive, section.id != Self.uncategorizedID, candidates[section.id]?.isEmpty == true, !adult.contains(section.id) else { return false }
-            let known = section.items.compactMap(named)
-            let count = known.count { $0 == .movies }
-            return count >= 3 && count * 2 > known.count && count * 4 >= section.items.count
-        }.map(\.id))
-        let filmBrands = LiveGroup.filmBrands(in: sections.first { isLive && $0.id == Self.uncategorizedID }?.items.map(\.name) ?? [])
         /// Hesabın kanalı koyduğu kategorinin türü. İçinde ne varsa orada kalır. Kategori tek bir türü anlatmıyorsa boştur.
         func placed(_ item: MediaItem) -> LiveGroup? {
             guard let own = candidates[sectionID(item)], own.count == 1 else { return nil }
@@ -189,10 +176,7 @@ public struct Catalog: Sendable {
         /// Kanalın ortak kategorisi. Hesabın kategorisi bunlardan birine uymuyorsa boştur, kanal o kategoride kalır.
         func group(of item: MediaItem) -> LiveGroup? {
             if let placed = placed(item) { return agreed(item, placed: placed) }
-            let id = sectionID(item)
-            if filmSections.contains(id) { return .movies }
-            guard id == Self.uncategorizedID else { return nil }
-            return named(item) ?? (LiveGroup.brand(of: item.name).map(filmBrands.contains) == true ? .movies : nil)
+            return nil
         }
         var channels: [LiveGroup: [MediaItem]] = [:]
         var ownChannels: [String: [MediaItem]] = [:]
@@ -200,7 +184,7 @@ public struct Catalog: Sendable {
             if let group = group(of: item) { channels[group, default: []].append(item) } else { ownChannels[sectionID(item), default: []].append(item) }
         }
         let byGroup = Dictionary(grouping: isLive ? sections : []) { section -> LiveGroup? in
-            filmSections.contains(section.id) ? .movies : candidates[section.id].flatMap { $0.count == 1 ? $0[0] : nil }
+            candidates[section.id].flatMap { $0.count == 1 ? $0[0] : nil }
         }
         let categoryNames = Dictionary(uniqueKeysWithValues: isLive ? sections.map { ($0.id, $0.category.name) } : [])
         let shared = LiveGroup.allCases.compactMap { group -> LiveSection? in
@@ -226,6 +210,13 @@ public struct Catalog: Sendable {
             }
             return LiveSection(group, sections: byGroup[group] ?? [], parts: parts)
         }
+        // Hesapta olmayan kategori uydurulmaz: kategorisi bildirilmeyen kanal yalnızca aramada çıkar.
+        // Hiç kategori vermeyen hesabın kanalları ise kaybolmasın diye "Kanallar" altında durur.
+        if let loose = ownChannels[Self.uncategorizedID] {
+            let sorted = Set(sections.lazy.filter { $0.id != Self.uncategorizedID }.flatMap(\.items).map(\.sourceID))
+            let kept = loose.filter { !sorted.contains($0.sourceID) }
+            ownChannels[Self.uncategorizedID] = kept.isEmpty ? nil : kept
+        }
         // Kalan kategoriler hesaptaki adıyla. "TR: Tabii" ile "TABII HD" tek kategori olur.
         var ownKeys: [String] = []
         var ownSections: [String: [Section]] = [:]
@@ -237,7 +228,7 @@ public struct Catalog: Sendable {
         liveSections = shared + ownKeys.map { key in
             let sections = ownSections[key] ?? []
             let channels = sections.flatMap { ownChannels[$0.id] ?? [] }.sorted { (positions[$0.id] ?? .max) < (positions[$1.id] ?? .max) }
-            let name = sections.first.map { $0.id == Self.uncategorizedID ? "Kategorisiz" : $0.category.name.sharedCategoryName }
+            let name = sections.first.map { $0.id == Self.uncategorizedID ? "Kanallar" : $0.category.name.sharedCategoryName }
             return LiveSection(id: key, title: name ?? key, sections: sections, channels: onePerTitle(once(channels)))
         }
 
