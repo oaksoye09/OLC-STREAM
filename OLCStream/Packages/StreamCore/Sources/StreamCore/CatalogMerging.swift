@@ -167,15 +167,30 @@ private struct SeededGenerator: RandomNumberGenerator {
 extension String {
     private static let qualityWords: Set<String> = [
         "sd", "hd", "fhd", "qhd", "uhd", "2k", "4k", "8k", "hevc", "h264", "h265", "2160p", "1440p", "1080p", "720p", "576p", "480p",
-        "2160", "1440", "1080", "720", "576", "480", "fps", "50fps", "60fps", "raw", "yedek", "backup", "cihaz", "alternatif",
+        "2160", "1440", "1080", "720", "576", "480", "1080i", "720i", "576i", "480i", "fullhd", "ultrahd", "hdr", "hdr10", "x264", "x265",
+        "fps", "25fps", "30fps", "50fps", "60fps", "raw", "yedek", "backup", "cihaz", "alternatif",
     ]
+
+    /// Kaliteyi yanındaki sözle birlikte anlatan söz.
+    private static func isQuality(_ word: String, after previous: String, before next: String) -> Bool {
+        switch word {
+        case "p", "i": ["2160", "1440", "1080", "720", "576", "480"].contains(previous)
+        case "full", "ultra": ["hd", "uhd"].contains(next)
+        case "h", "x": ["264", "265"].contains(next)
+        case "264", "265": ["h", "x"].contains(previous)
+        default: false
+        }
+    }
 
     /// Ülke öneki ve görüntü kalitesi çıkarılmış ad.
     fileprivate var channelWords: [String] {
         let words = plainLetters.split { !($0.isLetter || $0.isNumber || $0 == "+" || $0 == "&") }.map(String.init)
         var name: [String] = []
-        for word in words {
-            let key = word.searchKey
+        let keys = words.map(\.searchKey)
+        for (index, word) in words.enumerated() {
+            let key = keys[index]
+            // "1080 p", "Full HD" ve "H.265" ayrı yazılınca da görüntü kalitesidir, kanalın adı değildir.
+            if Self.isQuality(key, after: index > 0 ? keys[index - 1] : "", before: index + 1 < keys.count ? keys[index + 1] : "") { continue }
             // "50 FPS" içindeki sayı kanal numarası değildir.
             if key == "fps", let last = name.last, last.allSatisfy(\.isNumber) { name.removeLast() }
             if !Self.qualityWords.contains(key) { name.append(word) }

@@ -256,7 +256,7 @@ private struct PlayerSurface: View {
         .modifier(MutedSubtitles(subtitles: subtitles))
         .onChange(of: about.item, initial: true) { playback.item = about.item }
         // Tam ekrana geçiş bu ekranı yeniden gösterebilir, yayın baştan başlatılmaz.
-        .onAppear { if !playback.hasStarted { open(at: start) } }
+        .onAppear { if !playback.hasStarted { open(at: playback.lastPosition > 0 ? playback.lastPosition : start) } }
         .onChange(of: about.title, initial: true) { playback.title = about.title }
         .onDisappear {
             report()
@@ -308,7 +308,8 @@ private struct PlayerSurface: View {
             NotificationCenter.default
                 .publisher(for: .AVPlayerItemFailedToPlayToEndTime)
                 .receive(on: DispatchQueue.main)
-        ) { _ in
+        ) { notification in
+            guard let item = notification.object as? AVPlayerItem, item === playback.player.currentItem else { return }
             playback.connectionLost()
         }
         .onReceive(
@@ -317,7 +318,7 @@ private struct PlayerSurface: View {
                 .receive(on: DispatchQueue.main)
         ) { notification in
             guard let item = notification.object as? AVPlayerItem, item === playback.player.currentItem else { return }
-            playback.finish()
+            playback.ended()
         }
     }
 
@@ -376,6 +377,19 @@ private final class Playback {
     /// AVPlayer videoyu açamadığında onun yerini alır.
     private(set) var embedded: (any EmbeddedPlayback)?
     @ObservationIgnored private var engines: [PlayerEngine] = []
+    @ObservationIgnored private var engine = PlayerEngine.system
+    @ObservationIgnored private var openLimit: Task<Void, Never>?
+    @ObservationIgnored private var recovery: Task<Void, Never>?
+    @ObservationIgnored private var watch: Task<Void, Never>?
+    /// Kopan bağlantı kaçıncı kez kuruluyor. Video bir dakika düzgün oynayınca sıfırlanır.
+    @ObservationIgnored private var losses = 0
+    @ObservationIgnored private var isRecovering = false
+    /// Bağlantının en son koptuğu saniye.
+    @ObservationIgnored private var lostAt: Double?
+    /// Oynarken saniyede bir okunan yer ve uzunluk. Kapanan oynatıcı bunları sıfırlayabilir.
+    @ObservationIgnored private var clock = (time: 0.0, length: 0.0)
+    /// Sunucuların AVPlayer ile üst üste açılmayan dosyaları, sunucu ve dosya türüne göre.
+    private static var systemFailures: [String: Int] = [:]
     @ObservationIgnored private var url: URL?
     @ObservationIgnored private var floating: Task<Void, Never>?
     private(set) var hasStarted = false
@@ -423,6 +437,9 @@ private final class Playback {
         pauseDelay?.cancel()
         if player.timeControlStatus == .playing {
             hasPlayed = true
+            isRecovering = false
+            openLimit?.cancel()
+            if let url { Self.systemFailures[Self.kind(of: url)] = nil }
             // Görüntü gelince tampon sınırı kalkar, yayın takılmaz.
             if isCamera { player.currentItem?.preferredForwardBufferDuration = 0 }
         }
@@ -480,8 +497,22 @@ private final class Playback {
         player.seek(to: CMTime(seconds: seconds, preferredTimescale: 600))
     }
 
-    func finish() {
+    private func finish() {
         endings += 1
+    }
+
+    /// Bağlantı kopunca bazı sunucular videoyu bitmiş gösterir. Sonuna gelinmediyse kaldığı yerden sürer.
+    func ended() {
+        var time = clock.time
+        if embedded == nil, let now = player.currentItem?.currentTime().seconds, now.isFinite { time = now }
+        if let embedded, embedded.time > 1 { time = embedded.time }
+        let left = clock.length - time
+        let isSamePlace = lostAt.map { abs($0 - time) < 5 } ?? false
+        guard !isCamera, clock.length > 0, left > max(60, clock.length * 0.05), !isSamePlace, losses < Self.waits.count else {
+            return finish()
+        }
+        clock.time = time
+        recover()
     }
 
     func start(_ url: URL, at position: Double, prefersHDR: Bool = false, isCamera: Bool = false) {
@@ -493,6 +524,9 @@ private final class Playback {
         hasStarted = true
         failure = nil
         self.url = url
+        recovery?.cancel()
+        recovery = nil
+        (losses, isRecovering, lostAt, clock) = (0, false, nil, (position, 0))
         floating?.cancel()
         // Sessiz moddayken de ses gelsin.
         let audio = AVAudioSession.sharedInstance()
@@ -501,7 +535,101 @@ private final class Playback {
         let chosen = PlayerEngine(rawValue: UserDefaults.standard.string(forKey: PlayerEngine.storageKey) ?? "")
         engines = PlayerEngine.order(chosen: chosen, needsEmbedded: PlaybackSupport.needsEmbeddedPlayer(url), prefersHDR: prefersHDR)
         engines = PlayerEngine.orderForTV(engines, needsEmbedded: PlaybackSupport.needsEmbeddedPlayer(url))
+        // Bu sunucunun aynı tür dosyalarını AVPlayer art arda açamadıysa boşuna beklenmez.
+        if chosen == nil, !isCamera, engines.count > 1, engines.first == .system, !TVOutput.shared.isOn,
+            Self.systemFailures[Self.kind(of: url), default: 0] >= 2 {
+            engines.append(engines.removeFirst())
+        }
         openNext(url)
+        watchClock()
+    }
+
+    private static func kind(of url: URL) -> String { "\(url.host ?? "") \(url.pathExtension.lowercased())" }
+
+    // MARK: - Kopan bağlantı
+
+    /// Yeniden bağlanmadan önceki beklemeler (saniye).
+    private static let waits = [0.5, 3, 8]
+
+    /// Açılmayan video sıradaki oynatıcıyla denenir, oynarken kopan aynı oynatıcıyla kaldığı yerden sürer.
+    private func failed(_ url: URL) {
+        if hasPlayed || isRecovering { return recover() }
+        if engine == .system { Self.systemFailures[Self.kind(of: url), default: 0] += 1 }
+        openNext(url)
+    }
+
+    private func recover() {
+        guard let url, recovery == nil else { return }
+        guard losses < Self.waits.count else {
+            leave()
+            openLimit?.cancel()
+            player.replaceCurrentItem(with: nil)
+            lastPosition = max(clock.time, pendingStart)
+            failure = "Bağlantı koptu. İnterneti kontrol edip yeniden dene."
+            return
+        }
+        let place = pendingStart > 0 ? pendingStart : clock.time
+        let wait = Self.waits[losses]
+        losses += 1
+        lostAt = place
+        isRecovering = true
+        hasPlayed = false
+        leave()
+        openLimit?.cancel()
+        statusObservation = nil
+        player.replaceCurrentItem(with: nil)
+        hasStarted = true
+        pendingStart = isCamera ? 0 : place
+        lastPosition = pendingStart
+        recovery = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(wait))
+            guard !Task.isCancelled, let self else { return }
+            recovery = nil
+            engines.insert(engine, at: 0)
+            openNext(url)
+        }
+    }
+
+    /// Hata vermeden donan video 20 saniye sonra yeniden bağlanır.
+    private func watchClock() {
+        watch?.cancel()
+        watch = Task { [weak self] in
+            var still = 0
+            var moves = 0
+            while (try? await Task.sleep(for: .seconds(1))) != nil {
+                guard let self else { return }
+                let isPaused = embedded.map { $0.phase == .paused } ?? (player.timeControlStatus == .paused)
+                guard hasPlayed, pendingStart == 0, !isCamera, !isPaused, !TVOutput.shared.isOn, let now = position else {
+                    still = 0
+                    continue
+                }
+                if now.0 != clock.time {
+                    clock = (now.0, now.1)
+                    still = 0
+                    moves += 1
+                    if moves >= 60 { losses = 0 }
+                    continue
+                }
+                still += 1
+                moves = 0
+                // Sonundaki duruş kopma sayılmaz.
+                if still >= 20, now.1 - now.0 > 5 {
+                    still = 0
+                    recover()
+                }
+            }
+        }
+    }
+
+    /// iPhone'un oynatıcısı bazı dosyalarda hata vermeden bekler. Sıradaki oynatıcı varsa ona geçilir.
+    private func limitOpening(of item: AVPlayerItem, _ url: URL) {
+        openLimit?.cancel()
+        guard !isCamera, !TVOutput.shared.isOn, isRecovering || !engines.isEmpty else { return }
+        openLimit = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(10))
+            guard !Task.isCancelled, let self, item === player.currentItem, item.status == .unknown, !hasPlayed else { return }
+            failed(url)
+        }
     }
 
     private func openSystem(_ url: URL) {
@@ -516,7 +644,7 @@ private final class Playback {
             let status = item.status
             Task { @MainActor [weak self] in
                 guard let self, player.currentItem === item else { return }
-                if status == .failed { openNext(url) }
+                if status == .failed { failed(url) }
                 if status == .readyToPlay, isCamera, !hasPlayed { player.playImmediately(atRate: 1) }
                 if status == .readyToPlay, pendingStart > 0 {
                     let target = CMTime(seconds: pendingStart, preferredTimescale: 600)
@@ -528,6 +656,7 @@ private final class Playback {
         AudioLanguage.apply(.current, to: player)
         player.replaceCurrentItem(with: item)
         player.play()
+        limitOpening(of: item, url)
     }
 
     private func openNext(_ url: URL) {
@@ -539,8 +668,11 @@ private final class Playback {
             return
         }
         hasStarted = true
-        guard let next = engines.removeFirst().makeEmbedded(
-            url: url, buffer: PlaybackStability.filmBuffer, sendsToTV: true) else { return openSystem(url) }
+        engine = engines.removeFirst()
+        // Bu ikisi ilk görüntüyü hemen gösterip oynarken biriktirir. VLC hep açılıştaki tamponu kullanır, onunki uzun kalır.
+        let opensFast = PlaybackStability.filmBuffer == 0 && (engine == .ksplayer || engine == .mdk)
+        guard let next = engine.makeEmbedded(
+            url: url, opensFast: opensFast, buffer: PlaybackStability.filmBuffer, sendsToTV: true) else { return openSystem(url) }
         var hasChosenAudio = false
         next.phaseChanged = { [weak self, weak next] phase in
             guard let self else { return }
@@ -549,12 +681,14 @@ private final class Playback {
                 AudioLanguage.apply(.current, to: next, item: item)
                 if speed != 1 { next.speed = speed }
             }
+            if phase == .playing {
+                hasPlayed = true
+                isRecovering = false
+            }
             switch phase {
-            case .failed: openNext(url)
-            case .ended: finish()
-            case .playing where pendingStart > 0:
-                next?.seek(to: pendingStart)
-                pendingStart = 0
+            case .failed: failed(url)
+            case .ended: ended()
+            case .playing where pendingStart > 0: if let next { resume(next) }
             default: break
             }
         }
@@ -562,8 +696,27 @@ private final class Playback {
         next.play()
     }
 
+    /// Kalınan yere gider. Bazı oynatıcılar uzunluğu görüntüden biraz sonra öğrenir, öncesinde istenen yer boşa gider.
+    private func resume(_ next: any EmbeddedPlayback) {
+        Task { [weak self, weak next] in
+            for _ in 0..<50 {
+                guard let self, let next, embedded === next, pendingStart > 0 else { return }
+                if next.length > 0 { break }
+                try? await Task.sleep(for: .milliseconds(100))
+            }
+            guard let self, let next, embedded === next, pendingStart > 0 else { return }
+            next.seek(to: pendingStart)
+            pendingStart = 0
+        }
+    }
+
     /// Ekrandan çıkınca gömülü oynatıcının sunucu bağlantısı bırakılır. Diğerini kendi ekranı bırakır.
     func leave() {
+        if recovery != nil {
+            recovery?.cancel()
+            recovery = nil
+            hasStarted = false
+        }
         guard embedded != nil else { return }
         // Ekrana dönülürse video yeniden açılır.
         hasStarted = false
@@ -572,7 +725,7 @@ private final class Playback {
     }
 
     func connectionLost() {
-        failure = "Bağlantı koptu."
+        recover()
     }
 }
 

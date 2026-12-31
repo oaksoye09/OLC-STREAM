@@ -79,7 +79,8 @@ final class KSPlayback: EmbeddedPlayback {
         let options = StreamOptions()
         options.hardwareDecode = VideoDecoder.current != .software
         options.isSecondOpen = opensFast
-        options.preferredForwardBufferDuration = buffer > 0 ? Double(buffer) : opensFast ? 1 : 3
+        // Hızlı açılışta ilk görüntü bunu beklemez. Yayın takılırsa sürmeden önce bu kadar birikir.
+        options.preferredForwardBufferDuration = buffer > 0 ? Double(buffer) : 3
         options.canStartPictureInPictureAutomaticallyFromInline = false
         // Mikrosaniye. Yanıt vermeyen sunucuda sıradaki oynatıcıya geçilebilsin.
         options.formatContextOptions["rw_timeout"] = 15_000_000
