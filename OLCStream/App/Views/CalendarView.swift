@@ -96,7 +96,7 @@ struct CalendarView: View {
             if writeFailed {
                 Text("Takvime yazılamadı. Biraz sonra yeniden dene.")
             } else if phone.isAllowed {
-                Text("Bölümler ayrı bir OLC STREAM takvimine yazılır ve bu sayfa açıldıkça yenilenir. Kapatınca o takvim silinir, öteki takvimlerine dokunulmaz.")
+                Text("Bölümler ayrı bir Olc Stream takvimine yazılır ve bu sayfa açıldıkça yenilenir. Kapatınca o takvim silinir, öteki takvimlerine dokunulmaz.")
             } else {
                 Text("İzin verirsen bütün takvimlerindeki kayıtlar da burada görünür. Kayıtların telefonundan çıkmaz.")
             }

@@ -6,7 +6,7 @@ final class MenuTestleri: XCTestCase {
 
     @MainActor
     private func open(_ screen: String) -> XCUIApplication {
-        let app = XCUIApplication(bundleIdentifier: "com.oaksoye09.OlcStream")
+        let app = XCUIApplication(bundleIdentifier: "com.olcayaksoy01.OlcStream")
         app.launchArguments = ["-ekran", screen]
         app.launch()
         return app
@@ -63,7 +63,7 @@ final class MenuTestleri: XCTestCase {
     /// Yatayda üst tuşlar kendiliğinden gizlenmeli, dokununca geri gelmelidir.
     @MainActor
     private func checkLandscape(_ engine: String) {
-        let app = XCUIApplication(bundleIdentifier: "com.oaksoye09.OlcStream")
+        let app = XCUIApplication(bundleIdentifier: "com.olcayaksoy01.OlcStream")
         // Varsayılan 2 saniyede tuşlar, deneme onlara bakamadan yeniden gizlenebiliyor.
         app.launchArguments = ["-ekran", "oynat", "-oynatici", engine, "-bilgiSuresi", "<integer>8</integer>"]
         app.launch()

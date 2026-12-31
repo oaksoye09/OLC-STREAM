@@ -7,16 +7,16 @@
 	<key>NSFaceIDUsageDescription</key>
 	<string>Kategori şifresini unutursan kilitleri kaldırmak için kullanılır.</string>
 	<key>CFBundleName</key>
-	<string>OLC STREAM</string>
+	<string>Olc Stream</string>
 	<key>BGTaskSchedulerPermittedIdentifiers</key>
 	<array>
-		<string>com.oaksoye09.OlcStream.yenile</string>
+		<string>com.olcayaksoy01.OlcStream.yenile</string>
 	</array>
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>
 			<key>CFBundleURLName</key>
-			<string>com.oaksoye09.OlcStream</string>
+			<string>com.olcayaksoy01.OlcStream</string>
 			<key>CFBundleURLSchemes</key>
 			<array>
 				<string>olcstream</string>
@@ -46,9 +46,9 @@
 	<array>
 		<dict>
 			<key>UTTypeIdentifier</key>
-			<string>com.oaksoye09.olcyedek</string>
+			<string>com.olcayaksoy01.olcyedek</string>
 			<key>UTTypeDescription</key>
-			<string>OLC STREAM yedeği</string>
+			<string>Olc Stream yedeği</string>
 			<key>UTTypeConformsTo</key>
 			<array>
 				<string>public.data</string>
@@ -66,12 +66,12 @@
 	<array>
 		<dict>
 			<key>CFBundleTypeName</key>
-			<string>OLC STREAM yedeği</string>
+			<string>Olc Stream yedeği</string>
 			<key>LSHandlerRank</key>
 			<string>Owner</string>
 			<key>LSItemContentTypes</key>
 			<array>
-				<string>com.oaksoye09.olcyedek</string>
+				<string>com.olcayaksoy01.olcyedek</string>
 			</array>
 		</dict>
 	</array>

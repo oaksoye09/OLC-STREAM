@@ -71,7 +71,7 @@ private struct InfoBarSample: View {
                 startPoint: .top, endPoint: .bottom)
             LinearGradient(colors: [.clear, .black.opacity(0.75)], startPoint: .center, endPoint: .bottom)
             ChannelInfo(
-                channel: MediaItem(id: "ornek", kind: .live, name: "OLC STREAM", artworkURL: nil, categoryID: ""),
+                channel: MediaItem(id: "ornek", kind: .live, name: "Olc Stream", artworkURL: nil, categoryID: ""),
                 number: 7, source: nil, details: ["Canlı TV"], programmes: Self.programmes,
                 facts: { StreamFacts(width: 1920, height: 1080, frameRate: 50, video: "H.264", audio: "AAC") },
                 sample: style)

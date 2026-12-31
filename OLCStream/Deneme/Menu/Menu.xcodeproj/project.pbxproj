@@ -30,7 +30,7 @@
 				CODE_SIGN_STYLE = Manual;
 				GENERATE_INFOPLIST_FILE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.oaksoye09.OlcStream.MenuDenemesi;
+				PRODUCT_BUNDLE_IDENTIFIER = com.olcayaksoy01.OlcStream.MenuDenemesi;
 				PRODUCT_NAME = Menu;
 				SDKROOT = iphoneos;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";

@@ -1,7 +1,7 @@
 import Foundation
 
 /// Kullanıcının üye olduğu platformlara kısayol. Hesap bilgisi istenmez, platformun resmi
-/// sitesi uygulama içi Safari'de açılır. Oraya yazılanları OLC STREAM göremez.
+/// sitesi uygulama içi Safari'de açılır. Oraya yazılanları Olc Stream göremez.
 struct StreamingService: Identifiable, Hashable {
     let id: String
     let name: String

@@ -67,7 +67,7 @@ struct WeatherShareCard<Header: View>: View {
                 }
             }
             box("10 günlük tahmin") { DayLines(items: days, isColored: true) }
-            Text("OLC STREAM · Tahmin: \(source)").font(.footnote).foregroundStyle(.secondary)
+            Text("Olc Stream · Tahmin: \(source)").font(.footnote).foregroundStyle(.secondary)
         }
         .padding(18)
         .frame(width: 400)

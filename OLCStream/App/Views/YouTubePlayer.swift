@@ -53,7 +53,7 @@ struct YouTubePlayer: UIViewRepresentable {
     final class Coordinator: NSObject, WKNavigationDelegate, WKScriptMessageHandler {
         static let messageName = "olcstream"
         /// YouTube gömülü oynatıcıdan, onu gösteren uygulamanın kimliğini ister.
-        static let origin = URL(string: "https://com.oaksoye09.olcstream")!
+        static let origin = URL(string: "https://com.olcayaksoy01.olcstream")!
 
         var video: WebVideo?
         private let onFailure: () -> Void

@@ -128,31 +128,34 @@ struct FamilyScene: View {
         drawName(in: title)
     }
 
-    /// Uygulamanın adı. "OLC" sözcüğünün C harfi mor kutu içinde beyaz ay yıldızdır.
+    /// Uygulamanın adı. "Olc" sözcüğünün c harfi mor kutu içinde beyaz ay yıldızdır, kutu küçük harflerin boyundadır.
     private func drawName(in context: GraphicsContext) {
         func text(_ string: String) -> GraphicsContext.ResolvedText {
             context.resolve(Text(string).font(.system(size: 38, weight: .bold)).foregroundStyle(.white))
         }
         let middle = CGPoint(x: 200, y: 565)
-        let parts = appName.split(separator: "C", maxSplits: 1, omittingEmptySubsequences: false)
-        guard parts.count == 2 else { return context.draw(text(appName), at: middle) }
-        let before = text(String(parts[0]))
-        let after = text(String(parts[1]))
+        guard let letter = appName.firstIndex(where: { $0 == "c" || $0 == "C" }) else {
+            return context.draw(text(appName), at: middle)
+        }
+        let before = text(String(appName[..<letter]))
+        let after = text(String(appName[appName.index(after: letter)...]))
         let unlimited = CGSize(width: 1000, height: 1000)
         let beforeWidth = before.measure(in: unlimited).width
-        let side = 38.0
-        let gap = 3.0
+        let side = 27.0
+        let gap = 2.5
+        // Yazının ortası satırın ortasıdır, küçük harflerin ortası ondan biraz aşağıdadır.
+        let letterMiddle = middle.y + 3.5
         let boxWidth = side + 2 * gap
         var x = middle.x - (beforeWidth + boxWidth + after.measure(in: unlimited).width) / 2
         context.draw(before, at: CGPoint(x: x, y: middle.y), anchor: .leading)
         x += beforeWidth + gap
-        let box = CGRect(x: x, y: middle.y - side / 2, width: side, height: side)
+        let box = CGRect(x: x, y: letterMiddle - side / 2, width: side, height: side)
         context.fill(
-            Path(roundedRect: box, cornerRadius: 9),
+            Path(roundedRect: box, cornerRadius: 6.5),
             with: .linearGradient(
                 Gradient(colors: [Color(hex: 0xB45CFF), Color(hex: 0x7A2BE0)]),
                 startPoint: CGPoint(x: box.midX, y: box.minY), endPoint: CGPoint(x: box.midX, y: box.maxY)))
-        let radius = 14.0
+        let radius = 10.0
         let hollow = circle(box.midX + 0.34 * radius, box.midY, 0.81 * radius)
         context.fill(circle(box.midX, box.midY, radius).subtracting(hollow), with: .color(.white))
         let starCenter = CGPoint(x: box.midX + 0.44 * radius, y: box.midY)

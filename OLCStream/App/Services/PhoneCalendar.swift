@@ -23,7 +23,7 @@ final class PhoneCalendar {
 
     static let addsEpisodesKey = "takvimeBolumEkle"
     private static let calendarKey = "takvimKimligi"
-    private static let calendarName = "OLC STREAM"
+    private static let calendarName = "Olc Stream"
 
     private(set) var status = EKEventStore.authorizationStatus(for: .event)
     private(set) var entries: [String: [Entry]] = [:]

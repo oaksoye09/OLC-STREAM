@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// OLC Enhance'in dört ayarı. Oynatıcıdaki pencerede ve ayar sayfalarında aynı satırlar kullanılır.
+/// Olc Enhance'in dört ayarı. Oynatıcıdaki pencerede ve ayar sayfalarında aynı satırlar kullanılır.
 struct EnhancementRows: View {
     @Binding var plan: EnhancementPlan
     var limits = EnhancementLimits()

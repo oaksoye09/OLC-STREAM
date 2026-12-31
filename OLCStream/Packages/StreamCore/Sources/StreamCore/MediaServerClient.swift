@@ -61,7 +61,7 @@ public struct MediaServerClient: Sendable {
     }
 
     private static func headers(deviceID: String, token: String?) -> [String: String] {
-        var facts = #"Client="OLC STREAM", Device="iPhone", DeviceId="\#(deviceID)", Version="1.0""#
+        var facts = #"Client="Olc Stream", Device="iPhone", DeviceId="\#(deviceID)", Version="1.0""#
         if let token { facts += #", Token="\#(token)""# }
         var headers = ["Accept": "application/json", "Authorization": "MediaBrowser \(facts)", "X-Emby-Authorization": "MediaBrowser \(facts)"]
         if let token { headers["X-Emby-Token"] = token }
