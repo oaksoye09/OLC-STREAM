@@ -83,6 +83,18 @@ extension EnvironmentValues {
     }
 }
 
+/// Görüntünün üstündeki simgeler. Düğmenin dışına verilen boy dokunmayı büyütmez, bu yüzden boy simgenin kendisindedir.
+struct WideTapStyle: ButtonStyle {
+    var width: CGFloat = 44
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .frame(minWidth: width, minHeight: 44)
+            .contentShape(.rect)
+            .opacity(configuration.isPressed ? 0.5 : 1)
+    }
+}
+
 /// Dokununca zemini koyulaşan liste satırı.
 struct RowButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {

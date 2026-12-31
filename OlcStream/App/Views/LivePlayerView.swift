@@ -837,23 +837,24 @@ struct LivePlayerView: View {
 
     private var controls: some View {
         VStack(spacing: isFullscreen ? nil : 4) {
-            HStack(alignment: .top) {
+            HStack {
                 if playback.phase == .opening, !isFullscreen { ProgressView().tint(.white) }
                 Spacer()
                 ClockWeatherBadge { pick(.weather) }
-                HStack(spacing: isFullscreen ? 18 : 14) {
+                HStack(spacing: isFullscreen ? 8 : 0) {
                     EnhanceButton(isOpen: $isEnhancing, showsName: isFullscreen, pressed: revealControls) { enhancementLimits }
                     soundButton
-                    RatioButton(pressed: revealControls)
+                    RatioButton(pressed: revealControls).buttonStyle(WideTapStyle())
                     if isFullscreen || isRoot {
-                        sourcePicker
+                        sourcePicker.buttonStyle(WideTapStyle())
                         FavoriteButton(item: channel)
                             .font(.title3)
-                            .frame(minWidth: 32, minHeight: 32)
-                            .contentShape(.rect)
+                            .buttonStyle(WideTapStyle())
                     }
                 }
                 .labelStyle(.iconOnly)
+                // Dokunma alanı simgeden geniştir, simge kenardan uzaklaşmasın.
+                .padding(.trailing, -8)
             }
             Spacer()
             if isFullscreen, isUpright {
@@ -874,7 +875,7 @@ struct LivePlayerView: View {
                         .opens(.engine, pick)
                 }
                 Spacer(minLength: 4)
-                HStack(spacing: 16) {
+                HStack(spacing: 8) {
                     if !(isFullscreen && isUpright) { channelControls }
                     control("Televizyona gönder", "tv.badge.wifi") { choosesTV = true }
                     if pictureInPicture.isSupported, playback.embedded == nil {
@@ -951,8 +952,7 @@ struct LivePlayerView: View {
             revealControls()
             playback.isMuted.toggle()
         }
-        .frame(minWidth: 32, minHeight: 32)
-        .contentShape(.rect)
+        .buttonStyle(WideTapStyle())
         .sensoryFeedback(.impact, trigger: playback.isMuted)
     }
 
@@ -960,8 +960,7 @@ struct LivePlayerView: View {
         Button(title, systemImage: symbol, action: action)
             .labelStyle(.iconOnly)
             .font(.title3)
-            .frame(minWidth: 32, minHeight: 44)
-            .contentShape(.rect)
+            .buttonStyle(WideTapStyle(width: 40))
     }
 
     static func rotate(to orientations: UIInterfaceOrientationMask) {
