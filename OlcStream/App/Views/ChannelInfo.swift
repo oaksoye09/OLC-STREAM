@@ -1,6 +1,39 @@
 import StreamCore
 import SwiftUI
 
+/// Görüntünün üstündeki yazılara dokununca açılan ayar.
+enum QuickSetting: String, Identifiable {
+    case engine, source, channels, programmes, video, audio, stability, enhancement, weather
+
+    var id: Self { self }
+
+    init(_ part: StreamFacts.Part) {
+        switch part {
+        case .size: self = .source
+        case .rate: self = .enhancement
+        case .video: self = .video
+        case .audio: self = .audio
+        case .bitrate: self = .stability
+        }
+    }
+}
+
+extension View {
+    /// Dokununca `setting` ayarını açar. `pick` verilmezse yalnızca yazıdır.
+    @ViewBuilder
+    func opens(_ setting: QuickSetting, _ pick: ((QuickSetting) -> Void)?) -> some View {
+        if let pick {
+            // Yazılar küçüktür, dokunma yeri üstten ve alttan taşar.
+            contentShape(Rectangle().inset(by: -5))
+                .onTapGesture { pick(setting) }
+                .accessibilityAddTraits(.isButton)
+                .accessibilityAction { pick(setting) }
+        } else {
+            self
+        }
+    }
+}
+
 /// Açık kanalın bilgileri: adı, hesabı, kategorisi, yayının ölçüleri, şimdiki ve sıradaki program.
 struct ChannelInfo: View {
     let channel: MediaItem
@@ -18,6 +51,8 @@ struct ChannelInfo: View {
     var isCompact = false
     /// Ayarlardaki örneklerde seçili görünüm yerine bu çizilir.
     var sample: InfoBarStyle?
+    /// Yazılara dokununca çağrılır.
+    var pick: ((QuickSetting) -> Void)?
     @AppStorage(LiveSettings.infoStyle) private var chosen = InfoBarStyle.flow
     @AppStorage(LiveSettings.guideColor) private var color = GuideColor.app
 
@@ -34,7 +69,7 @@ struct ChannelInfo: View {
     private var content: some View {
         TimelineView(.periodic(from: .now, by: 3)) { timeline in
             HStack(spacing: 14) {
-                if style != .simple { picture(at: timeline.date) }
+                if style != .simple { picture(at: timeline.date).opens(.channels, pick) }
                 VStack(alignment: .leading, spacing: isCompact ? 3 : 5) {
                     HStack(spacing: 8) {
                         if let number { Text("\(number)").monospacedDigit().foregroundStyle(.secondary) }
@@ -42,12 +77,14 @@ struct ChannelInfo: View {
                     }
                     .font(.headline)
                     .lineLimit(1)
+                    .opens(.channels, pick)
                     let lines = [source].compactMap { $0 } + (style == .flow || style == .panel ? details : [])
                     if !lines.isEmpty {
                         Text(lines.joined(separator: " · ")).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                            .opens(.source, pick)
                     }
                     if style == .flow || style == .panel { measures }
-                    guide(at: timeline.date)
+                    guide(at: timeline.date).opens(.programmes, pick)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -90,29 +127,44 @@ struct ChannelInfo: View {
     }
 
     @ViewBuilder private var measures: some View {
-        let labels = facts().labels
-        if !labels.isEmpty {
-            HStack(spacing: 5) {
-                if let enhancement {
-                    Label(enhancement, systemImage: "sparkles")
-                        .font(.caption2.weight(.semibold))
-                        .padding(.horizontal, 6)
-                        .padding(.vertical, 3)
-                        .foregroundStyle(.black)
-                        .background(.white.opacity(0.9), in: .rect(cornerRadius: 5))
-                }
-                ForEach(labels, id: \.self) { label in
-                    Text(label)
-                        .font(.caption2.weight(.semibold))
-                        .monospacedDigit()
-                        .padding(.horizontal, 6)
-                        .padding(.vertical, 3)
-                        .background(.fill.secondary, in: .rect(cornerRadius: 5))
-                }
+        let parts = facts().parts
+        if !parts.isEmpty {
+            // Hepsi sığmazsa iyileştirmenin yalnızca simgesi kalır, yazılar yarım kesilmez.
+            ViewThatFits(in: .horizontal) {
+                row(of: parts, enhancement: enhancement).fixedSize()
+                row(of: parts, enhancement: enhancement.map { _ in "" }).fixedSize()
+                row(of: parts, enhancement: enhancement.map { _ in "" })
             }
             .lineLimit(1)
             .minimumScaleFactor(0.7)
-            .accessibilityElement(children: .combine)
+        }
+    }
+
+    private func row(of parts: [StreamFacts.Fact], enhancement: String?) -> some View {
+        HStack(spacing: 5) {
+            if let enhancement {
+                HStack(spacing: 4) {
+                    Image(systemName: "sparkles")
+                    if !enhancement.isEmpty { Text(enhancement) }
+                }
+                .font(.caption2.weight(.semibold))
+                .padding(.horizontal, 6)
+                .padding(.vertical, 3)
+                .foregroundStyle(.black)
+                .background(.white.opacity(0.9), in: .rect(cornerRadius: 5))
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("\(PictureEnhancement.name) \(self.enhancement ?? "")")
+                .opens(.enhancement, pick)
+            }
+            ForEach(parts) { part in
+                Text(part.label)
+                    .font(.caption2.weight(.semibold))
+                    .monospacedDigit()
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 3)
+                    .background(.fill.secondary, in: .rect(cornerRadius: 5))
+                    .opens(QuickSetting(part.id), pick)
+            }
         }
     }
 

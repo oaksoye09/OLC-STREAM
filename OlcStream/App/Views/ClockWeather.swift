@@ -79,6 +79,8 @@ struct PlacedClockWeather: View {
 
 /// Yayının köşesindeki saat ve hava. İkisi ayrı ayrı kapatılabilir.
 struct ClockWeatherBadge: View {
+    /// Verilirse dokununca çağrılır.
+    var action: (() -> Void)?
     @Environment(WeatherModel.self) private var model
     @AppStorage(WeatherModel.clockKey) private var showsClock = true
     @AppStorage(WeatherModel.dateKey) private var showsDate = true
@@ -95,8 +97,14 @@ struct ClockWeatherBadge: View {
         .font(.subheadline.weight(.semibold).monospacedDigit())
         .foregroundStyle(.white)
         .shadow(color: .black.opacity(0.8), radius: 3)
-        .allowsHitTesting(false)
+        .opens(.weather, pick)
+        .allowsHitTesting(action != nil)
         .refreshesWeather(showsWeather)
+    }
+
+    private var pick: ((QuickSetting) -> Void)? {
+        guard let action else { return nil }
+        return { _ in action() }
     }
 
     private func row(showsDate: Bool) -> some View {

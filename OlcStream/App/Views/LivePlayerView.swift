@@ -45,6 +45,10 @@ struct LivePlayerView: View {
     @State private var showsChannelPanel = false
     @State private var choosesTV = false
     @State private var showsSettings = false
+    /// Görüntünün üstünde dokunulan yazının ayarı.
+    @State private var quick: QuickSetting?
+    /// Pencere açılırkenki kod çözücü ve kararlılık. Değiştiyse yayın yeniden açılır.
+    @State private var tuning = ""
     @State private var isMissing = false
     /// Kanalın hiçbir hesabında yayın yok.
     @State private var isOffAir = false
@@ -120,6 +124,7 @@ struct LivePlayerView: View {
             updateChannels()
         }
         .sheet(isPresented: $showsSettings) { settingsPage }
+        .sheet(item: $quick, onDismiss: { if tuning != Self.tuning { openStream(stream) } }) { quickPage($0) }
         .sendsToTV(isChoosing: $choosesTV, usesEmbedded: { playback.embedded != nil }) { openStream(stream) }
     }
 
@@ -464,6 +469,63 @@ struct LivePlayerView: View {
         .presentationDetents([.medium, .large])
     }
 
+    private func pick(_ setting: QuickSetting) {
+        revealControls()
+        switch setting {
+        case .enhancement: isEnhancing = true
+        case .channels where isFullscreen: withAnimation { showsChannelPanel = true }
+        default:
+            tuning = Self.tuning
+            quick = setting
+        }
+    }
+
+    private static var tuning: String {
+        "\(VideoDecoder.current) \(Deinterlacing.current) \(LiveSettings.bufferSeconds) \(LiveSettings.isOn(LiveSettings.opensFast, default: true))"
+    }
+
+    @ViewBuilder
+    private func quickPage(_ setting: QuickSetting) -> some View {
+        if setting == .weather {
+            WeatherView()
+        } else {
+            NavigationStack {
+                quickContent(setting)
+                    .navigationBarTitleDisplayMode(.inline)
+                    .toolbar { Button("Bitti") { quick = nil } }
+            }
+            .presentationDetents([.medium, .large])
+        }
+    }
+
+    @ViewBuilder
+    private func quickContent(_ setting: QuickSetting) -> some View {
+        switch setting {
+        case .engine:
+            List { EnginePicker().pickerStyle(.inline).labelsHidden() }.navigationTitle("Oynatıcı")
+        case .source:
+            sourceList
+        case .channels:
+            ChannelList(channels: channels, current: channel, select: play).navigationTitle(categoryName ?? "Kanallar")
+        case .programmes:
+            List { reminders }
+                .overlay {
+                    if !programmes.contains(where: { $0.start > .now }) {
+                        ContentUnavailableView("Sıradaki program bilinmiyor", systemImage: "calendar")
+                    }
+                }
+                .navigationTitle("Yayın akışı")
+        case .video:
+            DecoderPickers().navigationTitle("Video")
+        case .audio:
+            List { trackPickers }.navigationTitle("Ses ve altyazı")
+        case .stability:
+            List { StabilityPicker().pickerStyle(.inline).labelsHidden() }.navigationTitle("Oynatma kararlılığı")
+        case .enhancement, .weather:
+            EmptyView()
+        }
+    }
+
     /// Yayında tek ses varsa veya altyazı yoksa bu da yazılır, düğme aranmasın.
     private var trackPickers: some View {
         let audio = playback.audioTracks
@@ -759,7 +821,7 @@ struct LivePlayerView: View {
             channel: channel, number: channels.count > 1 ? channels.firstIndex { $0.id == channel.id }.map { $0 + 1 } : nil,
             source: model.sourceName(of: stream), details: [categoryName].compactMap { $0 }, programmes: programmes,
             facts: { shownFacts }, enhancement: enhancementLabel,
-            isCompact: !isFullscreen)
+            isCompact: !isFullscreen, pick: pick)
     }
 
     private var controls: some View {
@@ -767,7 +829,7 @@ struct LivePlayerView: View {
             HStack(alignment: .top) {
                 if playback.phase == .opening, !isFullscreen { ProgressView().tint(.white) }
                 Spacer()
-                ClockWeatherBadge()
+                ClockWeatherBadge { pick(.weather) }
                 HStack(spacing: 18) {
                     EnhanceButton(isOpen: $isEnhancing, showsName: isFullscreen, pressed: revealControls) { enhancementLimits }
                     RatioButton(pressed: revealControls)
@@ -793,6 +855,8 @@ struct LivePlayerView: View {
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)
                         .accessibilityLabel("Oynatıcı: \(PlayerEngine.inUse(playback.embedded).shortName)")
+                        .frame(minHeight: 44)
+                        .opens(.engine, pick)
                 }
                 Spacer(minLength: 4)
                 HStack(spacing: 16) {
