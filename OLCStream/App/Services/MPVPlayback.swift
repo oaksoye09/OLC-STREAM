@@ -85,7 +85,8 @@ final class MPVPlayback: NSObject, EmbeddedPlayback {
         guard let handle = mpv_create() else { return }
         var options = [
             // Bu mpv kendi penceresini kuramaz, görüntüyü uygulamanın verdiği yüzeye çizer.
-            "vo": "libmpv", "hwdec": VideoDecoder.current == .software ? "no" : "auto-safe",
+            "vo": "libmpv", // Kopyasız yol 10 bitlik görüntüde düz mavi ekran verir: OpenGL ES bu biçimi almaz.
+            "hwdec": VideoDecoder.current == .software ? "no" : "auto-copy-safe",
             "video-rotate": "no", "profile": "fast", "network-timeout": "15", "load-scripts": "no", "osc": "no",
         ]
         if VideoDecoder.current == .hardware { options["hwdec-software-fallback"] = "no" }
@@ -100,7 +101,6 @@ final class MPVPlayback: NSObject, EmbeddedPlayback {
         }
         if let userAgent = StreamIdentity.userAgent(for: url) { options["user-agent"] = userAgent }
         #if DEBUG
-        if UserDefaults.standard.bool(forKey: "mpvKopya") { options["hwdec"] = "auto-copy-safe" }
         // Derleme makinesindeki denemede açılmama nedeni buradan okunur.
         options["log-file"] = URL.documentsDirectory.appending(path: "mpv.log").path
         #endif
