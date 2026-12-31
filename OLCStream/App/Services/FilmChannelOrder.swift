@@ -3,15 +3,21 @@ import Observation
 import StreamCore
 
 /// Canlı'daki kategorilerde kanalların sırası: başta kullanıcının seçtikleri kendi sırasıyla, ardından ötekiler
-/// kendi düzeninde. "Film ve Dizi" karışık da gelebilir.
+/// kendi düzeninde ya da karışık.
 @MainActor
 @Observable
 final class FilmChannelOrder {
     static let shared = FilmChannelOrder()
-    static let storageKey = "filmKanallariKarisik"
+    static let storageKey = "karisikKategoriler"
     static let firstKey = "filmKanallariBasta"
 
-    private(set) var isMixed = UserDefaults.standard.bool(forKey: storageKey)
+    /// Karışık gelen kategorilerin kimlikleri. Eskiden yalnızca "Film ve Dizi" karıştırılabiliyordu.
+    private var mixed = Set(
+        UserDefaults.standard.stringArray(forKey: storageKey)
+            ?? (UserDefaults.standard.bool(forKey: "filmKanallariKarisik") ? [LiveGroup.movies.rawValue] : [])
+    ) {
+        didSet { UserDefaults.standard.set(mixed.sorted(), forKey: Self.storageKey) }
+    }
     /// Başa alınan kanalların kimlikleri, kullanıcının sırasıyla. Her kategori içinden kendi kanallarını alır.
     var first = UserDefaults.standard.stringArray(forKey: firstKey) ?? [] {
         didSet { UserDefaults.standard.set(first, forKey: Self.firstKey) }
@@ -22,32 +28,31 @@ final class FilmChannelOrder {
     private init() {}
 
     /// Yeni bir karışık sıra.
-    func mix() {
+    func mix(_ section: Catalog.LiveSection) {
         seed = .random(in: .min ... .max)
-        isMixed = true
-        UserDefaults.standard.set(true, forKey: Self.storageKey)
+        mixed.insert(section.id)
     }
 
+    func isMixed(_ section: Catalog.LiveSection) -> Bool { mixed.contains(section.id) }
+
     /// Kategori yeniden açılınca, karışık seçiliyse başka kanallar öne gelir.
-    func renew() {
-        if isMixed { seed = .random(in: .min ... .max) }
+    func renew(_ section: Catalog.LiveSection) {
+        if isMixed(section) { seed = .random(in: .min ... .max) }
     }
 
     /// Kategorinin kullanıcı sıralamasını siler, kanallar hesapların sırasına döner.
     func useAccountOrder(in section: Catalog.LiveSection) {
         let ids = Set(section.channels.map(\.id))
         first.removeAll(where: ids.contains)
-        guard section.group == .movies else { return }
-        isMixed = false
-        UserDefaults.standard.set(false, forKey: Self.storageKey)
+        mixed.remove(section.id)
     }
 
     func isAccountOrder(in section: Catalog.LiveSection) -> Bool {
-        !(isMixed && section.group == .movies) && chosen(in: section.channels).isEmpty
+        !isMixed(section) && chosen(in: section.channels).isEmpty
     }
 
     func arranged(_ section: Catalog.LiveSection) -> [MediaItem] {
-        let isMixed = isMixed && section.group == .movies
+        let isMixed = isMixed(section)
         guard isMixed || !first.isEmpty else { return section.channels }
         let key = "\(isMixed ? seed : 0) \(first.joined(separator: " ")) \(section.channels.count) \(section.channels.first?.id ?? "") \(section.channels.last?.id ?? "")"
         if let known = known[section.id], known.key == key { return known.channels }
