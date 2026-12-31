@@ -2,21 +2,26 @@ import Foundation
 import Observation
 import StreamCore
 
-/// Canlı'daki kategorilerde kanalların sırası: başta kullanıcının seçtikleri kendi sırasıyla, ardından ötekiler
-/// kendi düzeninde ya da karışık.
+/// Canlı'daki kategorilerde kanalların sırası: kullanıcının dizdiği, hesapların verdiği ya da karışık.
 @MainActor
 @Observable
 final class FilmChannelOrder {
     static let shared = FilmChannelOrder()
-    static let storageKey = "karisikKategoriler"
+    static let storageKey = "kanalSiralari"
     static let firstKey = "filmKanallariBasta"
 
-    /// Karışık gelen kategorilerin kimlikleri. Eskiden yalnızca "Film ve Dizi" karıştırılabiliyordu.
-    private var mixed = Set(
-        UserDefaults.standard.stringArray(forKey: storageKey)
-            ?? (UserDefaults.standard.bool(forKey: "filmKanallariKarisik") ? [LiveGroup.movies.rawValue] : [])
-    ) {
-        didSet { UserDefaults.standard.set(mixed.sorted(), forKey: Self.storageKey) }
+    enum Mode: String {
+        /// Kullanıcının dizdiği kanallar başta, ötekiler hesapların sırasıyla.
+        case own
+        case accounts
+        case mixed
+    }
+
+    /// Kategorilerin kimliğine göre seçilen sıra. Eskiden yalnızca "Film ve Dizi" karıştırılabiliyordu.
+    private var modes = UserDefaults.standard.dictionary(forKey: storageKey) as? [String: String]
+        ?? (UserDefaults.standard.bool(forKey: "filmKanallariKarisik") ? [LiveGroup.movies.rawValue: Mode.mixed.rawValue] : [:])
+    {
+        didSet { UserDefaults.standard.set(modes, forKey: Self.storageKey) }
     }
     /// Başa alınan kanalların kimlikleri, kullanıcının sırasıyla. Her kategori içinden kendi kanallarını alır.
     var first = UserDefaults.standard.stringArray(forKey: firstKey) ?? [] {
@@ -27,43 +32,38 @@ final class FilmChannelOrder {
 
     private init() {}
 
-    /// Yeni bir karışık sıra.
-    func mix(_ section: Catalog.LiveSection) {
-        seed = .random(in: .min ... .max)
-        mixed.insert(section.id)
+    /// Seçim yapılmadıysa kullanıcının dizdiği sıra, o da yoksa hesapların sırası.
+    func mode(of section: Catalog.LiveSection) -> Mode {
+        let mode = modes[section.id].flatMap(Mode.init(rawValue:)) ?? .own
+        return mode == .own && chosen(in: section.channels).isEmpty ? .accounts : mode
     }
 
-    func isMixed(_ section: Catalog.LiveSection) -> Bool { mixed.contains(section.id) }
+    /// Karışık her seçildiğinde yeni bir sıra gelir. Kullanıcının dizdiği sıra öteki seçimlerde de saklı kalır.
+    func use(_ mode: Mode, in section: Catalog.LiveSection) {
+        if mode == .mixed { seed = .random(in: .min ... .max) }
+        modes[section.id] = mode.rawValue
+    }
 
     /// Kategori yeniden açılınca, karışık seçiliyse başka kanallar öne gelir.
     func renew(_ section: Catalog.LiveSection) {
-        if isMixed(section) { seed = .random(in: .min ... .max) }
-    }
-
-    /// Kategorinin kullanıcı sıralamasını siler, kanallar hesapların sırasına döner.
-    func useAccountOrder(in section: Catalog.LiveSection) {
-        let ids = Set(section.channels.map(\.id))
-        first.removeAll(where: ids.contains)
-        mixed.remove(section.id)
-    }
-
-    func isAccountOrder(in section: Catalog.LiveSection) -> Bool {
-        !isMixed(section) && chosen(in: section.channels).isEmpty
+        if mode(of: section) == .mixed { seed = .random(in: .min ... .max) }
     }
 
     func arranged(_ section: Catalog.LiveSection) -> [MediaItem] {
-        let isMixed = isMixed(section)
-        guard isMixed || !first.isEmpty else { return section.channels }
-        let key = "\(isMixed ? seed : 0) \(first.joined(separator: " ")) \(section.channels.count) \(section.channels.first?.id ?? "") \(section.channels.last?.id ?? "")"
+        let mode = mode(of: section)
+        guard mode != .accounts else { return section.channels }
+        let order = mode == .mixed ? "\(seed)" : first.joined(separator: " ")
+        let key = "\(order) \(section.channels.count) \(section.channels.first?.id ?? "") \(section.channels.last?.id ?? "")"
         if let known = known[section.id], known.key == key { return known.channels }
-        let chosen = chosen(in: section.channels)
-        let ids = Set(chosen.map(\.id))
-        // Bölümlerin sırası karıştırınca da korunur: önce sinema, sonra oyuncular, en sonda diziler.
-        let others = section.parts.flatMap { part in
-            let part = part.filter { !ids.contains($0.id) }
-            return isMixed ? part.mixedByName(seed: seed) : part
+        let channels: [MediaItem]
+        if mode == .mixed {
+            // Bölümlerin sırası karıştırınca da korunur: önce sinema, sonra oyuncular, en sonda diziler.
+            channels = section.parts.flatMap { $0.mixedByName(seed: seed) }
+        } else {
+            let chosen = chosen(in: section.channels)
+            let ids = Set(chosen.map(\.id))
+            channels = chosen + section.channels.filter { !ids.contains($0.id) }
         }
-        let channels = chosen + others
         known[section.id] = (key, channels)
         return channels
     }
