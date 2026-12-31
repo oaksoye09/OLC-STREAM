@@ -5,7 +5,7 @@ public enum OffAir {
     private static let phrases = [
         "yayin yok", "yayin bulunm", "yayinimiz yok", "yayinimiz bulunm", "yayin yapmiyor", "yayin yapilmiyor", "yayin yapilmama",
         "kanal kapali", "kanal bakimda", "yayinda degil", "temporarily unavailable", "bakim calismasi", "yayin baslayinca", "yayin basladiginda", "yayin baslamadi",
-        "yayin baslamamis", "yayin saatinde acil", "yayin kapali", "yayin disi", "mac saatinde acil", "mac yok", "sinyal yok",
+        "yayin baslamamis", "yayin saatinde acil", "sadece mac saat", "yalnizca mac saat", "mac saatinde aktif", "mac saatlerinde aktif", "yayin kapali", "yayin disi", "mac saatinde acil", "mac yok", "sinyal yok",
         "no signal", "no broadcast", "no event", "no live event", "no stream", "not broadcasting", "off air", "channel offline",
         "currently offline", "stream offline", "stream is offline", "currently unavailable", "event has not started",
         "event will start", "channel will be live", "currently not live",
@@ -22,7 +22,7 @@ public enum OffAir {
 
     /// Hiçbir yayının ekranında geçmeyenler. "Ne yapabilirim?" gibi uzun yardım yazıları olan ekranda da aranır.
     private static let surePhrases = [
-        "bu kanal su an", "bu kanal gecici", "bu kanal yayinda degil", "yayin beklemede", "yayinda gecici bir kesinti", "listeden baska bir kanal",
+        "bu kanal su an", "bu kanal sadece mac", "bu kanal yalnizca mac", "bu kanal gecici", "bu kanal yayinda degil", "yayin beklemede", "yayinda gecici bir kesinti", "listeden baska bir kanal",
         "this channel is temporarily", "this channel is currently", "this channel is unavailable", "channel is not available",
         "channel temporarily unavailable",
     ]
@@ -49,6 +49,23 @@ public enum OffAir {
         guard lines.count <= 14 else { return false }
         if clearPhrases.contains(where: { " \(text) ".contains(" \($0)") }) { return true }
         return lines.count <= 8 && phrases.contains { " \(text) ".contains(" \($0)") }
+    }
+
+    /// Maç olmayan saatte dönen tanıtımın bir karesi. Yalnızca kanalın adı ya da onunla birlikte site adresi yazar.
+    public enum Filler: Sendable { case none, logo, address }
+
+    public static func filler(_ lines: [String]) -> Filler {
+        let words = lines.flatMap { plain($0).split(separator: " ").map(String.init) }.filter { $0.count > 1 }
+        let names: Set = ["bein", "beln", "sports", "sport", "connect", "beinsports", "belnsports", "beinsport", "com", "tr", "www"]
+        guard !words.isEmpty, words.allSatisfy(names.contains) else { return .none }
+        return words.contains("com") ? .address : .logo
+    }
+
+    /// Tanıtım programların arasında da birkaç saniye görünür, bu yüzden arka arkaya dört bakışta da olması beklenir.
+    /// Maçta da köşede logo durur, bu yüzden site adresi en az iki kez görülmelidir.
+    public static func isFiller(_ looks: [Filler]) -> Bool {
+        let last = looks.suffix(4)
+        return last.count == 4 && !last.contains(.none) && last.count { $0 == .address } >= 2
     }
 
     /// Yazı tanıma Türkçe harfleri şaşırabilir, bu yüzden harfler sadeleştirilir.

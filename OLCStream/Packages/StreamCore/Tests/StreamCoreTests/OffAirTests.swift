@@ -11,6 +11,17 @@ import Testing
         #expect(!OffAir.isNotice(["Canlı yayın", "Bağlantı: Ankara"]))
     }
 
+    @Test func findsTheLoopShownBetweenMatches() {
+        let loop = OffAir.filler(["beIN SPORTS", "beIN", "SPORTS", "beinsports.com.tr"])
+        let logo = OffAir.filler(["beIN SPORTS"])
+        let match = OffAir.filler(["beIN SPORTS", "GS 2 - 1 FB", "76:12"])
+        #expect(OffAir.isFiller([match, loop, loop, logo, loop]))
+        #expect(!OffAir.isFiller([loop, loop, loop]))
+        #expect(!OffAir.isFiller([logo, logo, logo, logo]))
+        #expect(!OffAir.isFiller([loop, loop, match, loop]))
+        #expect(OffAir.filler([]) == .none)
+    }
+
     @Test func tellsStillPicturesFromMovingOnes() {
         let card = [UInt8](repeating: 40, count: 576)
         var noisy = card
@@ -44,6 +55,7 @@ import Testing
             "example.com", "EN", "This channel is temporarily unavailable.", "ARESPLAYER",
         ],
         ["Bu kanal şu an", "yayında değil"],
+        ["beIN CONNECT", "Bu kanal", "Sadece Maç Saati", "Aktiftir"],
     ])
     func noticeIsRecognised(_ lines: [String]) {
         #expect(OffAir.isNotice(lines))
