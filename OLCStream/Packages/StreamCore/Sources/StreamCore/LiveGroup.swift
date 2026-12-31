@@ -231,6 +231,14 @@ public enum LiveGroup: String, CaseIterable, Sendable {
         return LiveGroup(channelName: name) == nil && !has(words, broadcasters)
     }
 
+    /// Spor listesindeki yeri: 0 "beIN Sports 1", 1 öteki beIN kanalları, 2 kalanlar.
+    static func beinRank(_ name: String) -> Int {
+        let parts = words(name).flatMap(parts)
+        guard let bein = parts.firstIndex(where: { $0.hasPrefix("bein") }) else { return 2 }
+        let rest = parts[(bein + 1)...].drop { $0 == "sport" || $0 == "sports" || $0 == "spor" }
+        return rest.first.flatMap { Int($0) }.map { $0 < 10 } == true ? 0 : 1
+    }
+
     /// `actors` içindeki dizi ve film adları. Oyuncu değildirler.
     private static let shows: Set<String> = [
         "kurtlar vadisi", "arka sokaklar", "avrupa yakasi", "deli yurek", "cennet mahallesi", "akasya duragi", "yaprak dokumu",

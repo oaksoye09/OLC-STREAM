@@ -104,4 +104,11 @@ import Testing
         ])
         #expect(films.channels == films.parts.flatMap { $0 })
     }
+
+    @Test func beinChannelsLeadSports() throws {
+        let names = ["A Spor", "beIN MAX 1", "TR: beIN SPORTS 2 HD", "S Sport", "B**n Sp*rts 1 FHD", "beIN Sports Haber", "TRT Spor", "beINSPORTS 3"]
+        let catalog = Catalog(merging: [account(paris, category: "TR: Spor", channels: names)])
+        let sport = try #require(catalog.liveSections.first { $0.group == .sport }).channels.map(\.name)
+        #expect(sport == ["B**n Sp*rts 1 FHD", "TR: beIN SPORTS 2 HD", "beINSPORTS 3", "beIN MAX 1", "beIN Sports Haber", "A Spor", "S Sport", "TRT Spor"])
+    }
 }
