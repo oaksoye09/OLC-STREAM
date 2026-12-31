@@ -111,13 +111,12 @@ import Testing
         #expect(sport == ["B**n Sp*rts 1 FHD", "TR: beIN SPORTS 2 HD", "beINSPORTS 3", "beIN MAX 1", "beIN Sports Haber", "A Spor", "S Sport", "TRT Spor"])
     }
 
-    @Test func strayChannelsLeaveSports() throws {
-        let names = ["TR: TABII SPOR 3 HD", "TR: Tabii Çocuk", "TR: Tabii Spor 1", "HD: TABII SPOR 10", "TR: Tabii Spor 4", "Viasat Sport", "Discovery"]
-        let catalog = Catalog(merging: [account(paris, category: "TR: Spor", channels: names)])
-        func shown(_ group: LiveGroup) -> [String]? { catalog.liveSections.first { $0.group == group }?.channels.map(\.name) }
-        #expect(shown(.sport) == ["TR: TABII SPOR 3 HD", "TR: Tabii Spor 1", "HD: TABII SPOR 10", "TR: Tabii Spor 4", "Viasat Sport"])
-        #expect(shown(.kids) == ["TR: Tabii Çocuk"])
-        #expect(shown(.documentary) == ["Discovery"])
+    /// Hesap "Tabii Çocuk"u spora koyduysa orada kalır.
+    @Test func channelsStayWhereTheAccountPutThem() {
+        let names = ["TR: TABII SPOR 3 HD", "TR: Tabii Çocuk", "TR: Tabii Spor 1", "Discovery"]
+        let sections = Catalog(merging: [account(paris, category: "TR: Spor", channels: names)]).liveSections
+        #expect(sections.map(\.group) == [.sport])
+        #expect(sections.first?.channels.map(\.name) == names)
     }
 
     /// Listede önde duran hesap hem kanalın yerini hem sırasını belirler.

@@ -231,12 +231,6 @@ public enum LiveGroup: String, CaseIterable, Sendable {
         return LiveGroup(channelName: name) == nil && !has(words, broadcasters)
     }
 
-    /// Hesabın spor kategorisine karışmış başka türden kanal: "Tabii Çocuk".
-    static func strayFromSport(_ name: String) -> LiveGroup? {
-        guard !has(words(name), sportStems + ["bein"]), let group = LiveGroup(channelName: name) else { return nil }
-        return [.kids, .documentary, .music, .religion].contains(group) ? group : nil
-    }
-
     /// Sonunda "TV" yazsa da yazmasa da aynı olan kanallar: "Now" ile "Now TV", "Star" ile "Star TV".
     static let namesWithOptionalTV: Set<String> = Set(channels.keys.compactMap { name in
         guard name.hasSuffix(" tv") else { return nil }
