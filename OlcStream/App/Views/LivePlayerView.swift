@@ -256,17 +256,28 @@ struct LivePlayerView: View {
         guard playback.phase == .playing else { return }
         // İlk kare boş gelebilir, bu yüzden birkaç kez bakılır.
         // Yayın sonradan da kesilebilir, bu yüzden arada bir yine bakılır.
-        var waits = [Duration.milliseconds(400), .seconds(2), .seconds(5), .seconds(5), .seconds(5)].makeIterator()
+        // Siyah görüntü birkaç saniyede anlaşılsın diye ilk bakışlar sıktır.
+        var waits = [Duration.milliseconds(400), .seconds(1.5), .seconds(1.5), .seconds(4), .seconds(4), .seconds(5)].makeIterator()
+        var looks = 0
+        var misses = 0
         var frames: [[UInt8]] = []
         var fillers: [OffAir.Filler] = []
         while true {
             guard (try? await Task.sleep(for: waits.next() ?? .seconds(60))) != nil, !TVOutput.shared.isOn else { return }
-            guard let look = await playback.look() else { continue }
-            guard !Task.isCancelled else { return }
+            let seen = await playback.look()
+            guard !Task.isCancelled, UIApplication.shared.applicationState == .active else { continue }
+            looks += 1
+            guard let look = seen else {
+                misses += 1
+                // Oynatıcı çalışıyor ama kare vermiyor. mpv, MDK ve AetherEngine'in kareleri okunamaz, onlar sayılmaz.
+                if misses == 3, looks == 3, playback.canLook { return leaveStillSource(isBlack: false, isEmpty: true) }
+                continue
+            }
             fillers = fillers.suffix(3) + [look.filler]
             if look.isNotice || OffAir.isFiller(fillers) { return leaveOffAirSource() }
             frames = frames.suffix(3) + [look.gray]
-            if OffAir.isStill(frames) { return leaveStillSource(isBlack: OffAir.isBlack(look.gray)) }
+            if frames.count >= 3, frames.suffix(3).allSatisfy(OffAir.isBlack) { return leaveStillSource(isBlack: true) }
+            if looks >= 6, OffAir.isStill(frames) { return leaveStillSource(isBlack: OffAir.isBlack(look.gray)) }
         }
     }
 
@@ -377,10 +388,10 @@ struct LivePlayerView: View {
         openStream(next)
     }
 
-    /// Donmuş, siyah ya da sabit resimli yayın. Siyah görüntü önce VLC ile denenir. Sabit resim müzik kanalı olabilir,
+    /// Donmuş, siyah ya da sabit resimli yayın. Siyah görüntü önce başka oynatıcıyla denenir. Sabit resim müzik kanalı olabilir,
     /// bu yüzden yalnızca başka kaynak varsa bırakılır.
-    private func leaveStillSource(isBlack: Bool) {
-        if isBlack, playback.retryWithVLC() {
+    private func leaveStillSource(isBlack: Bool, isEmpty: Bool = false) {
+        if isBlack || isEmpty, playback.retryWithAnother() {
             openedAt = .now
             return
         }

@@ -46,6 +46,7 @@ final class KSPlayback: EmbeddedPlayback {
         set { player.playbackRate = newValue }
     }
     var videoSize: CGSize { player.naturalSize }
+    var hasPicture: Bool { player.videoOutput?.pixelBuffer != nil }
     /// Ekrandaki kare.
     var frame: CGImage? { player.videoOutput?.pixelBuffer?.cgImage() }
     let canEnhance = true

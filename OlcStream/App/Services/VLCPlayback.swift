@@ -33,6 +33,11 @@ final class VLCPlayback: NSObject, EmbeddedPlayback {
     }
     private var picture: VLCMedia.VideoTrack? { player.videoTracks.first { $0.isSelected }?.video }
     var videoSize: CGSize { picture.map { CGSize(width: Int($0.width), height: Int($0.height)) } ?? .zero }
+    /// Boyut, görüntü çözülemese de bilinir, bu yüzden gösterilen karelere bakılır. Sayaç çalışmıyorsa boyut yeter.
+    var hasPicture: Bool {
+        guard videoSize.width > 0, let counts = player.media?.statistics else { return false }
+        return counts.displayedPictures > 0 || counts.readBytes == 0
+    }
     var badges: [String] {
         let audio = player.audioTracks.first { $0.isSelected }
         let sound = audio.flatMap { StreamFormat.sound(codec: $0.dolbyName, channels: Int($0.audio?.channelsNumber ?? 0)) }
