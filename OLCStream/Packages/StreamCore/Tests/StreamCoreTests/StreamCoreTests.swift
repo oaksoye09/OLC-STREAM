@@ -128,6 +128,27 @@ private func client(_ responses: [String: String]) throws -> XtreamClient {
         #expect(catalog.item(id: "live-11")?.artworkURL == nil)
     }
 
+    @Test func readsCategoryFromListWhenMissing() async throws {
+        let catalog = try await client([
+            "get_live_categories": #"[{"category_id":"7","category_name":"TR Sinema"}]"#,
+            "get_live_streams": #"""
+                [{"stream_id":1,"name":"Bir","category_id":null,"category_ids":[99,7]},
+                 {"stream_id":2,"name":"İki","category_id":"55","category_ids":["7"]}]
+                """#,
+        ]).catalog(for: .live)
+        #expect(catalog.sections.map(\.category.name) == ["TR Sinema"])
+    }
+
+    @Test func filmBrandsWithoutCategoryGoToFilms() async throws {
+        let names = ["TR: Realbox Vizyon", "TR: Realbox Action", "TR: Realbox Comedy", "TR: Realbox Gold", "TR: Bambaşka"]
+        let items = names.enumerated().map {
+            MediaItem(id: "\($0)", kind: .live, name: $1, categoryID: Catalog.uncategorizedID, remoteID: $0)
+        }
+        let sections = Catalog(categories: [], items: items).liveSections
+        #expect(sections.first { $0.group == .movies }?.channels.count == 4)
+        #expect(sections.first { $0.title == "Kategorisiz" }?.channels.map(\.name) == ["TR: Bambaşka"])
+    }
+
     @Test(arguments: ["null", "{}", "false", "[]"])
     func treatsOddEmptyListsAsEmpty(body: String) async throws {
         let catalog = try await client(["get_vod_categories": body, "get_vod_streams": body]).catalog(for: .movie)

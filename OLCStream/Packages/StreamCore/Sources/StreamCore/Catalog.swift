@@ -164,6 +164,7 @@ public struct Catalog: Sendable {
             let count = known.count { $0 == .movies }
             return count >= 3 && count * 2 > known.count && count * 4 >= section.items.count
         }.map(\.id))
+        let filmBrands = LiveGroup.filmBrands(in: sections.first { isLive && $0.id == Self.uncategorizedID }?.items.map(\.name) ?? [])
         /// Hesabın kanalı koyduğu kategorinin türü. İçinde ne varsa orada kalır. Kategori tek bir türü anlatmıyorsa boştur.
         func placed(_ item: MediaItem) -> LiveGroup? {
             guard let own = candidates[sectionID(item)], own.count == 1 else { return nil }
@@ -190,7 +191,8 @@ public struct Catalog: Sendable {
             if let placed = placed(item) { return agreed(item, placed: placed) }
             let id = sectionID(item)
             if filmSections.contains(id) { return .movies }
-            return id == Self.uncategorizedID ? named(item) : nil
+            guard id == Self.uncategorizedID else { return nil }
+            return named(item) ?? (LiveGroup.brand(of: item.name).map(filmBrands.contains) == true ? .movies : nil)
         }
         var channels: [LiveGroup: [MediaItem]] = [:]
         var ownChannels: [String: [MediaItem]] = [:]
