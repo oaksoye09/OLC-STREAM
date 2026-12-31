@@ -8,7 +8,7 @@ import UserNotifications
 @MainActor
 @Observable
 final class Notifier {
-    static let refreshTask = "com.oaksoye09.OlcStream.yenile"
+    static let refreshTask = "com.olcayaksoy01.OlcStream.yenile"
     static let enabledKey = "bildirimler"
     static let genresKey = "bildirimTurleri"
     static let wishesKey = "beklenenler"

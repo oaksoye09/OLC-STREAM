@@ -26,7 +26,7 @@ struct TraktView: View {
             }
             Section {
             } footer: {
-                Text("OLC STREAM uses Trakt but is not endorsed or certified by Trakt.")
+                Text("Olc Stream uses Trakt but is not endorsed or certified by Trakt.")
             }
         }
         .navigationTitle("Trakt")
@@ -82,7 +82,7 @@ struct TraktView: View {
         Section {
             Link("1. Trakt geliştirici sayfasını aç", destination: URL(string: "https://developer.trakt.tv/apps")!)
             Text("2. GitHub hesabını bir kez bağla, sonra Create app'e dokun.")
-            Text("3. Ada OLC STREAM, Redirect URIs alanına şunu yaz:")
+            Text("3. Ada Olc Stream, Redirect URIs alanına şunu yaz:")
             Button(TraktClient.redirect, systemImage: "doc.on.doc") { UIPasteboard.general.string = TraktClient.redirect }
             Text("4. Çıkan Client ID'yi kopyalayıp yukarıya yapıştır.")
         } header: {

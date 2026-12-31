@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Gömülü oynatıcının görüntüsü. Kareleri okunabilen oynatıcıda OLC Enhance üstüne çizilir.
+/// Gömülü oynatıcının görüntüsü. Kareleri okunabilen oynatıcıda Olc Enhance üstüne çizilir.
 struct EmbeddedSurface: View {
     let playback: any EmbeddedPlayback
     var plan = EnhancementPlan()

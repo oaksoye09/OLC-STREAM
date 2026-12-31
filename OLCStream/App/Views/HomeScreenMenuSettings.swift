@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Ana ekranda OLC STREAM simgesine basılı tutunca çıkan menünün seçimi.
+/// Ana ekranda Olc Stream simgesine basılı tutunca çıkan menünün seçimi.
 struct HomeScreenMenuSettings: View {
     @State private var chosen = HomeScreenAction.chosen
 

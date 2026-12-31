@@ -8,7 +8,7 @@ import VideoToolbox
 
 /// Görüntü iyileştirme: kareler büyütülür, araya kare eklenir (`PictureBooster`, iOS 26), keskinleştirilir, renkleri canlandırılır.
 enum PictureEnhancement {
-    static let name = "OLC Enhance"
+    static let name = "Olc Enhance"
 }
 
 /// iPhone'un oynatıcısının ya da KSPlayer'ın görüntüsünü alıp iyileştirilmiş halini tam üstüne çizer.

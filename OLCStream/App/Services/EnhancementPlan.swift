@@ -1,7 +1,7 @@
 import StreamCore
 import SwiftUI
 
-/// OLC Enhance'in renk seçenekleri.
+/// Olc Enhance'in renk seçenekleri.
 enum EnhancementColor: String, CaseIterable, Identifiable {
     case off
     case natural
@@ -24,7 +24,7 @@ enum EnhancementColor: String, CaseIterable, Identifiable {
     var saturation: Float { [.natural: 0.15, .dynamic: 0.28, .cinema: -0.05][self] ?? 0 }
 }
 
-/// OLC Enhance'in gücü: netliğin ve rengin ne kadar değişeceği.
+/// Olc Enhance'in gücü: netliğin ve rengin ne kadar değişeceği.
 enum EnhancementStrength: String, CaseIterable, Identifiable {
     case light
     case clear
@@ -54,7 +54,7 @@ enum EnhancementStrength: String, CaseIterable, Identifiable {
     }
 }
 
-/// OLC Enhance'te seçilenler.
+/// Olc Enhance'te seçilenler.
 struct EnhancementPlan: Equatable {
     /// 25 karelik yayını 50 kareye çıkarır.
     var addsFrames = false

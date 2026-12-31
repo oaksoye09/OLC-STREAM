@@ -37,7 +37,7 @@ final class Downloads: NSObject {
 
     /// Uygulama arka plana geçince de indirme sürer.
     @ObservationIgnored private lazy var session = URLSession(
-        configuration: .background(withIdentifier: "com.oaksoye09.OlcStream.indirme"), delegate: self,
+        configuration: .background(withIdentifier: "com.olcayaksoy01.OlcStream.indirme"), delegate: self,
         delegateQueue: .main)
 
     /// Yarım kalan indirmelere bağlanır ve klasörü okur.

@@ -217,7 +217,7 @@ final class WidgetLocation: NSObject, CLLocationManagerDelegate {
     static var missingText: String {
         let manager = CLLocationManager()
         if !isAllowed(manager) { return "Konum izni yok. Uygulamada Hava sayfasını açıp izin ver" }
-        if !manager.isAuthorizedForWidgetUpdates { return "iPhone Ayarları'nda OLC STREAM'in konumunu widget'lar için de aç" }
+        if !manager.isAuthorizedForWidgetUpdates { return "iPhone Ayarları'nda Olc Stream'in konumunu widget'lar için de aç" }
         return "Konum bulunamadı. Birazdan yeniden denenir"
     }
 
