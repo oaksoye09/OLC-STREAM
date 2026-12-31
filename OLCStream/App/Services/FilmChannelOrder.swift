@@ -2,8 +2,8 @@ import Foundation
 import Observation
 import StreamCore
 
-/// Canlı'daki "Film ve Dizi" kanallarının sırası: başta kullanıcının seçtikleri kendi sırasıyla, ardından ötekiler
-/// alfabetik ya da karışık.
+/// Canlı'daki kategorilerde kanalların sırası: başta kullanıcının seçtikleri kendi sırasıyla, ardından ötekiler
+/// kendi düzeninde. "Film ve Dizi" karışık da gelebilir.
 @MainActor
 @Observable
 final class FilmChannelOrder {
@@ -12,12 +12,12 @@ final class FilmChannelOrder {
     static let firstKey = "filmKanallariBasta"
 
     private(set) var isMixed = UserDefaults.standard.bool(forKey: storageKey)
-    /// Başa alınan kanalların kimlikleri, kullanıcının sırasıyla.
+    /// Başa alınan kanalların kimlikleri, kullanıcının sırasıyla. Her kategori içinden kendi kanallarını alır.
     var first = UserDefaults.standard.stringArray(forKey: firstKey) ?? [] {
         didSet { UserDefaults.standard.set(first, forKey: Self.firstKey) }
     }
     private var seed = UInt64.random(in: .min ... .max)
-    @ObservationIgnored private var known: (key: String, channels: [MediaItem])?
+    @ObservationIgnored private var known: [LiveGroup: (key: String, channels: [MediaItem])] = [:]
 
     private init() {}
 
@@ -38,11 +38,11 @@ final class FilmChannelOrder {
         UserDefaults.standard.set(false, forKey: Self.storageKey)
     }
 
-    /// Yalnızca film ve dizi kanallarının sırası değişir.
     func arranged(_ section: Catalog.LiveSection) -> [MediaItem] {
-        guard section.group == .movies, isMixed || !first.isEmpty else { return section.channels }
+        let isMixed = isMixed && section.group == .movies
+        guard isMixed || !first.isEmpty else { return section.channels }
         let key = "\(isMixed ? seed : 0) \(first.joined(separator: " ")) \(section.channels.count) \(section.channels.first?.id ?? "") \(section.channels.last?.id ?? "")"
-        if let known, known.key == key { return known.channels }
+        if let known = known[section.group], known.key == key { return known.channels }
         let chosen = chosen(in: section.channels)
         let ids = Set(chosen.map(\.id))
         // Bölümlerin sırası karıştırınca da korunur: önce sinema, sonra oyuncular, en sonda diziler.
@@ -51,8 +51,14 @@ final class FilmChannelOrder {
             return isMixed ? part.mixedByName(seed: seed) : part
         }
         let channels = chosen + others
-        known = (key, channels)
+        known[section.group] = (key, channels)
         return channels
+    }
+
+    /// Bir kategorinin başa alınanlarını yeniden dizer, ötekilerinkine dokunmaz.
+    func arrange(_ ids: [String]) {
+        let moved = Set(ids)
+        first = first.filter { !moved.contains($0) } + ids
     }
 
     /// Başa alınanlardan listede bulunanlar. Silinen hesabın kanalı atlanır.

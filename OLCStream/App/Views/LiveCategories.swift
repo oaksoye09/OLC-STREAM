@@ -99,7 +99,7 @@ private struct GroupChannels: View {
 
     var body: some View {
         List {
-            if group.group == .movies { orderButtons }
+            orderButtons
             Section {
                 ChannelCards(channels: order.arranged(group))
             } footer: {
@@ -117,8 +117,10 @@ private struct GroupChannels: View {
     private var orderButtons: some View {
         HStack(spacing: 8) {
             Button("Kendim sırala", systemImage: "hand.draw") { arranges = true }.glassButton()
-            Button("Karıştır", systemImage: "shuffle") { order.mix() }.glassButton(isLit: order.isMixed)
-            Button("A-Z") { order.sortByName() }.glassButton(isLit: !order.isMixed)
+            if group.group == .movies {
+                Button("Karıştır", systemImage: "shuffle") { order.mix() }.glassButton(isLit: order.isMixed)
+                Button("A-Z") { order.sortByName() }.glassButton(isLit: !order.isMixed)
+            }
         }
         .font(.subheadline.weight(.medium))
         .lineLimit(1)
@@ -131,7 +133,7 @@ private struct GroupChannels: View {
     private var hasActors: Bool { group.sections.contains { ActorPhotos.isActorCategory($0.category.name) } }
 }
 
-/// Film ve dizi kanallarından başa gelecekleri seçme ve sürükleyerek sıralama.
+/// Bir kategorinin kanallarından başa gelecekleri seçme ve sürükleyerek sıralama.
 private struct FilmChannelArranger: View {
     @Environment(\.dismiss) private var dismiss
     let channels: [MediaItem]
@@ -149,7 +151,7 @@ private struct FilmChannelArranger: View {
                             .onMove { from, to in
                                 var ids = chosen.map(\.id)
                                 ids.move(fromOffsets: from, toOffset: to)
-                                order.first = ids
+                                order.arrange(ids)
                             }
                             .onDelete { offsets in
                                 let removed = Set(offsets.map { chosen[$0].id })
