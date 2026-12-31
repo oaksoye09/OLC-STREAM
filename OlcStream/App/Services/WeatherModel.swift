@@ -14,6 +14,7 @@ final class WeatherModel: NSObject {
     static let openWeatherKey = "openWeatherAnahtari"
     static let forecaKey = "forecaAnahtari"
     static let weatherAPIKey = "weatherAPIAnahtari"
+    static let pirateKey = "pirateWeatherAnahtari"
 
     private static let lastCodeKey = "sonHavaKodu"
     private static let lastDateKey = "sonHavaZamani"
@@ -64,7 +65,8 @@ final class WeatherModel: NSObject {
             latitude: latitude, longitude: longitude, chosen: WeatherProvider(rawValue: defaults.string(forKey: providerKey) ?? ""),
             forecaKey: defaults.string(forKey: forecaKey) ?? "",
             openWeatherKey: defaults.string(forKey: openWeatherKey) ?? "",
-            weatherAPIKey: defaults.string(forKey: weatherAPIKey) ?? "", http: http)
+            weatherAPIKey: defaults.string(forKey: weatherAPIKey) ?? "",
+            pirateKey: defaults.string(forKey: pirateKey) ?? "", http: http)
     }
 
     /// Tahminin ve radarın sorulduğu yer.
@@ -269,6 +271,7 @@ final class WeatherModel: NSObject {
                 .openWeather: defaults.string(forKey: Self.openWeatherKey) ?? "",
                 .foreca: defaults.string(forKey: Self.forecaKey) ?? "",
                 .weatherAPI: defaults.string(forKey: Self.weatherAPIKey) ?? "",
+                .pirateWeather: defaults.string(forKey: Self.pirateKey) ?? "",
             ], http: http)
         guard current == request else { return }
         guard let report else {

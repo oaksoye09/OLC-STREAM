@@ -212,6 +212,7 @@ private struct AboutView: View {
                 Link("Hava: MET Norway (CC BY 4.0)", destination: URL(string: "https://www.met.no/en")!)
                 Link("Hava: OpenWeather", destination: URL(string: "https://openweathermap.org/")!)
                 Link("Hava: WeatherAPI.com", destination: URL(string: "https://www.weatherapi.com/")!)
+                Link("Hava: Pirate Weather", destination: URL(string: "https://pirateweather.net/")!)
                 Link("Hava ölçümleri: NOAA Aviation Weather Center", destination: URL(string: "https://aviationweather.gov/")!)
                 Link("Ay görüntüleri: NASA", destination: URL(string: "https://science.nasa.gov/svs/")!)
                 Link("KSPlayer (GPL 3)", destination: URL(string: "https://github.com/kingslay/KSPlayer")!)

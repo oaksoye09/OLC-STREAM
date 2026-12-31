@@ -81,6 +81,15 @@ private struct Server: HTTPFetching {
         #expect(try WeatherProvider.weatherAPIHours(from: Data(hours.utf8)) == [now: expected])
     }
 
+    @Test func readsPirateWeather() throws {
+        let moment = #"{"time":1798720800,"temperature":7.5,"icon":"rain","windSpeed":11,"cloudCover":1}"#
+        let daily = #""daily":{"data":[{"sunriseTime":1798690000,"sunsetTime":1798725000}]}"#
+        let expected = Weather(temperature: 7.5, code: 61, isDay: true, wind: 11)
+        #expect(try WeatherProvider.pirateWeather.weather(from: Data("{\"currently\":\(moment),\(daily)}".utf8)) == expected)
+        let hours = "{\"hourly\":{\"data\":[\(moment)]},\(daily)}"
+        #expect(try WeatherProvider.pirateHours(from: Data(hours.utf8)) == [now: expected])
+    }
+
     @Test func leavesOutTheSourceFarFromTheOthers() {
         #expect(WeatherProvider.steadyMean([10, 11, 20]) == 10.5)
         #expect(WeatherProvider.steadyMean([10, 20]) == 15)
