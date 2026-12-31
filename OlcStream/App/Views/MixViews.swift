@@ -42,6 +42,10 @@ struct MixCarousel<Item: Identifiable, Accessory: View, Card: View>: View where 
     var floatingTour: LockTour?
     /// "Geçişi durdur" görüntünün üstünde durur. YouTube buna izin vermez, orada kartın altındadır.
     var holdsOnCard = false
+    /// Sekmeye her dönüşte sıradaki kartla başlanır, gösterilenler bir sonraki açılışta sona kalır.
+    var startsFresh = false
+    /// Sekmeden çıkmadan önce karttaki yayın oynadı.
+    @State private var hasPlayed = false
     @ViewBuilder let accessory: Accessory
     /// İkinci değer kartın ortada ve ekranda olduğunu söyler, ön izleme yalnızca onda oynar.
     @ViewBuilder let card: (Item, Bool) -> Card
@@ -133,6 +137,12 @@ struct MixCarousel<Item: Identifiable, Accessory: View, Card: View>: View where 
             if !isActive { floating.disarm(owner) }
         }
         .onDisappear { floating.disarm(owner) }
+        .onChange(of: isTabVisible) {
+            // Küçük pencerede oynayan ve kullanıcının durdurduğu ya da sabitlediği kart yerinde kalır.
+            guard isTabVisible, startsFresh, hasPlayed, !isHeld, !isStopped, !floating.isOn, ids.count > 1 else { return }
+            hasPlayed = false
+            advance(from: current, in: ids)
+        }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {
                 RadioPlayer.shared.endLockTour()
@@ -156,6 +166,8 @@ struct MixCarousel<Item: Identifiable, Accessory: View, Card: View>: View where 
         .onReceive(NotificationCenter.default.publisher(for: .previewStarted)) { ready in
             guard let current, ready.object as? String == current else { return }
             started = current
+            hasPlayed = true
+            if startsFresh { SeenCards.remember(current, in: section) }
             if isActive, let windowTour { floating.arm(windowTour, id: current, owner: owner) }
         }
         // Kapalı kanalın önünde beklenmez.
@@ -205,6 +217,7 @@ struct MixCarousel<Item: Identifiable, Accessory: View, Card: View>: View where 
 
     private func advance(from current: String?, in ids: [String]) {
         let index = ids.firstIndex { $0 == current } ?? 0
+        if startsFresh, let current { SeenCards.remember(current, in: section) }
         if index + 1 == ids.count { finished() }
         withAnimation { centered = ids[(index + 1) % ids.count] }
     }
@@ -259,6 +272,49 @@ struct PreviewSoundButton: View {
         .glassButton(isLit: hasSound)
         .sensoryFeedback(.impact, trigger: hasSound)
     }
+}
+
+/// Kartlarda oynamış başlıklar. Uygulama yeniden açılınca hep aynı videoyla başlanmasın diye sona kalırlar.
+@MainActor
+enum SeenCards {
+    private static let key = "gosterilenKartlar"
+    private static let limit = 150
+
+    static func remember(_ id: String, in section: CardSection) {
+        var all = saved
+        var ids = all[section.rawValue] ?? []
+        guard ids.last != id else { return }
+        ids.removeAll { $0 == id }
+        all[section.rawValue] = Array((ids + [id]).suffix(limit))
+        UserDefaults.standard.set(all, forKey: key)
+    }
+
+    /// Gösterilmemişler verilen sırayla başta, gösterilenler en eskisinden başlayarak sonda.
+    static func last<Item: Identifiable>(_ items: [Item], in section: CardSection) -> [Item] where Item.ID == String {
+        let places = Dictionary((saved[section.rawValue] ?? []).enumerated().map { ($1, $0) }, uniquingKeysWith: { $1 })
+        let seen = items.filter { places[$0.id] != nil }.sorted { places[$0.id, default: 0] < places[$1.id, default: 0] }
+        return items.filter { places[$0.id] == nil } + seen
+    }
+
+    /// Liste arkada yenilenince oynayan kart değişmesin diye duranların yeri korunur, yeni gelenler arkaya eklenir.
+    static func arranged<Item: Identifiable>(_ items: [Item], after old: [Item]?, isShuffled: Bool, in section: CardSection) -> [Item]
+    where Item.ID == String {
+        let current = Dictionary(items.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let kept = (old ?? []).compactMap { current[$0.id] }
+        let keptIDs = Set(kept.map(\.id))
+        let new = items.filter { !keptIDs.contains($0.id) }
+        return kept + last(isShuffled ? new.shuffled() : new, in: section)
+    }
+
+    private static var saved: [String: [String]] {
+        UserDefaults.standard.dictionary(forKey: key) as? [String: [String]] ?? [:]
+    }
+}
+
+/// Kartların sırasını yeniden kurmayı gerektiren değişiklikler.
+struct CardsVersion: Equatable {
+    let isShuffled: Bool
+    let ids: [String]
 }
 
 /// Kartların sırası, bütün sekmelerde ortaktır. Kapalıyken listedeki sıra izlenir.
@@ -436,20 +492,20 @@ struct TitleMix<Accessory: View>: View {
     let items: [MediaItem]
     let section: LockSection
     @AppStorage(CardOrder.key) private var isShuffled = false
-    /// Karışık açıkken baştaki yüz yirmi başlığın rastgele sırası.
-    @State private var shuffled: [MediaItem]?
+    /// Baştaki yüz yirmi başlık, daha önce gösterilenler sonda. Karışık açıkken rastgele sırayla.
+    @State private var ordered: [MediaItem]?
     @State private var page = 0
     @ViewBuilder let accessory: Accessory
 
     var body: some View {
-        let all = ((isShuffled ? shuffled : nil) ?? Array(items.prefix(120))).filter { model.artworkURL(of: $0) != nil }
+        let all = (ordered ?? Array(items.prefix(120))).filter { model.artworkURL(of: $0) != nil }
         let pages = max(1, (all.count + 11) / 12)
         let shown = Array(all.dropFirst(page % pages * 12).prefix(12))
         if !shown.isEmpty {
             MixCarousel(
                 section: CardSection(section), title: title, items: shown, pause: .seconds(25), waitsForPlayback: showsPreview && !radio.isOn, finished: { page += 1 },
                 lockTour: LockTour(section: section, isAudible: showsPreview && hasSound) { all.map { LockTrack($0, model: model) } },
-                holdsOnCard: true
+                holdsOnCard: true, startsFresh: true
             ) {
                 HStack(spacing: 8) {
                     if showsPreview { PreviewSoundButton() }
@@ -461,9 +517,12 @@ struct TitleMix<Accessory: View>: View {
                     TitleMixCard(item: item, isPlaying: isCentered && showsPreview && !radio.isOn)
                 }
             }
-            .task(id: "\(isShuffled)-\(items.first?.id ?? "")") {
-                shuffled = isShuffled ? items.prefix(120).shuffled() : nil
+            .onChange(of: isShuffled) {
+                ordered = nil
                 page = 0
+            }
+            .task(id: CardsVersion(isShuffled: isShuffled, ids: items.prefix(120).map(\.id))) {
+                ordered = SeenCards.arranged(Array(items.prefix(120)), after: ordered, isShuffled: isShuffled, in: CardSection(section))
             }
             .task(id: "\(isTabVisible)-\(shown.map(\.id))") {
                 guard isTabVisible, showsPreview else { return }

@@ -27,7 +27,7 @@ struct FilmSeriesShelf: View {
         }
         .task(id: Version(sections: catalog.sections.count, newest: catalog.newest.first?.id)) {
             let catalog = catalog
-            series = await Task.detached(priority: .utility) {
+            series = await Task.detached(priority: .userInitiated) {
                 FilmSeries.all(in: catalog.oncePerTitle(catalog.sections.flatMap(\.items)))
             }.value
         }
