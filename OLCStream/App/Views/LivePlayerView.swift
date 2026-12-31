@@ -742,16 +742,23 @@ struct LivePlayerView: View {
         let boost = BoostStatus.shared
         let parts = [
             looks.isEmpty ? nil : looks, boost.height.map { "\($0)p" },
-            boost.isSmooth ? "\(Int(facts.frameRate.rounded()) * 2) FPS" : nil,
+            boost.isSmooth ? facts.knownRate.map { "\($0) → \($0 * 2) FPS" } : nil,
         ].compactMap { $0 }
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    }
+
+    /// Ara kare eklenirken hız iyileştirme etiketinde yazar, ikinci kez yazılmaz.
+    private var shownFacts: StreamFacts {
+        var shown = facts
+        if enhancement.isOn, BoostStatus.shared.isSmooth { shown.frameRate = 0 }
+        return shown
     }
 
     private var info: some View {
         ChannelInfo(
             channel: channel, number: channels.count > 1 ? channels.firstIndex { $0.id == channel.id }.map { $0 + 1 } : nil,
             source: model.sourceName(of: stream), details: [categoryName].compactMap { $0 }, programmes: programmes,
-            facts: { facts }, enhancement: enhancementLabel,
+            facts: { shownFacts }, enhancement: enhancementLabel,
             isCompact: !isFullscreen)
     }
 
