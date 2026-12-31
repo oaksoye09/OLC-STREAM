@@ -41,9 +41,13 @@ private struct WeatherKeyRow: View {
                 Text(source.name)
                 Spacer()
                 if isFilled {
-                    Label(isWorking ? "Çalışıyor" : "Girildi", systemImage: isWorking ? "checkmark.circle.fill" : "key.fill")
-                        .font(.caption)
-                        .foregroundStyle(isWorking ? Color.green : Color.secondary)
+                    // Form içindeki Label simgeyi yazıdan uzağa koyar.
+                    HStack(spacing: 4) {
+                        Image(systemName: isWorking ? "checkmark.circle.fill" : "key.fill").accessibilityHidden(true)
+                        Text(isWorking ? "Çalışıyor" : "Girildi")
+                    }
+                    .font(.caption)
+                    .foregroundStyle(isWorking ? Color.green : Color.secondary)
                 }
             }
             HStack {
@@ -60,6 +64,7 @@ private struct WeatherKeyRow: View {
                 }
             }
         }
+        .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
         .onChange(of: key) { old, new in
             // Yapıştırınca klavyede onay beklenmez, harf harf yazarken sorulmaz.
             if new.isEmpty || new.count - old.count > 5 { model.reload() }

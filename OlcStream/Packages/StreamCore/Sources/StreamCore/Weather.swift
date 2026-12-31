@@ -16,6 +16,12 @@ public struct Weather: Equatable, Sendable {
         self.wind = wind
     }
 
+    /// Gece mi gündüz mü olduğu güneşin o andaki yerine göre yazılır. Kaynakların bilgisi yarım saat geriden gelebilir.
+    public func lit(latitude: Double, longitude: Double, at date: Date = .now) -> Weather {
+        Weather(
+            temperature: temperature, code: code, isDay: SunPhase.isDay(latitude: latitude, longitude: longitude, at: date), wind: wind)
+    }
+
     public var temperatureText: String {
         "\(Int(temperature.rounded()))°"
     }

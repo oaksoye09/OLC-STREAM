@@ -23,7 +23,8 @@ private let openWeather = #"{"weather":[{"id":803,"icon":"04n"}],"main":{"temp":
 @Suite struct WeatherTests {
     private func current(_ server: WeatherServer, chosen: WeatherProvider? = nil, key: String = "", foreca: String = "") async -> WeatherProvider.Report? {
         await WeatherProvider.current(
-            latitude: 41.03712, longitude: 28.98534, chosen: chosen, keys: [.openWeather: key, .foreca: foreca], http: server)
+            latitude: 41.03712, longitude: 28.98534, chosen: chosen, keys: [.openWeather: key, .foreca: foreca], http: server,
+            now: Date(timeIntervalSince1970: 1_798_425_000))
     }
 
     @Test func dynamicTakesTheAverage() async {

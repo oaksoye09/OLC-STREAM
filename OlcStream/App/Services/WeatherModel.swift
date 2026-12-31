@@ -205,7 +205,9 @@ final class WeatherModel: NSObject {
             Task { details = try? await WeatherDetails.load(latitude: 41, longitude: 29, http: URLSessionFetcher()) }
         }
         #endif
-        guard !isFixed, Date.now.timeIntervalSince(updated) > 30 * 60 else { return }
+        guard !isFixed else { return }
+        updateDaylight()
+        guard Date.now.timeIntervalSince(updated) > 30 * 60 else { return }
         if let place {
             Task { await load(CLLocation(latitude: place.latitude, longitude: place.longitude), name: place.name) }
             return
@@ -219,6 +221,15 @@ final class WeatherModel: NSObject {
         } else {
             requestLocation()
         }
+    }
+
+    /// Eldeki hava yenilenmeden güneş battıysa "Güneşli" yazısı ve simgesi kalmaz.
+    private func updateDaylight() {
+        guard let old = weather, let spot else { return }
+        let new = old.lit(latitude: spot.latitude, longitude: spot.longitude)
+        guard new != old else { return }
+        weather = new
+        details = details?.corrected(by: 0, current: new)
     }
 
     /// Daha önce konum izni verildiyse yeniler, izin sormaz.
@@ -288,7 +299,7 @@ final class WeatherModel: NSObject {
         rainChance = forecast?.chance
         let latest = await newDetails
         guard current == request else { return }
-        details = latest?.corrected(by: report.correction) ?? details
+        details = latest?.corrected(by: report.correction, current: report.weather) ?? details
         // Üstteki satırla sayfa aynı tahmini göstersin.
         if let chance = latest?.hours.prefix(6).compactMap(\.chance).max() { rainChance = chance }
         if let name {
