@@ -37,6 +37,13 @@ import Testing
             "SCAN ME", "WEB Sitemiz", "https://example.com", "Destek", "7/24", "QR",
         ],
         ["This channel is currently offline"],
+        [
+            "ARES", "PLAYER", "YAYIN BEKLEMEDE", "YAYIN DURUMU", "NE YAPABİLİRİM?", "1", "Birkaç dakika sonra tekrar", "Bu kanal şu an", "deneyin",
+            "Kesintiler genellikle kısa sürer.", "yayında değil", "2", "Listeden başka bir kanal seçin", "Kanal listenize geri dönün.",
+            "Yayında geçici bir kesinti var. Biraz sonra tekrar", "3", "Sorun sürerse bize yazın", "deneyebilir ya da başka bir kanal seçebilirsiniz.",
+            "example.com", "EN", "This channel is temporarily unavailable.", "ARESPLAYER",
+        ],
+        ["Bu kanal şu an", "yayında değil"],
     ])
     func noticeIsRecognised(_ lines: [String]) {
         #expect(OffAir.isNotice(lines))
@@ -44,6 +51,7 @@ import Testing
 
     @Test(arguments: [
         [], ["CANLI", "GS 2 - 1 FB", "76:12"], ["SON DAKİKA", "Meclis yarın toplanıyor"], ["Canlı yayın"],
+        ["SON DAKİKA", "Bakan açıkladı"] + (1...16).map { "Haber başlığı satırı \($0)" },
         ["a1", "b2", "c3", "d4", "e5", "f6", "g7", "h8", "yayın yok"],
     ])
     func broadcastIsKept(_ lines: [String]) {

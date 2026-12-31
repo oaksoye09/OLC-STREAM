@@ -4,7 +4,7 @@ import Foundation
 public enum OffAir {
     private static let phrases = [
         "yayin yok", "yayin bulunm", "yayinimiz yok", "yayinimiz bulunm", "yayin yapmiyor", "yayin yapilmiyor", "yayin yapilmama",
-        "kanal kapali", "kanal bakimda", "bakim calismasi", "yayin baslayinca", "yayin basladiginda", "yayin baslamadi",
+        "kanal kapali", "kanal bakimda", "yayinda degil", "temporarily unavailable", "bakim calismasi", "yayin baslayinca", "yayin basladiginda", "yayin baslamadi",
         "yayin baslamamis", "yayin saatinde acil", "yayin kapali", "yayin disi", "mac saatinde acil", "mac yok", "sinyal yok",
         "no signal", "no broadcast", "no event", "no live event", "no stream", "not broadcasting", "off air", "channel offline",
         "currently offline", "stream offline", "stream is offline", "currently unavailable", "event has not started",
@@ -18,6 +18,13 @@ public enum OffAir {
     private static let clearPhrases = [
         "bu kanalda su an", "yayin su an", "su an yayin yok", "su anda yayin yok", "su an yayin yapmamakta", "su anda yayin yapmamakta",
         "kanal gecici olarak", "this channel is currently", "channel is offline",
+    ]
+
+    /// Hiçbir yayının ekranında geçmeyenler. "Ne yapabilirim?" gibi uzun yardım yazıları olan ekranda da aranır.
+    private static let surePhrases = [
+        "bu kanal su an", "bu kanal gecici", "bu kanal yayinda degil", "yayin beklemede", "yayinda gecici bir kesinti", "listeden baska bir kanal",
+        "this channel is temporarily", "this channel is currently", "this channel is unavailable", "channel is not available",
+        "channel temporarily unavailable",
     ]
 
     /// Küçültülmüş gri kareler (0-255) birbirinin aynısı mı. Donmuş, siyah ya da sabit resimli yayın böyle tanınır.
@@ -36,8 +43,10 @@ public enum OffAir {
     public static func isNotice(_ lines: [String]) -> Bool {
         let lines = lines.filter { $0.count > 1 }
         // Haber ve maç ekranında çok yazı olur, bu ekranda birkaç satır vardır.
-        guard !lines.isEmpty, lines.count <= 14 else { return false }
+        guard !lines.isEmpty, lines.count <= 30 else { return false }
         let text = lines.map(plain).joined(separator: " ")
+        if surePhrases.contains(where: { " \(text) ".contains(" \($0)") }) { return true }
+        guard lines.count <= 14 else { return false }
         if clearPhrases.contains(where: { " \(text) ".contains(" \($0)") }) { return true }
         return lines.count <= 8 && phrases.contains { " \(text) ".contains(" \($0)") }
     }
