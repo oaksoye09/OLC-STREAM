@@ -87,7 +87,8 @@ struct FreeMix: View {
     let title: String
     let cards: [FreeCard]
     var isLive = false
-    @State private var shuffled: [FreeCard]?
+    /// Daha önce gösterilenler sonda. Karışık açıkken rastgele sırayla.
+    @State private var ordered: [FreeCard]?
     @State private var page = 0
     /// Üstüne başka sayfa açılınca oynatıcı kapanır.
     @State private var isShown = true
@@ -98,7 +99,7 @@ struct FreeMix: View {
     private var plays: Bool { (isLive ? previewsLive : previewsFilms) && !radio.isOn }
 
     var body: some View {
-        let all = (isShuffled ? shuffled : nil) ?? cards
+        let all = ordered ?? cards
         let pages = max(1, (all.count + Self.size - 1) / Self.size)
         let shown = Array(all.dropFirst(page % pages * Self.size).prefix(Self.size))
         if !shown.isEmpty {
@@ -106,7 +107,7 @@ struct FreeMix: View {
             MixCarousel(
                 section: isCamera ? .camera : .discover, title: title, items: shown, pause: .seconds(25), waitsForPlayback: plays, finished: { page += 1 },
                 stopInsets: EdgeInsets(top: 0, leading: 0, bottom: 12, trailing: 16 + StopButton.size + 8),
-                lockTour: lockTour(all), floatingTour: floatingTour(all)
+                lockTour: lockTour(all), floatingTour: floatingTour(all), startsFresh: true
             ) {
                 HStack(spacing: 8) {
                     if plays, shown.contains(where: { !$0.isSilent }) { PreviewSoundButton(isCamera: isCamera) }
@@ -118,9 +119,12 @@ struct FreeMix: View {
             .environment(\.isTabVisible, isTabVisible && isShown && browser == nil)
             .onAppear { isShown = true }
             .onDisappear { isShown = false }
-            .task(id: "\(isShuffled)-\(cards.count)-\(cards.first?.id ?? "")") {
-                shuffled = isShuffled ? cards.shuffled() : nil
+            .onChange(of: isShuffled) {
+                ordered = nil
                 page = 0
+            }
+            .task(id: CardsVersion(isShuffled: isShuffled, ids: cards.map { $0.id + $0.facts })) {
+                ordered = SeenCards.arranged(cards, after: ordered, isShuffled: isShuffled, in: isCamera ? .camera : .discover)
             }
             .fullScreenCover(item: $browser) { SafariView(url: $0.url).ignoresSafeArea() }
         }
