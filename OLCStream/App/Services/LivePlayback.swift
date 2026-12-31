@@ -61,6 +61,9 @@ final class LivePlayback {
     @ObservationIgnored private var videoCheck: Task<Void, Never>?
     @ObservationIgnored private var trackCheck: Task<Void, Never>?
     @ObservationIgnored private var openLimit: Task<Void, Never>?
+    /// Takılan yayın bu sürede dönmezse aynı yayına yeniden bağlanılır.
+    @ObservationIgnored private var stallLimit: Task<Void, Never>?
+    @ObservationIgnored private var stallWatch: Task<Void, Never>?
     @ObservationIgnored private var lastOpen: ContinuousClock.Instant?
     @ObservationIgnored private var pendingOpen: Task<Void, Never>?
     @ObservationIgnored private var playerObservation: NSKeyValueObservation?
@@ -124,8 +127,14 @@ final class LivePlayback {
     }
 
     private var opensFast: Bool {
-        LiveSettings.bufferSeconds == 0 && LiveSettings.isOn(LiveSettings.opensFast, default: true) && !Self.stalledStreams.contains { $0 == url }
+        LiveSettings.bufferSeconds == 0 && LiveSettings.isOn(LiveSettings.opensFast, default: true) && !isWeak
     }
+
+    /// Bu yayın daha önce oynarken takıldı.
+    private var isWeak: Bool { Self.stalledStreams.contains { $0 == url } }
+
+    /// Takılmış yayın gömülü oynatıcılarda da biraz daha biriktirerek açılır.
+    private var embeddedBuffer: Int { isWeak ? max(4, LiveSettings.bufferSeconds) : LiveSettings.bufferSeconds }
 
     private func flickDelay() -> Duration? {
         let isFlicking = lastOpen.map { ContinuousClock.now - $0 < .milliseconds(700) } ?? false
@@ -246,6 +255,8 @@ final class LivePlayback {
         videoCheck?.cancel()
         habitCheck?.cancel()
         openLimit?.cancel()
+        stallLimit?.cancel()
+        stallWatch?.cancel()
         trackCheck?.cancel()
         systemTracks = nil
         itemObservation = nil
@@ -272,11 +283,12 @@ final class LivePlayback {
         try? audio.setCategory(.playback, mode: .moviePlayback)
         try? audio.setActive(true)
         if let embedded = current.engine.makeEmbedded(
-            url: current.url, opensFast: opensFast, buffer: LiveSettings.bufferSeconds, sendsToTV: sendsToTV) {
+            url: current.url, opensFast: opensFast, buffer: embeddedBuffer, sendsToTV: sendsToTV) {
             embedded.phaseChanged = { [weak self] in self?.embeddedChanged($0) }
             embedded.isMuted = isMuted
             self.embedded = embedded
             embedded.play()
+            if let vlc = embedded as? VLCPlayback, !isOnTV { watchStalls(of: vlc, isFast: !isWeak) }
             if floatsNext { (embedded as? KSPlayback)?.floatWhenPossible() }
             floatsNext = false
             return
@@ -381,6 +393,7 @@ final class LivePlayback {
         case .paused: phase = .paused
         case .playing:
             phase = .playing
+            stallLimit?.cancel()
             if !hasPlayed { applyTrackChoices() }
             hasPlayed = true
             if let url { remember(attempts[attempt].engine, for: url) }
@@ -424,7 +437,7 @@ final class LivePlayback {
             if !hasPlayed { applyTrackChoices() }
             hasPlayed = true
             openLimit?.cancel()
-            let isWeak = Self.stalledStreams.contains { $0 == url }
+            stallLimit?.cancel()
             item.preferredForwardBufferDuration = isWeak ? max(10, Double(LiveSettings.bufferSeconds)) : Double(LiveSettings.bufferSeconds)
             checkVideo(of: item)
         case .waitingToPlayAtSpecifiedRate where phase == .playing:
@@ -443,6 +456,47 @@ final class LivePlayback {
     private func noteStall() {
         stalls.append(.now)
         if let url { Self.stalledStreams.insert(url) }
+        // Aynı kanalı veren başka hesap varsa ekran ona daha önce geçer.
+        stallLimit?.cancel()
+        stallLimit = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(12 + LiveSettings.bufferSeconds))
+            guard !Task.isCancelled, let self, phase == .opening, hasPlayed else { return }
+            retry()
+        }
+    }
+
+    /// VLC takıldığını haber vermez, geçen süre durunca anlaşılır.
+    /// Kısa tamponla açılıp sık takılan yayın, daha çok biriktirerek yeniden açılır.
+    private func watchStalls(of vlc: VLCPlayback, isFast: Bool) {
+        stallWatch?.cancel()
+        stallWatch = Task { [weak self, weak vlc] in
+            var last = 0.0
+            var moves = 0
+            var still = 0
+            while (try? await Task.sleep(for: .seconds(1))) != nil {
+                guard let self, let vlc, embedded === vlc else { return }
+                guard vlc.phase == .playing, phase != .paused else {
+                    still = 0
+                    continue
+                }
+                if vlc.time != last {
+                    last = vlc.time
+                    moves += 1
+                    still = 0
+                    if phase == .opening {
+                        phase = .playing
+                        stallLimit?.cancel()
+                    }
+                    continue
+                }
+                still += 1
+                // Bazı yayınlar süre bildirmez, onlar izlenmez.
+                guard moves >= 3, still == 3, phase == .playing else { continue }
+                phase = .opening
+                noteStall()
+                if isFast, stalls.filter({ $0.timeIntervalSinceNow > -60 }).count >= 4 { return retry() }
+            }
+        }
     }
 
     /// Oynarken kopan yayın aynı oynatıcıyla yeniden açılır, hiç açılmayan sıradakiyle denenir.

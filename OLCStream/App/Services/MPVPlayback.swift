@@ -102,6 +102,8 @@ final class MPVPlayback: NSObject, EmbeddedPlayback {
             // Biçim tanıma süresini kısaltır (saniye).
             options["demuxer-lavf-analyzeduration"] = "1"
         }
+        // Takılan yayın sürmeden önce bu kadar saniye birikir.
+        options["cache-pause-wait"] = "3"
         if buffer > 0 {
             options["cache"] = "yes"
             options["cache-pause-initial"] = "yes"

@@ -69,7 +69,7 @@ final class VLCPlayback: NSObject, EmbeddedPlayback {
         if let renderer { _ = player.setRendererItem(renderer) }
         let media = VLCMedia(url: url)
         // Canlı yayında kısa tampon hızlı açılış, uzun tampon az donma demektir.
-        media?.addOption(":network-caching=\(caching ?? (buffer > 0 ? buffer * 1000 : opensFast ? 1000 : 3000))")
+        media?.addOption(":network-caching=\(caching ?? (buffer > 0 ? buffer * 1000 : opensFast ? 1500 : 3000))")
         media?.addOption(":http-reconnect")
         if isSilent { media?.addOption(":no-audio") }
         if isAudioOnly { media?.addOption(":no-video") }

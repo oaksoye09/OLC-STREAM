@@ -8,9 +8,9 @@ public enum StreamQuality: String, Sendable {
     /// "TR: TRT 1 FHD" → Full HD. Adda kalite yazmıyorsa `nil`.
     public init?(name: String) {
         let words = Set(name.plainLetters.searchKey.split { !($0.isLetter || $0.isNumber) }.map(String.init))
-        if !words.isDisjoint(with: ["4k", "uhd", "2160p", "2160", "8k"]) {
+        if !words.isDisjoint(with: ["4k", "uhd", "2160p", "2160", "8k", "ultrahd"]) || words.isSuperset(of: ["ultra", "hd"]) {
             self = .ultraHD
-        } else if !words.isDisjoint(with: ["fhd", "1080p", "1080"]) {
+        } else if !words.isDisjoint(with: ["fhd", "1080p", "1080i", "1080", "fullhd"]) || words.isSuperset(of: ["full", "hd"]) {
             self = .fullHD
         } else if !words.isDisjoint(with: ["hd", "720p", "720"]) {
             self = .hd

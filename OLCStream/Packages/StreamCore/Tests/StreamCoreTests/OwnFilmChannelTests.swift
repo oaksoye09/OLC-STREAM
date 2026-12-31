@@ -52,6 +52,16 @@ import Testing
         #expect(catalog.sections.flatMap(\.items).count == 1)
     }
 
+    @Test func kaliteAyrıYazılıncaDaBirleşir() {
+        let names = ["Sinema tv 1080 p", "Sinema HD TV", "Sinema TV Full HD", "TR: SİNEMA TV H.265", "Sinema TV 1080i", "SINEMA TV Ultra HD"]
+        #expect(Set(names.map(\.channelKey)) == ["sinematv"])
+        #expect(Set(["Sinema TV 2 1080 p", "Sinema TV 2 HD"].map(\.channelKey)) == ["sinematv2"])
+        #expect("Kanal P".channelKey == "kanalp")
+        let accounts = [account(paris, category: "Sinema", channels: [names[0]]), account(ev, category: "Sinema", channels: [names[1]])]
+        #expect(Catalog(merging: accounts).sections.flatMap(\.items).count == 1)
+        #expect(StreamQuality(name: "Sinema TV Full HD") == .fullHD)
+    }
+
     @Test func yediYirmiDört() {
         #expect(["7/24 Filmler", "24/7 Friends", "Kemal Sunal 7-24"].allSatisfy(OwnFilmChannel.isAllDay))
         #expect(!["Kanal 7", "Kanal 24", "Haber 17/24", "TV 247"].contains(where: OwnFilmChannel.isAllDay))
