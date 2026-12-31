@@ -74,7 +74,7 @@ final class WidgetUpdates {
         guard let url = URL(string: "http://127.0.0.1:\(WidgetFeed.port)\(Self.probe)") else { return }
         let request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 2)
         for _ in 0..<4 {
-            if (try? await URLSession.shared.data(for: request)) != nil || Task.isCancelled { return }
+            if (try? await PictureCache.unsaved.data(for: request)) != nil || Task.isCancelled { return }
             start()
             guard (try? await Task.sleep(for: .milliseconds(400))) != nil else { return }
         }

@@ -13,6 +13,7 @@ struct OlcStreamApp: App {
 
     init() {
         SecureDNS.apply()
+        PictureCache.apply()
         let model = AppModel.live()
         _model = State(initialValue: model)
         RadioPlayer.shared.accountStations = { await model.radioStations() }
