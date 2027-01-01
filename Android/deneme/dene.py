@@ -291,6 +291,7 @@ try:
     tv_steps() if "tv" in sys.argv[3:] else steps()
     log = adb("logcat", "-d", "-b", "crash").decode(errors="replace")
     assert PACKAGE not in log, "Uygulama kapandı:\n" + log
+    print("· uyarılar:", adb("logcat", "-d", "-s", "OlcStream").decode(errors="replace").splitlines()[1:])
     print("Hepsi geçti")
 except AssertionError as error:
     shot("HATA")

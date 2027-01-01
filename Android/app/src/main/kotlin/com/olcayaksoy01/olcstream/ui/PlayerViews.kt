@@ -6,7 +6,14 @@ import androidx.compose.ui.composed
 import androidx.compose.foundation.border
 import androidx.compose.ui.draw.alpha
 import androidx.activity.compose.BackHandler
+import android.util.Log
+import android.view.View
+import android.view.ViewGroup
 import android.widget.FrameLayout
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.unit.round
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -90,12 +97,37 @@ import com.olcayaksoy01.olcstream.player.Status
 import kotlin.math.abs
 import kotlinx.coroutines.delay
 
+/**
+ * Tam ekrana geçince görünümün Android'deki yeri eski kenar boşluğunda kalabiliyor. Sonradan açılan oynatıcının görüntüsü
+ * o yere göre çizildiği için kayık durur, yer Compose'un çizdiği yerle eşitlenir.
+ */
+private fun align(view: View, place: LayoutCoordinates?) {
+    if (place == null || !place.isAttached || !view.isAttachedToWindow) return
+    val real = IntArray(2).also(view::getLocationInWindow)
+    val wanted = place.positionInWindow().round()
+    if (real[0] == wanted.x && real[1] == wanted.y) return
+    Log.w("OlcStream", "görüntü yeri ${real[0]},${real[1]} yerine ${wanted.x},${wanted.y}")
+    val holder = view.parent as? View ?: return
+    holder.offsetLeftAndRight(wanted.x - real[0])
+    holder.offsetTopAndBottom(wanted.y - real[1])
+}
+
 /** Görüntünün durduğu yer. Oynatıcı kendi görünümünü içine koyar. */
 @Composable
 fun VideoSurface(playback: Playback, modifier: Modifier) {
+    val place = remember { arrayOfNulls<LayoutCoordinates>(1) }
     AndroidView(
-        factory = { context -> FrameLayout(context).also { it.setBackgroundColor(android.graphics.Color.BLACK); playback.attach(it) } },
-        modifier = modifier, onRelease = playback::detach)
+        factory = { context ->
+            FrameLayout(context).also {
+                it.setBackgroundColor(android.graphics.Color.BLACK)
+                it.setOnHierarchyChangeListener(object : ViewGroup.OnHierarchyChangeListener {
+                    override fun onChildViewAdded(parent: View, child: View) { parent.post { align(parent, place[0]) } }
+                    override fun onChildViewRemoved(parent: View, child: View) = Unit
+                })
+                playback.attach(it)
+            }
+        },
+        modifier = modifier.onGloballyPositioned { place[0] = it }, onRelease = playback::detach)
 }
 
 internal fun clock(milliseconds: Long): String {
@@ -221,7 +253,7 @@ private fun Controls(
     val shade = Color.Black.copy(alpha = 0.65f)
     Column(
         Modifier.fillMaxSize().background(Brush.verticalGradient(0f to shade, 0.35f to Color.Transparent, 0.65f to Color.Transparent, 1f to shade))
-            .then(if (isFull) Modifier.windowInsetsPadding(WindowInsets.displayCutout).padding(horizontal = 12.dp, vertical = 8.dp) else Modifier.padding(4.dp)),
+            .then(if (isFull) Modifier.windowInsetsPadding(WindowInsets.displayCutout).padding(horizontal = if (LocalIsTv.current) 32.dp else 12.dp, vertical = if (LocalIsTv.current) 20.dp else 8.dp) else Modifier.padding(4.dp)),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (isFull) PlayerButton(Icons.AutoMirrored.Rounded.ArrowBack, "Kapat") { if (onResize != null) onResize() else onClose() }
