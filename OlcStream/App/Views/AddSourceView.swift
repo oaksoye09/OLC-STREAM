@@ -19,6 +19,10 @@ struct AddSourceView: View {
     init(method: Method = .xtream) {
         _method = State(initialValue: method)
     }
+    /// Hesap eklenince kategoriler sorulsun mu.
+    static let asksKey = "kategoriSor"
+    @AppStorage(AddSourceView.asksKey) private var asksCategories = false
+    @State private var showsCategories = false
     @State private var name = ""
     @State private var server = ""
     @State private var username = ""
@@ -73,6 +77,11 @@ struct AddSourceView: View {
                 }
             }
             .disabled(isWorking)
+            .navigationDestination(isPresented: $showsCategories) {
+                CategorySettingsView()
+                    .navigationBarBackButtonHidden()
+                    .toolbar { Button("Bitti") { dismiss() } }
+            }
             .navigationTitle("Kaynak ekle")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -374,7 +383,7 @@ struct AddSourceView: View {
             defer { isWorking = false }
             do {
                 try await work()
-                dismiss()
+                if asksCategories, [.xtream, .playlist, .stalker].contains(method) { showsCategories = true } else { dismiss() }
             } catch is CancellationError {
                 // Kullanıcıya zaten başka bir soru gösteriliyor.
             } catch {

@@ -89,7 +89,7 @@ struct EmbeddedScreen: View {
         #endif
         .task(id: interactions) {
             try? await Task.sleep(for: .seconds(controlSeconds))
-            guard !Task.isCancelled, scrubbing == nil, !isEnhancing else { return }
+            guard !Task.isCancelled, scrubbing == nil, !isEnhancing, !SpokenControls.stay else { return }
             withAnimation { showsControls = false }
         }
         .onChange(of: isEnhancing) { interactions += 1 }

@@ -231,7 +231,7 @@ struct LivePlayerView: View {
         // Pencere düğmeye bağlıdır, düğmeler gizlenirse o da kapanırdı.
         .task(id: interactions + (isEnhancing ? 1_000_000 : 0)) {
             try? await Task.sleep(for: .seconds(controlSeconds))
-            guard !Task.isCancelled, !showsChannelPanel, !isEnhancing else { return }
+            guard !Task.isCancelled, !showsChannelPanel, !isEnhancing, !SpokenControls.stay else { return }
             withAnimation { showsControls = false }
         }
         .onReceive(

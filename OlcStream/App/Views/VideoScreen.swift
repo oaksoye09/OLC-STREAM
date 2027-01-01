@@ -244,7 +244,7 @@ private struct PlayerSurface: View {
                 .changesRatioByTouch(isSystemPlayer: true)
                 .task(id: touches) {
                     try? await Task.sleep(for: .seconds(controlSeconds))
-                    if !Task.isCancelled { withAnimation { showsBar = false } }
+                    if !Task.isCancelled, !SpokenControls.stay { withAnimation { showsBar = false } }
                 }
             }
         }

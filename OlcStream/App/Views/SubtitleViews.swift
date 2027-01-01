@@ -7,20 +7,19 @@ struct CaptionView: View {
     let time: @MainActor () -> Double
     /// Altyazı sesli okunurken `true` gelir.
     var speaking: (Bool) -> Void = { _ in }
-    @AppStorage(SubtitleStyle.positionKey) private var position = SubtitleStyle.Position.low.rawValue
+    @AppStorage(SubtitleStyle.heightStepKey) private var height = SubtitleStyle.firstHeight
     @AppStorage(SubtitleReader.storageKey) private var readsAloud = false
     @State private var reader = SubtitleReader()
 
     var body: some View {
         if let subtitle = subtitles.subtitle {
-            let position = SubtitleStyle.Position(rawValue: position) ?? .low
             TimelineView(.periodic(from: .now, by: 0.1)) { _ in
                 let cue = subtitle.cue(at: time() - subtitles.delay)
                 ZStack {
                     if let cue {
                         CaptionText(text: cue.text)
                             .padding(.horizontal)
-                            .padding(.bottom, position.padding)
+                            .padding(.bottom, SubtitleStyle.padding(height))
                     }
                 }
                 .onChange(of: cue) { _, cue in
@@ -43,14 +42,15 @@ private struct CaptionText: View {
     let text: String
     @AppStorage(SubtitleStyle.colorKey) private var color = SubtitleStyle.TextColor.white
     @AppStorage(SubtitleStyle.backgroundKey) private var background = SubtitleStyle.Background.translucent
-    @AppStorage(SubtitleStyle.sizeKey) private var size = SubtitleStyle.Size.medium
+    @AppStorage(SubtitleStyle.sizeStepKey) private var size = SubtitleStyle.firstSize
     @AppStorage(SubtitleStyle.weightKey) private var weight = SubtitleStyle.Weight.semibold
     @AppStorage(SubtitleStyle.fontKey) private var font = SubtitleStyle.Family.standard
     @AppStorage(SubtitleStyle.edgeKey) private var edge = SubtitleStyle.Edge.shadow
+    @ScaledMetric(relativeTo: .title3) private var unit = 2.0
 
     var body: some View {
         Text(text)
-            .font(size.font.weight(weight.weight))
+            .font(.system(size: unit * Double(10 + size), weight: weight.weight))
             .fontDesign(font.design)
             .foregroundStyle(color.color)
             .multilineTextAlignment(.center)
@@ -88,6 +88,34 @@ enum SubtitleStyle {
     static let edgeKey = "altyaziKenari"
     static let positionKey = "altyaziKonumu"
     static let languageKey = "altyaziDili"
+    static let sizeStepKey = "altyaziBoyutAdimi"
+    static let heightStepKey = "altyaziKonumAdimi"
+    static let sizeSteps = -5...10
+    static let heightSteps = -3...20
+
+    /// Eski sürümde seçilen boyut ve konum sayıya çevrilir.
+    static var firstSize: Int {
+        switch UserDefaults.standard.string(forKey: sizeKey).flatMap(Size.init(rawValue:)) ?? .medium {
+        case .small: -2
+        case .medium: 0
+        case .large: 4
+        case .huge: 7
+        }
+    }
+    static var firstHeight: Int {
+        switch UserDefaults.standard.string(forKey: positionKey).flatMap(Position.init(rawValue:)) ?? .low {
+        case .low: 0
+        case .middle: 4
+        case .high: 9
+        }
+    }
+    static func padding(_ height: Int) -> CGFloat { CGFloat(24 + 8 * height) }
+
+    static let languages = ["tur", "eng", "ger", "spa", "por", "rus", "bul", "ara", "fre", "ita"]
+    static let languageNames = [
+        "tur": "Türkçe", "eng": "İngilizce", "ger": "Almanca", "spa": "İspanyolca", "por": "Portekizce",
+        "rus": "Rusça", "bul": "Bulgarca", "ara": "Arapça", "fre": "Fransızca", "ita": "İtalyanca",
+    ]
 
     /// Film açılınca kendiliğinden gelecek altyazının dili.
     static var automaticLanguage: String? {
@@ -174,25 +202,8 @@ enum SubtitleStyle {
         }
     }
 
-    enum Position: String, CaseIterable, Identifiable {
-        case low, middle, high
-
-        var id: Self { self }
-        var name: String {
-            switch self {
-            case .low: "Altta"
-            case .middle: "Biraz yukarıda"
-            case .high: "Yukarıda"
-            }
-        }
-        var padding: CGFloat {
-            switch self {
-            case .low: 24
-            case .middle: 56
-            case .high: 96
-            }
-        }
-    }
+    /// Yalnızca eski ayarı okumak için.
+    enum Position: String { case low, middle, high }
 
     enum Background: String, CaseIterable, Identifiable {
         case none, light, translucent, dark, black
@@ -218,37 +229,18 @@ enum SubtitleStyle {
         }
     }
 
-    enum Size: String, CaseIterable, Identifiable {
-        case small, medium, large, huge
-
-        var id: Self { self }
-        var name: String {
-            switch self {
-            case .small: "Küçük"
-            case .medium: "Orta"
-            case .large: "Büyük"
-            case .huge: "Çok büyük"
-            }
-        }
-        var font: Font {
-            switch self {
-            case .small: .callout
-            case .medium: .title3
-            case .large: .title
-            case .huge: .largeTitle
-            }
-        }
-    }
+    /// Yalnızca eski ayarı okumak için.
+    enum Size: String { case small, medium, large, huge }
 }
 
 struct SubtitleSettingsView: View {
     @AppStorage(SubtitleStyle.colorKey) private var color = SubtitleStyle.TextColor.white
     @AppStorage(SubtitleStyle.backgroundKey) private var background = SubtitleStyle.Background.translucent
-    @AppStorage(SubtitleStyle.sizeKey) private var size = SubtitleStyle.Size.medium
+    @AppStorage(SubtitleStyle.sizeStepKey) private var size = SubtitleStyle.firstSize
     @AppStorage(SubtitleStyle.weightKey) private var weight = SubtitleStyle.Weight.semibold
     @AppStorage(SubtitleStyle.fontKey) private var font = SubtitleStyle.Family.standard
     @AppStorage(SubtitleStyle.edgeKey) private var edge = SubtitleStyle.Edge.shadow
-    @AppStorage(SubtitleStyle.positionKey) private var position = SubtitleStyle.Position.low
+    @AppStorage(SubtitleStyle.heightStepKey) private var height = SubtitleStyle.firstHeight
     @AppStorage(SubtitleStyle.languageKey) private var language = ""
     @AppStorage(SubtitleReader.storageKey) private var readsAloud = false
 
@@ -261,8 +253,8 @@ struct SubtitleSettingsView: View {
                 Picker("Arka plan", selection: $background) {
                     ForEach(SubtitleStyle.Background.allCases) { Text($0.name).tag($0) }
                 }
-                Picker("Yazı boyutu", selection: $size) {
-                    ForEach(SubtitleStyle.Size.allCases) { Text($0.name).tag($0) }
+                Stepper(value: $size, in: SubtitleStyle.sizeSteps) {
+                    LabeledContent("Yazı boyutu", value: size == 0 ? "0 (normal)" : size.formatted())
                 }
                 Picker("Yazı tipi", selection: $font) {
                     ForEach(SubtitleStyle.Family.allCases) { Text($0.name).tag($0) }
@@ -273,24 +265,25 @@ struct SubtitleSettingsView: View {
                 Picker("Harf kenarı", selection: $edge) {
                     ForEach(SubtitleStyle.Edge.allCases) { Text($0.name).tag($0) }
                 }
-                Picker("Konum", selection: $position) {
-                    ForEach(SubtitleStyle.Position.allCases) { Text($0.name).tag($0) }
+                Stepper(value: $height, in: SubtitleStyle.heightSteps) {
+                    LabeledContent("Konum", value: heightName)
                 }
                 Button("Görünümü sıfırla") {
                     color = .white
                     background = .translucent
-                    size = .medium
+                    size = 0
                     font = .standard
                     weight = .semibold
                     edge = .shadow
-                    position = .low
+                    height = 0
                 }
             }
             Section {
                 Picker("Kendiliğinden aç", selection: $language) {
                     Text("Kapalı").tag("")
-                    Text("Türkçe").tag("tur")
-                    Text("İngilizce").tag("eng")
+                    ForEach(SubtitleStyle.languages, id: \.self) { code in
+                        Text(SubtitleStyle.languageNames[code] ?? code).tag(code)
+                    }
                 }
             } footer: {
                 Text("Film veya bölüm açılınca bu dildeki altyazı OpenSubtitles'tan gelir, giriş gerekmez. Görünüm bu altyazılar içindir, videonun içindeki altyazıyı oynatıcı kendisi çizer.")
@@ -314,5 +307,10 @@ struct SubtitleSettingsView: View {
         }
         .navigationTitle("Altyazı")
         .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private var heightName: String {
+        if height == 0 { return "0 (normal)" }
+        return height > 0 ? "\(height) (yukarı)" : "\(height) (aşağı)"
     }
 }
