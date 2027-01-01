@@ -20,7 +20,7 @@ private struct MatchRefresh: ViewModifier {
 
 /// Hesaplardaki kanal, film ve diziler. Tanıtım ve eklenti sıraları yalnızca açık bir eklenti varken eklenir.
 struct HomeView: View {
-    private enum Page: Hashable {
+    enum Page: Hashable {
         case library
         case calendar
         case suggestions
@@ -29,6 +29,10 @@ struct HomeView: View {
         case platform(Platform)
         case addonList(MediaKind, String)
         case category(MediaKind, String)
+        case favorites(MediaKind)
+        case featured
+        case continuing
+        case platforms
     }
 
     @Environment(AppModel.self) private var model
@@ -36,6 +40,8 @@ struct HomeView: View {
     @AppStorage(HomeRow.storageKey) private var savedRows = ""
     @AppStorage(HomeRow.hiddenKey) private var savedHidden = ""
     @AppStorage(AppModel.tmdbKey) private var tmdbKey = ""
+    @AppStorage(HomeDesign.storageKey) private var design = HomeDesign.standard
+    @Environment(\.colorScheme) private var scheme
     @State private var rows: [TitleShelf.ID: [TitleInfo]] = [:]
     /// Aşağı çekilince artar ve bütün sıraları yeniden ister.
     @State private var refreshes = 0
@@ -50,29 +56,10 @@ struct HomeView: View {
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                LazyVStack(alignment: .leading, spacing: 28) {
-                    accountState
-                    let hidden = HomeRow.hidden(from: savedHidden)
-                    ForEach(HomeRow.rows(from: savedRows).filter { !hidden.contains($0.id) }) { row(for: $0) }
-                    if hasAddons {
-                        hero
-                        addonShelves(.movie)
-                        addonShelves(.series)
-                        ForEach(shelves) { shelf in
-                            TitleRow(shelf: shelf, titles: rows[shelf.id])
-                                .task(id: loadID) { await load(shelf) }
-                        }
-                    }
-                }
-                .padding(.vertical)
-            }
-            .refreshable {
-                rows = [:]
-                refreshes += 1
-                await model.refreshAll()
-            }
+            page
             .weatherOnTop()
+            .environment(\.colorScheme, isDark ? .dark : scheme)
+            .toolbarColorScheme(isDark ? .dark : nil, for: .navigationBar)
             .navigationTitle("Ana sayfa")
             .navigationBarTitleDisplayMode(.inline)
             // Düğmelerden yer kalmayınca "Ana..." diye kesiliyordu, adı alt çubukta da yazıyor.
@@ -100,6 +87,11 @@ struct HomeView: View {
             .navigationDestination(for: Page.self) { page in
                 switch page {
                 case .library: CollectionView()
+                case .favorites(let kind):
+                    CategoryView(title: favoritesTitle(kind), items: model.favorites.filter { $0.kind == kind })
+                case .featured: CategoryView(title: "Ne izlemeli?", items: suggestions)
+                case .continuing: CategoryView(title: "İzlemeye devam et", items: continuingItems)
+                case .platforms: PlatformGrid(platforms: shownPlatforms)
                 case .calendar: CalendarView()
                 case .suggestions: SuggestionsView()
                 case .newest(let kind):
@@ -133,6 +125,105 @@ struct HomeView: View {
             await model.loadAllIfNeeded()
         }
         .modifier(MatchRefresh())
+    }
+
+    private var isDark: Bool { design.isDark && !shownBlocks.isEmpty }
+
+    /// Hesap yokken veya listeler gelirken Standart görünüm durumu yazar.
+    @ViewBuilder
+    private var page: some View {
+        let blocks: [HomeBlock] = design == .standard ? [] : shownBlocks
+        if blocks.isEmpty {
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 28) {
+                    accountState
+                    ForEach(shownRows) { row(for: $0) }
+                    if hasAddons { addonRows }
+                }
+                .padding(.vertical)
+            }
+            .refreshable { await refresh() }
+        } else {
+            HomeDesigned(design: design, blocks: blocks, hasExtra: hasAddons, refresh: { await refresh() }) {
+                ForEach(shownRows.filter { $0 != .standard(.featured) }) { row(for: $0) }
+            } extra: {
+                if hasAddons { addonRows }
+            }
+        }
+    }
+
+    private var shownRows: [HomeRow] {
+        let hidden = HomeRow.hidden(from: savedHidden)
+        return HomeRow.rows(from: savedRows).filter { !hidden.contains($0.id) }
+    }
+
+    @ViewBuilder
+    private var addonRows: some View {
+        hero
+        addonShelves(.movie)
+        addonShelves(.series)
+        ForEach(shelves) { shelf in
+            TitleRow(shelf: shelf, titles: rows[shelf.id])
+                .task(id: loadID) { await load(shelf) }
+        }
+    }
+
+    private func refresh() async {
+        rows = [:]
+        refreshes += 1
+        await model.refreshAll()
+    }
+
+    /// Boş olmayan raflar, seçilen sırayla.
+    private var shownBlocks: [HomeBlock] { shownRows.flatMap { blocks(of: $0) }.filter { !$0.items.isEmpty || !$0.platforms.isEmpty } }
+
+    private func blocks(of row: HomeRow) -> [HomeBlock] {
+        switch row {
+        case .standard(.featured): [HomeBlock(id: row.id, title: "Ne izlemeli?", items: Array(suggestions.prefix(12)), page: .featured)]
+        case .standard(.platforms): [HomeBlock(id: row.id, title: "Platformlar", platforms: shownPlatforms, page: .platforms)]
+        case .standard(.continuing): [HomeBlock(id: row.id, title: "İzlemeye devam et", items: continuingItems, page: .continuing)]
+        case .standard(.favoriteChannels): [favorites(.live, id: row.id)]
+        case .standard(.favoriteMovies): [favorites(.movie, id: row.id)]
+        case .standard(.favoriteSeries): [favorites(.series, id: row.id)]
+        case .standard(.newestMovies): [newest(.movie, id: row.id, title: "Yeni eklenen filmler")]
+        case .standard(.newestSeries): [newest(.series, id: row.id, title: "Yeni eklenen diziler")]
+        // Bölüm adı yalnızca Standart'ta ve Kapak'ta yazar, burada aynı diziler ikinci kez çıkardı.
+        case .standard(.newestEpisodes): []
+        case .standard(.genres):
+            (model.catalog(of: .movie)?.genres ?? []).arranged(by: model.order(of: .groups, in: .movie), id: \.genre.rawValue).map {
+                HomeBlock(id: "tur-\($0.genre.rawValue)", title: $0.genre.rawValue, items: firstItems($0.items), page: .genre($0.genre))
+            }
+        case .category(let kind, let id):
+            (model.catalog(of: kind)?.sections.first { $0.id == id }).map {
+                [HomeBlock(id: row.id, title: $0.category.name, items: Array($0.items.prefix(12)), page: .category(kind, id))]
+            } ?? []
+        }
+    }
+
+    private func newest(_ kind: MediaKind, id: String, title: String) -> HomeBlock {
+        HomeBlock(id: id, title: title, items: firstItems(model.catalog(of: kind)?.newest ?? []), page: .newest(kind))
+    }
+
+    private func favorites(_ kind: MediaKind, id: String) -> HomeBlock {
+        HomeBlock(id: id, title: favoritesTitle(kind), items: Array(model.favorites.filter { $0.kind == kind }.prefix(12)), page: .favorites(kind))
+    }
+
+    private func favoritesTitle(_ kind: MediaKind) -> String {
+        switch kind {
+        case .live: "Favori kanalların"
+        case .movie: "Favori filmlerin"
+        case .series: "Favori dizilerin"
+        }
+    }
+
+    /// Aynı dizinin iki bölümü varsa dizi bir kez görünür.
+    private var continuingItems: [MediaItem] {
+        var known = Set<String>()
+        return model.continueWatching.prefix(20).map(\.item).filter { known.insert($0.id).inserted }
+    }
+
+    private var shownPlatforms: [Platform] {
+        Platform.allCases.filter { !items(of: $0, .series).isEmpty || !items(of: $0, .movie).isEmpty }
     }
 
     @ViewBuilder
@@ -312,9 +403,7 @@ struct HomeView: View {
     /// Hesapların kategori adlarında geçen platformlar. Hiçbiri geçmiyorsa sıra görünmez.
     @ViewBuilder
     private var platformShelf: some View {
-        let found = Platform.allCases.filter { platform in
-            !items(of: platform, .series).isEmpty || !items(of: platform, .movie).isEmpty
-        }
+        let found = shownPlatforms
         if !found.isEmpty {
             Shelf(title: "Platformlar") {
                 ForEach(found, id: \.self) { platform in
@@ -354,6 +443,24 @@ struct HomeView: View {
 
     private func posters(_ items: [MediaItem]) -> some View {
         ForEach(items) { PosterCell(item: $0).posterWidth() }
+    }
+}
+
+/// Bütün platformlar.
+private struct PlatformGrid: View {
+    let platforms: [Platform]
+
+    var body: some View {
+        ScrollView {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 96), spacing: 12, alignment: .top)], spacing: 18) {
+                ForEach(platforms, id: \.self) { platform in
+                    NavigationLink(value: HomeView.Page.platform(platform)) { PlatformCard(platform: platform) }.buttonStyle(.card)
+                }
+            }
+            .padding()
+        }
+        .navigationTitle("Platformlar")
+        .navigationBarTitleDisplayMode(.inline)
     }
 }
 

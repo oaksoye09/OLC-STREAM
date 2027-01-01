@@ -103,6 +103,11 @@ jobs:
             xcrun simctl spawn "$device" launchctl list | grep OlcStream >> deneme/acik.txt && echo "$screen acik" >> deneme/acik.txt || echo "$screen KAPANDI" >> deneme/acik.txt
           done
           kill "$server" || true
+          for design in kapak pano sayfa serit; do
+            limit 60 xcrun simctl launch --terminate-running-process "$device" com.olcayaksoy01.OlcStream -ekran ana -anaSayfaTasarimi "$design" || continue
+            sleep 12
+            limit 30 xcrun simctl io "$device" screenshot "deneme/ana-$design.png" || true
+          done
           sleep 5
           cp ~/Library/Logs/DiagnosticReports/OlcStream*.ips deneme/ 2>/dev/null || true
       - uses: actions/upload-artifact@v4
