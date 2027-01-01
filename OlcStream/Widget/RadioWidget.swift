@@ -80,7 +80,7 @@ enum RadioOrder: String, AppEnum {
 
 /// Uygulamadaki geçiş süreleriyle aynı.
 enum RadioDuration: String, AppEnum {
-    /// `off`: kendiliğinden geçmez. `automatic`: uygulamada radyo için seçili süre.
+    /// `off`: kendiliğinden geçmez. `automatic`: her radyo rastgele bir süre çalar.
     case off, automatic, s5, s10, s20, halfMinute, s45, m1, m2, m3, m5, m10, m30, m45, h1, h2, h3, h4, h5
 
     static let typeDisplayRepresentation: TypeDisplayRepresentation = "Süre"
