@@ -293,9 +293,16 @@ class Library private constructor(context: Context) {
             }
             // Zayıf televizyonda açılışta gezinmek yenilemeden önce gelir.
             if (isSmall && held.isNotEmpty()) delay(60_000)
+            calm()
             refreshIfStale()
         }
     }
+
+    /** Ekranda yayın var mı. */
+    var isWatching: () -> Boolean = { false }
+
+    /** Zayıf televizyonda liste indirmek oynayan filmi dondurur, izleme bitene kadar beklenir. */
+    private suspend fun calm() { while (isSmall && isWatching()) delay(20_000) }
 
     // region Hesaplar
 
@@ -438,6 +445,7 @@ class Library private constructor(context: Context) {
                 }
                 problems.value = failures.mapNotNull { (id, message) -> message?.let { id to it } }.toMap()
                 if (failures.any { it.second == null }) preferences.edit().putLong("yenilendi", System.currentTimeMillis()).apply()
+                calm()
                 rebuild(MediaKind.entries.filter(news::contains))
             } finally {
                 isRefreshing.value = false
@@ -462,6 +470,7 @@ class Library private constructor(context: Context) {
         var failure: SourceException? = null
         var succeeded = 0
         for (kind in server?.kinds ?: MediaKind.entries) {
+            calm()
             try {
                 keep(account, kind, client?.catalog(kind) ?: server?.catalog(kind) ?: return@withContext)
                 succeeded++
@@ -609,8 +618,13 @@ class Library private constructor(context: Context) {
         }
     }
 
-    private fun <T> writeList(name: String, serializer: KSerializer<T>, list: List<T>) =
+    /** İzlerken konum on saniyede bir yazılır. Değişmeyen listeler diski ve filmi boşuna meşgul etmesin. */
+    private val written = HashMap<String, List<*>>()
+    private fun <T> writeList(name: String, serializer: KSerializer<T>, list: List<T>) {
+        if (written[name] == list) return
         File(folder, "$name.json").writeAtomically(json.encodeToString(ListSerializer(serializer), list).toByteArray())
+        written[name] = list
+    }
 
     private fun <T> readList(name: String, serializer: KSerializer<T>): List<T> {
         val file = File(folder, "$name.json")

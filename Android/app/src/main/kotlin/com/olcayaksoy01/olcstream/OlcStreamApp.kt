@@ -82,9 +82,11 @@ class OlcStreamApp : Application(), SingletonImageLoader.Factory {
         library.scope.launch { prepareOpening() }
         // Otomatik yedeğin yeri ilk çıkıştan önce okunmuş olsun.
         backup
-        library.onRefreshed = { Widget.refreshSoon(this); library.scope.launch { notifier.check() } }
-        library.scope.launch { radio.state.map { Triple(it.station?.id, it.isPlaying, it.song) }.distinctUntilChanged().drop(1).collect { Widget.refresh(this@OlcStreamApp, RadioWidget(), PlayingWidget()) } }
-        library.scope.launch { merge(library.favorites.drop(1), library.recentChannels.drop(1), library.progress.drop(1), library.favoriteStations.drop(1)).collect { Widget.refreshSoon(this@OlcStreamApp) } }
+        library.onRefreshed = { if (!isTelevision()) Widget.refreshSoon(this); library.scope.launch { notifier.check() } }
+        library.isWatching = { playback.state.value.isOn }
+        // Televizyonda ana ekrana widget eklenemez.
+        if (!isTelevision()) library.scope.launch { radio.state.map { Triple(it.station?.id, it.isPlaying, it.song) }.distinctUntilChanged().drop(1).collect { Widget.refresh(this@OlcStreamApp, RadioWidget(), PlayingWidget()) } }
+        if (!isTelevision()) library.scope.launch { merge(library.favorites.drop(1), library.recentChannels.drop(1), library.progress.drop(1), library.favoriteStations.drop(1)).collect { Widget.refreshSoon(this@OlcStreamApp) } }
     }
 
     /** Plex afişleri anahtar ister, anahtar yalnızca o sunucuya gider. */
