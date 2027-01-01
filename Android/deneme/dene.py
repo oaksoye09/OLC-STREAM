@@ -16,7 +16,13 @@ count = 0
 
 
 def adb(*command, **options):
-    return subprocess.run(["adb", *command], capture_output=True, timeout=60, **options).stdout
+    # Sanal cihazın bağlantısı kimi zaman takılır. Uygulama donduysa aşağıda ANR kaydından anlaşılır.
+    for attempt in range(2):
+        try: return subprocess.run(["adb", *command], capture_output=True, timeout=60, **options).stdout
+        except subprocess.TimeoutExpired:
+            print("· adb yanıt vermedi:", *command[:4], flush=True)
+            if attempt: raise AssertionError(f"adb iki kez yanıt vermedi: {command[:4]}")
+            subprocess.run(["adb", "reconnect"], capture_output=True, timeout=30); time.sleep(5)
 
 
 def shell(*command):
@@ -536,6 +542,8 @@ try:
         assert not failed, f"Geçmeyen bölümler: {failed}"
     log = adb("logcat", "-d", "-b", "crash").decode(errors="replace")
     assert PACKAGE not in log, "Uygulama kapandı:\n" + log
+    frozen = [line for line in adb("logcat", "-d", "*:E").decode(errors="replace").splitlines() if "ANR in " + PACKAGE in line]
+    assert not frozen, f"Uygulama dondu: {frozen}"
     print("Hepsi geçti")
 except AssertionError as error:
     shot("HATA")
