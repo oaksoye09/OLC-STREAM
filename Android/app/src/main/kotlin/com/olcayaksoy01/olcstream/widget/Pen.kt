@@ -65,7 +65,16 @@ class Pen(val width: Float, val height: Float, density: Float, val accent: Int, 
         if (points.size < 2) return
         val path = Path().apply {
             moveTo(points[0].first, points[0].second)
-            points.zipWithNext { a, b -> val middle = (a.first + b.first) / 2; cubicTo(middle, a.second, middle, b.second, b.first, b.second) }
+            // Her noktada komşularının eğimiyle geçer, yoksa çizgi basamak basamak görünür.
+            fun slope(index: Int): Float {
+                val (a, b) = points[(index - 1).coerceAtLeast(0)] to points[(index + 1).coerceAtMost(points.size - 1)]
+                return if (b.first > a.first) (b.second - a.second) / (b.first - a.first) else 0f
+            }
+            for (index in 1 until points.size) {
+                val (a, b) = points[index - 1] to points[index]
+                val third = (b.first - a.first) / 3
+                cubicTo(a.first + third, a.second + slope(index - 1) * third, b.first - third, b.second - slope(index) * third, b.first, b.second)
+            }
         }
         if (fillTo != null) { paint.color = alpha(color, 0.18f); canvas.drawPath(Path(path).apply { lineTo(points.last().first, fillTo); lineTo(points[0].first, fillTo); close() }, paint) }
         paint.style = Paint.Style.STROKE; paint.strokeWidth = thickness; paint.strokeCap = Paint.Cap.ROUND; paint.color = color

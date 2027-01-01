@@ -1,4 +1,5 @@
 """Yayımlanacak APK'yı sanal telefonda dışarıdan kullanır: düğmelere dokunur, yazı yazar, ekranı okur ve resmini çeker."""
+import os
 import re
 import subprocess
 import sys
@@ -216,6 +217,7 @@ def weather_steps():
     for part in range(4):
         shot(f"hava-{part + 1}"); shell("input", "swipe", "500", "1700", "500", "400", "400"); time.sleep(2)
     alive("hava"); print("✓ hava sayfası")
+    open_row("^Hava radarı$"); time.sleep(8); shot("hava-radari"); alive("radar")
 
 
 def widget_steps():
@@ -241,6 +243,7 @@ def backup_steps():
     write(0, "parola123"); write(1, "parola123")
     open_row("^Yedek dosyası oluştur$"); time.sleep(3); shot("yedek-kaydet")
     tap("^(SAVE|Save|KAYDET|Kaydet)$", 20)
+    time.sleep(3); hide_keyboard()
     find("^Yedek kaydedildi", 60); shot("yedek-kaydedildi")
     path = shell("find", "/sdcard/Download", "-name", "*.olcyedek").strip().splitlines()[0]
     data = adb("exec-out", f"cat '{path}'")
@@ -496,7 +499,9 @@ try:
         steps()
         # Bölümler birbirine bağlı değildir: biri kalsa da ötekiler denenir.
         failed = []
+        only = [name for name in os.environ.get("BOLUMLER", "").split() if name]
         for part in (film_steps, series_steps, home_steps, window_steps, settings_steps, discover_steps, live_steps, look_steps, weather_steps, widget_steps, backup_steps, phone_backup_steps, opening_steps, wide_steps):
+            if only and part.__name__ not in only: continue
             restart()
             try: part()
             except (AssertionError, IndexError, OSError) as error:

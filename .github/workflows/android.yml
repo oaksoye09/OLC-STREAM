@@ -55,6 +55,8 @@ jobs:
           python3 Android/deneme/sunucu.py /tmp/yayin > /tmp/sunucu.log 2>&1 &
           for i in $(seq 60); do grep -q Hazır /tmp/sunucu.log && break; sleep 1; done; cat /tmp/sunucu.log
       - name: Sanal telefonda dene
+        # Gönderinin iletisinde "[yalnız hava]" geçerse yalnızca o bölümler denenir.
+        env: { BOLUMLER: "${{ contains(github.event.head_commit.message, '[yalnız hava]') && 'weather_steps widget_steps' || '' }}" }
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: ${{ matrix.api }}

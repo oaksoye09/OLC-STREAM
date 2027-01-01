@@ -2,7 +2,9 @@ package com.olcayaksoy01.olcstream
 import android.app.Application
 import android.content.Context
 import coil3.ImageLoader
+import coil3.disk.DiskCache
 import coil3.PlatformContext
+import okio.Path.Companion.toOkioPath
 import coil3.SingletonImageLoader
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import coil3.request.ImageRequest
@@ -85,12 +87,20 @@ class OlcStreamApp : Application(), SingletonImageLoader.Factory {
         Http.client.newBuilder().addInterceptor { chain ->
             val request = chain.request()
             val token = Plex.artworkTokens["${request.url.host}:${request.url.port}"]
-            chain.proceed(if (token == null) request else request.newBuilder().header("X-Plex-Token", token).build())
+            chain.proceed(request.newBuilder().apply {
+                if (token != null) header("X-Plex-Token", token)
+                // Harita ve Wikimedia, uygulamanın kendini tanıtmasını şart koşar. Yoksa harita yerine engel resmi gelir.
+                if (NAMED_HOSTS.any { request.url.host == it || request.url.host.endsWith(".$it") }) header("User-Agent", "${Http.USER_AGENT}/${BuildConfig.VERSION_NAME} (Android)")
+            }.build())
         }.build()
     }
 
+    // İlk sürümün önbelleğinde harita yerine engel resimleri kalmıştır, klasörün adı bu yüzden değişti.
     override fun newImageLoader(context: PlatformContext) = ImageLoader.Builder(context)
+        .diskCache { DiskCache.Builder().directory(cacheDir.resolve("resimler").toOkioPath()).build() }
         .components { add(OkHttpNetworkFetcherFactory(callFactory = { images })) }.crossfade(true).build()
+
+    private companion object { val NAMED_HOSTS = listOf("openstreetmap.org", "wikimedia.org", "rainviewer.com") }
 }
 
 val Context.app get() = applicationContext as OlcStreamApp
