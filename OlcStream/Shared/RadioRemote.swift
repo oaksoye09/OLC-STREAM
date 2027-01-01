@@ -110,8 +110,14 @@ struct RadioTour: Codable, Equatable, Sendable {
     static let account = "iptv"
     static let turkey = "turkiye"
     static let world = "dunya"
-    /// Her radyo rastgele bir süre çalar.
+    /// Her radyo, widget'taki süre listesinden rastgele seçilen bir süre çalar.
     static let automatic = 0
+    /// Widget'taki süre listesinin hepsi (`RadioDuration`). Saatlerce aynı radyoda kalmak sık olmasın diye kısalar daha çok çıkar.
+    static func randomSeconds() -> Double {
+        let short: [Double] = [5, 10, 20, 30, 45, 60, 120, 180, 300]
+        let long: [Double] = [600, 1800, 2700, 3600, 7200, 10800, 14400, 18000]
+        return (Int.random(in: 0..<100) < 85 ? short : long).randomElement() ?? 60
+    }
     /// Süre yerine çalan şarkının bitmesi beklenir.
     static let untilSongEnds = -1
 
