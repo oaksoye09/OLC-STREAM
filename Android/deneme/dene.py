@@ -367,9 +367,13 @@ def film_steps():
     find(r"^Devam et \(0:")
     print("✓ film oynadı, kaldığı yer saklandı:", find(r"^Devam et")[0])
     shell("input", "keyevent", "4")
+    adb("logcat", "-c")
     tap("Dolby Filmi"); tap("^Oynat$")
     time.sleep(16)
-    shot("film-ac3"); player_says("ExoPlayer")
+    shot("film-ac3")
+    # Tam ekranda oynatıcının adı yazmaz, bırakılan oynatıcı kayda geçer.
+    left = [line for line in adb("logcat", "-d", "-s", "OlcStream").decode(errors="replace").splitlines() if "Exo" in line]
+    assert not left, f"AC-3 sesli film ExoPlayer'da kalmadı: {left}"
     shell("input", "keyevent", "4")
     print("✓ AC-3 sesli MKV oynadı:", find(r"^Devam et \(0:")[0])
 
