@@ -59,7 +59,9 @@ struct RadioChoice: WidgetConfigurationIntent {
     /// Tek radyo seçiliyse boştur.
     var tour: RadioTour? {
         guard order != .single else { return nil }
-        return RadioTour(list: list?.id ?? RadioTour.turkey, isShuffled: order == .shuffled, seconds: duration.seconds, stays: order == .fixed)
+        return RadioTour(
+            list: list?.id ?? RadioTour.turkey, isShuffled: order == .shuffled, seconds: duration.seconds,
+            stays: order == .fixed || duration == .off)
     }
 }
 
@@ -78,10 +80,12 @@ enum RadioOrder: String, AppEnum {
 
 /// Uygulamadaki geçiş süreleriyle aynı.
 enum RadioDuration: String, AppEnum {
-    case s5, s10, s20, halfMinute, s45, m1, m2, m3, m5, m10, m30, m45, h1, h2, h3, h4, h5
+    /// `off`: kendiliğinden geçmez. `automatic`: uygulamada radyo için seçili süre.
+    case off, automatic, s5, s10, s20, halfMinute, s45, m1, m2, m3, m5, m10, m30, m45, h1, h2, h3, h4, h5
 
     static let typeDisplayRepresentation: TypeDisplayRepresentation = "Süre"
     static let caseDisplayRepresentations: [RadioDuration: DisplayRepresentation] = [
+        .off: "Kapalı", .automatic: "Otomatik",
         .s5: "5 saniye", .s10: "10 saniye", .s20: "20 saniye", .halfMinute: "30 saniye",
         .s45: "45 saniye", .m1: "1 dakika", .m2: "2 dakika", .m3: "3 dakika", .m5: "5 dakika",
         .m10: "10 dakika", .m30: "30 dakika", .m45: "45 dakika", .h1: "1 saat", .h2: "2 saat", .h3: "3 saat", .h4: "4 saat",
@@ -90,6 +94,7 @@ enum RadioDuration: String, AppEnum {
 
     var seconds: Int {
         switch self {
+        case .off, .automatic: RadioTour.automatic
         case .s5: 5
         case .s10: 10
         case .s20: 20
@@ -470,8 +475,9 @@ private struct RadioWidgetView: View {
         }
     }
 
-    /// Radyolar kendiliğinden geçerken çalanda kalma düğmesi.
-    private var hasPin: Bool { entry.isOn && entry.isMoving }
+    /// Çalan radyoda kalma düğmesi. Listeli widget'ta hep durur, tek radyoda yalnızca radyolar kendiliğinden geçerken.
+    private var hasPin: Bool { entry.tour != nil || entry.isOn && entry.isMoving }
+    private var isPinned: Bool { entry.isOn ? entry.isPinned || !entry.isMoving : entry.tour?.isFixed ?? false }
 
     /// Yazının altında, küçük.
     private var buttons: some View {
@@ -483,8 +489,8 @@ private struct RadioWidgetView: View {
             skipButton("Sonraki radyo", symbol: "forward.fill", step: 1)
             if hasPin {
                 if family == .systemSmall { Spacer(minLength: 0) }
-                Button(intent: PinRadio()) { symbol(entry.isPinned ? "pin.fill" : "pin") }
-                    .accessibilityLabel(entry.isPinned ? "Geçişi sürdür" : "Geçişi durdur")
+                Button(intent: PinRadio(entry.tour)) { symbol(isPinned ? "pin.fill" : "pin") }
+                    .accessibilityLabel(isPinned ? "Geçişi sürdür" : "Geçişi durdur")
             }
         }
         .buttonStyle(.plain)

@@ -33,6 +33,9 @@ final class AppModel {
     private(set) var sources: [Source]
     private var allFavorites: [MediaItem]
     private var allRecents: [MediaItem]
+    @ObservationIgnored private var recentDates: [String: Date]
+    /// Son izlenen kanalların kaç saat sonra silineceği.
+    static let recentHoursKey = "sonKanallarSaati"
     private(set) var categoryRules = CategoryRules.saved
     /// Kilitli kategoriler bu açılışta şifreyle açıldı mı.
     private var isUnlocked = false
@@ -95,6 +98,7 @@ final class AppModel {
         sources = saved?.sources ?? []
         allFavorites = saved?.favorites ?? []
         allRecents = saved?.recents ?? []
+        recentDates = saved?.recentDates ?? [:]
         progress = store.loadProgress() ?? WatchProgress()
         hidden = Self.savedHidden
         hasLockCode = (try? DeviceSecretStore(files: .live).text(for: Self.lockCodeID)) != nil
@@ -474,6 +478,7 @@ final class AppModel {
             },
             favorites: allFavorites,
             recents: allRecents,
+            recentDates: recentDates,
             orders: orders,
             progress: progress,
             settings: try BackupSettings.read())
@@ -489,6 +494,7 @@ final class AppModel {
         allFavorites += backup.favorites.filter { !isFavorite($0) }
         let known = Set(allRecents.map(\.id))
         allRecents = Array((allRecents + backup.recents.filter { !known.contains($0.id) }).prefix(30))
+        recentDates.merge(backup.recentDates ?? [:]) { max($0, $1) }
         orders.merge(backup.orders ?? [:]) { current, saved in current.isEmpty ? saved : current }
         UserDefaults.standard.set(orders, forKey: Self.ordersKey)
         if let saved = backup.progress { updateProgress { $0.merge(saved) } }
@@ -499,6 +505,7 @@ final class AppModel {
             categoryRules = .saved
             remergeAll()
         }
+        dropOldRecents()
         save()
         Task { for kind in requested.union([.live]) { await load(kind) } }
     }
@@ -529,6 +536,7 @@ final class AppModel {
             entries: remote.entries.filter { accounts.added.contains($0.source.id.uuidString) },
             favorites: remote.favorites.filter { favorites.added.contains($0.id) },
             recents: remote.recents.filter { recents.added.contains($0.id) },
+            recentDates: remote.recentDates,
             orders: remote.orders, progress: remote.progress, settings: keepsSettings ? nil : remote.settings))
     }
 
@@ -1465,14 +1473,25 @@ final class AppModel {
         save()
     }
 
+    /// Süresi dolan son izlenen kanalları siler.
+    func dropOldRecents() {
+        let hours = UserDefaults.standard.object(forKey: Self.recentHoursKey) as? Int ?? RecentChannels.defaultHours
+        let kept = RecentChannels.remaining(allRecents.map(\.id), watchedAt: recentDates, hours: hours)
+        guard kept != recentDates else { return }
+        recentDates = kept
+        if kept.count < allRecents.count { allRecents.removeAll { kept[$0.id] == nil } }
+        save()
+    }
+
     func markWatched(_ channel: MediaItem) {
+        recentDates[channel.id] = .now
         allRecents = Array(([channel] + allRecents.filter { $0.id != channel.id }).prefix(30))
         save()
     }
 
     private func save() {
         do {
-            try store.save(SavedLibrary(sources: sources, favorites: allFavorites, recents: allRecents))
+            try store.save(SavedLibrary(sources: sources, favorites: allFavorites, recents: allRecents, recentDates: recentDates))
             saveFailed = false
         } catch {
             saveFailed = true

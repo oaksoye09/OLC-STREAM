@@ -221,7 +221,7 @@ final class RadioPlayer {
 
     /// Radyo gezerken "Widget'ı Düzenle"de süre veya sıra değiştirildiyse çalan radyo kesilmez, yalnızca sonrakiler değişir.
     private func update(_ tour: RadioTour) {
-        scanSeconds = Double(max(5, tour.seconds))
+        scanSeconds = Self.pace(of: tour)
         defer { WidgetUpdates.shared.radioChanged(self) }
         guard tour.isShuffled != isTourShuffled, let station else { return }
         isTourShuffled = tour.isShuffled
@@ -415,10 +415,23 @@ final class RadioPlayer {
 
     // MARK: - Widget
 
-    func togglePin() {
-        guard isScanning, isOn else { return }
-        isPinned.toggle()
+    /// Raptiye. Radyolar geçiyorsa çalanda kalır, kalmışsa widget'ın listesi çalandan başlayıp geçer.
+    func togglePin(tour: RadioTour?) async {
+        if isOn, !isVideoSound, isScanning {
+            isPinned.toggle()
+        } else if var tour {
+            let isPlaying = isOn && !isVideoSound
+            // Dururken basıldıysa raptiyenin widget'ta görünen hâli tersine döner.
+            let pins = !isPlaying && !tour.isFixed
+            tour.stays = false
+            await start(tour, step: 0, from: isPlaying ? station?.id : nil)
+            if pins, isScanning, isOn { isPinned = true }
+        }
         WidgetUpdates.shared.radioChanged(self)
+    }
+
+    private static func pace(of tour: RadioTour) -> Double {
+        tour.seconds == RadioTour.automatic ? CardDuration.seconds(in: .radio, or: 10) : Double(max(5, tour.seconds))
     }
 
     /// Tek radyolu widget'ın düğmesi. İleri düğmesiyle başka radyoya geçilmişse de çalanı durdurur.
@@ -528,7 +541,7 @@ final class RadioPlayer {
     private static func lastKey(_ list: String) -> String { "widgetRadyosu-\(list)" }
 
     /// Listede en son çalan radyodan başlar, ilk kez açılıyorsa birincisinden.
-    private func start(_ tour: RadioTour, step: Int) async {
+    private func start(_ tour: RadioTour, step: Int, from playing: String? = nil) async {
         if isVideoSound { stop() }
         dropLockTour()
         // Liste hazırlanırken iPhone uygulamayı uyutmasın.
@@ -540,13 +553,13 @@ final class RadioPlayer {
         tourList = tour.list
         isTourShuffled = tour.isShuffled
         var order = tour.isShuffled ? stations.shuffled() : stations
-        if let index = order.firstIndex(where: { $0.id == last }) { order = Array(order[index...] + order[..<index]) }
+        if let index = order.firstIndex(where: { $0.id == playing }) ?? order.firstIndex(where: { $0.id == last }) { order = Array(order[index...] + order[..<index]) }
         if step != 0 {
             let first = (step + order.count) % order.count
             order = Array(order[first...] + order[..<first])
         }
         guard tour.isFixed else {
-            scan(order, seconds: Double(max(5, tour.seconds)), repeats: true)
+            scan(order, seconds: Self.pace(of: tour), repeats: true)
             return await waitForSound()
         }
         // Radyo kendiliğinden değişmez. Yalnızca hiç açılmayanın yerine sıradaki denenir.

@@ -6,6 +6,8 @@ struct SavedLibrary: Codable {
     var favorites: [MediaItem] = []
     /// Son izlenen kanallar, en yenisi başta.
     var recents: [MediaItem] = []
+    /// Kanalların son izlendiği anlar. Eski kayıtlarda yoktur.
+    var recentDates: [String: Date]?
 }
 
 /// Radyo widget'ı bütün kanal listesi yüklenmeden başlayabilsin diye saklanan hesap radyosu. Yayın adresi yazılmaz.

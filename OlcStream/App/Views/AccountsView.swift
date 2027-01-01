@@ -7,6 +7,7 @@ struct AccountsView: View {
     @Environment(AutoBackup.self) private var autoBackup
     @Environment(\.dismiss) private var dismiss
     @State private var asksToClear = false
+    @AppStorage(AppModel.recentHoursKey) private var recentHours = RecentChannels.defaultHours
 
     var body: some View {
         NavigationStack {
@@ -86,6 +87,14 @@ struct AccountsView: View {
                     if autoBackup.hasFailed {
                         Text("Otomatik yedek yazılamadı.").font(.footnote).foregroundStyle(.red)
                     }
+                    Picker(selection: $recentHours) {
+                        ForEach(RecentChannels.hourChoices, id: \.self) { hours in
+                            Text(hours < 24 ? "\(hours) saat sonra" : "\(hours / 24) gün sonra").tag(hours)
+                        }
+                    } label: {
+                        Label("Son izlenen kanalları sil", systemImage: "timer")
+                    }
+                    .onChange(of: recentHours) { model.dropOldRecents() }
                     Button("İzleme geçmişini temizle", systemImage: "clock.arrow.circlepath") { asksToClear = true }
                         .confirmationDialog("İzleme geçmişi silinsin mi?", isPresented: $asksToClear, titleVisibility: .visible) {
                             Button("Temizle", role: .destructive) { model.clearHistory() }
