@@ -44,7 +44,12 @@ class Catalog private constructor(
         val Empty = Catalog(emptyList(), emptyList(), emptyList(), emptyList(), emptyList(), emptyMap(), emptyMap(), emptyMap(), emptyList())
 
         fun merge(kind: MediaKind, sources: List<Pair<String, RawCatalog>>, hidesAdult: Boolean = false, /** Çocuk modunda görünecek kategoriler. */ only: Set<String>? = null,
-                  hidden: Set<String> = emptySet(), /** Kullanıcının dizdiği kategoriler, kalanlar arkalarından gelir. */ order: List<String> = emptyList()): Catalog {
+                  hidden: Set<String> = emptySet(), /** Kullanıcının dizdiği kategoriler, kalanlar arkalarından gelir. */ order: List<String> = emptyList(),
+                  /** Yalnızca kategoriler ve yeniler. Aynı adlıları birleştirmek ve serileri bulmak televizyonda uzun sürer, ekran onları beklemez. */
+                  isQuick: Boolean = false): Catalog {
+            /** Adları ayıklamak işin en uzun yeridir, her ad bir kez ayıklanır. */
+            val parsed = HashMap<String, ProviderTitle>()
+            fun title(item: MediaItem) = parsed.getOrPut(item.name) { ProviderTitle.of(item.name) }
             val names = LinkedHashMap<String, String>()
             val items = ArrayList<MediaItem>(sources.sumOf { it.second.items.size })
             val known = HashSet<String>()
@@ -64,7 +69,7 @@ class Catalog private constructor(
                 }
             }
             if (items.isEmpty()) return Empty
-            val variants = if (kind == MediaKind.Live) sameChannels(items, names) else sameTitles(items)
+            val variants = if (isQuick) emptyMap() else if (kind == MediaKind.Live) sameChannels(items, names) else sameTitles(items, ::title)
             /** Aynı kanal veya film listede bir kez görünür. */
             fun once(list: List<MediaItem>): List<MediaItem> {
                 val seen = HashSet<String>()
@@ -84,13 +89,13 @@ class Catalog private constructor(
                 liveSections = if (kind == MediaKind.Live) arranged(liveSections(listed, names).map { Section(it.id, it.title, shown(it.items)) }) else emptyList(),
                 genres = if (kind == MediaKind.Live) emptyList() else genres(listed, names),
                 newest = listed.filter { it.addedAt > 0 }.sortedByDescending { it.addedAt }.take(60),
-                series = if (kind == MediaKind.Live) emptyList() else FilmSeries.all(shown(listed)),
+                series = if (kind == MediaKind.Live || isQuick) emptyList() else FilmSeries.all(shown(listed), ::title),
                 platforms = if (kind == MediaKind.Live) emptyMap() else buildMap<Platform, MutableList<Section>> {
                     for (section in arranged(sections)) for (platform in Platform.all(section.title)) getOrPut(platform) { ArrayList() } += section
                 },
                 variants = variants,
                 byId = items.associateBy { it.id },
-                searchable = shown(listed).map { it.name.searchKey to it },
+                searchable = if (isQuick) emptyList() else shown(listed).map { it.name.searchKey to it },
             )
         }
 
@@ -138,9 +143,7 @@ class Catalog private constructor(
         }
 
         /** Hesaplardaki aynı film ve diziler. Yıllar bir yıldan fazla ayrıysa aynı adlı başka yapımlardır. */
-        private fun sameTitles(items: List<MediaItem>): Map<String, List<MediaItem>> {
-            val parsed = HashMap<String, ProviderTitle>()
-            fun title(item: MediaItem) = parsed.getOrPut(item.name) { ProviderTitle.of(item.name) }
+        private fun sameTitles(items: List<MediaItem>, title: (MediaItem) -> ProviderTitle): Map<String, List<MediaItem>> {
             val result = HashMap<String, List<MediaItem>>()
             for (entries in group(items) { title(it).name.titleKey.ifEmpty { null } }.values) {
                 val (dated, undated) = entries.partition { title(it).year != null }

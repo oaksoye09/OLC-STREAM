@@ -264,14 +264,18 @@ class Library private constructor(context: Context) {
             withContext(Dispatchers.IO) {
                 val stored = vault.read()?.let { decode(it, ListSerializer(Account.serializer())) }.orEmpty()
                 mutableAccounts.value = stored
-                coroutineScope {
-                    stored.flatMap { account -> MediaKind.entries.map { account to it } }.map { (account, kind) ->
-                        async { CatalogFile.read(file(account.id, kind), account.id)?.let { raw[account.id to kind] = it } }
-                    }.awaitAll()
+                // Okunan bölüm ötekileri beklemeden görünür, aynı adlılar ve seriler ardından birleşir.
+                rebuilding.withLock {
+                    coroutineScope {
+                        for (kind in MediaKind.entries) launch {
+                            stored.map { account -> async { CatalogFile.read(file(account.id, kind), account.id)?.let { raw[account.id to kind] = it } } }.awaitAll()
+                            withContext(Dispatchers.Default) { catalogs.getValue(kind).value = merged(kind, isQuick = true) }
+                        }
+                    }
                 }
             }
-            rebuild()
             isReady.value = true
+            rebuild()
             refreshIfStale()
         }
     }
@@ -416,7 +420,7 @@ class Library private constructor(context: Context) {
                 }
                 problems.value = failures.mapNotNull { (id, message) -> message?.let { id to it } }.toMap()
                 if (failures.any { it.second == null }) preferences.edit().putLong("yenilendi", System.currentTimeMillis()).apply()
-                rebuild()
+                if (hasNews) rebuild()
             } finally {
                 isRefreshing.value = false
             }
@@ -454,25 +458,32 @@ class Library private constructor(context: Context) {
     private fun keep(account: Account, kind: MediaKind, catalog: RawCatalog) {
         // Sunucu arada boş yanıt verir, eldeki liste onunla silinmez.
         if (catalog.items.isEmpty() && raw[account.id to kind]?.items?.isNotEmpty() == true) return
+        // Değişmeyen liste yeniden yazılmaz ve ekrandakiler baştan kurulmaz.
+        if (raw[account.id to kind] == catalog) return
+        hasNews = true
         raw[account.id to kind] = catalog
         CatalogFile.write(file(account.id, kind), catalog)
     }
 
+    /** Son kurulumdan beri bir liste değişti. */
+    @Volatile private var hasNews = false
+
     private suspend fun rebuild() = rebuilding.withLock {
         withContext(Dispatchers.Default) {
-            val accounts = mutableAccounts.value.filter { !it.isHidden }
-            val hidesAdult = mutableSettings.value.hidesAdult
-            val child = mutableChild.value
-            val rules = mutableRules.value
-            val isLocked = rules.hasLocks && !mutableUnlocked.value
+            hasNews = false
             val isQuiet = currentCoroutineContext()[QuietKey] != null
-            coroutineScope {
-                for ((kind, flow) in catalogs) launch { unhurried(isQuiet) {
-                    flow.value = Catalog.merge(kind, accounts.mapNotNull { account -> raw[account.id to kind]?.let { account.id to it } }, hidesAdult, if (child.isOn) child.categories[kind].orEmpty() else null,
-                        rules.hidden[kind].orEmpty() + if (isLocked) rules.locked[kind].orEmpty() else emptySet(), rules.order[kind].orEmpty())
-                } }
-            }
+            coroutineScope { for ((kind, flow) in catalogs) launch { unhurried(isQuiet) { flow.value = merged(kind) } } }
         }
+    }
+
+    private fun merged(kind: MediaKind, isQuick: Boolean = false): Catalog {
+        val child = mutableChild.value
+        val rules = mutableRules.value
+        val isLocked = rules.hasLocks && !mutableUnlocked.value
+        return Catalog.merge(
+            kind, mutableAccounts.value.filter { !it.isHidden }.mapNotNull { account -> raw[account.id to kind]?.let { account.id to it } }, mutableSettings.value.hidesAdult,
+            if (child.isOn) child.categories[kind].orEmpty() else null,
+            rules.hidden[kind].orEmpty() + if (isLocked) rules.locked[kind].orEmpty() else emptySet(), rules.order[kind].orEmpty(), isQuick)
     }
 
     private fun playlistFile(account: String) = File(folder, "liste-$account.m3u")

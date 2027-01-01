@@ -12,11 +12,11 @@ class FilmSeries(val id: String, val title: String, val films: List<MediaItem>) 
         private const val LIMIT = 40
 
         /** En çok filmi olan başta. Kanallar sayılmaz. */
-        fun all(items: List<MediaItem>): List<FilmSeries> {
+        fun all(items: List<MediaItem>, title: (MediaItem) -> ProviderTitle = { ProviderTitle.of(it.name) }): List<FilmSeries> {
             val groups = HashMap<String, MutableList<Film>>()
             for (item in items) {
                 if (item.kind == MediaKind.Live) continue
-                val film = Film(item)
+                val film = Film(item, title(item))
                 if (film.key.isNotEmpty()) groups.getOrPut(film.key) { ArrayList(2) } += film
             }
             return groups.mapNotNull { (key, members) ->
@@ -51,7 +51,7 @@ class FilmSeries(val id: String, val title: String, val films: List<MediaItem>) 
         }
     }
 
-    private class Film(val item: MediaItem) {
+    private class Film(val item: MediaItem, title: ProviderTitle) {
         val nameKey: String
         var year: Int?
         val head: String
@@ -65,7 +65,6 @@ class FilmSeries(val id: String, val title: String, val films: List<MediaItem>) 
         val isBare: Boolean
 
         init {
-            val title = ProviderTitle.of(item.name)
             val found = SeriesName.of(title.name)
             nameKey = title.name.titleKey
             year = title.year
