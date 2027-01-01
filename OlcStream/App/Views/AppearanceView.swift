@@ -1,10 +1,12 @@
+import StreamCore
 import SwiftUI
 
 /// Uygulama simgesi ve menü rengi.
 struct AppearanceView: View {
     @AppStorage(AppColor.iconKey) private var icon = AppColor.purple
     @AppStorage(IconTheme.storageKey) private var theme = ""
-    @AppStorage(AppColor.dailyKey) private var daily = false
+    @AppStorage(IconChange.storageKey) private var change = IconChange.initial
+    @AppStorage(IconChange.hoursKey) private var hours = IconChange.defaultHours
     @AppStorage(AppColor.menuKey) private var menu = ""
     @AppStorage(ColorMode.storageKey) private var mode = ColorMode.system
     @AppStorage(TextStyle.storageKey) private var textStyle = TextStyle.standard
@@ -23,7 +25,7 @@ struct AppearanceView: View {
                 Picker("Dizi bölümleri", selection: $episodes) { ForEach(EpisodeLayout.allCases) { Text($0.name).tag($0) } }
             }
             Section {
-                NavigationLink { AppIconView() } label: { LabeledContent("Uygulama simgesi", value: daily ? "Günlük karışık" : iconName) }
+                NavigationLink { AppIconView() } label: { LabeledContent("Uygulama simgesi", value: change == .off ? iconName : change.name) }
             }
             Section {
                 Picker("Menü rengi", selection: $menu) {
@@ -43,30 +45,27 @@ struct AppearanceView: View {
     private var iconName: String { IconTheme(rawValue: theme)?.name ?? icon.name }
 }
 
-/// Simge seçimi: çizimli temalar, renkler ve günlük karışık.
+/// Simge seçimi: çizimli temalar, renkler ve kendiliğinden değişim.
 struct AppIconView: View {
     @AppStorage(AppColor.iconKey) private var icon = AppColor.purple
     @AppStorage(IconTheme.storageKey) private var theme = ""
     @AppStorage(AppColor.alwaysDarkKey) private var alwaysDark = false
-    @AppStorage(AppColor.dailyKey) private var daily = false
+    @AppStorage(IconChange.storageKey) private var change = IconChange.initial
+    @AppStorage(IconChange.hoursKey) private var hours = IconChange.defaultHours
     @AppStorage(IconGroup.skippedKey) private var skipped = ""
 
     var body: some View {
         List {
             Section {
-                Toggle(isOn: $daily) {
-                    Label {
-                        Text("Günlük karışık")
-                        Text("Günde bir kez, uygulamadan çıkınca başka simgeye geçer.").font(.footnote).foregroundStyle(.secondary)
-                    } icon: {
-                        Image(systemName: "shuffle")
+                Picker("Simge değişimi", selection: $change) { ForEach(IconChange.allCases) { Text($0.name).tag($0) } }
+                if change != .off {
+                    Picker("Süre", selection: $hours) {
+                        ForEach(IconPace.hourChoices, id: \.self) { Text(IconChange.title(hours: $0)).tag($0) }
                     }
-                }
-                if daily {
                     ForEach(IconGroup.allCases) { Toggle($0.name, isOn: joinsShuffle($0)) }
                 }
             } footer: {
-                Text(daily ? "Yalnızca açık olan kategorilerden seçilir. iPhone o anda izin vermezse simge bir sonraki açışında değişir." : "Açınca hangi kategorilerden seçileceğini sen belirlersin.")
+                Text(changeNote)
             }
             themes("Sanat", "Dünyaca ünlü tablolar.", IconTheme.art)
             themes("Klasik", "Ay, güneş ve yıldızlar.", IconTheme.classic)
@@ -93,6 +92,11 @@ struct AppIconView: View {
         .onChange(of: alwaysDark) { Task { await AppColor.applyIcon() } }
         .navigationTitle("Uygulama simgesi")
         .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private var changeNote: String {
+        if change == .off { return "Simge sen değiştirene kadar aynı kalır." }
+        return "Yalnızca açık olan kategorilerden seçilir. Süre dolunca simge, uygulamadan ilk çıkışında değişir. iPhone o anda izin vermezse bir sonraki açışında değişir."
     }
 
     private func joinsShuffle(_ group: IconGroup) -> Binding<Bool> {
