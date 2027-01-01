@@ -387,7 +387,7 @@ private struct RadioWidgetView: View {
     var body: some View {
         switch family {
         case .accessoryInline:
-            Label(entry.song ?? entry.station?.name ?? "Radyo", systemImage: "radio")
+            Label(entry.song ?? entry.station?.name ?? entry.tour.flatMap { RadioTour.title(of: $0.list) } ?? "Radyo", systemImage: "radio")
         case .accessoryRectangular:
             HStack(spacing: 4) {
                 playButton
@@ -395,12 +395,12 @@ private struct RadioWidgetView: View {
                     Text(entry.song ?? entry.station?.name ?? entry.tour.flatMap { RadioTour.title(of: $0.list) } ?? "Radyo").font(.headline)
                         .lineLimit(entry.song == nil ? 3 : 2)
                     if let artist = entry.artist { Text(artist) }
-                    if entry.song != nil, let station = entry.station { Text(station.name).foregroundStyle(.secondary) }
+                    if entry.song != nil, entry.artist == nil, let station = entry.station { Text(station.name).foregroundStyle(.secondary) }
                 }
             }
             .buttonStyle(.plain)
             .lineLimit(1)
-            .minimumScaleFactor(0.6)
+            .minimumScaleFactor(0.55)
             .frame(maxWidth: .infinity, alignment: .leading)
             .widgetURL(URL(string: "olcstream://sayfa/radyo"))
         default: card
@@ -482,8 +482,13 @@ private struct RadioWidgetView: View {
 
     private var playSymbol: some View { symbol(entry.isOn ? "pause.fill" : "play.fill") }
 
+    private var buttonWidth: CGFloat {
+        if family == .accessoryRectangular { return 26 }
+        return hasPin && family == .systemSmall ? 30 : 40
+    }
+
     private func symbol(_ name: String) -> some View {
-        Image(systemName: name).font(.footnote).frame(width: hasPin && family == .systemSmall ? 30 : 40, height: 28).contentShape(.rect)
+        Image(systemName: name).font(.footnote).frame(width: buttonWidth, height: 28).contentShape(.rect)
     }
 
     private var pictureSize: CGFloat { family == .systemLarge ? 190 : 52 }

@@ -345,7 +345,11 @@ struct DenemeApp: App {
         guard let scene = UIApplication.shared.connectedScenes.first as? UIWindowScene else { return }
         for size in Olcu.all {
             for (family, name, columns) in families {
-                let cards = Kartlar.all.filter { $0.families.contains(family) }
+                let all = Kartlar.all.filter { $0.families.contains(family) }
+                // Çok uzun sayfa boş çizilir, bu yüzden bölünür.
+                for start in stride(from: 0, to: all.count, by: 48) {
+                let cards = Array(all[start..<min(start + 48, all.count)])
+                let part = start == 0 ? "" : "-\(start / 48 + 1)"
                 let host = UIHostingController(rootView: Pano(cards: cards, family: family, size: size.size(family), columns: columns).ignoresSafeArea())
                 host.overrideUserInterfaceStyle = size.name == "promax" ? .light : .dark
                 let fit = host.sizeThatFits(in: CGSize(width: 4000, height: 8000))
@@ -360,8 +364,9 @@ struct DenemeApp: App {
                 let image = UIGraphicsImageRenderer(size: fit, format: format).image { _ in
                     _ = host.view.drawHierarchy(in: CGRect(origin: .zero, size: fit), afterScreenUpdates: true)
                 }
-                try? image.pngData()?.write(to: folder.appending(path: "\(size.name)-\(name).png"))
+                try? image.pngData()?.write(to: folder.appending(path: "\(size.name)-\(name)\(part).png"))
                 window.isHidden = true
+                }
             }
         }
         try? Data().write(to: folder.appending(path: "bitti"))
