@@ -187,7 +187,16 @@ private actor WeatherMemory {
 
     private static let file = URL.cachesDirectory.appending(path: "widget-hava.json")
 
-    func reading(latitude: Double, longitude: Double) async -> WeatherReading? {
+    /// `isHere`: yer telefonun konumu, uygulama açıksa onun gösterdiği derece alınır.
+    func reading(latitude: Double, longitude: Double, isHere: Bool) async -> WeatherReading? {
+        guard let found = await shared(latitude: latitude, longitude: longitude) else { return nil }
+        guard isHere, let app = await WidgetFeed.appWeather(), found.leadDate != app.date else { return found }
+        let followed = found.following(app.weather, from: app.date)
+        keep(followed)
+        return followed
+    }
+
+    private func shared(latitude: Double, longitude: Double) async -> WeatherReading? {
         let near = all().filter { $0.isNear(latitude: latitude, longitude: longitude) }.max { $0.date < $1.date }
         if let near, near.isCurrent(at: .now) { return near }
         if let same = asking.first(where: { $0.latitude == latitude && $0.longitude == longitude }) {
@@ -201,8 +210,9 @@ private actor WeatherMemory {
         let other = all().first { $0.isNear(latitude: latitude, longitude: longitude) && $0.isCurrent(at: .now) }
         if let other { return other }
         guard let found else { return usable(near) }
-        keep(found)
-        return found
+        let carried = found.carrying(from: near)
+        keep(carried)
+        return carried
     }
 
     private func usable(_ reading: WeatherReading?) -> WeatherReading? {
@@ -313,6 +323,18 @@ final class WidgetLocation: NSObject, CLLocationManagerDelegate {
     }
 }
 
+extension WidgetFeed {
+    /// Uygulama çalışmıyorsa veya havası yarım saatten eskiyse boştur.
+    fileprivate static func appWeather() async -> AppWeather? {
+        guard let url = URL(string: "http://127.0.0.1:\(port)\(weatherPath)") else { return nil }
+        let request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 1.5)
+        guard let answer = try? await URLSession.shared.data(for: request).0,
+            let found = try? JSONDecoder().decode(AppWeather.self, from: answer), Date.now.timeIntervalSince(found.date) < 30 * 60
+        else { return nil }
+        return found
+    }
+}
+
 struct WeatherEntry: TimelineEntry {
     var date: Date
     var place: String?
@@ -381,7 +403,7 @@ struct WeatherWidgetProvider: AppIntentTimelineProvider {
 
     private func load(_ location: CLLocation, into entry: inout WeatherEntry) async {
         let (latitude, longitude) = (location.coordinate.latitude, location.coordinate.longitude)
-        guard let reading = await WeatherMemory.shared.reading(latitude: latitude, longitude: longitude) else {
+        guard let reading = await WeatherMemory.shared.reading(latitude: latitude, longitude: longitude, isHere: entry.isHere) else {
             entry.emptyText = "Hava alınamadı"
             return
         }
