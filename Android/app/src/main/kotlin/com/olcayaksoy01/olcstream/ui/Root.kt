@@ -101,9 +101,11 @@ fun Root(app: OlcStreamApp, navigator: Navigator, isInWindow: Boolean, openWindo
     var leftAt by remember { mutableLongStateOf(0L) }
     fun menuEntered() {
         // Üstünde durulan kart veya düğme kaybolunca sistem kumandayı menüye atar. Sol tuşa basılmadıysa sayfaya geri dönülür.
-        val isAccident = menu.place == navigator.tab to navigator.page && SystemClock.uptimeMillis() - leftAt > 1_000
+        // Açılan alt sayfada kumandanın başlayacağı yer belli değilse de menüde kalınmaz, sayfanın ilk düğmesine geçilir.
+        val place = menu.place
+        val isAccident = place != null && place.first == navigator.tab && SystemClock.uptimeMillis() - leftAt > 1_000
         menu.place = null
-        if (isAccident) { menu.isLost = true; enterPage() }
+        if (isAccident) { menu.isLost = place?.second == navigator.page; enterPage() }
     }
     OpenLink(app, navigator)
     OpenStart(app, navigator)

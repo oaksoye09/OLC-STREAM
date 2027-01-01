@@ -58,7 +58,7 @@ class MenuFocus {
     /** Menüden sayfaya her geçişte artar, sayfa kumandayı o zaman alır. */
     var entries by mutableStateOf(0)
     /** Kumandanın menüden önce durduğu sayfa, kumanda menüdeyken boştur. */
-    var place: Any? = null
+    var place: Pair<Tab, Page?>? = null
     /** Üstünde durulan kart liste yenilenince kalktı, sayfanın ilk kartı kumandayı alır. */
     var isLost = false
 }

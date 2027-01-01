@@ -495,19 +495,24 @@ def refresh_keeps():
     print("✓ liste yenilenince kumanda sayfada kaldı:", place)
 
 
+def settings_keep():
+    """Ayarların alt sayfaları açılınca kumanda menüde değil sayfada başlar."""
+    restart(); on("."); go(UP, "Listeleri yenile|Ne izlesem|Keşfet|Takvim|Kitaplık|^Ara$|^Ayarlar", 5); go(RIGHT, "^Ayarlar", 7); press(OK); time.sleep(2)
+    for name in ("Görünüm, yazı", "Oynatıcı, altyazı", "^Bildirimler"):
+        go(DOWN, name, 14); press(OK); time.sleep(2); place = focused(); shot("tv-ayar")
+        assert place and not re.search("^(Ana sayfa|Canlı|Film|Dizi|Radyo|Kamera|Spor)$", place), f"Ayar açılınca kumanda menüde: {name} {place!r}"
+        print("✓ ayar sayfası:", name, "→", place); press(BACK); time.sleep(1.5); on(name)
+
+
 def new_arrives():
     """Açılınca yeni eklenen film beklenmeden görünür, kart ve radyo kendiliğinden oynar."""
     import urllib.request
     urllib.request.urlopen("http://localhost:8080/yeni").read()
-    adb("root"); time.sleep(3)
-    shell("am", "force-stop", PACKAGE)
-    # Yerinde değiştirilen dosya yöneticinin olur, uygulama okuyamaz. İçeriği değişir, sahibi kalır.
-    place = f"/data/data/{PACKAGE}/shared_prefs/ayarlar.xml"
-    shell(f"sed 's/name=.yenilendi. value=.[0-9]*./name=\"yenilendi\" value=\"1\"/' {place} > /data/local/tmp/a.xml; cat /data/local/tmp/a.xml > {place}")
-    assert 'name="yenilendi" value="1"' in shell("cat", place)
-    began = time.time(); start(); find("yeni içerik eklendi", 40); find("Yepyeni Film", 5)
-    print(f"✓ yeni film açılıştan {time.time() - began:.0f} sn sonra ekranda"); shot("tv-yeni-film")
-    press(BACK); time.sleep(8); shot("tv-on-izleme"); time.sleep(14); shot("tv-on-izleme-2")
+    # Yeni açılışta liste 15 dakikadan eskiyse kendiliğinden yenilenir, burada beklememek için düğmeye basılır.
+    restart(); on("."); go(UP, "Listeleri yenile|Ne izlesem|Keşfet|Takvim|Kitaplık|^Ara$|^Ayarlar", 5); go(LEFT, "Listeleri yenile", 7); press(OK)
+    began = time.time(); find("yeni içerik eklendi", 40); find("Yepyeni Film", 5)
+    print(f"✓ yeni film yenilemeden {time.time() - began:.0f} sn sonra ekranda"); shot("tv-yeni-film")
+    press(BACK); time.sleep(1); go(DOWN, "^Film|Dizi", 4); time.sleep(8); shot("tv-on-izleme"); time.sleep(14); shot("tv-on-izleme-2")
     assert "SurfaceView" in "".join(l for l in shell("dumpsys", "SurfaceFlinger", "--list").splitlines() if PACKAGE in l), "Kart oynamadı"
     print("✓ kart kendiliğinden oynadı, kumanda:", focused())
     press(LEFT); go(DOWN, "^Radyo"); time.sleep(12); shot("tv-radyo")
@@ -617,6 +622,7 @@ def tv_steps():
     for part in range(4): shot(f"tv-acilis-{part + 1}"); time.sleep(0.3)
     shell("settings", "put", "global", "animator_duration_scale", "0")
     find("Ne izlemeli", 10); shot("tv-yeniden"); alive("yeniden açılış"); print("✓ yeniden açıldı")
+    settings_keep()
     new_arrives()
     phone_sends()
     home_fills()
@@ -631,7 +637,7 @@ shell("settings", "put", "global", "hide_error_dialogs", "1")
 try:
     if "tv" in sys.argv[3:]:
         if os.environ.get("YALNIZ_GONDERME"):
-            tv_account(); refresh_keeps(); new_arrives(); phone_sends(); home_fills(); saver_shows()
+            tv_account(); refresh_keeps(); settings_keep(); new_arrives(); phone_sends(); home_fills(); saver_shows()
         else: tv_steps()
     else:
         steps()
