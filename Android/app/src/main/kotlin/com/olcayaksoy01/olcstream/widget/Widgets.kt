@@ -38,6 +38,8 @@ sealed interface Press {
     data object Toggle : Press
     /** Favorilerde önceki veya sonraki radyo. */
     data class Skip(val step: Int) : Press
+    /** Widget'ın gösterdiği bölüm değişir, uygulama açılmaz. */
+    data class Turn(val name: String, val value: Int) : Press
 }
 
 /** Çizilen resim ve basılabilen gözleri. Gözler `columns` sütunlu ızgaradır, üstte başlık varsa ızgara onun altında başlar. */
@@ -90,10 +92,12 @@ abstract class Widget : AppWidgetProvider() {
             is Press.Station -> action("radyo:${press.id}", press.id)
             Press.Toggle -> action("radyo")
             is Press.Skip -> action("radyo-adim:${press.step}", step = press.step)
+            is Press.Turn -> PendingIntent.getBroadcast(context, press.hashCode(), Intent(context, WidgetActions::class.java).setAction("sec:${press.name}:${press.value}").putExtra("sec", press.name).putExtra("deger", press.value), flags)
         }
     }
 
     companion object {
+        fun turns(context: Context) = context.getSharedPreferences("widget", Context.MODE_PRIVATE)
         private val ROWS = listOf(R.id.sira0, R.id.sira1, R.id.sira2, R.id.sira3)
         private val CELLS = listOf(R.id.g0, R.id.g1, R.id.g2, R.id.g3, R.id.g4, R.id.g5, R.id.g6, R.id.g7, R.id.g8, R.id.g9, R.id.g10, R.id.g11, R.id.g12, R.id.g13, R.id.g14, R.id.g15)
         private var waiting: Job? = null

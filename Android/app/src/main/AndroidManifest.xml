@@ -631,11 +631,11 @@
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_channels" />
         </receiver>
-        <receiver android:name=".widget.SuggestWidget" android:exported="false" android:label="Ne izlesem?">
+        <receiver android:name=".widget.SuggestWidget" android:exported="false" android:label="Ne izlemeli?">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_suggest" />
         </receiver>
-        <receiver android:name=".widget.FreeFilmsWidget" android:exported="false" android:label="Yeni ücretsiz filmler">
+        <receiver android:name=".widget.FreeFilmsWidget" android:exported="false" android:label="Yeni çıkan filmler">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_freefilms" />
         </receiver>
@@ -675,6 +675,26 @@
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_facts" />
         </receiver>
+        <receiver android:name=".widget.SkyWidget" android:exported="false" android:label="Hava tahmini">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_sky" />
+        </receiver>
+        <receiver android:name=".widget.NowWidget" android:exported="false" android:label="Mevcut hava">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_now" />
+        </receiver>
+        <receiver android:name=".widget.DayListWidget" android:exported="false" android:label="Gün listesi">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_daylist" />
+        </receiver>
+        <receiver android:name=".widget.ForecastWidget" android:exported="false" android:label="Saatlik ve günlük tahmin">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_forecast" />
+        </receiver>
+        <receiver android:name=".widget.HourFactsWidget" android:exported="false" android:label="Saatlik tahmin ve ayrıntı">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_hourfacts" />
+        </receiver>
         <receiver android:name=".widget.RainWidget" android:exported="false" android:label="Yağmura kalan süre">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_rain" />
@@ -683,7 +703,7 @@
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_radar" />
         </receiver>
-        <receiver android:name=".widget.SunWidget" android:exported="false" android:label="Gün doğumu ve batımı">
+        <receiver android:name=".widget.SunWidget" android:exported="false" android:label="Gün doğumu ve gün batımı">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_sun" />
         </receiver>

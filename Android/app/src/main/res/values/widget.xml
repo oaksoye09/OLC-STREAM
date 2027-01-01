@@ -22,4 +22,9 @@
     <string name="w_moon">Ayın bu geceki görünüşü</string>
     <string name="w_tide">En yakın denizin yüksekliği</string>
     <string name="w_storm">Dünyadaki en kuvvetli kasırga</string>
+    <string name="w_sky">Şimdiki hava ve önümüzdeki saatler, büyük boyda sonraki beş gün</string>
+    <string name="w_now">Büyük yazıyla sıcaklık ve hava</string>
+    <string name="w_daylist">Şimdiki sıcaklık ve sonraki dört gün</string>
+    <string name="w_forecast">Başlığına basınca saatlik ve günlük tahmin arasında geçer</string>
+    <string name="w_hourfacts">Sıcaklık çizgisinin altında yağış, UV veya rüzgâr. Başlığına basınca değişir</string>
 </resources>

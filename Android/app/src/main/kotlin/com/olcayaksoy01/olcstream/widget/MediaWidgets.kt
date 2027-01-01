@@ -23,7 +23,7 @@ import kotlinx.coroutines.launch
 
 internal val all: Array<Widget> = arrayOf(
     NewFilmsWidget(), NewSeriesWidget(), ResumeWidget(), ChannelsWidget(), SuggestWidget(), FreeFilmsWidget(), RadioWidget(), PlayingWidget(), ShortcutsWidget(), CalendarWidget(), TeamWidget(),
-    WeatherWidget(), HoursWidget(), DaysWidget(), FactsWidget(), RainWidget(), RadarWidget(), SunWidget(), MoonWidget(), TideWidget(), StormWidget())
+    WeatherWidget(), HoursWidget(), DaysWidget(), FactsWidget(), SkyWidget(), NowWidget(), DayListWidget(), ForecastWidget(), HourFactsWidget(), RainWidget(), RadarWidget(), SunWidget(), MoonWidget(), TideWidget(), StormWidget())
 
 internal val turkish: Locale = Locale.forLanguageTag("tr")
 private const val TITLE = 30f
@@ -182,12 +182,14 @@ class CalendarWidget : Widget() {
         }
         val zone = ZoneId.systemDefault()
         val reminders = app.notifier.reminders.value.map { Instant.ofEpochMilli(it.at).atZone(zone).toLocalDate().toString() to it.title }
-        val entries = (episodes + reminders).filter { it.first >= today.toString() }.distinct().sortedBy { it.first }
+        // Telefonun takvimi, izin verildiyse. Uygulamanın eklediği bölümler yukarıda zaten var.
+        val own = app.calendar.ahead(14).map { it.day.toString() to (it.start?.atZone(zone)?.format(DateTimeFormatter.ofPattern("HH:mm  ")).orEmpty() + it.title) }
+        val entries = (episodes + reminders + own).filter { it.first >= today.toString() }.distinct().sortedBy { it.first }
         with(pen) {
             ground()
             line(today.format(DateTimeFormatter.ofPattern("EEEE", turkish)).uppercase(turkish), 14f, 12f, 12f, true, accent)
             var y = line(today.dayOfMonth.toString() + " " + today.format(DateTimeFormatter.ofPattern("MMMM", turkish)), 14f, 26f, 22f, true) + 4
-            if (entries.isEmpty()) block("Takip ettiğin dizilerin yeni bölümleri ve kurduğun hatırlatmalar burada görünür.", 14f, y, 12f, width - 28, 4, color = faint)
+            if (entries.isEmpty()) block("Takvimindeki kayıtlar, takip ettiğin dizilerin yeni bölümleri ve kurduğun hatırlatmalar burada görünür.", 14f, y, 12f, width - 28, 4, color = faint)
             for ((day, name) in entries) {
                 if (y > height - 36) break
                 val date = LocalDate.parse(day)
@@ -233,6 +235,11 @@ class WidgetActions : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val app = context.app
         val id = intent.getStringExtra("radyo")
+        intent.getStringExtra("sec")?.let { name ->
+            Widget.turns(context).edit().putInt(name, intent.getIntExtra("deger", 0)).apply()
+            Widget.refresh(app, ForecastWidget(), HourFactsWidget())
+            return
+        }
         val waiting = goAsync()
         app.library.scope.launch {
             try {

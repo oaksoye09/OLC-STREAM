@@ -36,6 +36,8 @@ class PhoneCalendar(private val context: Context) {
     suspend fun month(month: YearMonth): Map<LocalDate, List<Entry>> =
         read(month.atDay(1), month.plusMonths(1).atDay(1)).sortedWith(compareBy({ it.start != null }, { it.start })).groupBy { it.day }
 
+    suspend fun ahead(days: Long): List<Entry> = LocalDate.now().let { read(it, it.plusDays(days)) }.filter { it.start == null || it.start > Instant.now().minusSeconds(3600) }.sortedWith(compareBy({ it.day }, { it.start }))
+
     /** Takvimlerdeki maçlar, önümüzdeki iki ay. */
     suspend fun matches(teams: List<SportsTeam>): List<Entry> {
         val today = LocalDate.now()
