@@ -101,7 +101,7 @@ struct LiveCategories: View {
 
     /// Kategorinin ilk kanalı üstte açılır. İzlenen kanal zaten o kategorideyse ya da radyo çalıyorsa bölünmez.
     private func play(_ channels: [MediaItem]) {
-        guard startsChannel, !radio.isOn, !FloatingTour.shared.isOn, let first = channels.first,
+        guard startsChannel, !radio.isOn, !FloatingTour.shared.isOn, let first = channels.prefix(20).first(where: { !OffAirScreen.isKnown($0.id) }) ?? channels.first,
             !channels.contains(where: { $0.id == channelHere })
         else { return }
         opensHere?(first)

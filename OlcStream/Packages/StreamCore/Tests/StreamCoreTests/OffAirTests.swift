@@ -55,6 +55,12 @@ import Testing
             "example.com", "EN", "This channel is temporarily unavailable.", "ARESPLAYER",
         ],
         ["Bu kanal şu an", "yayında değil"],
+        [
+            "Önemli Uyarı", "DOLANDIRILMAYIN!", "Bize ulaşmak isterken, internette ÖRNEK IPTV markamızı kullanarak",
+            "sizden para talep edecek dolandırıcılara karşı dikkatli olun.", "Her \"Örnek IPTV\" yazan web sitesini bizimle karıştırmayın.",
+            "Bize aşağıdaki bağlantıdan ulaşabilirsiniz!", "https://example.com/ornek",
+        ],
+        ["ÖRNEK IPTV", "DUYURU", "WhatsApp destek hattımız değişti"],
         ["beIN CONNECT", "Bu kanal", "Sadece Maç Saati", "Aktiftir"],
     ])
     func noticeIsRecognised(_ lines: [String]) {
@@ -63,6 +69,7 @@ import Testing
 
     @Test(arguments: [
         [], ["CANLI", "GS 2 - 1 FB", "76:12"], ["SON DAKİKA", "Meclis yarın toplanıyor"], ["Canlı yayın"],
+        ["SON DAKİKA", "Kaçak IPTV operasyonu", "12 ilde dolandırıcılık baskını"], ["Meteorolojiden uyarı", "Kuvvetli yağış bekleniyor"],
         ["SON DAKİKA", "Bakan açıkladı"] + (1...16).map { "Haber başlığı satırı \($0)" },
         ["a1", "b2", "c3", "d4", "e5", "f6", "g7", "h8", "yayın yok"],
     ])

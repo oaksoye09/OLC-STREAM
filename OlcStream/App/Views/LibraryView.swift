@@ -109,7 +109,9 @@ struct LibraryView: View {
     private func firstChannel(_ catalog: Catalog) -> MediaItem? {
         if let last = model.recents.first(where: { catalog.section(containing: $0) != nil }) { return last }
         let groups = catalog.liveSections.arranged(by: model.order(of: .groups, in: .live), id: \.id)
-        return groups.first { $0.group != .radio }?.channels.first
+        let channels = groups.first { $0.group != .radio }?.channels ?? []
+        // Az önce yalnızca uyarı ya da "yayın yok" yazısı gösteren kanalla başlanmaz.
+        return channels.prefix(20).first { !OffAirScreen.isKnown($0.id) } ?? channels.first
     }
 
     /// Uygulama açılınca ayarda seçilen yere gider. Orası boşsa ana ekranda kalır.

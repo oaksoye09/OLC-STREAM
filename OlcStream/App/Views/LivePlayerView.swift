@@ -983,7 +983,8 @@ private struct OffAirSkip: ViewModifier {
         content
             .task(id: "\(channel) \(isOffAir)") {
                 guard isOffAir, canSkip else { return }
-                try? await Task.sleep(for: .seconds(4))
+                // Yazının okunmasıyla birlikte kanal açıldıktan yaklaşık 5 saniye sonra geçilir.
+                try? await Task.sleep(for: .seconds(4.5))
                 if !Task.isCancelled { skip() }
             }
             .task(id: "\(channel) \(isPlaying && !isOffAir)") {
