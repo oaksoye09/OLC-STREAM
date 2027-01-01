@@ -85,7 +85,7 @@ enum RadioDuration: String, AppEnum {
 
     static let typeDisplayRepresentation: TypeDisplayRepresentation = "Süre"
     static let caseDisplayRepresentations: [RadioDuration: DisplayRepresentation] = [
-        .off: "Kapalı", .automatic: "Otomatik", .song: "Şarkı bitince",
+        .off: "Kapalı", .automatic: "Otomatik (rastgele)", .song: "Otomatik (şarkı bitince)",
         .s5: "5 saniye", .s10: "10 saniye", .s20: "20 saniye", .halfMinute: "30 saniye",
         .s45: "45 saniye", .m1: "1 dakika", .m2: "2 dakika", .m3: "3 dakika", .m5: "5 dakika",
         .m10: "10 dakika", .m30: "30 dakika", .m45: "45 dakika", .h1: "1 saat", .h2: "2 saat", .h3: "3 saat", .h4: "4 saat",
