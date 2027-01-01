@@ -377,7 +377,7 @@ enum CardDuration {
     static let random = -2
     /// Yalnızca radyoda: çalan şarkı bitince geçilir.
     static let untilSongEnds = -3
-    static let choices = [5, 10, 20, 30, 45, 60, 120, 180, 300, 600, 1800, 2700, 3600, 7200, 10800, 14400, 18000]
+    static let choices = [5, 10, 20, 30, 45, 60, 120, 180, 300, 600, 1800, 2700, 3600, 7200, 10800, 14400, 18000, 28800]
 
     static func options(in section: CardSection) -> [Int] {
         [off] + (section == .radio ? [random, untilSongEnds] : [automatic]) + choices
