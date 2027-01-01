@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
@@ -20,6 +21,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -32,6 +34,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import coil3.compose.AsyncImage
 import com.olcayaksoy01.olcstream.OlcStreamApp
 import com.olcayaksoy01.olcstream.core.AccountType
 import com.olcayaksoy01.olcstream.core.HomeRow
@@ -107,11 +110,20 @@ fun HomeScreen(app: OlcStreamApp, navigator: Navigator) {
             for (row in order) if (row !in hidden) when (row) {
                 HomeRow.Featured.name -> if (picks.isNotEmpty()) item(row) { if (showsCards) MixCards(app, HomeRow.Featured.title, picks, { navigator.open(Page.Discover(DiscoverPlace.Suggestions)) }, navigator::open) else PosterShelf(HomeRow.Featured.title, picks, { navigator.open(Page.Discover(DiscoverPlace.Suggestions)) }, row == start, navigator::open) }
                 HomeRow.Platforms.name -> if (platforms.isNotEmpty()) item(row) {
+                    val icons by app.platformIcons.urls.collectAsStateWithLifecycle()
+                    LaunchedEffect(Unit) { app.platformIcons.refresh() }
                     Column {
                         ShelfTitle(HomeRow.Platforms.title)
                         LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             itemsIndexed(platforms, key = { _, it -> it.name }) { _, platform ->
-                                Box(Modifier.width(132.dp).height(74.dp).clip(CardShape).background(MaterialTheme.colorScheme.surfaceContainerHigh).tap { navigator.open(Page.PlatformPage(platform)) }, Alignment.Center) { Text(platform.title, fontSize = 17.sp, fontWeight = FontWeight.Bold) }
+                                Column(Modifier.width(108.dp).tap { navigator.open(Page.PlatformPage(platform)) }.padding(8.dp), Arrangement.spacedBy(6.dp), Alignment.CenterHorizontally) {
+                                    Box(Modifier.size(92.dp).clip(RoundedCornerShape(22.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh), Alignment.Center) {
+                                        // Simge gelene kadar ve hiç gelmezse adı görünür.
+                                        Text(platform.title, Modifier.padding(6.dp), fontSize = 15.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+                                        icons[platform]?.let { AsyncImage(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
+                                    }
+                                    Text(platform.title, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
                             }
                         }
                     }

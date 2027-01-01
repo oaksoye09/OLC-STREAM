@@ -211,6 +211,7 @@ def look_steps():
 
 
 def weather_steps():
+    scroll_to("^Netflix$"); time.sleep(6); shot("platformlar")
     tap("^Keşfet$"); open_row("^Hava durumu"); open_row("^Yerini yaz"); write(0, "Ankara"); time.sleep(4); shot("hava-ara")
     shell("input", "tap", *map(str, [center(n[2]) for n in nodes() if n[0] == "Ankara" and n[3] != "android.widget.EditText"][0])); time.sleep(6)
     restart(); tap("^Keşfet$"); open_row("^Hava durumu"); time.sleep(6)
@@ -486,6 +487,8 @@ def tv_steps():
     on("Devam et|Oynat"); print("✓ film oynadı ve sayfasına dönüldü")
     press(BACK); on(re.escape(first)); press(BACK); on("Bilim Kurgu")
     print("✓ geri dönünce kumanda kaldığı yerde")
+    restart(); on("."); go(DOWN, "Netflix", 6); time.sleep(5); shot("tv-platformlar"); press(OK); find("Netflix Dizisi"); shot("tv-netflix")
+    print("✓ platformlar")
 
 
 adb("install", "-r", sys.argv[1])

@@ -19,6 +19,7 @@ import com.olcayaksoy01.olcstream.data.Downloads
 import com.olcayaksoy01.olcstream.data.Extras
 import com.olcayaksoy01.olcstream.data.Library
 import com.olcayaksoy01.olcstream.data.Notifier
+import com.olcayaksoy01.olcstream.data.PlatformIcons
 import com.olcayaksoy01.olcstream.data.SportsStore
 import com.olcayaksoy01.olcstream.data.StationSongs
 import com.olcayaksoy01.olcstream.data.WeatherStore
@@ -51,6 +52,7 @@ class OlcStreamApp : Application(), SingletonImageLoader.Factory {
     val backup by lazy { BackupStore(this) }
     val preview by lazy { Preview(this) }
     val songs by lazy { StationSongs() }
+    val platformIcons by lazy { PlatformIcons(this) }
     val playback by lazy {
         Playback(this, library) { extras.titles.value.info(it) }.also { playback ->
             playback.onStart = { radio.stop() }
