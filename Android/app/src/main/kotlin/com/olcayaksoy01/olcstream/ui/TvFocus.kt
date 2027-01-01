@@ -50,6 +50,15 @@ class PageFocus(var last: String? = null) {
     companion object { val Saver = Saver<PageFocus, String>({ it.last.orEmpty() }, { PageFocus(it.ifEmpty { null }) }) }
 }
 
+/** Menüde üstüne gelinen sekme tıklanmadan açılır. O sırada kumanda menüde kalır, açılan sayfa onu kapmaz. */
+class MenuFocus {
+    var holds = false
+    /** Menüden sayfaya her geçişte artar, sayfa kumandayı o zaman alır. */
+    var entries by mutableStateOf(0)
+}
+
+val LocalMenuFocus = staticCompositionLocalOf { MenuFocus() }
+
 val LocalPageFocus = staticCompositionLocalOf<PageFocus?> { null }
 
 /**
@@ -59,14 +68,16 @@ val LocalPageFocus = staticCompositionLocalOf<PageFocus?> { null }
 fun Modifier.tvFocus(shape: Shape = CardShape, first: Boolean = false) = composed {
     if (!LocalIsTv.current) return@composed Modifier
     val page = LocalPageFocus.current
+    val menu = LocalMenuFocus.current
     val id = rememberSaveable { Random.nextLong().toString(36) }
     val requester = remember { FocusRequester() }
     var isFocused by remember { mutableStateOf(false) }
-    LaunchedEffect(page, first) {
-        if (page == null) return@LaunchedEffect
+    LaunchedEffect(page, first, menu.entries) {
+        if (page == null || menu.holds) return@LaunchedEffect
         // Son durulan yer artık yoksa (ilk hesap eklenince "Hesap ekle" düğmesi gibi) yine ilk yerden başlanır.
         if (first && page.wanted != null && page.wanted != id) {
             delay(500)
+            if (menu.holds) return@LaunchedEffect
             if (page.wanted != null) page.reset()
         }
         if (page.wanted == id || (first && page.isFresh)) {

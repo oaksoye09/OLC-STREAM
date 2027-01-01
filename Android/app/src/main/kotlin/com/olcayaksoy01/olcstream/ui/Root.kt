@@ -30,16 +30,27 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.SaveableStateHolder
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
@@ -52,6 +63,7 @@ import com.olcayaksoy01.olcstream.data.LiveOpening
 import com.olcayaksoy01.olcstream.player.Status
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 
 @Composable
 fun Root(app: OlcStreamApp, navigator: Navigator, isInWindow: Boolean, openWindow: (() -> Unit)?) {
@@ -64,7 +76,25 @@ fun Root(app: OlcStreamApp, navigator: Navigator, isInWindow: Boolean, openWindo
     val isPhone = !isTv && configuration.smallestScreenWidthDp < 600
     val savedTabs by app.extras.tabs.collectAsStateWithLifecycle()
     val tabs = Tab.shown(savedTabs)
-    val openTab = remember { FocusRequester() }
+    val tabPlaces = remember { Tab.entries.associateWith { FocusRequester() } }
+    val menu = remember { MenuFocus() }
+    var focusedTab by remember { mutableStateOf<Tab?>(null) }
+    LaunchedEffect(focusedTab) {
+        val tab = focusedTab ?: return@LaunchedEffect
+        if (!isTv || tab == navigator.tab) return@LaunchedEffect
+        // Üstünden hızla geçilen sekmeler açılmaz, zayıf televizyon her sayfayı yüklemesin.
+        delay(400)
+        menu.holds = true
+        navigator.open(tab)
+    }
+    val scope = rememberCoroutineScope()
+    val focus = LocalFocusManager.current
+    fun enterPage() {
+        menu.holds = false
+        menu.entries++
+        // Sayfa daha yükleniyorsa ya da kumandanın yeri belli değilse sağdakine geçilir.
+        scope.launch { delay(150); if (focusedTab != null) focus.moveFocus(FocusDirection.Right) }
+    }
     OpenLink(app, navigator)
     OpenStart(app, navigator)
     val look by app.library.look.collectAsStateWithLifecycle()
@@ -95,7 +125,7 @@ fun Root(app: OlcStreamApp, navigator: Navigator, isInWindow: Boolean, openWindo
     }
     BackHandler(navigator.isFull && isWatchingLive) { navigator.isFull = false }
     BackHandler(navigator.page != null) { navigator.back() }
-    BackHandler(!child.isOn && navigator.page == null && !navigator.isFull && navigator.tab != Tab.Home) { navigator.open(Tab.Home) }
+    BackHandler(!child.isOn && navigator.page == null && !navigator.isFull && navigator.tab != Tab.Home) { menu.holds = false; navigator.open(Tab.Home) }
 
     val radio by app.radio.state.collectAsStateWithLifecycle()
     val askNotifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
@@ -112,12 +142,14 @@ fun Root(app: OlcStreamApp, navigator: Navigator, isInWindow: Boolean, openWindo
         key(isTv && isFull) { Row(if (isTv && !isFull) Modifier.padding(horizontal = 28.dp, vertical = 18.dp) else Modifier) {
             if (isWide && !isFull && !child.isOn) NavigationRail(
                 // Kumandayla menüye geçince hizadaki değil, açık sekme seçilir.
-                Modifier.focusProperties { onEnter = { openTab.requestFocus() } }.focusGroup(), containerColor = MaterialTheme.colorScheme.background) {
+                Modifier.focusProperties { onEnter = { runCatching { tabPlaces[navigator.tab]?.requestFocus() } } }.onFocusChanged { if (!it.hasFocus) { menu.holds = false; focusedTab = null } }
+                    .onPreviewKeyEvent { (isTv && it.key == Key.DirectionRight).also { isRight -> if (isRight && it.type == KeyEventType.KeyDown) enterPage() } }.focusGroup(), containerColor = MaterialTheme.colorScheme.background) {
                 for (tab in tabs + listOf(Tab.Radio).filter { it !in tabs && tabs.size < Tab.MOST }) NavigationRailItem(
-                    navigator.tab == tab, { navigator.open(tab) }, { Icon(tab.icon, null) }, (if (navigator.tab == tab) Modifier.focusRequester(openTab) else Modifier).tvFocus(CardShape), label = { Text(tab.title, maxLines = 1) })
+                    navigator.tab == tab, { if (isTv && navigator.tab == tab && navigator.page == null) enterPage() else { menu.holds = false; navigator.open(tab) } }, { Icon(tab.icon, null) },
+                    Modifier.focusRequester(tabPlaces.getValue(tab)).onFocusChanged { if (it.isFocused) focusedTab = tab }.tvFocus(CardShape), label = { Text(tab.title, maxLines = 1) })
             }
             Column {
-                Box(Modifier.weight(1f).fillMaxWidth()) { Content(app, navigator, holder, depths, isFull, child.isOn, openWindow) }
+                Box(Modifier.weight(1f).fillMaxWidth()) { CompositionLocalProvider(LocalMenuFocus provides menu) { Content(app, navigator, holder, depths, isFull, child.isOn, openWindow) } }
                 if (!isFull && !child.isOn && radio.station != null) RadioBar(app, radio, endsAtBottom = isWide)
                 if (!isWide && !isFull && !child.isOn) NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainerLow) {
                     for (tab in tabs) NavigationBarItem(
