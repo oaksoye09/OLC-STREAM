@@ -92,20 +92,21 @@ fun Root(app: OlcStreamApp, navigator: Navigator, isInWindow: Boolean, openWindo
     }
     val scope = rememberCoroutineScope()
     val focus = LocalFocusManager.current
-    fun enterPage() {
+    fun enterPage(wait: Long = 150) {
         menu.holds = false
         menu.entries++
         // Sayfa daha yükleniyorsa ya da kumandanın yeri belli değilse sağdakine geçilir.
-        scope.launch { delay(150); if (focusedTab != null) focus.moveFocus(FocusDirection.Right); menu.isLost = false }
+        scope.launch { delay(wait); if (focusedTab != null) focus.moveFocus(FocusDirection.Right); menu.isLost = false }
     }
     var leftAt by remember { mutableLongStateOf(0L) }
     fun menuEntered() {
         // Üstünde durulan kart veya düğme kaybolunca sistem kumandayı menüye atar. Sol tuşa basılmadıysa sayfaya geri dönülür.
         // Açılan alt sayfada kumandanın başlayacağı yer belli değilse de menüde kalınmaz, sayfanın ilk düğmesine geçilir.
         val place = menu.place
-        val isAccident = place != null && place.first == navigator.tab && SystemClock.uptimeMillis() - leftAt > 1_000
+        val isSame = place?.second == navigator.page
+        val isAccident = place != null && place.first == navigator.tab && (isSame || navigator.page != null) && SystemClock.uptimeMillis() - leftAt > 1_000
         menu.place = null
-        if (isAccident) { menu.isLost = place?.second == navigator.page; enterPage() }
+        if (isAccident) { menu.isLost = isSame; enterPage(if (isSame) 150 else 700) }
     }
     OpenLink(app, navigator)
     OpenStart(app, navigator)
