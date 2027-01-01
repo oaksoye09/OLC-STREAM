@@ -18,6 +18,7 @@ struct WeatherWidgets: WidgetBundle {
 
 struct MoreWeatherWidgets: WidgetBundle {
     var body: some Widget {
+        NowTemperatureWidget()
         CurrentWeatherWidget()
         HourLineWidget()
         DayLineWidget()

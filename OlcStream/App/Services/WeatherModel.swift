@@ -326,7 +326,7 @@ extension WeatherModel: CLLocationManagerDelegate {
         guard let location = locations.last else { return }
         Task { @MainActor in
             // Uygulama açıkken widget'lar da konumu alabilir, yerlerini tazelesinler.
-            for kind in ["hava", "havaTahmin", "yagmur", "radar"] { WidgetCenter.shared.reloadTimelines(ofKind: kind) }
+            for kind in ["hava", "havaYalnizSimdi", "havaTahmin", "yagmur", "radar"] { WidgetCenter.shared.reloadTimelines(ofKind: kind) }
             if place == nil { await load(location) }
         }
     }
