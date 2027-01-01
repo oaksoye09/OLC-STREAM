@@ -1,18 +1,16 @@
 package com.olcayaksoy01.olcstream
 import android.app.Application
 import android.content.Context
+import android.os.Process
 import coil3.ImageLoader
+import coil3.PlatformContext
+import coil3.SingletonImageLoader
 import coil3.disk.DiskCache
 import coil3.memory.MemoryCache
-import coil3.PlatformContext
-import okio.Path.Companion.toOkioPath
-import coil3.SingletonImageLoader
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import coil3.request.ImageRequest
 import coil3.request.allowRgb565
 import coil3.request.crossfade
-import com.olcayaksoy01.olcstream.ui.Screensaver
-import com.olcayaksoy01.olcstream.ui.isTelevision
 import com.olcayaksoy01.olcstream.core.FreeContent
 import com.olcayaksoy01.olcstream.core.Http
 import com.olcayaksoy01.olcstream.core.MediaKind
@@ -31,16 +29,21 @@ import com.olcayaksoy01.olcstream.data.WeatherStore
 import com.olcayaksoy01.olcstream.player.Playback
 import com.olcayaksoy01.olcstream.player.Preview
 import com.olcayaksoy01.olcstream.player.Radio
+import com.olcayaksoy01.olcstream.ui.Screensaver
+import com.olcayaksoy01.olcstream.ui.isTelevision
 import com.olcayaksoy01.olcstream.widget.PlayingWidget
 import com.olcayaksoy01.olcstream.widget.RadioWidget
 import com.olcayaksoy01.olcstream.widget.Widget
+import java.util.concurrent.Executors
 import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
+import okio.Path.Companion.toOkioPath
 
 class OlcStreamApp : Application(), SingletonImageLoader.Factory {
     val library by lazy { Library.get(this) }
@@ -119,7 +122,10 @@ class OlcStreamApp : Application(), SingletonImageLoader.Factory {
         .diskCache { DiskCache.Builder().directory(cacheDir.resolve(if (isScreensaver) "koruyucu" else "resimler").toOkioPath()).build() }
         .components { add(OkHttpNetworkFetcherFactory(callFactory = { images })) }.crossfade(!isTelevision())
         // Televizyonda afiş yarı bellekle çizilir, saydamlığı olmayan resimde fark görülmez.
-        .allowRgb565(isTelevision()).build()
+        .allowRgb565(isTelevision())
+        // Zayıf televizyonda afişler bütün çekirdekleri tutmaz, gezinme akıcı kalır.
+        .apply { if (isSmall) decoderCoroutineContext(Executors.newFixedThreadPool(2) { work -> Thread { Process.setThreadPriority(Process.THREAD_PRIORITY_LESS_FAVORABLE * 5); work.run() } }.asCoroutineDispatcher()) }
+        .build()
 
     private companion object { val NAMED_HOSTS = listOf("openstreetmap.org", "wikimedia.org", "rainviewer.com") }
 }

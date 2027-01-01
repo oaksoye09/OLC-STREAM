@@ -26,13 +26,16 @@ class Preview(private val app: OlcStreamApp) {
 
     fun fresh(items: List<MediaItem>) = seen.toList().let { old -> items.sortedBy { old.indexOf(it.id) } }
 
+    private var wanted: String? = null
+
     fun show(item: MediaItem, hasSound: Boolean) {
-        if (mutableState.value?.id == item.id) return
+        if (wanted == item.id) return
         stop()
-        mutableState.value = State(item.id)
+        wanted = item.id
         work = app.library.scope.launch {
             // Hızla geçilen kart açılmaz.
             delay(900)
+            mutableState.value = State(item.id)
             if (app.playback.state.value.isOn) return@launch
             val address = try { address(item) } catch (_: SourceException) { null }
             if (address == null) { fail(item.id); return@launch }
@@ -78,20 +81,35 @@ class Preview(private val app: OlcStreamApp) {
     private fun fail(id: String) {
         if (mutableState.value?.id != id) return
         stop()
+        wanted = id
+        closing = null
         mutableState.value = State(id, hasFailed = true)
     }
 
+    /** Kapanan oynatıcı. Görüntüsü, çözücü arkada durana kadar ekranda saydam kalır: hemen kaldırılırsa ekran çözücüyü bekler ve donar. */
+    private var closing: Engine? = null
+
     fun stop() {
         work?.cancel()
-        mutableState.value = null
-        val old = engine ?: return
+        wanted = null
+        val old = engine
         engine = null
-        app.library.scope.launch { old.close(); old.release() }
+        if (old == null) { if (closing == null) mutableState.value = null; return }
+        closing = old
+        mutableState.value = mutableState.value?.copy(isPlaying = false)
+        app.library.scope.launch {
+            old.close()
+            delay(350)
+            if (closing === old) { closing = null; if (mutableState.value?.engine === old) mutableState.value = null }
+            old.release()
+        }
     }
 
     /** Asıl yayın açılmadan önce: tek bağlantılık hesapta ikisi birden açık kalamaz. */
     suspend fun close() {
         work?.cancel()
+        wanted = null
+        closing = null
         mutableState.value = null
         val old = engine ?: return
         engine = null

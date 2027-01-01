@@ -16,6 +16,7 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
@@ -69,16 +70,20 @@ fun LibraryScreen(app: OlcStreamApp, navigator: Navigator, kind: MediaKind) {
     Column(Modifier.fillMaxSize()) {
         TopBar(if (kind == MediaKind.Movie) "Filmler" else "Diziler") { BarButton(Icons.Rounded.Search, "Ara") { navigator.open(Page.Search) } }
         if (catalog.isEmpty) { EmptyLibrary(app, navigator, if (kind == MediaKind.Movie) "film" else "dizi"); return@Column }
-        LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        val column = rememberLazyListState()
+        val isReturning = column.firstVisibleItemIndex > 0
+        val shown = growing(catalog.genres.size + catalog.sections.size, 1, isReturning)
+        val genres = if (look.showsGenres) catalog.genres.take(shown) else emptyList()
+        LazyColumn(state = column, contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (!isTv) item("kartlar") { Box(Modifier.bleed(16.dp)) { MixCards(app, if (kind == MediaKind.Movie) "Filmlerde ne var?" else "Dizilerde ne var?", catalog.newest, onOpen = navigator::open) } }
             if (kind == MediaKind.Movie) item("oynayan") { CountRow("Kanallarda oynayan filmler", null) { navigator.open(Page.OnAir) } }
             if (catalog.series.isNotEmpty()) item("seriler") { Box(Modifier.bleed(16.dp)) { SeriesShelf(catalog.series, kind, navigator, first = (catalog.genres.isEmpty() || !look.showsGenres)) } }
-            if (catalog.genres.isNotEmpty() && look.showsGenres) {
+            if (genres.isNotEmpty()) {
                 item("turler") { ListTitle("Türler") }
-                items(catalog.genres, key = { "tur" + it.id }) { CountRow(it.title, it.items.size, first = it === catalog.genres.first()) { navigator.open(Page.Shelf(kind, ShelfKind.Genre, it.id, it.title)) } }
+                items(genres, key = { "tur" + it.id }) { CountRow(it.title, it.items.size, first = it === catalog.genres.first()) { navigator.open(Page.Shelf(kind, ShelfKind.Genre, it.id, it.title)) } }
             }
             item("kategoriler") { ListTitle("Kategoriler") }
-            items(catalog.sections, key = { "kategori" + it.id }) { CountRow(it.title, it.items.size, first = (catalog.genres.isEmpty() || !look.showsGenres) && catalog.series.isEmpty() && it === catalog.sections.first()) { navigator.open(Page.Shelf(kind, ShelfKind.Category, it.id, it.title)) } }
+            items(catalog.sections.take(maxOf(shown - genres.size, 0)), key = { "kategori" + it.id }) { CountRow(it.title, it.items.size, first = (catalog.genres.isEmpty() || !look.showsGenres) && catalog.series.isEmpty() && it === catalog.sections.first()) { navigator.open(Page.Shelf(kind, ShelfKind.Category, it.id, it.title)) } }
         }
     }
 }

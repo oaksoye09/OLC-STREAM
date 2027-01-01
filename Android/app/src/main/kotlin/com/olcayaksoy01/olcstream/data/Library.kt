@@ -274,6 +274,7 @@ class Library private constructor(context: Context) {
     private var refreshing: Job? = null
 
     init {
+        if (isSmall) Pace.folder = context.cacheDir
         mutableFavorites.value = readList("favoriler", MediaItem.serializer())
         mutableRecents.value = readList("sonKanallar", MediaItem.serializer())
         mutableProgress.value = readList("ilerleme", Progress.serializer())
@@ -524,6 +525,8 @@ class Library private constructor(context: Context) {
 
     private fun show(kind: MediaKind, list: Gathered) {
         val catalog = list.full(notes(kind))
+        // Ekran yeni listeyle çizilirken kumandaya basılıyor olmasın.
+        Pace.rest(0)
         catalogs.getValue(kind).value = catalog
         // Şifreyle açılmış kategoriler sonraki açılışta ana sayfada görünmesin.
         if (kind == MediaKind.Live || (mutableRules.value.hasLocks && mutableUnlocked.value)) return

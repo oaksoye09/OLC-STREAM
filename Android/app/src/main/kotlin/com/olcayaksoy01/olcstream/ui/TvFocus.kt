@@ -53,7 +53,7 @@ class PageFocus(var last: String? = null) {
 /** Menüde üstüne gelinen sekme tıklanmadan açılır. O sırada kumanda menüde kalır, açılan sayfa onu kapmaz. */
 class MenuFocus {
     var holds = false
-    /** Kumanda menüde mi. Ekran buna göre yenilenir. */
+    /** Kumanda menüde, açık sekmenin üstünde mi. */
     var isInMenu by mutableStateOf(false)
     /** Menüden sayfaya her geçişte artar, sayfa kumandayı o zaman alır. */
     var entries by mutableStateOf(0)

@@ -27,18 +27,22 @@ inline fun <T> unhurried(isQuiet: Boolean, work: () -> T): T {
     try { return work() } finally { android.os.Process.setThreadPriority(before) }
 }
 
-/** Kumandaya basılırken düşük öncelikli liste işleri kısa kısa durur: bellek temizliği ve işlemci gezinmeye kalır. */
+/** Kumanda kullanılırken düşük öncelikli liste işleri durur: bellek temizliği ve işlemci gezinmeye kalır. */
 object Pace {
     /** Son tuşun zamanı, yalnızca zayıf televizyonda tutulur. */
     @Volatile var touchedAt = 0L
-    private const val LULL = 1_500_000_000L
+    private const val LULL = 2_500_000_000L
+    /** Arkada inen listeler önce buraya yazılır. Okuma durunca sunucu bağlantıyı kesmesin. Boşsa doğrudan okunur. */
+    @Volatile var folder: java.io.File? = null
 
     fun isBusy() = touchedAt != 0L && System.nanoTime() - touchedAt < LULL
 
-    /** Uzun döngülerde `index` ile çağrılır. Tuşlara aralıksız basılsa da iş ilerler. */
+    /** Uzun döngülerde `index` ile çağrılır. Kumanda 2,5 saniye durunca iş sürer, hiç durmazsa da yarım dakikada bir ilerler. */
     fun rest(index: Int) {
         if (index and 127 != 0 || !isBusy()) return
-        if (android.os.Process.getThreadPriority(android.os.Process.myTid()) >= android.os.Process.THREAD_PRIORITY_BACKGROUND) Thread.sleep(25)
+        if (android.os.Process.getThreadPriority(android.os.Process.myTid()) < android.os.Process.THREAD_PRIORITY_BACKGROUND) return
+        val began = System.nanoTime()
+        while (isBusy() && System.nanoTime() - began < 30_000_000_000L) Thread.sleep(100)
     }
 }
 
@@ -78,7 +82,12 @@ object Http : Fetcher {
             client.newCall(request).execute().use { response ->
                 if (response.code == 401 || response.code == 403) throw SourceException("Sunucu girişi kabul etmedi (${response.code}). Kullanıcı adı ve parolayı kontrol et.")
                 if (!response.isSuccessful) throw SourceException("Sunucu hata verdi (${response.code}).")
-                read(response.body.byteStream())
+                val folder = Pace.folder?.takeIf { isQuiet } ?: return@use read(response.body.byteStream())
+                val file = java.io.File.createTempFile("liste", null, folder)
+                try {
+                    file.outputStream().use { response.body.byteStream().copyTo(it, 1 shl 16) }
+                    file.inputStream().use(read)
+                } finally { file.delete() }
             }
         } catch (_: SSLException) {
             throw SourceException("Güvenli bağlantı kurulamadı. Adresin başına http:// yazarak dene.")

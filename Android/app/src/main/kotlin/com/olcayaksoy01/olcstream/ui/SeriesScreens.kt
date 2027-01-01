@@ -1,5 +1,4 @@
 package com.olcayaksoy01.olcstream.ui
-
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -15,6 +14,7 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -36,10 +36,12 @@ fun seriesTitle(kind: MediaKind) = if (kind == MediaKind.Series) "Dizi serileri"
 /** Film sayfasında aynı serinin filmleri, Dizi sayfasında aynı evrenin dizileri. */
 @Composable
 fun SeriesShelf(series: List<FilmSeries>, kind: MediaKind, navigator: Navigator, first: Boolean) {
+    val row = rememberLazyListState()
+    val shown = growing(minOf(series.size, 20), 1, row.firstVisibleItemIndex > 0)
     Column {
         ShelfTitle(seriesTitle(kind)) { navigator.open(Page.AllSeries(kind)) }
-        LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            itemsIndexed(series.take(20), key = { _, it -> it.id }) { index, it -> SeriesCard(it, Modifier.width(LocalLook.current.posters.width.dp), first && index == 0) { navigator.open(Page.Series(kind, it.id, it.title)) } }
+        LazyRow(state = row, contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            itemsIndexed(series.take(shown), key = { _, it -> it.id }) { index, it -> SeriesCard(it, Modifier.width(LocalLook.current.posters.width.dp), first && index == 0) { navigator.open(Page.Series(kind, it.id, it.title)) } }
         }
     }
 }

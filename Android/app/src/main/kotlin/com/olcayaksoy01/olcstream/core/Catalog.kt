@@ -73,9 +73,11 @@ class Catalog private constructor(
                 val seen = HashSet<String>()
                 return list.mapNotNull { item -> val group = variants[item.id] ?: return@mapNotNull item; group.first().takeIf { seen.add(it.id) } }
             }
+            Pace.rest(0)
             val sections = items.groupBy { it.category }.let { grouped ->
                 (names.keys + UNCATEGORIZED).mapNotNull { id -> grouped[id]?.let { Section(id, names[id]?.sharedCategoryName ?: "Diğer", once(it)) } }
             }
+            Pace.rest(0)
             val listed = once(items)
             val places = order.withIndex().associate { it.value to it.index }
             fun arranged(list: List<Section>) = if (places.isEmpty()) list else list.sortedBy { places[it.id] ?: Int.MAX_VALUE }
@@ -83,6 +85,7 @@ class Catalog private constructor(
             /** Türü ve ana kategorisi, grubun hesaptaki ilk üyesinden anlaşılır. */
             val first = if (variants.isEmpty()) items else HashSet<String>().let { seen -> items.filter { item -> variants[item.id]?.let { seen.add(it.first().id) } ?: true } }
             fun best(list: List<MediaItem>) = if (variants.isEmpty()) list else list.map { variants[it.id]?.first() ?: it }
+            Pace.rest(0)
             return Catalog(
                 sections = own,
                 liveSections = if (isLive) arranged(liveSections(first, names).map { Section(it.id, it.title, best(it.items)) }) else emptyList(),
@@ -150,6 +153,7 @@ class Catalog private constructor(
             val countries = names.mapValues { it.value.countryPrefix }
             val filmOnly = names.filterValues { LiveGroup.candidates(it) == listOf(LiveGroup.Movies) }.keys
             return Digests(LongArray(items.size) { index ->
+                Pace.rest(index)
                 val item = items[index]
                 val key = item.name.channelKey ?: return@LongArray 0
                 val account = if (item.category in filmOnly && LiveGroup.isMadeByProvider(item.name)) item.account else ""
@@ -162,6 +166,7 @@ class Catalog private constructor(
             val series = LongArray(items.size)
             val years = ShortArray(items.size)
             val keys = LongArray(items.size) { index ->
+                Pace.rest(index)
                 val title = ProviderTitle.of(items[index].name)
                 years[index] = (title.year ?: 0).toShort()
                 series[index] = FilmSeries.key(items[index], title).let { if (it.isEmpty()) 0 else it.digest() }

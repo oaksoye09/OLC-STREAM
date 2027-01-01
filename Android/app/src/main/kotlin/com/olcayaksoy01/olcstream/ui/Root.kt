@@ -82,7 +82,9 @@ fun Root(app: OlcStreamApp, navigator: Navigator, isInWindow: Boolean, openWindo
     val tabPlaces = remember { Tab.entries.associateWith { FocusRequester() } }
     val menu = remember { MenuFocus() }
     var focusedTab by remember { mutableStateOf<Tab?>(null) }
-    LaunchedEffect(focusedTab) {
+    LaunchedEffect(focusedTab, navigator.tab) {
+        // Başka sekmeye geçilirken ön izleme sayfadan önce kapanır, video çipini kapatmak geçişi bekletmesin.
+        menu.isInMenu = focusedTab == navigator.tab
         val tab = focusedTab ?: return@LaunchedEffect
         if (!isTv || tab == navigator.tab) return@LaunchedEffect
         // Üstünden hızla geçilen sekmeler açılmaz, zayıf televizyon her sayfayı yüklemesin.
@@ -156,7 +158,7 @@ fun Root(app: OlcStreamApp, navigator: Navigator, isInWindow: Boolean, openWindo
         key(isTv && isFull) { Row(if (isTv && !isFull) Modifier.padding(horizontal = 28.dp, vertical = 18.dp) else Modifier) {
             if (isWide && !isFull && !child.isOn) NavigationRail(
                 // Kumandayla menüye geçince hizadaki değil, açık sekme seçilir.
-                Modifier.focusProperties { onEnter = { runCatching { tabPlaces[navigator.tab]?.requestFocus() } } }.onFocusChanged { menu.isInMenu = it.hasFocus; if (!it.hasFocus) { menu.holds = false; focusedTab = null } else if (isTv && menu.place != null) menuEntered() }
+                Modifier.focusProperties { onEnter = { runCatching { tabPlaces[navigator.tab]?.requestFocus() } } }.onFocusChanged { if (!it.hasFocus) { menu.holds = false; focusedTab = null } else if (isTv && menu.place != null) menuEntered() }
                     .onPreviewKeyEvent { (isTv && it.key == Key.DirectionRight).also { isRight -> if (isRight && it.type == KeyEventType.KeyDown) enterPage() } }.focusGroup(), containerColor = MaterialTheme.colorScheme.background) {
                 for (tab in tabs + listOf(Tab.Radio).filter { it !in tabs && tabs.size < Tab.MOST }) NavigationRailItem(
                     navigator.tab == tab, { if (isTv && navigator.tab == tab && navigator.page == null) enterPage() else { menu.holds = false; navigator.open(tab) } }, { Icon(tab.icon, null) },

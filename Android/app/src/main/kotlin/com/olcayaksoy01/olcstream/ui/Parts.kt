@@ -38,11 +38,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
@@ -81,7 +84,8 @@ fun FramedCard(
     first: Boolean = false, content: @Composable RowScope.() -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
-    val edge by animateColorAsState(if (isSelected) colors.primary else colors.outlineVariant, label = "kenar")
+    val target = if (isSelected) colors.primary else colors.outlineVariant
+    val edge = if (LocalIsTv.current) target else animateColorAsState(target, label = "kenar").value
     Row(
         modifier.fillMaxWidth().clip(CardShape).background(colors.surfaceContainer)
             .then(if (isSelected) Modifier.background(colors.primary.copy(alpha = 0.14f)) else Modifier)
@@ -156,10 +160,20 @@ fun ShelfTitle(title: String, onMore: (() -> Unit)? = null) {
     }
 }
 
+/** Televizyonda uzun sıralar ilk açılışta her karede biraz daha kurulur, hepsi tek karede ekranı dondururdu. Geri dönülen sayfada yer kaybolmasın diye hemen tamdır. */
+@Composable
+fun growing(size: Int, start: Int, isReturning: Boolean): Int {
+    if (!LocalIsTv.current) return size
+    var shown by remember { mutableIntStateOf(if (isReturning) Int.MAX_VALUE else start) }
+    LaunchedEffect(Unit) { while (shown < 40) { withFrameNanos { }; shown++ }; shown = Int.MAX_VALUE }
+    return minOf(size, shown)
+}
+
 @Composable
 fun PosterShelf(title: String, list: List<MediaItem>, onMore: (() -> Unit)? = null, first: Boolean = false, onOpen: (MediaItem) -> Unit) {
     if (list.isEmpty()) return
     val row = rememberLazyListState()
+    val shown = growing(minOf(list.size, 30), 1, row.firstVisibleItemIndex > 0)
     // Başa eklenen yeniler solda gizli kalmasın.
     val top = remember { arrayOf(list.first().id) }
     // Kumandanın üstünde durduğu afiş ekrandan çıkarılmaz.
@@ -168,7 +182,7 @@ fun PosterShelf(title: String, list: List<MediaItem>, onMore: (() -> Unit)? = nu
     Column {
         ShelfTitle(title, onMore)
         LazyRow(Modifier.onFocusChanged { hasFocus[0] = it.hasFocus }, state = row, contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            itemsIndexed(list.take(30), key = { _, item -> item.id }) { index, item -> Poster(item, Modifier.width(LocalLook.current.posters.width.dp), first = first && index == 0) { onOpen(item) } }
+            itemsIndexed(list.take(shown), key = { _, item -> item.id }) { index, item -> Poster(item, Modifier.width(LocalLook.current.posters.width.dp), first = first && index == 0) { onOpen(item) } }
         }
     }
 }
