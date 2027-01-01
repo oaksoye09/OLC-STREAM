@@ -12,6 +12,7 @@ struct OlcStreamApp: App {
     @Environment(\.scenePhase) private var scenePhase
 
     init() {
+        ThemePaint.start()
         SecureDNS.apply()
         PictureCache.apply()
         let model = AppModel.live()

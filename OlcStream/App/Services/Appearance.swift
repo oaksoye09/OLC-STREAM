@@ -372,7 +372,7 @@ enum PlainColor: String, CaseIterable, Identifiable {
 }
 
 extension UIColor {
-    fileprivate convenience init(rgb: UInt32) {
+    convenience init(rgb: UInt32) {
         self.init(
             red: CGFloat(rgb >> 16 & 0xFF) / 255, green: CGFloat(rgb >> 8 & 0xFF) / 255, blue: CGFloat(rgb & 0xFF) / 255,
             alpha: 1)
@@ -386,13 +386,16 @@ struct MenuTint: ViewModifier {
 
     @AppStorage(AppColor.menuKey) private var menu = ""
     @AppStorage(AppColor.iconKey) private var icon = AppColor.purple
+    @AppStorage(Palette.storageKey) private var theme = ""
 
     func body(content: Content) -> some View {
         let plain = PlainColor(rawValue: menu)
         let color = AppColor(rawValue: menu) ?? icon
-        let tint = plain?.tint ?? color.tint
+        // Menü rengi ayrıca seçilmediyse temanın vurgu rengi geçerlidir.
+        let accent = menu.isEmpty ? Palette.find(theme).accentColor : nil
+        let tint = accent ?? plain?.tint ?? color.tint
         // Koyu görünümde beyaza dönen renklerde açık anahtar göz alıyor, açık mı kapalı mı belli olmuyordu.
-        let isPale = plain.map { $0 == .mono } ?? [.black, .silver].contains(color)
+        let isPale = accent == nil && (plain.map { $0 == .mono } ?? [.black, .silver].contains(color))
         content
             .tint(tint)
             .environment(\.menuTint, tint)

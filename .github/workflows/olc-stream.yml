@@ -115,6 +115,13 @@ jobs:
               limit 30 xcrun simctl io "$device" screenshot "deneme/$screen-$design.png" || true
             done
           done
+          for theme in gece acik z-bordo; do
+            for screen in ayarlar film canli; do
+              limit 60 xcrun simctl launch --terminate-running-process "$device" com.olcayaksoy01.OlcStream -ekran "$screen" -tema "$theme" || continue
+              sleep 8
+              limit 30 xcrun simctl io "$device" screenshot "deneme/tema-$theme-$screen.png" || true
+            done
+          done
           for screen in altyazi cocuk-ayar; do
             limit 60 xcrun simctl launch --terminate-running-process "$device" com.olcayaksoy01.OlcStream -ekran "$screen" || continue
             sleep 6

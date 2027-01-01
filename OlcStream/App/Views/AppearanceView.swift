@@ -9,6 +9,7 @@ struct AppearanceView: View {
     @AppStorage(AppColor.dailyKey) private var changes = false
     @AppStorage(IconChange.hoursKey) private var hours = IconChange.defaultHours
     @AppStorage(AppColor.menuKey) private var menu = ""
+    @AppStorage(Palette.storageKey) private var palette = ""
     @AppStorage(HomeDesign.storageKey) private var homeDesign = HomeDesign.standard
     @AppStorage(ScreenDesign.storageKey) private var screenDesign = ScreenDesign.standard
     @AppStorage(ColorMode.storageKey) private var mode = ColorMode.system
@@ -19,6 +20,10 @@ struct AppearanceView: View {
 
     var body: some View {
         List {
+            Section {
+                NavigationLink { ThemePicker() } label: { LabeledContent("Tema", value: themeName) }
+                NavigationLink { BackgroundPicker() } label: { LabeledContent("Arka plan rengi", value: backgroundName) }
+            }
             Section("Ekran") {
                 NavigationLink { HomeDesignPicker() } label: { LabeledContent("Ana sayfa tasarımı", value: homeDesign.name) }
                 NavigationLink { ScreenDesignPicker() } label: { LabeledContent("Ekran tasarımı", value: screenDesign.name) }
@@ -34,7 +39,7 @@ struct AppearanceView: View {
             }
             Section {
                 Picker("Menü rengi", selection: $menu) {
-                    Text("Simge rengiyle aynı").tag("")
+                    Text(Palette.find(palette).accent == nil ? "Simge rengiyle aynı" : "Temayla aynı").tag("")
                     ForEach(AppColor.allCases) { Text($0.name).tag($0.rawValue) }
                     ForEach(PlainColor.allCases) { Text($0.name).tag($0.rawValue) }
                 }
@@ -47,6 +52,8 @@ struct AppearanceView: View {
         .navigationBarTitleDisplayMode(.inline)
     }
 
+    private var themeName: String { Palette.themes.first { $0.id == palette }?.name ?? "Kendi rengin" }
+    private var backgroundName: String { Palette.backgrounds.first { $0.id == palette }?.name ?? "Temanınki" }
     private var iconName: String { IconTheme(rawValue: theme)?.name ?? icon.name }
 }
 
