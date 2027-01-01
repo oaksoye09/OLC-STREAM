@@ -47,7 +47,6 @@ import com.olcayaksoy01.olcstream.core.TitleShelf
 fun HomeScreen(app: OlcStreamApp, navigator: Navigator) {
     val library = app.library
     val accounts by library.accounts.collectAsStateWithLifecycle()
-    val isReady by library.isReady.collectAsStateWithLifecycle()
     val isRefreshing by library.isRefreshing.collectAsStateWithLifecycle()
     val problems by library.problems.collectAsStateWithLifecycle()
     val live by library.catalog(MediaKind.Live).collectAsStateWithLifecycle()
@@ -93,7 +92,8 @@ fun HomeScreen(app: OlcStreamApp, navigator: Navigator) {
             BarButton(Icons.Rounded.Search, "Ara") { navigator.open(Page.Search) }
             BarButton(Icons.Rounded.Settings, "Ayarlar") { navigator.open(Page.Settings) }
         }
-        if (!isReady || (live.isEmpty && movies.isEmpty && series.isEmpty)) {
+        // Listeler okunurken son açılıştaki yeniler, yarım kalanlar ve favoriler görünür.
+        if (live.isEmpty && movies.newest.isEmpty() && series.newest.isEmpty() && movies.isEmpty && series.isEmpty) {
             Box(Modifier.weight(1f)) { EmptyLibrary(app, navigator, "içerik") }
             return@Column
         }

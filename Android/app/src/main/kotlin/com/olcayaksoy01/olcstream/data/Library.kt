@@ -1,5 +1,4 @@
 package com.olcayaksoy01.olcstream.data
-import com.olcayaksoy01.olcstream.isSmall
 import android.content.Context
 import android.content.SharedPreferences
 import com.olcayaksoy01.olcstream.core.Account
@@ -11,6 +10,7 @@ import com.olcayaksoy01.olcstream.core.Category
 import com.olcayaksoy01.olcstream.core.ChosenDns
 import com.olcayaksoy01.olcstream.core.Details
 import com.olcayaksoy01.olcstream.core.FilmFeed
+import com.olcayaksoy01.olcstream.core.Front
 import com.olcayaksoy01.olcstream.core.Gathered
 import com.olcayaksoy01.olcstream.core.Http
 import com.olcayaksoy01.olcstream.core.LiveGroup
@@ -29,6 +29,7 @@ import com.olcayaksoy01.olcstream.core.SourceException
 import com.olcayaksoy01.olcstream.core.Xtream
 import com.olcayaksoy01.olcstream.core.categoryKey
 import com.olcayaksoy01.olcstream.core.unhurried
+import com.olcayaksoy01.olcstream.isSmall
 import java.io.File
 import java.io.IOException
 import java.util.UUID
@@ -274,6 +275,8 @@ class Library private constructor(context: Context) {
         mutableMarks.value = readList("izlenenler", Mark.serializer()).associate { it.key to it.at }
         scope.launch {
             withContext(Dispatchers.IO) {
+                // Yüz binlerce kaydın okunması zayıf televizyonda uzun sürer, ana sayfa son hâliyle hemen açılır.
+                for ((kind, flow) in catalogs) if (kind != MediaKind.Live) front(kind).takeIf { it.exists() }?.let { decode(it.readText(), Front.serializer()) }?.let { flow.value = Catalog.preview(it) }
                 val stored = vault.read()?.let { decode(it, ListSerializer(Account.serializer())) }.orEmpty()
                 mutableAccounts.value = stored
             }
@@ -281,10 +284,11 @@ class Library private constructor(context: Context) {
             rebuilding.withLock {
                 withContext(Dispatchers.IO) {
                     val gathered = coroutineScope {
-                        MediaKind.entries.map { kind -> async { gate.withPermit { kind to gather(kind).also { catalogs.getValue(kind).value = it.quick() } } } }.awaitAll()
+                        // Açılışta eski listeler yoktur, üçü birden okunabilir.
+                        MediaKind.entries.map { kind -> async { kind to gather(kind).also { catalogs.getValue(kind).value = it.quick() } } }.awaitAll()
                     }
                     isReady.value = true
-                    coroutineScope { for ((kind, list) in gathered) launch { gate.withPermit { unhurried(true) { catalogs.getValue(kind).value = list.full(notes(kind)) } } } }
+                    coroutineScope { for ((kind, list) in gathered) launch { gate.withPermit { unhurried(true) { show(kind, list) } } } }
                 }
             }
             // Zayıf televizyonda açılışta gezinmek yenilemeden önce gelir.
@@ -484,10 +488,19 @@ class Library private constructor(context: Context) {
         withContext(Dispatchers.Default) {
             val isQuiet = currentCoroutineContext()[QuietKey] != null
             news -= kinds.toSet()
-            coroutineScope { for (kind in kinds) launch { gate.withPermit { unhurried(isQuiet) { catalogs.getValue(kind).value = gather(kind).full(notes(kind)) } } } }
+            coroutineScope { for (kind in kinds) launch { gate.withPermit { unhurried(isQuiet) { show(kind, gather(kind)) } } } }
         }
     }
 
+    private fun show(kind: MediaKind, list: Gathered) {
+        val catalog = list.full(notes(kind))
+        catalogs.getValue(kind).value = catalog
+        // Şifreyle açılmış kategoriler sonraki açılışta ana sayfada görünmesin.
+        if (kind == MediaKind.Live || (mutableRules.value.hasLocks && mutableUnlocked.value)) return
+        try { front(kind).writeAtomically(json.encodeToString(Front.serializer(), Front(catalog.newest, catalog.platforms.keys)).toByteArray()) } catch (_: IOException) { }
+    }
+
+    private fun front(kind: MediaKind) = File(folder, "vitrin-${kind.name}")
     private fun notes(kind: MediaKind) = File(folder, "ozet-${kind.name}")
 
     private fun gather(kind: MediaKind): Gathered {

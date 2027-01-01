@@ -1,6 +1,7 @@
 package com.olcayaksoy01.olcstream.core
 
 import java.io.File
+import kotlinx.serialization.Serializable
 import java.io.IOException
 import java.nio.ByteBuffer
 
@@ -47,6 +48,9 @@ class Catalog private constructor(
 
     companion object {
         val Empty = Catalog(emptyList(), emptyList(), emptyList(), emptyList(), emptyList(), emptyMap(), emptyMap(), ItemTable(emptyList()), emptyList())
+
+        /** Listeler okunurken ana sayfada görünecek kadarı. `isEmpty` doğrudur, öteki sayfalar listeyi bekler. */
+        fun preview(front: Front) = Catalog(emptyList(), emptyList(), emptyList(), front.newest, emptyList(), front.platforms.associateWith { emptyList() }, emptyMap(), ItemTable(front.newest), emptyList())
 
         fun merge(kind: MediaKind, sources: List<Pair<String, RawCatalog>>, hidesAdult: Boolean = false, only: Set<String>? = null, hidden: Set<String> = emptySet(), order: List<String> = emptyList()) =
             Gathered.of(kind, sources.asSequence(), hidesAdult, only, hidden, order).full()
@@ -180,6 +184,10 @@ class Catalog private constructor(
         }
     }
 }
+
+/** Bir bölümün ana sayfadaki yüzü. Küçük bir dosyada durur, açılışta hemen okunur. */
+@Serializable
+data class Front(val newest: List<MediaItem> = emptyList(), val platforms: Set<Platform> = emptySet())
 
 /** Hesapların tek listede toplanmış, henüz birleştirilmemiş içeriği. Yüz binlerce kayıt olabilir, televizyonun belleği buna göre hesaplanır. */
 class Gathered private constructor(private val kind: MediaKind, private val names: Map<String, String>, private val items: List<MediaItem>, private val order: List<String>) {

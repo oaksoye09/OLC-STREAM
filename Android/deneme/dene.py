@@ -498,6 +498,12 @@ def tv_steps():
     print("✓ geri dönünce kumanda kaldığı yerde")
     restart(); on("."); go(DOWN, "Netflix", 6); time.sleep(5); shot("tv-platformlar"); press(OK); find("Netflix Dizisi"); shot("tv-netflix")
     print("✓ platformlar")
+    # Yeniden açılış: ad televizyonun üstünde durur, ana sayfa listeleri beklemez.
+    shell("settings", "put", "global", "animator_duration_scale", "1")
+    shell("am", "force-stop", PACKAGE); start()
+    for part in range(4): shot(f"tv-acilis-{part + 1}"); time.sleep(0.3)
+    shell("settings", "put", "global", "animator_duration_scale", "0")
+    find("Ne izlemeli", 10); shot("tv-yeniden"); alive("yeniden açılış"); print("✓ yeniden açıldı")
 
 
 adb("install", "-r", sys.argv[1])

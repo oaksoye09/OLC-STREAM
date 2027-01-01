@@ -8,7 +8,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -37,6 +39,9 @@ import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -58,7 +63,7 @@ fun OpeningScene(app: OlcStreamApp, onEnd: () -> Unit) {
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() }; time.animateTo(1f, tween(LENGTH, easing = LinearEasing)); onEnd() }
     val tint = MaterialTheme.colorScheme.primary
     val isReady = poster?.state?.collectAsStateWithLifecycle()?.value is AsyncImagePainter.State.Success
-    Box(
+    BoxWithConstraints(
         Modifier.fillMaxSize().background(Color(0xFF12141C)).focusRequester(focus).onPreviewKeyEvent { onEnd(); true }.focusable().pointerInput(Unit) { detectTapGestures { onEnd() } }
             .alpha(((1f - time.value) * 9).coerceIn(0f, 1f))) {
         Canvas(Modifier.fillMaxSize()) {
@@ -94,6 +99,12 @@ fun OpeningScene(app: OlcStreamApp, onEnd: () -> Unit) {
             person(-62f, 1f, Color(0xFF3A2F2A)); person(62f, 1.08f, Color(0xFF232838)); person(0f, 0.72f, Color(0xFF4A3A55))
             drawRoundRect(Color(0xFF6B2D3C), Offset(middle.x - 128f * unit, seat - 12f * unit), Size(256f * unit, 90f * unit), CornerRadius(18f * unit))
         }
-        film?.first?.let { Text(it, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(24.dp).alpha(if (isReady && time.value > 0.5f) 1f else 0f), color = Color.White.copy(alpha = 0.8f), fontSize = 15.sp) }
+        // Ad, geriye çekilmiş televizyonun hemen üstünde durur. Aşağıda koltuğun üstüne düşüyordu.
+        film?.first?.let { name ->
+            val unit = minOf(maxWidth / 400, maxHeight / 420)
+            Box(Modifier.fillMaxWidth().height(maxHeight / 2 - unit * 133), Alignment.BottomCenter) {
+                Text(name, Modifier.padding(horizontal = 24.dp, vertical = 12.dp).alpha(if (isReady && time.value > 0.5f) 1f else 0f), color = Color.White.copy(alpha = 0.9f), fontSize = 22.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
+        }
     }
 }

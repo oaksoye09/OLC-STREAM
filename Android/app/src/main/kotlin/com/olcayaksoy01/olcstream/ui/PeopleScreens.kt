@@ -261,7 +261,9 @@ fun InfoScreen(app: OlcStreamApp, navigator: Navigator, title: TitleInfo) {
 @Composable
 fun PlatformScreen(app: OlcStreamApp, navigator: Navigator, platform: Platform) {
     var kind by rememberSaveable { mutableStateOf(MediaKind.Series) }
-    val lists = remember(platform) { listOf(MediaKind.Series, MediaKind.Movie).associateWith { each -> app.library.catalog(each).value.platforms[platform].orEmpty().flatMap { it.items }.distinctBy { it.id } } }
+    val movies by app.library.catalog(MediaKind.Movie).collectAsStateWithLifecycle()
+    val series by app.library.catalog(MediaKind.Series).collectAsStateWithLifecycle()
+    val lists = remember(platform, movies, series) { mapOf(MediaKind.Series to series, MediaKind.Movie to movies).mapValues { (_, catalog) -> catalog.platforms[platform].orEmpty().flatMap { it.items }.distinctBy { it.id } } }
     val shown = lists.getValue(kind).ifEmpty { lists.values.firstOrNull { it.isNotEmpty() }.orEmpty() }
     Column(Modifier.fillMaxSize()) {
         TopBar(platform.title, navigator::back)
@@ -269,7 +271,7 @@ fun PlatformScreen(app: OlcStreamApp, navigator: Navigator, platform: Platform) 
             FilterChip(kind == MediaKind.Series, { kind = MediaKind.Series }, { Text("Diziler") }, Modifier.tvFocus(ChipShape))
             FilterChip(kind == MediaKind.Movie, { kind = MediaKind.Movie }, { Text("Filmler") }, Modifier.tvFocus(ChipShape))
         }
-        PosterGrid(shown, navigator::open)
+        if (shown.isEmpty() && (movies.isEmpty || series.isEmpty)) EmptyLibrary(app, navigator, "içerik") else PosterGrid(shown, navigator::open)
     }
 }
 
