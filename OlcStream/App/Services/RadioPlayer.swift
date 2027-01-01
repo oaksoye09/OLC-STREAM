@@ -205,19 +205,14 @@ final class RadioPlayer {
                     if self.station?.id == station.id, isOn { list = scanOrder } else { tune(to: station, in: scanOrder) }
                     var heard = 0
                     var step = 0
-                    var firstSong: RadioSong?
-                    // Şarkı adı göndermeyen radyoda şarkının bittiği anlaşılmaz, iki ile dört dakika arası çalar.
-                    let unknownLength = Int.random(in: 120...240)
+                    var watch = SongWatch()
                     // Süre çalarken değişebilir, bu yüzden her adımda yeniden okunur.
                     while true {
                         var seconds = scanSeconds ?? CardDuration.seconds(in: .radio, or: 10)
                         if endsWithSong {
-                            // Adı hiç değişmeyen radyoda da sonsuza kadar kalınmaz.
-                            seconds = firstSong == nil ? Double(unknownLength) : 7 * 60
-                            if let song, phase == .playing {
-                                // Açılışta bir önceki şarkının adı gelebilir, ilk 10 saniyedeki değişiklik sayılmaz.
-                                if firstSong == nil || heard < 40 { firstSong = song } else if song != firstSong { break }
-                            }
+                            if phase == .playing, watch.isOver(song, heard: Double(heard) / 4) { break }
+                            // Süre sınırını `watch` koyar. Ses bir dakika kesilirse yine geçilir.
+                            seconds = Double(heard) / 4 + 60
                         }
                         let wanted = Int(seconds * 4)
                         guard heard < wanted, step < wanted + 32 else { break }
@@ -302,6 +297,17 @@ final class RadioPlayer {
         if isTouring { stop() }
     }
 
+    /// Kartlarda "şarkı bitince" seçiliyken beklenir. İptal edilirse `false`.
+    func waitForSongEnd() async -> Bool {
+        var watch = SongWatch()
+        var heard = 0.0
+        while phase != .playing || !watch.isOver(song, heard: heard) {
+            guard (try? await Task.sleep(for: .milliseconds(250))) != nil else { return false }
+            if phase == .playing { heard += 0.25 }
+        }
+        return true
+    }
+
     // MARK: - Kilit ekranında geçiş
 
     /// Uygulama arka plana geçince kartların sırası yalnızca sesle sürer.
@@ -372,7 +378,9 @@ final class RadioPlayer {
                     // Kilitlenirken çalan radyo kesilmez.
                     if station?.id != next.id || !isOn { tune(to: next, in: [next]) }
                     // Geçiş kapalıysa yalnızca ileri ve geri düğmesiyle değişir.
-                    let wanted = CardDuration.isOff(in: lockCards) ? 1_000_000 : Int(CardDuration.seconds(in: lockCards, or: lockSection == .radio ? 12 : 25) * 4)
+                    let endsWithSong = lockSection == .radio && CardDuration.endsWithSong(in: lockCards)
+                    var watch = SongWatch()
+                    let wanted = endsWithSong || CardDuration.isOff(in: lockCards) ? 1_000_000 : Int(CardDuration.seconds(in: lockCards, or: lockSection == .radio ? 12 : 25) * 4)
                     for step in 0..<(wanted + 56) where heard < wanted {
                         guard (try? await Task.sleep(for: .milliseconds(250))) != nil else { return }
                         // Raptiye basılıyken süre işlemez.
@@ -382,6 +390,7 @@ final class RadioPlayer {
                         if phase == .playing {
                             heard += 1
                             if heard == 1, track.startsInside { await seekInside() }
+                            if endsWithSong, watch.isOver(song, heard: Double(heard) / 4) { break }
                         }
                         if skipsStation || phase == .failed || (heard == 0 && step >= 56) { break }
                     }
@@ -1055,6 +1064,24 @@ final class RadioPlayer {
 }
 
 /// Yayının içinden gelen şarkı adını okur.
+/// Çalan şarkının bittiğini, radyonun gönderdiği şarkı adının değişmesinden anlar.
+private struct SongWatch {
+    private var first: RadioSong?
+    /// Şarkı adı göndermeyen radyo iki ile dört dakika arası çalar.
+    private let unknownLength = Double(Int.random(in: 120...240))
+
+    mutating func isOver(_ song: RadioSong?, heard: Double) -> Bool {
+        // Adı hiç değişmeyen radyoda da sonsuza kadar kalınmaz.
+        guard let song else { return heard >= (first == nil ? unknownLength : 7 * 60) }
+        // Açılışta bir önceki şarkının adı gelebilir, ilk 10 saniyedeki değişiklik sayılmaz.
+        guard let first, heard >= 10 else {
+            self.first = song
+            return false
+        }
+        return song != first || heard >= 7 * 60
+    }
+}
+
 private final class SongReader: NSObject, AVPlayerItemMetadataOutputPushDelegate {
     private let received: @MainActor @Sendable (String) -> Void
 
