@@ -505,6 +505,18 @@ def settings_keep():
     go(DOWN, "(saat|gün) sonra", 25); time.sleep(1); shot("tv-son-kanallar"); print("✓ son izlenen kanallar ayarı:", focused())
 
 
+def paces_open():
+    """Geçiş süresi, uyku zamanlayıcısı ve silme süresi kumandayla seçilir, pencere kapanınca kumanda düğmede kalır."""
+    restart(); on("."); press(LEFT); go(DOWN, "^Film"); find("Filmlerde ne var", 15); time.sleep(2); press(RIGHT); time.sleep(1); shot("tv-film-kartlari")
+    go(UP, "Geçiş süresi", 4); print("· film geçişi:", focused()); press(OK); on(re.escape("Otomatik (rastgele)")); shot("tv-gecis-suresi"); go(DOWN, "^5 saniye"); press(OK)
+    print("✓ geçiş süresi seçildi:", on("Geçiş süresi: 5 saniye"))
+    press(DOWN); first = on("."); time.sleep(25); second = focused(); shot("tv-gecis-sonrasi")
+    assert first != second, f"Kart kendiliğinden geçmedi: {first!r}"
+    print("✓ kart geçti:", first, "→", second)
+    go(LEFT, "^(Ana sayfa|Film)$", 25); go(DOWN, "^Radyo"); time.sleep(3); press(RIGHT); time.sleep(1); go(UP, "Uyku|Geçiş", 5); go(LEFT, "^Uyku", 3); press(OK)
+    on("Kapalı"); press(DOWN); on("^15 dakika"); shot("tv-uyku"); press(OK); print("✓ uyku zamanlayıcısı:", on(r"Uyku zamanlayıcısı: \d\d:\d\d")); shot("tv-radyo-dugmeler")
+
+
 def new_arrives():
     """Açılınca yeni eklenen film beklenmeden görünür, kart ve radyo kendiliğinden oynar."""
     import urllib.request
@@ -636,6 +648,7 @@ def tv_steps():
     shell("settings", "put", "global", "animator_duration_scale", "0")
     find("Ne izlemeli", 10); shot("tv-yeniden"); alive("yeniden açılış"); print("✓ yeniden açıldı")
     settings_keep()
+    paces_open()
     new_arrives()
     idle_shows()
     phone_sends()
@@ -653,7 +666,7 @@ try:
         if os.environ.get("YALNIZ_GONDERME"):
             # Biri kalsa da ötekiler denenir.
             tv_account(); failed = []
-            for part in (refresh_keeps, settings_keep, new_arrives, idle_shows, phone_sends, home_fills, saver_shows):
+            for part in (paces_open, refresh_keeps, settings_keep, new_arrives, idle_shows, phone_sends, home_fills, saver_shows):
                 try: part()
                 except (AssertionError, IndexError, OSError) as error:
                     failed.append(part.__name__); shot("HATA-" + part.__name__); print("HATA:", part.__name__, repr(error)[:1500])

@@ -53,6 +53,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import com.olcayaksoy01.olcstream.OlcStreamApp
 import com.olcayaksoy01.olcstream.core.CameraRegion
+import com.olcayaksoy01.olcstream.core.CardSection
 import com.olcayaksoy01.olcstream.core.FilmFeed
 import com.olcayaksoy01.olcstream.core.FreeContent
 import com.olcayaksoy01.olcstream.core.MediaItem
@@ -92,7 +93,9 @@ fun DiscoverScreen(app: OlcStreamApp, navigator: Navigator) {
     val featured = remember { WebVideoList("Bugünün ücretsiz filmleri", app.free.featured().map { it.video }) }
     LaunchedEffect(Unit) { app.library.refreshFilms(app.free.films.mapTo(HashSet()) { it.id }) }
     fun open(place: DiscoverPlace) = navigator.open(Page.Discover(place))
+    val channels = remember { (FreeContent.turkey + FreeContent.world).map { freeCard(it.address, it.name, it.address) } }
     RowPage("Keşfet", null) {
+        item("kartlar") { FreeCards(app, CardSection.Discover, "Canlı kanallarda ne var?", channels) }
         item("film") { Box(Modifier.bleed(16.dp)) { VideoShelf(featured, navigator, first = true) } }
         if (newFilms.isNotEmpty()) item("yeni") { Box(Modifier.bleed(16.dp)) { VideoShelf(WebVideoList("Yeni eklenenler", newFilms.map { WebVideo(it.id, it.title) }), navigator) } }
         title("Sana özel")
@@ -142,6 +145,10 @@ fun DiscoverPageScreen(app: OlcStreamApp, navigator: Navigator, place: DiscoverP
             DiscoverPlace.Official -> free.official.forEachIndexed { index, it -> row(it.name, first = index == 0) { navigator.open(Page.Official(it)) } }
             DiscoverPlace.Cameras -> {
                 val own = live.sections.filter { it.title.isCameraCategory }
+                item("kartlar") {
+                    val cards = remember(own) { own.flatMap { it.items }.take(12) + free.provinces.flatMap { it.direct }.mapNotNull { camera -> camera.stream?.let { freeCard(camera.id, camera.name, it, camera.place, camera.picture) } } }
+                    FreeCards(app, CardSection.Camera, "Kameralarda ne var?", cards, navigator::open)
+                }
                 if (own.isNotEmpty()) title("IPTV kameraları")
                 for (section in own) item("iptv" + section.id) { CountRow(section.title, section.items.size) { navigator.open(Page.Shelf(MediaKind.Live, ShelfKind.Category, section.id, section.title)) } }
                 title("Türkiye, illere göre")
@@ -166,10 +173,26 @@ fun DiscoverPageScreen(app: OlcStreamApp, navigator: Navigator, place: DiscoverP
     }
 }
 
+/** Hesap istemeyen yayının kartı. */
+private fun freeCard(id: String, name: String, address: String, place: String? = null, picture: String? = null) =
+    MediaItem("$FREE_CARD/$id", FREE_CARD, MediaKind.Live, name, artwork = picture, genre = place?.ifEmpty { null }, direct = address)
+private const val FREE_CARD = "acik"
+
+/** Keşfet'in ve Kamera'nın kendiliğinden ilerleyen kartları. `onOwn`: hesaptaki kanal seçilince. */
+@Composable
+private fun FreeCards(app: OlcStreamApp, section: CardSection, title: String, cards: List<MediaItem>, onOwn: (MediaItem) -> Unit = {}) {
+    val shown = remember(cards) { app.preview.fresh(cards).take(12) }
+    if (shown.isEmpty()) return
+    fun open(item: MediaItem) = if (item.account == FREE_CARD) app.playback.playFree(item.name, item.direct!!) else onOwn(item)
+    Box(Modifier.bleed(16.dp)) { if (LocalIsTv.current) WideCards(app, section, title, shown, null, first = false, ::open) else MixCards(app, section, title, shown, onOpen = ::open) }
+}
+
+private val wordGaps = Regex("[^a-z0-9+]+")
+
 /** Şehir ve manzara kameraları. Gizli kamera şakaları, kamera arkası yayınları ve polis kameraları sayılmaz. */
 private val String.isCameraCategory: Boolean
     get() {
-        val words = searchKey.split(Regex("[^a-z0-9+]+"))
+        val words = searchKey.split(wordGaps)
         if (isAdultCategory || words.any { it in setOf("gizli", "arkasi", "hidden", "polis", "police", "mobese") }) return false
         return words.any { it.startsWith("kamera") || it.startsWith("camera") || it.startsWith("webcam") } ||
             (words.any { it == "cam" || it == "cams" } && words.any { it in setOf("city", "sehir", "traffic", "trafik", "beach", "earth") })

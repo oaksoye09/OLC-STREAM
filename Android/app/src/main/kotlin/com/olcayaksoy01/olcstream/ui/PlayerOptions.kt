@@ -51,6 +51,7 @@ import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.olcayaksoy01.olcstream.OlcStreamApp
 import com.olcayaksoy01.olcstream.core.AccountRecord
+import com.olcayaksoy01.olcstream.core.CardSection
 import com.olcayaksoy01.olcstream.core.MediaKind
 import com.olcayaksoy01.olcstream.core.SecureDns
 import com.olcayaksoy01.olcstream.data.Decoder
@@ -259,7 +260,8 @@ fun PlayerSettingsScreen(app: OlcStreamApp, navigator: Navigator) {
         ListTitle("Ön izleme ve radyo")
         SwitchRow("Film ve dizi kartlarında ön izleme", options.previews) { set { copy(previews = it) } }
         SwitchRow("Ön izlemelerin sesi", options.previewSound) { set { copy(previewSound = it) } }
-        Choices("Kartların geçiş süresi", listOf(0, 8, 12, 20, 30, 60), options.cardSeconds, { if (it == 0) "Kapalı" else "$it sn" }) { set { copy(cardSeconds = it) } }
+        for ((section, title) in listOf(CardSection.Home to "Ana sayfa", CardSection.Movie to "Film", CardSection.Series to "Dizi", CardSection.Discover to "Keşfet", CardSection.Radio to "Radyo", CardSection.Camera to "Kamera"))
+            Choices("Geçiş süresi: $title", section.choices, options.pace(section), section::title) { set { copy(cardPaces = cardPaces + (section.id to it)) } }
         SwitchRow("Radyo sekmesine gelince çalsın", options.radioStarts) { set { copy(radioStarts = it) } }
         SwitchRow("Radyo listesinde çalan şarkılar", options.songs) { set { copy(songs = it) } }
         SwitchRow("Radyo öteki sekmelerde de çalsın", look.radioEverywhere) { on -> app.library.updateLook { it.copy(radioEverywhere = on) } }

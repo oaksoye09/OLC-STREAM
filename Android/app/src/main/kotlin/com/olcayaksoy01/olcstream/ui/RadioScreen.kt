@@ -48,8 +48,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.olcayaksoy01.olcstream.OlcStreamApp
+import com.olcayaksoy01.olcstream.core.CardPace
+import com.olcayaksoy01.olcstream.core.CardSection
 import com.olcayaksoy01.olcstream.core.RadioDirectory
 import com.olcayaksoy01.olcstream.core.RadioStation
+import com.olcayaksoy01.olcstream.core.SongWatch
 import com.olcayaksoy01.olcstream.core.SourceException
 import com.olcayaksoy01.olcstream.core.searchKey
 import com.olcayaksoy01.olcstream.player.RadioState
@@ -97,9 +100,31 @@ fun RadioScreen(app: OlcStreamApp) {
         val station = snapshotFlow { first }.filterNotNull().first()
         if (isQuiet()) app.radio.play(station, isAutomatic = true)
     }
+    // Kendiliğinden başlayan radyo seçilen süre dolunca sıradakine geçer. Seçilen radyo çalmayı sürdürür.
+    val pace = options.pace(CardSection.Radio)
+    val queue by rememberUpdatedState(shown.orEmpty())
+    LaunchedEffect(playing.station?.id, pace) {
+        val station = app.radio.state.value.station ?: return@LaunchedEffect
+        if (!app.radio.isAutomatic || pace == CardPace.OFF) return@LaunchedEffect
+        val limit = CardPace.wait(pace, isEndless = false)
+        val watch = SongWatch()
+        var heard = 0
+        var silent = 0
+        while (true) {
+            delay(1_000)
+            val state = app.radio.state.value
+            if (!app.radio.isAutomatic) return@LaunchedEffect
+            if (state.isPlaying) { heard++; silent = 0 } else silent++
+            // Açılmayan radyoda sekiz saniyeden çok beklenmez.
+            if (state.hasFailed || silent >= (if (heard == 0) 8 else 60)) break
+            if (state.isPlaying && (if (limit != null) heard >= limit else watch.isOver(state.song, heard))) break
+        }
+        val list = queue
+        if (list.size > 1) app.radio.play(list[(list.indexOfFirst { it.id == station.id } + 1) % list.size], isAutomatic = true)
+    }
     DisposableEffect(Unit) { onDispose { if (app.radio.isAutomatic) app.radio.stop() } }
     Column(Modifier.fillMaxSize()) {
-        TopBar("Radyo")
+        TopBar("Radyo") { SleepButton(app); PaceButton(app, CardSection.Radio) }
         OutlinedTextField(
             query, { query = it }, Modifier.fillMaxWidth().padding(horizontal = 16.dp).leavesWithArrows(), placeholder = { Text("Radyo ara") }, singleLine = true, shape = CardShape,
             trailingIcon = { if (query.isNotEmpty()) BarButton(Icons.Rounded.Clear, "Temizle") { query = "" } })

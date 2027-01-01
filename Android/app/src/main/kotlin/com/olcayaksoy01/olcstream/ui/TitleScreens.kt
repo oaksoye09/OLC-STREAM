@@ -50,6 +50,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.olcayaksoy01.olcstream.OlcStreamApp
+import com.olcayaksoy01.olcstream.core.CardSection
 import com.olcayaksoy01.olcstream.core.Details
 import com.olcayaksoy01.olcstream.core.Episode
 import com.olcayaksoy01.olcstream.core.MediaItem
@@ -75,7 +76,10 @@ fun LibraryScreen(app: OlcStreamApp, navigator: Navigator, kind: MediaKind) {
         val shown = growing(catalog.genres.size + catalog.sections.size, 1, isReturning)
         val genres = if (look.showsGenres) catalog.genres.take(shown) else emptyList()
         LazyColumn(state = column, contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (!isTv) item("kartlar") { Box(Modifier.bleed(16.dp)) { MixCards(app, if (kind == MediaKind.Movie) "Filmlerde ne var?" else "Dizilerde ne var?", catalog.newest, onOpen = navigator::open) } }
+            val (section, title) = if (kind == MediaKind.Movie) CardSection.Movie to "Filmlerde ne var?" else CardSection.Series to "Dizilerde ne var?"
+            if (catalog.newest.isNotEmpty()) item("kartlar") { Box(Modifier.bleed(16.dp)) {
+                if (isTv) WideCards(app, section, title, remember(catalog.newest) { catalog.newest.take(12) }, null, first = false, navigator::open) else MixCards(app, section, title, catalog.newest, onOpen = navigator::open)
+            } }
             if (kind == MediaKind.Movie) item("oynayan") { CountRow("Kanallarda oynayan filmler", null) { navigator.open(Page.OnAir) } }
             if (catalog.series.isNotEmpty()) item("seriler") { Box(Modifier.bleed(16.dp)) { SeriesShelf(catalog.series, kind, navigator, first = (catalog.genres.isEmpty() || !look.showsGenres)) } }
             if (genres.isNotEmpty()) {

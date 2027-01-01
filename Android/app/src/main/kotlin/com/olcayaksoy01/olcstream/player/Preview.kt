@@ -14,7 +14,7 @@ import kotlinx.coroutines.launch
 
 /** Büyük kartlarda oynayan kısa ön izleme. Uygulamada tektir, asıl yayın açılırken bağlantıyı bırakır. */
 class Preview(private val app: OlcStreamApp) {
-    data class State(val id: String, val engine: Engine? = null, val isPlaying: Boolean = false, val hasFailed: Boolean = false)
+    data class State(val id: String, val engine: Engine? = null, val isPlaying: Boolean = false, val hasFailed: Boolean = false, /** Yayın sonuna kadar oynadı. */ val hasEnded: Boolean = false)
 
     private val mutableState = MutableStateFlow<State?>(null)
     val state: StateFlow<State?> = mutableState
@@ -53,7 +53,7 @@ class Preview(private val app: OlcStreamApp) {
                 }
                 override fun onBuffering() = Unit
                 // Sekiz dakikadan kısa içerik başından gösterilir.
-                override fun onEnded() { if (startsLate && mutableState.value?.id == item.id) { startsLate = false; open(0) } else fail(item.id) }
+                override fun onEnded() { if (startsLate && mutableState.value?.isPlaying != true && mutableState.value?.id == item.id) { startsLate = false; open(0) } else fail(item.id, hasEnded = mutableState.value?.isPlaying == true) }
                 override fun onFailed(failure: Failure) { app.library.scope.launch { fail(item.id) } }
                 override fun onTracksChanged() = Unit
                 override fun onPlayingChanged(isPlaying: Boolean) = Unit
@@ -80,12 +80,12 @@ class Preview(private val app: OlcStreamApp) {
         return if (url.startsWith(MediaServer.PENDING)) server?.streams(item, null)?.firstOrNull() else url
     }
 
-    private fun fail(id: String) {
+    private fun fail(id: String, hasEnded: Boolean = false) {
         if (mutableState.value?.id != id) return
         stop()
         wanted = id
         closing = null
-        mutableState.value = State(id, hasFailed = true)
+        mutableState.value = State(id, hasFailed = true, hasEnded = hasEnded)
     }
 
     /** Kapanan oynatıcı. Görüntüsü, çözücü arkada durana kadar ekranda saydam kalır: hemen kaldırılırsa ekran çözücüyü bekler ve donar. */

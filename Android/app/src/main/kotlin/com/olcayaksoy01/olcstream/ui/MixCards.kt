@@ -57,6 +57,8 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.olcayaksoy01.olcstream.OlcStreamApp
+import com.olcayaksoy01.olcstream.core.CardPace
+import com.olcayaksoy01.olcstream.core.CardSection
 import com.olcayaksoy01.olcstream.core.Episode
 import com.olcayaksoy01.olcstream.core.LiveGroup
 import com.olcayaksoy01.olcstream.core.MediaItem
@@ -74,7 +76,7 @@ import kotlinx.coroutines.flow.map
 
 /** Sekmelerin üstünde kendiliğinden ilerleyen büyük kartlar. Ortadaki kartta filmden kısa bir bölüm oynar. */
 @Composable
-fun MixCards(app: OlcStreamApp, title: String, items: List<MediaItem>, onMore: (() -> Unit)? = null, onOpen: (MediaItem) -> Unit) {
+fun MixCards(app: OlcStreamApp, section: CardSection, title: String, items: List<MediaItem>, onMore: (() -> Unit)? = null, onOpen: (MediaItem) -> Unit) {
     val options by app.library.options.collectAsStateWithLifecycle()
     val preview by app.preview.state.collectAsStateWithLifecycle()
     // Sıra sayfada kalındıkça değişmez, yoksa kart göz önünde yer değiştirir.
@@ -90,15 +92,18 @@ fun MixCards(app: OlcStreamApp, title: String, items: List<MediaItem>, onMore: (
     DisposableEffect(Unit) { onDispose { app.preview.stop() } }
     val state = preview?.takeIf { it.id == current.id }
     // Oynayan kart seçilen süre kadar, açılmayan kart kısa durur.
-    LaunchedEffect(current.id, state?.isPlaying, state?.hasFailed, isHeld, isResumed, options.cardSeconds) {
-        if (isHeld || !isResumed || cards.size < 2 || options.cardSeconds == 0) return@LaunchedEffect
-        delay(if (state?.isPlaying == true) options.cardSeconds * 1000L else if (state?.hasFailed == true) 3_000 else 9_000)
+    val pace = options.pace(section)
+    LaunchedEffect(current.id, state?.isPlaying, state?.hasFailed, isHeld, isResumed, pace) {
+        if (isHeld || !isResumed || cards.size < 2 || pace == CardPace.OFF) return@LaunchedEffect
+        // Sonu beklenen kart bitince `hasEnded` gelir.
+        if (state?.hasEnded != true) delay(if (state?.isPlaying == true) (CardPace.wait(pace, current.kind == MediaKind.Live) ?: return@LaunchedEffect) * 1000L else if (state?.hasFailed == true) 3_000 else 9_000)
         pager.animateScrollToPage((pager.settledPage + 1) % cards.size)
     }
     Column {
         Row(Modifier.padding(end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.weight(1f)) { ShelfTitle(title, onMore) }
             if (options.previews) BarButton(if (options.previewSound) Icons.AutoMirrored.Rounded.VolumeUp else Icons.AutoMirrored.Rounded.VolumeOff, if (options.previewSound) "Ön izlemenin sesini kapat" else "Ön izlemenin sesini aç") { app.library.updateOptions { it.copy(previewSound = !it.previewSound) } }
+            PaceButton(app, section)
             BarButton(if (isHeld) Icons.Rounded.PlayArrow else Icons.Rounded.Pause, if (isHeld) "Geçişi sürdür" else "Geçişi durdur") { isHeld = !isHeld }
         }
         HorizontalPager(pager, contentPadding = PaddingValues(horizontal = 16.dp), pageSpacing = 12.dp, key = { cards[it].id }) { page ->
@@ -110,7 +115,7 @@ fun MixCards(app: OlcStreamApp, title: String, items: List<MediaItem>, onMore: (
 
 /** Televizyondaki büyük kartlar. Üstünde durulan kart, kumanda menüdeyken sıradaki kart oynar. Aynı anda yalnızca biri açılır. */
 @Composable
-fun WideCards(app: OlcStreamApp, title: String, items: List<MediaItem>, onMore: (() -> Unit)?, first: Boolean, onOpen: (MediaItem) -> Unit) {
+fun WideCards(app: OlcStreamApp, section: CardSection, title: String, items: List<MediaItem>, onMore: (() -> Unit)?, first: Boolean, onOpen: (MediaItem) -> Unit) {
     val options by app.library.options.collectAsStateWithLifecycle()
     val preview by app.preview.state.collectAsStateWithLifecycle()
     val menu = LocalMenuFocus.current
@@ -126,14 +131,15 @@ fun WideCards(app: OlcStreamApp, title: String, items: List<MediaItem>, onMore: 
     }
     DisposableEffect(Unit) { onDispose { app.preview.stop() } }
     val state = preview?.takeIf { it.id == current?.id }
-    LaunchedEffect(current?.id, state?.isPlaying, state?.hasFailed, options.cardSeconds) {
-        if (current == null || items.size < 2 || options.cardSeconds == 0 || state == null) return@LaunchedEffect
+    val pace = options.pace(section)
+    LaunchedEffect(current?.id, state?.isPlaying, state?.hasFailed, pace) {
+        if (current == null || items.size < 2 || pace == CardPace.OFF || state == null) return@LaunchedEffect
         // Açılmayan kartta kumandanın yeri değişmez.
-        if (state.isPlaying) delay(options.cardSeconds * 1000L) else if (state.hasFailed && focused == null) delay(3_000) else return@LaunchedEffect
+        if (state.hasEnded) Unit else if (state.isPlaying) delay((CardPace.wait(pace, current.kind == MediaKind.Live) ?: return@LaunchedEffect) * 1000L) else if (state.hasFailed && focused == null) delay(3_000) else return@LaunchedEffect
         if (focused != null) focus.moveFocus(FocusDirection.Right) else { turn = (items.indexOf(current) + 1) % items.size; row.animateScrollToItem(turn) }
     }
     Column {
-        ShelfTitle(title, onMore)
+        ShelfHeader(title, onMore) { PaceButton(app, section) }
         LazyRow(state = row, contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             itemsIndexed(items, key = { _, item -> item.id }) { index, item ->
                 val own = state?.takeIf { it.id == item.id }
@@ -146,7 +152,7 @@ fun WideCards(app: OlcStreamApp, title: String, items: List<MediaItem>, onMore: 
 @Composable
 private fun MixCard(app: OlcStreamApp, item: MediaItem, engine: Engine?, isPlaying: Boolean, modifier: Modifier = Modifier.fillMaxWidth(), first: Boolean = false, onClick: () -> Unit) {
     val titles by app.extras.titles.collectAsStateWithLifecycle()
-    val info by produceState<TitleInfo?>(null, item.id, titles) { value = quietly { titles.info(item) } }
+    val info by produceState<TitleInfo?>(null, item.id, titles) { value = if (item.kind == MediaKind.Live) null else quietly { titles.info(item) } }
     val name = remember(item.name) { ProviderTitle.of(item.name) }
     Box(modifier.widthIn(max = 720.dp).aspectRatio(16 / 9f).clip(CardShape).background(Color.Black).tap(CardShape, first = first, onClick = onClick)) {
         Artwork(info?.background ?: item.artwork, name.name, Modifier.fillMaxSize(), showsName = true)
@@ -154,7 +160,7 @@ private fun MixCard(app: OlcStreamApp, item: MediaItem, engine: Engine?, isPlayi
         Column(
             Modifier.align(Alignment.BottomStart).fillMaxWidth().background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.85f)))).padding(start = 16.dp, end = 16.dp, top = 36.dp, bottom = 12.dp)) {
             Text(info?.name ?: name.name, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            val facts = listOfNotNull(if (item.kind == MediaKind.Movie) "Film" else "Dizi", (info?.year ?: name.year)?.toString(), info?.rating?.let { "IMDb %.1f".format(it) }, info?.genres ?: item.genre)
+            val facts = if (item.kind == MediaKind.Live) listOfNotNull(item.genre) else listOfNotNull(if (item.kind == MediaKind.Movie) "Film" else "Dizi", (info?.year ?: name.year)?.toString(), info?.rating?.let { "IMDb %.1f".format(it) }, info?.genres ?: item.genre)
             Text(facts.joinToString("  ·  "), color = Color.White.copy(alpha = 0.85f), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }

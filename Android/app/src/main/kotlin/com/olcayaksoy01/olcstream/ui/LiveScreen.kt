@@ -158,7 +158,7 @@ fun LiveScreen(app: OlcStreamApp, navigator: Navigator, isFull: Boolean, openWin
                     }, { Text(chip.title + if (chip.id == RECENTS) "" else "  ${chip.items.size}", maxLines = 1) }, Modifier.tvFocus(ChipShape))
                 }
             }
-            if (section == null) EmptyLibrary(app, navigator, "kanal") else ChannelList(app, section.id, arranged, playingId, own, header = if (isOwnSection) ({ OrderChips(app, navigator, section) }) else null) { channel ->
+            if (section == null) EmptyLibrary(app, navigator, "kanal") else ChannelList(app, section.id, arranged, playingId, own, header = if (isOwnSection) ({ OrderChips(app, navigator, section) }) else if (section.id == RECENTS) ({ HistoryButton(app, listOf(MediaKind.Live)) }) else null) { channel ->
                 // Televizyonda açık kanala bir daha basınca tam ekran olur.
                 if (isTv && channel.id == playingId && play.status != Status.Failed) navigator.isFull = true else app.playback.playChannel(channel)
             }

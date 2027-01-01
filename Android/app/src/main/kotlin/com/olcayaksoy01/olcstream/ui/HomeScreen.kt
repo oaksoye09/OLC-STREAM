@@ -40,6 +40,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import com.olcayaksoy01.olcstream.OlcStreamApp
 import com.olcayaksoy01.olcstream.core.AccountType
+import com.olcayaksoy01.olcstream.core.CardSection
 import com.olcayaksoy01.olcstream.core.HomeRow
 import com.olcayaksoy01.olcstream.core.MediaItem
 import com.olcayaksoy01.olcstream.core.MediaKind
@@ -120,7 +121,7 @@ fun HomeScreen(app: OlcStreamApp, navigator: Navigator) {
                 }
             }
             for (row in order) if (row !in hidden) when (row) {
-                HomeRow.Featured.name -> if (picks.isNotEmpty()) item(row) { if (showsCards) MixCards(app, HomeRow.Featured.title, picks, { navigator.open(Page.Discover(DiscoverPlace.Suggestions)) }, navigator::open) else WideCards(app, HomeRow.Featured.title, picks, { navigator.open(Page.Discover(DiscoverPlace.Suggestions)) }, row == start, navigator::open) }
+                HomeRow.Featured.name -> if (picks.isNotEmpty()) item(row) { if (showsCards) MixCards(app, CardSection.Home, HomeRow.Featured.title, picks, { navigator.open(Page.Discover(DiscoverPlace.Suggestions)) }, navigator::open) else WideCards(app, CardSection.Home, HomeRow.Featured.title, picks, { navigator.open(Page.Discover(DiscoverPlace.Suggestions)) }, row == start, navigator::open) }
                 HomeRow.Platforms.name -> if (platforms.isNotEmpty()) item(row) {
                     val icons by app.platformIcons.urls.collectAsStateWithLifecycle()
                     LaunchedEffect(Unit) { app.platformIcons.refresh() }
@@ -142,7 +143,7 @@ fun HomeScreen(app: OlcStreamApp, navigator: Navigator) {
                 }
                 HomeRow.Continue.name -> if (unfinished.isNotEmpty()) item("devam") {
                     Column {
-                        ShelfTitle("İzlemeye devam et")
+                        ShelfHeader("İzlemeye devam et") { HistoryButton(app, listOf(MediaKind.Movie, MediaKind.Series)) }
                         LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             itemsIndexed(unfinished, key = { _, entry -> entry.item.id }) { index, entry ->
                                 Poster(
@@ -152,7 +153,7 @@ fun HomeScreen(app: OlcStreamApp, navigator: Navigator) {
                         }
                     }
                 }
-                HomeRow.Recents.name -> if (recents.isNotEmpty()) item("son") { ChannelShelf("Son izlenen kanallar", recents.take(15), row == start, onOpen = navigator::open) }
+                HomeRow.Recents.name -> if (recents.isNotEmpty()) item("son") { ChannelShelf("Son izlenen kanallar", recents.take(15), row == start, action = { HistoryButton(app, listOf(MediaKind.Live)) }, onOpen = navigator::open) }
                 HomeRow.FavoriteChannels.name -> favorites.filter { it.kind == MediaKind.Live }.let { channels -> if (channels.isNotEmpty()) item("favoriKanal") { ChannelShelf("Favori kanallar", channels, row == start, onOpen = navigator::open) } }
                 HomeRow.FavoriteMovies.name, HomeRow.FavoriteSeries.name -> {
                     val (kind, title) = if (row == HomeRow.FavoriteMovies.name) MediaKind.Movie to HomeRow.FavoriteMovies.title else MediaKind.Series to HomeRow.FavoriteSeries.title
@@ -179,9 +180,9 @@ fun HomeScreen(app: OlcStreamApp, navigator: Navigator) {
 }
 
 @Composable
-fun ChannelShelf(title: String, channels: List<MediaItem>, first: Boolean, onMore: (() -> Unit)? = null, onOpen: (MediaItem) -> Unit) {
+fun ChannelShelf(title: String, channels: List<MediaItem>, first: Boolean, onMore: (() -> Unit)? = null, action: @Composable () -> Unit = {}, onOpen: (MediaItem) -> Unit) {
     Column {
-        ShelfTitle(title, onMore)
+        ShelfHeader(title, onMore, action)
         LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             itemsIndexed(channels, key = { _, channel -> channel.id }) { index, channel ->
                 Column(Modifier.width(104.dp).tap(first = first && index == 0) { onOpen(channel) }, horizontalAlignment = Alignment.CenterHorizontally) {

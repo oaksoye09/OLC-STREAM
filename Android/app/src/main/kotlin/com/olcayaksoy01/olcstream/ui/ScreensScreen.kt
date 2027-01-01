@@ -169,6 +169,7 @@ fun SavedScreen(app: OlcStreamApp, navigator: Navigator) {
                 }
             }
         }
+        HistoryChoices(app, MediaKind.entries)
         CountRow("Cihazdan video ekle", null, first = videos.isEmpty()) { try { picker.launch(arrayOf("video/*")) } catch (_: ActivityNotFoundException) { } }
         Hint("Kendi Jellyfin, Emby veya Plex sunucundaki film ve bölümleri sayfalarındaki İndir düğmesiyle indirebilirsin. Silmek için videoya basılı tut.")
     }

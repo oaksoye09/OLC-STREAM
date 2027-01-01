@@ -1,4 +1,6 @@
 package com.olcayaksoy01.olcstream.data
+import com.olcayaksoy01.olcstream.core.CardPace
+import com.olcayaksoy01.olcstream.core.CardSection
 import com.olcayaksoy01.olcstream.core.Recents
 import kotlinx.serialization.Serializable
 
@@ -45,10 +47,12 @@ data class PlayOptions(
     val dns: String = "", val customDns: String = "", /** En iyi ölçülen hesap önce denenir. */ val picksBest: Boolean = true,
     /** Kanal değişirken ilk bozuk kareler gösterilmez. */ val cleanOpening: Boolean = true, /** Ses sıfıra inince altyazı açılır. */ val mutedText: Boolean = false,
     /** Oynatma düğmeleri ortada değil, alttaki çubukta durur. */ val barButtons: Boolean = false, /** Yayın akışının rengi, boşsa menü rengi. */ val guideColor: String = "",
-    val previews: Boolean = true, val previewSound: Boolean = false, /** Radyo sekmesine gelince son dinlenen çalar. */ val radioStarts: Boolean = true, val cardSeconds: Int = 12, val songs: Boolean = true,
+    val previews: Boolean = true, val previewSound: Boolean = false, /** Radyo sekmesine gelince son dinlenen çalar. */ val radioStarts: Boolean = true, /** Kartların geçiş süreleri, bölümün kimliğine göre. */ val cardPaces: Map<String, Int> = emptyMap(), val songs: Boolean = true,
     /** Dizinin kimliği ve o dizide en son seçilen ses dili. */ val seriesAudio: Map<String, String> = emptyMap(),
     val screens: Int = 2, val enhance: Enhance = Enhance(), val subtitle: SubtitleStyle = SubtitleStyle(),
 ) {
+    fun pace(section: CardSection) = cardPaces[section.id] ?: CardPace.RANDOM
+
     fun audioLanguage(isLive: Boolean) = (if (isLive) liveAudio else audio).let { if (it == "son") lastAudio else it }
 
     /** iPhone yedeğindeki seçimler. Cihaza bağlı olanlar (çözücü, tampon, görüntü işleme) alınmaz. */
@@ -66,6 +70,7 @@ data class PlayOptions(
             showsNext = switch("sonrakiBolumDugmesi", showsNext), guideShift = number("yayinAkisiKaydirma")?.coerceIn(-12, 12) ?: guideShift,
             refreshHours = number("yenilemeSaati")?.takeIf { it >= 0 } ?: refreshHours, guideHours = number("yayinAkisiYenileme")?.takeIf { it >= 0 } ?: guideHours,
             recentHours = number("sonKanallarSaati")?.takeIf { it in Recents.hours } ?: recentHours, filmHours = number("sonFilmlerSaati")?.takeIf { it in Recents.hours } ?: filmHours,
+            cardPaces = cardPaces + CardPace.read(text("kartSureleri").orEmpty()),
             seriesHours = number("sonDizilerSaati")?.takeIf { it in Recents.hours } ?: seriesHours,
             cleanOpening = switch("temizAcilis", cleanOpening), mutedText = switch("sessizdeAltyazi", mutedText), previews = switch("filmOnIzleme", previews), previewSound = switch("onIzlemeSesi", previewSound), songs = switch("radyoSarkilari", songs),
             pauseInfo = switch("durduruncaBilgi", pauseInfo),

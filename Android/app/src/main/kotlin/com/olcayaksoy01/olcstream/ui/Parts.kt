@@ -151,6 +151,10 @@ fun Poster(item: MediaItem, modifier: Modifier = Modifier, progress: Float? = nu
 }
 
 @Composable
+fun ShelfHeader(title: String, onMore: (() -> Unit)? = null, action: @Composable () -> Unit) =
+    Row(Modifier.padding(end = 8.dp), verticalAlignment = Alignment.CenterVertically) { Box(Modifier.weight(1f)) { ShelfTitle(title, onMore) }; action() }
+
+@Composable
 fun ShelfTitle(title: String, onMore: (() -> Unit)? = null) {
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 16.dp).then(if (onMore != null) Modifier.tap(RoundedCornerShape(8.dp), onClick = onMore) else Modifier).padding(vertical = 8.dp),
