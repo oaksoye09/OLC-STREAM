@@ -127,8 +127,8 @@ extension WidgetFeed {
     private static var file: URL { URL.cachesDirectory.appending(path: "uygulamadan.json") }
 
     /// Uygulama çalışıyorsa ondan, çalışmıyorsa son alınandan.
-    static func current() async -> WidgetFeed {
-        if let url = URL(string: "http://127.0.0.1:\(port)/") {
+    static func current(path: String = "/") async -> WidgetFeed {
+        if let url = URL(string: "http://127.0.0.1:\(port)\(path)") {
             let request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 4)
             var answer = try? await URLSession.shared.data(for: request).0
             if answer == nil {

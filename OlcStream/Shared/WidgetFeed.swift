@@ -31,6 +31,14 @@ struct WidgetFeed: Codable, Sendable {
         var isPinned: Bool?
         /// Çalan radyo bir widget listesindense o liste. Uygulamadaki kartlardan açıldıysa boştur.
         var list: String?
+        /// Kendiliğinden geçerken sıradaki radyolar. Widget onlara vakti gelince haber beklemeden geçer.
+        var next: [Next]?
+    }
+
+    struct Next: Codable, Sendable {
+        let station: RadioStation
+        let start: Date
+        var picture: Data?
     }
 
     var movies: [Title] = []
@@ -47,6 +55,8 @@ struct WidgetFeed: Codable, Sendable {
     var genres: [String: [Title]]?
     /// Widget, "Widget'ı Düzenle"de değişen radyo seçimini isteğinde bu adla bildirir.
     static let choiceKey = "secim"
+    /// Radyo widget'ı yalnızca çalanı okur, film afişlerini beklemez.
+    static let radioPath = "/radyo"
 
     static let port: UInt16 = 47_811
 }

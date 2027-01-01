@@ -21,6 +21,10 @@ final class WidgetUpdates {
     /// Widget'a verilen içerik, dokununca hemen açılabilsin diye telefonda tutulur.
     private var listed: [MediaItem] = []
     private var radioTask: Task<Void, Never>?
+    /// Widget'a en son bildirilen hal.
+    private var shownRadio: [String] = []
+    /// Radyo widget'ının çalanı en son okuduğu an.
+    private var radioReadAt = Date.distantPast
     /// Son çalan radyoların küçük resimleri.
     private var radioPictures: [URL: Data] = [:]
     private var radioDownloads: [URL: Task<Data?, Never>] = [:]
@@ -83,15 +87,26 @@ final class WidgetUpdates {
     private nonisolated static let probe = "/yokla"
 
     private func answer(_ connection: NWConnection) {
-        guard let body = try? JSONEncoder().encode(feed) else { return connection.cancel() }
         connection.start(queue: .main)
         connection.receive(minimumIncompleteLength: 1, maximumLength: 8192) { request, _, _, _ in
-            let isProbe = request.map { String(decoding: $0.prefix(32), as: UTF8.self).hasPrefix("GET \(Self.probe)") } ?? false
-            let body = isProbe ? Data() : body
-            let head = "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: \(body.count)\r\nConnection: close\r\n\r\n"
-            if let tour = request.flatMap(Self.choice) { Task { @MainActor in await RadioPlayer.shared.widgetChoiceChanged(to: tour) } }
-            connection.send(content: Data(head.utf8) + body, completion: .contentProcessed { _ in connection.cancel() })
+            MainActor.assumeIsolated { WidgetUpdates.shared.send(to: connection, request: request ?? Data()) }
         }
+    }
+
+    private func send(to connection: NWConnection, request: Data) {
+        let line = String(decoding: request.prefix(32), as: UTF8.self)
+        var body = Data()
+        if line.hasPrefix("GET \(WidgetFeed.radioPath)") {
+            radioReadAt = .now
+            var short = WidgetFeed()
+            short.playing = feed.playing
+            body = (try? JSONEncoder().encode(short)) ?? Data()
+        } else if !line.hasPrefix("GET \(Self.probe)") {
+            body = (try? JSONEncoder().encode(feed)) ?? Data()
+        }
+        let head = "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: \(body.count)\r\nConnection: close\r\n\r\n"
+        if let tour = Self.choice(in: request) { Task { await RadioPlayer.shared.widgetChoiceChanged(to: tour) } }
+        connection.send(content: Data(head.utf8) + body, completion: .contentProcessed { _ in connection.cancel() })
     }
 
     /// "Widget'ı Düzenle"de değişen radyo seçimi. İstek `GET /?secim=... HTTP/1.1` ile başlar.
@@ -190,35 +205,76 @@ final class WidgetUpdates {
 
     /// Radyo başlayınca, durunca veya şarkı değişince çağrılır.
     func radioChanged(_ radio: RadioPlayer) {
-        radioTask?.cancel()
         // Arka planda çalan film veya kanal radyo widget'ında görünmez.
         guard !radio.isVideoSound else {
+            radioTask?.cancel()
+            shownRadio = []
             guard feed.playing?.isOn == true else { return }
             feed.playing?.isOn = false
             return Self.reloadRadio()
         }
         // Şarkıcının resmi, o yoksa radyonun simgesi.
         let pictures = [radio.picture, radio.station?.logo].compactMap(\.self)
+        let upcoming = radio.upcoming
+        // Bağlanma ve çalma haberleri widget'ta bir şey değiştirmez. Çok yenilenen widget'ı iPhone geciktirir.
+        var shown = [radio.station?.id, radio.song?.title, radio.song?.artist, radio.playingList, radio.widgetStation].map { $0 ?? "" }
+        shown += pictures.map(\.absoluteString) + upcoming.map { $0.station.id }
+        shown += ["\(radio.isOn) \(radio.isScanning) \(radio.isPinned) \(radio.scanSeconds ?? 0)"]
+        shown += ["\(UIApplication.shared.applicationState == .background)"]
+        guard shown != shownRadio else { return }
+        shownRadio = shown
+        radioTask?.cancel()
+        let next = upcoming.map { coming in
+            WidgetFeed.Next(station: coming.station, start: coming.start, picture: coming.station.logo.flatMap { self.radioPictures[$0] })
+        }
         // Widget düğmeye basılınca hemen okur: çalan radyo resim beklenmeden yazılır, resim gelince eklenir.
         feed.playing = radio.station.map {
             WidgetFeed.Playing(
                 station: $0.shareable, song: radio.song?.title, artist: radio.song?.artist, isOn: radio.isOn,
                 picture: pictures.lazy.compactMap { self.radioPictures[$0] }.first, startedBy: radio.widgetStation,
-                isMoving: radio.isScanning, isPinned: radio.isPinned, list: radio.playingList)
+                isMoving: radio.isScanning, isPinned: radio.isPinned, list: radio.playingList, next: next)
         }
-        let id = radio.station?.id
         radioTask = Task {
-            guard (try? await Task.sleep(for: .milliseconds(300))) != nil else { return }
+            guard (try? await Task.sleep(for: .milliseconds(100))) != nil else { return }
             await ensureAnswering()
             guard !Task.isCancelled else { return }
             Self.reloadRadio()
+            let changedAt = Date.now
+            if await addPictures(pictures) { Self.reloadRadio() }
+            await repeatUntilRead(since: changedAt)
+        }
+    }
+
+    /// Çalanın ve sıradakilerin resimleri. Sıradakinin resmi önceden iner, geçince hemen görünür.
+    private func addPictures(_ pictures: [URL]) async -> Bool {
+        var isNew = false
+        if !pictures.contains(where: { radioPictures[$0] != nil }) {
             for url in pictures {
-                if radioPictures[url] != nil { return }
                 guard let picture = await radioPicture(url) else { continue }
-                guard !Task.isCancelled, feed.playing?.station.id == id else { return }
+                guard !Task.isCancelled else { return false }
                 feed.playing?.picture = picture
-                return Self.reloadRadio()
+                isNew = true
+                break
             }
+            if isNew { Self.reloadRadio() }
+        }
+        var hasNext = false
+        for (index, next) in (feed.playing?.next ?? []).enumerated() where next.picture == nil {
+            guard let logo = next.station.logo, let picture = await radioPicture(logo) else { continue }
+            guard !Task.isCancelled else { return false }
+            feed.playing?.next?[index].picture = picture
+            hasNext = true
+        }
+        return hasNext && !Task.isCancelled
+    }
+
+    /// iPhone yenileme isteğini bazen atlar. Widget okumadıysa yeniden istenir.
+    private func repeatUntilRead(since start: Date) async {
+        for seconds in [3, 6, 12] {
+            guard (try? await Task.sleep(for: .seconds(seconds))) != nil, radioReadAt < start else { return }
+            await ensureAnswering()
+            guard !Task.isCancelled else { return }
+            Self.reloadRadio()
         }
     }
 

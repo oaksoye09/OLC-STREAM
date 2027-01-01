@@ -65,7 +65,17 @@ final class RadioPlayer {
     /// Gezilen radyolar ve sıradaki yer. Widget'tan çalarken değiştirilebilir.
     @ObservationIgnored private var scanOrder: [RadioStation] = []
     @ObservationIgnored private var scanIndex = 0
-    @ObservationIgnored private var scanSeconds: Double?
+    @ObservationIgnored private(set) var scanSeconds: Double?
+    /// Çalan radyonun geçişe kadar kalan süresi.
+    @ObservationIgnored private var secondsLeft = 0.0
+    /// Kendiliğinden geçerken sıradaki radyolar ve yaklaşık başlama saatleri.
+    var upcoming: [(station: RadioStation, start: Date)] {
+        guard isScanning, !isPinned, scanOrder.count > 1, let scanSeconds else { return [] }
+        return (1...min(3, scanOrder.count - 1)).map { step in
+            let wait = secondsLeft + Double(step - 1) * (scanSeconds + 1)
+            return (scanOrder[(scanIndex + step) % scanOrder.count].shareable, Date.now.addingTimeInterval(max(1, wait)))
+        }
+    }
     /// Widget'ın gezdirdiği radyolar, karıştırılmamış sırayla.
     @ObservationIgnored private var tourStations: [RadioStation] = []
     @ObservationIgnored private var isTourShuffled = false
@@ -178,6 +188,7 @@ final class RadioPlayer {
                     scanStep = 1
                     // İki radyo arasında ses yokken iPhone uygulamayı uyutmasın.
                     stayAwake()
+                    secondsLeft = (scanSeconds ?? 10) + 1
                     // Zaten çalan radyo kesilmez.
                     if self.station?.id == station.id, isOn { list = scanOrder } else { tune(to: station, in: scanOrder) }
                     var heard = 0
@@ -186,6 +197,7 @@ final class RadioPlayer {
                     while true {
                         let wanted = Int((scanSeconds ?? CardDuration.seconds(in: .radio, or: 10)) * 4)
                         guard heard < wanted, step < wanted + 32 else { break }
+                        secondsLeft = Double(wanted - heard) / 4
                         guard (try? await Task.sleep(for: .milliseconds(250))) != nil else { return }
                         // Raptiye basılıyken süre işlemez.
                         while isPinned, !skipsStation, isOn {
@@ -210,6 +222,7 @@ final class RadioPlayer {
     /// Radyo gezerken "Widget'ı Düzenle"de süre veya sıra değiştirildiyse çalan radyo kesilmez, yalnızca sonrakiler değişir.
     private func update(_ tour: RadioTour) {
         scanSeconds = Double(max(5, tour.seconds))
+        defer { WidgetUpdates.shared.radioChanged(self) }
         guard tour.isShuffled != isTourShuffled, let station else { return }
         isTourShuffled = tour.isShuffled
         let first = tourStations.firstIndex { $0.id == station.id }
