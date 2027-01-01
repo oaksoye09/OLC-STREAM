@@ -80,12 +80,12 @@ enum RadioOrder: String, AppEnum {
 
 /// Uygulamadaki geçiş süreleriyle aynı.
 enum RadioDuration: String, AppEnum {
-    /// `off`: kendiliğinden geçmez. `automatic`: şarkı bitince geçer.
-    case off, automatic, s5, s10, s20, halfMinute, s45, m1, m2, m3, m5, m10, m30, m45, h1, h2, h3, h4, h5
+    /// `off`: kendiliğinden geçmez. `automatic`: her radyo rastgele bir süre çalar. `song`: şarkı bitince geçer.
+    case off, automatic, song, s5, s10, s20, halfMinute, s45, m1, m2, m3, m5, m10, m30, m45, h1, h2, h3, h4, h5
 
     static let typeDisplayRepresentation: TypeDisplayRepresentation = "Süre"
     static let caseDisplayRepresentations: [RadioDuration: DisplayRepresentation] = [
-        .off: "Kapalı", .automatic: "Otomatik",
+        .off: "Kapalı", .automatic: "Otomatik", .song: "Şarkı bitince",
         .s5: "5 saniye", .s10: "10 saniye", .s20: "20 saniye", .halfMinute: "30 saniye",
         .s45: "45 saniye", .m1: "1 dakika", .m2: "2 dakika", .m3: "3 dakika", .m5: "5 dakika",
         .m10: "10 dakika", .m30: "30 dakika", .m45: "45 dakika", .h1: "1 saat", .h2: "2 saat", .h3: "3 saat", .h4: "4 saat",
@@ -95,6 +95,7 @@ enum RadioDuration: String, AppEnum {
     var seconds: Int {
         switch self {
         case .off, .automatic: RadioTour.automatic
+        case .song: RadioTour.untilSongEnds
         case .s5: 5
         case .s10: 10
         case .s20: 20
