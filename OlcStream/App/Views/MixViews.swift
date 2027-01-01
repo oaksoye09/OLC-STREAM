@@ -468,6 +468,31 @@ struct CardDurations: RawRepresentable, Equatable {
     }
 }
 
+/// Radyonun ne kadar sonra kapanacağı. Radyo sayfasının üstünde ve kartların saat menüsünde durur.
+struct SleepMenu: View {
+    @Environment(RadioPlayer.self) private var radio
+    /// Üstte yalnızca ay simgesi görünür.
+    var isIcon = false
+
+    var body: some View {
+        Menu {
+            if let end { Text("Radyo saat \(end) olunca kapanacak") }
+            Picker("Uyku zamanlayıcısı", selection: Binding(get: { radio.sleepMinutes }, set: { radio.setSleep(minutes: $0) })) {
+                Text("Kapalı").tag(0)
+                ForEach(RadioPlayer.sleepChoices, id: \.self) { Text(CardDuration.title($0 * 60)).tag($0) }
+            }
+            .pickerStyle(.inline)
+            .labelsHidden()
+        } label: {
+            Label(isIcon ? "Uyku zamanlayıcısı" : "Uyku zamanlayıcısı: \(end ?? "Kapalı")", systemImage: end == nil ? "moon.zzz" : "moon.zzz.fill")
+        }
+        .toggleStyle(.automatic)
+        .accessibilityValue(end ?? "Kapalı")
+    }
+
+    private var end: String? { radio.sleepsAt?.formatted(date: .omitted, time: .shortened) }
+}
+
 /// Seçili süreyi gösteren saat simgeli menü. Süre seçiliyken renkli kalır.
 struct DurationMenu: View {
     let cards: CardSection
@@ -486,6 +511,7 @@ struct DurationMenu: View {
                 .pickerStyle(.inline)
                 .labelsHidden()
             }
+            if cards == .radio { SleepMenu() }
             if let section {
                 Section("Uygulamadan çıkınca") {
                     LockToggle("Ses sürsün", section: section)

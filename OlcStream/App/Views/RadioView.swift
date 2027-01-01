@@ -102,6 +102,7 @@ struct RadioView: View {
         .navigationTitle("Radyo")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
+            SleepMenu(isIcon: true)
             // Kartların geçişini altlarındaki düğme durdurur. Kartsız listede gezinti buradan durur.
             if radio.isScanning, !radio.isLockTour {
                 Button("Geçişi durdur") { radio.stay() }.accessibilityHint("Çalan radyoda kalır")
