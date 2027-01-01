@@ -17,7 +17,14 @@ import com.olcayaksoy01.olcstream.data.SportsStore
 import com.olcayaksoy01.olcstream.data.WeatherStore
 import com.olcayaksoy01.olcstream.player.Playback
 import com.olcayaksoy01.olcstream.player.Radio
+import com.olcayaksoy01.olcstream.widget.PlayingWidget
+import com.olcayaksoy01.olcstream.widget.RadioWidget
+import com.olcayaksoy01.olcstream.widget.Widget
 import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
 
 class OlcStreamApp : Application(), SingletonImageLoader.Factory {
@@ -44,7 +51,9 @@ class OlcStreamApp : Application(), SingletonImageLoader.Factory {
 
     override fun onCreate() {
         super.onCreate()
-        library.onRefreshed = { library.scope.launch { notifier.check() } }
+        library.onRefreshed = { Widget.refreshSoon(this); library.scope.launch { notifier.check() } }
+        library.scope.launch { radio.state.map { Triple(it.station?.id, it.isPlaying, it.song) }.distinctUntilChanged().drop(1).collect { Widget.refresh(this@OlcStreamApp, RadioWidget(), PlayingWidget()) } }
+        library.scope.launch { merge(library.favorites.drop(1), library.recentChannels.drop(1), library.progress.drop(1), library.favoriteStations.drop(1)).collect { Widget.refreshSoon(this@OlcStreamApp) } }
     }
 
     /** Plex afişleri anahtar ister, anahtar yalnızca o sunucuya gider. */
