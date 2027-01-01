@@ -29,6 +29,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.dp
 import java.util.UUID
+import kotlinx.coroutines.delay
 
 /** Televizyon, kutu ve dokunmatiği olmayan cihazlar. */
 fun Context.isTelevision(): Boolean =
@@ -63,6 +64,11 @@ fun Modifier.tvFocus(shape: Shape = CardShape, first: Boolean = false) = compose
     var isFocused by remember { mutableStateOf(false) }
     LaunchedEffect(page, first) {
         if (page == null) return@LaunchedEffect
+        // Son durulan yer artık yoksa (ilk hesap eklenince "Hesap ekle" düğmesi gibi) yine ilk yerden başlanır.
+        if (first && page.wanted != null && page.wanted != id) {
+            delay(500)
+            if (page.wanted != null) page.reset()
+        }
         if (page.wanted == id || (first && page.isFresh)) {
             page.wanted = null
             runCatching { requester.requestFocus() }

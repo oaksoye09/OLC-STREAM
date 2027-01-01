@@ -279,6 +279,9 @@ def tv_steps():
 
 adb("install", "-r", sys.argv[1])
 adb("logcat", "-c")
+# Sanal telefonun kendi pencereleri (tam ekran açıklaması, yanıt vermeyen ana ekran) denemenin önüne geçmesin.
+shell("settings", "put", "secure", "immersive_mode_confirmations", "confirmed")
+shell("settings", "put", "global", "hide_error_dialogs", "1")
 try:
     tv_steps() if "tv" in sys.argv[3:] else steps()
     log = adb("logcat", "-d", "-b", "crash").decode(errors="replace")
