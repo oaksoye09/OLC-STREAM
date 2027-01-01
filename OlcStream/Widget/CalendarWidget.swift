@@ -92,13 +92,14 @@ private struct CalendarWidgetView: View {
     var body: some View {
         switch family {
         case .accessoryInline:
-            Text(next.map { "\(time(of: $0.item, on: $0.day)) \($0.item.title)" } ?? emptyText).privacySensitive()
+            Text(next.map { "\(time(of: $0.item, on: $0.day)) \($0.item.title)" } ?? (entry.isAllowed ? emptyText : "Takvim izni yok")).privacySensitive()
         case .accessoryRectangular:
             VStack(alignment: .leading) {
                 Text(next?.item.title ?? "Takvim").font(.headline)
                 Text(next.map { time(of: $0.item, on: $0.day) } ?? emptyText).foregroundStyle(.secondary)
             }
-            .lineLimit(1)
+            .lineLimit(2)
+            .minimumScaleFactor(0.75)
             .frame(maxWidth: .infinity, alignment: .leading)
             .privacySensitive()
         case .systemMedium:
@@ -122,9 +123,12 @@ private struct CalendarWidgetView: View {
     private var emptyText: String { entry.isAllowed ? "Yaklaşan kayıt yok" : "Uygulamada Takvim'den izin ver" }
 
     private var today: some View {
-        VStack(alignment: .leading, spacing: 0) {
+        // Küçük boyda kayıtlara yer kalsın diye gün ve sayı yan yanadır.
+        let isSmall = family == .systemSmall
+        let layout = isSmall ? AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 6)) : AnyLayout(VStackLayout(alignment: .leading, spacing: 0))
+        return layout {
             Text(entry.date, format: .dateTime.weekday(.wide).locale(Self.turkish)).font(.caption.weight(.semibold)).foregroundStyle(.tint)
-            Text(entry.date, format: .dateTime.day()).font(.system(size: 34, weight: .semibold))
+            Text(entry.date, format: .dateTime.day()).font(.system(size: isSmall ? 24 : 34, weight: .semibold))
         }
         .lineLimit(1)
         .fixedSize()
@@ -134,7 +138,7 @@ private struct CalendarWidgetView: View {
     private func list(rows: Int) -> some View {
         let shown = shownDays(rows: rows)
         VStack(alignment: .leading, spacing: 4) {
-            if shown.isEmpty { Text(emptyText).font(.caption).foregroundStyle(.secondary) }
+            if shown.isEmpty { Text(emptyText).font(.caption).foregroundStyle(.secondary).lineLimit(3) }
             ForEach(shown) { day in
                 // Küçük boyda yer yok, gün kaydın yanında yazar.
                 if family != .systemSmall {
@@ -142,10 +146,9 @@ private struct CalendarWidgetView: View {
                 }
                 ForEach(day.items) { item in
                     HStack(spacing: 6) {
-                        RoundedRectangle(cornerRadius: 2).fill(item.color).frame(width: 3, height: family == .systemSmall ? 26 : 14)
                         if family == .systemSmall {
                             VStack(alignment: .leading, spacing: 0) {
-                                Text(item.title).font(.caption)
+                                Text(item.title).font(.caption).lineLimit(2).minimumScaleFactor(0.8)
                                 Text(time(of: item, on: day)).font(.caption2).foregroundStyle(.secondary)
                             }
                         } else {
@@ -154,6 +157,8 @@ private struct CalendarWidgetView: View {
                             if !item.isAllDay { Text(clock(item.start)).font(.caption2).foregroundStyle(.secondary) }
                         }
                     }
+                    .padding(.leading, 9)
+                    .overlay(alignment: .leading) { RoundedRectangle(cornerRadius: 2).fill(item.color).frame(width: 3) }
                 }
             }
             Spacer(minLength: 0)

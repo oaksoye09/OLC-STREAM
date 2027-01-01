@@ -207,7 +207,7 @@ struct FilmsView: View {
         } else if family == .accessoryRectangular {
             VStack(alignment: .leading) {
                 Label(entry.title, systemImage: "film").font(.caption2).foregroundStyle(.secondary)
-                Text(entry.films.first?.name ?? entry.emptyText).font(.headline)
+                Text(entry.films.first?.name ?? entry.emptyText).font(.headline).lineLimit(2).minimumScaleFactor(0.7)
                 if let source = entry.films.first?.source { Text(source).font(.caption) }
             }
             .lineLimit(1)
@@ -223,15 +223,13 @@ struct FilmsView: View {
             .foregroundStyle(.secondary)
         } else if family == .systemSmall, let film = entry.films.first {
             VStack(alignment: .leading, spacing: 6) {
-                Poster(film: film)
-                HStack(spacing: 4) {
-                    VStack(alignment: .leading, spacing: 0) {
-                        Text(film.name).font(.caption.weight(.semibold))
-                        if let source = film.source { Text(source).font(.caption2).foregroundStyle(.secondary) }
-                    }
-                    .lineLimit(1)
-                    Spacer(minLength: 0)
-                    stepButtons
+                // Düğmeler resmin üstündedir, filmin adına bütün genişlik kalır.
+                Poster(film: film).overlay(alignment: .bottomTrailing) {
+                    stepButtons.background(.black.opacity(0.55), in: .capsule).padding(4)
+                }
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(film.name).font(.caption.weight(.semibold)).lineLimit(2).minimumScaleFactor(0.8)
+                    if let source = film.source { Text(source).font(.caption2).foregroundStyle(.secondary).lineLimit(1) }
                 }
             }
             .widgetURL(film.link)
@@ -265,7 +263,7 @@ struct FilmsView: View {
             Image(systemName: symbol).font(.caption).padding(.horizontal, 6).padding(.vertical, 8).contentShape(.rect)
         }
         .buttonStyle(.plain)
-        .foregroundStyle(.tint)
+        .foregroundStyle(family == .systemSmall ? AnyShapeStyle(.white) : AnyShapeStyle(.tint))
         .accessibilityLabel(title)
     }
 
@@ -279,7 +277,8 @@ struct FilmsView: View {
     private func card(_ film: WidgetFeed.Title) -> some View {
         VStack(spacing: 2) {
             Poster(film: film)
-            Text(film.name).font(.caption2)
+            Text(film.name).font(.caption2).lineLimit(family == .systemLarge ? 2 : 1, reservesSpace: true).minimumScaleFactor(0.8)
+                .multilineTextAlignment(.center)
             if let source = film.source { Text(source).font(.system(size: 9)).foregroundStyle(.secondary) }
         }
         .lineLimit(1)

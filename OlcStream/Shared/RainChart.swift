@@ -34,16 +34,23 @@ struct RainChart: View {
                 }
             }
             .frame(height: height)
-            HStack {
-                ForEach(["Şimdi", "15 dk", "30 dk", "45 dk", "60 dk"], id: \.self) { label in
-                    Text(label)
-                    if label != "60 dk" { Spacer() }
-                }
+            ViewThatFits(in: .horizontal) {
+                labels(["Şimdi", "15 dk", "30 dk", "45 dk", "60 dk"])
+                labels(["Şimdi", "30 dk", "60 dk"])
             }
             .font(labelFont).foregroundStyle(.secondary)
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Self.title(rates))
+    }
+
+    private func labels(_ texts: [String]) -> some View {
+        HStack(spacing: 0) {
+            ForEach(texts, id: \.self) { label in
+                Text(label).fixedSize()
+                if label != "60 dk" { Spacer(minLength: 6) }
+            }
+        }
     }
 
     private func lines(in size: CGSize) -> some View {

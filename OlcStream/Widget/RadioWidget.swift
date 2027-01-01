@@ -389,10 +389,11 @@ private struct RadioWidgetView: View {
         case .accessoryInline:
             Label(entry.song ?? entry.station?.name ?? "Radyo", systemImage: "radio")
         case .accessoryRectangular:
-            HStack {
+            HStack(spacing: 4) {
                 playButton
-                VStack(alignment: .leading) {
+                VStack(alignment: .leading, spacing: 0) {
                     Text(entry.song ?? entry.station?.name ?? entry.tour.flatMap { RadioTour.title(of: $0.list) } ?? "Radyo").font(.headline)
+                        .lineLimit(entry.song == nil ? 3 : 2)
                     if let artist = entry.artist { Text(artist) }
                     if entry.song != nil, let station = entry.station { Text(station.name).foregroundStyle(.secondary) }
                 }
@@ -419,18 +420,18 @@ private struct RadioWidgetView: View {
                 }
                 Spacer(minLength: 0)
                 if let song = entry.song, !song.isEmpty {
-                    Text(song).font(.headline).lineLimit(2).minimumScaleFactor(0.7)
+                    Text(song).font(.headline).lineLimit(family == .systemSmall ? 3 : 2).minimumScaleFactor(0.6)
                     let artist = entry.artist.flatMap { $0.isEmpty ? nil : $0 }
                     if family == .systemSmall {
-                        Text([artist, name].compactMap(\.self).joined(separator: " · ")).font(.caption).lineLimit(2).minimumScaleFactor(0.8)
+                        Text([artist, name].compactMap(\.self).joined(separator: " · ")).font(.caption).lineLimit(2).minimumScaleFactor(0.65)
                     } else {
                         if let artist { Text(artist).font(.subheadline).lineLimit(2).minimumScaleFactor(0.8) }
                         Text(name).font(.caption).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.7)
                     }
                 } else {
-                    Text(name).font(.headline).lineLimit(2).minimumScaleFactor(0.7)
+                    Text(name).font(.headline).lineLimit(family == .systemSmall ? 3 : 2).minimumScaleFactor(0.6)
                     if entry.tour != nil {
-                        if entry.station != nil { Text(entry.list == entry.tour?.list ? tourName ?? "Radyo" : "Çalıyor").font(.caption).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.7) }
+                        if entry.station != nil { Text(entry.list == entry.tour?.list ? tourName ?? "Radyo" : "Çalıyor").font(.caption).foregroundStyle(.secondary).lineLimit(family == .systemSmall ? 2 : 1).minimumScaleFactor(0.7) }
                     } else {
                         Text(entry.isOn ? "Çalıyor" : "Radyo").font(.caption).foregroundStyle(.secondary)
                     }
