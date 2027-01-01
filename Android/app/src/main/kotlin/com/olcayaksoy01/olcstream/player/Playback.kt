@@ -340,6 +340,21 @@ class Playback(private val context: Context, private val library: Library, find:
         retry()
     }
 
+    private val skipped = HashSet<String>()
+
+    /** Duran görüntü veren hesaptan aynı kanalın başka hesaptaki yayınına geçer. Hepsi denendiyse geçmez. */
+    fun skipSource(): Boolean {
+        val now = state.value
+        skipped += now.sources.getOrNull(now.source)?.id ?: return false
+        val next = now.sources.indexOfFirst { it.id !in skipped }
+        // Kanala sonradan dönülünce yeniden denensinler.
+        if (next < 0) { skipped -= now.sources.map { it.id }.toSet(); return false }
+        chooseSource(next)
+        return true
+    }
+
+    fun picture() = container?.picture()
+
     private fun record(change: (AccountRecord) -> AccountRecord) {
         state.value.sources.getOrNull(plan?.source ?: 0)?.id?.substringBefore('/')?.let { library.record(it, change) }
     }

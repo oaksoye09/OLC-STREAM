@@ -97,6 +97,7 @@ fun AppearanceScreen(app: OlcStreamApp, navigator: Navigator) {
         SwitchRow("Türler menüsünü göster", look.showsGenres) { set { copy(showsGenres = it) } }
         CountRow("Sekmeler", null) { navigator.open(Page.Tabs) }
         CountRow("Ana sayfa tasarımı: ${look.home.title}", null) { navigator.open(Page.HomeDesigns) }
+        CountRow("Ekran tasarımı: ${look.screen.title}", null) { navigator.open(Page.ScreenDesigns) }
         CountRow("Ana sayfa düzeni", null) { navigator.open(Page.HomeRows) }
         CountRow("Uygulama simgesi", null) { navigator.open(Page.Icons) }
         if (LocalIsTv.current) {

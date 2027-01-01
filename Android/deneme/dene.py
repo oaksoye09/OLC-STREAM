@@ -246,6 +246,29 @@ def design_steps():
     appearance(); tap("^Açık$"); time.sleep(0.5); shot("tema-acik"); tap("^Carbon"); alive("temalar"); print("✓ temalar")
 
 
+def still_steps():
+    """Duran görüntü gösteren kanaldan kendiliğinden çıkılır, yeniden girilince kalınır."""
+    def playing(name): return sum(text == name for text, *_ in nodes()) >= 2
+    def wait(name, seconds):
+        end = time.time() + seconds
+        while not playing(name):
+            if time.time() > end: shot("duran-HATA"); raise AssertionError(f"Açık kanal {name} değil")
+            time.sleep(0.5)
+    tap("^Canlı$"); tap(r"^Spor  \d"); wait("Deneme Spor", 20); tap("^Deneme Duyuru$"); wait("Deneme Duyuru", 5); began = time.time(); shot("duran-goruntu")
+    wait("Deneme Spor", 40); print(f"✓ duran görüntüden {time.time() - began:.0f} sn sonra çıkıldı"); shot("duran-sonra")
+    time.sleep(4); tap("^Deneme Duyuru$"); time.sleep(20); wait("Deneme Duyuru", 1); print("✓ yeniden girilince kalındı"); alive("duran görüntü")
+
+
+def screen_steps():
+    """Canlı, Film ve Dizi'nin her tasarımı açılır, resimleri çekilir."""
+    for name in ("Sahne", "Dergi", "Zaman", "Masa", "Mozaik", "Standart"):
+        tap("^Ana sayfa$"); tap("^Ayarlar$"); open_row("^Görünüm, yazı"); open_row("^Ekran tasarımı"); open_row(f"^{name}$"); time.sleep(0.5)
+        if name == "Sahne": shot("ekran-secim")
+        back(); back(); back()
+        tap("^Canlı$"); find("^Deneme (Spor|1)", 10); time.sleep(3); shot("ekran-canli-" + name); alive("canlı " + name)
+        tap("^Film$"); find("^Film \\d|^Deneme Filmi|^Bugün eklendi", 10); time.sleep(3); shot("ekran-film-" + name); alive("film " + name); print("✓ ekran tasarımı:", name)
+
+
 def weather_steps():
     scroll_to("^Netflix$"); time.sleep(6); shot("platformlar")
     tap("^Keşfet$"); open_row("^Hava durumu"); open_row("^Yerini yaz"); write(0, "Ankara"); time.sleep(4); shot("hava-ara")
@@ -551,6 +574,20 @@ def designs_open():
         press(DOWN, DOWN); time.sleep(1); shot("tv-tasarim-" + name); alive("tasarım " + name)
 
 
+def screens_open():
+    """Televizyonda her ekran tasarımında kumanda listeye girer ve kanal açılır."""
+    for name in ("Sahne", "Dergi", "Zaman", "Masa", "Mozaik", "Standart"):
+        restart(); on("."); time.sleep(1); go(UP, "Listeleri yenile|Ne izlesem|Keşfet|Takvim|Kitaplık|^Ara$|^Ayarlar", 25); go(RIGHT, "^Ayarlar", 7); press(OK); time.sleep(2)
+        go(DOWN, "Görünüm, yazı", 25); press(OK); time.sleep(1.5); go(DOWN, "Ekran tasarımı", 30); press(OK); time.sleep(1.5)
+        for _ in range(3):
+            if re.search(f"(^|\\W){name}", focused()): break
+            try: go(RIGHT, f"(^|\\W){name}", 5); break
+            except AssertionError: press(DOWN)
+        press(OK); restart(); on("."); go(LEFT, "^Ana sayfa", 8); go(DOWN, "^Canlı"); press(OK); time.sleep(4)
+        print("✓ ekran tasarımı:", name, "→", on(".")); shot("tv-ekran-canli-" + name); press(DOWN, DOWN); shot("tv-ekran-canli2-" + name); alive("canlı " + name)
+        go(LEFT, "^Canlı", 8); go(DOWN, "^Film"); time.sleep(1); press(OK); time.sleep(3); print("  film:", on(".")); shot("tv-ekran-film-" + name); press(DOWN, DOWN); time.sleep(1); shot("tv-ekran-film2-" + name); alive("film " + name)
+
+
 def new_arrives():
     """Açılınca yeni eklenen film beklenmeden görünür, kart ve radyo kendiliğinden oynar."""
     import urllib.request
@@ -685,6 +722,7 @@ def tv_steps():
     settings_keep()
     paces_open()
     designs_open()
+    screens_open()
     new_arrives()
     idle_shows()
     phone_sends()
@@ -702,7 +740,7 @@ try:
         if os.environ.get("YALNIZ_GONDERME"):
             # Biri kalsa da ötekiler denenir.
             tv_account(); failed = []
-            for part in (designs_open, paces_open, refresh_keeps, settings_keep, new_arrives, idle_shows, phone_sends, home_fills, saver_shows):
+            for part in (screens_open, designs_open, paces_open, refresh_keeps, settings_keep, new_arrives, idle_shows, phone_sends, home_fills, saver_shows):
                 try: part()
                 except (AssertionError, IndexError, OSError) as error:
                     failed.append(part.__name__); shot("HATA-" + part.__name__); print("HATA:", part.__name__, repr(error)[:1500])
@@ -713,7 +751,7 @@ try:
         # Bölümler birbirine bağlı değildir: biri kalsa da ötekiler denenir.
         failed = []
         only = [name for name in os.environ.get("BOLUMLER", "").split() if name]
-        for part in (film_steps, series_steps, home_steps, window_steps, settings_steps, discover_steps, live_steps, *((saver_shows,) if int(shell("getprop", "ro.build.version.sdk")) < 29 else ()), player_steps, design_steps, look_steps, weather_steps, widget_steps, backup_steps, phone_backup_steps, opening_steps, wide_steps):
+        for part in (film_steps, series_steps, home_steps, window_steps, settings_steps, discover_steps, live_steps, still_steps, screen_steps, *((saver_shows,) if int(shell("getprop", "ro.build.version.sdk")) < 29 else ()), player_steps, design_steps, look_steps, weather_steps, widget_steps, backup_steps, phone_backup_steps, opening_steps, wide_steps):
             if only and part.__name__ not in only: continue
             restart()
             try: part()

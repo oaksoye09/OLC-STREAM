@@ -17,6 +17,7 @@ import com.olcayaksoy01.olcstream.core.FilmFeed
 import com.olcayaksoy01.olcstream.core.Front
 import com.olcayaksoy01.olcstream.core.Gathered
 import com.olcayaksoy01.olcstream.core.HomeDesign
+import com.olcayaksoy01.olcstream.core.ScreenDesign
 import com.olcayaksoy01.olcstream.core.Http
 import com.olcayaksoy01.olcstream.core.IconPace
 import com.olcayaksoy01.olcstream.core.LiveGroup
@@ -110,6 +111,7 @@ data class Look(
     /** Televizyonda uygulama açıkken beş dakika tuşa basılmazsa ekran koruyucu çıkar. */ val rests: Boolean = true,
     val opensWithFilm: Boolean = true, val showsGenres: Boolean = true, val clock: Boolean = true, val playerWeather: Boolean = true, val radioEverywhere: Boolean = true,
     val home: HomeDesign = HomeDesign.Standard, /** Tema ya da arka plan renginin kimliği, boşsa uygulamanın kendi renkleri. */ val palette: String = "",
+    /** Canlı, Film ve Dizi ekranları. */ val screen: ScreenDesign = ScreenDesign.Standard,
 ) {
     /** Seçilen simgenin kendisi, "her zaman koyu" açıksa koyu hâli. */
     val shownIcon get() = if (iconAlwaysDark && !icon.startsWith("tema_")) icon + "_koyu" else icon
@@ -127,6 +129,7 @@ data class Look(
             clock = switch("yayindaSaat", clock), radioEverywhere = switch("radyoHerSekmede", radioEverywhere),
             palette = (settings["tema"] as? String)?.let { Palette.find(it).id } ?: palette,
             home = HomeDesign.entries.firstOrNull { it.phone == text("anaSayfaTasarimi") } ?: home,
+            screen = ScreenDesign.entries.firstOrNull { it.phone == text("ekranTasarimi") } ?: screen,
             iconHours = (settings["simgeSuresi"] as? Number)?.toInt()?.takeIf { it in IconPace.hours } ?: iconHours,
             iconsInOrder = text("simgeDegisimi")?.let { it == IconPace.Mode.InOrder.phone } ?: iconsInOrder)
     }

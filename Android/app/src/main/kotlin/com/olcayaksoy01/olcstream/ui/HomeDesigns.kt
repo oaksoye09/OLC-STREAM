@@ -100,10 +100,13 @@ private val PageColors = listOf(Maroon, Color(0xFF14294D), Color(0xFF123830), Co
 
 /** Zemini koyu tasarımlar açık temada da açık renk yazıyla çizilir. */
 @Composable
-fun DesignTheme(design: HomeDesign, settings: Settings, look: Look, content: @Composable () -> Unit) {
-    if (!design.isDark) { content(); return }
+fun DesignTheme(design: HomeDesign, settings: Settings, look: Look, content: @Composable () -> Unit) = FixedTheme(if (design.isDark) true else null, settings, look, content)
+
+@Composable
+fun FixedTheme(isDark: Boolean?, settings: Settings, look: Look, content: @Composable () -> Unit) {
+    if (isDark == null) { content(); return }
     val density = LocalDensity.current
-    OlcTheme(settings, look, isDark = true) { CompositionLocalProvider(LocalDensity provides density, LocalContentColor provides Color.White, content = content) }
+    OlcTheme(settings, look, isDark) { CompositionLocalProvider(LocalDensity provides density, LocalContentColor provides if (isDark) Color.White else Color.Black, content = content) }
 }
 
 /** Sayfanın ilk zemini. Kapak ve Sayfa onu sonra değiştirir. */
@@ -217,7 +220,7 @@ private fun WideCover(item: MediaItem, modifier: Modifier, first: Boolean, onOpe
 }
 
 /** Afişin genel rengi. Üstüne beyaz yazı gelebilsin diye koyultulur. */
-private suspend fun posterColor(context: android.content.Context, url: String): Color? = withContext(Dispatchers.Default) {
+internal suspend fun posterColor(context: android.content.Context, url: String): Color? = withContext(Dispatchers.Default) {
     val request = ImageRequest.Builder(context).data(url).size(40).precision(Precision.INEXACT).allowHardware(false).build()
     val picture = (context.imageLoader.execute(request) as? SuccessResult)?.image?.toBitmap() ?: return@withContext null
     val pixel = Bitmap.createScaledBitmap(Bitmap.createScaledBitmap(picture, 8, 8, true), 1, 1, true).getPixel(0, 0)
@@ -388,8 +391,8 @@ fun PlatformsScreen(app: OlcStreamApp, navigator: Navigator) {
 
 // Tasarımın küçük çizimleriyle seçildiği sayfa.
 
-private val Blue = Brush.verticalGradient(listOf(Color(0xFF213873), Color(0xFF6187B8), Color(0xFF0F1A33)))
-private val Orange = Brush.verticalGradient(listOf(Color(0xFF521C33), Color(0xFFD16B40), Color(0xFF29121A)))
+internal val Blue = Brush.verticalGradient(listOf(Color(0xFF213873), Color(0xFF6187B8), Color(0xFF0F1A33)))
+internal val Orange = Brush.verticalGradient(listOf(Color(0xFF521C33), Color(0xFFD16B40), Color(0xFF29121A)))
 
 @Composable
 fun HomeDesignScreen(app: OlcStreamApp, navigator: Navigator) {

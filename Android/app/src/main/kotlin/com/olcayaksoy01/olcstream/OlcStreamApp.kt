@@ -57,6 +57,7 @@ class OlcStreamApp : Application(), SingletonImageLoader.Factory {
     val sports by lazy { SportsStore(this, library, MainScope()) }
     val extras by lazy { Extras(this, library) }
     val notifier by lazy { Notifier(this) }
+    val stills = com.olcayaksoy01.olcstream.player.Stills()
     val downloads by lazy { Downloads(this, library) }
     val backup by lazy { BackupStore(this) }
     val tvHome by lazy { com.olcayaksoy01.olcstream.data.TvHome(this) }

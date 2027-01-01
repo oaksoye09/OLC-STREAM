@@ -83,16 +83,16 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 /** Yana kayan seçenekler. Kumandayla da gezilir. */
 @Composable
 fun <T> Choices(title: String, all: List<T>, selected: T, name: (T) -> String, pick: (T) -> Unit) = Column {
-    Text(title, Modifier.padding(start = 4.dp, top = 8.dp), fontSize = 14.sp, fontWeight = FontWeight.Medium)
+    Text(title, Modifier.padding(start = 4.dp, top = 8.dp), fontSize = 16.sp, fontWeight = FontWeight.Medium)
     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { items(all) { FilterChip(it == selected, { pick(it) }, { Text(name(it), maxLines = 1) }, Modifier.tvFocus(ChipShape)) } }
 }
 
 /** Eksi ve artıyla değişen sayı. */
 @Composable
 fun StepRow(title: String, text: String, value: Int, range: IntRange, step: Int = 1, pick: (Int) -> Unit) = Row(Modifier.fillMaxWidth().padding(start = 4.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-    Text(title, Modifier.weight(1f), fontSize = 15.sp)
+    Text(title, Modifier.weight(1f), fontSize = 16.sp)
     FilterChip(false, { pick((value - step).coerceIn(range)) }, { Text("−", fontSize = 18.sp) }, Modifier.tvFocus(ChipShape))
-    Text(text, Modifier.padding(horizontal = 10.dp), fontSize = 15.sp, fontWeight = FontWeight.Medium)
+    Text(text, Modifier.padding(horizontal = 10.dp), fontSize = 16.sp, fontWeight = FontWeight.Medium)
     FilterChip(false, { pick((value + step).coerceIn(range)) }, { Text("+", fontSize = 18.sp) }, Modifier.tvFocus(ChipShape))
 }
 

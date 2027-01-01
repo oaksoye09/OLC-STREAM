@@ -106,7 +106,7 @@ fun Hint(text: String) = Text(text, Modifier.padding(horizontal = 4.dp), fontSiz
 @Composable
 fun SwitchRow(title: String, isOn: Boolean, change: (Boolean) -> Unit) {
     FramedCard(onClick = { change(!isOn) }) {
-        Text(title, Modifier.weight(1f))
+        Text(title, Modifier.weight(1f), fontSize = 16.sp)
         Switch(isOn, null)
     }
 }

@@ -237,6 +237,7 @@ private fun Content(app: OlcStreamApp, navigator: Navigator, holder: SaveableSta
             Page.TitleSettings -> TitleSettingsScreen(app, navigator)
             Page.HomeRows -> HomeRowsScreen(app, navigator)
             Page.HomeDesigns -> HomeDesignScreen(app, navigator)
+            Page.ScreenDesigns -> ScreenDesignScreen(app, navigator)
             Page.Backgrounds -> BackgroundScreen(app, navigator)
             Page.Platforms -> PlatformsScreen(app, navigator)
             Page.Guide -> GuideScreen(app, navigator)

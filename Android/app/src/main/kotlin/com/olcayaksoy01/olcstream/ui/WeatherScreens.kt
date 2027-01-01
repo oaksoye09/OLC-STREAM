@@ -1,5 +1,4 @@
 package com.olcayaksoy01.olcstream.ui
-
 import android.Manifest
 import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -7,6 +6,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -28,6 +28,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.CloudOff
@@ -57,6 +58,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -67,6 +69,8 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
@@ -262,36 +266,90 @@ private fun Hourly(details: WeatherDetails, state: WeatherState) = Column {
     }
 }
 
+/** Günlerin en yüksek ve en düşük çizgisi. Güne dokununca, telefonda parmak yana kayınca, televizyonda kumanda üstüne gelince o gün seçilir. */
 @Composable
-private fun Days(details: WeatherDetails, feels: Boolean) = Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-    ListTitle("10 günlük tahmin")
-    val lowest = details.days.minOfOrNull { it.low } ?: 0.0
-    val highest = details.days.maxOfOrNull { it.high } ?: 1.0
-    var open by remember { mutableStateOf<Long?>(null) }
-    val color = MaterialTheme.colorScheme.primary
-    val track = MaterialTheme.colorScheme.surfaceVariant
-    for (day in details.days) FramedCard(onClick = { open = if (open == day.start) null else day.start }) {
-        Column(Modifier.fillMaxWidth()) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(day.start.dayTitle(details.zone), Modifier.weight(1f), maxLines = 1)
-                Text(day.chance?.takeIf { it >= 10 }?.let { "%$it" }.orEmpty(), Modifier.width(40.dp), fontSize = 13.sp, color = color, textAlign = TextAlign.End)
-                Text(day.weather.symbol, fontSize = 22.sp)
-                Text("${(day.feelsLow.takeIf { feels } ?: day.low).whole()}°", Modifier.width(34.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.End)
-                Canvas(Modifier.width(70.dp).height(6.dp)) {
-                    fun x(value: Double) = ((value - lowest) / max(1.0, highest - lowest) * size.width).toFloat()
-                    val middle = size.height / 2
-                    drawLine(track, Offset(0f, middle), Offset(size.width, middle), size.height, StrokeCap.Round)
-                    drawLine(color, Offset(x(day.low), middle), Offset(x(day.high), middle), size.height, StrokeCap.Round)
+private fun Days(details: WeatherDetails, feels: Boolean) {
+    val days = details.days
+    if (days.isEmpty()) return
+    fun high(day: WeatherDetails.Day) = day.feelsHigh.takeIf { feels } ?: day.high
+    fun low(day: WeatherDetails.Day) = day.feelsLow.takeIf { feels } ?: day.low
+    var chosen by remember(days.size) { mutableIntStateOf(0) }
+    val colors = MaterialTheme.colorScheme
+    val top = days.maxOf(::high)
+    val span = max(1.0, top - days.minOf(::low))
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        ListTitle("10 günlük tahmin")
+        Box(Modifier.fillMaxWidth().clip(CardShape).background(colors.surfaceContainer).padding(vertical = 10.dp, horizontal = 6.dp).pointerInput(days.size) { detectHorizontalDragGestures { change, _ -> chosen = (change.position.x / size.width * days.size).toInt().coerceIn(days.indices) } }) {
+            Row {
+                days.forEachIndexed { index, day ->
+                    val isChosen = index == chosen
+                    Column(
+                        Modifier.weight(1f).onFocusChanged { if (it.isFocused) chosen = index }.tap(DayShape) { chosen = index }.semantics { selected = isChosen }
+                            .background(if (isChosen) colors.onSurface.copy(alpha = 0.16f) else Color.Transparent, DayShape).padding(vertical = 8.dp), Arrangement.spacedBy(4.dp), Alignment.CenterHorizontally) {
+                        Text(day.weather.symbol, fontSize = 17.sp)
+                        Text("${high(day).whole()}°", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                        Box(Modifier.height(DAY_LINES.dp))
+                        Text("${low(day).whole()}°", fontSize = 14.sp, color = colors.onSurfaceVariant)
+                        Text(if (index == 0) "Bgn" else day.start.at(details.zone).format(shortDay), fontSize = 12.sp, maxLines = 1, color = if (isChosen) colors.onSurface else colors.onSurfaceVariant, fontWeight = if (isChosen) FontWeight.Bold else FontWeight.Normal)
+                    }
                 }
-                Text("${(day.feelsHigh.takeIf { feels } ?: day.high).whole()}°", Modifier.width(34.dp), fontWeight = FontWeight.SemiBold)
             }
-            if (open == day.start) Small(listOfNotNull(
-                day.start.at(details.zone).format(dayMonth), day.weather.summary.ifEmpty { null }, day.rain?.takeIf { it > 0 }?.let { String.format(turkish, "Yağış %.1f mm", it) },
-                day.gust?.let { "Hamle saatte ${it.whole()} km" }, day.uv?.let { "UV ${it.whole()} (${WeatherDetails.uvLevel(it)})" },
-                day.sunrise?.let { "Gün doğumu ${it.clock(details.zone)}" }, day.sunset?.let { "batımı ${it.clock(details.zone)}" }).joinToString(", "), Modifier.padding(top = 6.dp))
+            val warm = colors.primary
+            val cold = colors.onSurfaceVariant
+            // Sıcaklıkların yazıları üstte ve altta, çizgiler aradaki boşlukta durur.
+            Canvas(Modifier.matchParentSize().padding(top = 8.dp + 52.dp, bottom = 8.dp + 46.dp)) {
+                fun line(value: (WeatherDetails.Day) -> Double, color: Color) {
+                    val points = days.mapIndexed { index, day -> Offset(size.width * (index + 0.5f) / days.size, ((top - value(day)) / span * size.height).toFloat()) }
+                    points.zipWithNext { from, to -> drawLine(color, from, to, 2.dp.toPx(), StrokeCap.Round) }
+                    for (point in points) drawCircle(color, 3.dp.toPx(), point)
+                }
+                line(::high, warm)
+                line(::low, cold)
+            }
         }
+        ChosenDay(details, days[chosen], feels, days.minOf(::low), top)
     }
 }
+
+/** Grafikte seçilen günün bilgileri. Bilinmeyen satır görünmez. */
+@Composable
+private fun ChosenDay(details: WeatherDetails, day: WeatherDetails.Day, feels: Boolean, lowest: Double, highest: Double) = FramedCard {
+    val colors = MaterialTheme.colorScheme
+    val zone = details.zone
+    val low = day.feelsLow.takeIf { feels } ?: day.low
+    val high = day.feelsHigh.takeIf { feels } ?: day.high
+    Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(day.weather.symbol, fontSize = 34.sp)
+            Column(Modifier.weight(1f)) {
+                val date = day.start.at(zone)
+                Text((if (date.toLocalDate() == LocalDate.now(zone)) "Bugün, " else "") + date.format(fullDay), fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                Small(day.weather.summary)
+            }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("${low.whole()}°", color = colors.onSurfaceVariant)
+            Canvas(Modifier.weight(1f).height(6.dp)) {
+                fun x(value: Double) = ((value - lowest) / max(1.0, highest - lowest)).toFloat().coerceIn(0f, 1f) * size.width
+                val middle = size.height / 2
+                drawLine(colors.surfaceVariant, Offset(0f, middle), Offset(size.width, middle), size.height, StrokeCap.Round)
+                drawLine(colors.primary, Offset(x(low), middle), Offset(x(high), middle), size.height, StrokeCap.Round)
+            }
+            Text("${high.whole()}°", fontWeight = FontWeight.SemiBold)
+        }
+        val others = if (feels) day.low to day.high else if (day.feelsLow != null && day.feelsHigh != null) day.feelsLow to day.feelsHigh else null
+        for ((title, value) in listOfNotNull(
+            others?.let { (if (feels) "Gerçek" else "Hissedilen") to "${it.first.whole()}° / ${it.second.whole()}°" }, day.chance?.let { "Yağış olasılığı" to "%$it" },
+            day.rain?.let { "Yağış" to String.format(turkish, "%.1f mm", it) }, day.gust?.let { "Ani rüzgâr" to "${it.whole()} km/sa" }, day.uv?.let { "En yüksek UV" to "${it.whole()} (${WeatherDetails.uvLevel(it)})" },
+            day.sunrise?.let { "Gün doğumu" to it.clock(zone) }, day.sunset?.let { "Gün batımı" to it.clock(zone) }, (day.start + 12 * 3600).let { "Ay" to "${MoonPhase.at(it).symbol} ${MoonPhase.at(it).title}" }))
+            Row { Text(title, Modifier.weight(1f), fontSize = 16.sp, color = colors.onSurfaceVariant); Text(value, fontSize = 16.sp) }
+    }
+}
+
+private val fullDay = DateTimeFormatter.ofPattern("d MMMM EEEE", turkish)
+private const val DAY_LINES = 84
+private val DayShape = RoundedCornerShape(12.dp)
+private val shortDay = DateTimeFormatter.ofPattern("EEE", turkish)
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable

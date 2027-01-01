@@ -74,6 +74,7 @@ sealed interface Page {
     data object TitleSettings : Page
     data object HomeRows : Page
     data object HomeDesigns : Page
+    data object ScreenDesigns : Page
     data object Backgrounds : Page
     data object Platforms : Page
     data object ChildSettings : Page

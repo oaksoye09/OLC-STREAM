@@ -1,4 +1,5 @@
 package com.olcayaksoy01.olcstream.ui
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -61,6 +62,7 @@ import com.olcayaksoy01.olcstream.core.Episode
 import com.olcayaksoy01.olcstream.core.MediaItem
 import com.olcayaksoy01.olcstream.core.MediaKind
 import com.olcayaksoy01.olcstream.core.ProviderTitle
+import com.olcayaksoy01.olcstream.core.ScreenDesign
 import com.olcayaksoy01.olcstream.core.SourceException
 import com.olcayaksoy01.olcstream.core.TitleInfo
 import com.olcayaksoy01.olcstream.core.WebVideo
@@ -73,6 +75,17 @@ fun LibraryScreen(app: OlcStreamApp, navigator: Navigator, kind: MediaKind) {
     val catalog by app.library.catalog(kind).collectAsStateWithLifecycle()
     val isTv = LocalIsTv.current
     val look = LocalLook.current
+    val settings by app.library.settings.collectAsStateWithLifecycle()
+    val design = look.screen
+    if (design != ScreenDesign.Standard && !catalog.isEmpty) {
+        FixedTheme(design.isDark, settings, look) {
+            Column(Modifier.fillMaxSize().background(screenGround(design))) {
+                TopBar(if (kind == MediaKind.Movie) "Filmler" else "Diziler") { BarButton(Icons.Rounded.Search, "Ara") { navigator.open(Page.Search) } }
+                FilmDesigned(app, design, kind, catalog, look.showsGenres, Modifier.weight(1f), navigator::open)
+            }
+        }
+        return
+    }
     Column(Modifier.fillMaxSize()) {
         TopBar(if (kind == MediaKind.Movie) "Filmler" else "Diziler") { BarButton(Icons.Rounded.Search, "Ara") { navigator.open(Page.Search) } }
         // Listeler okunurken son eklenenler hemen görünür.

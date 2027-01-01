@@ -1,4 +1,7 @@
 package com.olcayaksoy01.olcstream.ui
+
+import android.widget.Toast
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -57,6 +60,7 @@ import com.olcayaksoy01.olcstream.core.LiveGroup
 import com.olcayaksoy01.olcstream.core.MediaItem
 import com.olcayaksoy01.olcstream.core.MediaKind
 import com.olcayaksoy01.olcstream.core.Programme
+import com.olcayaksoy01.olcstream.core.ScreenDesign
 import com.olcayaksoy01.olcstream.core.has
 import com.olcayaksoy01.olcstream.core.placeOf
 import com.olcayaksoy01.olcstream.data.OrderMode
@@ -102,7 +106,10 @@ fun LiveScreen(app: OlcStreamApp, navigator: Navigator, isFull: Boolean, openWin
     val arranged = remember(section, order) { if (section != null && isOwnSection) order.arranged(section) else section?.items.orEmpty() }
     val channels by rememberUpdatedState(arranged)
 
+    // Duran görüntüden gidilen yöne doğru çıkılır.
+    val direction = remember { intArrayOf(1) }
     fun step(by: Int) {
+        direction[0] = if (by < 0) -1 else 1
         val list = channels
         if (list.isEmpty()) return
         val index = list.placeOf(app.playback.state.value.item?.id)
@@ -116,6 +123,16 @@ fun LiveScreen(app: OlcStreamApp, navigator: Navigator, isFull: Boolean, openWin
         // Kanallar arasında hızlı gezerken her birinin akışı sorulmaz.
         delay(700)
         while (true) { programmes = library.programmes(item); delay(5 * 60_000) }
+    }
+    // Duran duyuru gösteren kanalda beklenmez: önce aynı kanalın başka yayını, yoksa sıradaki kanal.
+    LaunchedEffect(playingId, play.source, play.status) {
+        val channel = play.item ?: return@LaunchedEffect
+        if (playingId == null || play.isFree || play.status != Status.Playing || app.stills.isKnown(channel.id) || catalog.liveSections.firstOrNull { it.id == LiveGroup.Radio.name }?.items?.has(channel.id) == true) return@LaunchedEffect
+        if (!app.stills.watch(app.playback)) return@LaunchedEffect
+        if (app.playback.skipSource()) return@LaunchedEffect
+        if (!app.stills.found(channel.id)) return@LaunchedEffect
+        Toast.makeText(app, "${channel.name} duran bir görüntü gösteriyor, sıradakine geçildi. Kalmak için ona yeniden gir.", Toast.LENGTH_LONG).show()
+        step(direction[0])
     }
     val now = rememberSeconds()
     val current = programmes.firstOrNull { now in it.start until it.end }
@@ -140,7 +157,18 @@ fun LiveScreen(app: OlcStreamApp, navigator: Navigator, isFull: Boolean, openWin
         return
     }
 
+    fun choose(chip: Catalog.Section) {
+        navigator.liveSection = chip.id
+        library.updateOptions { it.copy(lastSection = chip.id) }
+        if (settings.startsChannel && chip.id != LiveGroup.Radio.name && !chip.items.has(playingId)) {
+            val list = if (chip.id == FAVORITES || chip.id == RECENTS) chip.items else order.arranged(chip)
+            // Az önce duran duyuru gösteren kanalla başlanmaz.
+            app.playback.playChannel(list.asSequence().take(20).firstOrNull { !app.stills.isKnown(it.id) } ?: list.first())
+        }
+    }
     val chipCount = growing(chips.size, 3, isReturning = false)
+    // Radyolar her tasarımda kendi listesiyle görünür.
+    val design = LocalLook.current.screen.takeIf { section != null && section.id != LiveGroup.Radio.name } ?: ScreenDesign.Standard
     val list: @Composable (Modifier, Boolean) -> Unit = { modifier, showsPlayer ->
         Column(modifier) {
             if (!showsPlayer) TopBar("Canlı") {
@@ -150,36 +178,39 @@ fun LiveScreen(app: OlcStreamApp, navigator: Navigator, isFull: Boolean, openWin
                 BarButton(Icons.Rounded.CalendarViewDay, "TV rehberi") { navigator.open(Page.Guide) }
                 BarButton(Icons.Rounded.Search, "Ara") { navigator.open(Page.Search) }
             }
+            // Televizyonda açık kanala bir daha basınca tam ekran olur.
+            val openChannel = { channel: MediaItem -> direction[0] = 1; if (isTv && channel.id == playingId && play.status != Status.Failed) navigator.isFull = true else app.playback.playChannel(channel) }
+            val header: (@Composable () -> Unit)? = if (section == null) null else if (isOwnSection) ({ OrderChips(app, navigator, section) }) else if (section.id == RECENTS) ({ HistoryButton(app, listOf(MediaKind.Live)) }) else null
+            if (section != null && design != ScreenDesign.Standard) {
+                val stars = remember(own) { own.mapTo(HashSet()) { it.id } }
+                val buttons = remember(chips) { chips.map { ScreenChip(it.id, it.title, if (it.id == RECENTS) null else it.items.size) } }
+                ScreenDesigned(app, design, buttons, ScreenPage(section.id, section.title, arranged, playingId, stars, header, library::toggleFavorite, openChannel), Modifier.weight(1f)) { id -> chips.firstOrNull { it.id == id }?.let(::choose) }
+                return@Column
+            }
             LazyRow(contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(chips.take(chipCount), key = { it.id }) { chip ->
-                    FilterChip(chip.id == section?.id, {
-                        if (chip.id != section?.id) {
-                            navigator.liveSection = chip.id
-                            library.updateOptions { it.copy(lastSection = chip.id) }
-                            if (settings.startsChannel && chip.id != LiveGroup.Radio.name && !chip.items.has(playingId)) app.playback.playChannel((if (chip.id == FAVORITES || chip.id == RECENTS) chip.items else order.arranged(chip)).first())
-                        }
-                    }, { Text(chip.title + if (chip.id == RECENTS) "" else "  ${chip.items.size}", maxLines = 1) }, Modifier.tvFocus(ChipShape))
+                    FilterChip(chip.id == section?.id, { if (chip.id != section?.id) choose(chip) }, { Text(chip.title + if (chip.id == RECENTS) "" else "  ${chip.items.size}", maxLines = 1) }, Modifier.tvFocus(ChipShape))
                 }
             }
-            if (section == null) EmptyLibrary(app, navigator, "kanal") else key(section.id) { ChannelList(app, section.id, arranged, playingId, own, header = if (isOwnSection) ({ OrderChips(app, navigator, section) }) else if (section.id == RECENTS) ({ HistoryButton(app, listOf(MediaKind.Live)) }) else null) { channel ->
-                // Televizyonda açık kanala bir daha basınca tam ekran olur.
-                if (isTv && channel.id == playingId && play.status != Status.Failed) navigator.isFull = true else app.playback.playChannel(channel)
-            } }
+            if (section == null) EmptyLibrary(app, navigator, "kanal") else key(section.id) { ChannelList(app, section.id, arranged, playingId, own, header, openChannel) }
         }
     }
 
-    if (LocalConfiguration.current.screenWidthDp >= 700) Row(Modifier.fillMaxSize()) {
+    FixedTheme(design.isDark, settings, LocalLook.current) {
+    val page = if (design == ScreenDesign.Standard) Modifier.fillMaxSize() else Modifier.fillMaxSize().background(screenGround(design))
+    if (LocalConfiguration.current.screenWidthDp >= 700) Row(page) {
         list(Modifier.weight(0.42f).fillMaxHeight().then(if (isOn) Modifier.statusBarsPadding() else Modifier), isOn)
         if (isOn) Column(Modifier.weight(0.58f).statusBarsPadding().padding(end = 12.dp, top = 8.dp)) {
             player(Modifier.fillMaxWidth().aspectRatio(16 / 9f).clip(CardShape), false)
             ProgrammeCard(app, play.item, programmes, now, own)
         }
-    } else Column(Modifier.fillMaxSize()) {
+    } else Column(page) {
         if (isOn) Column(Modifier.statusBarsPadding()) {
             player(Modifier.padding(horizontal = 12.dp, vertical = 6.dp).fillMaxWidth().aspectRatio(16 / 9f).clip(CardShape), false)
             ProgrammeCard(app, play.item, programmes, now, own)
         }
         list(Modifier.weight(1f), isOn)
+    }
     }
 }
 
