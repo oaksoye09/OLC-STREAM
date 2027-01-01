@@ -12,10 +12,12 @@ struct YouTubePlayer: UIViewRepresentable {
     let onFailure: () -> Void
     /// Oynatıcıdaki YouTube bağlantılarına dokununca çağrılır.
     let openPage: (URL) -> Void
+    /// Video sonuna gelince çağrılır.
+    var onEnd: () -> Void = {}
     /// Görüntü gerçekten başlayınca çağrılır.
     var onPlaying: () -> Void = {}
 
-    func makeCoordinator() -> Coordinator { Coordinator(onFailure: onFailure, openPage: openPage, onPlaying: onPlaying) }
+    func makeCoordinator() -> Coordinator { Coordinator(onFailure: onFailure, openPage: openPage, onEnd: onEnd, onPlaying: onPlaying) }
 
     func makeUIView(context: Context) -> WKWebView {
         // Sessiz moddayken de ses gelsin.
@@ -58,12 +60,14 @@ struct YouTubePlayer: UIViewRepresentable {
         var video: WebVideo?
         private let onFailure: () -> Void
         private let openPage: (URL) -> Void
+        private let onEnd: () -> Void
         private let onPlaying: () -> Void
         private var isLoaded = false
 
-        init(onFailure: @escaping () -> Void, openPage: @escaping (URL) -> Void, onPlaying: @escaping () -> Void) {
+        init(onFailure: @escaping () -> Void, openPage: @escaping (URL) -> Void, onEnd: @escaping () -> Void, onPlaying: @escaping () -> Void) {
             self.onFailure = onFailure
             self.openPage = openPage
+            self.onEnd = onEnd
             self.onPlaying = onPlaying
         }
 
@@ -81,6 +85,7 @@ struct YouTubePlayer: UIViewRepresentable {
             _ userContentController: WKUserContentController, didReceive message: WKScriptMessage
         ) {
             if let video, message.body as? String == "playing:\(video.id)" { return onPlaying() }
+            if let video, message.body as? String == "ended:\(video.id)" { return onEnd() }
             // Önceki videonun gecikmiş hatası yenisine yazılmaz.
             guard message.body as? String == video?.id else { return }
             onFailure()
@@ -135,7 +140,10 @@ struct YouTubePlayer: UIViewRepresentable {
                 },
                 onStateChange: function (event) {
                     if (event.data === YT.PlayerState.PLAYING) window.webkit.messageHandlers.olcstream.postMessage("playing:" + wanted);
-                    if (event.data === YT.PlayerState.ENDED && channel) useChannel();
+                    if (event.data === YT.PlayerState.ENDED) {
+                        if (channel) useChannel();
+                        else window.webkit.messageHandlers.olcstream.postMessage("ended:" + wanted);
+                    }
                 },
                 onError: function () {
                     if (channel) useChannel();

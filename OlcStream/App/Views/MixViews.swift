@@ -44,6 +44,8 @@ struct MixCarousel<Item: Identifiable, Accessory: View, Card: View>: View where 
     var holdsOnCard = false
     /// Sekmeye her dönüşte sıradaki kartla başlanır, gösterilenler bir sonraki açılışta sona kalır.
     var startsFresh = false
+    /// Canlı yayın gibi sonu olmayan kartlar.
+    var endless: Set<String> = []
     /// Sekmeden çıkmadan önce karttaki yayın oynadı.
     @State private var hasPlayed = false
     @ViewBuilder let accessory: Accessory
@@ -191,20 +193,24 @@ struct MixCarousel<Item: Identifiable, Accessory: View, Card: View>: View where 
 
     private func waitForTurn(from current: String?, in ids: [String]) async {
         guard isActive, !rests, !isStaying, ids.count > 1 else { return }
-        if chosenSeconds != CardDuration.automatic, waitsForPlayback {
-            // Açılmayan yayının önünde 8 saniyeden çok beklenmez.
-            for _ in 0..<80 {
+        if waitsForPlayback {
+            // Açılmayan yayının önünde 8 saniyeden çok beklenmez. "Bitince" seçiliyse geç açılan filme de süre tanınır.
+            for _ in 0..<(chosenSeconds == CardDuration.untilEnd ? 200 : 80) {
                 if started == current { break }
                 guard (try? await Task.sleep(for: .milliseconds(100))) != nil else { return }
             }
         }
-        if chosenSeconds == CardDuration.untilSongEnds, waitsForPlayback {
-            guard await RadioPlayer.shared.waitForSongEnd() else { return }
-            return advance(from: current, in: ids)
+        if chosenSeconds == CardDuration.untilEnd, waitsForPlayback {
+            if section == .radio {
+                guard await RadioPlayer.shared.waitForSongEnd() else { return }
+                return advance(from: current, in: ids)
+            }
+            // Bitince `channelPreviewFailed` gelir ve geçilir.
+            if started == current, !endless.contains(current ?? "") { return }
         }
         let wait: Duration = switch chosenSeconds {
         // Sessiz kartta saatlerce kalınmaz.
-        case CardDuration.random where waitsForPlayback: .seconds(RadioTour.randomSeconds())
+        case CardDuration.random where waitsForPlayback, CardDuration.untilEnd where waitsForPlayback: .seconds(RadioTour.randomSeconds())
         case 1...: .seconds(chosenSeconds)
         default: pause
         }
@@ -373,25 +379,32 @@ enum CardDuration {
     static let automatic = 0
     /// Kartlar bu bölümde kendiliğinden değişmez.
     static let off = -1
-    /// Yalnızca radyoda, widget'takiyle aynı: her radyoya listedeki sürelerden rastgele biri.
+    /// Her karta listedeki sürelerden rastgele biri. Radyo widget'ındakiyle aynı.
     static let random = -2
-    /// Yalnızca radyoda: çalan şarkı bitince geçilir.
-    static let untilSongEnds = -3
+    /// Çalan şarkı, film, bölüm veya video bitince geçilir.
+    static let untilEnd = -3
     static let choices = [5, 10, 20, 30, 45, 60, 120, 180, 300, 600, 1800, 2700, 3600, 7200, 10800, 14400, 18000, 28800]
 
     static func options(in section: CardSection) -> [Int] {
-        [off] + (section == .radio ? [random, untilSongEnds] : [automatic]) + choices
+        // Kamera yayını bitmez.
+        (section == .camera ? [off, random] : [off, random, untilEnd]) + choices
     }
 
     /// Seçim yapılmadıysa geçerli olan.
-    static func standard(in section: CardSection) -> Int { section == .radio ? random : automatic }
+    static let standard = random
 
-    static func title(_ seconds: Int) -> String {
+    static func title(_ seconds: Int, in section: CardSection) -> String {
         switch seconds {
         case off: "Kapalı"
-        case automatic: "Otomatik"
-        case random: "Otomatik (rastgele)"
-        case untilSongEnds: "Otomatik (şarkı bitince)"
+        case automatic, random: "Otomatik (rastgele)"
+        case untilEnd:
+            switch section {
+            case .radio: "Otomatik (şarkı bitince)"
+            case .movie: "Otomatik (film bitince)"
+            case .series: "Otomatik (bölüm bitince)"
+            case .discover: "Otomatik (video bitince)"
+            default: "Otomatik (program bitince)"
+            }
         case 3600...: "\(seconds / 3600) saat"
         case 60...: "\(seconds / 60) dakika"
         default: "\(seconds) saniye"
@@ -411,17 +424,18 @@ enum CardDuration {
         UserDefaults.standard.set(all.rawValue, forKey: CardDurations.key)
     }
 
-    private static func chosen(in section: CardSection) -> Int {
+    static func chosen(in section: CardSection) -> Int {
         (UserDefaults.standard.string(forKey: CardDurations.key).flatMap(CardDurations.init(rawValue:)) ?? CardDurations())[section]
     }
 
     static func isOff(in section: CardSection) -> Bool { chosen(in: section) == off }
-    static func endsWithSong(in section: CardSection) -> Bool { chosen(in: section) == untilSongEnds }
+    static func waitsForEnd(in section: CardSection) -> Bool { chosen(in: section) == untilEnd }
 
     /// Kullanıcı bu bölüme süre seçmediyse `standard`.
     static func seconds(in section: CardSection, or standard: Double) -> Double {
         let chosen = chosen(in: section)
-        if chosen == random { return RadioTour.randomSeconds() }
+        // Sonu olmayan yayında "bitince" de rastgele sürer.
+        if chosen == random || chosen == untilEnd { return RadioTour.randomSeconds() }
         return chosen > 0 ? Double(chosen) : standard
     }
 }
@@ -452,7 +466,7 @@ struct CardDurations: RawRepresentable, Equatable {
     subscript(section: CardSection) -> Int {
         get {
             let saved = seconds[section.rawValue] ?? CardDuration.automatic
-            return saved == CardDuration.automatic ? CardDuration.standard(in: section) : saved
+            return saved == CardDuration.automatic ? CardDuration.standard : saved
         }
         set { seconds[section.rawValue] = newValue }
     }
@@ -479,7 +493,7 @@ struct SleepMenu: View {
             if let end { Text("Radyo saat \(end) olunca kapanacak") }
             Picker("Uyku zamanlayıcısı", selection: Binding(get: { radio.sleepMinutes }, set: { radio.setSleep(minutes: $0) })) {
                 Text("Kapalı").tag(0)
-                ForEach(RadioPlayer.sleepChoices, id: \.self) { Text(CardDuration.title($0 * 60)).tag($0) }
+                ForEach(RadioPlayer.sleepChoices, id: \.self) { Text(CardDuration.title($0 * 60, in: .radio)).tag($0) }
             }
             .pickerStyle(.inline)
             .labelsHidden()
@@ -504,9 +518,9 @@ struct DurationMenu: View {
     var body: some View {
         Menu {
             // Süre listesi uzun, ayrı menüde durur.
-            Menu("Geçiş süresi: \(CardDuration.title(durations[cards]))", systemImage: "timer") {
+            Menu("Geçiş süresi: \(CardDuration.title(durations[cards], in: cards))", systemImage: "timer") {
                 Picker("Geçiş süresi", selection: $durations[cards]) {
-                    ForEach(CardDuration.options(in: cards), id: \.self) { Text(CardDuration.title($0)).tag($0) }
+                    ForEach(CardDuration.options(in: cards), id: \.self) { Text(CardDuration.title($0, in: cards)).tag($0) }
                 }
                 .pickerStyle(.inline)
                 .labelsHidden()
@@ -524,8 +538,8 @@ struct DurationMenu: View {
         // Uygulamanın anahtar biçimi (Appearance) menüye sığmaz: satır ikiye bölünür, silik kalır ve dokunulmaz.
         // Menüdeki seçim listeleri de içeride anahtardır.
         .toggleStyle(.automatic)
-        .glassButton(isLit: durations[cards] != CardDuration.standard(in: cards))
-        .accessibilityValue(CardDuration.title(durations[cards]))
+        .glassButton(isLit: durations[cards] != CardDuration.standard)
+        .accessibilityValue(CardDuration.title(durations[cards], in: cards))
     }
 }
 

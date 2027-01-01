@@ -345,7 +345,15 @@ final class FloatingTour {
         var stalled = 0
         var wasPaused = false
         var lastTime: Double?
-        while isHeld || Double(shown) < CardDuration.seconds(in: cards, or: 25) * 4, stalled < (isHeld ? 120 : 40) {
+        var chosen = CardDuration.chosen(in: cards)
+        var seconds = CardDuration.seconds(in: cards, or: 25)
+        while stalled < (isHeld ? 120 : 40) {
+            if chosen != CardDuration.chosen(in: cards) {
+                chosen = CardDuration.chosen(in: cards)
+                seconds = CardDuration.seconds(in: cards, or: 25)
+            }
+            let hasEnd = player.currentItem.map { $0.duration.seconds.isFinite && $0.duration.seconds > 0 } ?? false
+            guard isHeld || (chosen == CardDuration.untilEnd && hasEnd) || Double(shown) < seconds * 4 else { break }
             guard (try? await Task.sleep(for: .milliseconds(250))) != nil, let item = player.currentItem else { return 1 }
             if item.status == .failed { return 1 }
             let length = item.duration.seconds
