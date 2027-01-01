@@ -7,7 +7,6 @@ struct AccountsView: View {
     @Environment(AutoBackup.self) private var autoBackup
     @Environment(\.dismiss) private var dismiss
     @State private var asksToClear = false
-    @AppStorage(AppModel.recentHoursKey) private var recentHours = RecentChannels.defaultHours
 
     var body: some View {
         NavigationStack {
@@ -85,14 +84,7 @@ struct AccountsView: View {
                     if autoBackup.hasFailed {
                         Text("Otomatik yedek yazılamadı.").font(.footnote).foregroundStyle(.red)
                     }
-                    Picker(selection: $recentHours) {
-                        ForEach(RecentChannels.hourChoices, id: \.self) { hours in
-                            Text(hours < 24 ? "\(hours) saat sonra" : "\(hours / 24) gün sonra").tag(hours)
-                        }
-                    } label: {
-                        Label("Son izlenen kanalları sil", systemImage: "timer")
-                    }
-                    .onChange(of: recentHours) { model.dropOldRecents() }
+                    HistoryTimers()
                     Button("İzleme geçmişini temizle", systemImage: "clock.arrow.circlepath") { asksToClear = true }
                         .confirmationDialog("İzleme geçmişi silinsin mi?", isPresented: $asksToClear, titleVisibility: .visible) {
                             Button("Temizle", role: .destructive) { model.clearHistory() }
@@ -237,5 +229,33 @@ private struct AboutView: View {
         }
         .navigationTitle("Hakkında")
         .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+/// Son izlenenlerin kendiliğinden silinme süreleri.
+private struct HistoryTimers: View {
+    @Environment(AppModel.self) private var model
+    @AppStorage(AppModel.recentHoursKey) private var channelHours = RecentChannels.defaultHours
+    @AppStorage(AppModel.filmHoursKey) private var filmHours = RecentChannels.off
+    @AppStorage(AppModel.seriesHoursKey) private var seriesHours = RecentChannels.off
+
+    var body: some View {
+        picker("Son izlenen kanalları sil", "timer", $channelHours)
+        picker("Son izlenen filmleri sil", "film", $filmHours)
+        picker("Son izlenen dizileri sil", "play.tv", $seriesHours)
+    }
+
+    private func picker(_ title: String, _ symbol: String, _ hours: Binding<Int>) -> some View {
+        Picker(selection: hours) {
+            ForEach(RecentChannels.hourChoices, id: \.self) { Text(name(of: $0)).tag($0) }
+        } label: {
+            Label(title, systemImage: symbol)
+        }
+        .onChange(of: hours.wrappedValue) { model.dropOldRecents() }
+    }
+
+    private func name(of hours: Int) -> String {
+        if hours == RecentChannels.off { return "Kapalı" }
+        return hours < 24 ? "\(hours) saat sonra" : "\(hours / 24) gün sonra"
     }
 }

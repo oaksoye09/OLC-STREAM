@@ -36,6 +36,8 @@ final class AppModel {
     @ObservationIgnored private var recentDates: [String: Date]
     /// Son izlenen kanalların kaç saat sonra silineceği.
     static let recentHoursKey = "sonKanallarSaati"
+    static let filmHoursKey = "sonFilmlerSaati"
+    static let seriesHoursKey = "sonDizilerSaati"
     private(set) var categoryRules = CategoryRules.saved
     /// Kilitli kategoriler bu açılışta şifreyle açıldı mı.
     private var isUnlocked = false
@@ -1492,8 +1494,12 @@ final class AppModel {
         save()
     }
 
-    /// Süresi dolan son izlenen kanalları siler.
+    /// Süresi dolan son izlenen kanalları, filmleri ve dizileri siler. Film ve dizide süre seçilmediyse silinmez.
     func dropOldRecents() {
+        var left = progress
+        left.removeAll(.movie, olderThan: UserDefaults.standard.integer(forKey: Self.filmHoursKey))
+        left.removeAll(.series, olderThan: UserDefaults.standard.integer(forKey: Self.seriesHoursKey))
+        if left != progress { updateProgress { $0 = left } }
         let hours = UserDefaults.standard.object(forKey: Self.recentHoursKey) as? Int ?? RecentChannels.defaultHours
         let kept = RecentChannels.remaining(allRecents.map(\.id), watchedAt: recentDates, hours: hours)
         guard kept != recentDates else { return }
