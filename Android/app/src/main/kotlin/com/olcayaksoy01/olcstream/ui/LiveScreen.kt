@@ -113,11 +113,12 @@ fun LiveScreen(app: OlcStreamApp, navigator: Navigator, isFull: Boolean, openWin
     val currentResize by rememberUpdatedState(resize)
 
     // Küçük hâlden tam ekrana geçerken görüntü yeniden açılmasın diye aynı oynatıcı taşınır.
-    val player = remember {
-        movableContentOf<Modifier, Boolean> { modifier, full ->
-            PlayerFrame(app.playback, modifier, full, openWindow, onClose = app.playback::stop, onResize = { currentResize() }, onStep = ::step, programme = programmeText)
-        }
+    val frame: @Composable (Modifier, Boolean) -> Unit = { modifier, full ->
+        PlayerFrame(app.playback, modifier, full, openWindow, onClose = app.playback::stop, onResize = { currentResize() }, onStep = ::step, programme = programmeText)
     }
+    val moving = remember { movableContentOf(frame) }
+    // Televizyonda taşınan görünüme sonradan açılan VLC, eski kenar boşluğu kadar kayık çiziliyor. Orada görünüm yeniden kurulur, yayın kesilmez.
+    val player = if (LocalIsTv.current) frame else moving
     val isOn = playingId != null
     val isTv = LocalIsTv.current
     val focus = LocalPageFocus.current
