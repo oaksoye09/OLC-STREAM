@@ -1,11 +1,12 @@
 package com.olcayaksoy01.olcstream.data
-
 import android.content.Context
 import android.content.SharedPreferences
 import com.olcayaksoy01.olcstream.core.Account
+import com.olcayaksoy01.olcstream.core.AccountRecord
 import com.olcayaksoy01.olcstream.core.AccountStatus
 import com.olcayaksoy01.olcstream.core.Catalog
 import com.olcayaksoy01.olcstream.core.CatalogFile
+import com.olcayaksoy01.olcstream.core.ChosenDns
 import com.olcayaksoy01.olcstream.core.Details
 import com.olcayaksoy01.olcstream.core.FilmFeed
 import com.olcayaksoy01.olcstream.core.Http
@@ -18,6 +19,7 @@ import com.olcayaksoy01.olcstream.core.PhoneBackup
 import com.olcayaksoy01.olcstream.core.Programme
 import com.olcayaksoy01.olcstream.core.RadioStation
 import com.olcayaksoy01.olcstream.core.RawCatalog
+import com.olcayaksoy01.olcstream.core.SecureDns
 import com.olcayaksoy01.olcstream.core.SourceException
 import com.olcayaksoy01.olcstream.core.Xtream
 import com.olcayaksoy01.olcstream.core.categoryKey
@@ -42,9 +44,11 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.Transient
 import kotlinx.serialization.SerializationException
+import kotlinx.serialization.Transient
 import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.builtins.MapSerializer
+import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
 import okio.ByteString.Companion.encodeUtf8
 
@@ -163,6 +167,34 @@ class Library private constructor(context: Context) {
     private val mutableSettings = MutableStateFlow(readSettings())
     val settings: StateFlow<Settings> = mutableSettings
 
+    private val mutableOptions = MutableStateFlow((stored("oynatma", PlayOptions.serializer()) ?: PlayOptions()).also(::useConnection))
+    val options: StateFlow<PlayOptions> = mutableOptions
+    fun updateOptions(change: (PlayOptions) -> PlayOptions) {
+        val old = mutableOptions.value
+        val new = change(old).also { mutableOptions.value = it }
+        if (old == new) return
+        if (old.dns != new.dns || old.customDns != new.customDns || old.agent != new.agent) useConnection(new)
+        preferences.edit().putString("oynatma", json.encodeToString(PlayOptions.serializer(), new)).apply()
+    }
+    private fun useConnection(options: PlayOptions) {
+        Http.agent = options.agent.ifBlank { Http.USER_AGENT }
+        ChosenDns.chosen = SecureDns.of(options.dns).resolver(options.customDns)
+    }
+
+    /** Hesapların izlerken ölçülen hızı ve sorunları. */
+    private val mutableRecords = MutableStateFlow(stored("olcumler", MapSerializer(String.serializer(), AccountRecord.serializer())).orEmpty())
+    val records: StateFlow<Map<String, AccountRecord>> = mutableRecords
+    fun record(account: String, change: (AccountRecord) -> AccountRecord) { mutableRecords.update { it + (account to change(it[account] ?: AccountRecord())) }; saveRecords() }
+    fun clearRecords() { mutableRecords.value = emptyMap(); saveRecords() }
+    private fun saveRecords() = preferences.edit().putString("olcumler", json.encodeToString(MapSerializer(String.serializer(), AccountRecord.serializer()), mutableRecords.value)).apply()
+    /** Aynı kanalın hesaplardaki karşılıkları, en iyi ölçülen başta. Yeterince ölçülmeden sıra değişmez. */
+    fun ranked(variants: List<MediaItem>): List<MediaItem> {
+        val records = mutableRecords.value
+        return if (variants.count { records[it.account]?.isMeasured == true } < 2) variants else AccountRecord.ranked(variants) { records[it.account] ?: AccountRecord() }
+    }
+
+    val guide = OwnGuide(context, this)
+
     private val mutableOrder = MutableStateFlow(stored("kanalSirasi", ChannelOrder.serializer()) ?: ChannelOrder())
     val order: StateFlow<ChannelOrder> = mutableOrder
     private val mutableChild = MutableStateFlow(stored("cocukModu", ChildMode.serializer()) ?: ChildMode())
@@ -272,6 +304,8 @@ class Library private constructor(context: Context) {
         val (hidden, locked) = rules("gizliKategoriler") to rules("kilitliKategoriler")
         if (hidden.isNotEmpty() || locked.isNotEmpty()) updateRules { old -> old.copy(hidden = MediaKind.entries.associateWith { old.hidden[it].orEmpty() + hidden[it].orEmpty() + locked[it].orEmpty() }) }
 
+        updateOptions { it.restored(backup.settings) }
+
         val modes = (backup.settings["kanalSiralari"] as? Map<*, *>).orEmpty().entries.mapNotNull { (section, mode) ->
             val chosen = when (mode) { "own" -> OrderMode.Own; "accounts" -> OrderMode.Accounts; "mixed" -> OrderMode.Mixed; else -> return@mapNotNull null }
             // Ortak kategorilerin kimliği iPhone'da Türkçe adıdır.
@@ -320,7 +354,8 @@ class Library private constructor(context: Context) {
 
     fun refreshIfStale() {
         val last = preferences.getLong("yenilendi", 0)
-        if (System.currentTimeMillis() - last > 6 * 60 * 60 * 1000L) refresh()
+        if (System.currentTimeMillis() - last > mutableOptions.value.refreshHours * 3_600_000L) refresh()
+        guide.refreshIfStale()
     }
 
     var onRefreshed: () -> Unit = {}
@@ -411,9 +446,10 @@ class Library private constructor(context: Context) {
             val server = server(variant.account)
             val account = account(variant.account)?.takeIf { it.isXtream || server != null } ?: continue
             val list = try { server?.programmes(variant) ?: Xtream(account).programmes(variant.remoteId) } catch (_: SourceException) { emptyList() }
-            if (list.isNotEmpty()) return list
+            // Sunucunun saati yanlışsa ayardaki kadar kaydırılır.
+            if (list.isNotEmpty()) return mutableOptions.value.guideShift.let { hours -> if (hours == 0) list else list.map { it.copy(start = it.start + hours * 3600, end = it.end + hours * 3600) } }
         }
-        return emptyList()
+        return guide.programmes(item)
     }
 
     // endregion

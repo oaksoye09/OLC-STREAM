@@ -22,11 +22,14 @@ interface Fetcher {
 
 object Http : Fetcher {
     const val USER_AGENT = "OlcStream"
+    /** Kullanıcı başka bir ad yazdıysa o, yoksa uygulamanın adı. */
+    @Volatile var agent = USER_AGENT
 
     // Sunucuların çoğu yalnızca http sunar. Adresler parola içerdiği için yanıtlar önbelleklenmez.
     val client: OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(60, TimeUnit.SECONDS)
+        .dns(ChosenDns)
         .connectionSpecs(listOf(ConnectionSpec.COMPATIBLE_TLS, ConnectionSpec.CLEARTEXT))
         .build()
 
@@ -34,7 +37,7 @@ object Http : Fetcher {
 
     override suspend fun <T> send(url: String, headers: Map<String, String>, body: String?, method: String?, read: (InputStream) -> T): T = runInterruptible(Dispatchers.IO) {
         val request = try {
-            Request.Builder().url(url).header("User-Agent", USER_AGENT).apply {
+            Request.Builder().url(url).header("User-Agent", agent).apply {
                 for ((name, value) in headers) header(name, value)
                 if (body != null || method != null) method(method ?: "POST", body?.toRequestBody("application/json".toMediaType()) ?: if (method == "GET" || method == "HEAD") null else ByteArray(0).toRequestBody())
             }.build()

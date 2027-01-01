@@ -1,8 +1,4 @@
 package com.olcayaksoy01.olcstream.ui
-
-import com.olcayaksoy01.olcstream.player.Status
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
@@ -21,6 +18,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CalendarViewDay
+import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.LiveTv
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
@@ -33,6 +31,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.movableContentOf
@@ -57,6 +56,7 @@ import com.olcayaksoy01.olcstream.core.MediaItem
 import com.olcayaksoy01.olcstream.core.MediaKind
 import com.olcayaksoy01.olcstream.core.Programme
 import com.olcayaksoy01.olcstream.data.OrderMode
+import com.olcayaksoy01.olcstream.player.Status
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -137,6 +137,7 @@ fun LiveScreen(app: OlcStreamApp, navigator: Navigator, isFull: Boolean, openWin
             if (!showsPlayer) TopBar("Canlı") {
                 if (isRefreshing) CircularProgressIndicator(Modifier.padding(12.dp).width(22.dp).height(22.dp), strokeWidth = 2.dp)
                 else BarButton(Icons.Rounded.Refresh, "Listeleri yenile") { library.refresh() }
+                BarButton(Icons.Rounded.GridView, "Çoklu ekran") { navigator.open(Page.Screens) }
                 BarButton(Icons.Rounded.CalendarViewDay, "TV rehberi") { navigator.open(Page.Guide) }
                 BarButton(Icons.Rounded.Search, "Ara") { navigator.open(Page.Search) }
             }

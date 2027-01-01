@@ -1,21 +1,21 @@
 package com.olcayaksoy01.olcstream.ui
-
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.composed
-import androidx.compose.foundation.border
-import androidx.compose.ui.draw.alpha
-import androidx.activity.compose.BackHandler
+import android.content.pm.ActivityInfo
+import android.media.AudioManager
 import android.widget.FrameLayout
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -24,21 +24,31 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.AspectRatio
+import androidx.compose.material.icons.rounded.BrightnessMedium
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.FastForward
+import androidx.compose.material.icons.rounded.FastRewind
 import androidx.compose.material.icons.rounded.Forward10
+import androidx.compose.material.icons.rounded.Forward30
+import androidx.compose.material.icons.rounded.Forward5
 import androidx.compose.material.icons.rounded.Fullscreen
 import androidx.compose.material.icons.rounded.FullscreenExit
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PictureInPictureAlt
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Replay10
+import androidx.compose.material.icons.rounded.Replay30
+import androidx.compose.material.icons.rounded.Replay5
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material.icons.rounded.Tune
@@ -46,27 +56,40 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -74,6 +97,9 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -82,12 +108,21 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.olcayaksoy01.olcstream.OlcStreamApp
+import com.olcayaksoy01.olcstream.app
 import com.olcayaksoy01.olcstream.core.ProviderTitle
+import com.olcayaksoy01.olcstream.core.SkipSpan
+import com.olcayaksoy01.olcstream.core.TitleInfo
+import com.olcayaksoy01.olcstream.core.quietly
+import com.olcayaksoy01.olcstream.data.PlayOptions
+import com.olcayaksoy01.olcstream.data.SubtitleStyle
+import com.olcayaksoy01.olcstream.data.TextEdge
 import com.olcayaksoy01.olcstream.player.PictureFit
 import com.olcayaksoy01.olcstream.player.PlayState
 import com.olcayaksoy01.olcstream.player.Playback
 import com.olcayaksoy01.olcstream.player.Status
+import com.olcayaksoy01.olcstream.player.typeface
 import kotlin.math.abs
+import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 
 /** Görüntünün durduğu yer. Oynatıcı kendi görünümünü içine koyar. */
@@ -120,6 +155,15 @@ fun PlayerFrame(
     onResize: (() -> Unit)? = null, onStep: ((Int) -> Unit)? = null, programme: String? = null,
 ) {
     val state by playback.state.collectAsStateWithLifecycle()
+    val app = LocalContext.current.app
+    val options by app.library.options.collectAsStateWithLifecycle()
+    val skip = options.skip * 1000L
+    val currentSkip by rememberUpdatedState(skip)
+    var level by remember { mutableStateOf<Pair<ImageVector, Float>?>(null) }
+    val activity = LocalActivity.current
+    val audio = remember { app.getSystemService(AudioManager::class.java) }
+    LandscapeStart(isFull && options.landscape && !state.isLive)
+    LaunchedEffect(level) { if (level != null) { delay(900); level = null } }
     var showsControls by remember { mutableStateOf(true) }
     var touches by remember { mutableIntStateOf(0) }
     var showsOptions by remember { mutableStateOf(false) }
@@ -132,7 +176,7 @@ fun PlayerFrame(
     var isInControls by remember { mutableStateOf(false) }
 
     LaunchedEffect(showsControls, touches, state.status, showsOptions) {
-        if (showsControls && state.status == Status.Playing && !showsOptions) { delay(if (isInControls) 8_000 else 4_000); showsControls = false; isInControls = false }
+        if (showsControls && state.status == Status.Playing && !showsOptions) { delay(if (isInControls) 8_000 else options.hideAfter * 1000L); showsControls = false; isInControls = false }
     }
     // Kanal değişince adı bir süre görünür.
     LaunchedEffect(state.item?.id, isFull) { showsControls = true }
@@ -159,7 +203,7 @@ fun PlayerFrame(
                     Key.ChannelUp, Key.MediaNext -> step?.let { it(1); return@onPreviewKeyEvent true }
                     Key.ChannelDown, Key.MediaPrevious -> step?.let { it(-1); return@onPreviewKeyEvent true }
                     Key.MediaFastForward, Key.MediaRewind -> if (!current.isLive) {
-                        playback.skip(if (event.key == Key.MediaRewind) -30_000 else 30_000)
+                        playback.skip(if (event.key == Key.MediaRewind) -maxOf(30_000, skip) else maxOf(30_000, skip))
                         showsControls = true
                         return@onPreviewKeyEvent true
                     }
@@ -170,12 +214,12 @@ fun PlayerFrame(
                     Key.DirectionUp -> step?.invoke(-1) ?: enterControls()
                     Key.DirectionDown -> step?.invoke(1) ?: enterControls()
                     Key.DirectionLeft, Key.DirectionRight -> if (current.isLive) enterControls() else {
-                        playback.skip(if (event.key == Key.DirectionLeft) -10_000 else 10_000)
+                        playback.skip(if (event.key == Key.DirectionLeft) -skip else skip)
                         showsControls = true
                     }
                     Key.DirectionCenter, Key.Enter, Key.NumPadEnter -> {
                         // Jenerik sürerken orta tuş onu atlar.
-                        val span = playback.time.value.first.let { at -> current.skips.firstOrNull { at in it.start until it.end - 1_000 } }
+                        val span = playback.time.value.first.let { at -> current.skips.shown(options).firstOrNull { at in it.start until it.end - 1_000 } }
                         if (current.status == Status.Failed) playback.retry() else if (span != null) playback.seek(span.end) else enterControls()
                     }
                     else -> return@onPreviewKeyEvent false
@@ -191,7 +235,7 @@ fun PlayerFrame(
                 .pointerInput(Unit) {
                     detectTapGestures(
                         onDoubleTap = { place ->
-                            if (!current.isLive) playback.skip(if (place.x < size.width / 2) -10_000 else 10_000)
+                            if (!current.isLive) playback.skip(if (place.x < size.width / 2) -currentSkip else currentSkip)
                             else onResize?.invoke()
                         },
                         onTap = { showsControls = !showsControls })
@@ -202,25 +246,50 @@ fun PlayerFrame(
                         onDragStart = { distance = 0f },
                         onDragEnd = { if (abs(distance) > 80.dp.toPx()) step?.invoke(if (distance < 0) 1 else -1) },
                     ) { _, amount -> distance += amount }
+                } else if (isFull && !isTv && options.levels) Modifier.pointerInput(Unit) {
+                    // Filmde yukarı aşağı parlaklığı, sağa sola sesi değiştirir.
+                    var isVolume: Boolean? = null
+                    var value = 0f
+                    detectDragGestures(onDragStart = { isVolume = null }) { _, amount ->
+                        if (isVolume == null) {
+                            isVolume = abs(amount.x) > abs(amount.y)
+                            value = if (isVolume == true) audio.getStreamVolume(AudioManager.STREAM_MUSIC).toFloat() / audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+                                else activity?.window?.attributes?.screenBrightness?.takeIf { it >= 0 } ?: 0.5f
+                        }
+                        value = (value + if (isVolume == true) amount.x / size.width else -amount.y / size.height).coerceIn(0f, 1f)
+                        if (isVolume == true) audio.setStreamVolume(AudioManager.STREAM_MUSIC, (value * audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)).roundToInt(), 0)
+                        else activity?.window?.let { window -> window.attributes = window.attributes.also { it.screenBrightness = value.coerceAtLeast(0.01f) } }
+                        level = (if (isVolume == true) Icons.AutoMirrored.Rounded.VolumeUp else Icons.Rounded.BrightnessMedium) to value
+                    }
                 } else Modifier))
+        CaptionText(playback, options.subtitle, isFull)
+        level?.let { (icon, value) ->
+            Row(Modifier.align(Alignment.TopCenter).padding(top = 24.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.6f)).padding(horizontal = 16.dp, vertical = 10.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
+                Icon(icon, null, tint = Color.White)
+                LinearProgressIndicator({ value }, Modifier.width(140.dp), drawStopIndicator = {})
+            }
+        }
+        if (isFull && options.pauseInfo && state.status == Status.Paused && !isInControls) PauseInfo(app, state, programme, Modifier.align(Alignment.CenterStart))
+        val target by playback.target.collectAsStateWithLifecycle()
+        target?.let { Text("${it.displayName ?: it.name} üzerinde oynuyor", Modifier.padding(top = 120.dp), color = Color.White) }
         if (state.status == Status.Loading) CircularProgressIndicator(color = Color.White)
         if (state.status == Status.Failed) Column(
             Modifier.padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(state.message.orEmpty(), color = Color.White, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
             Button(playback::retry, Modifier.tvFocus(CircleShape)) { Text("Yeniden dene") }
         }
-        if (isFull && state.skips.isNotEmpty()) SkipButton(playback, state, Modifier.align(Alignment.BottomEnd).padding(end = 32.dp, bottom = 84.dp))
+        if (isFull && !state.isLive) SkipButton(playback, state, options, Modifier.align(Alignment.BottomEnd).padding(end = 32.dp, bottom = 84.dp))
         // Televizyonda küçük görüntünün üstünde düğme durmaz, açık kanala bir daha basınca tam ekran olur.
         AnimatedVisibility((showsControls || state.status == Status.Failed) && (isFull || !isTv), Modifier.fillMaxSize(), enter = fadeIn(), exit = fadeOut()) {
-            Controls(playback, state, isFull, programme, openWindow, onClose, onResize, onStep, pauseFocus, { showsOptions = true }) { touches++ }
+            Controls(playback, state, options.skip, isFull, programme, openWindow, onClose, onResize, onStep, pauseFocus, { showsOptions = true }) { touches++ }
         }
     }
-    if (showsOptions) OptionsSheet(playback, state) { showsOptions = false }
+    if (showsOptions) OptionsSheet(app, state) { showsOptions = false; playback.applyOptions() }
 }
 
 @Composable
 private fun Controls(
-    playback: Playback, state: PlayState, isFull: Boolean, programme: String?, openWindow: (() -> Unit)?, onClose: () -> Unit,
+    playback: Playback, state: PlayState, skip: Int, isFull: Boolean, programme: String?, openWindow: (() -> Unit)?, onClose: () -> Unit,
     onResize: (() -> Unit)?, onStep: ((Int) -> Unit)?, pauseFocus: FocusRequester, openOptions: () -> Unit, touch: () -> Unit,
 ) {
     val shade = Color.Black.copy(alpha = 0.65f)
@@ -251,14 +320,14 @@ private fun Controls(
             if (state.status == Status.Failed) return@Row
             // Küçük hâlde alttaki liste yeter, kanal düğmeleri yalnızca tam ekranda durur.
             if (isFull && onStep != null) PlayerButton(Icons.Rounded.SkipPrevious, "Önceki kanal", large = true) { touch(); onStep(-1) }
-            if (!state.isLive) PlayerButton(Icons.Rounded.Replay10, "10 saniye geri", large = true) { touch(); playback.skip(-10_000) }
+            if (!state.isLive) PlayerButton(when (skip) { 5 -> Icons.Rounded.Replay5; 10 -> Icons.Rounded.Replay10; 30 -> Icons.Rounded.Replay30; else -> Icons.Rounded.FastRewind }, "$skip saniye geri", large = true) { touch(); playback.skip(skip * -1000L) }
             // Yüklenirken simgesi görünmez ama yeri durur, yoksa kumanda boşta kalır.
             val isLoading = state.status == Status.Loading
             PlayerButton(
                 if (state.status == Status.Paused) Icons.Rounded.PlayArrow else Icons.Rounded.Pause,
                 if (state.status == Status.Paused) "Oynat" else "Duraklat", large = true,
                 Modifier.focusRequester(pauseFocus).alpha(if (isLoading) 0f else 1f)) { touch(); if (!isLoading) playback.togglePause() }
-            if (!state.isLive) PlayerButton(Icons.Rounded.Forward10, "10 saniye ileri", large = true) { touch(); playback.skip(10_000) }
+            if (!state.isLive) PlayerButton(when (skip) { 5 -> Icons.Rounded.Forward5; 10 -> Icons.Rounded.Forward10; 30 -> Icons.Rounded.Forward30; else -> Icons.Rounded.FastForward }, "$skip saniye ileri", large = true) { touch(); playback.skip(skip * 1000L) }
             if (isFull && onStep != null) PlayerButton(Icons.Rounded.SkipNext, "Sonraki kanal", large = true) { touch(); onStep(1) }
             if (!state.isLive && playback.nextEpisode != null) PlayerButton(Icons.Rounded.SkipNext, "Sonraki bölüm", large = true, onClick = playback::playNextEpisode)
         }
@@ -278,12 +347,64 @@ private fun Controls(
     }
 }
 
-/** Jellyfin ve Plex'in bildirdiği jenerik ve özetin üstünde çıkar. */
+private fun List<SkipSpan>.shown(options: PlayOptions) = filter { if (it.title.contains("önceki", ignoreCase = true) || it.title.contains("özet", ignoreCase = true)) options.showsRecap else options.showsSkip }
+
+/** Jellyfin ve Plex'in bildirdiği jenerik ve özetin üstünde, bölümün son yarım dakikasında da sonraki bölüm için çıkar. */
 @Composable
-private fun SkipButton(playback: Playback, state: PlayState, modifier: Modifier) {
-    val time by playback.time.collectAsStateWithLifecycle()
-    val span = state.skips.firstOrNull { time.first in it.start until it.end - 1_000 } ?: return
-    Button({ playback.seek(span.end) }, modifier.tvFocus(CircleShape)) { Text(span.title) }
+private fun SkipButton(playback: Playback, state: PlayState, options: PlayOptions, modifier: Modifier) {
+    val (position, duration) = playback.time.collectAsStateWithLifecycle().value
+    val span = state.skips.shown(options).firstOrNull { position in it.start until it.end - 1_000 }
+    if (span != null) Button({ playback.seek(span.end) }, modifier.tvFocus(CircleShape)) { Text(span.title) }
+    else if (options.showsNext && duration > 300_000 && duration - position < 30_000 && playback.nextEpisode != null) Button(playback::playNextEpisode, modifier.tvFocus(CircleShape)) { Text("Sonraki bölüm") }
+}
+
+/** İnternetten veya dosyadan gelen altyazı. Videonun kendi altyazısını oynatıcı çizer. */
+@Composable
+private fun BoxScope.CaptionText(playback: Playback, style: SubtitleStyle, isFull: Boolean) {
+    val captions by playback.captions.state.collectAsStateWithLifecycle()
+    if (!captions.isOn) return
+    val (position, _) = playback.time.collectAsStateWithLifecycle().value
+    val state by playback.state.collectAsStateWithLifecycle()
+    // Oynatıcı konumu yarım saniyede bir bildirilir, yazı aradaki zamanı kendisi sayar.
+    var now by remember { mutableLongStateOf(position) }
+    LaunchedEffect(position, state.status) {
+        val start = withFrameMillis { it }
+        now = position
+        while (state.status == Status.Playing) { delay(60); now = position + ((withFrameMillis { it } - start) * playback.speed.value).toLong().coerceAtMost(1_500) }
+    }
+    val text = captions.at(now)
+    LaunchedEffect(text) { playback.captions.read(text) }
+    if (text == null) return
+    val size = (if (LocalIsTv.current) 26 else if (isFull) 20 else 13) * style.size.factor
+    val face = remember(style) { FontFamily(style.typeface()) }
+    val base = TextStyle(color = Color(style.color.color), fontSize = size.sp, lineHeight = (size * 1.25f).sp, fontFamily = face, fontWeight = FontWeight(style.weight.value), textAlign = TextAlign.Center)
+    Box(Modifier.align(Alignment.BottomCenter).padding(horizontal = 24.dp).padding(bottom = style.place.bottom.dp)) {
+        if (style.edge == TextEdge.Outline) Text(text, Modifier.padding(horizontal = 8.dp, vertical = 2.dp), style = base.copy(color = Color.Black, drawStyle = Stroke(width = size / 3, join = StrokeJoin.Round)))
+        Text(text, Modifier.background(Color.Black.copy(alpha = style.ground.alpha), RoundedCornerShape(6.dp)).padding(horizontal = 8.dp, vertical = 2.dp),
+            style = if (style.edge == TextEdge.Shadow) base.copy(shadow = Shadow(Color.Black, Offset(2f, 2f), 6f)) else base)
+    }
+}
+
+/** Durdurunca filmin konusu, canlıda yayının adı. */
+@Composable
+private fun PauseInfo(app: OlcStreamApp, state: PlayState, programme: String?, modifier: Modifier) {
+    val item = state.item ?: return
+    val info by produceState<TitleInfo?>(null, item.id) { value = if (state.isLive || state.isFree) null else quietly { app.extras.titles.value.info(item) } }
+    Column(modifier.fillMaxWidth(0.42f).padding(start = 32.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(info?.name ?: if (state.isLive) item.name else ProviderTitle.of(item.name).name, color = Color.White, fontSize = 24.sp, lineHeight = 28.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        listOfNotNull(info?.year?.toString(), info?.rating?.let { "IMDb %.1f".format(it) }, info?.genres, state.subtitle, programme).joinToString("  ·  ").let { if (it.isNotEmpty()) Text(it, color = Color.White.copy(alpha = 0.85f), fontSize = 14.sp) }
+        info?.plot?.let { Text(it, color = Color.White.copy(alpha = 0.85f), fontSize = 14.sp, lineHeight = 19.sp, maxLines = 5, overflow = TextOverflow.Ellipsis) }
+    }
+}
+
+/** Film telefon dikken de yatay açılır, kapanınca telefon yine kendi yönüne döner. */
+@Composable
+private fun LandscapeStart(isOn: Boolean) {
+    val activity = LocalActivity.current
+    DisposableEffect(isOn) {
+        if (isOn) activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+        onDispose { if (isOn) activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED }
+    }
 }
 
 @Composable
@@ -319,41 +440,6 @@ private fun Modifier.playerFocus() = composed {
     var isFocused by remember { mutableStateOf(false) }
     onFocusChanged { isFocused = it.hasFocus }.then(if (isFocused && LocalIsTv.current) Modifier.background(Color.White.copy(alpha = 0.3f), CircleShape).border(3.dp, Color.White, CircleShape) else Modifier)
 }
-
-/** Yayının geldiği hesap, ses, altyazı ve görüntü oranı. */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun OptionsSheet(playback: Playback, state: PlayState, onClose: () -> Unit) {
-    ModalBottomSheet(onClose, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-        // Listeler ancak yayın açılınca belli olur, sayfa açıkken de yenilenir.
-        val (audio, text) = remember(state.tracks, state.status) { playback.audioTracks to playback.textTracks }
-        val focus = remember { PageFocus() }
-        CompositionLocalProvider(LocalPageFocus provides focus) { Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            if (state.sources.size > 1) {
-                OptionTitle("Yayının geldiği hesap")
-                state.sources.forEachIndexed { index, source -> Option(source.label.ifEmpty { "Yayın ${index + 1}" }, index == state.source) { playback.chooseSource(index); onClose() } }
-            }
-            if (audio.size > 1) {
-                OptionTitle("Ses")
-                for (track in audio) Option(track.label, track.isSelected) { playback.selectAudio(track.id) }
-            }
-            if (text.isNotEmpty()) {
-                OptionTitle("Altyazı")
-                Option("Kapalı", text.none { it.isSelected }) { playback.selectText(null) }
-                for (track in text) Option(track.label, track.isSelected) { playback.selectText(track.id) }
-            }
-            OptionTitle("Görüntü oranı")
-            for (fit in PictureFit.entries) Option(fit.title, state.fit == fit, first = state.fit == fit) { playback.setFit(fit) }
-            Text(
-                listOf(state.engine, state.resolution).filter { it.isNotEmpty() }.joinToString("  ·  "), Modifier.padding(8.dp),
-                color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
-        } }
-    }
-}
-
-@Composable
-private fun OptionTitle(title: String) =
-    Text(title, Modifier.padding(start = 4.dp, top = 12.dp, bottom = 2.dp), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
 @Composable
 fun Option(title: String, isSelected: Boolean, first: Boolean = false, onClick: () -> Unit) {

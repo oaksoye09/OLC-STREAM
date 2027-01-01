@@ -62,7 +62,7 @@ class MainActivity : ComponentActivity() {
         }
         // Android 12 ve sonrasında ana ekrana dönünce küçük pencere kendiliğinden açılır.
         if (hasPictureInPicture && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) lifecycleScope.launch {
-            app.playback.state.collect { setPictureInPictureParams(windowParams(opensItself = it.status == Status.Playing)) }
+            app.playback.state.collect { setPictureInPictureParams(windowParams(opensItself = it.status == Status.Playing && app.library.options.value.window)) }
         }
     }
 
@@ -78,7 +78,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onUserLeaveHint() {
         super.onUserLeaveHint()
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S && app.playback.state.value.status == Status.Playing) enterWindow()
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S && app.playback.state.value.status == Status.Playing && app.library.options.value.window) enterWindow()
     }
 
     override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: Configuration) {

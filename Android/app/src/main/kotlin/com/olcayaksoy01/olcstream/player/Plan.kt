@@ -51,11 +51,11 @@ class Plan(sources: List<Source>, choice: PlayerChoice, startsWithVlc: (String) 
         fun pending(account: Account): List<String> = List(when (account.type) { AccountType.Stalker, null -> 1; AccountType.Addon -> 3; else -> 2 }) { MediaServer.PENDING + it }
 
         /** Yayının adresleri, açılma olasılığı yüksek olandan başlayarak. */
-        fun urls(item: MediaItem, account: Account?): List<String> = when {
+        fun urls(item: MediaItem, account: Account?, hlsFirst: Boolean = false): List<String> = when {
             account?.type != null -> pending(account)
             item.direct != null -> listOf(item.direct)
             account == null -> emptyList()
-            item.kind == MediaKind.Live -> listOf(account.live(item.remoteId, "ts"), account.live(item.remoteId, "m3u8"))
+            item.kind == MediaKind.Live -> listOf(account.live(item.remoteId, "ts"), account.live(item.remoteId, "m3u8")).let { if (hlsFirst) it.reversed() else it }
             else -> listOf(account.movie(item.remoteId, item.extension ?: "mp4"))
         }
     }

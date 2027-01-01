@@ -133,11 +133,12 @@ fun SettingsScreen(app: OlcStreamApp, navigator: Navigator) {
         }
         CountRow("iPhone yedeğini yükle", null) { navigator.open(Page.Import) }
 
-        ListTitle("Oynatıcı")
-        for (choice in PlayerChoice.entries) Option(choice.title, settings.player == choice) { app.library.update { it.copy(player = choice) } }
-        Hint("Otomatik önce cihazın kendi oynatıcısını (ExoPlayer) dener, açamadığı yayını VLC ile açar.")
-        SwitchRow("Kategoriye girince kanalı başlat", settings.startsChannel) { on -> app.library.update { it.copy(startsChannel = on) } }
-        SwitchRow("Sonraki bölüm kendiliğinden başlasın", settings.playsNext) { on -> app.library.update { it.copy(playsNext = on) } }
+        ListTitle("Oynatma")
+        CountRow("Oynatıcı, altyazı, Olc Enhance", null) { navigator.open(Page.PlayerSettings) }
+        CountRow("Bağlantı ve yenileme (DNS, EPG)", null) { navigator.open(Page.Connection) }
+        CountRow("IPTV karşılaştırması", null) { navigator.open(Page.Compare) }
+        CountRow("Çoklu ekran", null) { navigator.open(Page.Screens) }
+        CountRow("Videolarım", null) { navigator.open(Page.Saved) }
 
         ListTitle("Listeler")
         SwitchRow("Yetişkin kategorilerini gizle", settings.hidesAdult) { on -> app.library.update { it.copy(hidesAdult = on) } }
@@ -354,6 +355,9 @@ fun AccountScreen(app: OlcStreamApp, navigator: Navigator, id: String) {
                 problem?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             }
         }
+        val options by app.library.options.collectAsStateWithLifecycle()
+        var agent by remember { mutableStateOf(options.agents[id].orEmpty()) }
+        Field(agent, { text -> agent = text.filter { it in ' '..'~' }; app.library.updateOptions { it.copy(agents = if (agent.isBlank()) it.agents - id else it.agents + (id to agent.trim())) } }, "Bu hesaba özel oynatıcı adı (User-Agent)", placeholder = "Boşsa ayarlardaki") { }
         SwitchRow("Listelerde göster", !account.isHidden) { app.library.setHidden(account, !it) }
         if (account.type == null || account.type == AccountType.Stalker) CountRow("Bilgilerini düzenle", null) { navigator.open(Page.AddAccount(id)) }
         OutlinedButton({ asks = true }, Modifier.fillMaxWidth().tvFocus(CircleShape)) { Text("Hesabı sil", color = MaterialTheme.colorScheme.error) }

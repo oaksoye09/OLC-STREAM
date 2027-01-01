@@ -201,6 +201,7 @@ fun TitleScreen(app: OlcStreamApp, navigator: Navigator, item: MediaItem) {
                         val isSeen = isWatched(null)
                         OutlinedButton({ toggle(null) }, Modifier.fillMaxWidth().tvFocus(RoundedCornerShape(50))) { Text(if (isSeen) "İzlendi işaretini kaldır" else "İzlendi olarak işaretle") }
                     }
+                    if (app.downloads.canDownload(shown)) DownloadButton(app, navigator, shown, shownSeason)
                     info?.trailer?.let { trailer ->
                         OutlinedButton({ val video = WebVideo(trailer, "Fragman: ${title.name}"); navigator.video = video to WebVideoList("Fragman", listOf(video)) }, Modifier.fillMaxWidth().tvFocus(RoundedCornerShape(50))) { Text("Fragman") }
                     }

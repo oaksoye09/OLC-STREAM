@@ -1,5 +1,4 @@
 package com.olcayaksoy01.olcstream
-
 import android.app.Application
 import android.content.Context
 import coil3.ImageLoader
@@ -10,6 +9,7 @@ import coil3.request.crossfade
 import com.olcayaksoy01.olcstream.core.FreeContent
 import com.olcayaksoy01.olcstream.core.Http
 import com.olcayaksoy01.olcstream.core.Plex
+import com.olcayaksoy01.olcstream.data.Downloads
 import com.olcayaksoy01.olcstream.data.Extras
 import com.olcayaksoy01.olcstream.data.Library
 import com.olcayaksoy01.olcstream.data.Notifier
@@ -31,11 +31,13 @@ class OlcStreamApp : Application(), SingletonImageLoader.Factory {
     val sports by lazy { SportsStore(this, library, MainScope()) }
     val extras by lazy { Extras(this, library) }
     val notifier by lazy { Notifier(this) }
+    val downloads by lazy { Downloads(this, library) }
     val playback by lazy {
-        Playback(this, library).also { playback ->
+        Playback(this, library) { extras.titles.value.info(it) }.also { playback ->
             playback.onStart = { radio.stop() }
             playback.onWatch = extras::watching
             playback.onStop = extras::stopped
+            playback.onSleep = { radio.stop() }
             radio.onStart = { playback.stop() }
         }
     }

@@ -35,7 +35,7 @@ interface Engine {
     val audioTracks: List<Track>
     val textTracks: List<Track>
 
-    fun open(url: String, startAt: Long, isLive: Boolean)
+    fun open(url: String, startAt: Long, isLive: Boolean, agent: String)
     fun play()
     fun pause()
     fun seek(position: Long)
@@ -47,4 +47,9 @@ interface Engine {
     /** `null` altyazıyı kapatır. */
     fun selectText(id: String?)
     fun setFit(fit: PictureFit)
+    fun setSpeed(speed: Float)
+    /** 0 ile 1 arası, yalnızca bu yayının sesi. */
+    fun setVolume(volume: Float)
+    /** Kapatıldıktan sonra çağrılır, oynatıcı bir daha kullanılmaz. */
+    fun release()
 }

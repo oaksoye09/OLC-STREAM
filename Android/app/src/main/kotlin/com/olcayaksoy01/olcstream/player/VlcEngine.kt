@@ -1,36 +1,53 @@
 package com.olcayaksoy01.olcstream.player
-
 import android.content.Context
 import android.net.Uri
 import android.view.ViewGroup
 import android.widget.FrameLayout
+import com.olcayaksoy01.olcstream.data.Decoder
+import com.olcayaksoy01.olcstream.data.PlayOptions
+import com.olcayaksoy01.olcstream.data.TextEdge
 import java.util.concurrent.Executors
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.withContext
 import org.videolan.libvlc.LibVLC
 import org.videolan.libvlc.Media
 import org.videolan.libvlc.MediaPlayer
+import org.videolan.libvlc.RendererItem
 import org.videolan.libvlc.util.VLCVideoLayout
 
 /** Telefonun açamadığı biçimleri (MPEG-2, AC-3, AVI…) kendi çözücüleriyle açan yedek oynatıcı. */
-class VlcEngine(private val context: Context, private val listener: Engine.Listener) : Engine {
-    private val vlc = LibVLC(context, arrayListOf("--no-video-title-show", "--audio-time-stretch", "--http-reconnect", "--quiet"))
+class VlcEngine(private val context: Context, private val listener: Engine.Listener, var options: PlayOptions = PlayOptions(), shared: LibVLC? = null, renderer: RendererItem? = null) : Engine {
+    private val isShared = shared != null
+    private val vlc = shared ?: LibVLC(context, arrayListOf("--no-video-title-show", "--audio-time-stretch", "--http-reconnect", "--quiet").apply {
+        if (options.deinterlaces) addAll(listOf("--deinterlace=1", "--deinterlace-mode=yadif"))
+        val style = options.subtitle
+        addAll(listOf("--freetype-color=${style.color.color and 0xFFFFFF}", "--freetype-background-opacity=${(style.ground.alpha * 255).toInt()}", "--freetype-rel-fontsize=${(16 / style.size.factor).toInt()}",
+            "--freetype-outline-thickness=${if (style.edge == TextEdge.Outline) 6 else 0}", "--freetype-shadow-opacity=${if (style.edge == TextEdge.Shadow) 160 else 0}"))
+        if (style.weight.value >= 600) add("--freetype-bold")
+    })
     private val player = MediaPlayer(vlc)
     private var layout: VLCVideoLayout? = null
     private var fit = PictureFit.Fit
     private var isOpen = false
+    /** Cihazdan seçilen videonun dosyası, oynarken açık kalmalıdır. */
+    private var opened: android.os.ParcelFileDescriptor? = null
     private var size = ""
     private var startAt = 0L
+    private var speed = 1f
+    private var volume = 1f
 
     // Durdurma ağ bağlantısının kapanmasını bekler, ana iş parçacığında yapılırsa ekran donar.
     private val closing = Executors.newSingleThreadExecutor().asCoroutineDispatcher()
 
     init {
+        if (renderer != null) player.setRenderer(renderer)
         player.setEventListener { event ->
             if (!isOpen) return@setEventListener
             when (event.type) {
                 MediaPlayer.Event.Playing -> {
                     if (startAt > 0) { player.time = startAt; startAt = 0 }
+                    player.rate = speed
+                    player.volume = (volume * 100).toInt()
                     listener.onPlayingChanged(true)
                 }
                 MediaPlayer.Event.Paused -> listener.onPlayingChanged(false)
@@ -57,13 +74,20 @@ class VlcEngine(private val context: Context, private val listener: Engine.Liste
         return size
     }
 
-    override fun open(url: String, startAt: Long, isLive: Boolean) {
+    override fun open(url: String, startAt: Long, isLive: Boolean, agent: String) {
         size = ""
         this.startAt = startAt
         isOpen = true
-        val media = Media(vlc, Uri.parse(url))
-        media.setHWDecoderEnabled(true, false)
-        media.addOption(":network-caching=${if (isLive) 1500 else 3000}")
+        val file = if (url.startsWith("content:")) try { context.contentResolver.openFileDescriptor(Uri.parse(url), "r") } catch (_: java.io.IOException) { null } catch (_: SecurityException) { null } else null
+        opened?.close()
+        opened = file
+        val media = if (file != null) Media(vlc, file.fileDescriptor) else Media(vlc, Uri.parse(url))
+        // Taramalı görüntüyü düzeltmek için kareler işlemciden geçmelidir.
+        media.setHWDecoderEnabled(options.decoder != Decoder.Software && !options.deinterlaces, false)
+        media.addOption(":http-user-agent=$agent")
+        options.audioLanguage(isLive).let { if (it.isNotEmpty()) media.addOption(":audio-language=$it") }
+        (if (isLive) options.liveText else options.subtitle.language).let { if (it.isNotEmpty()) media.addOption(":sub-language=$it") else if (isLive) media.addOption(":no-spu") }
+        media.addOption(":network-caching=${if (options.stability.seconds > 0) options.stability.seconds * 1000 else if (isLive) 1500 else 3000}")
         player.media = media
         media.release()
         player.play()
@@ -73,10 +97,21 @@ class VlcEngine(private val context: Context, private val listener: Engine.Liste
     override fun pause() = player.pause()
     override fun seek(position: Long) { player.time = position }
 
+    override fun setSpeed(speed: Float) { this.speed = speed; if (isOpen) player.rate = speed }
+    override fun setVolume(volume: Float) { this.volume = volume; if (isOpen) player.volume = (volume * 100).toInt() }
+    override fun release() {
+        detach()
+        isOpen = false
+        closing.executor.execute { player.release(); if (!isShared) vlc.release() }
+        closing.close()
+    }
+
     override suspend fun close() {
         if (!isOpen) return
         isOpen = false
         withContext(closing) { player.stop() }
+        opened?.close()
+        opened = null
     }
 
     override fun attach(container: FrameLayout) {

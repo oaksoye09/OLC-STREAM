@@ -78,6 +78,12 @@ sealed interface Page {
     data object Calendar : Page
     data object Categories : Page
     data object Tabs : Page
+    data object PlayerSettings : Page
+    data object Connection : Page
+    data object OwnGuide : Page
+    data object Compare : Page
+    data object Screens : Page
+    data object Saved : Page
     data object Search : Page
     data object Settings : Page
     data class AddAccount(val editing: String? = null) : Page

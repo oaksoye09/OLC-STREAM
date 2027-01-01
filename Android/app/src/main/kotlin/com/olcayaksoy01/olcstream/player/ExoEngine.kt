@@ -1,6 +1,7 @@
 package com.olcayaksoy01.olcstream.player
-
 import android.content.Context
+import android.graphics.Typeface
+import android.os.Build
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import androidx.annotation.OptIn
@@ -13,6 +14,7 @@ import androidx.media3.common.Player
 import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.DefaultRenderersFactory
@@ -21,42 +23,66 @@ import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.extractor.DefaultExtractorsFactory
 import androidx.media3.extractor.ts.DefaultTsPayloadReaderFactory
 import androidx.media3.ui.AspectRatioFrameLayout
+import androidx.media3.ui.CaptionStyleCompat
 import androidx.media3.ui.PlayerView
+import androidx.media3.ui.SubtitleView
 import com.olcayaksoy01.olcstream.core.Http
+import com.olcayaksoy01.olcstream.data.Enhance
+import com.olcayaksoy01.olcstream.data.PlayOptions
+import com.olcayaksoy01.olcstream.data.Stability
+import com.olcayaksoy01.olcstream.data.SubtitleStyle
+import com.olcayaksoy01.olcstream.data.TextEdge
+import com.olcayaksoy01.olcstream.data.TextFamily
 import java.util.Locale
 import java.util.concurrent.TimeUnit
 
 /** Android'in kendi çözücülerini kullanan oynatıcı. Hızlı açılır ve az pil harcar. */
 @OptIn(UnstableApi::class)
-class ExoEngine(private val context: Context, private val listener: Engine.Listener) : Engine, Player.Listener {
+class ExoEngine(private val context: Context, private val listener: Engine.Listener, var options: PlayOptions = PlayOptions(), enhance: (() -> Enhance)? = null, holdsFocus: Boolean = true) : Engine, Player.Listener {
+    private val source = OkHttpDataSource.Factory(Http.client.newBuilder().connectTimeout(8, TimeUnit.SECONDS).readTimeout(15, TimeUnit.SECONDS).build())
     private val player: ExoPlayer = ExoPlayer.Builder(context)
         .setRenderersFactory(DefaultRenderersFactory(context).setEnableDecoderFallback(true))
         .setMediaSourceFactory(
             DefaultMediaSourceFactory(
-                OkHttpDataSource.Factory(Http.client.newBuilder().connectTimeout(8, TimeUnit.SECONDS).readTimeout(15, TimeUnit.SECONDS).build())
-                    .setUserAgent(Http.USER_AGENT),
+                DefaultDataSource.Factory(context, source),
                 // Yayınların çoğunda anahtar kare seyrektir, ilk görüntü beklenmeden gelsin.
                 DefaultExtractorsFactory().setTsExtractorFlags(DefaultTsPayloadReaderFactory.FLAG_ALLOW_NON_IDR_KEYFRAMES).setConstantBitrateSeekingEnabled(true)))
-        .setLoadControl(DefaultLoadControl.Builder().setBufferDurationsMs(15_000, 50_000, 1_000, 2_500).build())
-        .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(), true)
+        .setLoadControl(DefaultLoadControl.Builder().run {
+            val wait = options.stability.seconds * 1000
+            when {
+                wait >= 10_000 -> setBufferDurationsMs(maxOf(30_000, wait), 90_000, wait, wait)
+                options.stability == Stability.Low -> setBufferDurationsMs(5_000, 20_000, 500, 1_000)
+                else -> setBufferDurationsMs(15_000, 50_000, 1_000, 2_500)
+            }
+        }.build())
+        .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(), holdsFocus)
+        // Ekran kapalıyken de ses sürsün.
+        .setWakeMode(if (options.playsLocked) C.WAKE_MODE_NETWORK else C.WAKE_MODE_NONE)
         .setHandleAudioBecomingNoisy(true)
         .setSeekBackIncrementMs(10_000)
         .build()
     private var view: PlayerView? = null
     private var fit = PictureFit.Fit
 
-    init { player.addListener(this) }
+    init {
+        player.addListener(this)
+        // Görüntünün ekran kartından geçmesi yayın açılmadan belli olmalı, ayarın kendisi sonradan değişebilir.
+        if (enhance != null) player.setVideoEffects(listOf(PictureEffect(enhance)))
+    }
 
     override val name = "ExoPlayer"
     override val position get() = player.currentPosition
     override val duration get() = player.duration.takeIf { it != C.TIME_UNSET && !player.isCurrentMediaItemLive } ?: 0
     override val resolution get() = player.videoSize.let { if (it.width > 0) "${it.width}x${it.height}" else "" }
 
-    override fun open(url: String, startAt: Long, isLive: Boolean) {
+    override fun open(url: String, startAt: Long, isLive: Boolean, agent: String) {
+        source.setUserAgent(agent)
         val item = MediaItem.Builder().setUri(url)
         if (".m3u8" in url) item.setMimeType(MimeTypes.APPLICATION_M3U8)
         player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
-            .clearOverrides().setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false).setPreferredAudioLanguages("tr", "tur").setPreferredTextLanguages("tr", "tur").build()
+            .clearOverrides().setTrackTypeDisabled(C.TRACK_TYPE_TEXT, isLive && options.liveText.isEmpty())
+            .setPreferredAudioLanguages(*options.audioLanguage(isLive).let { if (it.isEmpty()) emptyArray() else arrayOf(it) })
+            .setPreferredTextLanguages(*(if (isLive) options.liveText else options.subtitle.language).let { if (it.isEmpty()) emptyArray() else arrayOf(it) }).build()
         if (isLive || startAt <= 0) player.setMediaItem(item.build()) else player.setMediaItem(item.build(), startAt)
         player.prepare()
         player.playWhenReady = true
@@ -71,12 +97,22 @@ class ExoEngine(private val context: Context, private val listener: Engine.Liste
         player.clearMediaItems()
     }
 
+    override fun setSpeed(speed: Float) = player.setPlaybackSpeed(speed)
+    override fun setVolume(volume: Float) { player.volume = volume }
+    override fun release() { detach(); player.release() }
+
     override fun attach(container: FrameLayout) {
         detach()
         view = PlayerView(context).apply {
             useController = false
             setShutterBackgroundColor(android.graphics.Color.BLACK)
             player = this@ExoEngine.player
+            options.subtitle.let { style ->
+                subtitleView?.setApplyEmbeddedStyles(false)
+                subtitleView?.setFractionalTextSize(SubtitleView.DEFAULT_TEXT_SIZE_FRACTION * style.size.factor)
+                subtitleView?.setStyle(CaptionStyleCompat(style.color.color.toInt(), ((style.ground.alpha * 255).toInt() shl 24), 0,
+                    when (style.edge) { TextEdge.None -> CaptionStyleCompat.EDGE_TYPE_NONE; TextEdge.Shadow -> CaptionStyleCompat.EDGE_TYPE_DROP_SHADOW; TextEdge.Outline -> CaptionStyleCompat.EDGE_TYPE_OUTLINE }, android.graphics.Color.BLACK, style.typeface()))
+            }
         }.also { container.addView(it, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT) }
         setFit(fit)
     }
@@ -167,6 +203,11 @@ class ExoEngine(private val context: Context, private val listener: Engine.Liste
     }
 }
 
+internal fun SubtitleStyle.typeface(): Typeface {
+    val base = when (family) { TextFamily.Standard -> Typeface.SANS_SERIF; TextFamily.Rounded -> Typeface.create("sans-serif-rounded", Typeface.NORMAL) ?: Typeface.SANS_SERIF; TextFamily.Serif -> Typeface.SERIF; TextFamily.Monospaced -> Typeface.MONOSPACE }
+    return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) Typeface.create(base, weight.value, false) else Typeface.create(base, if (weight.value >= 600) Typeface.BOLD else Typeface.NORMAL)
+}
+
 private val turkish: Locale = Locale.forLanguageTag("tr")
 
 /** "tur" → "Türkçe". */
@@ -174,3 +215,6 @@ internal fun languageName(code: String?): String? {
     if (code.isNullOrBlank() || code == "und") return null
     return Locale.forLanguageTag(code).getDisplayLanguage(turkish).takeIf { it.isNotEmpty() && it != code }?.replaceFirstChar { it.titlecase(turkish) } ?: code
 }
+
+/** "Türkçe" → "tr". Adı dil olmayan seçenekte boştur. */
+internal fun languageCode(name: String): String? = listOf("tr", "en", "de", "fr", "es", "it", "ru", "ar").firstOrNull { name.contains(Locale.forLanguageTag(it).getDisplayLanguage(turkish), ignoreCase = true) || name.contains(Locale.forLanguageTag(it).getDisplayLanguage(Locale.ENGLISH), ignoreCase = true) }

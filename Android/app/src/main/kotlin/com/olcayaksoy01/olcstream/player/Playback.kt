@@ -1,16 +1,21 @@
 package com.olcayaksoy01.olcstream.player
-
 import android.content.Context
 import android.media.AudioManager
 import android.widget.FrameLayout
+import com.olcayaksoy01.olcstream.core.AccountRecord
 import com.olcayaksoy01.olcstream.core.Details
 import com.olcayaksoy01.olcstream.core.Episode
+import com.olcayaksoy01.olcstream.core.Http
 import com.olcayaksoy01.olcstream.core.MediaItem
 import com.olcayaksoy01.olcstream.core.MediaKind
 import com.olcayaksoy01.olcstream.core.MediaServer
-import com.olcayaksoy01.olcstream.core.SourceException
 import com.olcayaksoy01.olcstream.core.SkipSpan
+import com.olcayaksoy01.olcstream.core.SourceException
+import com.olcayaksoy01.olcstream.core.TitleInfo
+import com.olcayaksoy01.olcstream.data.Decoder
 import com.olcayaksoy01.olcstream.data.Library
+import com.olcayaksoy01.olcstream.data.PlayOptions
+import com.olcayaksoy01.olcstream.data.PlayerChoice
 import com.olcayaksoy01.olcstream.data.Progress
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -18,6 +23,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import org.videolan.libvlc.RendererItem
 
 private const val FREE = "ucretsiz"
 
@@ -48,7 +54,7 @@ data class PlayState(
 }
 
 /** Ekrandaki tek görüntülü yayın. Açılmayan yayında öteki adresi, oynatıcıyı ve hesabı sırayla dener. */
-class Playback(private val context: Context, private val library: Library) {
+class Playback(private val context: Context, private val library: Library, find: suspend (MediaItem) -> TitleInfo? = { null }) {
     private val scope = library.scope
     private val mutableState = MutableStateFlow(PlayState())
     val state: StateFlow<PlayState> = mutableState
@@ -62,6 +68,39 @@ class Playback(private val context: Context, private val library: Library) {
     var onWatch: (PlayState, Long, Long) -> Unit = { _, _, _ -> }
     var onStop: () -> Unit = {}
 
+    private val options get() = library.options.value
+    val captions = Captions(context, scope, find) { library.options.value.subtitle }
+
+    private val mutableSpeed = MutableStateFlow(1f)
+    val speed: StateFlow<Float> = mutableSpeed
+    fun setSpeed(speed: Float) { mutableSpeed.value = speed; engine?.setSpeed(speed) }
+
+    /** Uyku zamanlayıcısının biteceği an. `END_OF_ITEM`: açık film veya bölüm bitince. */
+    private val mutableSleep = MutableStateFlow<Long?>(null)
+    val sleep: StateFlow<Long?> = mutableSleep
+    private var sleeping: Job? = null
+    var onSleep: () -> Unit = {}
+    fun sleepIn(minutes: Int?) {
+        sleeping?.cancel()
+        mutableSleep.value = when (minutes) { null -> null; 0 -> END_OF_ITEM; else -> System.currentTimeMillis() + minutes * 60_000L }
+        if (minutes != null && minutes > 0) sleeping = scope.launch { delay(minutes * 60_000L); mutableSleep.value = null; stop(); onSleep() }
+    }
+
+    /** Oynatıcıların kurulurken aldığı ayarlar. Değişince yeni yayında yeniden kurulurlar. */
+    private var built: PlayOptions? = null
+    private fun setup() = options.let { PlayOptions(stability = it.stability, decoder = it.decoder, deinterlaces = it.deinterlaces, playsLocked = it.playsLocked, enhance = com.olcayaksoy01.olcstream.data.Enhance(isOn = it.enhance.isOn), subtitle = it.subtitle) }
+    private var openedAt = 0L
+    val cast = Cast(context)
+    /** Yayının gönderildiği televizyon. */
+    private val mutableTarget = MutableStateFlow<RendererItem?>(null)
+    val target: StateFlow<RendererItem?> = mutableTarget
+    private var builtTarget: RendererItem? = null
+    fun sendTo(target: RendererItem?) {
+        if (mutableTarget.value === target) return
+        mutableTarget.value = target
+        if (!state.value.isLive) startAt = mutableTime.value.first
+        if (state.value.isOn) retry()
+    }
     private var exo: ExoEngine? = null
     private var vlc: VlcEngine? = null
     private var engine: Engine? = null
@@ -86,8 +125,9 @@ class Playback(private val context: Context, private val library: Library) {
         if (state.value.item?.id == channel.id && state.value.status != Status.Failed && state.value.isOn) return
         val sources = library.catalog(MediaKind.Live).value.variants(channel).let { list ->
             // Listede görünen en iyi karşılıktır, kalanlar hesap sırasıyla denenir.
-            list.map { source(it) }.filter { it.urls.isNotEmpty() }
+            (if (options.picksBest && list.size > 1) library.ranked(list) else list).map { source(it) }.filter { it.urls.isNotEmpty() }
         }
+
         library.watched(channel)
         start(PlayState(item = channel, sources = sources), 0)
     }
@@ -114,7 +154,7 @@ class Playback(private val context: Context, private val library: Library) {
 
     private fun source(item: MediaItem): Source {
         val account = library.account(item.account)
-        return Source(item.id, listOfNotNull(account?.name, item.quality?.label).joinToString(" · "), Plan.urls(item, account))
+        return Source(item.id, listOfNotNull(account?.name, item.quality?.label).joinToString(" · "), Plan.urls(item, account, options.hlsFirst))
     }
 
     private fun start(new: PlayState, startAt: Long) {
@@ -125,9 +165,11 @@ class Playback(private val context: Context, private val library: Library) {
         restarts = 0
         hasWaited = false
         problem = null
-        plan = Plan(new.sources, library.settings.value.player) { it in needsVlc }
+        plan = plan(new.sources)
         mutableTime.value = startAt to 0L
         mutableState.value = new.copy(status = Status.Loading, fit = state.value.fit)
+        if (new.item?.kind == MediaKind.Live) mutableSpeed.value = 1f
+        if (new.item != null && !new.isFree) captions.open(new.item, new.episode?.season, new.episode?.number) else captions.select(null)
         open()
         tick()
         val item = new.item?.takeIf { it.kind != MediaKind.Live } ?: return
@@ -135,6 +177,21 @@ class Playback(private val context: Context, private val library: Library) {
             val skips = library.server(item.account)?.skips(item, new.episode).orEmpty()
             mutableState.update { if (it.item?.id == item.id && it.episode == new.episode) it.copy(skips = skips) else it }
         }
+    }
+
+    private fun plan(sources: List<Source>) = Plan(sources, if (options.decoder == Decoder.Software || mutableTarget.value != null) PlayerChoice.Vlc else library.settings.value.player) { it in needsVlc || options.deinterlaces }
+
+    /** Yayın adresinin gittiği hesaba bildirilecek oynatıcı adı. */
+    private fun agent(): String {
+        val account = state.value.sources.getOrNull(plan?.source ?: 0)?.id?.substringBefore('/').orEmpty()
+        return options.agents[account]?.ifEmpty { null } ?: Http.agent
+    }
+
+    /** Ayar değişince açık yayın kaldığı yerden yeniden açılır. */
+    fun applyOptions() {
+        if (!state.value.isOn || setup() == built) return
+        if (!state.value.isLive) startAt = mutableTime.value.first
+        retry()
     }
 
     private fun open() {
@@ -150,7 +207,18 @@ class Playback(private val context: Context, private val library: Library) {
         opening = scope.launch {
             // Önceki bağlantı kapanmadan yenisi açılırsa tek bağlantılık hesap yayını vermez.
             engine?.close()
-            val next = if (attempt.usesVlc) vlc ?: VlcEngine(context, listener(true)).also { vlc = it } else exo ?: ExoEngine(context, listener(false)).also { exo = it }
+            val setup = setup()
+            if (built != setup || builtTarget !== mutableTarget.value) {
+                engine?.detach()
+                engine = null
+                exo?.release()
+                vlc?.release()
+                exo = null
+                vlc = null
+                built = setup
+                builtTarget = mutableTarget.value
+            }
+            val next = if (attempt.usesVlc) vlc ?: VlcEngine(context, listener(true), setup, if (builtTarget != null) cast.vlc else null, builtTarget).also { vlc = it } else exo ?: ExoEngine(context, listener(false), setup, if (setup.enhance.isOn) ({ library.options.value.enhance }) else null).also { exo = it }
             if (next !== engine) {
                 engine?.detach()
                 engine = next
@@ -163,7 +231,11 @@ class Playback(private val context: Context, private val library: Library) {
             val url = try { address(attempt.url) } catch (error: SourceException) { problem = error.message; null }
             if (url == null) { scope.launch { tryNext(Failure.Unreachable) }; return@launch }
             waitingSince = now()
-            next.open(url, startAt, state.value.isLive)
+            exo?.options = options
+            vlc?.options = options
+            openedAt = now()
+            next.open(url, startAt, state.value.isLive, agent())
+            next.setSpeed(mutableSpeed.value)
         }
     }
 
@@ -188,6 +260,7 @@ class Playback(private val context: Context, private val library: Library) {
 
     private fun tryNext(failure: Failure) {
         val attempt = plan?.current ?: return
+        if (state.value.isLive && !state.value.isFree && !state.value.hasStarted && failure != Failure.Format) record { it.failure() }
         if (failure == Failure.Format && !attempt.usesVlc) state.value.sources.getOrNull(state.value.source)?.let { needsVlc += it.id }
         // Film ortasında kesilirse kaldığı yerden sürer.
         if (!state.value.isLive) startAt = maxOf(startAt, mutableTime.value.first)
@@ -203,7 +276,7 @@ class Playback(private val context: Context, private val library: Library) {
         opening = scope.launch {
             engine?.close()
             delay(2_000)
-            plan = Plan(state.value.sources, library.settings.value.player) { it in needsVlc }
+            plan = plan(state.value.sources)
             open()
         }
     }
@@ -211,7 +284,7 @@ class Playback(private val context: Context, private val library: Library) {
     fun retry() {
         val now = state.value
         hasWaited = false
-        plan = Plan(now.sources, library.settings.value.player) { it in needsVlc }
+        plan = plan(now.sources)
         open()
         tick()
     }
@@ -225,19 +298,27 @@ class Playback(private val context: Context, private val library: Library) {
         retry()
     }
 
+    private fun record(change: (AccountRecord) -> AccountRecord) {
+        state.value.sources.getOrNull(plan?.source ?: 0)?.id?.substringBefore('/')?.let { library.record(it, change) }
+    }
+
     private fun listener(isVlc: Boolean) = object : Engine.Listener {
         private val isCurrent get() = opening?.isActive != true && engine === (if (isVlc) vlc else exo) && state.value.isOn && state.value.status != Status.Failed
 
         override fun onReady() {
             if (!isCurrent) return
             waitingSince = 0
-            if (playingSince == 0L) playingSince = now()
+            if (playingSince == 0L) {
+                playingSince = now()
+                if (state.value.isLive && !state.value.isFree) record { it.opening((now() - openedAt) / 1000.0) }
+            }
             mutableState.update { if (it.status == Status.Loading) it.copy(status = Status.Playing, hasStarted = true, resolution = engine?.resolution.orEmpty()) else it }
         }
 
         override fun onBuffering() {
             if (!isCurrent || state.value.status == Status.Paused) return
             if (waitingSince == 0L) waitingSince = now()
+            if (playingSince > 0 && now() - playingSince > 5_000 && state.value.isLive && !state.value.isFree && state.value.status == Status.Playing) record { it.stall() }
             mutableState.update { it.copy(status = Status.Loading) }
         }
 
@@ -281,6 +362,7 @@ class Playback(private val context: Context, private val library: Library) {
         val now = state.value
         val item = now.item ?: return
         saveProgress(ended = true)
+        if (mutableSleep.value == END_OF_ITEM) { mutableSleep.value = null; stop(); onSleep(); return }
         val next = now.episode?.let(::episodeAfter)
         val details = details
         if (next != null && details != null && library.settings.value.playsNext) playEpisode(item, details, next) else stop()
@@ -329,6 +411,9 @@ class Playback(private val context: Context, private val library: Library) {
     fun stop() {
         saveProgress()
         onStop()
+        captions.silence()
+        KeepAlive.stop(context)
+        mutableTarget.value = null
         ticking?.cancel()
         opening?.cancel()
         val closing = engine
@@ -343,7 +428,10 @@ class Playback(private val context: Context, private val library: Library) {
 
     val audioTracks get() = engine?.audioTracks.orEmpty()
     val textTracks get() = engine?.textTracks.orEmpty()
-    fun selectAudio(id: String) { engine?.selectAudio(id); mutableState.update { it.copy(tracks = it.tracks + 1) } }
+    fun selectAudio(id: String) {
+        // Elle seçilen dil sonraki kanallarda da aranır.
+        engine?.audioTracks?.firstOrNull { it.id == id }?.label?.let(::languageCode)?.let { code -> library.updateOptions { it.copy(lastAudio = code) }; }
+        engine?.selectAudio(id); mutableState.update { it.copy(tracks = it.tracks + 1) } }
     fun selectText(id: String?) { engine?.selectText(id); mutableState.update { it.copy(tracks = it.tracks + 1) } }
 
     fun attach(container: FrameLayout) {
@@ -364,6 +452,7 @@ class Playback(private val context: Context, private val library: Library) {
     fun enterBackground() {
         val now = state.value
         saveProgress()
+        if ((options.playsLocked || mutableTarget.value != null) && now.status == Status.Playing && KeepAlive.start(context)) return
         if (now.isLive && now.status != Status.Failed && now.status != Status.Paused) {
             resumesLive = true
             opening?.cancel()
@@ -378,6 +467,7 @@ class Playback(private val context: Context, private val library: Library) {
     }
 
     fun enterForeground() {
+        KeepAlive.stop(context)
         if (!resumesLive) return
         resumesLive = false
         if (state.value.isOn) retry()
@@ -395,7 +485,10 @@ class Playback(private val context: Context, private val library: Library) {
                 if (opening?.isActive == true) continue
                 if (!state.value.isLive && state.value.hasStarted && engine.duration > 0) mutableTime.value = engine.position to engine.duration
                 if (state.value.status == Status.Playing && state.value.resolution.isEmpty()) engine.resolution.let { size ->
-                    if (size.isNotEmpty()) mutableState.update { it.copy(resolution = size) }
+                    if (size.isNotEmpty()) {
+                        mutableState.update { it.copy(resolution = size) }
+                        if (state.value.isLive && !state.value.isFree) record { it.height(size.substringAfter('x').toIntOrNull() ?: 0) }
+                    }
                 }
                 if (++ticks % 20 == 0) saveProgress()
                 if (ticks % 20 == 0 && state.value.status == Status.Playing) onWatch(state.value, mutableTime.value.first, mutableTime.value.second)
@@ -431,4 +524,6 @@ class Playback(private val context: Context, private val library: Library) {
     }
 
     private fun now() = android.os.SystemClock.elapsedRealtime()
+
+    companion object { const val END_OF_ITEM = -1L }
 }
