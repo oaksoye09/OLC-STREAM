@@ -28,6 +28,7 @@ struct ScreenDesigned: View {
         }
         .background { backdrop.ignoresSafeArea() }
         .environment(\.colorScheme, design.scheme ?? scheme)
+        .toolbarColorScheme(design.scheme, for: .navigationBar)
         .foregroundStyle(Color.primary)
     }
 

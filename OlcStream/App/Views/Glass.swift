@@ -55,9 +55,9 @@ private struct MainButton: ViewModifier {
 
     func body(content: Content) -> some View {
         if #available(iOS 26, *) {
-            content.buttonStyle(.glassProminent).tint(fill)
+            content.foregroundStyle(.white).buttonStyle(.glassProminent).tint(fill)
         } else {
-            content.buttonStyle(.borderedProminent).tint(fill)
+            content.foregroundStyle(.white).buttonStyle(.borderedProminent).tint(fill)
         }
     }
 
