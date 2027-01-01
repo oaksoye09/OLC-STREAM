@@ -396,7 +396,8 @@ enum CardDuration {
     static func title(_ seconds: Int, in section: CardSection) -> String {
         switch seconds {
         case off: "Kapalı"
-        case automatic, random: "Otomatik (rastgele)"
+        // Kamerada tek otomatik vardır.
+        case automatic, random: section == .camera ? "Otomatik" : "Otomatik (rastgele)"
         case untilEnd:
             switch section {
             case .radio: "Otomatik (şarkı bitince)"
