@@ -54,11 +54,16 @@ class Xtream(private val account: Account, private val fetcher: Fetcher = Http) 
             record.text("category_id")?.let { Category(it, record.text("category_name") ?: "Adsız kategori") }
         }
         val known = categories.mapTo(HashSet()) { it.id }
-        val items = fetcher.fetch(account.api(itemAction)) { stream -> Packer(account.id).apply { records(stream) { record -> item(record, kind, known)?.let(::add) } }.packed() }
+        fun items(read: ((JsonObject) -> Unit) -> Unit) = Packer(account.id).apply { read { record -> item(record, kind, known)?.let(::add) } }.packed()
+        val address = account.api(itemAction)
+        val items = try { fetcher.fetch(address) { stream -> items(JsonRecords(stream, FIELDS)::read) } }
+        catch (_: JsonRecords.Unexpected) { fetcher.fetch(address) { stream -> items { records(stream, it) } } }
         return RawCatalog(categories, items)
     }
 
-    /** Büyük listeler kayıt kayıt okunur, hepsi aynı anda belleğe alınmaz. */
+    private companion object { val FIELDS = listOf("stream_id", "series_id", "category_id", "category_ids", "name", "stream_icon", "cover", "container_extension", "genre", "added", "last_modified") }
+
+    /** Alışılmadık yazılmış listeler. */
     @OptIn(ExperimentalSerializationApi::class)
     private fun records(stream: InputStream, use: (JsonObject) -> Unit) {
         val input = stream.buffered(1 shl 16)

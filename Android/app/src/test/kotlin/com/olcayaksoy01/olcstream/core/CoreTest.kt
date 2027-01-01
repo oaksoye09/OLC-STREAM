@@ -121,6 +121,22 @@ class XtreamTest {
     }
 }
 
+class JsonRecordsTest {
+    private val fields = listOf("a", "b")
+    private fun fast(text: String) = ArrayList<Map<String, Any>>().also { list -> JsonRecords(text.byteInputStream(), fields).read { list += HashMap(it) } }
+    private fun slow(text: String) = lenientJson.parseToJsonElement(text).objects().map { record -> record.filter { it.key in fields && it.value !is kotlinx.serialization.json.JsonObject } }
+
+    @Test fun hosgoruluOkuyucuylaAyni() {
+        val text = """ [ {"a":"\u00dcmit \ud83d\ude00 \"x\" \/ \n","plot":{"b":[1,{"a":"}"}],"c":"\\"},"b":12}, null, 5, {}, {"b":[3,"4",[5]],"a":null}, {"a":"Şeker ğ😀","b":-1.5e3,"c":"]"} ] """
+        fun shape(list: List<Map<String, Any>>) = list.map { record -> record.mapValues { it.value.toString().replace("\"12\"", "12").replace("\"-1.5e3\"", "-1.5e3").replace("\"3\"", "3").replace("\"5\"", "5") } }
+        assertEquals(shape(slow(text)), shape(fast(text)))
+        assertEquals(0, fast("[]").size)
+        val long = List(5000) { """{"a":"${"ş".repeat(it % 90)}$it","z":"${"x".repeat(it % 70)}"}""" }.joinToString(",", "[", "]")
+        assertEquals(slow(long), fast(long))
+        for (bad in listOf("", "{}", "false", "[{\"a\":1", "[{\"a\" 1}]", "[{\"a\":1}{}]", "[{\"a\":,}]")) assertThrows(JsonRecords.Unexpected::class.java) { fast(bad) }
+    }
+}
+
 class CatalogTest {
     @Test fun yeniler() {
         fun film(id: Int, name: String, at: Long) = MediaItem(id = "a/$id", account = "a", kind = MediaKind.Movie, name = name, artwork = null, category = "1", remoteId = id, extension = null, genre = null, addedAt = at, direct = null)
