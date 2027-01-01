@@ -1,8 +1,11 @@
 package com.olcayaksoy01.olcstream.ui
 import android.appwidget.AppWidgetManager
 import android.content.ActivityNotFoundException
+import android.content.Intent
 import android.os.Build
 import android.provider.OpenableColumns
+import android.provider.Settings
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
@@ -44,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.olcayaksoy01.olcstream.OlcStreamApp
+import com.olcayaksoy01.olcstream.core.ScenerySource
 import com.olcayaksoy01.olcstream.data.AppIcon
 import com.olcayaksoy01.olcstream.data.Look
 import com.olcayaksoy01.olcstream.data.PosterSize
@@ -78,6 +82,15 @@ fun AppearanceScreen(app: OlcStreamApp, navigator: Navigator) {
         CountRow("Sekmeler", null) { navigator.open(Page.Tabs) }
         CountRow("Ana sayfa düzeni", null) { navigator.open(Page.HomeRows) }
         CountRow("Uygulama simgesi", null) { navigator.open(Page.Icons) }
+        if (LocalIsTv.current) {
+            val sources by app.scenery.sources.collectAsStateWithLifecycle()
+            val context = LocalContext.current
+            ListTitle("Ekran koruyucunun resimleri")
+            for (source in ScenerySource.entries) SwitchRow(source.title, source in sources) { app.scenery.set(source, it) }
+            CountRow("Televizyonun ekran koruyucusunu seç", null) {
+                try { context.startActivity(Intent(Settings.ACTION_DREAM_SETTINGS)) } catch (_: ActivityNotFoundException) { Toast.makeText(context, "Televizyonun ayarlarında Ekran koruyucu bölümünü aç.", Toast.LENGTH_LONG).show() }
+            }
+        }
         ListTitle("Menü rengi")
         FilterChip(Tint.entries.none { it.id == settings.color }, { app.library.update { it.copy(color = "") } }, { Text("Simge rengiyle aynı") }, Modifier.tvFocus(ChipShape))
         val isDark = settings.isDark()

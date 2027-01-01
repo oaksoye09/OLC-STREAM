@@ -11,6 +11,7 @@ import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import coil3.request.ImageRequest
 import coil3.request.allowRgb565
 import coil3.request.crossfade
+import com.olcayaksoy01.olcstream.ui.Screensaver
 import com.olcayaksoy01.olcstream.ui.isTelevision
 import com.olcayaksoy01.olcstream.core.FreeContent
 import com.olcayaksoy01.olcstream.core.Http
@@ -23,6 +24,7 @@ import com.olcayaksoy01.olcstream.data.Extras
 import com.olcayaksoy01.olcstream.data.Library
 import com.olcayaksoy01.olcstream.data.Notifier
 import com.olcayaksoy01.olcstream.data.PlatformIcons
+import com.olcayaksoy01.olcstream.data.SceneryStore
 import com.olcayaksoy01.olcstream.data.SportsStore
 import com.olcayaksoy01.olcstream.data.StationSongs
 import com.olcayaksoy01.olcstream.data.WeatherStore
@@ -79,8 +81,13 @@ class OlcStreamApp : Application(), SingletonImageLoader.Factory {
         getSharedPreferences("acilis", MODE_PRIVATE).edit().putString("ad", ProviderTitle.of(newest.name).name).putString("afis", newest.artwork).apply()
     }
 
+    /** Ekran koruyucu ayrı işlemde çalışır, orada listeler okunmaz. */
+    private val isScreensaver by lazy { (getSystemService(ACTIVITY_SERVICE) as android.app.ActivityManager).runningAppProcesses.orEmpty().any { it.pid == android.os.Process.myPid() && it.processName.endsWith(Screensaver.PROCESS) } }
+    val scenery by lazy { SceneryStore(this) }
+
     override fun onCreate() {
         super.onCreate()
+        if (isScreensaver) return
         library.scope.launch { prepareOpening() }
         // Otomatik yedeğin yeri ilk çıkıştan önce okunmuş olsun.
         backup
@@ -107,7 +114,7 @@ class OlcStreamApp : Application(), SingletonImageLoader.Factory {
     // İlk sürümün önbelleğinde harita yerine engel resimleri kalmıştır, klasörün adı bu yüzden değişti.
     override fun newImageLoader(context: PlatformContext) = ImageLoader.Builder(context)
         .memoryCache { MemoryCache.Builder().maxSizePercent(context, if (isSmall) 0.08 else 0.2).build() }
-        .diskCache { DiskCache.Builder().directory(cacheDir.resolve("resimler").toOkioPath()).build() }
+        .diskCache { DiskCache.Builder().directory(cacheDir.resolve(if (isScreensaver) "koruyucu" else "resimler").toOkioPath()).build() }
         .components { add(OkHttpNetworkFetcherFactory(callFactory = { images })) }.crossfade(!isTelevision())
         // Televizyonda afiş yarı bellekle çizilir, saydamlığı olmayan resimde fark görülmez.
         .allowRgb565(isTelevision()).build()

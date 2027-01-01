@@ -484,6 +484,19 @@ def home_fills():
         shell(f"am start '{film[2]}'"); find("Oynat|Devam et", 20); shot("tv-karttan"); print("✓ ana ekrandaki karttan film açıldı")
 
 
+def saver_shows():
+    """Ekran koruyucu kendi işleminde açılır ve internetten resim gösterir."""
+    adb("logcat", "-b", "main", "-c")
+    for key, value in (("screensaver_enabled", "1"), ("screensaver_components", f"{PACKAGE}/.ui.Screensaver")): shell("settings", "put", "secure", key, value)
+    shell("am", "start", "-n", "com.android.systemui/.Somnambulator"); end = time.time() + 60
+    while "Ekran koruyucu:" not in (log := adb("logcat", "-d", "-s", "OlcStream").decode(errors="replace")):
+        if time.time() > end: shot("HATA-koruyucu"); raise AssertionError("Ekran koruyucu resim göstermedi:\n" + log[-2000:])
+        time.sleep(2)
+    time.sleep(4); shot("tv-koruyucu"); time.sleep(22); shot("tv-koruyucu-2")
+    print("✓ ekran koruyucu:", re.findall(r"Ekran koruyucu: .*", log)[-1], "·", shell("dumpsys", "meminfo", PACKAGE + ":koruyucu").split("TOTAL")[1][:40].strip() if "TOTAL" in shell("dumpsys", "meminfo", PACKAGE + ":koruyucu") else "")
+    press(4)
+
+
 def phone_sends():
     """iPhone'daki "Televizyona gönder"in yaptığını yapar: duyurulan alıcıya bağlanıp yayın açtırır."""
     import json, socket, ssl, struct
@@ -573,6 +586,7 @@ def tv_steps():
     find("Ne izlemeli", 10); shot("tv-yeniden"); alive("yeniden açılış"); print("✓ yeniden açıldı")
     phone_sends()
     home_fills()
+    saver_shows()
 
 
 adb("install", "-r", sys.argv[1])
@@ -583,7 +597,7 @@ shell("settings", "put", "global", "hide_error_dialogs", "1")
 try:
     if "tv" in sys.argv[3:]:
         if os.environ.get("YALNIZ_GONDERME"):
-            tv_account(); phone_sends(); home_fills()
+            tv_account(); phone_sends(); home_fills(); saver_shows()
         else: tv_steps()
     else:
         steps()
