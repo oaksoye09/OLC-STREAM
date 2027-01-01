@@ -25,6 +25,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Modifier
@@ -99,6 +100,16 @@ private fun Content(app: OlcStreamApp, navigator: Navigator, isFull: Boolean, op
     val page = navigator.page
     // Geri dönünce listeler kaldığı yerde durur.
     val key = "${navigator.tab}/${navigator.pages.size}/${page?.let { it::class.simpleName + it.hashCode() }}"
+    // Kapatılan sayfa unutulur, yoksa yeni hesap eklerken öncekinin bilgileri dolu gelir.
+    val depths = remember { mutableMapOf<String, Int>() }
+    LaunchedEffect(key) {
+        val depth = navigator.pages.size
+        for (closed in depths.filter { it.key != key && it.value > 0 && it.value >= depth }.keys) {
+            depths.remove(closed)
+            holder.removeState(closed)
+        }
+        depths[key] = depth
+    }
     holder.SaveableStateProvider(key) {
         when (page) {
             null -> when (navigator.tab) {

@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -52,6 +53,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -156,19 +158,25 @@ fun SettingsScreen(app: OlcStreamApp, navigator: Navigator) {
 }
 
 @Composable
-private fun Field(value: String, change: (String) -> Unit, label: String, type: KeyboardType = KeyboardType.Text, placeholder: String? = null) {
+private fun Field(value: String, change: (String) -> Unit, label: String, type: KeyboardType = KeyboardType.Text, placeholder: String? = null, onDone: (() -> Unit)? = null) {
     OutlinedTextField(
         value, change, Modifier.fillMaxWidth(), label = { Text(label) }, placeholder = placeholder?.let { { Text(it) } }, singleLine = true, shape = CardShape,
-        keyboardOptions = KeyboardOptions(KeyboardCapitalization.None, false, type))
+        keyboardOptions = KeyboardOptions(KeyboardCapitalization.None, false, type, if (onDone == null) ImeAction.Next else ImeAction.Done),
+        keyboardActions = doneActions(onDone))
 }
 
+/** Klavyedeki onay tuşu klavyeyi kapatır ve sayfanın düğmesine basılmış gibi çalışır. */
+private fun doneActions(onDone: (() -> Unit)?) =
+    if (onDone == null) KeyboardActions.Default else KeyboardActions(onDone = { defaultKeyboardAction(ImeAction.Done); onDone() })
+
 @Composable
-private fun PasswordField(value: String, change: (String) -> Unit, label: String) {
+private fun PasswordField(value: String, change: (String) -> Unit, label: String, onDone: (() -> Unit)? = null) {
     var isVisible by remember { mutableStateOf(false) }
     OutlinedTextField(
         value, change, Modifier.fillMaxWidth(), label = { Text(label) }, singleLine = true, shape = CardShape,
         visualTransformation = if (isVisible) VisualTransformation.None else PasswordVisualTransformation(),
-        keyboardOptions = KeyboardOptions(KeyboardCapitalization.None, false, KeyboardType.Password),
+        keyboardOptions = KeyboardOptions(KeyboardCapitalization.None, false, KeyboardType.Password, ImeAction.Done),
+        keyboardActions = doneActions(onDone),
         trailingIcon = { BarButton(if (isVisible) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility, if (isVisible) "Gizle" else "Göster") { isVisible = !isVisible } })
 }
 
@@ -220,6 +228,9 @@ fun AddAccountScreen(app: OlcStreamApp, navigator: Navigator, editing: String?) 
         }
     }
 
+    val isReady = if (isPlaylist) playlist.isNotBlank() else server.isNotBlank() && username.isNotBlank() && password.isNotBlank()
+    fun submit() { if (isReady && !isWorking) save() }
+
     SettingsPage(if (old == null) "Hesap ekle" else "Hesabı düzenle", navigator) {
         if (old == null) androidx.compose.foundation.layout.Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FilterChip(!isPlaylist, { isPlaylist = false }, { Text("Xtream") })
@@ -227,14 +238,14 @@ fun AddAccountScreen(app: OlcStreamApp, navigator: Navigator, editing: String?) 
         }
         Field(name, { name = it }, "Hesaba vereceğin ad", placeholder = "Örneğin: Ev")
         if (isPlaylist) {
-            Field(playlist, { playlist = it }, "Liste bağlantısı", KeyboardType.Uri, "http://sunucu.com/liste.m3u")
+            Field(playlist, { playlist = it }, "Liste bağlantısı", KeyboardType.Uri, "http://sunucu.com/liste.m3u", ::submit)
         } else {
             Field(server, { server = it }, "Sunucu adresi", KeyboardType.Uri, "http://sunucu.com:8080")
             Field(username, { username = it }, "Kullanıcı adı")
-            PasswordField(password, { password = it }, "Parola")
+            PasswordField(password, { password = it }, "Parola", ::submit)
         }
         problem?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-        WorkButton("Kaydet", isWorking, if (isPlaylist) playlist.isNotBlank() else server.isNotBlank() && username.isNotBlank() && password.isNotBlank(), ::save)
+        WorkButton("Kaydet", isWorking, isReady, ::save)
         if (isWorking) Hint("Hesap denetleniyor ve listeler alınıyor. Büyük hesaplarda bir dakikayı bulabilir.")
         Hint("Bilgiler yalnızca bu cihazda, şifreli saklanır. Birden fazla hesap ekleyebilirsin, kategorileri birleşir.")
     }

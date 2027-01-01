@@ -53,14 +53,21 @@ def tap(pattern, wait=15):
     time.sleep(0.8)
 
 
+def hide_keyboard():
+    """Geri tuşu yalnızca klavye açıkken basılır, yoksa sayfayı kapatır."""
+    if "mInputShown=true" in shell("dumpsys", "input_method"):
+        shell("input", "keyevent", "4")
+        time.sleep(1)
+
+
 def write(index, text):
     fields = [node for node in nodes() if node[3] == "android.widget.EditText"]
     x, y = center(fields[index][2])
     shell("input", "tap", str(x), str(y))
     time.sleep(0.5)
     shell("input", "text", text)
-    shell("input", "keyevent", "111")
     time.sleep(0.5)
+    hide_keyboard()
 
 
 def shot(name):
@@ -100,7 +107,9 @@ def steps():
     find("parola yanlış")
     print("✓ yanlış parola reddedildi")
     shell("input", "keyevent", "4")
+    time.sleep(1)
     tap("^Hesap ekle$")
+    assert not [n for n in nodes() if n[3] == "android.widget.EditText" and "10.0.2.2" in n[0]], "Kapatılan sayfanın bilgileri duruyor"
     add_account("Ev", "ali")
     find("Yeni eklenen filmler", 40)
     tap("^Ayarlar$"); tap("^Hesap ekle$")
@@ -161,7 +170,7 @@ def steps():
 
     tap("^Ana sayfa$"); find("İzlemeye devam et"); shot("ana-sayfa-devam")
     tap("^Ara$"); write(0, "deneme"); find("^Deneme Spor$"); shot("arama")
-    shell("input", "keyevent", "4"); time.sleep(0.5)
+    time.sleep(0.5)
     if not [n for n in nodes() if "Ana sayfa" in n[0]]: shell("input", "keyevent", "4")
     tap("^Radyo$")
     time.sleep(6)
