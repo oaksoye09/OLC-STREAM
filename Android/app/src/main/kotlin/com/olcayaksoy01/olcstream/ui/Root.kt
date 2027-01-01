@@ -223,6 +223,7 @@ private fun Content(app: OlcStreamApp, navigator: Navigator, holder: SaveableSta
             Page.Moon -> MoonScreen(app, navigator)
             Page.Radar -> RadarScreen(app, navigator)
             Page.Sports -> SportsScreen(app, navigator)
+            is Page.Matches -> MatchesScreen(app, navigator, page)
             Page.SportsSettings -> SportsSettingsScreen(app, navigator)
             is Page.Match -> MatchScreen(app, navigator, page.match)
             is Page.AllSeries -> AllSeriesScreen(app, navigator, page.kind)

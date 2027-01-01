@@ -64,6 +64,7 @@ data class SportsMatch(
     /** Kaynak, saati belli olmayan yarışlara gece yarısını yazar. */
     val hasClock get() = hasSides || start % 86_400 != 0L
     val score get() = if (home.score == null || away.score == null) null else "${home.score} - ${away.score}"
+    val isToday get() = Instant.ofEpochSecond(start).atZone(java.time.ZoneId.systemDefault()).toLocalDate() == java.time.LocalDate.now()
     fun hasTeam(id: String) = home.id == id || away.id == id
 
     fun state(at: Long = now()): State = when {
@@ -105,26 +106,36 @@ private val gaps = Regex("[^\\p{L}\\p{N}]+")
 private val String.words get() = searchKey.split(gaps).filter { it.isNotEmpty() }
 
 /** Bir ligin Türkiye'deki yayıncısı ve kanallarının hesaplarda yazıldığı biçimler. */
-class Broadcaster(val name: String, vararg spellings: String) {
+class Broadcaster(val name: String, vararg spellings: String, /** beIN Sports 1, 2, 3 gibi: maçın hangisinde olduğu bilinmez. */ val hasManyChannels: Boolean = false) {
     private val spellings = spellings.map { it.split(' ') }
 
     /** "TR: beIN Sports 1 HD" gibi adlarda yayıncının sözcükleri yan yana geçer. */
     private fun matches(words: List<String>) = "haber" !in words && spellings.any { spelling -> words.windowed(spelling.size).any { it == spelling } }
 
     companion object {
-        private val bein = listOf(Broadcaster("beIN Sports", "bein sports", "bein sport", "beinsports", "beinsport"))
-        private val sSport = listOf(Broadcaster("S Sport", "s sport", "s sports", "ssport"))
-        private val trt = listOf(Broadcaster("TRT 1", "trt 1", "trt1"), Broadcaster("TRT Spor", "trt spor", "trtspor"), Broadcaster("tabii spor", "tabii spor", "tabii"))
+        private val bein = listOf(Broadcaster("beIN Sports", "bein sports", "bein sport", "beinsports", "beinsport", hasManyChannels = true))
+        private val sSport = listOf(Broadcaster("S Sport", "s sport", "s sports", "ssport", hasManyChannels = true))
+        private val trt = listOf(Broadcaster("TRT 1", "trt 1", "trt1"), Broadcaster("TRT Spor", "trt spor", "trtspor"), Broadcaster("tabii spor", "tabii spor", "tabii", hasManyChannels = true))
+        private val ht = listOf(Broadcaster("HT Spor", "ht spor", "htspor"))
+        private val smart = listOf(Broadcaster("Spor Smart", "spor smart", "sport smart", "sports smart", "smart spor", hasManyChannels = true))
         private val atv = listOf(Broadcaster("ATV", "atv"), Broadcaster("A Spor", "a spor", "aspor"))
 
         /** 2026-2027 sezonunun yayıncıları. */
-        val byLeague: Map<String, List<Broadcaster>> = listOf("4339", "4676", "4328", "4334", "4475").associateWith { bein } +
-            listOf("4335", "4331", "4332", "4546", "4387").associateWith { sSport } + listOf("4480", "4481", "5071").associateWith { trt } + ("4960" to atv)
+        val byLeague: Map<String, List<Broadcaster>> = listOf("4339", "4676", "4328", "4334", "4475", "4344", "4370", "4517").associateWith { bein } +
+            listOf("4335", "4331", "4332", "4546", "4387", "4330", "4407", "4464").associateWith { sSport } + listOf("4480", "4481", "5071").associateWith { trt } + listOf("4960", "4490").associateWith { atv } +
+            listOf("4337", "4668").associateWith { sSport + ht } + listOf("4351", "4406").associateWith { smart } + ("4482" to trt.drop(1)) + ("4483" to ht)
 
         /** Her ligin yayıncısına ait kanallar. Hesaptaki yazılış sırası korunur. */
         fun likelyChannels(channels: List<MediaItem>): Map<String, List<MediaItem>> {
             val named = channels.map { it to it.name.words }
-            return byLeague.mapValues { (_, list) -> list.flatMap { broadcaster -> named.filter { broadcaster.matches(it.second) }.map { it.first } } }
+            val found = byLeague.values.flatten().distinct().associateWith { broadcaster -> named.filter { broadcaster.matches(it.second) }.map { it.first } }
+            return byLeague.mapValues { (_, list) -> list.flatMap { found[it].orEmpty() } }
+        }
+
+        /** Her yayıncının hesaptaki ilk kanalı, kartta logosu ve tek kanallı yayıncıda doğrudan açmak için. */
+        fun firstChannels(channels: List<MediaItem>): Map<String, MediaItem> {
+            val named = channels.map { it to it.name.words }
+            return byLeague.values.flatten().distinct().mapNotNull { broadcaster -> named.firstOrNull { broadcaster.matches(it.second) }?.let { broadcaster.name to it.first } }.toMap()
         }
     }
 }

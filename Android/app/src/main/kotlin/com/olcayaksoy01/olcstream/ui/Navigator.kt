@@ -60,6 +60,8 @@ sealed interface Page {
     data object Radar : Page
     data object Sports : Page
     data object SportsSettings : Page
+    /** Bir ligin ya da takımın maçları. İkisi de boşsa seçili liglerin bütün maçları. */
+    data class Matches(val league: com.olcayaksoy01.olcstream.core.SportsLeague? = null, val team: com.olcayaksoy01.olcstream.core.SportsTeam? = null) : Page
     data class Match(val match: SportsMatch) : Page
     data class AllSeries(val kind: MediaKind) : Page
     data class Series(val kind: MediaKind, val id: String, val title: String) : Page

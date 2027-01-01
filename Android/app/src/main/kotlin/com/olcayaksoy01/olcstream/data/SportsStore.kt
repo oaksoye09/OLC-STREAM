@@ -40,6 +40,8 @@ data class SportsState(
     val matches: List<SportsMatch> = emptyList(), val isLoading: Boolean = false, val problem: String? = null,
     /** Yayın akışında maçı gösteren kanallar, maç numarasına göre. */
     val channels: Map<String, List<Pair<MediaItem, Programme>>> = emptyMap(), /** Yayıncısına göre olası kanallar, lig numarasına göre. */ val likely: Map<String, List<MediaItem>> = emptyMap(),
+    /** Yayıncının hesaptaki ilk kanalı, yayıncının adına göre. */ val first: Map<String, MediaItem> = emptyMap(),
+    /** Kullanıcının maça eklediği kanallar, maç numarasına göre. */ val added: Map<String, List<MediaItem>> = emptyMap(),
 ) {
     fun isFavorite(team: String) = teams.any { it.id == team }
     private fun isOwn(match: SportsMatch) = teams.any { match.hasTeam(it.id) }
@@ -47,6 +49,12 @@ data class SportsState(
     /** Favori takımların süren ve sıradaki maçları. */
     val own get() = matches.filter { isOwn(it) && isAhead(it) }
     val others get() = matches.filter { it.leagueId in leagues && !isOwn(it) && isAhead(it) }
+    /** Maçı verdiği bilinen kanallar, kullanıcının ekledikleri başta. */
+    fun certain(match: SportsMatch): List<MediaItem> = (added[match.id].orEmpty() + channels[match.id].orEmpty().map { it.first }).distinctBy { it.id }
+    /** Bugün süren ve başlayacak maçlar, sürenler başta. Takımlarınki de buradadır. */
+    val today get() = matches.filter { (it.leagueId in leagues || isOwn(it)) && isAhead(it) && (it.state() == State.Playing || it.isToday) }.sortedBy { if (it.state() == State.Playing) 0 else 1 }
+    /** Bugünden sonrakiler. */
+    val later get() = others.filter { it.state() == State.Waiting && !it.isToday }
     /** Favori takım yoksa seçili liglerin son sonuçları. */
     val results get() = matches.filter { it.state() == State.Finished && it.score != null }.reversed().let { done -> done.filter(::isOwn).ifEmpty { done.filter { it.leagueId in leagues } } }.take(12)
 }
@@ -59,6 +67,7 @@ class SportsStore(context: Context, private val library: Library, private val sc
     private val preferences = context.getSharedPreferences("spor", Context.MODE_PRIVATE)
     private val file = File(context.cacheDir, "maclar.json")
     private val format = MapSerializer(String.serializer(), Saved.serializer())
+    private val addedFormat get() = MapSerializer(String.serializer(), ListSerializer(MediaItem.serializer()))
     /** Lig numarası ya da "takim-" ile başlayan takım numarası. */
     private var pages: Map<String, Saved> = emptyMap()
     private val directory = SportsDirectory()
@@ -68,7 +77,8 @@ class SportsStore(context: Context, private val library: Library, private val sc
 
     private val mutableState = MutableStateFlow(SportsState(
         preferences.getString("takimlar", null)?.let { lenientJson.decodeFromString(ListSerializer(SportsTeam.serializer()), it) }.orEmpty(),
-        preferences.getString("ligler", null)?.split(',')?.filter { it.isNotEmpty() } ?: SportsLeague.standard, preferences.getString("anahtar", "").orEmpty()))
+        preferences.getString("ligler", null)?.split(',')?.filter { it.isNotEmpty() } ?: SportsLeague.standard, preferences.getString("anahtar", "").orEmpty(),
+        added = preferences.getString("macKanallari", null)?.let { quietlyRead(it) }.orEmpty()))
     val state: StateFlow<SportsState> = mutableState
 
     init {
@@ -134,6 +144,18 @@ class SportsStore(context: Context, private val library: Library, private val sc
 
     suspend fun search(name: String) = directory.teams(name)
 
+    /** Maça elle kanal ekler ya da eklenmişi çıkarır. Biten maçların kanalları silinir. */
+    fun toggle(channel: MediaItem, match: SportsMatch) {
+        mutableState.update { old ->
+            val list = old.added[match.id].orEmpty()
+            val over = old.matches.filter { it.state() == State.Finished }.map { it.id }.toSet()
+            old.copy(added = (old.added + (match.id to if (list.any { it.id == channel.id }) list.filter { it.id != channel.id } else list + channel)).filter { it.value.isNotEmpty() && it.key !in over })
+        }
+        preferences.edit().putString("macKanallari", lenientJson.encodeToString(addedFormat, state.value.added)).apply()
+    }
+
+    private fun quietlyRead(text: String) = try { lenientJson.decodeFromString(addedFormat, text) } catch (_: SerializationException) { null }
+
     /** Ligde o hafta oynayan takımlar. */
     fun teams(league: String): List<SportsTeam> = state.value.matches.filter { it.leagueId == league }.flatMap { listOf(it.home, it.away) }.filter { it.id.isNotEmpty() }.distinctBy { it.id }
         .map { SportsTeam(it.id, it.name, it.badge, leagues = listOf(league)) }.sortedBy { it.name.searchKey }
@@ -145,9 +167,10 @@ class SportsStore(context: Context, private val library: Library, private val sc
         val (sport, national) = group(LiveGroup.Sport) to group(LiveGroup.National)
         // Kanallar değişmedikçe yayıncılar sayfaya her girişte yeniden aranmaz.
         if (known !== live) {
-            val likely = Broadcaster.likelyChannels((sport + national).distinctBy { channel -> channel.name.searchKey })
+            val channels = (sport + national).distinctBy { channel -> channel.name.searchKey }
+            val (likely, first) = Broadcaster.likelyChannels(channels) to Broadcaster.firstChannels(channels)
             known = live
-            mutableState.update { it.copy(likely = likely) }
+            mutableState.update { it.copy(likely = likely, first = first) }
         }
         val near = (listOfNotNull(also) + state.value.own + state.value.others).distinctBy { it.id }
             .filter { it.state() == State.Playing || it.state() == State.Waiting && it.start < now() + 2 * 86_400 }.take(40)
