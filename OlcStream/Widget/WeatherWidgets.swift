@@ -7,26 +7,30 @@ import WidgetKit
 /// Bir bundle'a en çok 10 widget sığar, hava bu yüzden ikiye bölündü. Önce Apple'ın Hava Durumu'ndaki düzenler.
 struct WeatherWidgets: WidgetBundle {
     var body: some Widget {
+        // Şimdiki hava
         WeatherWidget()
-        WeatherOverviewWidget()
+        NowTemperatureWidget()
+        CurrentWeatherWidget()
         WeatherFactsWidget()
+        // Tahmin
+        WeatherOverviewWidget()
+        ForecastWidget()
+        HourLineWidget()
+        HourDetailsWidget()
+        DayLineWidget()
         DayListWidget()
-        SunWidget()
-        MoonWidget()
     }
 }
 
 struct MoreWeatherWidgets: WidgetBundle {
     var body: some Widget {
-        NowTemperatureWidget()
-        CurrentWeatherWidget()
-        HourLineWidget()
-        DayLineWidget()
-        ForecastWidget()
-        HourDetailsWidget()
+        // Yağış ve fırtına
         RainWidget()
         RadarWidget()
         StormWidget()
+        // Güneş, ay ve deniz
+        SunWidget()
+        MoonWidget()
         TideWidget()
     }
 }
