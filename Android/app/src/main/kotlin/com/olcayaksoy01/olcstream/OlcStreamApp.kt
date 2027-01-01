@@ -73,6 +73,8 @@ class OlcStreamApp : Application(), SingletonImageLoader.Factory {
     override fun onCreate() {
         super.onCreate()
         library.scope.launch { prepareOpening() }
+        // Otomatik yedeğin yeri ilk çıkıştan önce okunmuş olsun.
+        backup
         library.onRefreshed = { Widget.refreshSoon(this); library.scope.launch { notifier.check() } }
         library.scope.launch { radio.state.map { Triple(it.station?.id, it.isPlaying, it.song) }.distinctUntilChanged().drop(1).collect { Widget.refresh(this@OlcStreamApp, RadioWidget(), PlayingWidget()) } }
         library.scope.launch { merge(library.favorites.drop(1), library.recentChannels.drop(1), library.progress.drop(1), library.favoriteStations.drop(1)).collect { Widget.refreshSoon(this@OlcStreamApp) } }

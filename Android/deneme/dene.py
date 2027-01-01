@@ -174,6 +174,26 @@ def more_steps():
     shell("monkey", "-p", PACKAGE, "-c", "android.intent.category.LAUNCHER", "1")
     time.sleep(3); alive("yeni simge")
 
+    # Widget'lar uygulamanın içinden ana ekrana eklenir, her biri gerçekten çizilir.
+    for _ in range(4):
+        if any(n[0] == "Ayarlar" for n in nodes()): break
+        back()
+    open_row("^Widget'lar")
+    manifest = (Path(__file__).parents[1] / "app/src/main/AndroidManifest.xml").read_text()
+    added = []
+    for name in re.findall(r'android:name="\.widget\.\w+Widget".*?android:label="([^"]+)"', manifest):
+        open_row(f"^{re.escape(name)}$")
+        try: tap("(?i)^(add to home screen|add automatically|add)$", 6)
+        except AssertionError: print("· eklenemedi:", name); back(); continue
+        added.append(name); time.sleep(1); alive("widget " + name)
+        if not any(n[0] == "Widget'lar" for n in nodes()): start(); time.sleep(1)
+    time.sleep(6); alive("widget'lar")
+    print("✓ widget eklendi:", len(added), added)
+    shell("input", "keyevent", "3"); time.sleep(3)
+    for page in range(6):
+        shot(f"widget-{page + 1}"); shell("input", "swipe", "950", "900", "100", "900", "200"); time.sleep(1.5)
+    start(); time.sleep(2)
+
     # Yedek dosyası oluşturulur, hesap silinir, dosya Wi-Fi adresinden geri yüklenir.
     for _ in range(4):
         if any(n[0] == "Ayarlar" for n in nodes()): break
