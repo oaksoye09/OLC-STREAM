@@ -75,7 +75,7 @@ class Screens(private val context: Context, private val library: Library) {
                 engine = when (attempt.tool) {
                     Tool.Exo -> ExoEngine(context, listener, options, holdsFocus = false)
                     Tool.Vlc -> VlcEngine(context, listener, options)
-                    Tool.Mpv -> if (MpvEngine.isAvailable) MpvEngine(context, listener, options) else SystemEngine(context, listener, options)
+                    Tool.Mpv -> MpvEngine.orSystem(context, listener, options)
                     Tool.System -> SystemEngine(context, listener, options)
                 }
                 mutableState.update { it.copy(engine = engine) }

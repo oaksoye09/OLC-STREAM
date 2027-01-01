@@ -50,7 +50,7 @@ android {
     }
     buildFeatures { compose = true; buildConfig = true }
     packaging {
-        // mpv ile VLC aynı C++ kitaplığını getirir, biri yeter.
+        // mpv ile VLC aynı C++ kitaplığını getirir, biri yeter. 32 bitte hangisi olduğu aşağıda seçilir.
         jniLibs { useLegacyPackaging = true; pickFirsts += "**/libc++_shared.so" }
         resources.excludes += setOf("META-INF/{AL2.0,LGPL2.1}", "META-INF/LICENSE*")
     }
@@ -58,7 +58,26 @@ android {
     testOptions { unitTests.isReturnDefaultValues = true }
 }
 
+/** VLC'nin 32 bit C++ kitaplığı eskidir, mpv onunla açılmaz ve uygulama kapanır. Orada mpv'ninki kullanılır, 64 bitte VLC'ninki daha yenidir. */
+abstract class NewerCxx : DefaultTask() {
+    @get:InputFiles abstract val archives: ConfigurableFileCollection
+    @get:OutputDirectory abstract val folder: DirectoryProperty
+    @get:Inject abstract val files: FileSystemOperations
+    @get:Inject abstract val zips: ArchiveOperations
+    @TaskAction fun copy() {
+        files.sync {
+            from(archives.map { zips.zipTree(it) }) { include("jni/armeabi-v7a/libc++_shared.so", "jni/x86/libc++_shared.so"); eachFile { path = path.removePrefix("jni/") }; includeEmptyDirs = false }
+            into(folder)
+        }
+    }
+}
+val mpv = "dev.jdtech.mpv:libmpv:1.1.0"
+val mpvArchive: Configuration by configurations.creating { isTransitive = false }
+val newerCxx = tasks.register<NewerCxx>("newerCxx") { archives.from(mpvArchive) }
+androidComponents { onVariants { it.sources.jniLibs?.addGeneratedSourceDirectory(newerCxx, NewerCxx::folder) } }
+
 dependencies {
+    mpvArchive("$mpv@aar")
     implementation(platform("androidx.compose:compose-bom:2026.12.00"))
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.material:material-icons-extended")
@@ -73,7 +92,7 @@ dependencies {
     implementation("androidx.media3:media3-effect:1.11.2")
     implementation("org.jellyfin.media3:media3-ffmpeg-decoder:1.9.0+1")
     implementation("org.videolan.android:libvlc-all:3.7.8")
-    implementation("dev.jdtech.mpv:libmpv:1.1.0")
+    implementation(mpv)
     implementation("com.squareup.okhttp3:okhttp:5.5.1")
     implementation("com.squareup.okhttp3:okhttp-dnsoverhttps:5.5.1")
     implementation("io.coil-kt.coil3:coil-compose:3.7.0")

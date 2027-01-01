@@ -232,7 +232,7 @@ class Playback(private val context: Context, private val library: Library, find:
                 when (attempt.tool) {
                     Tool.Exo -> ExoEngine(context, listener, setup, if (setup.enhance.isOn) ({ library.options.value.enhance }) else null)
                     Tool.Vlc -> VlcEngine(context, listener, setup, if (builtTarget != null) cast.vlc else null, builtTarget)
-                    Tool.Mpv -> if (MpvEngine.isAvailable) MpvEngine(context, listener, setup) else SystemEngine(context, listener, setup)
+                    Tool.Mpv -> MpvEngine.orSystem(context, listener, setup)
                     Tool.System -> SystemEngine(context, listener, setup)
                 }
             }

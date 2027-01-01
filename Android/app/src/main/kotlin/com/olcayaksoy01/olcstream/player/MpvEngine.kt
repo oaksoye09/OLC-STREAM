@@ -219,7 +219,15 @@ class MpvEngine(private val context: Context, private val listener: Engine.Liste
 
     companion object {
         /** Kitaplığı Android 7 açamaz. */
-        val isAvailable get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
+        val isAvailable get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !isBroken
+        private var isBroken = false
+
+        /** mpv bu cihazda açılmıyorsa uygulama kapanmasın, yerini Android'in oynatıcısı alır. */
+        fun orSystem(context: Context, listener: Engine.Listener, options: PlayOptions): Engine {
+            if (isAvailable) try { return MpvEngine(context, listener, options) } catch (error: LinkageError) { giveUp(error) } catch (error: IllegalStateException) { giveUp(error) }
+            return SystemEngine(context, listener, options)
+        }
+        private fun giveUp(error: Throwable) { isBroken = true; android.util.Log.w("OlcStream", "mpv açılmadı", error) }
         private const val FLAG = 3
         private const val INTEGER = 4
         private const val DOUBLE = 5
