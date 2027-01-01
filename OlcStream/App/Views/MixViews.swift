@@ -203,7 +203,8 @@ struct MixCarousel<Item: Identifiable, Accessory: View, Card: View>: View where 
             return advance(from: current, in: ids)
         }
         let wait: Duration = switch chosenSeconds {
-        case CardDuration.random: .seconds(RadioTour.randomSeconds())
+        // Sessiz kartta saatlerce kalınmaz.
+        case CardDuration.random where waitsForPlayback: .seconds(RadioTour.randomSeconds())
         case 1...: .seconds(chosenSeconds)
         default: pause
         }
@@ -379,14 +380,16 @@ enum CardDuration {
     static let choices = [5, 10, 20, 30, 45, 60, 120, 180, 300, 600, 1800, 2700, 3600, 7200, 10800, 14400, 18000]
 
     static func options(in section: CardSection) -> [Int] {
-        [off, automatic] + (section == .radio ? [random, untilSongEnds] : []) + choices
+        [off] + (section == .radio ? [random, untilSongEnds] : [automatic]) + choices
     }
 
-    static func title(_ seconds: Int, in section: CardSection) -> String {
+    /// Seçim yapılmadıysa geçerli olan.
+    static func standard(in section: CardSection) -> Int { section == .radio ? random : automatic }
+
+    static func title(_ seconds: Int) -> String {
         switch seconds {
         case off: "Kapalı"
-        // Radyoda iki otomatik daha var, karışmasın.
-        case automatic: section == .radio ? "Standart" : "Otomatik"
+        case automatic: "Otomatik"
         case random: "Otomatik (rastgele)"
         case untilSongEnds: "Otomatik (şarkı bitince)"
         case 3600...: "\(seconds / 3600) saat"
@@ -409,7 +412,7 @@ enum CardDuration {
     }
 
     private static func chosen(in section: CardSection) -> Int {
-        UserDefaults.standard.string(forKey: CardDurations.key).flatMap(CardDurations.init(rawValue:))?[section] ?? automatic
+        (UserDefaults.standard.string(forKey: CardDurations.key).flatMap(CardDurations.init(rawValue:)) ?? CardDurations())[section]
     }
 
     static func isOff(in section: CardSection) -> Bool { chosen(in: section) == off }
@@ -447,7 +450,10 @@ struct CardDurations: RawRepresentable, Equatable {
     var rawValue: String { seconds.sorted { $0.key < $1.key }.map { "\($0.key)=\($0.value)" }.joined(separator: ";") }
 
     subscript(section: CardSection) -> Int {
-        get { seconds[section.rawValue] ?? CardDuration.automatic }
+        get {
+            let saved = seconds[section.rawValue] ?? CardDuration.automatic
+            return saved == CardDuration.automatic ? CardDuration.standard(in: section) : saved
+        }
         set { seconds[section.rawValue] = newValue }
     }
 
@@ -473,9 +479,9 @@ struct DurationMenu: View {
     var body: some View {
         Menu {
             // Süre listesi uzun, ayrı menüde durur.
-            Menu("Geçiş süresi: \(CardDuration.title(durations[cards], in: cards))", systemImage: "timer") {
+            Menu("Geçiş süresi: \(CardDuration.title(durations[cards]))", systemImage: "timer") {
                 Picker("Geçiş süresi", selection: $durations[cards]) {
-                    ForEach(CardDuration.options(in: cards), id: \.self) { Text(CardDuration.title($0, in: cards)).tag($0) }
+                    ForEach(CardDuration.options(in: cards), id: \.self) { Text(CardDuration.title($0)).tag($0) }
                 }
                 .pickerStyle(.inline)
                 .labelsHidden()
@@ -492,8 +498,8 @@ struct DurationMenu: View {
         // Uygulamanın anahtar biçimi (Appearance) menüye sığmaz: satır ikiye bölünür, silik kalır ve dokunulmaz.
         // Menüdeki seçim listeleri de içeride anahtardır.
         .toggleStyle(.automatic)
-        .glassButton(isLit: durations[cards] != CardDuration.automatic)
-        .accessibilityValue(CardDuration.title(durations[cards], in: cards))
+        .glassButton(isLit: durations[cards] != CardDuration.standard(in: cards))
+        .accessibilityValue(CardDuration.title(durations[cards]))
     }
 }
 
