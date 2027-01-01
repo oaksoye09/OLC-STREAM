@@ -1,0 +1,42 @@
+name: Widget denemesi
+
+# Bütün widget'ları bütün iPhone ölçülerinde çizer.
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - Deneme/Widgetlar/**
+      - OlcStream/Widget/**
+      - .github/workflows/widget-deneme.yml
+
+permissions:
+  contents: read
+
+jobs:
+  ciz:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)"
+      - name: Derle
+        run: Deneme/Widgetlar/hazirla.sh "$RUNNER_TEMP/widget"
+      - name: Çiz
+        run: |
+          device=$(xcrun simctl list devices available -j | jq -r '[.devices[][] | select(.name == "iPhone 17 Pro Max")][0].udid')
+          xcrun simctl boot "$device"
+          xcrun simctl bootstatus "$device" -b
+          xcrun simctl spawn "$device" defaults write -g AppleLanguages -array tr
+          xcrun simctl spawn "$device" defaults write -g AppleLocale tr_TR
+          xcrun simctl install "$device" "$RUNNER_TEMP/widget/Deneme.app"
+          xcrun simctl launch "$device" com.olcayaksoy01.WidgetDeneme -AppleLanguages "(tr)" -AppleLocale tr_TR
+          data=$(xcrun simctl get_app_container "$device" com.olcayaksoy01.WidgetDeneme data)
+          for _ in $(seq 60); do [ -f "$data/Documents/bitti" ] && break; sleep 5; done
+          cp -R "$data/Documents" cizim
+          ls -la cizim
+          test -f cizim/bitti
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: widget-cizimleri
+          path: cizim

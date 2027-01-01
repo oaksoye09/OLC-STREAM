@@ -124,7 +124,7 @@ private struct RainWidgetView: View {
         guard let spell else { return "Yağış beklenmiyor" }
         if isWet { return "\(RainForecast.wait(from: entry.date, to: spell.end)) sonra diner" }
         let wait = RainForecast.wait(from: entry.date, to: spell.start)
-        return spell.chance >= 10 ? "\(wait) içinde %\(spell.chance)" : "\(wait) içinde yağış"
+        return spell.chance >= 10 ? "\(wait) · %\(spell.chance)" : "\(wait) içinde"
     }
 
     private var title: String {

@@ -5,11 +5,11 @@ import WidgetKit
 
 /// Hava widget'ının kilit ekranında ne yazacağı.
 enum LockWeather: String, AppEnum {
-    case range, sky, feelsLike, rain, humidity, wind, uv, sun, moon, air
+    case range, now, sky, feelsLike, rain, humidity, wind, uv, sun, moon, air
 
     static let typeDisplayRepresentation: TypeDisplayRepresentation = "Ne göstersin"
     static let caseDisplayRepresentations: [LockWeather: DisplayRepresentation] = [
-        .range: "Sıcaklık, en yüksek ve en düşük", .sky: "Sıcaklık ve hava", .feelsLike: "Hissedilen sıcaklık",
+        .range: "Sıcaklık, en yüksek ve en düşük", .now: "Yalnızca şimdiki sıcaklık", .sky: "Sıcaklık ve hava", .feelsLike: "Hissedilen sıcaklık",
         .rain: "Yağış olasılığı", .humidity: "Nem", .wind: "Rüzgâr", .uv: "UV", .sun: "Gün doğumu ve batımı", .moon: "Ay", .air: "Hava kalitesi",
     ]
 }
@@ -44,6 +44,8 @@ struct LockFact {
             self.init(symbol: weather.symbol, text: "\(now) ↑\(Self.degrees(day.high)) ↓\(Self.degrees(day.low))", short: now, title: weather.summary)
             let ends = min(day.low, weather.temperature)...max(day.high, weather.temperature)
             if ends.upperBound > ends.lowerBound { dial = Dial(value: weather.temperature, range: ends, showsEnds: true) }
+        case .now:
+            self.init(symbol: weather.symbol, text: weather.temperatureText, short: weather.temperatureText, title: weather.summary)
         case .sky:
             self.init(weather)
         case .feelsLike:
