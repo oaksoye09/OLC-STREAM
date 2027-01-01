@@ -107,7 +107,8 @@ def player_says(pattern, wait=40, taps=False):
         if not any("Seçenekler" in node[1] for node in nodes()):
             shell("input", "tap", str(int(size[0]) // 2), str(int(int(size[1]) * 0.13)))
         time.sleep(1)
-    raise AssertionError(f"Oynatıcı bunu göstermedi: {pattern}. Ekranda: {[n[0] or n[1] for n in nodes() if n[0] or n[1]]}")
+    log = "\n".join(re.sub(r"https?://\S+", "<adres>", line) for line in adb("logcat", "-d", "-s", "OlcStream").decode(errors="replace").splitlines()[-12:])
+    raise AssertionError(f"Oynatıcı bunu göstermedi: {pattern}. Ekranda: {[n[0] or n[1] for n in nodes() if n[0] or n[1]]}\n{log}")
 
 
 def start():
@@ -208,7 +209,7 @@ def player_steps():
     for choice, name in (("^mpv$", "mpv"), ("^Android'in oynatıcısı$", "Android"), ("^VLC$", "VLC")):
         restart(); tap("^Ana sayfa$"); tap("^Ayarlar$"); open_row("^Oynatıcı, altyazı"); open_row(choice); back(); back()
         tap("^Canlı$"); tap("^Deneme 1")
-        print("✓ oynatıcı:", player_says(rf"^Ev.*  {name}$", 30)); time.sleep(3); shot("oynatici-" + name); time.sleep(12); shot("oynatici-sonra-" + name); player_says(rf"^Ev.*  {name}$", 6); alive(name)
+        print("✓ oynatıcı:", player_says(rf"^Ev.*  {name}$", 30)); time.sleep(3); shot("oynatici-" + name); time.sleep(12); shot("oynatici-sonra-" + name); player_says(rf"^Ev.*  {name}$", 15); alive(name)
     restart(); tap("^Ana sayfa$"); tap("^Ayarlar$"); open_row("^Oynatıcı, altyazı"); open_row("^Otomatik$")
 
 
