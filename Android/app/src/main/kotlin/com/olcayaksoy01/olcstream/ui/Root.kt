@@ -31,6 +31,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.saveable.SaveableStateHolder
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Modifier
@@ -91,8 +92,9 @@ fun Root(app: OlcStreamApp, navigator: Navigator, isInWindow: Boolean, openWindo
 
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         val isWide = configuration.screenWidthDp >= 700 && !(isPhone && !isLandscape)
-        // Televizyonların bir kısmı görüntünün kenarlarını keser.
-        Row(if (isTv && !isFull) Modifier.padding(horizontal = 28.dp, vertical = 18.dp) else Modifier) {
+        // Televizyonların bir kısmı görüntünün kenarlarını keser. Boşluk sonradan kaldırılınca Android 11'de görüntü eski boşluk
+        // kadar kayık çiziliyor, bu yüzden tam ekrana geçerken sayfa baştan kurulur. Oynatıcı ayrı durduğu için yayın kesilmez.
+        key(isTv && isFull) { Row(if (isTv && !isFull) Modifier.padding(horizontal = 28.dp, vertical = 18.dp) else Modifier) {
             if (isWide && !isFull) NavigationRail(
                 // Kumandayla menüye geçince hizadaki değil, açık sekme seçilir.
                 Modifier.focusProperties { onEnter = { openTab.requestFocus() } }.focusGroup(), containerColor = MaterialTheme.colorScheme.background) {
@@ -107,7 +109,7 @@ fun Root(app: OlcStreamApp, navigator: Navigator, isInWindow: Boolean, openWindo
                         navigator.tab == tab, { navigator.open(tab) }, { Icon(tab.icon, null) }, label = { Text(tab.title, maxLines = 1) })
                 }
             }
-        }
+        } }
     }
 }
 

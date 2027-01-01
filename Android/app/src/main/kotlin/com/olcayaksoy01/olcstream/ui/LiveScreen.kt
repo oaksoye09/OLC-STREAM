@@ -39,7 +39,6 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -74,7 +73,6 @@ fun LiveScreen(app: OlcStreamApp, navigator: Navigator, isFull: Boolean, openWin
     val play by app.playback.state.collectAsStateWithLifecycle()
     val settings by library.settings.collectAsStateWithLifecycle()
     val isRefreshing by library.isRefreshing.collectAsStateWithLifecycle()
-    var chosen by rememberSaveable { mutableStateOf<String?>(null) }
 
     val own = remember(favorites) { favorites.filter { it.kind == MediaKind.Live } }
     val chips = remember(catalog, own, recents) {
@@ -86,7 +84,7 @@ fun LiveScreen(app: OlcStreamApp, navigator: Navigator, isFull: Boolean, openWin
     }
     // Başka sayfadan açılan kanalın kategorisi seçili gelir.
     val playingId = play.item?.id?.takeIf { play.isLive }
-    val section = chips.firstOrNull { it.id == chosen }
+    val section = chips.firstOrNull { it.id == navigator.liveSection }
         ?: playingId?.let { id -> catalog.liveSections.firstOrNull { section -> section.items.any { it.id == id } } }
         ?: catalog.liveSections.firstOrNull() ?: chips.firstOrNull()
     val channels by rememberUpdatedState(section?.items.orEmpty())
@@ -117,7 +115,7 @@ fun LiveScreen(app: OlcStreamApp, navigator: Navigator, isFull: Boolean, openWin
         PlayerFrame(app.playback, modifier, full, openWindow, onClose = app.playback::stop, onResize = { currentResize() }, onStep = ::step, programme = programmeText)
     }
     val moving = remember { movableContentOf(frame) }
-    // Televizyonda taşınan görünüme sonradan açılan VLC, eski kenar boşluğu kadar kayık çiziliyor. Orada görünüm yeniden kurulur, yayın kesilmez.
+    // Televizyonda tam ekrana geçince bütün sayfa yeniden kurulur (Root), taşınacak görünüm kalmaz.
     val player = if (LocalIsTv.current) frame else moving
     val isOn = playingId != null
     val isTv = LocalIsTv.current
@@ -140,7 +138,7 @@ fun LiveScreen(app: OlcStreamApp, navigator: Navigator, isFull: Boolean, openWin
                 items(chips, key = { it.id }) { chip ->
                     FilterChip(chip.id == section?.id, {
                         if (chip.id != section?.id) {
-                            chosen = chip.id
+                            navigator.liveSection = chip.id
                             if (settings.startsChannel && chip.id != LiveGroup.Radio.name && chip.items.none { it.id == playingId }) app.playback.playChannel(chip.items.first())
                         }
                     }, { Text(chip.title + if (chip.id == RECENTS) "" else "  ${chip.items.size}", maxLines = 1) }, Modifier.tvFocus(ChipShape))

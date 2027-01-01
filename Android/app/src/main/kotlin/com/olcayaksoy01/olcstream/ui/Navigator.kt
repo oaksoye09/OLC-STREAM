@@ -38,6 +38,8 @@ class Navigator(private val playback: Playback) {
     val pages = mutableStateListOf<Page>()
     /** Canlı yayın bütün ekranı kaplıyor. */
     var isFull by mutableStateOf(false)
+    /** Canlı'da seçilen kategori. */
+    var liveSection by mutableStateOf<String?>(null)
     val page get() = pages.lastOrNull()
 
     fun open(page: Page) { if (this.page != page) pages += page }

@@ -62,6 +62,7 @@ class Playback(private val context: Context, private val library: Library) {
     private var waitingSince = 0L
     private var playingSince = 0L
     private var restarts = 0
+    private var hasWaited = false
     private val needsVlc = HashSet<String>()
     private var resumesLive = false
 
@@ -103,6 +104,7 @@ class Playback(private val context: Context, private val library: Library) {
         details = null
         this.startAt = startAt
         restarts = 0
+        hasWaited = false
         plan = Plan(new.sources, library.settings.value.player) { it in needsVlc }
         mutableTime.value = startAt to 0L
         mutableState.value = new.copy(status = Status.Loading, fit = state.value.fit)
@@ -152,11 +154,26 @@ class Playback(private val context: Context, private val library: Library) {
         if (failure == Failure.Format && !attempt.usesVlc) state.value.sources.getOrNull(state.value.source)?.let { needsVlc += it.id }
         // Film ortasında kesilirse kaldığı yerden sürer.
         if (!state.value.isLive) startAt = maxOf(startAt, mutableTime.value.first)
-        if (plan?.advance(failure) == true) open() else fail()
+        if (plan?.advance(failure) == true) open() else if (hasWaited) fail() else waitAndOpen()
+    }
+
+    /** Sunucu bir önceki kanalın bağlantısını hemen kapatmayabilir ve yenisini reddeder. Hepsi bir kez daha denenir. */
+    private fun waitAndOpen() {
+        hasWaited = true
+        waitingSince = 0
+        mutableState.update { it.copy(status = Status.Loading) }
+        opening?.cancel()
+        opening = scope.launch {
+            engine?.close()
+            delay(2_000)
+            plan = Plan(state.value.sources, library.settings.value.player) { it in needsVlc }
+            open()
+        }
     }
 
     fun retry() {
         val now = state.value
+        hasWaited = false
         plan = Plan(now.sources, library.settings.value.player) { it in needsVlc }
         open()
         tick()
