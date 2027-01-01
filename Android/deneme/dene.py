@@ -197,6 +197,15 @@ def live_steps():
     tap("^Deneme 1"); player_says("ExoPlayer"); player_says("^Seçenekler$", taps=True); time.sleep(1); shot("secenekler"); alive("seçenekler"); back()
 
 
+def player_steps():
+    """Ayarlardan seçilen her oynatıcı kanalı gerçekten açar. Yedeği devreye girerse adı değişir."""
+    for choice, name in (("^mpv$", "mpv"), ("^Android'in oynatıcısı$", "Android"), ("^VLC$", "VLC")):
+        restart(); tap("^Ana sayfa$"); tap("^Ayarlar$"); open_row("^Oynatıcı, altyazı"); open_row(choice); back(); back()
+        tap("^Canlı$"); tap("^Deneme 1")
+        print("✓ oynatıcı:", player_says(rf"\\d+x\\d+.*{name}", 30)); time.sleep(3); shot("oynatici-" + name); alive(name)
+    restart(); tap("^Ana sayfa$"); tap("^Ayarlar$"); open_row("^Oynatıcı, altyazı"); open_row("^Otomatik$")
+
+
 def look_steps():
     tap("^Ana sayfa$"); tap("^Ayarlar$"); open_row("^Görünüm, yazı")
     tap("^Yuvarlak$"); tap("^Büyük$"); shot("gorunum-degisti")
@@ -503,7 +512,7 @@ try:
         # Bölümler birbirine bağlı değildir: biri kalsa da ötekiler denenir.
         failed = []
         only = [name for name in os.environ.get("BOLUMLER", "").split() if name]
-        for part in (film_steps, series_steps, home_steps, window_steps, settings_steps, discover_steps, live_steps, look_steps, weather_steps, widget_steps, backup_steps, phone_backup_steps, opening_steps, wide_steps):
+        for part in (film_steps, series_steps, home_steps, window_steps, settings_steps, discover_steps, live_steps, player_steps, look_steps, weather_steps, widget_steps, backup_steps, phone_backup_steps, opening_steps, wide_steps):
             if only and part.__name__ not in only: continue
             restart()
             try: part()

@@ -69,6 +69,7 @@ import com.olcayaksoy01.olcstream.data.TextPlace
 import com.olcayaksoy01.olcstream.data.TextSize
 import com.olcayaksoy01.olcstream.data.TextTint
 import com.olcayaksoy01.olcstream.data.TextWeight
+import com.olcayaksoy01.olcstream.player.MpvEngine
 import com.olcayaksoy01.olcstream.player.PictureFit
 import com.olcayaksoy01.olcstream.player.PlayState
 import com.olcayaksoy01.olcstream.player.Playback
@@ -136,11 +137,16 @@ private fun MainOptions(app: OlcStreamApp, state: PlayState, onClose: () -> Unit
     }
     state.address?.let { address ->
         val context = LocalContext.current
-        CountRow("Başka oynatıcıda aç", null) {
+        val view = Intent(Intent.ACTION_VIEW).setDataAndType(address.toUri(), "video/*").putExtra("title", state.item?.name)
+        // MX Player, VLC, Just Player ve ötekiler: cihazda yüklü olan her oynatıcı.
+        val others = remember { context.packageManager.queryIntentActivities(view, 0).filter { it.activityInfo.packageName != context.packageName && it.activityInfo.exported }.distinctBy { it.activityInfo.packageName } }
+        if (others.isNotEmpty()) ListTitle("Başka oynatıcıda aç")
+        for (other in others) CountRow("${other.loadLabel(context.packageManager)}", null) {
             try {
-                context.startActivity(Intent.createChooser(Intent(Intent.ACTION_VIEW).setDataAndType(address.toUri(), "video/*").putExtra("title", state.item?.name), "Başka oynatıcıda aç"))
+                // Filme kaldığı yerden devam edilir (MX Player, Just Player ve VLC bunu okur).
+                context.startActivity(Intent(view).setClassName(other.activityInfo.packageName, other.activityInfo.name).apply { if (!state.isLive) putExtra("position", playback.time.value.first.toInt()) })
                 playback.stop()
-            } catch (_: ActivityNotFoundException) { }
+            } catch (_: ActivityNotFoundException) { } catch (_: SecurityException) { }
         }
     }
     Choices("Görüntü oranı", PictureFit.entries, state.fit, { it.title }, playback::setFit)
@@ -214,7 +220,7 @@ fun EnhanceOptions(app: OlcStreamApp, engine: String? = null) {
         SwitchRow("Keskinlik artırma", plan.sharpens) { set { copy(sharpens = it) } }
         if (plan.sharpens) Choices("Keskinlik gücü", Strength.entries, plan.sharpness, { it.title }) { set { copy(sharpness = it) } }
     }
-    Hint(if (engine == "VLC") "Bu yayın VLC ile açık, Olc Enhance yalnızca ExoPlayer'da çalışır." else "Görüntüyü ekran kartı işler, daha çok pil harcar. Yayın takılırsa kapat.")
+    Hint(if (!engine.isNullOrEmpty() && engine != "ExoPlayer") "Bu yayın $engine ile açık, Olc Enhance yalnızca ExoPlayer'da çalışır." else "Görüntüyü ekran kartı işler, daha çok pil harcar. Yayın takılırsa kapat.")
 }
 
 /** Ayarlar'daki oynatıcı sayfası. */
@@ -225,8 +231,9 @@ fun PlayerSettingsScreen(app: OlcStreamApp, navigator: Navigator) {
     fun set(change: PlayOptions.() -> PlayOptions) = app.library.updateOptions { it.change() }
     val isTv = LocalIsTv.current
     SettingsPage("Oynatıcı", navigator) {
-        for (choice in PlayerChoice.entries) Option(choice.title, settings.player == choice, first = choice == settings.player) { app.library.update { it.copy(player = choice) } }
-        Hint("Otomatik önce cihazın kendi oynatıcısını (ExoPlayer) dener, açamadığı yayını VLC ile açar.")
+        for (choice in PlayerChoice.entries) if (choice != PlayerChoice.Mpv || MpvEngine.isAvailable) Option(choice.title, settings.player == choice, first = choice == settings.player) { app.library.update { it.copy(player = choice) } }
+        Hint("Otomatik önce cihazın kendi oynatıcısını (ExoPlayer) dener, açamadığı yayını VLC ile açar. mpv en çok biçimi açar ve altyazıyı en iyi o gösterir. Android'in oynatıcısı en az belleği kullanır, kasan televizyonda onu dene.")
+        Hint("MX Player gibi yüklü bir oynatıcıyla açmak için yayın açıkken Seçenekler sayfasına gir.")
         val look by app.library.look.collectAsStateWithLifecycle()
         ListTitle("Oynatma")
         Choices("Yayın kararlılığı", Stability.entries, options.stability, { it.title }) { set { copy(stability = it) } }

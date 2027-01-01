@@ -16,7 +16,7 @@ import org.videolan.libvlc.RendererItem
 import org.videolan.libvlc.util.VLCVideoLayout
 
 /** Telefonun açamadığı biçimleri (MPEG-2, AC-3, AVI…) kendi çözücüleriyle açan yedek oynatıcı. */
-class VlcEngine(private val context: Context, private val listener: Engine.Listener, var options: PlayOptions = PlayOptions(), shared: LibVLC? = null, renderer: RendererItem? = null) : Engine {
+class VlcEngine(private val context: Context, private val listener: Engine.Listener, override var options: PlayOptions = PlayOptions(), shared: LibVLC? = null, renderer: RendererItem? = null) : Engine {
     private val isShared = shared != null
     private val vlc = shared ?: LibVLC(context, arrayListOf("--no-video-title-show", "--audio-time-stretch", "--http-reconnect", "--quiet").apply {
         if (options.deinterlaces) addAll(listOf("--deinterlace=1", "--deinterlace-mode=yadif"))

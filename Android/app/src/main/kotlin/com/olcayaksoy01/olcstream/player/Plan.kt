@@ -7,10 +7,12 @@ import com.olcayaksoy01.olcstream.core.MediaKind
 import com.olcayaksoy01.olcstream.core.MediaServer
 import com.olcayaksoy01.olcstream.data.PlayerChoice
 
+enum class Tool { Exo, Vlc, Mpv, System }
+
 /** Oynatılacak adres ve onu açacak oynatıcı. */
-data class Attempt(val url: String, val usesVlc: Boolean) {
+data class Attempt(val url: String, val tool: Tool) {
     /** Adreste parola bulunur, günlüklere yazılmaz. */
-    override fun toString() = "Attempt(vlc=$usesVlc)"
+    override fun toString() = "Attempt($tool)"
 }
 
 /** Aynı yayının bir hesaptaki karşılığı. */
@@ -19,12 +21,15 @@ data class Source(val id: String, val label: String, val urls: List<String>)
 /** Yayın açılmazsa sırayla nelerin deneneceği. */
 class Plan(sources: List<Source>, choice: PlayerChoice, startsWithVlc: (String) -> Boolean = { false }) {
     private val attempts: List<Pair<Int, Attempt>> = sources.flatMapIndexed { index, source ->
-        val exo = source.urls.map { Attempt(it, false) }
+        val exo = source.urls.map { Attempt(it, Tool.Exo) }
         // VLC ham yayını ve HLS'i aynı çözücüyle açar, ilk adres yeter.
-        val vlc = source.urls.take(1).map { Attempt(it, true) }
+        val vlc = source.urls.take(1).map { Attempt(it, Tool.Vlc) }
         when (choice) {
             PlayerChoice.Exo -> exo
-            PlayerChoice.Vlc -> source.urls.map { Attempt(it, true) }
+            PlayerChoice.Vlc -> source.urls.map { Attempt(it, Tool.Vlc) }
+            // Bunların açamadığını ötekiler dener.
+            PlayerChoice.Mpv -> source.urls.map { Attempt(it, Tool.Mpv) } + exo + vlc
+            PlayerChoice.System -> source.urls.map { Attempt(it, Tool.System) } + exo + vlc
             PlayerChoice.Automatic -> if (startsWithVlc(source.id)) vlc + exo else exo + vlc
         }.map { index to it }
     }
@@ -39,9 +44,9 @@ class Plan(sources: List<Source>, choice: PlayerChoice, startsWithVlc: (String) 
         val rest = (place + 1 until attempts.size)
         place = when (failure) {
             // Biçimi açamayan oynatıcıyla aynı yayının öteki adresi de açılmaz.
-            Failure.Format -> rest.firstOrNull { attempts[it].first != source || attempts[it].second.usesVlc != attempt.usesVlc }
+            Failure.Format -> rest.firstOrNull { attempts[it].first != source || attempts[it].second.tool != attempt.tool }
             Failure.Refused -> rest.firstOrNull()
-            Failure.Unreachable -> rest.firstOrNull { attempts[it].first != source } ?: rest.firstOrNull { attempts[it].second.usesVlc != attempt.usesVlc }
+            Failure.Unreachable -> rest.firstOrNull { attempts[it].first != source } ?: rest.firstOrNull { attempts[it].second.tool != attempt.tool }
         } ?: attempts.size
         return place < attempts.size
     }

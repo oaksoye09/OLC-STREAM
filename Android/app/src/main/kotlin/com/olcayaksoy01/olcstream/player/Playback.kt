@@ -107,8 +107,7 @@ class Playback(private val context: Context, private val library: Library, find:
         if (!state.value.isLive) startAt = mutableTime.value.first
         if (state.value.isOn) retry()
     }
-    private var exo: ExoEngine? = null
-    private var vlc: VlcEngine? = null
+    private val engines = java.util.EnumMap<Tool, Engine>(Tool::class.java)
     private var engine: Engine? = null
     private var container: FrameLayout? = null
     private var plan: Plan? = null
@@ -222,21 +221,27 @@ class Playback(private val context: Context, private val library: Library, find:
             if (built != setup || builtTarget !== mutableTarget.value) {
                 engine?.detach()
                 engine = null
-                exo?.release()
-                vlc?.release()
-                exo = null
-                vlc = null
+                engines.values.forEach { it.release() }
+                engines.clear()
                 built = setup
                 builtTarget = mutableTarget.value
             }
-            val next = if (attempt.usesVlc) vlc ?: VlcEngine(context, listener(true), setup, if (builtTarget != null) cast.vlc else null, builtTarget).also { vlc = it } else exo ?: ExoEngine(context, listener(false), setup, if (setup.enhance.isOn) ({ library.options.value.enhance }) else null).also { exo = it }
+            val next = engines.getOrPut(attempt.tool) {
+                val listener = listener(attempt.tool)
+                when (attempt.tool) {
+                    Tool.Exo -> ExoEngine(context, listener, setup, if (setup.enhance.isOn) ({ library.options.value.enhance }) else null)
+                    Tool.Vlc -> VlcEngine(context, listener, setup, if (builtTarget != null) cast.vlc else null, builtTarget)
+                    Tool.Mpv -> if (MpvEngine.isAvailable) MpvEngine(context, listener, setup) else SystemEngine(context, listener, setup)
+                    Tool.System -> SystemEngine(context, listener, setup)
+                }
+            }
             if (next !== engine) {
                 engine?.detach()
                 engine = next
                 container?.let(next::attach)
             }
             next.setFit(state.value.fit)
-            if (attempt.usesVlc) requestFocus()
+            if (attempt.tool != Tool.Exo) requestFocus()
             mutableState.update { it.copy(engine = next.name) }
             waitingSince = now()
             val url = try { address(attempt.url) } catch (error: SourceException) { problem = error.message; null }
@@ -244,8 +249,7 @@ class Playback(private val context: Context, private val library: Library, find:
             waitingSince = now()
             val own = state.value.item?.takeIf { it.kind == MediaKind.Series }?.let { options.seriesAudio[it.id] }
             val chosen = if (own == null) options else options.copy(audio = own)
-            exo?.options = chosen
-            vlc?.options = chosen
+            next.options = chosen
             mutableState.update { it.copy(address = url) }
             turnedOnText = false
             openedAt = now()
@@ -276,7 +280,7 @@ class Playback(private val context: Context, private val library: Library, find:
     private fun tryNext(failure: Failure) {
         val attempt = plan?.current ?: return
         if (state.value.isLive && !state.value.isFree && !state.value.hasStarted && failure != Failure.Format) record { it.failure() }
-        if (failure == Failure.Format && !attempt.usesVlc) state.value.sources.getOrNull(state.value.source)?.let { needsVlc += it.id }
+        if (failure == Failure.Format && attempt.tool == Tool.Exo) state.value.sources.getOrNull(state.value.source)?.let { needsVlc += it.id }
         // Film ortasında kesilirse kaldığı yerden sürer.
         if (!state.value.isLive) startAt = maxOf(startAt, mutableTime.value.first)
         if (plan?.advance(failure) == true) open() else if (hasWaited) fail() else waitAndOpen()
@@ -317,8 +321,8 @@ class Playback(private val context: Context, private val library: Library, find:
         state.value.sources.getOrNull(plan?.source ?: 0)?.id?.substringBefore('/')?.let { library.record(it, change) }
     }
 
-    private fun listener(isVlc: Boolean) = object : Engine.Listener {
-        private val isCurrent get() = opening?.isActive != true && engine === (if (isVlc) vlc else exo) && state.value.isOn && state.value.status != Status.Failed
+    private fun listener(tool: Tool) = object : Engine.Listener {
+        private val isCurrent get() = opening?.isActive != true && engine === engines[tool] && state.value.isOn && state.value.status != Status.Failed
 
         override fun onReady() {
             if (!isCurrent) return
@@ -548,7 +552,7 @@ class Playback(private val context: Context, private val library: Library, find:
 
     private val focusListener = AudioManager.OnAudioFocusChangeListener { change ->
         // Telefon çalınca ya da başka uygulama ses açınca durur. ExoPlayer bunu kendisi yapar.
-        if (change < 0 && change != AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK && engine === vlc && state.value.status == Status.Playing) togglePause()
+        if (change < 0 && change != AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK && engine !== engines[Tool.Exo] && state.value.status == Status.Playing) togglePause()
     }
 
     @Suppress("DEPRECATION")

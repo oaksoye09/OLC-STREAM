@@ -11,7 +11,7 @@ class PlanTest {
 
     private fun steps(choice: PlayerChoice, failure: Failure, needsVlc: Set<String> = emptySet()): List<String> {
         val plan = Plan(sources, choice) { it in needsVlc }
-        return buildList { do add(plan.current!!.let { it.url + if (it.usesVlc) " vlc" else "" }) while (plan.advance(failure)) }
+        return buildList { do add(plan.current!!.let { it.url + if (it.tool == Tool.Exo) "" else " " + it.tool.name.lowercase() }) while (plan.advance(failure)) }
     }
 
     @Test fun acilmayanBicimVlcyeGecer() = assertEquals(listOf("a.ts", "a.ts vlc", "b.ts", "b.ts vlc"), steps(PlayerChoice.Automatic, Failure.Format))
@@ -25,6 +25,11 @@ class PlanTest {
         assertEquals(listOf("a.ts", "b.ts"), steps(PlayerChoice.Exo, Failure.Format))
         assertEquals("a.ts vlc", steps(PlayerChoice.Vlc, Failure.Refused).first())
         assertEquals("a.ts vlc", steps(PlayerChoice.Automatic, Failure.Refused, setOf("a")).first())
+    }
+
+    @Test fun secilenOynaticininYedegiVardir() {
+        assertEquals(listOf("a.ts mpv", "a.ts", "a.ts vlc", "b.ts mpv", "b.ts", "b.ts vlc"), steps(PlayerChoice.Mpv, Failure.Format))
+        assertEquals("a.ts system", steps(PlayerChoice.System, Failure.Format).first())
     }
 
     @Test fun hesapYoksaDenenecekYoktur() {

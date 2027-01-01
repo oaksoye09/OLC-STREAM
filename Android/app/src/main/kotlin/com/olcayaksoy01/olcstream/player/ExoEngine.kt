@@ -39,7 +39,7 @@ import java.util.concurrent.TimeUnit
 
 /** Android'in kendi çözücülerini kullanan oynatıcı. Hızlı açılır ve az pil harcar. */
 @OptIn(UnstableApi::class)
-class ExoEngine(private val context: Context, private val listener: Engine.Listener, var options: PlayOptions = PlayOptions(), enhance: (() -> Enhance)? = null, holdsFocus: Boolean = true) : Engine, Player.Listener {
+class ExoEngine(private val context: Context, private val listener: Engine.Listener, override var options: PlayOptions = PlayOptions(), enhance: (() -> Enhance)? = null, holdsFocus: Boolean = true) : Engine, Player.Listener {
     private val source = OkHttpDataSource.Factory(Http.client.newBuilder().connectTimeout(8, TimeUnit.SECONDS).readTimeout(15, TimeUnit.SECONDS).build())
     private val player: ExoPlayer = ExoPlayer.Builder(context)
         .setRenderersFactory(DefaultRenderersFactory(context).setEnableDecoderFallback(true))

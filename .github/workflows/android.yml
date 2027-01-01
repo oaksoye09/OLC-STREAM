@@ -56,7 +56,7 @@ jobs:
           for i in $(seq 60); do grep -q Hazır /tmp/sunucu.log && break; sleep 1; done; cat /tmp/sunucu.log
       - name: Sanal telefonda dene
         # Gönderinin iletisinde "[yalnız hava]" geçerse yalnızca o bölümler denenir.
-        env: { BOLUMLER: "${{ contains(github.event.head_commit.message, '[yalnız hava]') && 'weather_steps widget_steps' || '' }}" }
+        env: { BOLUMLER: "${{ contains(github.event.head_commit.message, '[yalnız hava]') && 'weather_steps widget_steps' || contains(github.event.head_commit.message, '[yalnız oynatıcı]') && 'player_steps live_steps weather_steps' || '' }}" }
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: ${{ matrix.api }}

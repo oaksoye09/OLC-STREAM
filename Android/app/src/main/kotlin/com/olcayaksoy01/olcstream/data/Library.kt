@@ -78,7 +78,7 @@ data class Progress(
 private data class Mark(val key: String, val at: Long)
 fun markKey(item: MediaItem, season: Int?, episode: Int?) = if (episode == null) item.id else "${item.id}#${season}x$episode"
 
-enum class PlayerChoice(val title: String) { Automatic("Otomatik"), Exo("ExoPlayer"), Vlc("VLC") }
+enum class PlayerChoice(val title: String) { Automatic("Otomatik"), Exo("ExoPlayer"), Vlc("VLC"), Mpv("mpv"), System("Android'in oynatıcısı") }
 enum class ThemeMode(val title: String, val phone: String) { System("Cihazdaki gibi", "telefon"), Night("23:00-06:00 arası koyu", "gece"), Light("Açık", "acik"), Dark("Koyu", "koyu") }
 enum class TextStyle(val title: String, val phone: String) { Standard("Standart", "standart"), Rounded("Yuvarlak", "yuvarlak"), Serif("Klasik", "klasik"), Mono("Daktilo", "daktilo") }
 enum class TextScale(val title: String, val phone: String, val factor: Float) { Small("Küçük", "kucuk", 0.88f), Medium("Orta", "orta", 1f), Large("Büyük", "buyuk", 1.16f) }

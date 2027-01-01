@@ -1,6 +1,7 @@
 package com.olcayaksoy01.olcstream.player
 
 import android.widget.FrameLayout
+import com.olcayaksoy01.olcstream.data.PlayOptions
 
 enum class PictureFit(val title: String) { Fit("Sığdır"), Crop("Kırp"), Stretch("Uzat"), Wide("16:9"), Square("4:3") }
 
@@ -28,6 +29,8 @@ interface Engine {
     }
 
     val name: String
+    /** Sıradaki açılışta geçerli olur. */
+    var options: PlayOptions
     val position: Long
     val duration: Long
     /** "1920x1080", bilinmiyorsa boş. */

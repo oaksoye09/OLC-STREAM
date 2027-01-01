@@ -72,7 +72,12 @@ class Screens(private val context: Context, private val library: Library) {
                     override fun onPlayingChanged(isPlaying: Boolean) = Unit
                 }
                 val options = library.options.value
-                engine = if (attempt.usesVlc) VlcEngine(context, listener, options) else ExoEngine(context, listener, options, holdsFocus = false)
+                engine = when (attempt.tool) {
+                    Tool.Exo -> ExoEngine(context, listener, options, holdsFocus = false)
+                    Tool.Vlc -> VlcEngine(context, listener, options)
+                    Tool.Mpv -> if (MpvEngine.isAvailable) MpvEngine(context, listener, options) else SystemEngine(context, listener, options)
+                    Tool.System -> SystemEngine(context, listener, options)
+                }
                 mutableState.update { it.copy(engine = engine) }
                 engine.setVolume(if (cells[mutableActive.value] === this@Cell) 1f else 0f)
                 engine.open(url, 0, true, options.agents[item.account]?.ifEmpty { null } ?: Http.agent)

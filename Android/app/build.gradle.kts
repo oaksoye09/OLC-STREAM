@@ -18,8 +18,8 @@ android {
         applicationId = "com.olcayaksoy01.olcstream"
         minSdk = 24
         targetSdk = 36
-        versionCode = 3
-        versionName = "1.0.21.1"
+        versionCode = 4
+        versionName = "1.0.21.2"
         // Telefon ve televizyon kutuları. x86_64 yalnızca deneme makinesi için eklenir.
         ndk { abiFilters += ((findProperty("islemci") as String?) ?: "arm64-v8a,armeabi-v7a").split(",") }
     }
@@ -50,7 +50,8 @@ android {
     }
     buildFeatures { compose = true; buildConfig = true }
     packaging {
-        jniLibs { useLegacyPackaging = true }
+        // mpv ile VLC aynı C++ kitaplığını getirir, biri yeter.
+        jniLibs { useLegacyPackaging = true; pickFirsts += "**/libc++_shared.so" }
         resources.excludes += setOf("META-INF/{AL2.0,LGPL2.1}", "META-INF/LICENSE*")
     }
     lint { checkReleaseBuilds = false }
@@ -71,6 +72,7 @@ dependencies {
     implementation("androidx.media3:media3-ui:1.11.2")
     implementation("androidx.media3:media3-effect:1.11.2")
     implementation("org.videolan.android:libvlc-all:3.7.8")
+    implementation("dev.jdtech.mpv:libmpv:1.1.0")
     implementation("com.squareup.okhttp3:okhttp:5.5.1")
     implementation("com.squareup.okhttp3:okhttp-dnsoverhttps:5.5.1")
     implementation("io.coil-kt.coil3:coil-compose:3.7.0")
