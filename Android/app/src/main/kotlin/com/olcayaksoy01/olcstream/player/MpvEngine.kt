@@ -91,6 +91,11 @@ class MpvEngine(private val context: Context, private val listener: Engine.Liste
             if (file == null) { main.post { listener.onFailed(Failure.Unreachable) }; return }
             "fdclose://${file.detachFd()}"
         } else url
+        if (options.deinterlaces && context.isSmall) {
+            // Zayıf televizyon filmi işlemciyle çözemez, film zaten taramalı olmaz.
+            mpv.setPropertyString("hwdec", if (options.decoder == Decoder.Software) "no" else if (isLive) "mediacodec-copy" else "mediacodec,mediacodec-copy")
+            mpv.setPropertyString("deinterlace", if (isLive) "yes" else "no")
+        }
         place = startAt
         length = 0
         hasFrame = false

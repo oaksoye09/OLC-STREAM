@@ -6,6 +6,7 @@ import android.widget.FrameLayout
 import com.olcayaksoy01.olcstream.data.Decoder
 import com.olcayaksoy01.olcstream.data.PlayOptions
 import com.olcayaksoy01.olcstream.data.TextEdge
+import com.olcayaksoy01.olcstream.isSmall
 import java.util.concurrent.Executors
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.withContext
@@ -83,7 +84,10 @@ class VlcEngine(private val context: Context, private val listener: Engine.Liste
         opened = file
         val media = if (file != null) Media(vlc, file.fileDescriptor) else Media(vlc, Uri.parse(url))
         // Taramalı görüntüyü düzeltmek için kareler işlemciden geçmelidir.
-        media.setHWDecoderEnabled(options.decoder != Decoder.Software && !options.deinterlaces, false)
+        // Zayıf televizyon filmi işlemciyle çözemez, film zaten taramalı olmaz.
+        val deinterlaces = options.deinterlaces && (isLive || !context.isSmall)
+        media.setHWDecoderEnabled(options.decoder != Decoder.Software && !deinterlaces, false)
+        if (options.deinterlaces && !deinterlaces) media.addOption(":deinterlace=0")
         media.addOption(":http-user-agent=$agent")
         options.audioLanguage(isLive).let { if (it.isNotEmpty()) media.addOption(":audio-language=$it") }
         (if (isLive) options.liveText else options.subtitle.language).let { if (it.isNotEmpty()) media.addOption(":sub-language=$it") else if (isLive) media.addOption(":no-spu") }
