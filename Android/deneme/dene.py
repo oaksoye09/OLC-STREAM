@@ -23,6 +23,16 @@ def shell(*command):
 
 
 def nodes():
+    found = read_nodes()
+    # Sanal telefonun yavaş ana ekranı "yanıt vermiyor" penceresiyle öne geçebilir.
+    for text, _, bounds, _ in found:
+        if text == "Wait":
+            shell("input", "tap", *map(str, center(bounds))); time.sleep(1)
+            return read_nodes()
+    return found
+
+
+def read_nodes():
     for _ in range(8):
         shell("rm", "-f", "/sdcard/ekran.xml")
         shell("uiautomator", "dump", "/sdcard/ekran.xml")
@@ -213,8 +223,11 @@ def widget_steps():
     time.sleep(6); alive("widget'lar")
     print("✓ widget eklendi:", len(added), added)
     shell("input", "keyevent", "3"); time.sleep(3)
+    # Animasyon kapalıyken ana ekran sayfa çevirmiyor.
+    for name in ("window_animation_scale", "transition_animation_scale", "animator_duration_scale"): shell("settings", "put", "global", name, "1")
     for page in range(9):
         shot(f"widget-{page + 1}"); shell("input", "swipe", "900", "1400", "150", "1400", "350"); time.sleep(2)
+    for name in ("window_animation_scale", "transition_animation_scale", "animator_duration_scale"): shell("settings", "put", "global", name, "0")
     start(); time.sleep(2)
 
 
@@ -241,7 +254,10 @@ def backup_steps():
     write(0, "parola123")
     # Başlık da aynı yazı, düğme onun altında.
     shell("input", "tap", *map(str, [center(n[2]) for n in nodes() if n[0] == "Yedeği yükle"][-1])); time.sleep(15)
-    start(); find("Yeni eklenen filmler|Favori|İzlemeye", 60); tap("^Ayarlar$"); find("^Yazlik$", 20); shot("yedek-yuklendi")
+    find("Ana sayfa", 60); time.sleep(4)
+    # Listeler yeniden alındığı için "yeni içerik" özeti açılabilir.
+    if any(n[0] == "Kapat" for n in nodes()): tap("^Kapat$")
+    tap("^Ayarlar$"); find("^Yazlik$", 20); shot("yedek-yuklendi")
     print("✓ yedek geri yüklendi, silinen hesap döndü")
     back()
 
