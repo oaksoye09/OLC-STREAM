@@ -29,6 +29,8 @@ import java.util.concurrent.ExecutionException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.serialization.SerializationException
+import kotlinx.serialization.json.Json
 
 /** Radyo uygulama kapalıyken de çalar, bildirimden ve kilit ekranından denetlenir. */
 class RadioService : MediaSessionService() {
@@ -72,7 +74,16 @@ class Radio(private val context: Context) : Player.Listener {
     private var isConnecting = false
     var onStart: () -> Unit = {}
 
-    fun play(station: RadioStation) {
+    private val preferences = context.getSharedPreferences("radyo", Context.MODE_PRIVATE)
+    /** En son seçilen radyo. */
+    val last: RadioStation? get() = preferences.getString("son", null)?.let { try { Json.decodeFromString(RadioStation.serializer(), it) } catch (_: SerializationException) { null } }
+    /** Sekmeye gelince kendiliğinden başladı, sekmeden çıkınca susar. */
+    var isAutomatic = false
+        private set
+
+    fun play(station: RadioStation, isAutomatic: Boolean = false) {
+        this.isAutomatic = isAutomatic
+        if (!isAutomatic) preferences.edit().putString("son", Json.encodeToString(RadioStation.serializer(), station)).apply()
         onStart()
         mutableState.value = RadioState(station, isLoading = true)
         withController { controller ->

@@ -43,6 +43,9 @@ make("ac3.mkv", *H264, "-c:a", "ac3")
 PLATFORMS = ["Netflix", "Disney", "Exxen", "BluTV", "Tabii", "Hulu"]
 
 
+# Listeler her istekte değişmesin, yeni film ancak /yeni istenince eklenir.
+began, arrived = int(time.time()), []
+
 class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
 
@@ -72,6 +75,9 @@ class Handler(BaseHTTPRequestHandler):
         address = urlparse(self.path)
         if address.path == "/player_api.php":
             return self.answer(self.api({key: value[0] for key, value in parse_qs(address.query).items()}))
+        if address.path == "/yeni":
+            arrived.append(int(time.time()))
+            return self.answer([])
         if address.path.startswith("/afis/"):
             return self.poster(int(address.path.split("/")[2].split(".")[0]))
         parts = address.path.strip("/").split("/")
@@ -97,11 +103,11 @@ class Handler(BaseHTTPRequestHandler):
                 return [{"category_id": "7", "category_name": "Bilim Kurgu Filmleri"}]
             case "get_vod_streams":
                 films = [(1, "Deneme Filmi (2021)", "mp4"), (2, "Dolby Filmi (2022) 4K", "mkv")] + [(100 + i, f"Film {i} (20{i % 20 + 10:02})", "mp4") for i in range(40)]
-                return [{"stream_id": i, "name": name, "category_id": "7", "container_extension": ext, "added": str(now - i * 1000), "stream_icon": f"http://{self.headers['Host']}/afis/{i}.png"} for i, name, ext in films]
+                return [{"stream_id": i, "name": name, "category_id": "7", "container_extension": ext, "added": str(added or began - i * 1000), "stream_icon": f"http://{self.headers['Host']}/afis/{i}.png"} for i, name, ext, added in [(*film, 0) for film in films] + [(900 + n, "Yepyeni Film (2026)", "mp4", at) for n, at in enumerate(arrived[:1])]]
             case "get_series_categories":
                 return [{"category_id": "9", "category_name": "Yerli Diziler"}] + [{"category_id": str(20 + i), "category_name": f"{name} Dizileri"} for i, name in enumerate(PLATFORMS)]
             case "get_series":
-                return [{"series_id": 1, "name": "Deneme Dizisi", "category_id": "9", "genre": "Dram", "last_modified": str(now), "cover": f"http://{self.headers['Host']}/afis/77.png"}, *({"series_id": 20 + i, "name": f"{name} Dizisi", "category_id": str(20 + i), "last_modified": str(now - 86400 * 9), "cover": ""} for i, name in enumerate(PLATFORMS))]
+                return [{"series_id": 1, "name": "Deneme Dizisi", "category_id": "9", "genre": "Dram", "last_modified": str(began), "cover": f"http://{self.headers['Host']}/afis/77.png"}, *({"series_id": 20 + i, "name": f"{name} Dizisi", "category_id": str(20 + i), "last_modified": str(now - 86400 * 9), "cover": ""} for i, name in enumerate(PLATFORMS))]
             case "get_vod_info":
                 return {"info": {"plot": "Deneme için üretilmiş bir video.", "genre": "Bilim Kurgu", "duration": "00:01:30", "cast": "Renkli Çubuklar"}}
             case "get_series_info":

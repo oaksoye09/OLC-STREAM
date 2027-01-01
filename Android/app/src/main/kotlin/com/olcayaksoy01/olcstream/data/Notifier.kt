@@ -1,5 +1,4 @@
 package com.olcayaksoy01.olcstream.data
-
 import android.Manifest
 import android.app.AlarmManager
 import android.app.Notification
@@ -15,6 +14,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.media.AudioManager
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
@@ -43,6 +43,8 @@ import com.olcayaksoy01.olcstream.core.now
 import com.olcayaksoy01.olcstream.core.quietly
 import com.olcayaksoy01.olcstream.core.searchKey
 import com.olcayaksoy01.olcstream.core.titleKey
+import com.olcayaksoy01.olcstream.isSmall
+import com.olcayaksoy01.olcstream.ui.isTelevision
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
@@ -135,9 +137,11 @@ class Notifier(private val app: OlcStreamApp) {
     /** Listeler ve widget'lar dört saatte bir arkada yenilenir. Ne zaman çalışacağına Android karar verir. */
     fun schedule() {
         val jobs = app.getSystemService(Context.JOB_SCHEDULER_SERVICE) as JobScheduler
-        if (!mutableSettings.value.isOn) { jobs.cancel(JOB); return }
-        if (jobs.allPendingJobs.any { it.id == JOB }) return
-        jobs.schedule(JobInfo.Builder(JOB, ComponentName(app, RefreshJob::class.java)).setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY).setPeriodic(4 * 3_600_000L).setPersisted(true).build())
+        // Uygulama açılınca yeni filmler hazır olsun diye bildirimler kapalıyken de çalışır, o zaman mobil veri harcamaz.
+        val network = if (mutableSettings.value.isOn) JobInfo.NETWORK_TYPE_ANY else JobInfo.NETWORK_TYPE_UNMETERED
+        val period = (if (app.isTelevision()) 2 else 4) * 3_600_000L
+        @Suppress("DEPRECATION") if (jobs.allPendingJobs.any { it.id == JOB && it.intervalMillis == period && it.networkType == network }) return
+        jobs.schedule(JobInfo.Builder(JOB, ComponentName(app, RefreshJob::class.java)).setRequiredNetworkType(network).setPeriodic(period).setPersisted(true).build())
     }
 
     // endregion
@@ -286,8 +290,11 @@ class Notifier(private val app: OlcStreamApp) {
     }
 
     suspend fun refreshInBackground() {
+        // Zayıf televizyonda başka uygulamada izlenen filmi dondurmasın.
+        if (app.isSmall && (app.getSystemService(Context.AUDIO_SERVICE) as AudioManager).isMusicActive) return
         library.isReady.first { it }
-        library.refreshNow()
+        if (System.currentTimeMillis() - library.lastRefresh > 3_600_000L) library.refreshNow()
+        app.tvHome.send()
         check()
     }
 

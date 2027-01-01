@@ -39,13 +39,13 @@ data class PlayOptions(
     /** Ses dili: "" yayının seçimi, "son" en son seçilen. */
     val audio: String = "tr", val liveAudio: String = "son", val lastAudio: String = "tr", /** Canlıda altyazı dili, boşsa kapalı. */ val liveText: String = "",
     val showsSkip: Boolean = true, val showsRecap: Boolean = true, val showsNext: Boolean = true, val pauseInfo: Boolean = true,
-    val guideShift: Int = 0, val refreshHours: Int = 6, val guideHours: Int = 12,
+    val guideShift: Int = 0, /** 0: her açılışta. */ val refreshHours: Int = 0, val guideHours: Int = 12,
     /** Sunuculara bildirilen oynatıcı adı, boşsa uygulamanınki. `agents`: hesaba özel. */
     val agent: String = "", val agents: Map<String, String> = emptyMap(),
     val dns: String = "", val customDns: String = "", /** En iyi ölçülen hesap önce denenir. */ val picksBest: Boolean = true,
     /** Kanal değişirken ilk bozuk kareler gösterilmez. */ val cleanOpening: Boolean = true, /** Ses sıfıra inince altyazı açılır. */ val mutedText: Boolean = false,
     /** Oynatma düğmeleri ortada değil, alttaki çubukta durur. */ val barButtons: Boolean = false, /** Yayın akışının rengi, boşsa menü rengi. */ val guideColor: String = "",
-    val previews: Boolean = true, val previewSound: Boolean = false, val cardSeconds: Int = 12, val songs: Boolean = true,
+    val previews: Boolean = true, val previewSound: Boolean = false, /** Radyo sekmesine gelince son dinlenen çalar. */ val radioStarts: Boolean = true, val cardSeconds: Int = 12, val songs: Boolean = true,
     /** Dizinin kimliği ve o dizide en son seçilen ses dili. */ val seriesAudio: Map<String, String> = emptyMap(),
     val screens: Int = 2, val enhance: Enhance = Enhance(), val subtitle: SubtitleStyle = SubtitleStyle(),
 ) {

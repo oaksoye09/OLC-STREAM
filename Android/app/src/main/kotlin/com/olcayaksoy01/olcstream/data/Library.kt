@@ -1,6 +1,7 @@
 package com.olcayaksoy01.olcstream.data
 import android.content.Context
 import android.content.SharedPreferences
+import android.net.ConnectivityManager
 import com.olcayaksoy01.olcstream.core.Account
 import com.olcayaksoy01.olcstream.core.AccountRecord
 import com.olcayaksoy01.olcstream.core.AccountStatus
@@ -295,8 +296,6 @@ class Library private constructor(context: Context) {
                     coroutineScope { for ((kind, list) in gathered) launch { gate.withPermit { unhurried(true) { show(kind, list) } } } }
                 }
             }
-            // Zayıf televizyonda açılışta gezinmek yenilemeden önce gelir.
-            if (isSmall && held.isNotEmpty()) delay(60_000)
             calm()
             refreshIfStale()
         }
@@ -428,10 +427,15 @@ class Library private constructor(context: Context) {
     // region Listeler
 
     fun refreshIfStale() {
-        val last = preferences.getLong("yenilendi", 0)
-        if (System.currentTimeMillis() - last > mutableOptions.value.refreshHours * 3_600_000L) refresh()
+        // "Her açılışta": kısa süre çıkıp dönünce bütün listeler yeniden inmez, mobil veride daha seyrek bakılır.
+        val hours = mutableOptions.value.refreshHours
+        val age = if (hours > 0) hours * 3_600_000L else if (isMetered()) 3 * 3_600_000L else 15 * 60_000L
+        if (System.currentTimeMillis() - lastRefresh > age) refresh()
         guide.refreshIfStale()
     }
+
+    private val network = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+    private fun isMetered() = network.isActiveNetworkMetered
 
     var onRefreshed: () -> Unit = {}
 
@@ -473,7 +477,8 @@ class Library private constructor(context: Context) {
         // Sunucular aynı hesaptan gelen eş zamanlı istekleri sınırlayabilir, listeler sırayla alınır.
         var failure: SourceException? = null
         var succeeded = 0
-        for (kind in server?.kinds ?: MediaKind.entries) {
+        // Yeni film ve diziler kanalların inmesini beklemez.
+        for (kind in (server?.kinds ?: MediaKind.entries).sortedBy { it == MediaKind.Live }) {
             calm()
             try {
                 keep(account, kind, client?.catalog(kind) ?: server?.catalog(kind) ?: return@withContext)
@@ -491,7 +496,13 @@ class Library private constructor(context: Context) {
         if (catalog.items.isEmpty() && (held[account.id to kind]?.count ?: 0) > 0) return
         held[account.id to kind] = Held(catalog.categories, catalog.items.size)
         // Değişmeyen liste için ekrandakiler baştan kurulmaz.
-        if (CatalogFile.write(file(account.id, kind), catalog)) news += kind
+        if (!CatalogFile.write(file(account.id, kind), catalog)) return
+        news += kind
+        // Bütün listenin kurulması uzun sürer, yeni eklenenler ana sayfaya hemen gelir.
+        if (kind != MediaKind.Live && mutableAccounts.value.any { it.id == account.id }) catalogs.getValue(kind).let { flow ->
+            val fresh = gather(kind, sequenceOf(account.id to catalog)).newest()
+            flow.update { it.withNewest(fresh) }
+        }
     }
 
     /** Son kurulumdan beri listesi değişen bölümler. */
@@ -516,15 +527,16 @@ class Library private constructor(context: Context) {
     private fun front(kind: MediaKind) = File(folder, "vitrin-${kind.name}")
     private fun notes(kind: MediaKind) = File(folder, "ozet-${kind.name}")
 
-    private fun gather(kind: MediaKind): Gathered {
+    private fun gather(kind: MediaKind) = gather(kind, mutableAccounts.value.filter { !it.isHidden }.asSequence().mapNotNull { account ->
+        CatalogFile.read(file(account.id, kind), account.id)?.let { held[account.id to kind] = Held(it.categories, it.items.size); account.id to it }
+    })
+
+    private fun gather(kind: MediaKind, sources: Sequence<Pair<String, RawCatalog>>): Gathered {
         val child = mutableChild.value
         val rules = mutableRules.value
         val isLocked = rules.hasLocks && !mutableUnlocked.value
         return Gathered.of(
-            kind,
-            mutableAccounts.value.filter { !it.isHidden }.asSequence().mapNotNull { account ->
-                CatalogFile.read(file(account.id, kind), account.id)?.let { held[account.id to kind] = Held(it.categories, it.items.size); account.id to it }
-            },
+            kind, sources,
             mutableSettings.value.hidesAdult, if (child.isOn) child.categories[kind].orEmpty() else null,
             rules.hidden[kind].orEmpty() + if (isLocked) rules.locked[kind].orEmpty() else emptySet(), rules.order[kind].orEmpty())
     }

@@ -122,6 +122,15 @@ class XtreamTest {
 }
 
 class CatalogTest {
+    @Test fun yeniler() {
+        fun film(id: Int, name: String, at: Long) = MediaItem(id = "a/$id", account = "a", kind = MediaKind.Movie, name = name, artwork = null, category = "1", remoteId = id, extension = null, genre = null, addedAt = at, direct = null)
+        val old = Catalog.merge(MediaKind.Movie, listOf("a" to RawCatalog(listOf(Category("1", "Filmler")), listOf(film(1, "Eski (2020)", 10), film(2, "Orta (2021)", 20)))))
+        val new = old.withNewest(listOf(film(3, "Yeni (2026)", 30), film(4, "Orta (2021)", 25), film(1, "Eski (2020)", 10)))
+        assertEquals(listOf("a/3", "a/2", "a/1"), new.newest.map { it.id })
+        assertEquals(old.sections, new.sections)
+        assertEquals(new, new.withNewest(emptyList()))
+    }
+
     private val first = RawCatalog(
         listOf(Category("1", "TR | ULUSAL"), Category("2", "TR: Nostalji"), Category("3", "XXX Adult"), Category("4", "Sinema")),
         listOf(item("a", 1, "TRT 1 SD", "1"), item("a", 2, "Show TV HD", "1"), item("a", 3, "Tabii Özel", "2"), item("a", 4, "Gizli", "3"), item("a", 5, "Kemal Sunal", "4"), item("a", 1, "TRT 1 SD", "2")),

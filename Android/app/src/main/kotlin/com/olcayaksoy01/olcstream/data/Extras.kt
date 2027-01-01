@@ -1,5 +1,4 @@
 package com.olcayaksoy01.olcstream.data
-
 import android.content.Context
 import com.olcayaksoy01.olcstream.core.ActorPhotos
 import com.olcayaksoy01.olcstream.core.HomeRow
@@ -25,6 +24,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -83,16 +83,30 @@ class Extras(context: Context, private val library: Library) {
     private val mutableNews = MutableStateFlow<News?>(null)
     val news: StateFlow<News?> = mutableNews
     var showsNews: Boolean get() = preferences.getBoolean("yeniIcerik", true); set(value) = preferences.edit().putBoolean("yeniIcerik", value).apply()
-    fun closeNews() { mutableNews.value = null }
+    fun closeNews() { mutableNews.value = null; isNewsClosed = true; for (kind in newsKinds) markSeen(kind) }
+
+    private val newsKinds = listOf(MediaKind.Movie, MediaKind.Series)
+    private var newsWork: Job? = null
+    private var isNewsClosed = false
+    private var leftAt = 0L
+    private fun markSeen(kind: MediaKind) = library.catalog(kind).value.newest.firstOrNull()?.let { if (it.addedAt > lastSeen(kind)) preferences.edit().putLong("yeniIcerik-${kind.name}", it.addedAt).apply() }
+    private fun lastSeen(kind: MediaKind) = preferences.getLong("yeniIcerik-${kind.name}", 0)
+
+    /** Uygulama ekrana geldi: arkada inmiş yeniler hemen, şimdi inenler indikçe pencerede görünür. Kapatılan pencere aynı açılışta yeniden çıkmaz. */
+    fun entered() {
+        if (leftAt > 0 && System.currentTimeMillis() - leftAt > 10 * 60_000) isNewsClosed = false
+        if (newsWork == null) newsWork = scope.launch { combine(newsKinds.map { library.catalog(it) }) { }.collect { lookForNews() } } else lookForNews()
+    }
+    fun left() { leftAt = System.currentTimeMillis() }
+
     private fun lookForNews() {
-        val found = listOf(MediaKind.Movie, MediaKind.Series).map { kind ->
-            val newest = library.catalog(kind).value.newest
-            val last = preferences.getLong("yeniIcerik-${kind.name}", 0)
-            newest.firstOrNull()?.let { if (it.addedAt > last) preferences.edit().putLong("yeniIcerik-${kind.name}", it.addedAt).apply() }
+        val found = newsKinds.map { kind ->
+            val last = lastSeen(kind)
             // İlk açılışta eldeki içerik yeni sayılmaz.
-            if (last == 0L) emptyList() else newest.filter { it.addedAt > last }
+            if (last == 0L) { markSeen(kind); emptyList() } else library.catalog(kind).value.newest.filter { it.addedAt > last }
         }
-        if (showsNews && found.any { it.isNotEmpty() }) mutableNews.value = News(found[0].size, found[1].size, found.flatMap { it.take(12) })
+        if (!showsNews) newsKinds.forEach(::markSeen)
+        else if (!isNewsClosed && !library.isWatching() && found.any { it.isNotEmpty() }) mutableNews.value = News(found[0].size, found[1].size, found.flatMap { it.take(12) })
     }
 
     // endregion
@@ -258,12 +272,6 @@ class Extras(context: Context, private val library: Library) {
     }
 
     init {
-        // Pencere açılış başına bir kez, listeler yenilendikten sonra çıkar.
-        scope.launch {
-            library.isRefreshing.first { it }
-            library.isRefreshing.first { !it }
-            lookForNews()
-        }
         scope.launch {
             val stored = withContext(Dispatchers.IO) { try { json.decodeFromString(WatchStats.serializer(), statsFile.readText()) } catch (_: IOException) { null } catch (_: SerializationException) { null } }
             if (stored != null) mutableStats.value = stored

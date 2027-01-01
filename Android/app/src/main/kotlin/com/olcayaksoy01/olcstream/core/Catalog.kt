@@ -39,6 +39,12 @@ class Catalog private constructor(
     /** Listede bu öğenin yerine görünen öğe. */
     fun listed(item: MediaItem): MediaItem = variants[item.id]?.first() ?: item
 
+    /** Listeler baştan kurulmadan yalnızca yeni eklenenler değişir. Aynı adlının ekranda duran hâli yerinde kalır. */
+    fun withNewest(fresh: List<MediaItem>): Catalog {
+        val all = (newest + fresh).distinctBy { it.id }.distinctBy { item -> ProviderTitle.of(item.name).let { it.name.titleKey to it.year } }.sortedByDescending { it.addedAt }.take(60)
+        return if (all == newest) this else Catalog(sections, liveSections, genres, all, series, platforms, variants, byId, listed)
+    }
+
     /** Bütün kelimeleri içeren öğeler. Büyük harf ve aksan farkı gözetilmez. */
     fun search(query: String, limit: Int = 200): List<MediaItem> {
         val words = query.searchKey.split(' ').filter { it.isNotEmpty() }
@@ -94,7 +100,7 @@ class Catalog private constructor(
             )
         }
 
-        private fun newest(items: List<MediaItem>): List<MediaItem> {
+        internal fun newest(items: List<MediaItem>): List<MediaItem> {
             val dates = LongArray(items.size) { items[it].addedAt }.also { it.sort() }
             val limit = maxOf(1L, if (dates.size > 60) dates[dates.size - 60] else 1L)
             return items.filter { it.addedAt >= limit }.sortedByDescending { it.addedAt }.take(60)
@@ -193,6 +199,8 @@ data class Front(val newest: List<MediaItem> = emptyList(), val platforms: Set<P
 class Gathered private constructor(private val kind: MediaKind, private val names: Map<String, String>, private val items: List<MediaItem>, private val order: List<String>) {
     /** Yalnızca kategoriler ve yeniler. Aynı adlıları birleştirmek ve serileri bulmak televizyonda uzun sürer, ekran onları beklemez. */
     fun quick(): Catalog = Catalog.build(kind, names, items, order, isQuick = true)
+
+    fun newest(): List<MediaItem> = Catalog.newest(items)
 
     /** `notes` verilirse adlardan çıkarılanlar oraya yazılır, liste değişmedikçe sonraki açılışta yeniden çıkarılmaz. */
     fun full(notes: File? = null): Catalog = Catalog.build(kind, names, items, order, isQuick = false, notes)

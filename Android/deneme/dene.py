@@ -495,6 +495,24 @@ def refresh_keeps():
     print("✓ liste yenilenince kumanda sayfada kaldı:", place)
 
 
+def new_arrives():
+    """Açılınca yeni eklenen film beklenmeden görünür, kart ve radyo kendiliğinden oynar."""
+    import urllib.request
+    urllib.request.urlopen("http://localhost:8080/yeni").read()
+    adb("root"); time.sleep(3)
+    shell("am", "force-stop", PACKAGE)
+    shell(f"sed -i 's/name=\"yenilendi\" value=\"[0-9]*\"/name=\"yenilendi\" value=\"1\"/' /data/data/{PACKAGE}/shared_prefs/ayarlar.xml")
+    began = time.time(); start(); find("yeni içerik eklendi", 40); find("Yepyeni Film", 5)
+    print(f"✓ yeni film açılıştan {time.time() - began:.0f} sn sonra ekranda"); shot("tv-yeni-film")
+    press(BACK); time.sleep(8); shot("tv-on-izleme"); time.sleep(14); shot("tv-on-izleme-2")
+    assert "SurfaceView" in "".join(l for l in shell("dumpsys", "SurfaceFlinger", "--list").splitlines() if PACKAGE in l), "Kart oynamadı"
+    print("✓ kart kendiliğinden oynadı, kumanda:", focused())
+    press(LEFT); go(DOWN, "^Radyo"); time.sleep(12); shot("tv-radyo")
+    state = re.search(r"state=PlaybackState \{state=(\w+)", shell("dumpsys", "media_session"))
+    print("· radyo:", state and state[1])
+    press(UP); time.sleep(4); shot("tv-radyo-sonrasi")
+
+
 def saver_shows():
     """Ekran koruyucu kendi işleminde açılır ve internetten resim gösterir."""
     adb("logcat", "-b", "main", "-c")
@@ -596,6 +614,7 @@ def tv_steps():
     for part in range(4): shot(f"tv-acilis-{part + 1}"); time.sleep(0.3)
     shell("settings", "put", "global", "animator_duration_scale", "0")
     find("Ne izlemeli", 10); shot("tv-yeniden"); alive("yeniden açılış"); print("✓ yeniden açıldı")
+    new_arrives()
     phone_sends()
     home_fills()
     saver_shows()
@@ -609,7 +628,7 @@ shell("settings", "put", "global", "hide_error_dialogs", "1")
 try:
     if "tv" in sys.argv[3:]:
         if os.environ.get("YALNIZ_GONDERME"):
-            tv_account(); refresh_keeps(); phone_sends(); home_fills(); saver_shows()
+            tv_account(); refresh_keeps(); new_arrives(); phone_sends(); home_fills(); saver_shows()
         else: tv_steps()
     else:
         steps()

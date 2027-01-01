@@ -1,6 +1,6 @@
 package com.olcayaksoy01.olcstream.ui
-
-import androidx.compose.material3.Icon
+import android.content.Context
+import android.media.AudioManager
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,18 +24,22 @@ import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.StarBorder
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -51,6 +55,8 @@ import com.olcayaksoy01.olcstream.core.searchKey
 import com.olcayaksoy01.olcstream.player.RadioState
 import java.util.Locale
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 
 private enum class RadioList(val title: String, val load: suspend RadioDirectory.() -> List<RadioStation>) {
     Favorites("Favoriler", { emptyList() }), Turkey("Türkiye", { country("TR") }), World("Dünya", { worldwide() }), Folk("Türkü", { country("TR").filter { station -> "${station.name} ${station.tags}".searchKey.let { "turku" in it || "halk" in it || "folk" in it } } }),
@@ -82,6 +88,16 @@ fun RadioScreen(app: OlcStreamApp) {
         }
     }
     val shown = if (query.isBlank() && list == RadioList.Favorites) favorites else stations
+    val first by rememberUpdatedState(app.radio.last ?: shown?.firstOrNull())
+    LaunchedEffect(Unit) {
+        // Hızla geçilen sekmede ve başka bir ses varken radyo açılmaz.
+        delay(900)
+        fun isQuiet() = app.radio.state.value.station == null && !app.playback.state.value.isOn && !(app.getSystemService(Context.AUDIO_SERVICE) as AudioManager).isMusicActive
+        if (!app.library.options.value.radioStarts || !isQuiet()) return@LaunchedEffect
+        val station = snapshotFlow { first }.filterNotNull().first()
+        if (isQuiet()) app.radio.play(station, isAutomatic = true)
+    }
+    DisposableEffect(Unit) { onDispose { if (app.radio.isAutomatic) app.radio.stop() } }
     Column(Modifier.fillMaxSize()) {
         TopBar("Radyo")
         OutlinedTextField(

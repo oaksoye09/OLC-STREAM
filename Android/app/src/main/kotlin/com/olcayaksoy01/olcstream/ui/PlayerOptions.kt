@@ -257,11 +257,10 @@ fun PlayerSettingsScreen(app: OlcStreamApp, navigator: Navigator) {
         SwitchRow("İzlerken havayı göster", look.playerWeather) { on -> app.library.updateLook { it.copy(playerWeather = on) } }
 
         ListTitle("Ön izleme ve radyo")
-        if (!LocalIsTv.current) {
-            SwitchRow("Film ve dizi kartlarında ön izleme", options.previews) { set { copy(previews = it) } }
-            SwitchRow("Ön izlemelerin sesi", options.previewSound) { set { copy(previewSound = it) } }
-            Choices("Kartların geçiş süresi", listOf(0, 8, 12, 20, 30, 60), options.cardSeconds, { if (it == 0) "Kapalı" else "$it sn" }) { set { copy(cardSeconds = it) } }
-        }
+        SwitchRow("Film ve dizi kartlarında ön izleme", options.previews) { set { copy(previews = it) } }
+        SwitchRow("Ön izlemelerin sesi", options.previewSound) { set { copy(previewSound = it) } }
+        Choices("Kartların geçiş süresi", listOf(0, 8, 12, 20, 30, 60), options.cardSeconds, { if (it == 0) "Kapalı" else "$it sn" }) { set { copy(cardSeconds = it) } }
+        SwitchRow("Radyo sekmesine gelince çalsın", options.radioStarts) { set { copy(radioStarts = it) } }
         SwitchRow("Radyo listesinde çalan şarkılar", options.songs) { set { copy(songs = it) } }
         SwitchRow("Radyo öteki sekmelerde de çalsın", look.radioEverywhere) { on -> app.library.updateLook { it.copy(radioEverywhere = on) } }
 

@@ -17,6 +17,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
@@ -32,6 +33,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -41,8 +43,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -103,12 +108,37 @@ fun MixCards(app: OlcStreamApp, title: String, items: List<MediaItem>, onMore: (
     }
 }
 
-/** Televizyondaki büyük kartlar. Zayıf işlemciyi yormasın diye ön izleme oynamaz ve kendiliğinden ilerlemez. */
+/** Televizyondaki büyük kartlar. Üstünde durulan kart, kumanda menüdeyken sıradaki kart oynar. Aynı anda yalnızca biri açılır. */
 @Composable
-fun WideCards(app: OlcStreamApp, title: String, items: List<MediaItem>, onMore: (() -> Unit)?, first: Boolean, onOpen: (MediaItem) -> Unit) = Column {
-    ShelfTitle(title, onMore)
-    LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-        itemsIndexed(items, key = { _, item -> item.id }) { index, item -> MixCard(app, item, null, false, Modifier.width(400.dp), first && index == 0) { onOpen(item) } }
+fun WideCards(app: OlcStreamApp, title: String, items: List<MediaItem>, onMore: (() -> Unit)?, first: Boolean, onOpen: (MediaItem) -> Unit) {
+    val options by app.library.options.collectAsStateWithLifecycle()
+    val preview by app.preview.state.collectAsStateWithLifecycle()
+    val menu = LocalMenuFocus.current
+    val focus = LocalFocusManager.current
+    val row = rememberLazyListState()
+    var focused by remember { mutableStateOf<String?>(null) }
+    var turn by remember { mutableIntStateOf(0) }
+    val isResumed by LocalLifecycleOwner.current.lifecycle.currentStateFlow.map { it.isAtLeast(Lifecycle.State.RESUMED) }.collectAsStateWithLifecycle(true)
+    val current = items.firstOrNull { it.id == focused } ?: if (menu.isInMenu) items[turn % items.size] else null
+    LaunchedEffect(current?.id, options.previews, options.previewSound, isResumed) {
+        if (current != null && options.previews && isResumed) { app.preview.show(current, options.previewSound); app.preview.setSound(options.previewSound) } else app.preview.stop()
+    }
+    DisposableEffect(Unit) { onDispose { app.preview.stop() } }
+    val state = preview?.takeIf { it.id == current?.id }
+    LaunchedEffect(current?.id, state?.isPlaying, state?.hasFailed, options.cardSeconds) {
+        if (current == null || items.size < 2 || options.cardSeconds == 0 || state == null) return@LaunchedEffect
+        // Açılmayan kartta kumandanın yeri değişmez.
+        if (state.isPlaying) delay(options.cardSeconds * 1000L) else if (state.hasFailed && focused == null) delay(3_000) else return@LaunchedEffect
+        if (focused != null) focus.moveFocus(FocusDirection.Right) else { turn = (items.indexOf(current) + 1) % items.size; row.animateScrollToItem(turn) }
+    }
+    Column {
+        ShelfTitle(title, onMore)
+        LazyRow(state = row, contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            itemsIndexed(items, key = { _, item -> item.id }) { index, item ->
+                val own = state?.takeIf { it.id == item.id }
+                MixCard(app, item, own?.engine, own?.isPlaying == true, Modifier.width(400.dp).onFocusChanged { if (it.hasFocus) { focused = item.id; turn = index } else if (focused == item.id) focused = null }, first && index == 0) { onOpen(item) }
+            }
+        }
     }
 }
 

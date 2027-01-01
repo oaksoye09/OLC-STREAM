@@ -102,6 +102,7 @@ class MainActivity : ComponentActivity() {
         super.onStart()
         app.playback.enterForeground()
         app.library.refreshIfStale()
+        app.extras.entered()
         if ((app.library.settings.value.isTv ?: isTelevision) && app.library.look.value.receives) app.receiver.start()
     }
 
@@ -111,6 +112,9 @@ class MainActivity : ComponentActivity() {
         if (!isChangingConfigurations) {
             app.playback.enterBackground()
             app.preview.stop()
+            app.extras.left()
+            // Kendiliğinden başlayan radyo televizyonun ana ekranında sürmez.
+            if (isTelevision() && app.radio.isAutomatic) app.radio.stop()
             if (app.library.settings.value.isTv ?: isTelevision) app.receiver.close()
             app.tvHome.send()
             AppIcon.leave(app)

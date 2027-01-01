@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
@@ -37,6 +38,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -156,9 +158,13 @@ fun ShelfTitle(title: String, onMore: (() -> Unit)? = null) {
 @Composable
 fun PosterShelf(title: String, list: List<MediaItem>, onMore: (() -> Unit)? = null, first: Boolean = false, onOpen: (MediaItem) -> Unit) {
     if (list.isEmpty()) return
+    val row = rememberLazyListState()
+    // Başa eklenen yeniler solda gizli kalmasın.
+    val top = remember { arrayOf(list.first().id) }
+    if (top[0] != list.first().id) { top[0] = list.first().id; if (row.firstVisibleItemIndex == 0) SideEffect { row.requestScrollToItem(0) } }
     Column {
         ShelfTitle(title, onMore)
-        LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        LazyRow(state = row, contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             itemsIndexed(list.take(30), key = { _, item -> item.id }) { index, item -> Poster(item, Modifier.width(LocalLook.current.posters.width.dp), first = first && index == 0) { onOpen(item) } }
         }
     }
