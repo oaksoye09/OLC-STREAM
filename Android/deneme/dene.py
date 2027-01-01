@@ -498,8 +498,8 @@ def refresh_keeps():
 def settings_keep():
     """Ayarların alt sayfaları açılınca kumanda menüde değil sayfada başlar."""
     restart(); on("."); go(UP, "Listeleri yenile|Ne izlesem|Keşfet|Takvim|Kitaplık|^Ara$|^Ayarlar", 5); go(RIGHT, "^Ayarlar", 7); press(OK); time.sleep(2)
-    for name in ("Görünüm, yazı", "Oynatıcı, altyazı", "^Bildirimler"):
-        go(DOWN, name, 14); press(OK); time.sleep(2); place = focused(); shot("tv-ayar")
+    for name in ("Oynatıcı, altyazı", "^Bildirimler", "Görünüm, yazı"):
+        go(DOWN, name, 25); press(OK); time.sleep(2); place = focused(); shot("tv-ayar")
         assert place and not re.search("^(Ana sayfa|Canlı|Film|Dizi|Radyo|Kamera|Spor)$", place), f"Ayar açılınca kumanda menüde: {name} {place!r}"
         print("✓ ayar sayfası:", name, "→", place); press(BACK); time.sleep(1.5); on(name)
 
@@ -637,7 +637,13 @@ shell("settings", "put", "global", "hide_error_dialogs", "1")
 try:
     if "tv" in sys.argv[3:]:
         if os.environ.get("YALNIZ_GONDERME"):
-            tv_account(); refresh_keeps(); settings_keep(); new_arrives(); phone_sends(); home_fills(); saver_shows()
+            # Biri kalsa da ötekiler denenir.
+            tv_account(); failed = []
+            for part in (refresh_keeps, settings_keep, new_arrives, phone_sends, home_fills, saver_shows):
+                try: part()
+                except (AssertionError, IndexError, OSError) as error:
+                    failed.append(part.__name__); shot("HATA-" + part.__name__); print("HATA:", part.__name__, repr(error)[:1500])
+            assert not failed, f"Geçmeyen bölümler: {failed}"
         else: tv_steps()
     else:
         steps()
