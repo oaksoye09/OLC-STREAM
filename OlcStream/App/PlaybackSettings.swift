@@ -83,7 +83,7 @@ enum PlaybackStability: String, CaseIterable, Identifiable {
 
     /// Eski sürümde saniye seçilmiş olabilir, en yakın seçenek gösterilir.
     init(buffer: Int, opensFast: Bool) {
-        self = buffer >= 20 ? .highest : buffer > 0 ? .high : opensFast ? .low : .normal
+        self = buffer >= 20 ? .highest : buffer >= 10 ? .high : buffer > 0 || !opensFast ? .normal : .low
     }
 
     /// Film sardırınca da yeniden birikir, bu yüzden uzun süre beklenmez.
