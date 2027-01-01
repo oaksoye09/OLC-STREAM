@@ -526,7 +526,7 @@ def tv_steps():
     press(BACK); time.sleep(9)
     press(BACK)
     print("✓ geri tuşuyla listeye dönüldü, kumanda:", on("Deneme MPEG2"))
-    press(LEFT); go(DOWN, "^Film"); find("Bilim Kurgu", 15); time.sleep(1); shot("tv-menu"); on("^Film")
+    press(LEFT); go(DOWN, "^Film"); find("Kanallarda oynayan filmler", 15); time.sleep(1); shot("tv-menu"); on("^Film")
     print("✓ üstüne gelinen sekme tıklanmadan açıldı, kumanda menüde kaldı")
     press(OK)
     time.sleep(2); shot("tv-filmler"); go(DOWN, "Bilim Kurgu", 8); press(OK)
