@@ -19,6 +19,24 @@ struct StabilityPicker: View {
     }
 }
 
+/// Kararlılığın saniyeyle seçilen hali. İkisi aynı ayarı değiştirir.
+struct StartBufferPicker: View {
+    @AppStorage(LiveSettings.opensFast) private var opensFast = true
+    @AppStorage(LiveSettings.buffer) private var buffer = 0
+
+    var body: some View {
+        Picker("Başlangıç tamponu", selection: Binding(get: { buffer }, set: { choose($0) })) {
+            Text("Yok (en hızlı)").tag(0)
+            ForEach([3, 5, 10, 20, 30], id: \.self) { Text("\($0) sn").tag($0) }
+        }
+    }
+
+    private func choose(_ seconds: Int) {
+        buffer = seconds
+        opensFast = seconds == 0
+    }
+}
+
 /// Oynatıcıda görüntü biçimine dokununca açılan seçimler.
 struct DecoderPickers: View {
     @AppStorage(LiveSettings.decoder) private var decoder = VideoDecoder.automatic
@@ -218,8 +236,11 @@ struct LiveSettingsView: View {
             }
             Section {
                 StabilityPicker().labelStyle(.titleOnly)
+                StartBufferPicker()
+            } header: {
+                Text("Tampon")
             } footer: {
-                Text("Düşük gecikmede kanallar en hızlı açılır. Yayın takılıyorsa artır: kanal daha geç açılır, Yüksek'te 10, En yüksek'te 30 saniye kadar canlının gerisinden gelir ama daha az donar. Sonraki kanalda geçerli olur.")
+                Text("Kanal açılırken seçtiğin saniye kadar yayın biriktirilir. Yayın o kadar geriden gelir ama internet dalgalanınca daha az donar. İki ayar birbirine bağlıdır. Düşük gecikmede kanallar en hızlı açılır. Yayın takılıyorsa artır: kanal daha geç açılır, Yüksek'te 10, En yüksek'te 30 saniye kadar canlının gerisinden gelir ama daha az donar. Sonraki kanalda geçerli olur.")
             }
             Section {
                 Toggle("Temiz kanal açılışı (Canlı TV)", isOn: $hidesFirstFrames)
