@@ -202,7 +202,7 @@ def player_steps():
     for choice, name in (("^mpv$", "mpv"), ("^Android'in oynatıcısı$", "Android"), ("^VLC$", "VLC")):
         restart(); tap("^Ana sayfa$"); tap("^Ayarlar$"); open_row("^Oynatıcı, altyazı"); open_row(choice); back(); back()
         tap("^Canlı$"); tap("^Deneme 1")
-        print("✓ oynatıcı:", player_says(rf"^Ev.*  {name}$", 30)); time.sleep(3); shot("oynatici-" + name); alive(name)
+        print("✓ oynatıcı:", player_says(rf"^Ev.*  {name}$", 30)); time.sleep(3); shot("oynatici-" + name); time.sleep(12); shot("oynatici-sonra-" + name); alive(name)
     restart(); tap("^Ana sayfa$"); tap("^Ayarlar$"); open_row("^Oynatıcı, altyazı"); open_row("^Otomatik$")
 
 
