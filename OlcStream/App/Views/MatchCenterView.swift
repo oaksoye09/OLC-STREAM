@@ -5,9 +5,9 @@ import SwiftUI
 struct MatchCenterView: View {
     private enum Part: String, CaseIterable, Identifiable {
         case statistics = "İstatistik"
-        case events = "Olaylar"
-        case table = "Tablo"
-        case lineups = "Kadro"
+        case table = "Tablolar"
+        case today = "Bugün"
+        case lineups = "Kadrolar"
         case channels = "Kanallar"
         var id: Self { self }
     }
@@ -24,13 +24,12 @@ struct MatchCenterView: View {
         _center = State(initialValue: MatchCenterModel(match: match))
     }
 
-    private var own: [MediaItem] { sports.ownChannels[match.id] ?? [] }
-    private var certain: [MediaItem] { (sports.channels[match.id] ?? []).map(\.channel) }
+    private var certain: [MediaItem] { sports.certainChannels(for: match) }
 
     private var channels: [MediaItem] {
         var seen = Set<String>()
-        let likely = (sports.likelyChannels[match.leagueID] ?? []).prefix(30)
-        return (own + certain + likely).filter { seen.insert($0.id).inserted }
+        let likely = sports.likelyChannels(for: match).prefix(30)
+        return (certain + likely).filter { seen.insert($0.id).inserted }
     }
 
     var body: some View {
@@ -46,6 +45,8 @@ struct MatchCenterView: View {
             }
             if part == .channels {
                 MatchChannels(channels: channels)
+            } else if part == .today {
+                today
             } else if key.isEmpty {
                 missingKey
             } else {
@@ -55,10 +56,12 @@ struct MatchCenterView: View {
         }
         .refreshable { await center.refresh(key: key) }
         // Kesin bilinen kanal kendiliğinden açılır, olası kanalı kullanıcı seçer.
-        .playsChannelsHere(title: "Maç merkezi", first: match.state() == .playing ? (own + certain).first : nil)
+        .playsChannelsHere(title: "Maç merkezi", first: match.state() == .playing ? certain.first : nil)
         .task(id: "\(key)\(scenePhase == .active)") {
             if scenePhase == .active { await center.follow(key: key) }
         }
+        // Radardaki kartın skoru da bununla yenilenir.
+        .onChange(of: center.center, initial: true) { _, new in sports.note(new, for: match) }
         .task(id: "\(part.rawValue)\(center.center == nil)") {
             guard !key.isEmpty else { return }
             if part == .table { await center.loadTable(key: key) }
@@ -80,10 +83,9 @@ struct MatchCenterView: View {
         } else {
             switch part {
             case .statistics: statistics
-            case .events: events
             case .table: table
             case .lineups: lineups
-            case .channels: EmptyView()
+            case .today, .channels: EmptyView()
             }
         }
     }
@@ -94,11 +96,25 @@ struct MatchCenterView: View {
             if list.isEmpty { Text("Henüz istatistik yok.").foregroundStyle(.secondary) }
             ForEach(list) { StatisticRow(statistic: $0) }
         }
+        events
+        let next = sports.matches(in: match.leagueID).filter { $0.state() == .waiting && $0.id != match.id }.prefix(6)
+        if !next.isEmpty {
+            Section("Sıradaki") { ForEach(Array(next)) { NextMatchRow(match: $0) } }
+        }
+    }
+
+    @ViewBuilder private var today: some View {
+        let list = sports.matches(onDayOf: match.start)
+        Section {
+            ForEach(list) { DayMatchRow(match: $0, isCurrent: $0.id == match.id) }
+        } footer: {
+            Text("Spor ayarlarında seçtiğin liglerin o günkü maçları.")
+        }
     }
 
     @ViewBuilder private var events: some View {
         let list = center.center?.events ?? []
-        Section {
+        Section("Olay akışı") {
             if list.isEmpty { Text("Henüz gol, kart veya değişiklik yok.").foregroundStyle(.secondary) }
             ForEach(list.reversed()) { EventRow(event: $0) }
         }
@@ -125,7 +141,11 @@ struct MatchCenterView: View {
         }
         ForEach(center.lineups, id: \.team) { lineup in
             Section(lineup.formation.isEmpty ? lineup.team : "\(lineup.team) (\(lineup.formation))") {
-                ForEach(lineup.starters, id: \.self) { PlayerRow(player: $0) }
+                if lineup.rows.count > 1 {
+                    Pitch(rows: lineup.rows).listRowInsets(EdgeInsets(top: 8, leading: 8, bottom: 8, trailing: 8))
+                } else {
+                    ForEach(lineup.starters, id: \.self) { PlayerRow(player: $0) }
+                }
                 if !lineup.substitutes.isEmpty {
                     DisclosureGroup("Yedekler") { ForEach(lineup.substitutes, id: \.self) { PlayerRow(player: $0) } }
                 }
@@ -193,7 +213,14 @@ private struct StatisticRow: View {
                 Text(text(statistic.away)).monospacedDigit().fontWeight(.semibold)
             }
             .font(.subheadline)
-            ProgressView(value: total > 0 ? min(max(statistic.home / total, 0), 1) : 0.5)
+            GeometryReader { space in
+                let share = total > 0 ? min(max(statistic.home / total, 0), 1) : 0.5
+                HStack(spacing: 3) {
+                    Capsule().fill(.cyan).frame(width: max(4, (space.size.width - 3) * share))
+                    Capsule().fill(.orange)
+                }
+            }
+            .frame(height: 5)
         }
         .accessibilityElement(children: .combine)
     }
@@ -265,6 +292,74 @@ private struct StandingRow: View {
         .fontWeight(isPlaying ? .bold : nil)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(row.position). \(row.name), \(row.played) maç, averaj \(row.difference), \(row.points) puan")
+    }
+}
+
+/// İlk on bir, sahadaki yerleriyle. Kaleci üstte.
+private struct Pitch: View {
+    let rows: [[TeamLineup.Player]]
+
+    var body: some View {
+        VStack(spacing: 14) {
+            ForEach(Array(rows.enumerated()), id: \.offset) { _, players in
+                HStack(alignment: .top, spacing: 4) {
+                    ForEach(players, id: \.self) { spot($0).frame(maxWidth: .infinity) }
+                }
+            }
+        }
+        .padding(.vertical, 16)
+        .padding(.horizontal, 6)
+        .background(Color(red: 0.1, green: 0.42, blue: 0.2), in: .rect(cornerRadius: 14))
+    }
+
+    private func spot(_ player: TeamLineup.Player) -> some View {
+        VStack(spacing: 4) {
+            Text(player.number.map(String.init) ?? "–")
+                .font(.footnote.bold().monospacedDigit())
+                .foregroundStyle(.black)
+                .frame(width: 32, height: 32)
+                .background(.orange, in: .circle)
+            Text(player.name).font(.caption2.weight(.medium)).foregroundStyle(.white).lineLimit(2).multilineTextAlignment(.center)
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+private struct NextMatchRow: View {
+    let match: SportsMatch
+
+    var body: some View {
+        HStack(spacing: 10) {
+            TeamBadge(url: match.home.badge, size: 24)
+            Text(match.title).lineLimit(1)
+            Spacer(minLength: 6)
+            VStack(alignment: .trailing, spacing: 1) {
+                Text(MatchText.when(match)).foregroundStyle(.secondary)
+                if let broadcaster = match.broadcasters.first { Text(broadcaster.name).foregroundStyle(.orange) }
+            }
+            .font(.caption)
+        }
+        .font(.subheadline)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+private struct DayMatchRow: View {
+    let match: SportsMatch
+    let isCurrent: Bool
+
+    var body: some View {
+        let score = match.state() == .waiting ? nil : SportsModel.shared.score(of: match)
+        HStack(spacing: 8) {
+            Text(match.home.name).frame(maxWidth: .infinity, alignment: .trailing)
+            if match.hasSides { Text(score ?? MatchText.clock(match.start)).fontWeight(.semibold).monospacedDigit().fixedSize() }
+            Text(match.hasSides ? match.away.name : MatchText.clock(match.start)).frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .font(.subheadline)
+        .fontWeight(isCurrent ? .bold : nil)
+        .lineLimit(1)
+        .minimumScaleFactor(0.8)
+        .accessibilityElement(children: .combine)
     }
 }
 

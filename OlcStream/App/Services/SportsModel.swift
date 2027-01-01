@@ -36,6 +36,15 @@ final class SportsModel {
     /// Yayıncıların hesaplardaki ilk kanalı, yayıncının adıyla.
     private(set) var broadcasterChannels: [String: MediaItem] = [:]
     private(set) var isFindingChannels = false
+    /// Kaynağın maça yazdığı kanallar, maç numarasına göre. Boş liste de sorulduğunu gösterir.
+    private(set) var stations: [String: [MatchStation]] = [:]
+    /// Maç merkezi anahtarı varsa süren maçların skoru ve dakikası.
+    private(set) var live: [String: LiveScore] = [:]
+
+    struct LiveScore: Equatable {
+        let score: String
+        let minute: Int?
+    }
     /// Her maçın kanalına en son ne zaman bakıldığı.
     @ObservationIgnored private var channelChecks: [String: Date] = [:]
     @ObservationIgnored private var needsAnother = false
@@ -136,7 +145,62 @@ final class SportsModel {
 
     /// Seçili liglerin süren ve önümüzdeki 24 saatte başlayacak maçları.
     var today: [SportsMatch] { others.filter { $0.start.timeIntervalSinceNow < 24 * 60 * 60 } }
-    var later: [SportsMatch] { others.filter { $0.start.timeIntervalSinceNow >= 24 * 60 * 60 } }
+    var playing: [SportsMatch] { others.filter { $0.state() == .playing } }
+    var upcoming: [SportsMatch] { others.filter { $0.state() == .waiting } }
+
+    /// Maç merkezinin "Bugün" bölümü: o günün bilinen bütün maçları.
+    func matches(onDayOf date: Date) -> [SportsMatch] { all.filter { Calendar.current.isDate($0.start, inSameDayAs: date) } }
+
+    func score(of match: SportsMatch) -> String? { live[match.id]?.score ?? match.score }
+
+    /// Yayın akışında maçın adı geçen kanallar, başta kullanıcının ekledikleri.
+    func certainChannels(for match: SportsMatch) -> [MediaItem] {
+        let own = ownChannels[match.id] ?? []
+        return own + (channels[match.id] ?? []).map(\.channel).filter { found in !own.contains { $0.id == found.id } }
+    }
+
+    /// Önce kaynağın adıyla yazdığı kanallar, sonra yayıncının öteki kanalları.
+    func likelyChannels(for match: SportsMatch) -> [MediaItem] {
+        let likely = likelyChannels[match.leagueID] ?? []
+        let named = stations[match.id] ?? []
+        guard !named.isEmpty else { return likely }
+        let first = likely.filter { channel in named.contains { $0.matches(channel.name) } }
+        let known = Set(first.map(\.id))
+        return first + likely.filter { !known.contains($0.id) }
+    }
+
+    /// Yayıncının bu maç için bilinen kanalı, yoksa hesaplardaki ilk kanalı.
+    func channel(of broadcaster: Broadcaster, for match: SportsMatch) -> (channel: MediaItem?, isExact: Bool) {
+        let named = (stations[match.id] ?? []).filter { broadcaster.covers($0) }
+        let exact = (likelyChannels[match.leagueID] ?? []).first { channel in named.contains { $0.matches(channel.name) } }
+        if let exact { return (exact, true) }
+        return (broadcasterChannels[broadcaster.name], !broadcaster.hasManyChannels)
+    }
+
+    func loadStations(of match: SportsMatch) async {
+        guard stations[match.id] == nil, let found = try? await directory.stations(of: match.id) else { return }
+        stations[match.id] = found
+    }
+
+    /// Süren maçların skoru. Günlük istek hakkı az olduğu için yalnızca sayfa açıkken, beş dakikada bir, en çok iki maça bakılır.
+    func followScores() async {
+        let key = UserDefaults.standard.string(forKey: MatchCenterModel.keyName) ?? ""
+        guard !key.isEmpty else { return }
+        while !Task.isCancelled {
+            let matches = (nextMatches.filter { $0.state() == .playing } + playing).filter { $0.kind == .football && $0.hasSides }.prefix(2)
+            for match in matches {
+                let center = MatchCenterModel(match: match)
+                await center.refresh(key: key)
+                note(center.center, for: match)
+            }
+            try? await Task.sleep(for: .seconds(5 * 60))
+        }
+    }
+
+    func note(_ center: MatchCenter?, for match: SportsMatch) {
+        guard let center, let score = center.score else { return }
+        live[match.id] = LiveScore(score: score, minute: center.isOver ? nil : center.minute)
+    }
 
     /// Kanalları yarım saatte bir yeniden arar, akış maça az kala dolar.
     func findChannels(in model: AppModel, also match: SportsMatch? = nil) async {
@@ -152,13 +216,15 @@ final class SportsModel {
         guard isDue, model.sources.contains(where: { $0.kind != .addon }) else { return }
         isFindingChannels = true
         defer { isFindingChannels = false }
-        let found = await model.channels(showing: near)
+        // Açık maçın olası kanallarının akışına da bakılır, yabancı kanallar ilk altmışın dışında kalabilir.
+        let found = await model.channels(showing: near, also: match.map { Array(likelyChannels(for: $0).prefix(40)) } ?? [])
         guard !Task.isCancelled else { return }
         for match in near {
             channels[match.id] = found[match.id]
             // Listeler gelirken bakıldıysa sonuç eksiktir, yeniden bakılır.
             if !model.isLoading(.live) { channelChecks[match.id] = .now }
         }
+        for match in near.prefix(12) where !Task.isCancelled { await loadStations(of: match) }
     }
 
     // MARK: - Yükleme
@@ -243,11 +309,11 @@ extension AppModel {
     }
 
     /// Maçları yayın akışında gösteren kanallar: spor kanalları, favoriler ve ulusal kanallar.
-    func channels(showing matches: [SportsMatch]) async -> [String: [MatchChannel]] {
+    func channels(showing matches: [SportsMatch], also extra: [MediaItem] = []) async -> [String: [MatchChannel]] {
         await loadIfNeeded(.live)
         var seen = Set<String>()
-        let candidates = (Array(liveChannels(in: .sport).prefix(60)) + favorites.filter { $0.kind == .live } + liveChannels(in: .national))
-            .filter { seen.insert($0.name.searchKey).inserted }.prefix(110)
+        let candidates = (extra + Array(liveChannels(in: .sport).prefix(60)) + favorites.filter { $0.kind == .live } + liveChannels(in: .national))
+            .filter { seen.insert($0.name.searchKey).inserted }.prefix(110 + extra.count)
         var found: [String: [MatchChannel]] = [:]
         // Sunucuyu yormamak için aynı anda dört kanala sorulur.
         for start in stride(from: 0, to: candidates.count, by: 4) {

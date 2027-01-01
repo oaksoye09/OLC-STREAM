@@ -122,9 +122,9 @@ jobs:
               limit 30 xcrun simctl io "$device" screenshot "deneme/tema-$theme-$screen.png" || true
             done
           done
-          for screen in altyazi cocuk-ayar profiller profil-sec akilli-liste kelimeler; do
+          for screen in altyazi cocuk-ayar profiller profil-sec akilli-liste kelimeler spor spor-mac spor-merkez; do
             limit 60 xcrun simctl launch --terminate-running-process "$device" com.olcayaksoy01.OlcStream -ekran "$screen" || continue
-            sleep 6
+            case "$screen" in spor*) sleep 15 ;; *) sleep 6 ;; esac
             limit 30 xcrun simctl io "$device" screenshot "deneme/$screen.png" || true
           done
           sleep 5

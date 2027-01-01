@@ -21,6 +21,9 @@ public struct Broadcaster: Hashable, Sendable {
         }
     }
 
+    /// Kaynağın yazdığı kanal bu yayıncının mı.
+    public func covers(_ station: MatchStation) -> Bool { matches(words: Self.words(of: station.name)) }
+
     static func words(of name: String) -> [String] {
         name.searchKey.split { !$0.isLetter && !$0.isNumber }.map(String.init)
     }
@@ -48,8 +51,71 @@ public struct Broadcaster: Hashable, Sendable {
     ]
 }
 
+extension Broadcaster {
+    private static func own(_ name: String, _ spellings: String...) -> Broadcaster {
+        Broadcaster(name, spellings: spellings.isEmpty ? [name] : spellings, hasManyChannels: true)
+    }
+
+    private init(_ name: String, spellings: [String], hasManyChannels: Bool) {
+        self.name = name
+        self.hasManyChannels = hasManyChannels
+        self.spellings = spellings.map { $0.searchKey.split { !$0.isLetter && !$0.isNumber }.map(String.init) }
+    }
+
+    /// Maçı yurt dışında verebilecek kanallar. Hesaplardaki yabancı kanallar bunlarla bulunur, Türkiye'dekilerden sonra gelir.
+    static let abroad: [String: [Broadcaster]] = [
+        "4328": [
+            own("Sky Sports Premier League", "sky sports premier league", "sky sport premier league"), own("Sky Sports Main Event"), own("TNT Sports"),
+            own("Diema Sport"), own("GO3 Extra Sport", "go3 extra sport", "go3 extra"), own("İdman TV", "idman tv", "idman"), own("Setanta Sports"),
+            own("Arena Sport", "arena sport", "arena premium"), own("Nova Sports Premier League", "nova sports premier league", "novasports premier league"),
+            own("V Sport Premier League"), own("Viaplay"), own("SuperSport"), own("Match 4"), own("TV3 MAX"), own("Canal+ Foot", "canal foot"),
+        ],
+        "4335": [own("LaLiga TV", "laliga tv", "m laliga", "movistar laliga", "dazn laliga", "la liga")],
+        "4331": [own("Sky Sport Bundesliga", "sky sport bundesliga", "sky bundesliga", "sky de bundesliga")],
+        "4332": [own("DAZN", "dazn serie a", "dazn 1 italia", "dazn 1 it", "zona dazn"), own("Sky Sport Calcio")],
+        "4334": [own("Ligue 1+", "ligue 1")],
+        "4480": [own("TNT Sports"), own("Movistar Liga de Campeones", "liga de campeones"), own("Canal+ Foot", "canal foot"), own("Sky Sport Uno")],
+        "4481": [own("TNT Sports"), own("Movistar Liga de Campeones", "liga de campeones"), own("Canal+ Foot", "canal foot")],
+        "4387": [own("NBA TV"), own("ESPN")],
+        "4370": [own("Sky Sports F1", "sky sports f1", "sky sport f1"), own("DAZN F1")],
+        "4407": [own("Sky Sport MotoGP"), own("DAZN MotoGP"), own("TNT Sports")],
+        "4464": [own("Sky Sports Tennis", "sky sports tennis", "sky sport tennis"), own("Tennis Channel"), own("Eurosport")],
+        "4517": [own("Sky Sports Tennis", "sky sports tennis", "sky sport tennis"), own("Tennis Channel"), own("Eurosport")],
+    ]
+}
+
 extension SportsMatch {
     public var broadcasters: [Broadcaster] { Broadcaster.byLeague[leagueID] ?? [] }
+    public var foreignBroadcasters: [Broadcaster] { Broadcaster.abroad[leagueID] ?? [] }
+}
+
+/// Maç kaynağının bu maç için yazdığı kanal: "BeIn Sports 1 Turkey".
+public struct MatchStation: Hashable, Sendable {
+    public let name: String
+    public let country: String
+
+    public init(name: String, country: String) {
+        self.name = name
+        self.country = country
+    }
+
+    private static let extras: Set<String> = [
+        "hd", "uhd", "fhd", "4k", "tv", "turkey", "turkiye", "us", "usa", "uk", "nz", "au", "aus", "italia", "italy", "espana", "spain", "france", "germany",
+    ]
+
+    /// Hesaptaki kanal bu mu. Sayılar da tutmalıdır: "beIN Sports 1", "beIN Sports 10" değildir.
+    public func matches(_ channel: String) -> Bool {
+        let all = Broadcaster.words(of: name)
+        var wanted = all.filter { !Self.extras.contains($0) }
+        // "NBA TV" yalnızca "nba" kalmasın.
+        if wanted.count == 1, all.count == 2, all.last == "tv" { wanted = all }
+        let words = Broadcaster.words(of: channel)
+        guard !wanted.isEmpty, wanted.count > 1 || wanted[0].count > 3 else { return false }
+        guard let start = words.indices.first(where: { words[$0...].starts(with: wanted) }) else { return false }
+        // Adda sayı yoksa hesaptaki numaralı kanal başka bir kanaldır.
+        guard let next = words[(start + wanted.count)...].first, wanted.allSatisfy({ Int($0) == nil }) else { return true }
+        return Int(next) == nil
+    }
 }
 
 extension SportsLeague {
@@ -66,8 +132,13 @@ extension SportsLeague {
     /// Her ligin yayıncısına ait kanallar. Hesaptaki yazılış sırası korunur.
     public static func likelyChannels(among channels: [MediaItem]) -> [String: [MediaItem]] {
         let named = channels.map { (channel: $0, words: Broadcaster.words(of: $0.name)) }
-        return Broadcaster.byLeague.mapValues { broadcasters in
-            broadcasters.flatMap { broadcaster in named.filter { broadcaster.matches(words: $0.words) }.map(\.channel) }
+        var result: [String: [MediaItem]] = [:]
+        for league in Set(Broadcaster.byLeague.keys).union(Broadcaster.abroad.keys) {
+            var seen = Set<String>()
+            let broadcasters = (Broadcaster.byLeague[league] ?? []) + (Broadcaster.abroad[league] ?? [])
+            result[league] = broadcasters.flatMap { broadcaster in named.filter { broadcaster.matches(words: $0.words) }.map(\.channel) }
+                .filter { seen.insert($0.id).inserted }
         }
+        return result
     }
 }

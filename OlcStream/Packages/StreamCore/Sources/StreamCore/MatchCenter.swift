@@ -66,6 +66,8 @@ public struct TeamLineup: Equatable, Sendable {
     public let team: String
     public let formation: String
     public let starters: [Player]
+    /// Kaleciden forvete sıra sıra.
+    public let rows: [[Player]]
     public let substitutes: [Player]
 }
 
@@ -120,7 +122,8 @@ public struct MatchCenterClient: Sendable {
             guard let team, !starters.isEmpty else { return nil }
             func players(_ list: [Lineups.Player]) -> [TeamLineup.Player] { list.map { .init(name: $0.name, number: $0.number) } }
             return TeamLineup(
-                team: team.name, formation: team.formation ?? "", starters: players(starters), substitutes: players(team.substitutes ?? []))
+                team: team.name, formation: team.formation ?? "", starters: players(starters),
+                rows: (team.initialLineup ?? []).filter { !$0.isEmpty }.map(players), substitutes: players(team.substitutes ?? []))
         }
     }
 
