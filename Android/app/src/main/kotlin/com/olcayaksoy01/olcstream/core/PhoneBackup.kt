@@ -90,9 +90,9 @@ object PhoneBackup {
             when {
                 xtream != null -> Account(id, name, xtream.text("server") ?: return@mapNotNull null, xtream.text("username").orEmpty(), xtream.text("password").orEmpty())
                 playlist != null -> Account(id, name, playlist = playlist)
-                stalker != null -> Account(id, name, stalker.text("portal") ?: return@mapNotNull null, stalker.text("mac").orEmpty(), kind = AccountType.Stalker.id)
-                media != null -> Account(id, name, media.text("server") ?: return@mapNotNull null, media.text("userID").orEmpty(), media.text("token").orEmpty(), kind = AccountType.Media.id, extra = media.text("deviceID").orEmpty())
-                plex != null -> Account(id, name, "", plex.text("serverID").orEmpty(), plex.text("userToken").orEmpty(), kind = AccountType.Plex.id, extra = plex.child("device")?.text("clientID").orEmpty())
+                stalker != null -> Account(id, name, stalker.text("portal") ?: return@mapNotNull null, stalker.text("mac") ?: return@mapNotNull null, kind = AccountType.Stalker.id)
+                media != null -> Account(id, name, media.text("server") ?: return@mapNotNull null, media.text("userID") ?: return@mapNotNull null, media.text("token") ?: return@mapNotNull null, kind = AccountType.Media.id, extra = media.text("deviceID").orEmpty())
+                plex != null -> Account(id, name, "", plex.text("serverID") ?: return@mapNotNull null, plex.text("userToken") ?: return@mapNotNull null, kind = AccountType.Plex.id, extra = plex.child("device")?.text("clientID").orEmpty())
                 addon != null -> Account(id, name, addon, kind = AccountType.Addon.id)
                 stored != null -> { playlists[id] = stored; Account(id, name, playlist = LOCAL_PLAYLIST + id) }
                 else -> null
