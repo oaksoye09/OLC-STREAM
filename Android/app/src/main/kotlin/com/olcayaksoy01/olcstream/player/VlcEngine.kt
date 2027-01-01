@@ -152,7 +152,9 @@ class VlcEngine(private val context: Context, private val listener: Engine.Liste
             PictureFit.Stretch -> MediaPlayer.ScaleType.SURFACE_FILL
             PictureFit.Wide -> MediaPlayer.ScaleType.SURFACE_16_9
             PictureFit.Square -> MediaPlayer.ScaleType.SURFACE_4_3
+            PictureFit.Cinema -> MediaPlayer.ScaleType.SURFACE_BEST_FIT
         }
+        if (fit == PictureFit.Cinema) player.aspectRatio = "21:9"
     }
 
     private fun tracks(list: Array<MediaPlayer.TrackDescription>?, selected: Int) =

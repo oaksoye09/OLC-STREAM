@@ -63,7 +63,9 @@ data class PlayState(
 /** Ekrandaki tek görüntülü yayın. Açılmayan yayında öteki adresi, oynatıcıyı ve hesabı sırayla dener. */
 class Playback(private val context: Context, private val library: Library, find: suspend (MediaItem) -> TitleInfo? = { null }) {
     private val scope = library.scope
-    private val mutableState = MutableStateFlow(PlayState())
+    /** Seçilen görüntü oranı uygulama kapanınca da kalır. */
+    private val picture = context.getSharedPreferences("goruntu", Context.MODE_PRIVATE)
+    private val mutableState = MutableStateFlow(PlayState(fit = PictureFit.entries.firstOrNull { it.name == picture.getString("oran", null) } ?: PictureFit.Fit))
     val state: StateFlow<PlayState> = mutableState
     private val mutableTime = MutableStateFlow(0L to 0L)
     /** Konum ve süre, milisaniye. */
@@ -495,6 +497,7 @@ class Playback(private val context: Context, private val library: Library, find:
 
     fun setFit(fit: PictureFit) {
         mutableState.update { it.copy(fit = fit) }
+        picture.edit().putString("oran", fit.name).apply()
         engine?.setFit(fit)
     }
 

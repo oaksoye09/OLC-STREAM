@@ -177,7 +177,7 @@ class MpvEngine(private val context: Context, private val listener: Engine.Liste
         this.fit = fit
         mpv.setPropertyString("keepaspect", if (fit == PictureFit.Stretch) "no" else "yes")
         mpv.setPropertyString("panscan", if (fit == PictureFit.Crop) "1" else "0")
-        mpv.setPropertyString("video-aspect-override", when (fit) { PictureFit.Wide -> "16:9"; PictureFit.Square -> "4:3"; else -> "no" })
+        mpv.setPropertyString("video-aspect-override", when (fit) { PictureFit.Wide -> "16:9"; PictureFit.Square -> "4:3"; PictureFit.Cinema -> "21:9"; else -> "no" })
     }
 
     private fun tracks(type: String): List<Track> {

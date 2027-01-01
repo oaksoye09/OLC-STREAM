@@ -155,6 +155,7 @@ class ExoEngine(private val context: Context, private val listener: Engine.Liste
         when (fit) {
             PictureFit.Wide -> frame.setAspectRatio(16f / 9)
             PictureFit.Square -> frame.setAspectRatio(4f / 3)
+            PictureFit.Cinema -> frame.setAspectRatio(21f / 9)
             else -> player.videoSize.let { if (it.height > 0) frame.setAspectRatio(it.width * it.pixelWidthHeightRatio / it.height) }
         }
     }

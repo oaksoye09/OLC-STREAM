@@ -140,7 +140,7 @@ class SystemEngine(private val context: Context, private val listener: Engine.Li
             PictureFit.Stretch -> AspectRatioFrameLayout.RESIZE_MODE_FILL
             else -> AspectRatioFrameLayout.RESIZE_MODE_FIT
         }
-        view.setAspectRatio(when (fit) { PictureFit.Wide -> 16f / 9; PictureFit.Square -> 4f / 3; else -> if (size.second > 0) size.first.toFloat() / size.second else 16f / 9 })
+        view.setAspectRatio(when (fit) { PictureFit.Wide -> 16f / 9; PictureFit.Square -> 4f / 3; PictureFit.Cinema -> 21f / 9; else -> if (size.second > 0) size.first.toFloat() / size.second else 16f / 9 })
     }
 
     private fun tracks(vararg types: Int): List<Track> {

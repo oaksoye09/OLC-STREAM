@@ -3,7 +3,13 @@ package com.olcayaksoy01.olcstream.player
 import android.widget.FrameLayout
 import com.olcayaksoy01.olcstream.data.PlayOptions
 
-enum class PictureFit(val title: String) { Fit("Sığdır"), Crop("Kırp"), Stretch("Uzat"), Wide("16:9"), Square("4:3") }
+enum class PictureFit(val title: String) {
+    Fit("Otomatik"), Crop("Sığdır"), Stretch("Uzat"), Square("4:3"), Wide("16:9"), Cinema("21:9");
+
+    val next get() = entries[(ordinal + 1) % entries.size]
+    /** Parmakları açıp kapatmak yalnızca ilk üçü arasında büyütüp küçültür. */
+    fun zoomed(opens: Boolean) = entries[if (ordinal > 2) (if (opens) 1 else 0) else (ordinal + if (opens) 1 else -1).coerceIn(0, 2)]
+}
 
 data class Track(val id: String, val label: String, val isSelected: Boolean)
 

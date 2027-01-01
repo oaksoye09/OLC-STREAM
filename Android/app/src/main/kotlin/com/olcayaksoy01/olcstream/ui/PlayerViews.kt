@@ -11,6 +11,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
@@ -98,6 +100,8 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
@@ -162,7 +166,8 @@ fun PlayerFrame(
     val app = LocalContext.current.app
     val options by app.library.options.collectAsStateWithLifecycle()
     val skip = options.skip * 1000L
-    val currentSkip by rememberUpdatedState(skip)
+    /** Oran değişince adı ortada kısa süre görünür. */
+    var ratioShows by remember { mutableStateOf(0) }
     var level by remember { mutableStateOf<Pair<ImageVector, Float>?>(null) }
     val activity = LocalActivity.current
     val audio = remember { app.getSystemService(AudioManager::class.java) }
@@ -237,12 +242,11 @@ fun PlayerFrame(
         // Dokunmalar görüntünün üstündeki bu katmanda karşılanır.
         Box(
             Modifier.fillMaxSize()
+                .pointerInput(Unit) { detectTwoFingers { opens -> playback.setFit(opens?.let(current.fit::zoomed) ?: current.fit.next); ratioShows++ } }
                 .pointerInput(Unit) {
                     detectTapGestures(
-                        onDoubleTap = { place ->
-                            if (!current.isLive) playback.skip(if (place.x < size.width / 2) -currentSkip else currentSkip)
-                            else onResize?.invoke()
-                        },
+                        // iPhone'daki gibi: çift dokunmak oranı değiştirir.
+                        onDoubleTap = { playback.setFit(current.fit.next); ratioShows++ },
                         onTap = { showsControls = !showsControls })
                 }
                 .then(if (isFull && onStep != null) Modifier.pointerInput(Unit) {
@@ -278,6 +282,13 @@ fun PlayerFrame(
                 Text("Önceki bölümlerde", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 17.sp)
                 Text(recap.title, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(recap.plot.orEmpty(), color = Color.White, fontSize = 13.sp, lineHeight = 17.sp, maxLines = 5, overflow = TextOverflow.Ellipsis)
+            }
+        }
+        if (ratioShows > 0) {
+            LaunchedEffect(ratioShows) { delay(1_200); ratioShows = 0 }
+            Row(Modifier.align(Alignment.Center).clip(CircleShape).background(Color.Black.copy(alpha = 0.65f)).padding(horizontal = 18.dp, vertical = 12.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+                Icon(Icons.Rounded.AspectRatio, null, tint = Color.White)
+                Text(state.fit.title, color = Color.White, fontWeight = FontWeight.SemiBold)
             }
         }
         level?.let { (icon, value) ->
@@ -350,7 +361,7 @@ private fun Controls(
             if (openWindow != null && state.status != Status.Failed) PlayerButton(Icons.Rounded.PictureInPictureAlt, "Küçük pencere", openWindow)
             PlayerButton(Icons.Rounded.AspectRatio, "Görüntü oranı: ${state.fit.title}") {
                 touch()
-                playback.setFit(PictureFit.entries[(state.fit.ordinal + 1) % PictureFit.entries.size])
+                playback.setFit(state.fit.next)
             }
             PlayerButton(Icons.Rounded.Tune, "Seçenekler", openOptions)
         }
@@ -474,4 +485,27 @@ fun Option(title: String, isSelected: Boolean, first: Boolean = false, onClick: 
         Text(title, Modifier.weight(1f))
         if (isSelected) Icon(Icons.Rounded.Check, "Seçili", tint = MaterialTheme.colorScheme.primary)
     }
+}
+
+/** İki parmakla dokunmak (boş) ya da parmakları açıp kapatmak. Tek parmağın hareketlerine karışmaz. */
+private suspend fun PointerInputScope.detectTwoFingers(done: (opens: Boolean?) -> Unit) = awaitEachGesture {
+    awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+    var first = 0f
+    var last = 0f
+    var began = 0L
+    var ended = 0L
+    do {
+        val event = awaitPointerEvent(PointerEventPass.Initial)
+        val down = event.changes.filter { it.pressed }
+        if (down.size == 2) {
+            last = (down[0].position - down[1].position).getDistance()
+            if (first == 0f) { first = last; began = down[0].uptimeMillis }
+        }
+        ended = event.changes[0].uptimeMillis
+        // İkinci parmak değdikten sonra ses ve parlaklık oynamaz, tek dokunuş sayılmaz.
+        if (first > 0) event.changes.forEach { it.consume() }
+    } while (down.isNotEmpty())
+    if (first <= 0) return@awaitEachGesture
+    // Küçük oynamalar sayılmaz.
+    when { last / first > 1.1f -> done(true); last / first < 0.9f -> done(false); ended - began < 400 -> done(null) }
 }
