@@ -108,6 +108,7 @@ data class Look(
     val text: TextStyle = TextStyle.Standard, val scale: TextScale = TextScale.Medium, val posters: PosterSize = PosterSize.Medium, val episodesAcross: Boolean = false,
     val icon: String = "mor", val iconAlwaysDark: Boolean = false, val shufflesIcon: Boolean = false, val skippedIcons: Set<String> = emptySet(), val iconDay: Long = 0,
     /** `shufflesIcon` açıkken: rastgele yerine sayfadaki sırayla, kaç saatte bir ve en son ne zaman. */
+    /** Simgeye basılı tutunca çıkanlar, boşsa ilk hâli. */ val iconMenu: List<String>? = null,
     val iconsInOrder: Boolean = false, val iconHours: Int = 24, val iconChangedAt: Long = 0,
     /** Televizyonda: iPhone'daki "Televizyona gönder" listesinde görünür. */ val receives: Boolean = true,
     /** Televizyonun ana ekranına içerik gönderilir. */ val fillsHome: Boolean = true,
@@ -134,6 +135,7 @@ data class Look(
             palette = (settings["tema"] as? String)?.let { Palette.find(it).id } ?: palette,
             home = HomeDesign.entries.firstOrNull { it.phone == text("anaSayfaTasarimi") } ?: home,
             screen = ScreenDesign.entries.firstOrNull { it.phone == text("ekranTasarimi") } ?: screen,
+            iconMenu = (settings["simgeMenusu"] as? List<*>)?.filterIsInstance<String>() ?: iconMenu,
             iconHours = (settings["simgeSuresi"] as? Number)?.toInt()?.takeIf { it in IconPace.hours } ?: iconHours,
             iconsInOrder = text("simgeDegisimi")?.let { it == IconPace.Mode.InOrder.phone } ?: iconsInOrder)
     }

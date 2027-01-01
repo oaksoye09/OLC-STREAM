@@ -1,4 +1,6 @@
 package com.olcayaksoy01.olcstream.ui
+import android.content.ClipData
+import android.content.ClipboardManager
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -23,6 +25,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -50,7 +53,14 @@ fun ArrangeScreen(app: OlcStreamApp, navigator: Navigator, sectionId: String) {
     fun save(list: List<MediaItem>, removed: String? = null) = app.library.arrange { it.arranging(list.map(MediaItem::id), removed) }
 
     Column(Modifier.fillMaxSize()) {
-        TopBar("Kendi sıram", navigator::back)
+        val clipboard = LocalContext.current.getSystemService(ClipboardManager::class.java)
+        var copied by remember(chosen) { mutableStateOf(false) }
+        TopBar("Kendi sıram", navigator::back) {
+            if (chosen.isNotEmpty() && !LocalIsTv.current) TextButton({
+                clipboard.setPrimaryClip(ClipData.newPlainText("Kendi sıram", chosen.withIndex().joinToString("\n") { "${it.index + 1}. ${it.value.shownName}" }))
+                copied = true
+            }) { Text(if (copied) "Kopyalandı" else "Listeyi kopyala") }
+        }
         LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             item("ust") { ListTitle("En üstte") }
             if (chosen.isEmpty()) item("bos") { Text("Aşağıdan seçtiğin kanallar buraya gelir.", color = MaterialTheme.colorScheme.onSurfaceVariant) }

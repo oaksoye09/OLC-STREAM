@@ -65,7 +65,7 @@ data class PlayOptions(
     val dns: String = "", val customDns: String = "", /** En iyi ölçülen hesap önce denenir. */ val picksBest: Boolean = true,
     /** Kanal değişirken ilk bozuk kareler gösterilmez. */ val cleanOpening: Boolean = true, /** Ses sıfıra inince altyazı açılır. */ val mutedText: Boolean = false,
     /** Oynatma düğmeleri ortada değil, alttaki çubukta durur. */ val barButtons: Boolean = false, /** Yayın akışının rengi, boşsa menü rengi. */ val guideColor: String = "", val infoBar: InfoBar = InfoBar.Flow,
-    val previews: Boolean = true, val previewSound: Boolean = false, /** Radyo sekmesine gelince son dinlenen çalar. */ val radioStarts: Boolean = true, /** Kartların geçiş süreleri, bölümün kimliğine göre. */ val cardPaces: Map<String, Int> = emptyMap(), val songs: Boolean = true,
+    val previews: Boolean = true, val previewSound: Boolean = false, val cameraSound: Boolean = false, /** Radyo sekmesine gelince son dinlenen çalar. */ val radioStarts: Boolean = true, /** Kartların geçiş süreleri, bölümün kimliğine göre. */ val cardPaces: Map<String, Int> = emptyMap(), val songs: Boolean = true,
     /** Dizinin kimliği ve o dizide en son seçilen ses dili. */ val seriesAudio: Map<String, String> = emptyMap(),
     /** Ekran okuyucu açıkken oynatıcının düğmeleri gizlenmez. */ val spokenControls: Boolean = true, /** Hesap eklenince kategoriler sorulur. */ val asksCategories: Boolean = false,
     val screens: Int = 2, val enhance: Enhance = Enhance(), val subtitle: SubtitleStyle = SubtitleStyle(),
@@ -76,6 +76,10 @@ data class PlayOptions(
     fun with(stability: Stability) = copy(stability = stability, startBuffer = if (stability.seconds >= 10) stability.seconds else 0)
 
     fun withStart(seconds: Int) = copy(startBuffer = seconds, stability = when { seconds >= 20 -> Stability.Highest; seconds >= 10 -> Stability.High; seconds > 0 -> Stability.Normal; else -> Stability.Low })
+
+    /** Kameraların sesi ayrıdır, film ya da kanal kartını susturmak onları etkilemez. */
+    fun hasSound(section: CardSection) = if (section == CardSection.Camera) cameraSound else previewSound
+    fun withSound(section: CardSection, isOn: Boolean) = if (section == CardSection.Camera) copy(cameraSound = isOn) else copy(previewSound = isOn)
 
     fun pace(section: CardSection) = cardPaces[section.id] ?: CardPace.RANDOM
 
@@ -98,7 +102,7 @@ data class PlayOptions(
             recentHours = number("sonKanallarSaati")?.takeIf { it in Recents.hours } ?: recentHours, filmHours = number("sonFilmlerSaati")?.takeIf { it in Recents.hours } ?: filmHours,
             cardPaces = cardPaces + CardPace.read(text("kartSureleri").orEmpty()),
             seriesHours = number("sonDizilerSaati")?.takeIf { it in Recents.hours } ?: seriesHours,
-            cleanOpening = switch("temizAcilis", cleanOpening), mutedText = switch("sessizdeAltyazi", mutedText), previews = switch("filmOnIzleme", previews), previewSound = switch("onIzlemeSesi", previewSound), songs = switch("radyoSarkilari", songs),
+            cleanOpening = switch("temizAcilis", cleanOpening), mutedText = switch("sessizdeAltyazi", mutedText), previews = switch("filmOnIzleme", previews), previewSound = switch("onIzlemeSesi", previewSound), cameraSound = switch("kameraKartSesi", cameraSound), songs = switch("radyoSarkilari", songs),
             pauseInfo = switch("durduruncaBilgi", pauseInfo), spokenControls = switch("voiceOverDugmeleri", spokenControls), asksCategories = switch("kategoriSor", asksCategories),
             agent = text("ozelUserAgent") ?: agent, dns = text("dns") ?: dns, customDns = text("dnsOzelAdres") ?: customDns,
             enhance = enhance.copy(color = pick("iyilestirmeRenk", PictureColor.entries, enhance.color), colorStrength = pick("canliIyilestirmeGucu", Strength.entries, enhance.colorStrength),

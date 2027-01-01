@@ -72,6 +72,7 @@ fun SettingsScreen(app: OlcStreamApp, navigator: Navigator) {
         CountRow("Görünüm", null, onClick = open(Page.Appearance))
         CountRow("Ana sayfa: ${look.home.title}", null, onClick = open(Page.HomeSettings))
         CountRow("Uygulama simgesi", null, onClick = open(Page.Icons))
+        if (!LocalIsTv.current) CountRow("Simge menüsü", null, onClick = open(Page.IconMenuPage))
         if (!isTv) CountRow("Widget'lar", null, onClick = open(Page.Widgets))
         CountRow("Bildirimler", null, onClick = open(Page.Alerts))
         CountRow("Erişilebilirlik", null, onClick = open(Page.Accessibility))

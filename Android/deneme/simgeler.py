@@ -50,7 +50,6 @@ satirlar = "".join(f'''        <activity-alias android:name=".simge.{k}" android
                 <category android:name="android.intent.category.LAUNCHER" />
                 <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
             </intent-filter>
-            <meta-data android:name="android.app.shortcuts" android:resource="@xml/kisayollar" />
         </activity-alias>
 ''' for k in kimlikler)
 metin = manifest.read_text()

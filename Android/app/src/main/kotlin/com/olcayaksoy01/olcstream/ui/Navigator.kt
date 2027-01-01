@@ -116,6 +116,7 @@ sealed interface Page {
     data object Backup : Page
     data object Appearance : Page
     data object Icons : Page
+    data object IconMenuPage : Page
     data object SceneryKeys : Page
     data object Widgets : Page
     data object OnAir : Page

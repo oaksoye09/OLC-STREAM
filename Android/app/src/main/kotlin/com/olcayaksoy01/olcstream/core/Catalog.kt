@@ -96,7 +96,7 @@ class Catalog private constructor(
             return Catalog(
                 sections = own,
                 liveSections = if (isLive) arranged(liveSections(pool, first, names).map { (id, title, list) -> Section(id, title, items(links.best(list))) }) else emptyList(),
-                genres = if (isLive) emptyList() else genres(pool, first, names).map { (genre, list) -> Section(genre.name, genre.title, items(list)) },
+                genres = if (isLive) emptyList() else arranged(genres(pool, first, names).map { (genre, list) -> Section(genre.name, genre.title, items(list)) }),
                 newest = newest(pool, first),
                 series = links.series.map { FilmSeries(it.id, it.title, items(it.places)) },
                 platforms = if (isLive) emptyMap() else buildMap<Platform, MutableList<Section>> {

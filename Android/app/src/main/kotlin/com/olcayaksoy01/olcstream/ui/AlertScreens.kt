@@ -254,11 +254,12 @@ fun CategoriesScreen(app: OlcStreamApp, navigator: Navigator) {
     var locking by remember { mutableStateOf<String?>(null) }
     var asks by remember { mutableStateOf(false) }
     val live by library.catalog(MediaKind.Live).collectAsStateWithLifecycle()
-    val isGroups = ordersGroups && kind == MediaKind.Live
+    val isGroups = ordersGroups
+    val grouped by library.catalog(kind).collectAsStateWithLifecycle()
     val order = rules.order[kind].orEmpty()
-    val all = remember(kind, isGroups, live, order, isReady) {
+    val all = remember(kind, isGroups, live, grouped, order, isReady) {
         val places = order.withIndex().associate { it.value to it.index }
-        (if (isGroups) live.liveSections.map { it.id to it.title } else library.categories(kind)).sortedBy { places[it.first] ?: Int.MAX_VALUE }
+        (if (isGroups) (if (kind == MediaKind.Live) live.liveSections else grouped.genres).map { it.id to it.title } else library.categories(kind)).sortedBy { places[it.first] ?: Int.MAX_VALUE }
     }
     val (hidden, locked) = rules.hidden[kind].orEmpty() to rules.locked[kind].orEmpty()
     fun hide(ids: Set<String>) = library.updateRules { it.copy(hidden = it.hidden + (kind to ids)) }
@@ -284,7 +285,7 @@ fun CategoriesScreen(app: OlcStreamApp, navigator: Navigator) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         items(MediaKind.entries) { FilterChip(kind == it && !isGroups, { kind = it; ordersGroups = false }, { Text(title(it)) }, Modifier.tvFocus(ChipShape, first = it == kind)) }
-                        item { FilterChip(isGroups, { kind = MediaKind.Live; ordersGroups = true }, { Text("Canlı'nın sırası") }, Modifier.tvFocus(ChipShape)) }
+                        items(MediaKind.entries, key = { "sira-$it" }) { FilterChip(kind == it && isGroups, { kind = it; ordersGroups = true }, { Text(when (it) { MediaKind.Live -> "Canlı'nın sırası"; MediaKind.Movie -> "Film türleri"; MediaKind.Series -> "Dizi türleri" }) }, Modifier.tvFocus(ChipShape)) }
                     }
                     if (!isGroups) {
                         OutlinedButton({ hide(hidden + all.filter { LiveGroup.candidates(it.second) == listOf(LiveGroup.Abroad) }.map { it.first }) }, Modifier.fillMaxWidth().tvFocus(CircleShape)) { Text("Yabancı ülkeleri gizle") }
@@ -296,7 +297,7 @@ fun CategoriesScreen(app: OlcStreamApp, navigator: Navigator) {
                         }
                         SwitchRow("Yetişkin kategorilerini gizle", settings.hidesAdult) { on -> library.update { it.copy(hidesAdult = on) } }
                         Hint("Gizlenen kategori hiçbir yerde görünmez. Kilitlenen, şifre girilene kadar gizlenir. Değiştirmek için kategoriye bas.")
-                    } else Hint("Canlı'nın üstünde yana kayan kategorilerin sırası. Taşımak için birine bas.")
+                    } else Hint(if (kind == MediaKind.Live) "Canlı'nın üstünde yana kayan kategorilerin sırası. Taşımak için birine bas." else "Türlerin sırası. Taşımak için birine bas.")
                     Field(query, { query = it }, "Kategori ara")
                     ListTitle(if (all.isEmpty()) "Bu bölümde kategori yok" else "${all.size} kategori" + if (isGroups) "" else ", ${hidden.size} gizli")
                 }

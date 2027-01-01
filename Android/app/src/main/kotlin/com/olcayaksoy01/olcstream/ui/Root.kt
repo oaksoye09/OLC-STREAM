@@ -296,6 +296,7 @@ private fun Content(app: OlcStreamApp, navigator: Navigator, holder: SaveableSta
             is Page.ProfileEdit -> ProfileEditScreen(app, navigator, page.profile)
             Page.Appearance -> AppearanceScreen(app, navigator)
             Page.Icons -> IconsScreen(app, navigator)
+            Page.IconMenuPage -> IconMenuScreen(app, navigator)
             Page.SceneryKeys -> SceneryKeysScreen(app, navigator)
             Page.Widgets -> WidgetsScreen(app, navigator)
             Page.OnAir -> OnAirScreen(app, navigator)
@@ -373,6 +374,10 @@ private fun OpenLink(app: OlcStreamApp, navigator: Navigator) {
             "radar" -> { navigator.pages.clear(); navigator.open(Page.Radar) }
             "ay" -> { navigator.pages.clear(); navigator.open(Page.Moon) }
             "spor" -> { navigator.pages.clear(); navigator.open(Page.Sports) }
+            "yeni" -> { navigator.pages.clear(); navigator.open(Page.Shelf(MediaKind.Movie, ShelfKind.Newest, "", "Yeni eklenenler")) }
+            "kitaplik" -> { navigator.pages.clear(); navigator.open(Page.Saved) }
+            "takip" -> { navigator.pages.clear(); navigator.open(Page.Followed) }
+            "oneri" -> { navigator.pages.clear(); navigator.open(Page.Discover(DiscoverPlace.Suggestions)) }
             "takvim" -> { navigator.pages.clear(); navigator.open(Page.Calendar) }
             "sekme" -> Tab.entries.firstOrNull { it.name == id }?.let(navigator::open)
             "ucretsiz" -> { navigator.pages.clear(); navigator.open(Page.Discover(DiscoverPlace.Films)) }

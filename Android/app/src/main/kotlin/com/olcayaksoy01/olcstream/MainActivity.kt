@@ -27,6 +27,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.olcayaksoy01.olcstream.core.Pace
 import com.olcayaksoy01.olcstream.data.AppIcon
+import com.olcayaksoy01.olcstream.data.IconMenu
 import com.olcayaksoy01.olcstream.data.Notifier
 import com.olcayaksoy01.olcstream.player.Status
 import com.olcayaksoy01.olcstream.ui.IdleScreen
@@ -138,6 +139,7 @@ class MainActivity : ComponentActivity() {
             app.tvHome.send()
             AppIcon.isOpen = false
             AppIcon.settle(app)
+            IconMenu.publish(app)
             app.backup.refreshIfOn()
         }
     }

@@ -312,6 +312,7 @@ fun PlayerSettingsScreen(app: OlcStreamApp, navigator: Navigator) {
         ListTitle("Ön izleme")
         SwitchRow("Film ve Dizi'de ön izleme", options.previews) { set { copy(previews = it) } }
         SwitchRow("Ön izlemelerin sesi", options.previewSound) { set { copy(previewSound = it) } }
+        SwitchRow("Kamera kartlarının sesi", options.cameraSound) { set { copy(cameraSound = it) } }
         SwitchRow("Radyoda çalan şarkılar", options.songs) { set { copy(songs = it) } }
         SwitchRow("Radyo sekmesine gelince çalsın", options.radioStarts) { set { copy(radioStarts = it) } }
         for ((section, title) in listOf(CardSection.Home to "Ana sayfa", CardSection.Movie to "Film", CardSection.Series to "Dizi", CardSection.Discover to "Keşfet", CardSection.Radio to "Radyo", CardSection.Camera to "Kamera"))

@@ -76,6 +76,7 @@ import com.olcayaksoy01.olcstream.core.WebVideo
 import com.olcayaksoy01.olcstream.core.WebVideoList
 import com.olcayaksoy01.olcstream.core.allItems
 import com.olcayaksoy01.olcstream.core.quietly
+import com.olcayaksoy01.olcstream.data.IconMenu
 import com.olcayaksoy01.olcstream.data.shownTitle
 import java.time.YearMonth
 import java.util.Locale
@@ -389,6 +390,34 @@ fun TraktScreen(app: OlcStreamApp, navigator: Navigator) {
 }
 
 /** Ana sayfadaki satırları sıralama, gizleme ve kategori ekleme. */
+@Composable
+fun IconMenuScreen(app: OlcStreamApp, navigator: Navigator) {
+    val look by app.library.look.collectAsStateWithLifecycle()
+    val chosen = IconMenu.of(look.iconMenu)
+    var open by remember { mutableStateOf<IconMenu?>(null) }
+    fun set(list: List<IconMenu>) = app.library.updateLook { it.copy(iconMenu = list.map { one -> one.id }) }
+    SettingsPage("Simge menüsü", navigator) {
+        ListTitle("Menüdekiler")
+        for (entry in chosen) CountRow(entry.title, null) { open = entry }
+        Hint("Ana ekranda Olc Stream simgesine basılı tutunca listenin başındaki dört seçenek çıkar. Taşımak ya da çıkarmak için birine bas.")
+        val others = IconMenu.entries - chosen.toSet()
+        if (others.isNotEmpty()) ListTitle("Eklenebilecekler")
+        for (entry in others) Option(entry.title, false) { set(chosen + entry) }
+    }
+    open?.let { entry ->
+        val index = chosen.indexOf(entry)
+        if (index < 0) return@let
+        fun move(to: Int) { val list = (chosen - entry).toMutableList(); list.add(to.coerceIn(0, list.size), entry); set(list) }
+        AlertDialog({ open = null }, title = { Text(entry.title) }, confirmButton = { TextButton({ open = null }) { Text("Bitti") } }, text = {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Option("Yukarı al (${index + 1}. sırada)", false, first = true) { move(index - 1) }
+                Option("Aşağı al", false) { move(index + 1) }
+                Option("Çıkar", false) { open = null; set(chosen - entry) }
+            }
+        })
+    }
+}
+
 @Composable
 fun HomeRowsScreen(app: OlcStreamApp, navigator: Navigator) {
     val saved by app.extras.rows.collectAsStateWithLifecycle()

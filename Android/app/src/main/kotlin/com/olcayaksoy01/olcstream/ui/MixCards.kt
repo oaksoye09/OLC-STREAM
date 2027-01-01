@@ -94,8 +94,8 @@ fun MixCards(app: OlcStreamApp, section: CardSection, title: String, items: List
     val owner = LocalLifecycleOwner.current
     val current = cards[pager.settledPage.coerceIn(cards.indices)]
     val isResumed by owner.lifecycle.currentStateFlow.map { it.isAtLeast(Lifecycle.State.RESUMED) }.collectAsStateWithLifecycle(true)
-    LaunchedEffect(current.id, options.previews, isResumed) { if (options.previews && isResumed) app.preview.show(current, options.previewSound) else app.preview.stop() }
-    LaunchedEffect(options.previewSound) { app.preview.setSound(options.previewSound) }
+    LaunchedEffect(current.id, options.previews, isResumed) { if (options.previews && isResumed) app.preview.show(current, options.hasSound(section)) else app.preview.stop() }
+    LaunchedEffect(options.hasSound(section)) { app.preview.setSound(options.hasSound(section)) }
     DisposableEffect(Unit) { onDispose { app.preview.stop() } }
     val state = preview?.takeIf { it.id == current.id }
     // Oynayan kart seçilen süre kadar, açılmayan kart kısa durur.
@@ -109,7 +109,7 @@ fun MixCards(app: OlcStreamApp, section: CardSection, title: String, items: List
     Column {
         Row(Modifier.padding(end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.weight(1f)) { ShelfTitle(title, onMore) }
-            if (options.previews) BarButton(if (options.previewSound) Icons.AutoMirrored.Rounded.VolumeUp else Icons.AutoMirrored.Rounded.VolumeOff, if (options.previewSound) "Ön izlemenin sesini kapat" else "Ön izlemenin sesini aç") { app.library.updateOptions { it.copy(previewSound = !it.previewSound) } }
+            if (options.previews) BarButton(if (options.hasSound(section)) Icons.AutoMirrored.Rounded.VolumeUp else Icons.AutoMirrored.Rounded.VolumeOff, if (options.hasSound(section)) "Ön izlemenin sesini kapat" else "Ön izlemenin sesini aç") { app.library.updateOptions { it.withSound(section, !it.hasSound(section)) } }
             PaceButton(app, section)
             BarButton(if (isHeld) Icons.Rounded.PlayArrow else Icons.Rounded.Pause, if (isHeld) "Geçişi sürdür" else "Geçişi durdur") { isHeld = !isHeld }
         }
@@ -133,8 +133,8 @@ fun WideCards(app: OlcStreamApp, section: CardSection, title: String, items: Lis
     val isResumed by LocalLifecycleOwner.current.lifecycle.currentStateFlow.map { it.isAtLeast(Lifecycle.State.RESUMED) }.collectAsStateWithLifecycle(true)
     val current = items.firstOrNull { it.id == focused } ?: if (menu.isInMenu) items[turn % items.size] else null
     val isResting by app.isResting.collectAsStateWithLifecycle()
-    LaunchedEffect(current?.id, options.previews, options.previewSound, isResumed, isResting) {
-        if (current != null && options.previews && isResumed && !isResting) { app.preview.show(current, options.previewSound); app.preview.setSound(options.previewSound) } else app.preview.stop()
+    LaunchedEffect(current?.id, options.previews, options.hasSound(section), isResumed, isResting) {
+        if (current != null && options.previews && isResumed && !isResting) { app.preview.show(current, options.hasSound(section)); app.preview.setSound(options.hasSound(section)) } else app.preview.stop()
     }
     DisposableEffect(Unit) { onDispose { app.preview.stop() } }
     val state = preview?.takeIf { it.id == current?.id }

@@ -24,6 +24,15 @@ object AppIcon {
     /** Uygulama ekrandayken simge değişmez, bazı cihazlar açık uygulamayı kapatır. */
     @Volatile var isOpen = false
 
+    private fun isOn(app: OlcStreamApp, icon: String) = when (app.packageManager.getComponentEnabledSetting(ComponentName(app.packageName, "com.olcayaksoy01.olcstream.simge.$icon"))) {
+        PackageManager.COMPONENT_ENABLED_STATE_DEFAULT -> icon == "mor"
+        PackageManager.COMPONENT_ENABLED_STATE_ENABLED -> true
+        else -> false
+    }
+
+    /** Ana ekranda şu an duran simge. */
+    fun current(app: OlcStreamApp) = iconPictures.keys.firstOrNull { isOn(app, it) } ?: "mor"
+
     /** Uygulamadan çıkarken ve arkada yenilenirken: süresi dolduysa sıradaki simgeyi seçer, seçileni ana ekrana uygular. */
     fun settle(app: OlcStreamApp) {
         if (isOpen) return
@@ -36,11 +45,7 @@ object AppIcon {
         val chosen = library.look.value.shownIcon.takeIf { it in iconPictures } ?: "mor"
         val packages = app.packageManager
         fun name(icon: String) = ComponentName(app.packageName, "com.olcayaksoy01.olcstream.simge.$icon")
-        fun isOn(icon: String) = when (packages.getComponentEnabledSetting(name(icon))) {
-            PackageManager.COMPONENT_ENABLED_STATE_DEFAULT -> icon == "mor"
-            PackageManager.COMPONENT_ENABLED_STATE_ENABLED -> true
-            else -> false
-        }
+        fun isOn(icon: String) = isOn(app, icon)
         if (isOn(chosen)) return
         // Önce yenisi açılır, uygulama bir an bile ana ekransız kalmaz.
         packages.setComponentEnabledSetting(name(chosen), PackageManager.COMPONENT_ENABLED_STATE_ENABLED, PackageManager.DONT_KILL_APP)
