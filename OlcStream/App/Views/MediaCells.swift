@@ -67,7 +67,7 @@ struct MediaRow: View {
 }
 
 /// Kanalda ön izleme açılır, film ve dizide yalnızca favori seçeneği.
-private struct RowMenu: ViewModifier {
+struct RowMenu: ViewModifier {
     let item: MediaItem
 
     func body(content: Content) -> some View {

@@ -10,6 +10,7 @@ struct AppearanceView: View {
     @AppStorage(IconChange.hoursKey) private var hours = IconChange.defaultHours
     @AppStorage(AppColor.menuKey) private var menu = ""
     @AppStorage(HomeDesign.storageKey) private var homeDesign = HomeDesign.standard
+    @AppStorage(ScreenDesign.storageKey) private var screenDesign = ScreenDesign.standard
     @AppStorage(ColorMode.storageKey) private var mode = ColorMode.system
     @AppStorage(TextStyle.storageKey) private var textStyle = TextStyle.standard
     @AppStorage(TextScale.storageKey) private var textScale = TextScale.medium
@@ -20,6 +21,7 @@ struct AppearanceView: View {
         List {
             Section("Ekran") {
                 NavigationLink { HomeDesignPicker() } label: { LabeledContent("Ana sayfa tasarımı", value: homeDesign.name) }
+                NavigationLink { ScreenDesignPicker() } label: { LabeledContent("Ekran tasarımı", value: screenDesign.name) }
                 NavigationLink("Sekme çubuğu") { TabBarSettings() }
                 Picker("Gece modu", selection: $mode) { ForEach(ColorMode.allCases) { Text($0.name).tag($0) } }
                 Picker("Yazı stili", selection: $textStyle) { ForEach(TextStyle.allCases) { Text($0.name).tag($0) } }

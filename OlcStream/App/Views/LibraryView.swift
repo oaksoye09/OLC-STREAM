@@ -226,6 +226,13 @@ private struct CatalogList: View {
                 failures
                 LiveCategories(groups: liveGroups, start: start, arrange: arrange, openMultiScreen: openMultiScreen)
             }
+        } else if design != .standard {
+            VStack(spacing: 0) {
+                failures
+                FilmDesigned(
+                    design: design, kind: kind, catalog: catalog, sections: sections, genres: showsGenres ? shownGenres : [],
+                    arrange: arrange)
+            }
         } else {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 28) {
@@ -253,6 +260,11 @@ private struct CatalogList: View {
     }
 
     @AppStorage(LiveSettings.genres) private var showsGenres = true
+    @AppStorage(ScreenDesign.storageKey) private var design = ScreenDesign.standard
+
+    private var shownGenres: [Catalog.GenreGroup] {
+        catalog.genres.arranged(by: model.order(of: .groups, in: kind), id: \.genre.rawValue)
+    }
 
     @ViewBuilder
     private var filmLists: some View {
@@ -261,7 +273,7 @@ private struct CatalogList: View {
         FilmSeriesShelf(kind: kind)
         if showsGenres, !catalog.genres.isEmpty {
             RowGroup(title: "Türler") {
-                ForEach(catalog.genres.arranged(by: model.order(of: .groups, in: kind), id: \.genre.rawValue)) { group in
+                ForEach(shownGenres) { group in
                     GroupRow(title: group.genre.rawValue, count: group.items.count, value: group.genre)
                 }
             }

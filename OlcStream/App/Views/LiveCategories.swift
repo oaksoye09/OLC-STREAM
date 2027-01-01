@@ -15,6 +15,7 @@ struct LiveCategories: View {
     let start: MediaItem?
     let arrange: () -> Void
     let openMultiScreen: () -> Void
+    @AppStorage(ScreenDesign.storageKey) private var design = ScreenDesign.standard
     @State private var chosen: String?
 
     private static var featuredID: String { "one-cikanlar" }
@@ -44,16 +45,31 @@ struct LiveCategories: View {
         // Hesap gizlenince ya da favoriler boşalınca seçili kategori kalkmış olabilir.
         let selected = chips.contains { $0.id == chosen } ? chosen ?? startGroup : startGroup
         let group = groups.first { $0.id == selected }
-        VStack(spacing: 0) {
-            ChipStrip(chips: chips, selected: selected, choose: { choose($0) }, arrange: arrange, openMultiScreen: openMultiScreen)
-            // Yenileme yalnızca listeye verilir, yoksa kategori sırası da aşağı çekilip yenileniyor.
-            page(selected, group).refreshable { await model.load(.live) }
+        Group {
+            // Radyolar ve oynayan filmler her tasarımda kendi listesiyle görünür.
+            if design != .standard, let channels = designed(selected, group) {
+                ScreenDesigned(
+                    design: design, chips: chips, selected: selected, items: channels, choose: { choose($0) }, arrange: arrange,
+                    openMultiScreen: openMultiScreen, refresh: { await model.load(.live) })
+            } else {
+                VStack(spacing: 0) {
+                    ChipStrip(chips: chips, selected: selected, choose: { choose($0) }, arrange: arrange, openMultiScreen: openMultiScreen)
+                    // Yenileme yalnızca listeye verilir, yoksa kategori sırası da aşağı çekilip yenileniyor.
+                    page(selected, group).refreshable { await model.load(.live) }
+                }
+            }
         }
         .onAppear {
             guard chosen == nil else { return }
             let returns = opening == .lastCategory && groups.contains { $0.id == lastCategory }
             chosen = returns ? lastCategory : startGroup
         }
+    }
+
+    private func designed(_ selected: String, _ group: Catalog.LiveSection?) -> [MediaItem]? {
+        if selected == Self.favoritesID { return favorites }
+        guard let group, group.group != .radio else { return nil }
+        return FilmChannelOrder.shared.arranged(group)
     }
 
     @ViewBuilder
@@ -227,7 +243,8 @@ struct ChipStrip: View {
     let selected: String
     let choose: (String) -> Void
     let arrange: () -> Void
-    let openMultiScreen: () -> Void
+    /// Yalnızca Canlı'da vardır.
+    let openMultiScreen: (() -> Void)?
     @State private var showsAll = false
 
     var body: some View {
@@ -288,7 +305,8 @@ private struct CategorySheet: View {
     let chips: [Chip]
     let selected: String
     let choose: (String) -> Void
-    let openMultiScreen: () -> Void
+    /// Yalnızca Canlı'da vardır.
+    let openMultiScreen: (() -> Void)?
     @State private var query = ""
 
     private var found: [Chip] {
@@ -300,7 +318,7 @@ private struct CategorySheet: View {
         NavigationStack {
             List {
                 Section { ForEach(found) { row($0) } }
-                if query.isEmpty {
+                if query.isEmpty, let openMultiScreen {
                     Button("Çoklu ekran", systemImage: "rectangle.split.2x2") {
                         dismiss()
                         openMultiScreen()
