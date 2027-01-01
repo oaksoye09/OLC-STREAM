@@ -209,7 +209,9 @@ def player_steps():
     for choice, name in (("^mpv$", "mpv"), ("^Android'in oynatıcısı$", "Android"), ("^VLC$", "VLC")):
         restart(); tap("^Ana sayfa$"); tap("^Ayarlar$"); open_row("^Oynatıcı, altyazı"); open_row(choice); back(); back()
         tap("^Canlı$"); tap("^Deneme 1")
-        print("✓ oynatıcı:", player_says(rf"^Ev.*  {name}$", 30)); time.sleep(3); shot("oynatici-" + name); time.sleep(12); shot("oynatici-sonra-" + name); player_says(rf"^Ev.*  {name}$", 15); alive(name)
+        print("✓ oynatıcı:", player_says(rf"^Ev.*  {name}$", 30)); time.sleep(3); shot("oynatici-" + name); time.sleep(12); shot("oynatici-sonra-" + name)
+        # Cihazın kendi oynatıcısı bitmeyen TS yayınını sanal telefonda açamıyor. O zaman yedeğinin açtığına bakılır.
+        print("  sonra:", player_says(r"(Android|ExoPlayer)$" if name == "Android" else rf"^Ev.*  {name}$", 15)); alive(name)
     restart(); tap("^Ana sayfa$"); tap("^Ayarlar$"); open_row("^Oynatıcı, altyazı"); open_row("^Otomatik$")
 
 
@@ -224,6 +226,13 @@ def look_steps():
     print("✓ simge değişti:", found.split()[-1])
     shell("monkey", "-p", PACKAGE, "-c", "android.intent.category.LAUNCHER", "1")
     time.sleep(3); alive("yeni simge")
+    tap("^Ana sayfa$"); tap("^Ayarlar$"); open_row("^Görünüm, yazı"); open_row("^Uygulama simgesi"); tap("^Simge kendiliğinden değişsin$"); tap(r"^Otomatik \(sırayla\)$"); find("^3 saat$", 5); shot("simge-suresi")
+    shell("input", "keyevent", "3"); time.sleep(6)
+    found = shell("cmd", "package", "resolve-activity", "--brief", "-c", "android.intent.category.LAUNCHER", PACKAGE)
+    assert "tema_kapadokya" in found, "Simge sıradakine geçmedi: " + found
+    print("✓ simge kendiliğinden değişti:", found.split()[-1])
+    shell("monkey", "-p", PACKAGE, "-c", "android.intent.category.LAUNCHER", "1")
+    time.sleep(3); alive("sıradaki simge")
 
 
 def weather_steps():

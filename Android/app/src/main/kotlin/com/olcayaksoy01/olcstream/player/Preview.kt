@@ -61,7 +61,7 @@ class Preview(private val app: OlcStreamApp) {
                 override fun onPlayingChanged(isPlaying: Boolean) = Unit
             }, app.library.options.value, holdsFocus = false)
             engine = new
-            new.setFit(PictureFit.Crop)
+            new.setFit(if (item.kind == MediaKind.Live) PictureFit.Fit else PictureFit.Crop)
             setSound(hasSound)
             mutableState.value = State(item.id, new)
             // Filmin başındaki yazılar yerine ortasından bir yer gösterilir.

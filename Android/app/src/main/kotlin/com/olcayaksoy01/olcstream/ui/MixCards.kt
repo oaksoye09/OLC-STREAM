@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -27,7 +28,9 @@ import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Videocam
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -49,6 +52,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -57,6 +61,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import coil3.compose.AsyncImage
 import com.olcayaksoy01.olcstream.OlcStreamApp
 import com.olcayaksoy01.olcstream.core.CardPace
 import com.olcayaksoy01.olcstream.core.CardSection
@@ -164,7 +169,14 @@ private fun MixCard(app: OlcStreamApp, item: MediaItem, engine: Engine?, isPlayi
     val isTv = LocalIsTv.current
     // Televizyonda yalnızca oynayan kart kırpılır, kırpma ayrı bir katmandır.
     Box(modifier.widthIn(max = 720.dp).aspectRatio(16 / 9f).then(if (isTv && engine == null) Modifier else Modifier.clip(CardShape)).background(Color.Black, CardShape).tap(CardShape, first = first, onClick = onClick)) {
-        Artwork(info?.background ?: item.artwork, name.name, Modifier.fillMaxSize(), showsName = true, shape = CardShape)
+        // Kanalın resmi logodur, çoğunda yazı vardır. Kartı doldurursa kocaman görünür ve kırpılır, bu yüzden küçük ve ortada durur.
+        if (item.kind == MediaKind.Live) {
+            Box(Modifier.matchParentSize().background(Brush.verticalGradient(listOf(Color(0xFF2B3244), Color(0xFF12151D))), CardShape))
+            Box(Modifier.align(Alignment.TopCenter).padding(top = 28.dp).fillMaxWidth(0.4f).fillMaxHeight(0.42f), Alignment.Center) {
+                Icon(Icons.Rounded.Videocam, null, Modifier.size(44.dp), tint = Color.White.copy(alpha = if (item.artwork == null) 0.6f else 0f))
+                if (item.artwork != null) AsyncImage(item.artwork, null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+            }
+        } else Artwork(info?.background ?: item.artwork, name.name, Modifier.fillMaxSize(), showsName = true, shape = CardShape)
         if (engine != null) AndroidView({ FrameLayout(it) }, Modifier.fillMaxSize().alpha(if (isPlaying) 1f else 0f), update = { frame -> if (frame.childCount == 0) engine.attach(frame) })
         Column(
             Modifier.align(Alignment.BottomStart).fillMaxWidth().background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.85f))), LowerShape).padding(start = 16.dp, end = 16.dp, top = 36.dp, bottom = 12.dp)) {

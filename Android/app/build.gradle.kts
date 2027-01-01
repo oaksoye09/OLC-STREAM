@@ -18,8 +18,8 @@ android {
         applicationId = "com.olcayaksoy01.olcstream"
         minSdk = 24
         targetSdk = 36
-        versionCode = 21
-        versionName = "1.0.21.19"
+        versionCode = 22
+        versionName = "1.0.21.20"
         // Telefon ve televizyon kutuları. x86_64 yalnızca deneme makinesi için eklenir.
         ndk { abiFilters += ((findProperty("islemci") as String?) ?: "arm64-v8a,armeabi-v7a").split(",") }
     }

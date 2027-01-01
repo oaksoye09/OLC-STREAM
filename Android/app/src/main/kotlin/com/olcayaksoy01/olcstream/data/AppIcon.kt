@@ -3,8 +3,8 @@ package com.olcayaksoy01.olcstream.data
 import android.content.ComponentName
 import android.content.pm.PackageManager
 import com.olcayaksoy01.olcstream.OlcStreamApp
+import com.olcayaksoy01.olcstream.core.IconPace
 import com.olcayaksoy01.olcstream.ui.iconPictures
-import java.time.LocalDate
 
 /** Ana ekrandaki simge. Her simge manifestte ayrı bir girişdir, yalnızca seçileni açıktır. */
 object AppIcon {
@@ -14,20 +14,24 @@ object AppIcon {
         Classic("klasik", "Klasik", listOf("ay" to "Ay", "gunes" to "Güneş", "yildizlar" to "Yıldızlar", "aydinlik" to "Aydınlık", "orman" to "Orman", "col" to "Çöl", "yelkenli" to "Yelkenli", "karli" to "Karlı köy").themes),
         Moons("ay", "Ay ve yıldız", listOf("ayplay" to "Ay play", "ayyildiz" to "Ay yıldız", "ayplaymor" to "Mor ay play", "ayyildizmor" to "Mor ay yıldız", "hilal" to "Hilal").themes),
         Views("manzara", "Manzaralar", listOf("kapadokya" to "Kapadokya", "bogaz" to "Boğaz", "kizkulesi" to "Kız Kulesi", "kutup" to "Kutup ışığı", "fener" to "Deniz feneri", "bahar" to "Bahar").themes),
-        Screen("ekran", "Ekran ve müzik", listOf("perde" to "Perde", "misir" to "Mısır", "retrotv" to "Eski TV", "neon" to "Neon", "uzay" to "Uzay", "plak" to "Plak").themes),
         Sky("gokyuzu", "Gökyüzü renkleri", listOf("seftali" to "Şeftali", "alev" to "Alev", "gecemoru" to "Gece moru", "yagmurmavisi" to "Yağmur mavisi", "bulutgrisi" to "Bulut grisi", "gunisigi" to "Gün ışığı", "bulutsu" to "Bulutsu",
             "bulutsuisik" to "Bulutsu ışığı", "parlayangece" to "Parlayan gece", "kuzeymavisi" to "Kuzey mavisi").themes),
+        Screen("ekran", "Ekran ve müzik", listOf("perde" to "Perde", "misir" to "Mısır", "retrotv" to "Eski TV", "neon" to "Neon", "uzay" to "Uzay", "plak" to "Plak").themes),
         Colors("renk", "Renkler", listOf("mor" to "Mor", "mavi" to "Mavi", "kirmizi" to "Kırmızı", "yesil" to "Yeşil", "turuncu" to "Turuncu", "pembe" to "Pembe", "altin" to "Altın", "turkuaz" to "Turkuaz", "lacivert" to "Lacivert",
             "bordo" to "Bordo", "lila" to "Lila", "gumus" to "Gümüş", "siyah" to "Siyah")),
     }
 
-    /** Uygulamadan çıkarken: günlük karışık açıksa yenisini seçer, seçileni ana ekrana uygular. Açıkken değişirse bazı cihazlar uygulamayı kapatır. */
-    fun leave(app: OlcStreamApp) {
+    /** Uygulama ekrandayken simge değişmez, bazı cihazlar açık uygulamayı kapatır. */
+    @Volatile var isOpen = false
+
+    /** Uygulamadan çıkarken ve arkada yenilenirken: süresi dolduysa sıradaki simgeyi seçer, seçileni ana ekrana uygular. */
+    fun settle(app: OlcStreamApp) {
+        if (isOpen) return
         val library = app.library
-        val today = LocalDate.now().toEpochDay()
-        if (library.look.value.let { it.shufflesIcon && it.iconDay < today }) library.updateLook { look ->
-            val all = Group.entries.filter { it.id !in look.skippedIcons }.flatMap { it.icons }.map { it.first }.filter { it != look.icon }
-            look.copy(icon = all.randomOrNull() ?: look.icon, iconDay = today)
+        val now = System.currentTimeMillis()
+        if (library.look.value.let { it.shufflesIcon && IconPace.isDue(it.iconHours, it.iconChangedAt, now) }) library.updateLook { look ->
+            val all = Group.entries.filter { it.id !in look.skippedIcons }.flatMap { it.icons }.map { it.first }
+            look.copy(icon = IconPace.next(look.iconMode, all, look.icon) ?: look.icon, iconChangedAt = now)
         }
         val chosen = library.look.value.shownIcon.takeIf { it in iconPictures } ?: "mor"
         val packages = app.packageManager

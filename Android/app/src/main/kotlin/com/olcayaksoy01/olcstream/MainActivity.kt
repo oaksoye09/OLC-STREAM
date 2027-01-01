@@ -112,6 +112,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
+        AppIcon.isOpen = true
         app.playback.enterForeground()
         if (isSmall) Pace.touchedAt = System.nanoTime()
         app.library.expireRecents()
@@ -131,7 +132,8 @@ class MainActivity : ComponentActivity() {
             if (isTelevision() && app.radio.isAutomatic) app.radio.stop()
             if (app.library.settings.value.isTv ?: isTelevision) app.receiver.close()
             app.tvHome.send()
-            AppIcon.leave(app)
+            AppIcon.isOpen = false
+            AppIcon.settle(app)
             app.backup.refreshIfOn()
         }
     }

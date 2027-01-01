@@ -16,6 +16,7 @@ import com.olcayaksoy01.olcstream.core.FilmFeed
 import com.olcayaksoy01.olcstream.core.Front
 import com.olcayaksoy01.olcstream.core.Gathered
 import com.olcayaksoy01.olcstream.core.Http
+import com.olcayaksoy01.olcstream.core.IconPace
 import com.olcayaksoy01.olcstream.core.LiveGroup
 import com.olcayaksoy01.olcstream.core.M3u
 import com.olcayaksoy01.olcstream.core.MediaItem
@@ -99,6 +100,8 @@ enum class PosterSize(val title: String, val phone: String, val width: Int) { Sm
 data class Look(
     val text: TextStyle = TextStyle.Standard, val scale: TextScale = TextScale.Medium, val posters: PosterSize = PosterSize.Medium, val episodesAcross: Boolean = false,
     val icon: String = "mor", val iconAlwaysDark: Boolean = false, val shufflesIcon: Boolean = false, val skippedIcons: Set<String> = emptySet(), val iconDay: Long = 0,
+    /** `shufflesIcon` açıkken: rastgele yerine sayfadaki sırayla, kaç saatte bir ve en son ne zaman. */
+    val iconsInOrder: Boolean = false, val iconHours: Int = 24, val iconChangedAt: Long = 0,
     /** Televizyonda: iPhone'daki "Televizyona gönder" listesinde görünür. */ val receives: Boolean = true,
     /** Televizyonun ana ekranına içerik gönderilir. */ val fillsHome: Boolean = true,
     /** Televizyonda uygulama açıkken beş dakika tuşa basılmazsa ekran koruyucu çıkar. */ val rests: Boolean = true,
@@ -106,6 +109,8 @@ data class Look(
 ) {
     /** Seçilen simgenin kendisi, "her zaman koyu" açıksa koyu hâli. */
     val shownIcon get() = if (iconAlwaysDark && !icon.startsWith("tema_")) icon + "_koyu" else icon
+
+    val iconMode get() = if (iconsInOrder) IconPace.Mode.InOrder else IconPace.Mode.Random
 
     fun restored(settings: Map<String, Any>): Look {
         fun text(key: String) = (settings[key] as? String)?.ifEmpty { null }
@@ -115,7 +120,9 @@ data class Look(
             posters = PosterSize.entries.firstOrNull { it.phone == text("afisBoyutu") } ?: posters, episodesAcross = text("bolumDuzeni")?.let { it == "yatay" } ?: episodesAcross,
             icon = text("simgeTemasi")?.let { "tema_$it" } ?: text("simgeRengi") ?: icon, iconAlwaysDark = switch("simgeHepKoyu", iconAlwaysDark), shufflesIcon = switch("simgeHerGun", shufflesIcon),
             skippedIcons = text("simgeKarisikDisi")?.split(',')?.toSet() ?: skippedIcons, opensWithFilm = switch("acilisAnimasyonu", opensWithFilm),
-            clock = switch("yayindaSaat", clock), radioEverywhere = switch("radyoHerSekmede", radioEverywhere))
+            clock = switch("yayindaSaat", clock), radioEverywhere = switch("radyoHerSekmede", radioEverywhere),
+            iconHours = (settings["simgeSuresi"] as? Number)?.toInt()?.takeIf { it in IconPace.hours } ?: iconHours,
+            iconsInOrder = text("simgeDegisimi")?.let { it == IconPace.Mode.InOrder.phone } ?: iconsInOrder)
     }
 }
 

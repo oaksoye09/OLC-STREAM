@@ -341,7 +341,7 @@ class AlertReceiver : BroadcastReceiver() {
 class RefreshJob : JobService() {
     private var work: Job? = null
     override fun onStartJob(parameters: JobParameters): Boolean {
-        work = app.library.scope.launch { app.notifier.refreshInBackground(); jobFinished(parameters, false) }
+        work = app.library.scope.launch { app.notifier.refreshInBackground(); AppIcon.settle(app); jobFinished(parameters, false) }
         return true
     }
     override fun onStopJob(parameters: JobParameters): Boolean { work?.cancel(); return true }

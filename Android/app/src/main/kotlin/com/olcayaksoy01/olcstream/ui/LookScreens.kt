@@ -47,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.olcayaksoy01.olcstream.OlcStreamApp
+import com.olcayaksoy01.olcstream.core.IconPace
 import com.olcayaksoy01.olcstream.core.ScenerySource
 import com.olcayaksoy01.olcstream.data.AppIcon
 import com.olcayaksoy01.olcstream.data.Look
@@ -119,7 +120,9 @@ fun IconsScreen(app: OlcStreamApp, navigator: Navigator) {
     fun set(change: Look.() -> Look) = app.library.updateLook(change)
     SettingsPage("Uygulama simgesi", navigator) {
         Hint("Simge, uygulamadan çıkınca ana ekranda değişir. Ana ekrana ayrıca koyduğun kısayolu yeniden eklemen gerekebilir.")
-        SwitchRow("Günlük karışık", look.shufflesIcon) { set { copy(shufflesIcon = it) } }
+        SwitchRow("Simge kendiliğinden değişsin", look.shufflesIcon) { set { copy(shufflesIcon = it) } }
+        if (look.shufflesIcon) Choices("Simge değişimi", IconPace.Mode.entries, look.iconMode, { it.title }) { set { copy(iconsInOrder = it == IconPace.Mode.InOrder) } }
+        if (look.shufflesIcon) Choices("Süre", IconPace.hours, look.iconHours, IconPace::title) { set { copy(iconHours = it) } }
         if (look.shufflesIcon) for (group in AppIcon.Group.entries) SwitchRow("    " + group.title, group.id !in look.skippedIcons) { set { copy(skippedIcons = if (it) skippedIcons - group.id else skippedIcons + group.id) } }
         for (group in AppIcon.Group.entries) {
             ListTitle(group.title)

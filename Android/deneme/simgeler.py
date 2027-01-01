@@ -1,10 +1,18 @@
 """iPhone sürümünün simgelerinden Android simgelerini, activity-alias satırlarını ve simge adlarını üretir."""
 import pathlib, re
-from PIL import Image, ImageDraw, ImageFilter
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 kok = pathlib.Path(__file__).resolve().parents[2]
 res = kok / "Android/app/src/main/res"
 kimlikler = []
+# Televizyonun ana ekranında simge yerine afiş görünür: zemin simgenin renginde, solda simge, sağda ad.
+yazi = Image.new("RGBA", (336, 200)); harf = ImageFont.truetype(str(res / "font/yuvarlak_kalin.ttf"), 92)
+for satir, kelime in enumerate(("Olc", "Stream")): ImageDraw.Draw(yazi).text((8, satir * 94 - 18), kelime, font=harf, fill="white")
+yazi.save(res / "drawable-nodpi/afis_yazi.webp", lossless=True)
+def zemin(resim, kutu):
+    """Yazı üstünde okunsun diye koyultulmuş ortalama renk."""
+    r, g, b = resim.crop(kutu).resize((1, 1), Image.BOX).getpixel((0, 0)); oran = min(1, 105 / max(1, 0.3 * r + 0.59 * g + 0.11 * b)) * 0.9
+    return "#%02X%02X%02X" % tuple(round(x * oran) for x in (r, g, b))
 for klasor in sorted((kok / "OlcStream/App/Assets.xcassets").glob("AppIcon*.appiconset")):
     ad = klasor.name.removeprefix("AppIcon").removeprefix("-").removesuffix(".appiconset") or "mor"
     kimlik = ad.replace("-", "_").replace("Koyu", "_koyu").lower()
@@ -25,10 +33,18 @@ for klasor in sorted((kok / "OlcStream/App/Assets.xcassets").glob("AppIcon*.appi
     <foreground android:drawable="@drawable/tam_{kimlik}" />
 </adaptive-icon>
 ''')
+    w, h = resim.size
+    if kimlik != "mor": (res / f"drawable/afis_{kimlik}.xml").write_text(f'''<?xml version="1.0" encoding="utf-8"?>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:width="320dp" android:height="180dp"><shape><gradient android:angle="270" android:startColor="{zemin(resim, (0, 0, w, h // 3))}" android:endColor="{zemin(resim, (0, h * 2 // 3, w, h))}" /></shape></item>
+    <item android:width="116dp" android:height="116dp" android:left="16dp" android:top="32dp" android:drawable="@drawable/kucuk_{kimlik}" />
+    <item android:width="168dp" android:height="100dp" android:left="142dp" android:top="40dp" android:drawable="@drawable/afis_yazi" />
+</layer-list>
+''')
     kimlikler.append(kimlik)
 (res / "values/simgeler.xml").write_text('<?xml version="1.0" encoding="utf-8"?>\n<resources>\n' + "".join(f'    <item name="ikon_{k}" type="mipmap">@drawable/kucuk_{k}</item>\n' for k in kimlikler) + "</resources>\n")
 manifest = kok / "Android/app/src/main/AndroidManifest.xml"
-satirlar = "".join(f'''        <activity-alias android:name=".simge.{k}" android:enabled="{'true' if k == 'mor' else 'false'}" android:exported="true" android:icon="@mipmap/ikon_{k}" android:targetActivity=".MainActivity">
+satirlar = "".join(f'''        <activity-alias android:name=".simge.{k}" android:enabled="{'true' if k == 'mor' else 'false'}" android:exported="true" android:icon="@mipmap/ikon_{k}"{'' if k == 'mor' else f' android:banner="@drawable/afis_{k}"'} android:targetActivity=".MainActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
