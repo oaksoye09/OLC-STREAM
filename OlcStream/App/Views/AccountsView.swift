@@ -269,5 +269,7 @@ struct HistoryTimerMenu: View {
         } label: {
             Label("Silme süresi", systemImage: "timer").labelStyle(.iconOnly)
         }
+        // Uygulamanın anahtar biçimi menüde satırları ikiye böler, silik ve dokunulmaz yapar.
+        .toggleStyle(.automatic)
     }
 }
