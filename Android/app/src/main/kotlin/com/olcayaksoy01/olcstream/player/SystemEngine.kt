@@ -55,13 +55,15 @@ class SystemEngine(private val context: Context, private val listener: Engine.Li
             if (this.startAt > 0) new.seekTo(this.startAt.toInt())
             choose(options.audioLanguage(isLive))
             if (!holdsPause) { new.start(); if (speed != 1f) setSpeed(speed) }
-            listener.onReady(); listener.onPlayingChanged(!holdsPause); listener.onTracksChanged()
+            // Canlı yayında hazır olmakla ilk görüntü arasında saniyeler geçer, o sırada yayın hâlâ açılıyordur.
+            if (hasPicture) { listener.onReady(); listener.onPlayingChanged(!holdsPause) }
+            listener.onTracksChanged()
         }
         new.setOnInfoListener { _, what, _ ->
             if (player === new) when (what) {
-                MediaPlayer.MEDIA_INFO_VIDEO_RENDERING_START -> { hasFrame = true; listener.onReady() }
+                MediaPlayer.MEDIA_INFO_VIDEO_RENDERING_START -> { hasFrame = true; listener.onReady(); listener.onPlayingChanged(true); listener.onTracksChanged() }
                 MediaPlayer.MEDIA_INFO_BUFFERING_START -> listener.onBuffering()
-                MediaPlayer.MEDIA_INFO_BUFFERING_END -> listener.onReady()
+                MediaPlayer.MEDIA_INFO_BUFFERING_END -> if (hasPicture) listener.onReady()
             }
             true
         }
