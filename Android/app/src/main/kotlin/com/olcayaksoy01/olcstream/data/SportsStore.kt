@@ -63,7 +63,8 @@ class SportsStore(context: Context, private val library: Library, private val sc
     private var pages: Map<String, Saved> = emptyMap()
     private val directory = SportsDirectory()
     private var work: Job? = null
-    private var searched = 0L
+    @Volatile private var searched = 0L
+    @Volatile private var known: com.olcayaksoy01.olcstream.core.Catalog? = null
 
     private val mutableState = MutableStateFlow(SportsState(
         preferences.getString("takimlar", null)?.let { lenientJson.decodeFromString(ListSerializer(SportsTeam.serializer()), it) }.orEmpty(),
@@ -138,15 +139,20 @@ class SportsStore(context: Context, private val library: Library, private val sc
         .map { SportsTeam(it.id, it.name, it.badge, leagues = listOf(league)) }.sortedBy { it.name.searchKey }
 
     /** Yaklaşan maçları yayın akışında gösteren kanallar. Yarım saatte bir yeniden aranır, akış maça az kala dolar. */
-    suspend fun findChannels(also: SportsMatch? = null) {
+    suspend fun findChannels(also: SportsMatch? = null) = withContext(Dispatchers.Default) {
         val live = library.catalog(MediaKind.Live).value
         fun group(group: LiveGroup) = live.liveSections.firstOrNull { it.id == group.name }?.items.orEmpty()
         val (sport, national) = group(LiveGroup.Sport) to group(LiveGroup.National)
-        mutableState.update { it.copy(likely = Broadcaster.likelyChannels((sport + national).distinctBy { channel -> channel.name.searchKey })) }
+        // Kanallar değişmedikçe yayıncılar sayfaya her girişte yeniden aranmaz.
+        if (known !== live) {
+            val likely = Broadcaster.likelyChannels((sport + national).distinctBy { channel -> channel.name.searchKey })
+            known = live
+            mutableState.update { it.copy(likely = likely) }
+        }
         val near = (listOfNotNull(also) + state.value.own + state.value.others).distinctBy { it.id }
             .filter { it.state() == State.Playing || it.state() == State.Waiting && it.start < now() + 2 * 86_400 }.take(40)
         val isKnown = also == null || also.id in state.value.channels
-        if (near.isEmpty() || live.isEmpty || (isKnown && now() - searched < 30 * 60)) return
+        if (near.isEmpty() || live.isEmpty || (isKnown && now() - searched < 30 * 60)) return@withContext
         searched = now()
         val candidates = (sport.take(60) + library.favorites.value.filter { it.kind == MediaKind.Live } + national).distinctBy { it.name.searchKey }.take(110)
         val found = HashMap<String, List<Pair<MediaItem, Programme>>>()

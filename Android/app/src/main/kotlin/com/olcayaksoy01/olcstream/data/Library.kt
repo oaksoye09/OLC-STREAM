@@ -623,9 +623,23 @@ class Library private constructor(context: Context) {
         saveHistory()
     }
 
-    /** Süresi dolan son izlenen kanalları siler. */
+    /** Süresi dolan son izlenen kanalları, filmleri ve dizileri siler. Film ve dizide kalınan yer ve izlendi işareti de gider. */
     fun expireRecents() {
-        val (channels, times) = Recents.kept(mutableRecents.value, recentTimes, mutableOptions.value.recentHours, System.currentTimeMillis(), playingChannel())
+        val options = mutableOptions.value
+        val now = System.currentTimeMillis()
+        for ((kind, hours) in listOf(MediaKind.Movie to options.filmHours, MediaKind.Series to options.seriesHours)) {
+            if (hours == Recents.OFF || isWatching()) continue
+            // İşaretin anahtarı öğenin kimliğiyle başlar. Türü kimlikte yazmıyorsa listeye bakılır.
+            val items = catalog(kind).value
+            fun owner(key: String) = key.substringBefore('#')
+            val seen = mutableProgress.value.filter { it.item.kind == kind }.map { it.item.id to it.watchedAt } + mutableMarks.value.filterKeys { "/${kind.name}-" in it || items.item(owner(it)) != null }.map { owner(it.key) to it.value }
+            val old = Recents.expired(seen, hours, now)
+            if (old.isEmpty()) continue
+            mutableProgress.update { list -> list.filter { it.item.id !in old } }
+            mutableMarks.update { marks -> marks.filterKeys { owner(it) !in old } }
+            saveHistory()
+        }
+        val (channels, times) = Recents.kept(mutableRecents.value, recentTimes, options.recentHours, now, playingChannel())
         if (times == recentTimes && channels.size == mutableRecents.value.size) return
         recentTimes = times
         mutableRecents.value = channels

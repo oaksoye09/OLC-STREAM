@@ -15,4 +15,12 @@ class RecentsTest {
         assertEquals(listOf("yeni", "oynayan", "bilinmeyen"), left.map { it.id })
         assertEquals(mapOf("yeni" to now - 2 * hour, "oynayan" to now, "bilinmeyen" to now), kept)
     }
+
+    @Test fun `kapalıyken silinmez, yeni bölümü izlenen dizi kalır`() {
+        val old = listOf(channel("eski"))
+        assertEquals(old, Recents.kept(old, mapOf("eski" to 0L), Recents.OFF, now).first)
+        val seen = listOf("dizi" to now - 50 * hour, "dizi" to now - hour, "film" to now - 2 * hour)
+        assertEquals(setOf("film"), Recents.expired(seen, 2, now))
+        assertEquals(emptySet<String>(), Recents.expired(seen, Recents.OFF, now))
+    }
 }

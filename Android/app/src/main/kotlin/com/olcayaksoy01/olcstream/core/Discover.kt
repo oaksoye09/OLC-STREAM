@@ -223,7 +223,7 @@ enum class CameraRegion(val title: String, private val address: String) {
             if (record.text("inService") != "true") return@mapNotNull null
             val raw = place.text("locationName").orEmpty()
             // "I-110 : (196) Avenue 26 Off Ramp" → "I-110: Avenue 26 Off Ramp"
-            val name = raw.replace(Regex("""\([^)]*\)\s*"""), "").replace(" : ", ": ").trim()
+            val name = raw.replace(bracketed, "").replace(" : ", ": ").trim()
             TrafficCamera(stream, name.ifEmpty { raw }, place.text("nearbyPlace").orEmpty(), stream, (images["static"] as? JsonObject)?.web("currentImageURL"))
         }
     }
@@ -234,10 +234,13 @@ enum class CameraRegion(val title: String, private val address: String) {
 
 private fun california(district: Int) = "https://cwwp2.dot.ca.gov/data/d$district/cctv/cctvStatusD${district.toString().padStart(2, '0')}.json"
 
+private val bracketed = Regex("""\([^)]*\)\s*""")
+private val tail = Regex("""\s*\[[^\]]*]$""")
+
 private fun hongKong(text: String) = text.split("<image>").drop(1).mapNotNull { record ->
     fun value(tag: String) = record.substringAfter("<$tag>", "").substringBefore("</$tag>").replace("&amp;", "&").ifEmpty { null }
     val picture = value("url") ?: return@mapNotNull null
-    TrafficCamera(picture, value("description").orEmpty().replace(Regex("""\s*\[[^\]]*]$"""), ""), value("district").orEmpty(), null, picture)
+    TrafficCamera(picture, value("description").orEmpty().replace(tail, ""), value("district").orEmpty(), null, picture)
 }
 
 /** Yayının şu an gerçekten görüntü verip vermediği. Listelerde "çalışıyor" yazan birçok kamera kapalıdır. */

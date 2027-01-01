@@ -100,7 +100,9 @@ data class SportsMatch(
     }
 }
 
-private val String.words get() = searchKey.split(Regex("[^\\p{L}\\p{N}]+")).filter { it.isNotEmpty() }
+// Kalıp bir kez derlenir: yüzlerce kanalda yeniden derlemek televizyonu saniyelerce dondurur.
+private val gaps = Regex("[^\\p{L}\\p{N}]+")
+private val String.words get() = searchKey.split(gaps).filter { it.isNotEmpty() }
 
 /** Bir ligin Türkiye'deki yayıncısı ve kanallarının hesaplarda yazıldığı biçimler. */
 class Broadcaster(val name: String, vararg spellings: String) {

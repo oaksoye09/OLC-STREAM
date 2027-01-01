@@ -1,5 +1,5 @@
 package com.olcayaksoy01.olcstream.data
-
+import com.olcayaksoy01.olcstream.core.Recents
 import kotlinx.serialization.Serializable
 
 enum class Stability(val title: String, val seconds: Int) { Low("Düşük gecikme", 1), Normal("Normal", 0), High("Yüksek (10 sn)", 10), Highest("En yüksek (30 sn)", 30) }
@@ -39,7 +39,7 @@ data class PlayOptions(
     /** Ses dili: "" yayının seçimi, "son" en son seçilen. */
     val audio: String = "tr", val liveAudio: String = "son", val lastAudio: String = "tr", /** Canlıda altyazı dili, boşsa kapalı. */ val liveText: String = "",
     val showsSkip: Boolean = true, val showsRecap: Boolean = true, val showsNext: Boolean = true, val pauseInfo: Boolean = true,
-    val guideShift: Int = 0, /** 0: her açılışta. */ val refreshHours: Int = 0, val guideHours: Int = 12, /** Son izlenen kanallar bu kadar saat sonra silinir. */ val recentHours: Int = 48,
+    val guideShift: Int = 0, /** 0: her açılışta. */ val refreshHours: Int = 0, val guideHours: Int = 12, /** Son izlenen kanallar bu kadar saat sonra silinir, 0 kapalı. */ val recentHours: Int = 48, val filmHours: Int = 0, val seriesHours: Int = 0,
     /** Sunuculara bildirilen oynatıcı adı, boşsa uygulamanınki. `agents`: hesaba özel. */
     val agent: String = "", val agents: Map<String, String> = emptyMap(),
     val dns: String = "", val customDns: String = "", /** En iyi ölçülen hesap önce denenir. */ val picksBest: Boolean = true,
@@ -65,6 +65,8 @@ data class PlayOptions(
             audio = text("sesDili") ?: audio, liveAudio = text("canliSesDili") ?: liveAudio, showsSkip = switch("jenerikDugmesi", showsSkip), showsRecap = switch("oncekiBolumlerde", showsRecap),
             showsNext = switch("sonrakiBolumDugmesi", showsNext), guideShift = number("yayinAkisiKaydirma")?.coerceIn(-12, 12) ?: guideShift,
             refreshHours = number("yenilemeSaati")?.takeIf { it >= 0 } ?: refreshHours, guideHours = number("yayinAkisiYenileme")?.takeIf { it >= 0 } ?: guideHours,
+            recentHours = number("sonKanallarSaati")?.takeIf { it in Recents.hours } ?: recentHours, filmHours = number("sonFilmlerSaati")?.takeIf { it in Recents.hours } ?: filmHours,
+            seriesHours = number("sonDizilerSaati")?.takeIf { it in Recents.hours } ?: seriesHours,
             cleanOpening = switch("temizAcilis", cleanOpening), mutedText = switch("sessizdeAltyazi", mutedText), previews = switch("filmOnIzleme", previews), previewSound = switch("onIzlemeSesi", previewSound), songs = switch("radyoSarkilari", songs),
             pauseInfo = switch("durduruncaBilgi", pauseInfo),
             agent = text("ozelUserAgent") ?: agent, dns = text("dns") ?: dns, customDns = text("dnsOzelAdres") ?: customDns,
