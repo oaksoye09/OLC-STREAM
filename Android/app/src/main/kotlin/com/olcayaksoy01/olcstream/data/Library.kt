@@ -300,7 +300,13 @@ class Library private constructor(context: Context) {
             // Okunan bölüm ötekileri beklemeden görünür, aynı adlılar ve seriler ardından birleşir.
             rebuilding.withLock {
                 withContext(Dispatchers.IO) {
-                    val gathered = if (isSmall) MediaKind.entries.sortedBy { it != MediaKind.Live }.map { kind -> kind to unhurried(true) { gather(kind) }.also { catalogs.getValue(kind).value = it.quick() } } else coroutineScope {
+                    val gathered = if (isSmall) MediaKind.entries.sortedBy { it != MediaKind.Live }.mapNotNull { kind ->
+                        unhurried(true) {
+                            val list = gather(kind)
+                            // Adların özeti saklıysa liste tek seferde tam kurulur, aynı iş iki kez yapılmaz.
+                            if (notes(kind).exists()) { show(kind, list); null } else { catalogs.getValue(kind).value = list.quick(); kind to list }
+                        }
+                    } else coroutineScope {
                         // Açılışta eski listeler yoktur, üçü birden okunabilir.
                         MediaKind.entries.map { kind -> async { kind to gather(kind).also { catalogs.getValue(kind).value = it.quick() } } }.awaitAll()
                     }

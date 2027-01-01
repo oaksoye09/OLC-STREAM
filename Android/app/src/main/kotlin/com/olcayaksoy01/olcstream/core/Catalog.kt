@@ -226,17 +226,31 @@ class Gathered private constructor(private val kind: MediaKind, private val name
                     names.putIfAbsent(id, category.name)
                 }
                 // Sunucu aynı içeriği birkaç kategoride verebilir, listede aynı kimlik iki kez olamaz. Kimlik hesapla başlar, hesaplar arasında yinelenmez.
-                val known = HashSet<String>()
+                val known = IdSet(raw.items)
                 items.ensureCapacity(items.size + raw.items.size)
                 for ((index, item) in raw.items.withIndex()) {
                     Pace.rest(index)
-                    if (item.category in skipped || (only != null && item.category !in merged) || !known.add(item.id)) continue
+                    if (item.category in skipped || (only != null && item.category !in merged) || !known.add(index)) continue
                     val category = merged[item.category] ?: UNCATEGORIZED
                     items += if (category == item.category) item else item.copy(category = category)
                 }
             }
             return Gathered(kind, names, items, order)
         }
+    }
+}
+
+/** Kimliği daha önce geçen öğeleri ayırır. Yüz binlerce kayıtta sözlük kurulmaz, bellek temizliği gezinmeyi bölmesin. */
+private class IdSet(private val items: List<MediaItem>) {
+    private val slots = IntArray((Integer.highestOneBit(maxOf(items.size, 1)) * 4)) { -1 }
+
+    fun add(index: Int): Boolean {
+        val id = items[index].id
+        val hash = id.hashCode() * -0x61c88647
+        var slot = (hash xor (hash ushr 16)) and (slots.size - 1)
+        while (slots[slot] >= 0) { if (items[slots[slot]].id == id) return false; slot = (slot + 1) and (slots.size - 1) }
+        slots[slot] = index
+        return true
     }
 }
 

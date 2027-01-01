@@ -4,6 +4,7 @@ import com.olcayaksoy01.olcstream.core.ActorPhotos
 import com.olcayaksoy01.olcstream.core.HomeRow
 import com.olcayaksoy01.olcstream.core.MediaItem
 import com.olcayaksoy01.olcstream.core.MediaKind
+import com.olcayaksoy01.olcstream.core.Pace
 import com.olcayaksoy01.olcstream.core.ProviderTitle
 import com.olcayaksoy01.olcstream.core.SourceException
 import com.olcayaksoy01.olcstream.core.TitleCatalog
@@ -95,9 +96,12 @@ class Extras(context: Context, private val library: Library) {
     /** Uygulama ekrana geldi: arkada inmiş yeniler hemen, şimdi inenler indikçe pencerede görünür. Kapatılan pencere aynı açılışta yeniden çıkmaz. */
     fun entered() {
         if (leftAt > 0 && System.currentTimeMillis() - leftAt > 10 * 60_000) isNewsClosed = false
-        if (newsWork == null) newsWork = scope.launch { combine(newsKinds.map { library.catalog(it) }) { }.collect { lookForNews() } } else lookForNews()
+        if (newsWork == null) newsWork = scope.launch { combine(newsKinds.map { library.catalog(it) }) { }.collect { settle(); lookForNews() } } else scope.launch { settle(); lookForNews() }
     }
     fun left() { leftAt = System.currentTimeMillis() }
+
+    /** Pencere, kumandaya basılırken araya girip tuşu yutmasın. */
+    private suspend fun settle() { while (Pace.isBusy(3_000_000_000L)) delay(300) }
 
     private fun lookForNews() {
         val found = newsKinds.map { kind ->
