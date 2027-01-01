@@ -25,6 +25,8 @@ final class WidgetUpdates {
     private var shownRadio: [String] = []
     /// Radyo widget'ının çalanı en son okuduğu an.
     private var radioReadAt = Date.distantPast
+    /// Widget'ın bildiği sıradaki radyolar.
+    private var planned: [WidgetFeed.Next] = []
     /// Son çalan radyoların küçük resimleri.
     private var radioPictures: [URL: Data] = [:]
     private var radioDownloads: [URL: Task<Data?, Never>] = [:]
@@ -98,6 +100,7 @@ final class WidgetUpdates {
         var body = Data()
         if line.hasPrefix("GET \(WidgetFeed.radioPath)") {
             radioReadAt = .now
+            planned = feed.playing?.next ?? []
             var short = WidgetFeed()
             short.playing = feed.playing
             body = (try? JSONEncoder().encode(short)) ?? Data()
@@ -223,6 +226,12 @@ final class WidgetUpdates {
         shown += ["\(UIApplication.shared.applicationState == .background)"]
         guard shown != shownRadio else { return }
         shownRadio = shown
+        // Widget bu geçişi önceden biliyorsa kendisi yapar. Gezerken şarkı adı ve resim için de seyrek yenilenir:
+        // iPhone çok yenilenen widget'ı bir süre hiç yenilemez, o zaman eski radyoda kalır.
+        let isSameRadio = feed.playing?.isOn == radio.isOn && feed.playing?.station.id == radio.station?.id
+            && feed.playing?.isPinned == radio.isPinned && feed.playing?.isMoving == radio.isScanning
+        let isExpected = planned.contains { $0.station.id == radio.station?.id && abs($0.start.timeIntervalSinceNow) < 5 }
+        let isCalm = radio.isScanning && !radio.isPinned && radio.isOn && (isSameRadio || isExpected)
         radioTask?.cancel()
         let next = upcoming.map { coming in
             WidgetFeed.Next(station: coming.station, start: coming.start, picture: coming.station.logo.flatMap { self.radioPictures[$0] })
@@ -235,18 +244,25 @@ final class WidgetUpdates {
                 isMoving: radio.isScanning, isPinned: radio.isPinned, list: radio.playingList, next: next)
         }
         radioTask = Task {
-            guard (try? await Task.sleep(for: .milliseconds(100))) != nil else { return }
+            if isCalm {
+                _ = await addPictures(pictures, reloads: false)
+                let wait = 20 + radioReadAt.timeIntervalSinceNow
+                guard wait <= 0 || (try? await Task.sleep(for: .seconds(wait))) != nil else { return }
+            } else {
+                guard (try? await Task.sleep(for: .milliseconds(100))) != nil else { return }
+            }
             await ensureAnswering()
             guard !Task.isCancelled else { return }
-            Self.reloadRadio()
             let changedAt = Date.now
-            if await addPictures(pictures) { Self.reloadRadio() }
-            await repeatUntilRead(since: changedAt)
+            Self.reloadRadio()
+            async let reading: Void = repeatUntilRead(since: changedAt)
+            if !isCalm, await addPictures(pictures, reloads: true) { Self.reloadRadio() }
+            await reading
         }
     }
 
     /// Çalanın ve sıradakilerin resimleri. Sıradakinin resmi önceden iner, geçince hemen görünür.
-    private func addPictures(_ pictures: [URL]) async -> Bool {
+    private func addPictures(_ pictures: [URL], reloads: Bool) async -> Bool {
         var isNew = false
         if !pictures.contains(where: { radioPictures[$0] != nil }) {
             for url in pictures {
@@ -256,10 +272,10 @@ final class WidgetUpdates {
                 isNew = true
                 break
             }
-            if isNew { Self.reloadRadio() }
+            if isNew, reloads { Self.reloadRadio() }
         }
         var hasNext = false
-        for (index, next) in (feed.playing?.next ?? []).enumerated() where next.picture == nil {
+        for (index, next) in (feed.playing?.next ?? []).prefix(3).enumerated() where next.picture == nil {
             guard let logo = next.station.logo, let picture = await radioPicture(logo) else { continue }
             guard !Task.isCancelled else { return false }
             feed.playing?.next?[index].picture = picture
