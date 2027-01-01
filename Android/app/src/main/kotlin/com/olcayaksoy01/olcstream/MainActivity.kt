@@ -158,6 +158,13 @@ class MainActivity : ComponentActivity() {
         touchedAt = SystemClock.elapsedRealtime()
     }
 
+    /** Ekran koruyucuyu hemen açar. */
+    fun rest() {
+        if (idle != null) return
+        app.isResting.value = true
+        idle = IdleScreen(this, app) { idle = null; app.isResting.value = false; touchedAt = SystemClock.elapsedRealtime() }.also { it.show() }
+    }
+
     /** Ekranda yayın yokken boşta kalınırsa ekran koruyucuyu açar, telefondan yayın gönderilirse kapatır. */
     private suspend fun watchIdle() {
         touchedAt = SystemClock.elapsedRealtime()
@@ -169,8 +176,7 @@ class MainActivity : ComponentActivity() {
                 val isOn = app.playback.state.value.isOn
                 if (isOn) { touchedAt = SystemClock.elapsedRealtime(); idle?.dismiss() }
                 else if (idle == null && app.library.look.value.rests && SystemClock.elapsedRealtime() - touchedAt > limit) {
-                    app.isResting.value = true
-                    idle = IdleScreen(this, app) { idle = null; app.isResting.value = false; touchedAt = SystemClock.elapsedRealtime() }.also { it.show() }
+                    rest()
                     Log.i("OlcStream", "Boşta ekran koruyucusu açıldı")
                 }
             }

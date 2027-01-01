@@ -6,6 +6,7 @@ import android.os.Build
 import android.provider.OpenableColumns
 import android.provider.Settings
 import android.widget.Toast
+import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
@@ -42,6 +43,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -56,7 +58,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.olcayaksoy01.olcstream.MainActivity
 import com.olcayaksoy01.olcstream.OlcStreamApp
 import com.olcayaksoy01.olcstream.core.IconPace
 import com.olcayaksoy01.olcstream.core.Palette
@@ -72,6 +77,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -100,13 +106,22 @@ fun AppearanceScreen(app: OlcStreamApp, navigator: Navigator) {
             val sources by app.scenery.sources.collectAsStateWithLifecycle()
             val context = LocalContext.current
             val look by app.library.look.collectAsStateWithLifecycle()
+            val activity = LocalActivity.current as? MainActivity
+            val lifecycle = LocalLifecycleOwner.current.lifecycle
+            val scope = rememberCoroutineScope()
             ListTitle("Ekran koruyucu")
+            if (activity != null) CountRow("Ekran koruyucuyu şimdi aç", null) { activity.rest() }
             SwitchRow("Uygulama açıkken 5 dakika boşta kalınca çıksın", look.rests) { on -> app.library.updateLook { it.copy(rests = on) } }
             ListTitle("Ekran koruyucunun resimleri")
             for (source in ScenerySource.entries) SwitchRow(source.title, source in sources) { app.scenery.set(source, it) }
             CountRow("Resim anahtarları", null) { navigator.open(Page.SceneryKeys) }
             CountRow("Televizyonun ekran koruyucusunu seç", null) {
-                try { context.startActivity(Intent(Settings.ACTION_DREAM_SETTINGS)) } catch (_: ActivityNotFoundException) { Toast.makeText(context, "Televizyonun ayarlarında Ekran koruyucu bölümünü aç.", Toast.LENGTH_LONG).show() }
+                fun tell() = Toast.makeText(context, "Bu televizyon o ayarı açmıyor. Yukarıdaki \"Ekran koruyucuyu şimdi aç\" çalışır.", Toast.LENGTH_LONG).show()
+                try {
+                    context.startActivity(Intent(Settings.ACTION_DREAM_SETTINGS))
+                    // Bazı televizyonlarda ayar sayfası var görünür ama açılmaz, tuş çalışmıyor sanılır.
+                    scope.launch { delay(2_000); if (lifecycle.currentState == Lifecycle.State.RESUMED) tell() }
+                } catch (_: ActivityNotFoundException) { tell() } catch (_: SecurityException) { tell() }
             }
         }
         ListTitle("Menü rengi")

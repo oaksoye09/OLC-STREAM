@@ -20,7 +20,7 @@ import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material.icons.rounded.VideoLibrary
+import androidx.compose.material.icons.rounded.Bookmarks
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -140,7 +140,7 @@ fun HomeScreen(app: OlcStreamApp, navigator: Navigator) {
             BarButton(Icons.Rounded.AutoFixHigh, "Ne izlesem?") { navigator.open(Page.Discover(DiscoverPlace.Suggestions)) }
             if (Tab.Discover !in Tab.shown(tabs)) BarButton(Tab.Discover.icon, Tab.Discover.title) { navigator.open(Tab.Discover) }
             BarButton(Icons.Rounded.CalendarMonth, "Takvim") { navigator.open(Page.Calendar) }
-            BarButton(Icons.Rounded.VideoLibrary, "Kitaplık") { navigator.open(Page.Saved) }
+            BarButton(Icons.Rounded.Bookmarks, "Kitaplık") { navigator.open(Page.Saved) }
             BarButton(Icons.Rounded.Search, "Ara") { navigator.open(Page.Search) }
             BarButton(Icons.Rounded.Settings, "Ayarlar") { navigator.open(Page.Settings) }
         }
