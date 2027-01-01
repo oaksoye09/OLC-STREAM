@@ -30,9 +30,8 @@ import kotlinx.coroutines.withContext
 
 /**
  * Televizyonun ekran koruyucusu: internetten her gün yenilenen resimler, saat ve hava.
- * Kendi işleminde çalışır, kapanınca biter. Böylece kanal ve film listeleri bunun için belleğe alınmaz.
  */
-class Screensaver : DreamService() {
+open class Screensaver : DreamService() {
     private val scope = MainScope()
     private lateinit var pictures: List<ImageView>
     private lateinit var box: LinearLayout
@@ -108,8 +107,14 @@ class Screensaver : DreamService() {
     override fun onDestroy() {
         scope.cancel()
         super.onDestroy()
-        Process.killProcess(Process.myPid())
+        if (app.isScreensaver) Process.killProcess(Process.myPid())
     }
 
     companion object { private const val FADE = 1_500L; const val PROCESS = ":koruyucu" }
 }
+
+/**
+ * Android 9 ve öncesi için aynı ekran koruyucu. Kendi işleminde çalışır, kapanınca biter: kanal ve film listeleri bunun için belleğe alınmaz.
+ * Android 10'dan beri sistem ekran koruyucunun penceresini uygulamanın ana işleminde açar, ayrı işlemdeki orada kapanır.
+ */
+class LightScreensaver : Screensaver()

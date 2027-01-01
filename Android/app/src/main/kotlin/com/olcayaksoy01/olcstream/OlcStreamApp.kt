@@ -81,8 +81,8 @@ class OlcStreamApp : Application(), SingletonImageLoader.Factory {
         getSharedPreferences("acilis", MODE_PRIVATE).edit().putString("ad", ProviderTitle.of(newest.name).name).putString("afis", newest.artwork).apply()
     }
 
-    /** Ekran koruyucu ayrı işlemde çalışır, orada listeler okunmaz. */
-    private val isScreensaver by lazy { (getSystemService(ACTIVITY_SERVICE) as android.app.ActivityManager).runningAppProcesses.orEmpty().any { it.pid == android.os.Process.myPid() && it.processName.endsWith(Screensaver.PROCESS) } }
+    /** Android 9 ve öncesinde ekran koruyucu ayrı işlemde çalışır, orada listeler okunmaz. */
+    val isScreensaver by lazy { (getSystemService(ACTIVITY_SERVICE) as android.app.ActivityManager).runningAppProcesses.orEmpty().any { it.pid == android.os.Process.myPid() && it.processName.endsWith(Screensaver.PROCESS) } }
     val scenery by lazy { SceneryStore(this) }
 
     override fun onCreate() {

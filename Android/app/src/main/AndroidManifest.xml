@@ -661,7 +661,13 @@
         </receiver>
         <service android:name=".player.KeepAlive" android:exported="false" android:foregroundServiceType="mediaPlayback" />
 
-        <service android:name=".ui.Screensaver" android:exported="true" android:icon="@mipmap/simge" android:label="Olc Stream" android:permission="android.permission.BIND_DREAM_SERVICE" android:process=":koruyucu">
+        <service android:name=".ui.Screensaver" android:exported="true" android:icon="@mipmap/simge" android:label="Olc Stream" android:permission="android.permission.BIND_DREAM_SERVICE" android:enabled="@bool/koruyucu_ana">
+            <intent-filter>
+                <action android:name="android.service.dreams.DreamService" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </service>
+        <service android:name=".ui.LightScreensaver" android:exported="true" android:icon="@mipmap/simge" android:label="Olc Stream" android:permission="android.permission.BIND_DREAM_SERVICE" android:process=":koruyucu" android:enabled="@bool/koruyucu_ayri">
             <intent-filter>
                 <action android:name="android.service.dreams.DreamService" />
                 <category android:name="android.intent.category.DEFAULT" />

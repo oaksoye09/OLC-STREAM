@@ -56,7 +56,7 @@ jobs:
           for i in $(seq 60); do grep -q Hazır /tmp/sunucu.log && break; sleep 1; done; cat /tmp/sunucu.log
       - name: Sanal telefonda dene
         # Gönderinin iletisinde "[yalnız hava]" geçerse yalnızca o bölümler denenir.
-        env: { BOLUMLER: "${{ contains(github.event.head_commit.message, '[yalnız hava]') && 'weather_steps widget_steps' || contains(github.event.head_commit.message, '[yalnız oynatıcı]') && 'film_steps player_steps live_steps' || contains(github.event.head_commit.message, '[yalnız gönderme]') && 'live_steps' || '' }}", YALNIZ_GONDERME: "${{ contains(github.event.head_commit.message, '[yalnız gönderme]') && '1' || '' }}" }
+        env: { BOLUMLER: "${{ contains(github.event.head_commit.message, '[yalnız hava]') && 'weather_steps widget_steps' || contains(github.event.head_commit.message, '[yalnız oynatıcı]') && 'film_steps player_steps live_steps' || contains(github.event.head_commit.message, '[yalnız gönderme]') && 'film_steps home_steps discover_steps live_steps saver_shows' || '' }}", YALNIZ_GONDERME: "${{ contains(github.event.head_commit.message, '[yalnız gönderme]') && '1' || '' }}" }
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: ${{ matrix.api }}

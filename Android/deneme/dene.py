@@ -476,6 +476,8 @@ def home_fills():
         time.sleep(1)
     assert int(sent[-1]) > 10, f"Az içerik gönderildi: {sent}"
     time.sleep(6); shot("tv-ana-ekran")
+    for _ in range(4): press(DOWN)
+    time.sleep(3); shot("tv-ana-ekran-satir")
     adb("root"); time.sleep(3)
     rows = shell("content", "query", "--uri", "content://android.media.tv/preview_program", "--projection", "title:intent_uri")
     print("✓ ana ekrana gönderildi:", sent[-1], "· satırlar:", rows[:300].replace("\n", " "))
@@ -484,10 +486,19 @@ def home_fills():
         shell(f"am start '{film[2]}'"); find("Oynat|Devam et", 20); shot("tv-karttan"); print("✓ ana ekrandaki karttan film açıldı")
 
 
+def refresh_keeps():
+    # Basılan düğme ve kartlar yenilenirken kaybolur, kumanda menüye düşmemeli.
+    restart(); on("."); go(UP, "Listeleri yenile|Ne izlesem|Keşfet|Takvim|Kitaplık|^Ara$|^Ayarlar", 5); go(LEFT, "Listeleri yenile", 7); press(OK); time.sleep(6); shot("tv-yenilendi")
+    if any("yeni içerik eklendi" in n[0] for n in nodes()): press(BACK); time.sleep(2); shot("tv-yenilendi-2")
+    place = focused()
+    assert place and not re.search("^(Ana sayfa|Canlı|Film|Dizi|Radyo|Kamera|Spor)$", place), f"Yenilenince kumanda menüye düştü: {place!r}"
+    print("✓ liste yenilenince kumanda sayfada kaldı:", place)
+
+
 def saver_shows():
     """Ekran koruyucu kendi işleminde açılır ve internetten resim gösterir."""
     adb("logcat", "-b", "main", "-c")
-    for key, value in (("screensaver_enabled", "1"), ("screensaver_components", f"{PACKAGE}/.ui.Screensaver")): shell("settings", "put", "secure", key, value)
+    for key, value in (("screensaver_enabled", "1"), ("screensaver_components", f"{PACKAGE}/.ui." + ("LightScreensaver" if int(shell("getprop", "ro.build.version.sdk")) < 29 else "Screensaver"))): shell("settings", "put", "secure", key, value)
     shell("am", "start", "-n", "com.android.systemui/.Somnambulator"); end = time.time() + 60
     while "Ekran koruyucu:" not in (log := adb("logcat", "-d", "-s", "OlcStream").decode(errors="replace")):
         if time.time() > end: shot("HATA-koruyucu"); raise AssertionError("Ekran koruyucu resim göstermedi:\n" + log[-2000:])
@@ -578,11 +589,7 @@ def tv_steps():
     print("✓ geri dönünce kumanda kaldığı yerde")
     restart(); on("."); go(DOWN, "^(Netflix|Disney|BluTV|Exxen)", 6); go(LEFT, "^Netflix"); time.sleep(5); shot("tv-platformlar"); press(OK); find("Netflix Dizisi"); shot("tv-netflix")
     print("✓ platformlar")
-    # Basılan düğme ve kartlar yenilenirken kaybolur, kumanda menüye düşmemeli.
-    restart(); on("."); go(UP, "Listeleri yenile|Ne izlesem|Keşfet|Takvim|Kitaplık|^Ara$|^Ayarlar", 5); go(LEFT, "Listeleri yenile", 7); press(OK); time.sleep(6)
-    place = focused(); shot("tv-yenilendi")
-    assert place and not re.search("^(Ana sayfa|Canlı|Film|Dizi|Radyo|Kamera|Spor)$", place), f"Yenilenince kumanda menüye düştü: {place!r}"
-    print("✓ liste yenilenince kumanda sayfada kaldı:", place)
+    refresh_keeps()
     # Yeniden açılış: ad televizyonun üstünde durur, ana sayfa listeleri beklemez.
     shell("settings", "put", "global", "animator_duration_scale", "1")
     shell("am", "force-stop", PACKAGE); start()
@@ -602,14 +609,14 @@ shell("settings", "put", "global", "hide_error_dialogs", "1")
 try:
     if "tv" in sys.argv[3:]:
         if os.environ.get("YALNIZ_GONDERME"):
-            tv_account(); phone_sends(); home_fills(); saver_shows()
+            tv_account(); refresh_keeps(); phone_sends(); home_fills(); saver_shows()
         else: tv_steps()
     else:
         steps()
         # Bölümler birbirine bağlı değildir: biri kalsa da ötekiler denenir.
         failed = []
         only = [name for name in os.environ.get("BOLUMLER", "").split() if name]
-        for part in (film_steps, series_steps, home_steps, window_steps, settings_steps, discover_steps, live_steps, player_steps, look_steps, weather_steps, widget_steps, backup_steps, phone_backup_steps, opening_steps, wide_steps):
+        for part in (film_steps, series_steps, home_steps, window_steps, settings_steps, discover_steps, live_steps, *((saver_shows,) if int(shell("getprop", "ro.build.version.sdk")) < 29 else ()), player_steps, look_steps, weather_steps, widget_steps, backup_steps, phone_backup_steps, opening_steps, wide_steps):
             if only and part.__name__ not in only: continue
             restart()
             try: part()
