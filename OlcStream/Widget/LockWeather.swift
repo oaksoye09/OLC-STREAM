@@ -168,3 +168,42 @@ enum LockForecast: String, AppEnum {
     static let typeDisplayRepresentation: TypeDisplayRepresentation = "Tahmin"
     static let caseDisplayRepresentations: [LockForecast: DisplayRepresentation] = [.hourly: "Saatlik", .daily: "5 günlük"]
 }
+
+/// Kilit ekranı için, günün en yüksek ve en düşüğü olmadan yalnızca şimdiki sıcaklık.
+struct NowTemperatureWidget: Widget {
+    var body: some WidgetConfiguration {
+        AppIntentConfiguration(kind: "havaYalnizSimdi", intent: NowTemperatureChoice.self, provider: NowTemperatureProvider()) { entry in
+            WeatherWidgetView(entry: entry)
+                .containerBackground(.clear, for: .widget)
+                .widgetURL(URL(string: "olcstream://sayfa/hava"))
+        }
+        .configurationDisplayName("Şimdiki sıcaklık")
+        .description("En yüksek ve en düşük yazmadan, yalnızca şimdiki sıcaklık.")
+        .supportedFamilies([.accessoryRectangular, .accessoryInline, .accessoryCircular])
+    }
+}
+
+struct NowTemperatureChoice: WidgetConfigurationIntent {
+    static let title: LocalizedStringResource = "Şimdiki sıcaklık"
+
+    @Parameter(title: "Konum")
+    var location: WeatherPlace?
+}
+
+struct NowTemperatureProvider: AppIntentTimelineProvider {
+    func placeholder(in context: Context) -> WeatherEntry { WeatherEntry(date: .now) }
+
+    func snapshot(for choice: NowTemperatureChoice, in context: Context) async -> WeatherEntry { await entry(for: choice) }
+
+    func timeline(for choice: NowTemperatureChoice, in context: Context) async -> Timeline<WeatherEntry> {
+        let entry = await entry(for: choice)
+        return Timeline(entries: [entry], policy: .after(.now.addingTimeInterval(entry.weather == nil ? 10 * 60 : 30 * 60)))
+    }
+
+    private func entry(for choice: NowTemperatureChoice) async -> WeatherEntry {
+        var weather = WeatherChoice()
+        weather.location = choice.location
+        weather.lock = .now
+        return await WeatherWidgetProvider().entry(for: weather)
+    }
+}
