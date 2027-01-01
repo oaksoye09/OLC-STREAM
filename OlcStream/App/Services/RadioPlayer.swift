@@ -459,7 +459,7 @@ final class RadioPlayer {
         if tour.seconds == RadioTour.automatic {
             // Seçim değişmediyse süreler de değişmez.
             guard randomPaces.isEmpty else { return }
-            randomPaces = (0..<97).map { _ in Double(Int.random(in: 15...90)) }
+            randomPaces = (0..<97).map { _ in Double(Int.random(in: 15...300)) }
             scanSeconds = randomPace(at: scanIndex)
         } else {
             randomPaces = []
