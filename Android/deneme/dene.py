@@ -76,12 +76,13 @@ def shot(name):
     (shots / f"{count:02}-{name}.png").write_bytes(adb("exec-out", "screencap", "-p"))
 
 
-def player_says(pattern, wait=40):
+def player_says(pattern, wait=40, taps=False):
     """Görüntünün altındaki "hesap · 1280x720 · oynatıcı" yazısı. Düğmeler gizlendiyse yeniden açılır."""
     end = time.time() + wait
     while time.time() < end:
         for text, label, bounds, _ in nodes():
             if re.search(pattern, text) or re.search(pattern, label):
+                if taps: shell("input", "tap", *map(str, center(bounds)))
                 return text or label
         size = re.findall(r"\d+", shell("wm", "size").splitlines()[-1])
         if not any("Seçenekler" in node[1] for node in nodes()):
@@ -137,7 +138,7 @@ def steps():
     tap("^Deneme 1")
     player_says(r"ExoPlayer")
     print("✓ VLC'den sonra kanal yeniden açıldı")
-    player_says("^Tam ekran$"); tap("^Tam ekran$")
+    player_says("^Tam ekran$", taps=True)
     time.sleep(4)
     shot("tam-ekran")
     shell("input", "keyevent", "4")
@@ -169,7 +170,7 @@ def steps():
     print("✓ bölüm oynadı:", find("^Devam et: 1. sezon 2. bölüm")[0])
 
     tap("^Ana sayfa$"); find("İzlemeye devam et"); shot("ana-sayfa-devam")
-    tap("^Ara$"); write(0, "deneme"); find("^Deneme Spor$"); shot("arama")
+    tap("^Ara$"); write(0, "deneme"); find("^Kanallar$"); shot("arama"); shell("input", "swipe", "500", "1500", "500", "400", "400"); find("^Deneme Spor")
     time.sleep(0.5)
     if not [n for n in nodes() if "Ana sayfa" in n[0]]: shell("input", "keyevent", "4")
     tap("^Radyo$")

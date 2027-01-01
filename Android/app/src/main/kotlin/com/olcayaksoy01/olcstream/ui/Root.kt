@@ -34,6 +34,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.saveable.SaveableStateHolder
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.focusGroup
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalView
@@ -56,6 +60,7 @@ fun Root(app: OlcStreamApp, navigator: Navigator, isInWindow: Boolean, openWindo
     val configuration = LocalConfiguration.current
     val isTv = LocalIsTv.current
     val isPhone = !isTv && configuration.smallestScreenWidthDp < 600
+    val openTab = remember { FocusRequester() }
     val isLandscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
     val isWatchingLive = play.isOn && play.isLive && navigator.tab == Tab.Live && navigator.page == null
     val isWatchingTitle = play.isOn && !play.isLive
@@ -88,9 +93,11 @@ fun Root(app: OlcStreamApp, navigator: Navigator, isInWindow: Boolean, openWindo
         val isWide = configuration.screenWidthDp >= 700 && !(isPhone && !isLandscape)
         // Televizyonların bir kısmı görüntünün kenarlarını keser.
         Row(if (isTv && !isFull) Modifier.padding(horizontal = 28.dp, vertical = 18.dp) else Modifier) {
-            if (isWide && !isFull) NavigationRail(containerColor = MaterialTheme.colorScheme.background) {
+            if (isWide && !isFull) NavigationRail(
+                // Kumandayla menüye geçince hizadaki değil, açık sekme seçilir.
+                Modifier.focusProperties { onEnter = { openTab.requestFocus() } }.focusGroup(), containerColor = MaterialTheme.colorScheme.background) {
                 for (tab in Tab.entries) NavigationRailItem(
-                    navigator.tab == tab, { navigator.open(tab) }, { Icon(tab.icon, null) }, Modifier.tvFocus(CardShape), label = { Text(tab.title, maxLines = 1) })
+                    navigator.tab == tab, { navigator.open(tab) }, { Icon(tab.icon, null) }, (if (navigator.tab == tab) Modifier.focusRequester(openTab) else Modifier).tvFocus(CardShape), label = { Text(tab.title, maxLines = 1) })
             }
             Column {
                 Box(Modifier.weight(1f).fillMaxWidth()) { Content(app, navigator, holder, depths, isFull, openWindow) }

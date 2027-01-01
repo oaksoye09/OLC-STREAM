@@ -36,6 +36,7 @@ class VlcEngine(private val context: Context, private val listener: Engine.Liste
                 MediaPlayer.Event.Paused -> listener.onPlayingChanged(false)
                 MediaPlayer.Event.Buffering -> if (event.buffering >= 100f) listener.onReady() else listener.onBuffering()
                 MediaPlayer.Event.Vout -> {
+                    resize()
                     listener.onReady()
                     listener.onTracksChanged()
                 }
@@ -83,8 +84,17 @@ class VlcEngine(private val context: Context, private val listener: Engine.Liste
         layout = VLCVideoLayout(context).also {
             container.addView(it, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
             player.attachViews(it, null, true, false)
+            it.addOnLayoutChangeListener { _, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom ->
+                if (right - left != oldRight - oldLeft || bottom - top != oldBottom - oldTop) resize()
+            }
         }
         setFit(fit)
+    }
+
+    /** VLC telefon dönerken açılan görüntünün boyunu kaçırır, köşede küçük kalır. */
+    private fun resize() {
+        val layout = layout ?: return
+        for (wait in longArrayOf(0, 400)) layout.postDelayed({ if (this.layout === layout) player.updateVideoSurfaces() }, wait)
     }
 
     override fun detach() {
