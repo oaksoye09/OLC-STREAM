@@ -27,6 +27,7 @@ import com.olcayaksoy01.olcstream.ui.OpeningScene
 import com.olcayaksoy01.olcstream.ui.Root
 import com.olcayaksoy01.olcstream.ui.isDark
 import com.olcayaksoy01.olcstream.ui.isTelevision
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -46,6 +47,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (isTelevision()) lifecycleScope.launch(Dispatchers.IO) { (application as OlcStreamApp).scenery.takeKeys(getExternalFilesDir(null)) }
         if (savedInstanceState == null) intent.getStringExtra(Notifier.LINK)?.let { navigator.link = it }
         // Bildirimden gelen beklemez, cihazda animasyonlar kapalıysa da gösterilmez.
         showsOpening = savedInstanceState == null && !wasOpened && navigator.link == null && app.library.look.value.opensWithFilm &&

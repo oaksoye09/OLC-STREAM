@@ -239,6 +239,7 @@ private fun Content(app: OlcStreamApp, navigator: Navigator, holder: SaveableSta
             Page.Backup -> BackupScreen(app, navigator)
             Page.Appearance -> AppearanceScreen(app, navigator)
             Page.Icons -> IconsScreen(app, navigator)
+            Page.SceneryKeys -> SceneryKeysScreen(app, navigator)
             Page.Widgets -> WidgetsScreen(app, navigator)
             Page.OnAir -> OnAirScreen(app, navigator)
         } }

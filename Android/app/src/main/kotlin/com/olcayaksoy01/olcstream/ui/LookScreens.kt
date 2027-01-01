@@ -24,6 +24,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -87,6 +88,7 @@ fun AppearanceScreen(app: OlcStreamApp, navigator: Navigator) {
             val context = LocalContext.current
             ListTitle("Ekran koruyucunun resimleri")
             for (source in ScenerySource.entries) SwitchRow(source.title, source in sources) { app.scenery.set(source, it) }
+            CountRow("Resim anahtarları", null) { navigator.open(Page.SceneryKeys) }
             CountRow("Televizyonun ekran koruyucusunu seç", null) {
                 try { context.startActivity(Intent(Settings.ACTION_DREAM_SETTINGS)) } catch (_: ActivityNotFoundException) { Toast.makeText(context, "Televizyonun ayarlarında Ekran koruyucu bölümünü aç.", Toast.LENGTH_LONG).show() }
             }
@@ -191,5 +193,19 @@ fun BackupScreen(app: OlcStreamApp, navigator: Navigator) {
             try { picker.launch("Olc Stream ${java.time.LocalDate.now()}.olcyedek") } catch (_: ActivityNotFoundException) { message = "Bu cihazda dosya kaydetme ekranı yok." }
         }
         message?.let { Text(it) }
+    }
+}
+
+@Composable
+fun SceneryKeysScreen(app: OlcStreamApp, navigator: Navigator) {
+    val keys by app.scenery.keys.collectAsStateWithLifecycle()
+    SettingsPage("Resim anahtarları", navigator) {
+        Hint("Bu kaynaklar ücretsizdir ama kendi üyeliğinden aldığın anahtarı ister. Anahtarı olmayan kaynak atlanır.")
+        for (source in ScenerySource.entries.filter { it.keyPage != null }) {
+            var key by remember(source, keys[source]) { mutableStateOf(keys[source].orEmpty()) }
+            Field(key, { key = it }, source.title.substringBefore(','), onDone = { app.scenery.setKey(source, key) })
+            Hint("Anahtar: ${source.keyPage}")
+            Button({ app.scenery.setKey(source, key) }, Modifier.tvFocus(ChipShape), enabled = key.trim() != keys[source].orEmpty()) { Text("Kaydet") }
+        }
     }
 }

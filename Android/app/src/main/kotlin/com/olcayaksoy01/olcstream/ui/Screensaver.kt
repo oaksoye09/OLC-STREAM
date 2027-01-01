@@ -1,5 +1,4 @@
 package com.olcayaksoy01.olcstream.ui
-
 import android.graphics.Color
 import android.graphics.Typeface
 import android.os.Process
@@ -22,10 +21,12 @@ import com.olcayaksoy01.olcstream.isSmall
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * Televizyonun ekran koruyucusu: internetten her gün yenilenen resimler, saat ve hava.
@@ -75,6 +76,7 @@ class Screensaver : DreamService() {
 
     private suspend fun show() {
         val store = SceneryStore(this)
+        withContext(Dispatchers.IO) { store.takeKeys(getExternalFilesDir(null)) }
         var shown = 0
         while (true) {
             val scenes = store.scenes()
