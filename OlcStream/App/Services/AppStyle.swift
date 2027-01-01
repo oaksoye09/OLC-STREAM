@@ -160,6 +160,7 @@ struct AppStyle: ViewModifier {
     @AppStorage(ColorMode.storageKey) private var mode = ColorMode.system
     @AppStorage(TextStyle.storageKey) private var textStyle = TextStyle.standard
     @AppStorage(TextScale.storageKey) private var textScale = TextScale.medium
+    @AppStorage(Palette.storageKey) private var theme = ""
     @Environment(\.dynamicTypeSize) private var systemSize
     @Environment(\.scenePhase) private var scenePhase
     @State private var now = Date.now
@@ -169,7 +170,8 @@ struct AppStyle: ViewModifier {
             .modifier(MenuTint())
             .fontDesign(textStyle.design)
             .dynamicTypeSize(textScale.applied(to: systemSize))
-            .preferredColorScheme(mode.scheme(at: now))
+            .preferredColorScheme(Palette.find(theme).scheme ?? mode.scheme(at: now))
+            .onChange(of: theme) { ThemePaint.use(Palette.find(theme)) }
             .task(id: [mode == .night, scenePhase == .active]) {
                 now = .now
                 while mode == .night, !Task.isCancelled {

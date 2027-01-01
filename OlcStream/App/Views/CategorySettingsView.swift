@@ -68,7 +68,11 @@ struct CategorySettingsView: View {
         .environment(\.editMode, .constant(.active))
         .searchable(text: $search, prompt: "Kategori ara")
         .overlay {
-            if all.isEmpty { ContentUnavailableView("Bu bölümde kategori yok", systemImage: "tray") }
+            if all.isEmpty, model.isLoading(kind) {
+                ProgressView("Kategoriler geliyor")
+            } else if all.isEmpty {
+                ContentUnavailableView("Bu bölümde kategori yok", systemImage: "tray")
+            }
         }
         .task(id: kind) { await model.loadIfNeeded(kind) }
         .modifier(NewLockCode(category: $categoryToLock) { model.setLocked(true, $0, in: kind) })

@@ -108,6 +108,25 @@ jobs:
             sleep 12
             limit 30 xcrun simctl io "$device" screenshot "deneme/ana-$design.png" || true
           done
+          for design in sahne dergi zaman masa mozaik; do
+            for screen in canli film; do
+              limit 60 xcrun simctl launch --terminate-running-process "$device" com.olcayaksoy01.OlcStream -ekran "$screen" -ekranTasarimi "$design" || continue
+              sleep 10
+              limit 30 xcrun simctl io "$device" screenshot "deneme/$screen-$design.png" || true
+            done
+          done
+          for theme in gece acik z-bordo; do
+            for screen in ayarlar film canli; do
+              limit 60 xcrun simctl launch --terminate-running-process "$device" com.olcayaksoy01.OlcStream -ekran "$screen" -tema "$theme" || continue
+              sleep 8
+              limit 30 xcrun simctl io "$device" screenshot "deneme/tema-$theme-$screen.png" || true
+            done
+          done
+          for screen in altyazi cocuk-ayar; do
+            limit 60 xcrun simctl launch --terminate-running-process "$device" com.olcayaksoy01.OlcStream -ekran "$screen" || continue
+            sleep 6
+            limit 30 xcrun simctl io "$device" screenshot "deneme/$screen.png" || true
+          done
           sleep 5
           cp ~/Library/Logs/DiagnosticReports/OlcStream*.ips deneme/ 2>/dev/null || true
       - uses: actions/upload-artifact@v4

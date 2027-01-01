@@ -78,6 +78,9 @@ struct AccountsView: View {
                     NavigationLink { NotificationSettingsView() } label: {
                         Label("Bildirimler", systemImage: "bell")
                     }
+                    NavigationLink { AccessibilitySettingsView() } label: {
+                        Label("Erişilebilirlik", systemImage: "accessibility")
+                    }
                 }
                 Section("Uygulama") {
                     NavigationLink { BackupView() } label: {
@@ -97,6 +100,7 @@ struct AccountsView: View {
                         Label("Hakkında", systemImage: "info.circle")
                     }
                 }
+                ResetSection()
                 if model.saveFailed {
                     Text("Değişiklikler telefona kaydedilemedi. Boş alanı kontrol et.")
                         .foregroundStyle(.red)
@@ -138,9 +142,27 @@ private struct CountLabel: View {
 }
 
 /// Hesaplar ve listelerinin güncellenmesi.
+/// Uygulamayı ilk kurulduğu hale döndürür.
+private struct ResetSection: View {
+    @Environment(AppModel.self) private var model
+    @State private var asks = false
+
+    var body: some View {
+        Section {
+            Button("Her şeyi sıfırla", systemImage: "trash", role: .destructive) { asks = true }
+                .confirmationDialog("Her şey silinsin mi?", isPresented: $asks, titleVisibility: .visible) {
+                    Button("Her şeyi sil ve uygulamayı kapat", role: .destructive) { model.resetEverything() }
+                } message: {
+                    Text("Hesapların, favorilerin, izlediklerin ve bütün ayarların bu telefondan silinir, geri alınamaz. Dosyalar'daki yedeklerin kalır. Uygulama kapanır, açınca boş gelir.")
+                }
+        }
+    }
+}
+
 struct AccountListView: View {
     @Environment(AppModel.self) private var model
     @State private var showsAddSource = false
+    @AppStorage(AddSourceView.asksKey) private var asksCategories = false
 
     var body: some View {
         List {
@@ -160,6 +182,11 @@ struct AccountListView: View {
                 NavigationLink { AccountCompareView() } label: {
                     Label(AccountCompareView.title, systemImage: "chart.bar.xaxis")
                 }
+            }
+            Section {
+                Toggle("Hesap girişinde kategori sor", isOn: $asksCategories)
+            } footer: {
+                Text("Hesap eklenince kategoriler sayfası açılır, istemediklerini hemen gizlersin.")
             }
             UpdateSection()
         }

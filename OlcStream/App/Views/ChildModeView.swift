@@ -10,6 +10,7 @@ struct ChildModeSettings: View {
     @State private var asksNewCode = false
     @State private var code = ""
     @State private var hasFailed = false
+    @State private var time = ChildTime.shared
 
     var body: some View {
         Group {
@@ -32,6 +33,13 @@ struct ChildModeSettings: View {
                 .disabled(!model.categoryRules.hasChildCategories)
             } footer: {
                 Text("Yalnızca aşağıda seçtiğin kategoriler görünür. Ayarlar, arama ve öteki sekmeler kapanır. Çıkmak için şifre gerekir.")
+            }
+            Section {
+                Stepper(ChildTime.name(time.limit), value: $time.limit, in: 0...480, step: 15)
+            } header: {
+                Text("Günlük süre sınırı")
+            } footer: {
+                Text("Uygulama çocuk modunda açık kaldıkça sayılır. Süre bitince yayın kapanır, ertesi gün baştan başlar.")
             }
             Section {
                 Picker("Bölüm", selection: $kind) {
@@ -93,8 +101,51 @@ struct ChildModeView: View {
     @State private var asksCode = false
     @State private var code = ""
     @State private var isWrong = false
+    @State private var time = ChildTime.shared
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
+        Group {
+            if time.isOver { timeOver } else { content }
+        }
+        .task(id: scenePhase) {
+            time.startDay()
+            guard scenePhase == .active else { return }
+            while !Task.isCancelled {
+                let start = ContinuousClock.now
+                try? await Task.sleep(for: .seconds(10))
+                guard !Task.isCancelled else { return }
+                time.add(min(start.duration(to: .now) / .seconds(1), 15))
+            }
+        }
+        .alert("Şifreyi gir", isPresented: $asksCode) {
+            SecureField("Şifre", text: $code).keyboardType(.numberPad)
+            Button("Çık") {
+                isWrong = !model.endChildMode(code)
+                code = ""
+            }
+            Button("Vazgeç", role: .cancel) { code = "" }
+        }
+        .alert("Şifre yanlış", isPresented: $isWrong) {
+            Button("Yeniden dene") { asksCode = true }
+            Button("Şifremi unuttum") { Task { await leaveAsOwner() } }
+            Button("Vazgeç", role: .cancel) {}
+        } message: {
+            Text("Unuttuysan iPhone'unun kendi şifresiyle çıkabilirsin.")
+        }
+    }
+
+    private var timeOver: some View {
+        ContentUnavailableView {
+            Label("Bugünkü süre bitti", systemImage: "moon.zzz")
+        } description: {
+            Text("Yarın yeniden izleyebilirsin.")
+        } actions: {
+            Button("Çocuk modundan çık", systemImage: "lock") { leave() }.mainButton()
+        }
+    }
+
+    private var content: some View {
         NavigationStack {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 28) {
@@ -117,21 +168,6 @@ struct ChildModeView: View {
         // Radyonun düğmeleri burada görünmez, arkada çalıp kalmasın.
         .onAppear { RadioPlayer.shared.stop() }
         .task { for kind in kinds { await model.loadIfNeeded(kind) } }
-        .alert("Şifreyi gir", isPresented: $asksCode) {
-            SecureField("Şifre", text: $code).keyboardType(.numberPad)
-            Button("Çık") {
-                isWrong = !model.endChildMode(code)
-                code = ""
-            }
-            Button("Vazgeç", role: .cancel) { code = "" }
-        }
-        .alert("Şifre yanlış", isPresented: $isWrong) {
-            Button("Yeniden dene") { asksCode = true }
-            Button("Şifremi unuttum") { Task { await leaveAsOwner() } }
-            Button("Vazgeç", role: .cancel) {}
-        } message: {
-            Text("Unuttuysan iPhone'unun kendi şifresiyle çıkabilirsin.")
-        }
     }
 
     private var kinds: [MediaKind] {

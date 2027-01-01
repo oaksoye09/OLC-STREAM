@@ -81,7 +81,7 @@ struct MultiScreenView: View {
         }
         .task(id: interactions) {
             try? await Task.sleep(for: .seconds(controlSeconds))
-            if !Task.isCancelled { withAnimation { showsControls = false } }
+            if !Task.isCancelled, !SpokenControls.stay { withAnimation { showsControls = false } }
         }
         .onReceive(
             NotificationCenter.default

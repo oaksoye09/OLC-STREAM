@@ -407,6 +407,19 @@ final class AppModel {
         save()
     }
 
+    /// Hesapları, listeleri ve ayarları siler, uygulamayı kapatır. Sonraki açılış ilk kurulum gibidir.
+    func resetEverything() {
+        secrets.deleteAll()
+        try? FileManager.default.removeItem(at: store.folder)
+        let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first
+        let cached = caches.flatMap { try? FileManager.default.contentsOfDirectory(at: $0, includingPropertiesForKeys: nil) } ?? []
+        for file in cached { try? FileManager.default.removeItem(at: file) }
+        if let name = Bundle.main.bundleIdentifier { UserDefaults.standard.removePersistentDomain(forName: name) }
+        CFPreferencesAppSynchronize(kCFPreferencesCurrentApplication)
+        // Bellekteki eski ayarlar yeniden yazılmasın.
+        exit(0)
+    }
+
     /// IMDb puanı ve görseller. Aynı yapım olduğundan emin olunamazsa `nil` döner.
     func info(for item: MediaItem, originalName: String? = nil, tmdbID: Int? = nil) async -> TitleInfo? {
         if let known = infos[item.id] { return known }
