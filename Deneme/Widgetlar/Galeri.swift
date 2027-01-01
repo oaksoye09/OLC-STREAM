@@ -112,11 +112,12 @@ enum Kartlar {
     static func films(_ title: String, _ count: Int, wide: Bool = false, pictures: Bool = true) -> FilmEntry {
         var entry = FilmEntry(date: Ornek.now, title: title, isWide: wide)
         let size = wide ? CGSize(width: 320, height: 180) : CGSize(width: 200, height: 300)
-        entry.films = (0..<count).map { index in
-            WidgetFeed.Title(
-                id: "\(index)", name: "Yüzüklerin Efendisi: Kralın Dönüşü \(index)", source: wide ? nil : "Örnek Hesap Adı",
-                link: URL(string: "olcstream://film/\(index)"), progress: index == 1 ? 0.4 : nil,
-                picture: pictures ? picture(size, CGFloat(index) / 8).jpegData(compressionQuality: 0.7) : nil)
+        for index in 0..<count {
+            let data: Data? = pictures ? picture(size, CGFloat(index) / 8).jpegData(compressionQuality: 0.7) : nil
+            let name = "Yüzüklerin Efendisi: Kralın Dönüşü \(index)"
+            let source: String? = wide ? nil : "Örnek Hesap Adı"
+            let link = URL(string: "olcstream://film/\(index)")
+            entry.films.append(WidgetFeed.Title(id: "\(index)", name: name, source: source, link: link, progress: index == 1 ? 0.4 : nil, picture: data))
         }
         return entry
     }
@@ -130,13 +131,16 @@ enum Kartlar {
     static func calendar() -> CalendarEntry {
         var entry = CalendarEntry(date: Ornek.now)
         let titles = ["Diş hekimi randevusu, Kızılay", "Proje değerlendirme toplantısı", "Ayşe'nin doğum günü", "Araç muayenesi son gün"]
-        entry.days = (0..<5).map { day in
-            CalendarEntry.Day(
-                date: Ornek.now.addingTimeInterval(Double(day) * 86_400 - 16.5 * 3600),
-                items: (0..<2).map { index in
-                    .init(id: day * 2 + index, title: titles[(day + index) % 4], color: index == 0 ? .red : .blue,
-                        start: Ornek.now.addingTimeInterval(Double(day) * 86_400 + 7200), isAllDay: index == 1)
-                })
+        for day in 0..<5 {
+            let start = Ornek.now.addingTimeInterval(Double(day) * 86_400)
+            var items: [CalendarEntry.Item] = []
+            for index in 0..<2 {
+                let color: Color = index == 0 ? .red : .blue
+                items.append(
+                    CalendarEntry.Item(
+                        id: day * 2 + index, title: titles[(day + index) % 4], color: color, start: start.addingTimeInterval(7200), isAllDay: index == 1))
+            }
+            entry.days.append(CalendarEntry.Day(date: start.addingTimeInterval(-16.5 * 3600), items: items))
         }
         return entry
     }
