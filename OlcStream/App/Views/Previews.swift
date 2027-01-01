@@ -35,6 +35,7 @@ private struct ChannelMenu: ViewModifier {
     func body(content: Content) -> some View {
         content.contextMenu {
             FavoriteButton(item: item)
+            RenameButton(channel: item)
         } preview: {
             // iPhone ön izlemeyi ayrı bir pencerede kurar, ekranın ortamı oraya geçmez. Model verilmezse uygulama kapanır.
             ChannelPreview(item: item).environment(model)
@@ -59,7 +60,7 @@ struct ChannelPreview: View {
             SilentChannel(item: item, skipsOffAir: false)
         }
         .overlay(alignment: .bottomLeading) {
-            Text(item.name)
+            Text(item.shownName)
                 .font(.headline)
                 .foregroundStyle(.white)
                 .shadow(color: .black, radius: 3)

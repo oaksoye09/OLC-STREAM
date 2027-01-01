@@ -135,7 +135,7 @@ struct MultiScreenView: View {
             }
             .accessibilityElement(children: .contain)
             .countsWatching(isActive ? .live : nil, name: channel.name) { screen.playback.phase == .playing }
-            .accessibilityLabel(isActive ? "\(channel.name), sesi açık" : channel.name)
+            .accessibilityLabel(isActive ? "\(channel.shownName), sesi açık" : channel.shownName)
         } else {
             Button { choosing = screen } label: {
                 Label("Kanal seç", systemImage: "plus.circle.fill")
@@ -153,7 +153,7 @@ struct MultiScreenView: View {
         HStack(spacing: 4) {
             Image(systemName: isActive ? "speaker.wave.2.fill" : "speaker.slash.fill").font(.caption)
             VStack(alignment: .leading, spacing: 0) {
-                Text(channel.name).font(.caption.bold()).lineLimit(1)
+                Text(channel.shownName).font(.caption.bold()).lineLimit(1)
                 if let source = screen.stream.flatMap({ model.sourceName(of: $0) }) { Text(source).font(.caption2).lineLimit(1) }
             }
             Spacer(minLength: 0)
@@ -245,10 +245,10 @@ private struct ChannelPicker: View {
                         ForEach(catalog?.sections ?? []) { section in
                             NavigationLink {
                                 List { rows(section.items) }
-                                    .navigationTitle(section.category.name)
+                                    .navigationTitle(section.category.shownName)
                                     .navigationBarTitleDisplayMode(.inline)
                             } label: {
-                                CountRow(title: section.category.name, count: section.items.count)
+                                CountRow(title: section.category.shownName, count: section.items.count)
                             }
                         }
                     }
@@ -271,7 +271,7 @@ private struct ChannelPicker: View {
                 HStack(spacing: 12) {
                     Artwork(item: channel).frame(width: 40, height: 40).clipShape(.rect(cornerRadius: 10))
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(channel.name).foregroundStyle(Color.primary).lineLimit(2)
+                        Text(channel.shownName).foregroundStyle(Color.primary).lineLimit(2)
                         SourceLabel(item: channel)
                     }
                 }

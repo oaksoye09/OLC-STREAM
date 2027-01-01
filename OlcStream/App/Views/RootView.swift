@@ -45,6 +45,7 @@ struct RootView: View {
         }
         .onChange(of: showsCameras) { if showsCameras { silenceRadio() } }
         .onChange(of: showsDiscover) { if showsDiscover { silenceRadio() } }
+        .modifier(NameEditing(target: Bindable(NameRequests.shared).target))
         .weatherAboveBars()
         .measuresScreen()
         .cardZoomRoot()

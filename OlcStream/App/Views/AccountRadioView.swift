@@ -118,7 +118,7 @@ struct AccountRadioList: View {
         return HStack(spacing: 12) {
             Artwork(item: item).frame(width: 48, height: 48).clipShape(.rect(cornerRadius: 12))
             VStack(alignment: .leading, spacing: 2) {
-                Text(item.name).fontWeight(isPlaying ? .semibold : .regular).lineLimit(2)
+                Text(item.shownName).fontWeight(isPlaying ? .semibold : .regular).lineLimit(2)
                 SourceLabel(item: item)
             }
             Spacer(minLength: 0)

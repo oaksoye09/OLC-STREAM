@@ -440,10 +440,14 @@ final class AppModel {
         let guide = titles.guide
         do {
             var info: TitleInfo?
-            if let id = item.addonID, id.hasPrefix("tt") {
+            if let chosen = Names.shared.match(of: item) {
+                info = try await guide.info(chosen.id, kind: item.kind)
+            } else if let id = item.addonID, id.hasPrefix("tt") {
                 info = try await guide.info(id, kind: item.kind)
             } else {
-                let hint = TitleHint(names: [item.name, originalName].compactMap { $0 }, tmdbID: tmdbID)
+                let shown = item.shownName
+                let names = [item.name, shown == item.name ? nil : shown, originalName].compactMap { $0 }
+                let hint = TitleHint(names: names, tmdbID: tmdbID)
                 info = try await guide.find(hint, kind: item.kind)
             }
             if let found = info { info = await titles.inTurkish(found) }
@@ -452,6 +456,13 @@ final class AppModel {
         } catch {
             return nil
         }
+    }
+
+    /// Kullanıcının seçtiği yapım, aynı filmin öteki hesaplardaki kopyalarında da geçerlidir.
+    func setMatch(_ title: TitleInfo?, for item: MediaItem) {
+        let copies = [item] + variants(of: item)
+        Names.shared.setMatch(title, for: copies)
+        for copy in copies { infos[copy.id] = nil }
     }
 
     /// Türkçe konu: önce TMDB, anahtar yoksa hesabın kendi açıklaması.
@@ -583,6 +594,7 @@ final class AppModel {
         if let saved = backup.progress { updateProgress { $0.merge(saved) } }
         if let settings = backup.settings {
             BackupSettings.apply(settings)
+            Names.shared.reload()
             SecureDNS.apply()
             hidden = Self.savedHidden
             categoryRules = .saved

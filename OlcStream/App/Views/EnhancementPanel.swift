@@ -4,6 +4,8 @@ import SwiftUI
 struct EnhancementRows: View {
     @Binding var plan: EnhancementPlan
     var limits = EnhancementLimits()
+    /// Oynatıcının küçük penceresinde yazılar ufaktır, ayar sayfasında öteki satırlarla aynı boydadır.
+    var isPanel = false
 
     var body: some View {
         row(PictureEnhancement.name, symbol: "sparkles") {
@@ -20,11 +22,11 @@ struct EnhancementRows: View {
                 toggle("Çözünürlük Yükseltme", $plan.enlarges, limit: limits.size)
             }
             row("Renk İyileştirme", symbol: "circle.lefthalf.filled", limit: limits.color, note: limits.colorNote) {
-                ChoiceStepper(title: "renk", choices: EnhancementColor.allCases, choice: $plan.color, name: \.name)
+                ChoiceStepper(title: "renk", choices: EnhancementColor.allCases, choice: $plan.color, name: \.name, isPanel: isPanel)
             }
             if plan.color != .off {
                 row("Renk Gücü", symbol: "slider.horizontal.3", limit: limits.color) {
-                    ChoiceStepper(title: "renk gücü", choices: EnhancementStrength.allCases, choice: $plan.colorStrength, name: \.name)
+                    ChoiceStepper(title: "renk gücü", choices: EnhancementStrength.allCases, choice: $plan.colorStrength, name: \.name, isPanel: isPanel)
                 }
             }
             row("Keskinlik Artırma", symbol: "triangle.lefthalf.filled", limit: limits.sharpness) {
@@ -33,7 +35,7 @@ struct EnhancementRows: View {
             // MDK'nın süzgecinin gücü değişmez.
             if plan.sharpens, limits.hasSharpnessStrength {
                 row("Keskinlik Gücü", symbol: "slider.horizontal.3", limit: limits.sharpness) {
-                    ChoiceStepper(title: "keskinlik gücü", choices: EnhancementStrength.allCases, choice: $plan.sharpness, name: \.name)
+                    ChoiceStepper(title: "keskinlik gücü", choices: EnhancementStrength.allCases, choice: $plan.sharpness, name: \.name, isPanel: isPanel)
                 }
             }
         }
@@ -52,7 +54,7 @@ struct EnhancementRows: View {
         HStack(spacing: 10) {
             Image(systemName: symbol).frame(width: 24).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 1) {
-                Text(title).font(.subheadline.weight(.medium))
+                Text(title).font(isPanel ? .subheadline.weight(.medium) : .body)
                 if let text = limit ?? note { Text(text).font(.caption2).foregroundStyle(.secondary) }
             }
             .lineLimit(1)
@@ -71,11 +73,12 @@ private struct ChoiceStepper<Choice: Equatable>: View {
     let choices: [Choice]
     @Binding var choice: Choice
     let name: (Choice) -> String
+    let isPanel: Bool
 
     var body: some View {
         HStack(spacing: 0) {
             step("Önceki \(title)", "chevron.left", by: -1)
-            Text(name(choice)).font(.subheadline.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.7).frame(width: 78)
+            Text(name(choice)).font(isPanel ? .subheadline.weight(.semibold) : .body).lineLimit(1).minimumScaleFactor(0.7).frame(width: isPanel ? 78 : 88)
             step("Sonraki \(title)", "chevron.right", by: 1)
         }
     }
@@ -151,7 +154,7 @@ struct EnhanceButton: View {
     private var panel: some View {
         TimelineView(.periodic(from: .now, by: 2)) { _ in
             VStack(spacing: 6) {
-                Group { EnhancementRows(plan: $plan, limits: limits()) }
+                Group { EnhancementRows(plan: $plan, limits: limits(), isPanel: true) }
                     .padding(.horizontal, 12)
                     .frame(minHeight: 44)
                     .background(.white.opacity(0.08), in: .rect(cornerRadius: 12))

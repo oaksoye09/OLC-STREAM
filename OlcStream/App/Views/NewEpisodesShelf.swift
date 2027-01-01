@@ -27,7 +27,7 @@ struct NewEpisodesShelf: View {
                                     .aspectRatio(2 / 3, contentMode: .fit)
                                     .overlay { Artwork(item: entry.series) }
                                     .cardShape()
-                                Text(entry.series.name).font(.subheadline).lineLimit(1).padding(.top, 4)
+                                Text(entry.series.shownName).font(.subheadline).lineLimit(1).padding(.top, 4)
                                 Text(entry.episode.mark.text).font(.caption).foregroundStyle(.secondary)
                             }
                             .posterWidth()

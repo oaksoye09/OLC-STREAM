@@ -195,7 +195,7 @@ struct HomeView: View {
             }
         case .category(let kind, let id):
             (model.catalog(of: kind)?.sections.first { $0.id == id }).map {
-                [HomeBlock(id: row.id, title: $0.category.name, items: Array($0.items.prefix(12)), page: .category(kind, id))]
+                [HomeBlock(id: row.id, title: $0.category.shownName, items: Array($0.items.prefix(12)), page: .category(kind, id))]
             } ?? []
         }
     }
@@ -269,7 +269,7 @@ struct HomeView: View {
     @ViewBuilder
     private func categoryShelf(_ kind: MediaKind, _ id: String) -> some View {
         if let section = model.catalog(of: kind)?.sections.first(where: { $0.id == id }), !section.items.isEmpty {
-            Shelf(title: section.category.name) {
+            Shelf(title: section.category.shownName) {
                 NavigationLink("Tümü", value: Page.category(kind, id))
             } content: {
                 if kind == .live {
@@ -591,7 +591,7 @@ private struct ContinueCard: View {
                         if !entry.isFinished { ProgressView(value: entry.fraction).padding(8) }
                     }
                     .cardShape()
-                Text(entry.item.name).font(.subheadline).lineLimit(1).padding(.top, 4)
+                Text(entry.item.shownName).font(.subheadline).lineLimit(1).padding(.top, 4)
                 Text(detail).font(.caption).foregroundStyle(.secondary).lineLimit(1)
             }
             .posterWidth()

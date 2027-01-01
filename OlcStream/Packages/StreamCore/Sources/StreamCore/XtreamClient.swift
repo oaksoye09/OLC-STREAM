@@ -154,9 +154,10 @@ private struct ItemRecord: Decodable {
     let fileExtension: String?
     let genre: String?
     let addedAt: Int?
+    let rating: Double?
 
     enum CodingKeys: String, CodingKey {
-        case name, cover, genre, added
+        case name, cover, genre, added, rating
         case lastModified = "last_modified"
         case streamID = "stream_id"
         case seriesID = "series_id"
@@ -181,6 +182,8 @@ private struct ItemRecord: Decodable {
         genre = values.text(.genre)
         // Dizilerde yeni bölümün geldiği an yazar.
         addedAt = values.integer(.added) ?? values.integer(.lastModified)
+        // Puanı olmayan yapımda "0" ya da boş yazar.
+        rating = ((try? values.decode(Double.self, forKey: .rating)) ?? values.text(.rating).flatMap(Double.init)).flatMap { $0 > 0 && $0 <= 10 ? $0 : nil }
     }
 
     func mediaItem(kind: MediaKind, categories: Set<String>) -> MediaItem {
@@ -195,7 +198,8 @@ private struct ItemRecord: Decodable {
             remoteID: id,
             fileExtension: fileExtension,
             genres: genre.map(Genre.all(in:)) ?? [],
-            addedAt: addedAt
+            addedAt: addedAt,
+            rating: rating
         )
     }
 }

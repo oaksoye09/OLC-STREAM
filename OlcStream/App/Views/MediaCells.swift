@@ -42,7 +42,7 @@ struct MediaRow: View {
                     .frame(width: 48, height: item.kind == .live ? 48 : 72)
                     .clipShape(.rect(cornerRadius: 12))
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(item.name).lineLimit(2)
+                    Text(item.shownName).lineLimit(2)
                     if let detail { Text(detail).font(.subheadline).foregroundStyle(.secondary).lineLimit(2) }
                     SourceLabel(item: item)
                 }
@@ -89,7 +89,7 @@ struct PosterCell: View {
                     .aspectRatio(2 / 3, contentMode: .fit)
                     .overlay { Artwork(item: item) }
                     .cardShape()
-                Text(item.name)
+                Text(item.shownName)
                     .font(.caption)
                     .multilineTextAlignment(.leading)
                     .lineLimit(2)
@@ -170,7 +170,7 @@ struct Artwork: View {
     var body: some View {
         let portrait = item.kind == .live ? ActorPortraits.shared.photos[item.name] : nil
         AsyncImage(
-            url: portrait ?? model.artworkURL(of: item), transaction: Transaction(animation: .easeOut(duration: 0.25))
+            url: portrait ?? Names.shared.match(of: item)?.poster ?? model.artworkURL(of: item), transaction: Transaction(animation: .easeOut(duration: 0.25))
         ) { phase in
             if let image = phase.image {
                 image.resizable()
@@ -180,7 +180,7 @@ struct Artwork: View {
                     .fill(LinearGradient(colors: [.clear, .black.opacity(0.12)], startPoint: .top, endPoint: .bottom))
                     .background(.tint.opacity(0.18))
                     .overlay {
-                        Text(item.name.prefix(1).uppercased(with: Locale(identifier: "tr_TR")))
+                        Text(item.shownName.prefix(1).uppercased(with: Locale(identifier: "tr_TR")))
                             .font(.title2.bold())
                             .foregroundStyle(.tint)
                     }

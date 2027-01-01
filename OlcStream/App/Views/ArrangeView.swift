@@ -27,7 +27,7 @@ struct ArrangeView: View {
         let groups = kind == .live
             ? catalog.liveSections.map { Row(id: $0.id, name: $0.title) }
             : catalog.genres.map { Row(id: $0.genre.rawValue, name: $0.genre.rawValue) }
-        let categories = catalog.sections.map { Row(id: $0.category.id, name: $0.category.name) }
+        let categories = catalog.sections.map { Row(id: $0.category.id, name: $0.category.shownName) }
         _groups = State(initialValue: groups.arranged(by: model.order(of: .groups, in: kind), id: \.id))
         _categories = State(initialValue: categories.arranged(by: model.order(of: .categories, in: kind), id: \.id))
     }

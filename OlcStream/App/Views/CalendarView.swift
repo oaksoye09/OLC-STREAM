@@ -46,7 +46,7 @@ struct CalendarView: View {
                     ForEach(today) { airing in
                         NavigationLink(value: airing.series) {
                             VStack(alignment: .leading) {
-                                Text(airing.series.name)
+                                Text(airing.series.shownName)
                                 Text([airingMark(airing), airing.episode.name].compactMap { $0 }.joined(separator: " · "))
                                     .font(.caption).foregroundStyle(.secondary)
                             }
@@ -116,7 +116,7 @@ struct CalendarView: View {
                 let episodes = airings.values.joined().map { airing in
                     let parts = airing.episode.day.split(separator: "-").compactMap { Int($0) }
                     return PhoneCalendar.Episode(
-                        title: "\(airing.series.name) \(airingMark(airing))",
+                        title: "\(airing.series.shownName) \(airingMark(airing))",
                         day: DateComponents(year: parts.first, month: parts.dropFirst().first, day: parts.dropFirst(2).first))
                 }
                 try phone.write(episodes, isComplete: isComplete, calendar: Self.calendar)

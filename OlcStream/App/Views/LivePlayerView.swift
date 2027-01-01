@@ -102,7 +102,7 @@ struct LivePlayerView: View {
         }
         .background { if isFullscreen { Color.black.ignoresSafeArea() } }
         .ignoresSafeArea(edges: isFullscreen ? .all : [])
-        .navigationTitle(isRoot ? MediaKind.live.title : channel.name)
+        .navigationTitle(isRoot ? MediaKind.live.title : channel.shownName)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             if !isRoot {
@@ -289,8 +289,8 @@ struct LivePlayerView: View {
 
     /// Durdurunca programın adı, üstünde kanal.
     private var paused: PlayingTitle {
-        guard let programme else { return PlayingTitle(title: channel.name) }
-        return PlayingTitle(title: programme.title, episode: channel.name)
+        guard let programme else { return PlayingTitle(title: channel.shownName) }
+        return PlayingTitle(title: programme.title, episode: channel.shownName)
     }
 
     private func updateChannels() {
@@ -1025,7 +1025,7 @@ private struct ChannelList: View {
                             .frame(width: 40, height: 40)
                             .clipShape(.rect(cornerRadius: 8))
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(channel.name)
+                            Text(channel.shownName)
                                 .fontWeight(isCurrent ? .semibold : .regular)
                                 .lineLimit(2)
                             SourceLabel(item: channel)

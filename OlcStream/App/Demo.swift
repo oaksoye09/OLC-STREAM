@@ -154,6 +154,8 @@ struct DemoRoot: View {
             PlayerSettingsView(
                 about: PlayingTitle(title: "Film", info: Self.sampleTitle), subtitles: OnlineSubtitles(), embedded: nil,
                 badges: ["4K", "HDR10", "Dolby Atmos"], choices: [], stream: .constant(nil), speed: .constant(1))
+        case "akilli-liste": SmartListEditor(list: SmartList(name: "8 puan ve üstü", kind: .movie), isNew: true)
+        case "kelimeler": NavigationStack { HiddenWordsView() }
         case "profiller": NavigationStack { ProfilesView() }
         case "profil-sec": ProfileChooser()
         case "takvim": NavigationStack { CalendarView() }
