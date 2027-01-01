@@ -188,7 +188,7 @@ private struct HomeBoard<Extra: View>: View {
         let blocks: [HomeBlock]
         let styles: [BoardStyle]
         let spans: [Int]
-        var height: CGFloat { styles.contains(.picture) ? 210 : 132 }
+        var height: CGFloat { styles.contains(.picture) ? 210 : 164 }
     }
 
     /// Yedi kutuluk düzen: büyük resim ve uzun kutu, üç renkli, geniş ve mor.
