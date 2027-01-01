@@ -117,7 +117,7 @@ enum AppColor: String, CaseIterable, Identifiable {
     private static func takeNext() -> Bool {
         let defaults = UserDefaults.standard
         let change = IconChange.saved
-        guard change != .off, IconPace.isDue(last: defaults.object(forKey: changedKey) as? Date, hours: IconChange.savedHours) else { return false }
+        guard defaults.bool(forKey: dailyKey), IconPace.isDue(last: defaults.object(forKey: changedKey) as? Date, hours: IconChange.savedHours) else { return false }
         // Açık grupların simgeleri sayfadaki sırayla dizilir.
         let groups = IconGroup.shuffled
         var names = groups.flatMap { $0.themes.map(\.rawValue) }
@@ -140,7 +140,6 @@ enum AppColor: String, CaseIterable, Identifiable {
 
 /// Uygulama simgesi kendiliğinden nasıl değişir.
 enum IconChange: String, CaseIterable, Identifiable {
-    case off = "kapali"
     case inOrder = "sirayla"
     case random = "rastgele"
 
@@ -148,9 +147,7 @@ enum IconChange: String, CaseIterable, Identifiable {
     static let hoursKey = "simgeSuresi"
     static let defaultHours = 24
 
-    /// Eskiden yalnızca "Günlük karışık" vardı, açık bırakan için rastgele sürer.
-    static var initial: IconChange { UserDefaults.standard.bool(forKey: AppColor.dailyKey) ? .random : .off }
-    static var saved: IconChange { UserDefaults.standard.string(forKey: storageKey).flatMap(IconChange.init) ?? initial }
+    static var saved: IconChange { UserDefaults.standard.string(forKey: storageKey).flatMap(IconChange.init) ?? .random }
     static var savedHours: Int { UserDefaults.standard.object(forKey: hoursKey) as? Int ?? defaultHours }
 
     static func title(hours: Int) -> String { hours < 24 ? "\(hours) saat" : "\(hours) saat (\(hours / 24) gün)" }
@@ -159,7 +156,6 @@ enum IconChange: String, CaseIterable, Identifiable {
 
     var name: String {
         switch self {
-        case .off: "Kapalı"
         case .inOrder: "Otomatik (sırayla)"
         case .random: "Otomatik (rastgele)"
         }
