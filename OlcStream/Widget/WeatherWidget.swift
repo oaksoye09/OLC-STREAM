@@ -179,16 +179,61 @@ struct ShowWeatherDays: AppIntent {
     }
 }
 
-/// Düğmeye basınca widget yeniden kurulur. Hava o sırada yeniden sorulup bekletmesin diye kısa süre tutulur.
+/// Alınan havalar. Bütün hava widget'ları buradan okur, telefonda durur. Aynı anda soranlar tek cevabı bekler.
 private actor WeatherMemory {
     static let shared = WeatherMemory()
-    private var kept: [String: WeatherEntry] = [:]
+    private var kept: [WeatherReading]?
+    private var asking: [(latitude: Double, longitude: Double, task: Task<WeatherReading?, Never>)] = []
 
-    func entry(for key: String) -> WeatherEntry? {
-        kept[key].flatMap { Date.now.timeIntervalSince($0.date) < 10 * 60 && $0.weather != nil ? $0 : nil }
+    private static let file = URL.cachesDirectory.appending(path: "widget-hava.json")
+
+    func reading(latitude: Double, longitude: Double) async -> WeatherReading? {
+        let near = all().filter { $0.isNear(latitude: latitude, longitude: longitude) }.max { $0.date < $1.date }
+        if let near, near.isCurrent(at: .now) { return near }
+        if let same = asking.first(where: { $0.latitude == latitude && $0.longitude == longitude }) {
+            return await same.task.value ?? usable(near)
+        }
+        let task = Task { await Self.ask(latitude: latitude, longitude: longitude) }
+        asking.append((latitude, longitude, task))
+        let found = await task.value
+        asking.removeAll { $0.latitude == latitude && $0.longitude == longitude }
+        // Beklerken yakındaki başka bir yer için hava geldiyse ikisi de onu göstersin.
+        let other = all().first { $0.isNear(latitude: latitude, longitude: longitude) && $0.isCurrent(at: .now) }
+        if let other { return other }
+        guard let found else { return usable(near) }
+        keep(found)
+        return found
     }
 
-    func keep(_ entry: WeatherEntry, for key: String) { kept[key] = entry }
+    private func usable(_ reading: WeatherReading?) -> WeatherReading? {
+        reading.flatMap { $0.isUsable(at: .now) ? $0 : nil }
+    }
+
+    private func all() -> [WeatherReading] {
+        if let kept { return kept }
+        let data = try? Data(contentsOf: Self.file)
+        let read = data.flatMap { try? JSONDecoder().decode([WeatherReading].self, from: $0) } ?? []
+        kept = read
+        return read
+    }
+
+    private func keep(_ reading: WeatherReading) {
+        let others = all().filter { $0.isUsable(at: .now) && !$0.isNear(latitude: reading.latitude, longitude: reading.longitude) }
+        let new = [reading] + others.prefix(5)
+        kept = new
+        try? JSONEncoder().encode(new).write(to: Self.file, options: .atomic)
+    }
+
+    private static func ask(latitude: Double, longitude: Double) async -> WeatherReading? {
+        async let details = try? WeatherDetails.load(latitude: latitude, longitude: longitude, http: WidgetFetcher())
+        async let rain = try? RainForecast.load(latitude: latitude, longitude: longitude, length: 168, asksMET: true, http: WidgetFetcher())
+        let report = await WeatherProvider.current(
+            latitude: latitude, longitude: longitude, chosen: nil, keys: [:], http: WidgetFetcher())
+        guard let report else { return nil }
+        let corrected = await details?.corrected(by: report.correction, current: report.weather)
+        return WeatherReading(
+            latitude: latitude, longitude: longitude, date: .now, weather: report.weather, rain: await rain, details: corrected)
+    }
 }
 
 /// Telefonun yeri. Widget izin soramaz, uygulamada verilen izni kullanır.
@@ -292,6 +337,13 @@ struct WeatherEntry: TimelineEntry {
     var emptyText = "Uzun bas, Widget'ı Düzenle'den yerini seç"
 }
 
+extension WeatherEntry {
+    /// Hava widget'ları aynı anda yenilenir, bulunamayan hava on dakika sonra yeniden sorulur.
+    var refresh: TimelineReloadPolicy {
+        .after(weather == nil ? .now.addingTimeInterval(10 * 60) : WeatherReading.nextTurn(after: .now))
+    }
+}
+
 struct WeatherWidgetProvider: AppIntentTimelineProvider {
     func placeholder(in context: Context) -> WeatherEntry { WeatherEntry(date: .now) }
 
@@ -299,18 +351,11 @@ struct WeatherWidgetProvider: AppIntentTimelineProvider {
 
     func timeline(for choice: WeatherChoice, in context: Context) async -> Timeline<WeatherEntry> {
         let entry = await entry(for: choice)
-        return Timeline(entries: [entry], policy: .after(.now.addingTimeInterval(entry.weather == nil ? 10 * 60 : 30 * 60)))
+        return Timeline(entries: [entry], policy: entry.refresh)
     }
 
     func entry(for choice: WeatherChoice) async -> WeatherEntry {
-        let key = choice.location?.id ?? ""
-        var entry: WeatherEntry
-        if let known = await WeatherMemory.shared.entry(for: key) {
-            entry = known
-        } else {
-            entry = await load(choice)
-            await WeatherMemory.shared.keep(entry, for: key)
-        }
+        var entry = await load(choice)
         entry.background = choice.background
         entry.symbols = choice.symbols
         entry.isEveryTwoHours = choice.isEveryTwoHours
@@ -336,23 +381,33 @@ struct WeatherWidgetProvider: AppIntentTimelineProvider {
 
     private func load(_ location: CLLocation, into entry: inout WeatherEntry) async {
         let (latitude, longitude) = (location.coordinate.latitude, location.coordinate.longitude)
-        async let details = try? WeatherDetails.load(latitude: latitude, longitude: longitude, http: WidgetFetcher())
-        async let rain = try? RainForecast.load(latitude: latitude, longitude: longitude, length: 168, asksMET: true, http: WidgetFetcher())
-        let report = await WeatherProvider.current(
-            latitude: latitude, longitude: longitude, chosen: nil, keys: [:], http: WidgetFetcher())
-        entry.weather = report?.weather
-        entry.details = await details?.corrected(by: report?.correction ?? 0, current: report?.weather)
-        entry.rain = await rain
-        if entry.weather?.isWet == true { entry.wetUntil = .now.addingTimeInterval(60 * 60) }
-        if entry.weather == nil { entry.emptyText = "Hava alınamadı" }
+        guard let reading = await WeatherMemory.shared.reading(latitude: latitude, longitude: longitude) else {
+            entry.emptyText = "Hava alınamadı"
+            return
+        }
+        entry.weather = reading.weather.lit(latitude: latitude, longitude: longitude)
+        entry.details = reading.details
+        entry.rain = reading.rain
+        if reading.weather.isWet { entry.wetUntil = reading.date.addingTimeInterval(60 * 60) }
         entry.sun = SunPhase(latitude: latitude, longitude: longitude, at: .now)
     }
 
-    /// Uygulamadaki gibi il yerine ilçe.
+    /// Uygulamadaki gibi il yerine ilçe. iPhone adı her sorulduğunda vermez, o zaman son bilinen ad yazılır.
     static func district(at location: CLLocation) async -> String? {
+        let known = UserDefaults.standard.dictionary(forKey: "sonIlce")
+        let name = known?["ad"] as? String
+        var distance = Double.infinity
+        if let latitude = known?["enlem"] as? Double, let longitude = known?["boylam"] as? Double {
+            distance = location.distance(from: CLLocation(latitude: latitude, longitude: longitude))
+        }
+        if let name, distance < 1_500 { return name }
         let found = try? await CLGeocoder().reverseGeocodeLocation(location).first
         let province = found?.administrativeArea
-        return [found?.subAdministrativeArea, found?.locality, found?.subLocality].compactMap { $0 }.first { $0 != province } ?? province
+        let district = [found?.subAdministrativeArea, found?.locality, found?.subLocality].compactMap { $0 }.first { $0 != province } ?? province
+        guard let district else { return distance < 10_000 ? name : nil }
+        let spot = [location.coordinate.latitude, location.coordinate.longitude].map { ($0 * 100).rounded() / 100 }
+        UserDefaults.standard.set(["ad": district, "enlem": spot[0], "boylam": spot[1]] as [String: Any], forKey: "sonIlce")
+        return district
     }
 }
 

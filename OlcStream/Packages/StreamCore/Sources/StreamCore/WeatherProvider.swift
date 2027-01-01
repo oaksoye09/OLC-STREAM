@@ -1,7 +1,7 @@
 import Foundation
 
 /// Hava durumunu veren servisler.
-public enum WeatherProvider: String, CaseIterable, Identifiable, Sendable {
+public enum WeatherProvider: String, Codable, CaseIterable, Identifiable, Sendable {
     case openMeteo
     case metNorway
     case openWeather

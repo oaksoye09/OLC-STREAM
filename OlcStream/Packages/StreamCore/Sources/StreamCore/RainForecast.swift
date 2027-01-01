@@ -1,8 +1,8 @@
 import Foundation
 
 /// Yaklaşan yağış, Open-Meteo'nun saatlik tahmininden. İstenirse MET Norveç'in gördüğü yağış da eklenir.
-public struct RainForecast: Equatable, Sendable {
-    public struct Spell: Equatable, Sendable {
+public struct RainForecast: Codable, Equatable, Sendable {
+    public struct Spell: Codable, Equatable, Sendable {
         public let start: Date
         public let end: Date
         public let isSnow: Bool
@@ -10,7 +10,7 @@ public struct RainForecast: Equatable, Sendable {
         public let chance: Int
     }
 
-    public struct Hour: Equatable, Sendable, Identifiable {
+    public struct Hour: Codable, Equatable, Sendable, Identifiable {
         public var id: Date { start }
         public let start: Date
         /// Yağış olasılığı, yüzde.

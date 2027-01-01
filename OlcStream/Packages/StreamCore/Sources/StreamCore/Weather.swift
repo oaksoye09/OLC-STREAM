@@ -1,7 +1,7 @@
 import Foundation
 
 /// Şu anki hava.
-public struct Weather: Equatable, Sendable {
+public struct Weather: Codable, Equatable, Sendable {
     public let temperature: Double
     /// Dünya Meteoroloji Örgütü'nün hava kodu.
     public let code: Int

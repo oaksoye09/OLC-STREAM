@@ -55,7 +55,7 @@ private struct RainWidgetProvider: AppIntentTimelineProvider {
             later.date = now.addingTimeInterval(Double(minutes) * 60)
             return later
         }
-        return Timeline(entries: entries, policy: .after(now.addingTimeInterval((entry.rain == nil ? 15 : 45) * 60)))
+        return Timeline(entries: entries, policy: entry.refresh)
     }
 
     private func entry(for choice: RainChoice) async -> WeatherEntry {
