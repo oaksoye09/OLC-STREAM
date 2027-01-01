@@ -219,16 +219,11 @@ def widget_steps():
         try: tap("(?i)^(add to home screen|add automatically|add)$", 6)
         except AssertionError: print("· eklenemedi:", name); back(); continue
         added.append(name); time.sleep(1); alive("widget " + name)
-        if not any(n[0] == "Widget'lar" for n in nodes()): start(); time.sleep(1)
+        # Ana ekran son eklenen widget'ın sayfasında açılır.
+        shell("input", "keyevent", "3"); time.sleep(4); shot(f"widget-{len(added):02}")
+        start(); time.sleep(1)
     time.sleep(6); alive("widget'lar")
     print("✓ widget eklendi:", len(added), added)
-    shell("input", "keyevent", "3"); time.sleep(3)
-    # Animasyon kapalıyken ana ekran sayfa çevirmiyor.
-    for name in ("window_animation_scale", "transition_animation_scale", "animator_duration_scale"): shell("settings", "put", "global", name, "1")
-    for page in range(9):
-        shot(f"widget-{page + 1}"); shell("input", "swipe", "900", "1400", "150", "1400", "350"); time.sleep(2)
-    for name in ("window_animation_scale", "transition_animation_scale", "animator_duration_scale"): shell("settings", "put", "global", name, "0")
-    start(); time.sleep(2)
 
 
 def backup_steps():
@@ -254,7 +249,7 @@ def backup_steps():
     write(0, "parola123")
     # Başlık da aynı yazı, düğme onun altında.
     shell("input", "tap", *map(str, [center(n[2]) for n in nodes() if n[0] == "Yedeği yükle"][-1])); time.sleep(15)
-    find("Ana sayfa", 60); time.sleep(4)
+    find("Ana sayfa|yeni içerik", 60); time.sleep(4)
     # Listeler yeniden alındığı için "yeni içerik" özeti açılabilir.
     if any(n[0] == "Kapat" for n in nodes()): tap("^Kapat$")
     tap("^Ayarlar$"); find("^Yazlik$", 20); shot("yedek-yuklendi")
