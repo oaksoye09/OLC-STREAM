@@ -28,7 +28,6 @@ struct ScreenDesigned: View {
         }
         .background { backdrop.ignoresSafeArea() }
         .environment(\.colorScheme, design.scheme ?? scheme)
-        .toolbarColorScheme(design.scheme, for: .navigationBar)
         .foregroundStyle(Color.primary)
     }
 
@@ -85,6 +84,15 @@ struct FilmDesigned: View {
         ScreenDesigned(
             design: design, chips: chips, selected: selected, items: items(selected, favorites), choose: { chosen = $0 },
             arrange: arrange, openMultiScreen: nil, refresh: { await model.load(kind) })
+        // Sistem başlığı telefonun açık modunda siyahtır, koyu zeminde okunmaz.
+        .navigationBarTitleDisplayMode(design.scheme == .dark ? .inline : .automatic)
+        .toolbar {
+            if design.scheme == .dark {
+                ToolbarItem(placement: .principal) {
+                    Text(kind == .series ? "Dizi" : "Film").font(.headline).foregroundStyle(.white)
+                }
+            }
+        }
     }
 
     private func chips(_ favorites: [MediaItem]) -> [Chip] {
