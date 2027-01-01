@@ -400,9 +400,8 @@ enum CardDuration {
         case untilEnd:
             switch section {
             case .radio: "Otomatik (şarkı bitince)"
-            case .movie: "Otomatik (film bitince)"
+            case .movie, .discover: "Otomatik (film bitince)"
             case .series: "Otomatik (bölüm bitince)"
-            case .discover: "Otomatik (video bitince)"
             default: "Otomatik (program bitince)"
             }
         case 3600...: "\(seconds / 3600) saat"
