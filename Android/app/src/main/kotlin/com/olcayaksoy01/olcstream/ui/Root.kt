@@ -64,9 +64,9 @@ fun Root(app: OlcStreamApp, navigator: Navigator, isInWindow: Boolean, openWindo
     val openTab = remember { FocusRequester() }
     val isLandscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
     val child by app.library.child.collectAsStateWithLifecycle()
-    val isWatchingLive = play.isOn && play.isLive && !child.isOn && navigator.tab == Tab.Live && navigator.page == null
+    val isWatchingLive = play.isOn && play.isLive && !play.isFree && !child.isOn && navigator.tab == Tab.Live && navigator.page == null
     // Çocuk modunda kanal da film gibi doğrudan tam ekran açılır.
-    val isWatchingTitle = play.isOn && (!play.isLive || child.isOn)
+    val isWatchingTitle = play.isOn && (!play.isLive || play.isFree || child.isOn)
     // Telefon yan çevrilince canlı yayın bütün ekranı kaplar.
     val isFull = isWatchingTitle || (isWatchingLive && (navigator.isFull || (isPhone && isLandscape)))
 
@@ -79,6 +79,11 @@ fun Root(app: OlcStreamApp, navigator: Navigator, isInWindow: Boolean, openWindo
     if (isWatchingTitle) {
         BackHandler { app.playback.stop() }
         FullPlayer(app, openWindow, onClose = app.playback::stop)
+        return
+    }
+    navigator.video?.let { (video, list) ->
+        BackHandler { navigator.video = null }
+        WebPlayerScreen(navigator, video, list)
         return
     }
     BackHandler(navigator.isFull && isWatchingLive) { navigator.isFull = false }
@@ -107,8 +112,8 @@ fun Root(app: OlcStreamApp, navigator: Navigator, isInWindow: Boolean, openWindo
                 Box(Modifier.weight(1f).fillMaxWidth()) { Content(app, navigator, holder, depths, isFull, child.isOn, openWindow) }
                 if (!isFull && !child.isOn && radio.station != null) RadioBar(app, radio, endsAtBottom = isWide)
                 if (!isWide && !isFull && !child.isOn) NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainerLow) {
-                    for (tab in Tab.entries) NavigationBarItem(
-                        navigator.tab == tab, { navigator.open(tab) }, { Icon(tab.icon, null) }, label = { Text(tab.title, maxLines = 1) })
+                    for (tab in Tab.entries - Tab.Radio) NavigationBarItem(
+                        navigator.tab == tab || (tab == Tab.Discover && navigator.tab == Tab.Radio), { navigator.open(tab) }, { Icon(tab.icon, null) }, label = { Text(tab.title, maxLines = 1) })
                 }
             }
         } }
@@ -137,10 +142,26 @@ private fun Content(app: OlcStreamApp, navigator: Navigator, holder: SaveableSta
                 Tab.Live -> LiveScreen(app, navigator, isFull, openWindow)
                 Tab.Movie -> LibraryScreen(app, navigator, MediaKind.Movie)
                 Tab.Series -> LibraryScreen(app, navigator, MediaKind.Series)
+                Tab.Discover -> DiscoverScreen(app, navigator)
                 Tab.Radio -> RadioScreen(app)
             }
             is Page.Shelf -> ShelfScreen(app, navigator, page)
             is Page.Title -> TitleScreen(app, navigator, page.item)
+            is Page.Discover -> DiscoverPageScreen(app, navigator, page.place)
+            is Page.Videos -> VideoListScreen(app, navigator, page.list)
+            is Page.Films -> FreeFilmsScreen(app, navigator, page.genre)
+            is Page.Official -> OfficialChannelScreen(app, navigator, page.channel)
+            is Page.Province -> ProvinceScreen(app, navigator, page.name)
+            is Page.Region -> RegionScreen(app, navigator, page.region)
+            is Page.Picture -> CameraPictureScreen(navigator, page.camera)
+            is Page.Site -> SiteScreen(navigator, page.title, page.address)
+            Page.Weather -> WeatherScreen(app, navigator)
+            Page.WeatherPlaces -> WeatherPlacesScreen(app, navigator)
+            Page.WeatherSettings -> WeatherSettingsScreen(app, navigator)
+            Page.WeatherChart -> WeatherChartScreen(app, navigator)
+            Page.Climate -> ClimateScreen(app, navigator)
+            Page.Moon -> MoonScreen(app, navigator)
+            Page.Radar -> RadarScreen(app, navigator)
             is Page.AllSeries -> AllSeriesScreen(app, navigator, page.kind)
             is Page.Series -> SeriesScreen(app, navigator, page)
             is Page.Arrange -> ArrangeScreen(app, navigator, page.section)

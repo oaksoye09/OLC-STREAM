@@ -16,6 +16,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
+private const val FREE = "ucretsiz"
+
 enum class Status { Idle, Loading, Playing, Paused, Failed }
 
 data class PlayState(
@@ -35,6 +37,8 @@ data class PlayState(
     val message: String? = null,
 ) {
     val isLive get() = item?.kind == MediaKind.Live
+    /** Hesaptan gelmeyen açık yayın: ücretsiz kanal veya kamera. Canlı da olsa doğrudan tam ekran açılır. */
+    val isFree get() = item?.account == FREE
     val isOn get() = status != Status.Idle
 }
 
@@ -76,6 +80,11 @@ class Playback(private val context: Context, private val library: Library) {
         }
         library.watched(channel)
         start(PlayState(item = channel, sources = sources), 0)
+    }
+
+    fun playFree(title: String, address: String, isLive: Boolean = true) {
+        val item = MediaItem("$FREE/$address", FREE, if (isLive) MediaKind.Live else MediaKind.Movie, title, direct = address)
+        start(PlayState(item = item, sources = listOf(Source(item.id, "", listOf(address)))), 0)
     }
 
     fun playMovie(movie: MediaItem, startAt: Long = 0) {
@@ -373,7 +382,7 @@ class Playback(private val context: Context, private val library: Library) {
         val now = state.value
         val item = now.item ?: return
         val (position, duration) = mutableTime.value
-        if (now.isLive || duration <= 0 || (position < 10_000 && !ended)) return
+        if (now.isLive || now.isFree || duration <= 0 || (position < 10_000 && !ended)) return
         library.watched(
             Progress(
                 item = item, position = if (ended) duration else position, duration = duration, watchedAt = System.currentTimeMillis(),

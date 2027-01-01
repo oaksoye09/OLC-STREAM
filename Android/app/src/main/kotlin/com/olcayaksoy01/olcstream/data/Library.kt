@@ -7,6 +7,7 @@ import com.olcayaksoy01.olcstream.core.AccountStatus
 import com.olcayaksoy01.olcstream.core.Catalog
 import com.olcayaksoy01.olcstream.core.CatalogFile
 import com.olcayaksoy01.olcstream.core.Details
+import com.olcayaksoy01.olcstream.core.FilmFeed
 import com.olcayaksoy01.olcstream.core.Http
 import com.olcayaksoy01.olcstream.core.LiveGroup
 import com.olcayaksoy01.olcstream.core.M3u
@@ -425,6 +426,27 @@ class Library private constructor(context: Context) {
             .putBoolean("yetiskinGizli", new.hidesAdult).putBoolean("kanalBaslat", new.startsChannel).putBoolean("sonrakiBolum", new.playsNext)
             .apply { new.isTv?.let { putBoolean("televizyon", it) } }.apply()
         if (old.hidesAdult != new.hidesAdult) scope.launch { rebuild() }
+    }
+
+    /** Yapımcıların kanallarına eklenen filmler. Akış yalnızca son 15 videoyu verdiği için bulunanlar saklanır. */
+    private val mutableNewFilms = MutableStateFlow(stored("yeniFilmler", ListSerializer(FilmFeed.Film.serializer())).orEmpty())
+    val newFilms: StateFlow<List<FilmFeed.Film>> = mutableNewFilms
+    private var filmsChecked = 0L
+
+    suspend fun refreshFilms(known: Set<String>) {
+        if (System.currentTimeMillis() - filmsChecked < 3_600_000) return
+        val found = FilmFeed().newest().ifEmpty { return }
+        filmsChecked = System.currentTimeMillis()
+        mutableNewFilms.update { old -> (found + old).distinctBy { it.id }.filter { it.id !in known }.sortedByDescending { it.published }.take(200) }
+        preferences.edit().putString("yeniFilmler", json.encodeToString(ListSerializer(FilmFeed.Film.serializer()), mutableNewFilms.value)).apply()
+    }
+
+    /** Keşfet'te görünen platformlar. */
+    private val mutableApps = MutableStateFlow(preferences.getStringSet("platformlar", null).orEmpty().toSet())
+    val apps: StateFlow<Set<String>> = mutableApps
+    fun toggleApp(name: String) {
+        mutableApps.update { if (name in it) it - name else it + name }
+        preferences.edit().putStringSet("platformlar", mutableApps.value).apply()
     }
 
     private fun <T> stored(key: String, serializer: KSerializer<T>): T? = preferences.getString(key, null)?.let { decode(it, serializer) }

@@ -1,6 +1,7 @@
 package com.olcayaksoy01.olcstream.ui
 
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Explore
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.LiveTv
 import androidx.compose.material.icons.rounded.Movie
@@ -11,18 +12,38 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.vector.ImageVector
+import com.olcayaksoy01.olcstream.core.CameraRegion
 import com.olcayaksoy01.olcstream.core.MediaItem
 import com.olcayaksoy01.olcstream.core.MediaKind
+import com.olcayaksoy01.olcstream.core.OfficialChannel
+import com.olcayaksoy01.olcstream.core.TrafficCamera
+import com.olcayaksoy01.olcstream.core.WebVideo
+import com.olcayaksoy01.olcstream.core.WebVideoList
 import com.olcayaksoy01.olcstream.player.Playback
 
 enum class Tab(val title: String, val icon: ImageVector) {
     Home("Ana sayfa", Icons.Rounded.Home), Live("Canlı", Icons.Rounded.LiveTv), Movie("Film", Icons.Rounded.Movie),
-    Series("Dizi", Icons.Rounded.VideoLibrary), Radio("Radyo", Icons.Rounded.Radio),
+    Series("Dizi", Icons.Rounded.VideoLibrary), Discover("Keşfet", Icons.Rounded.Explore), Radio("Radyo", Icons.Rounded.Radio),
 }
 
 sealed interface Page {
     data class Shelf(val kind: MediaKind, val shelf: ShelfKind, val id: String, val title: String) : Page
     data class Title(val item: MediaItem) : Page
+    data class Discover(val place: DiscoverPlace) : Page
+    data class Videos(val list: WebVideoList) : Page
+    data class Films(val genre: String) : Page
+    data class Official(val channel: OfficialChannel) : Page
+    data class Province(val name: String) : Page
+    data class Region(val region: CameraRegion) : Page
+    data class Picture(val camera: TrafficCamera) : Page
+    data class Site(val title: String, val address: String) : Page
+    data object Weather : Page
+    data object WeatherPlaces : Page
+    data object WeatherSettings : Page
+    data object WeatherChart : Page
+    data object Climate : Page
+    data object Moon : Page
+    data object Radar : Page
     data class AllSeries(val kind: MediaKind) : Page
     data class Series(val kind: MediaKind, val id: String, val title: String) : Page
     data class Arrange(val section: String) : Page
@@ -35,6 +56,11 @@ sealed interface Page {
     data object Import : Page
 }
 
+enum class DiscoverPlace(val title: String) {
+    Films("Ücretsiz filmler"), Channels("Ücretsiz canlı TV"), Broadcasts("YouTube canlı yayınları"), Official("Resmî YouTube kanalları"), Cameras("Kameralar"),
+    Suggestions("Ne izlesem?"), Apps("Uygulamalarım"),
+}
+
 enum class ShelfKind { Genre, Category, Newest, Favorites }
 
 /** Açık sekme ve üstündeki sayfalar. */
@@ -45,6 +71,8 @@ class Navigator(private val playback: Playback) {
     var isFull by mutableStateOf(false)
     /** Canlı'da seçilen kategori. */
     var liveSection by mutableStateOf<String?>(null)
+    /** Açık YouTube videosu ve geldiği liste. */
+    var video by mutableStateOf<Pair<WebVideo, WebVideoList>?>(null)
     val page get() = pages.lastOrNull()
 
     fun open(page: Page) { if (this.page != page) pages += page }

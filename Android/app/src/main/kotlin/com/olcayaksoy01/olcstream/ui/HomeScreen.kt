@@ -62,6 +62,7 @@ fun HomeScreen(app: OlcStreamApp, navigator: Navigator) {
             return@Column
         }
         LazyColumn(contentPadding = PaddingValues(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            item("hava") { WeatherStrip(app, navigator) }
             for ((id, message) in problems) item("sorun$id") {
                 FramedCard(Modifier.padding(horizontal = 16.dp), onClick = { navigator.open(Page.AccountInfo(id)) }) {
                     Column {

@@ -7,14 +7,22 @@ import coil3.PlatformContext
 import coil3.SingletonImageLoader
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import coil3.request.crossfade
+import com.olcayaksoy01.olcstream.core.FreeContent
 import com.olcayaksoy01.olcstream.core.Http
 import com.olcayaksoy01.olcstream.data.Library
+import com.olcayaksoy01.olcstream.data.WeatherStore
 import com.olcayaksoy01.olcstream.player.Playback
 import com.olcayaksoy01.olcstream.player.Radio
+import kotlinx.coroutines.MainScope
 
 class OlcStreamApp : Application(), SingletonImageLoader.Factory {
     val library by lazy { Library.get(this) }
     val radio by lazy { Radio(this) }
+    val free by lazy {
+        fun read(name: String) = assets.open("$name.json").use { it.reader().readText() }
+        FreeContent(read("ucretsiz-filmler"), read("ucretsiz-canli"), read("resmi-kanallar"))
+    }
+    val weather by lazy { WeatherStore(this, MainScope()) }
     val playback by lazy {
         Playback(this, library).also { playback ->
             playback.onStart = { radio.stop() }

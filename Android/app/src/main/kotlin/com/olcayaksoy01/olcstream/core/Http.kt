@@ -8,11 +8,16 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runInterruptible
 import okhttp3.ConnectionSpec
 import okhttp3.OkHttpClient
+import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
 
 interface Fetcher {
     /** Yanıtı akış olarak verir: listeler onlarca megabayt olabilir, belleğe metin olarak alınmaz. */
     suspend fun <T> fetch(url: String, read: (InputStream) -> T): T
+
+    /** Başlık isteyen servisler için. `body` verilirse JSON olarak gönderilir. */
+    suspend fun <T> send(url: String, headers: Map<String, String>, body: String? = null, method: String? = null, read: (InputStream) -> T): T = fetch(url, read)
 }
 
 object Http : Fetcher {
@@ -25,9 +30,14 @@ object Http : Fetcher {
         .connectionSpecs(listOf(ConnectionSpec.COMPATIBLE_TLS, ConnectionSpec.CLEARTEXT))
         .build()
 
-    override suspend fun <T> fetch(url: String, read: (InputStream) -> T): T = runInterruptible(Dispatchers.IO) {
+    override suspend fun <T> fetch(url: String, read: (InputStream) -> T): T = send(url, emptyMap(), read = read)
+
+    override suspend fun <T> send(url: String, headers: Map<String, String>, body: String?, method: String?, read: (InputStream) -> T): T = runInterruptible(Dispatchers.IO) {
         val request = try {
-            Request.Builder().url(url).header("User-Agent", USER_AGENT).build()
+            Request.Builder().url(url).header("User-Agent", USER_AGENT).apply {
+                for ((name, value) in headers) header(name, value)
+                if (body != null || method != null) method(method ?: "POST", body?.toRequestBody("application/json".toMediaType()) ?: if (method == "GET" || method == "HEAD") null else ByteArray(0).toRequestBody())
+            }.build()
         } catch (_: IllegalArgumentException) {
             throw SourceException("Adres geçersiz.")
         }

@@ -96,10 +96,10 @@ private fun SettingsPage(title: String, navigator: Navigator, content: @Composab
 }
 
 @Composable
-private fun Hint(text: String) = Text(text, Modifier.padding(horizontal = 4.dp), fontSize = 13.sp, lineHeight = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+fun Hint(text: String) = Text(text, Modifier.padding(horizontal = 4.dp), fontSize = 13.sp, lineHeight = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
 @Composable
-private fun SwitchRow(title: String, isOn: Boolean, change: (Boolean) -> Unit) {
+fun SwitchRow(title: String, isOn: Boolean, change: (Boolean) -> Unit) {
     FramedCard(onClick = { change(!isOn) }) {
         Text(title, Modifier.weight(1f))
         Switch(isOn, null)
@@ -137,6 +137,7 @@ fun SettingsScreen(app: OlcStreamApp, navigator: Navigator) {
         ListTitle("Listeler")
         SwitchRow("Yetişkin kategorilerini gizle", settings.hidesAdult) { on -> app.library.update { it.copy(hidesAdult = on) } }
 
+        CountRow("Hava durumu", null) { navigator.open(Page.WeatherSettings) }
         CountRow("Çocuk modu", null) { navigator.open(Page.ChildSettings) }
 
         ListTitle("Görünüm")
@@ -330,7 +331,7 @@ fun ImportScreen(app: OlcStreamApp, navigator: Navigator) {
         app.library.scope.launch {
             message = try {
                 val backup = withContext(Dispatchers.Default) { PhoneBackup.open(file, password) }
-                val added = app.library.restore(backup)
+                val added = app.library.restore(backup).also { app.weather.restore(backup.settings) }
                 password = ""
                 listOfNotNull(
                     "Yedek yüklendi.", if (added > 0) "$added hesap eklendi." else "Hesapların zaten ekliydi.",
