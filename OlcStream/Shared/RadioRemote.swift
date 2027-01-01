@@ -110,7 +110,7 @@ struct RadioTour: Codable, Equatable, Sendable {
     static let account = "iptv"
     static let turkey = "turkiye"
     static let world = "dunya"
-    /// Her radyo rastgele bir süre çalar.
+    /// Süre yerine çalan şarkının bitmesi beklenir.
     static let automatic = 0
 
     /// Yukarıdaki listelerden biri veya bir müzik türünün adı (`RadioGenre`).
