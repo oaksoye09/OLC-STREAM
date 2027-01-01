@@ -12,11 +12,11 @@ class FilmSeries(val id: String, val title: String, val films: List<MediaItem>) 
         private const val LIMIT = 40
 
         /** En çok filmi olan başta. Kanallar sayılmaz. */
-        fun all(items: List<MediaItem>, title: (MediaItem) -> ProviderTitle = { ProviderTitle.of(it.name) }): List<FilmSeries> {
+        fun all(items: List<MediaItem>): List<FilmSeries> {
             val groups = HashMap<String, MutableList<Film>>()
             for (item in items) {
                 if (item.kind == MediaKind.Live) continue
-                val film = Film(item, title(item))
+                val film = Film(item, ProviderTitle.of(item.name))
                 if (film.key.isNotEmpty()) groups.getOrPut(film.key) { ArrayList(2) } += film
             }
             return groups.mapNotNull { (key, members) ->
@@ -24,8 +24,13 @@ class FilmSeries(val id: String, val title: String, val films: List<MediaItem>) 
                 val kept = once(members)
                 if (kept.size > LIMIT || kept.distinctBy { it.nameKey }.size < 2) return@mapNotNull null
                 FilmSeries(key, title(members), ordered(kept).map { it.item })
-            }.sortedWith(compareByDescending<FilmSeries> { it.films.size }.thenBy { it.title.searchKey })
+            }.sortedWith(order)
         }
+
+        val order: Comparator<FilmSeries> = compareByDescending<FilmSeries> { it.films.size }.thenBy { it.title.searchKey }
+
+        /** Öğenin serisi. Seriye giremeyecek olanda boştur. */
+        internal fun key(item: MediaItem, title: ProviderTitle): String = Film(item, title).key
 
         /** Hesaplar aynı filmi başka türlü yazar: "Orumcek Adam 2", "Örümcek Adam 2: Doktor Ahtapot (2004)". */
         private fun once(members: List<Film>): List<Film> {

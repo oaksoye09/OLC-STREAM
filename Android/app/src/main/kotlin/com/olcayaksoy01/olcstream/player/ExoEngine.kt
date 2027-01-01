@@ -1,5 +1,6 @@
 package com.olcayaksoy01.olcstream.player
 import android.content.Context
+import com.olcayaksoy01.olcstream.isSmall
 import android.graphics.Typeface
 import android.os.Build
 import android.view.ViewGroup
@@ -54,7 +55,10 @@ class ExoEngine(private val context: Context, private val listener: Engine.Liste
                 options.stability == Stability.Low -> setBufferDurationsMs(5_000, 20_000, 500, 1_000)
                 else -> setBufferDurationsMs(15_000, 50_000, 1_000, 2_500)
             }
-        }.build())
+            // Varsayılan ön bellek 130 MB'a çıkar, küçük televizyonda uygulamanın bütün belleği o kadardır.
+            if (context.isSmall) setTargetBufferBytes(28 shl 20).setPrioritizeTimeOverSizeThresholds(false)
+            build()
+        })
         .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(), holdsFocus)
         // Ekran kapalıyken de ses sürsün.
         .setWakeMode(if (options.playsLocked) C.WAKE_MODE_NETWORK else C.WAKE_MODE_NONE)

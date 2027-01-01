@@ -27,6 +27,20 @@ val String.searchKey: String
         return result.toString()
     }
 
+/** Her harfin `searchKey` içindeki karşılığı. Ötesindeki harfler tek tek ayrıştırılır. */
+private val folded = CharArray(0x250) { code -> code.toChar().toString().let { if (code < 128) it.lowercase(Locale.ROOT) else Normalizer.normalize(it.replace('ı', 'i').replace('İ', 'I'), Normalizer.Form.NFD).lowercase(Locale.ROOT) }[0] }
+
+/** `searchKey` içinde `word` geçiyor mu. Yüz binlerce adda metin kurmadan bakar. `word` de bir `searchKey` olmalı. */
+fun String.hasKey(word: String): Boolean {
+    if (any { it.code >= folded.size }) return word in searchKey
+    for (start in 0..length - word.length) {
+        var index = 0
+        while (index < word.length && folded[this[start + index].code] == word[index]) index++
+        if (index == word.length) return true
+    }
+    return false
+}
+
 /** Noktalama, büyük harf ve aksan farkını yok sayan ad. */
 val String.titleKey: String get() = searchKey.filter { it.isLetterOrDigit() }
 

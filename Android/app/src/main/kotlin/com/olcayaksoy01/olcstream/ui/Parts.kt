@@ -1,5 +1,4 @@
 package com.olcayaksoy01.olcstream.ui
-
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -27,7 +26,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.HourglassTop
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -115,6 +116,13 @@ fun Artwork(url: String?, name: String, modifier: Modifier, scale: ContentScale 
 @Composable
 fun ChannelLogo(url: String?, name: String, size: Dp = 46.dp) =
     Artwork(url, name, Modifier.size(size).clip(RoundedCornerShape(10.dp)).let { it }, ContentScale.Fit)
+
+/** Arkada iş sürüyor. Televizyonda durur: dönen halka zayıf işlemciye bütün ekranı sürekli yeniden çizdirir. */
+@Composable
+fun Busy() {
+    if (LocalIsTv.current) Icon(Icons.Rounded.HourglassTop, "Yenileniyor", Modifier.padding(12.dp).size(22.dp), MaterialTheme.colorScheme.onSurfaceVariant)
+    else CircularProgressIndicator(Modifier.padding(12.dp).size(22.dp), strokeWidth = 2.dp)
+}
 
 /** Afiş kaydırdıkça yeniden kurulur, adı her seferinde baştan ayıklanmasın. */
 private val titles = object : android.util.LruCache<String, ProviderTitle>(1_000) { override fun create(key: String) = ProviderTitle.of(key) }

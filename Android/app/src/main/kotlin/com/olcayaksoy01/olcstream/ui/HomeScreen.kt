@@ -88,7 +88,7 @@ fun HomeScreen(app: OlcStreamApp, navigator: Navigator) {
     val showsCards = !LocalIsTv.current
     Column(Modifier.fillMaxSize()) {
         TopBar("Ana sayfa") {
-            if (isRefreshing) CircularProgressIndicator(Modifier.padding(12.dp).size(22.dp), strokeWidth = 2.dp)
+            if (isRefreshing) Busy()
             else if (accounts.isNotEmpty()) BarButton(Icons.Rounded.Refresh, "Listeleri yenile") { library.refresh() }
             BarButton(Icons.Rounded.Search, "Ara") { navigator.open(Page.Search) }
             BarButton(Icons.Rounded.Settings, "Ayarlar") { navigator.open(Page.Settings) }

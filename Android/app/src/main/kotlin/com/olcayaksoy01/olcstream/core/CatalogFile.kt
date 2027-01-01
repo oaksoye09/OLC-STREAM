@@ -13,7 +13,8 @@ import java.util.zip.InflaterInputStream
 object CatalogFile {
     private const val VERSION = 1
 
-    fun write(file: File, catalog: RawCatalog) {
+    /** İçerik diskteki ile aynıysa dosyaya dokunmaz ve `false` verir. */
+    fun write(file: File, catalog: RawCatalog): Boolean {
         val temporary = File(file.path + ".yeni")
         temporary.outputStream().use { raw ->
             DataOutputStream(DeflaterOutputStream(raw, Deflater(Deflater.BEST_SPEED), 1 shl 16).buffered(1 shl 16)).use { out ->
@@ -28,7 +29,17 @@ object CatalogFile {
                 }
             }
         }
+        if (isSame(temporary, file)) { temporary.delete(); return false }
         if (!temporary.renameTo(file)) throw IOException("Liste kaydedilemedi")
+        return true
+    }
+
+    private fun isSame(one: File, other: File): Boolean {
+        if (!other.exists() || one.length() != other.length()) return false
+        one.inputStream().buffered(1 shl 16).use { first -> other.inputStream().buffered(1 shl 16).use { second ->
+            while (true) { val byte = first.read(); if (byte != second.read()) return false; if (byte < 0) return true }
+        } }
+        @Suppress("UNREACHABLE_CODE") return true
     }
 
     fun read(file: File, account: String): RawCatalog? {

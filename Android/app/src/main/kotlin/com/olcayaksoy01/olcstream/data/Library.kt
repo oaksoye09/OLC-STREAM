@@ -1,4 +1,5 @@
 package com.olcayaksoy01.olcstream.data
+import com.olcayaksoy01.olcstream.isSmall
 import android.content.Context
 import android.content.SharedPreferences
 import com.olcayaksoy01.olcstream.core.Account
@@ -6,9 +7,11 @@ import com.olcayaksoy01.olcstream.core.AccountRecord
 import com.olcayaksoy01.olcstream.core.AccountStatus
 import com.olcayaksoy01.olcstream.core.Catalog
 import com.olcayaksoy01.olcstream.core.CatalogFile
+import com.olcayaksoy01.olcstream.core.Category
 import com.olcayaksoy01.olcstream.core.ChosenDns
 import com.olcayaksoy01.olcstream.core.Details
 import com.olcayaksoy01.olcstream.core.FilmFeed
+import com.olcayaksoy01.olcstream.core.Gathered
 import com.olcayaksoy01.olcstream.core.Http
 import com.olcayaksoy01.olcstream.core.LiveGroup
 import com.olcayaksoy01.olcstream.core.M3u
@@ -40,12 +43,15 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
@@ -248,9 +254,15 @@ class Library private constructor(context: Context) {
     }
     /** Gizliler de içinde, hesaplardaki bütün kategoriler. */
     fun categories(kind: MediaKind): List<Pair<String, String>> =
-        mutableAccounts.value.filter { !it.isHidden }.flatMap { account -> raw[account.id to kind]?.categories.orEmpty().map { (it.name.categoryKey ?: "${account.id}/${it.id}") to it.name } }.distinctBy { it.first }
+        mutableAccounts.value.filter { !it.isHidden }.flatMap { account -> held[account.id to kind]?.categories.orEmpty().map { (it.name.categoryKey ?: "${account.id}/${it.id}") to it.name } }.distinctBy { it.first }
 
-    private val raw = ConcurrentHashMap<Pair<String, MediaKind>, RawCatalog>()
+    /** Hesabın diskteki listesinin özeti. Listenin kendisi bellekte ikinci kez durmaz, gerektikçe diskten okunur. */
+    private class Held(val categories: List<Category>, val count: Int)
+    private val held = ConcurrentHashMap<Pair<String, MediaKind>, Held>()
+    /** Belleği az televizyonda listeler birer birer okunur ve kurulur, yoksa sistem uygulamayı kapatır. */
+    private val isSmall = context.isSmall
+    private val gate = Semaphore(if (isSmall) 1 else MediaKind.entries.size)
+    private val downloads = Semaphore(if (isSmall) 1 else 8)
     private val rebuilding = Mutex()
     private var refreshing: Job? = null
 
@@ -264,18 +276,19 @@ class Library private constructor(context: Context) {
             withContext(Dispatchers.IO) {
                 val stored = vault.read()?.let { decode(it, ListSerializer(Account.serializer())) }.orEmpty()
                 mutableAccounts.value = stored
-                // Okunan bölüm ötekileri beklemeden görünür, aynı adlılar ve seriler ardından birleşir.
-                rebuilding.withLock {
-                    coroutineScope {
-                        for (kind in MediaKind.entries) launch {
-                            stored.map { account -> async { CatalogFile.read(file(account.id, kind), account.id)?.let { raw[account.id to kind] = it } } }.awaitAll()
-                            withContext(Dispatchers.Default) { catalogs.getValue(kind).value = merged(kind, isQuick = true) }
-                        }
+            }
+            // Okunan bölüm ötekileri beklemeden görünür, aynı adlılar ve seriler ardından birleşir.
+            rebuilding.withLock {
+                withContext(Dispatchers.IO) {
+                    val gathered = coroutineScope {
+                        MediaKind.entries.map { kind -> async { gate.withPermit { kind to gather(kind).also { catalogs.getValue(kind).value = it.quick() } } } }.awaitAll()
                     }
+                    isReady.value = true
+                    coroutineScope { for ((kind, list) in gathered) launch { gate.withPermit { unhurried(true) { catalogs.getValue(kind).value = list.full() } } } }
                 }
             }
-            isReady.value = true
-            rebuild()
+            // Zayıf televizyonda açılışta gezinmek yenilemeden önce gelir.
+            if (isSmall && held.isNotEmpty()) delay(60_000)
             refreshIfStale()
         }
     }
@@ -315,11 +328,12 @@ class Library private constructor(context: Context) {
         refreshing?.join()
 
         fun id(text: String) = ids[text.substringBefore('/')]?.let { it + "/" + text.substringAfter('/') }
+        val lists = HashMap<Pair<String, MediaKind>, Map<String, MediaItem>>()
         fun here(item: MediaItem): MediaItem? {
             val account = ids[item.account] ?: return null
             if (item.remoteId != 0) return item.copy(id = id(item.id)!!, account = account)
             // M3U listesindeki adres yedeğe yazılmaz, aynı adlı öğe yeni alınan listede aranır.
-            return raw[account to item.kind]?.items?.firstOrNull { it.name == item.name }
+            return lists.getOrPut(account to item.kind) { CatalogFile.read(file(account, item.kind), account)?.items.orEmpty().associateBy { it.name } }[item.name]
         }
         val favorites = backup.favorites.mapNotNull(::here)
         val recents = backup.recents.mapNotNull(::here)
@@ -370,7 +384,7 @@ class Library private constructor(context: Context) {
         mutableProgress.update { list -> list.filter { it.item.account != account.id } }
         saveHistory()
         saveAccounts()
-        withContext(Dispatchers.IO) { MediaKind.entries.forEach { raw.remove(account.id to it); file(account.id, it).delete() }; playlistFile(account.id).delete() }
+        withContext(Dispatchers.IO) { MediaKind.entries.forEach { held.remove(account.id to it); file(account.id, it).delete() }; playlistFile(account.id).delete() }
         rebuild()
     }
 
@@ -387,7 +401,7 @@ class Library private constructor(context: Context) {
 
     fun account(id: String): Account? = mutableAccounts.value.firstOrNull { it.id == id }
 
-    fun count(account: Account, kind: MediaKind): Int = raw[account.id to kind]?.items?.size ?: 0
+    fun count(account: Account, kind: MediaKind): Int = held[account.id to kind]?.count ?: 0
 
     suspend fun status(account: Account): AccountStatus = Xtream(account).authenticate()
 
@@ -409,18 +423,18 @@ class Library private constructor(context: Context) {
     fun refresh() {
         if (refreshing?.isActive == true || mutableAccounts.value.isEmpty()) return
         // İlk listeler ekranda beklenir, sonraki yenilemeler arkada acele etmeden yapılır.
-        refreshing = scope.launch(if (raw.isEmpty()) EmptyCoroutineContext else Quiet) {
+        refreshing = scope.launch(if (held.isEmpty()) EmptyCoroutineContext else Quiet) {
             isRefreshing.value = true
             try {
                 val accounts = mutableAccounts.value.filter { !it.isHidden }
                 val failures = coroutineScope {
                     accounts.map { account ->
-                        async { account.id to try { download(account); null } catch (error: SourceException) { error.message } }
+                        async { downloads.withPermit { account.id to try { download(account); null } catch (error: SourceException) { error.message } } }
                     }.awaitAll()
                 }
                 problems.value = failures.mapNotNull { (id, message) -> message?.let { id to it } }.toMap()
                 if (failures.any { it.second == null }) preferences.edit().putLong("yenilendi", System.currentTimeMillis()).apply()
-                if (hasNews) rebuild()
+                rebuild(MediaKind.entries.filter(news::contains))
             } finally {
                 isRefreshing.value = false
             }
@@ -457,33 +471,34 @@ class Library private constructor(context: Context) {
 
     private fun keep(account: Account, kind: MediaKind, catalog: RawCatalog) {
         // Sunucu arada boş yanıt verir, eldeki liste onunla silinmez.
-        if (catalog.items.isEmpty() && raw[account.id to kind]?.items?.isNotEmpty() == true) return
-        // Değişmeyen liste yeniden yazılmaz ve ekrandakiler baştan kurulmaz.
-        if (raw[account.id to kind] == catalog) return
-        hasNews = true
-        raw[account.id to kind] = catalog
-        CatalogFile.write(file(account.id, kind), catalog)
+        if (catalog.items.isEmpty() && (held[account.id to kind]?.count ?: 0) > 0) return
+        held[account.id to kind] = Held(catalog.categories, catalog.items.size)
+        // Değişmeyen liste için ekrandakiler baştan kurulmaz.
+        if (CatalogFile.write(file(account.id, kind), catalog)) news += kind
     }
 
-    /** Son kurulumdan beri bir liste değişti. */
-    @Volatile private var hasNews = false
+    /** Son kurulumdan beri listesi değişen bölümler. */
+    private val news = ConcurrentHashMap.newKeySet<MediaKind>()
 
-    private suspend fun rebuild() = rebuilding.withLock {
+    private suspend fun rebuild(kinds: List<MediaKind> = MediaKind.entries) = rebuilding.withLock {
         withContext(Dispatchers.Default) {
-            hasNews = false
             val isQuiet = currentCoroutineContext()[QuietKey] != null
-            coroutineScope { for ((kind, flow) in catalogs) launch { unhurried(isQuiet) { flow.value = merged(kind) } } }
+            news -= kinds.toSet()
+            coroutineScope { for (kind in kinds) launch { gate.withPermit { unhurried(isQuiet) { catalogs.getValue(kind).value = gather(kind).full() } } } }
         }
     }
 
-    private fun merged(kind: MediaKind, isQuick: Boolean = false): Catalog {
+    private fun gather(kind: MediaKind): Gathered {
         val child = mutableChild.value
         val rules = mutableRules.value
         val isLocked = rules.hasLocks && !mutableUnlocked.value
-        return Catalog.merge(
-            kind, mutableAccounts.value.filter { !it.isHidden }.mapNotNull { account -> raw[account.id to kind]?.let { account.id to it } }, mutableSettings.value.hidesAdult,
-            if (child.isOn) child.categories[kind].orEmpty() else null,
-            rules.hidden[kind].orEmpty() + if (isLocked) rules.locked[kind].orEmpty() else emptySet(), rules.order[kind].orEmpty(), isQuick)
+        return Gathered.of(
+            kind,
+            mutableAccounts.value.filter { !it.isHidden }.asSequence().mapNotNull { account ->
+                CatalogFile.read(file(account.id, kind), account.id)?.let { held[account.id to kind] = Held(it.categories, it.items.size); account.id to it }
+            },
+            mutableSettings.value.hidesAdult, if (child.isOn) child.categories[kind].orEmpty() else null,
+            rules.hidden[kind].orEmpty() + if (isLocked) rules.locked[kind].orEmpty() else emptySet(), rules.order[kind].orEmpty())
     }
 
     private fun playlistFile(account: String) = File(folder, "liste-$account.m3u")

@@ -141,7 +141,7 @@ fun LiveScreen(app: OlcStreamApp, navigator: Navigator, isFull: Boolean, openWin
     val list: @Composable (Modifier, Boolean) -> Unit = { modifier, showsPlayer ->
         Column(modifier) {
             if (!showsPlayer) TopBar("Canlı") {
-                if (isRefreshing) CircularProgressIndicator(Modifier.padding(12.dp).width(22.dp).height(22.dp), strokeWidth = 2.dp)
+                if (isRefreshing) Busy()
                 else BarButton(Icons.Rounded.Refresh, "Listeleri yenile") { library.refresh() }
                 BarButton(Icons.Rounded.GridView, "Çoklu ekran") { navigator.open(Page.Screens) }
                 BarButton(Icons.Rounded.CalendarViewDay, "TV rehberi") { navigator.open(Page.Guide) }

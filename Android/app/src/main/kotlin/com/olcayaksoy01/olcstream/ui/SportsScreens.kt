@@ -125,7 +125,7 @@ fun SportsScreen(app: OlcStreamApp, navigator: Navigator) {
     fun channel(match: SportsMatch) = state.channels[match.id]?.firstOrNull()?.first?.name ?: match.broadcasters.joinToString { it.name }.ifEmpty { null }
     fun List<SportsMatch>.chosen() = filter { kind == null || it.kind == kind }
     SportsPageFrame("Spor radarı", navigator, {
-        if (state.isLoading) CircularProgressIndicator(Modifier.padding(12.dp).size(22.dp), strokeWidth = 2.dp) else BarButton(Icons.Rounded.Refresh, "Yenile") { app.sports.refresh(isForced = true) }
+        if (state.isLoading) Busy() else BarButton(Icons.Rounded.Refresh, "Yenile") { app.sports.refresh(isForced = true) }
         BarButton(Icons.Rounded.Settings, "Takımlar ve ligler") { navigator.open(Page.SportsSettings) }
     }) {
         item("dal") {

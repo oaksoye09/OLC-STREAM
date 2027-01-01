@@ -132,7 +132,7 @@ fun RadioBar(app: OlcStreamApp, state: RadioState, endsAtBottom: Boolean) {
                     if (state.hasFailed) "Bu radyo şu an açılmıyor" else state.song ?: if (state.isLoading) "Bağlanıyor" else if (state.isPlaying) "Çalıyor" else "Durdu",
                     fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            if (state.isLoading) CircularProgressIndicator(Modifier.padding(12.dp).size(22.dp), strokeWidth = 2.dp)
+            if (state.isLoading) Busy()
             else BarButton(if (state.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, if (state.isPlaying) "Durdur" else "Çal", onClick = app.radio::toggle)
             BarButton(Icons.Rounded.Close, "Radyoyu kapat", onClick = app.radio::stop)
         }

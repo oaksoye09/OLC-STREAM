@@ -173,7 +173,7 @@ fun OnAirScreen(app: OlcStreamApp, navigator: Navigator) {
     val others = channels.filter { it.id !in playing }
     val stars = favorites.mapTo(HashSet()) { it.id }
     Column(Modifier.fillMaxSize()) {
-        TopBar("Oynayan filmler", navigator::back) { if (!isDone && channels.isNotEmpty()) CircularProgressIndicator(Modifier.padding(12.dp).size(22.dp), strokeWidth = 2.dp) }
+        TopBar("Oynayan filmler", navigator::back) { if (!isDone && channels.isNotEmpty()) Busy() }
         if (channels.isEmpty()) { Notice(Icons.Rounded.Movie, "Film kanalı bulunamadı", "Hesaplarında film ve dizi kanalı olunca burada çıkar.", Modifier.fillMaxSize()); return@Column }
         LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (films.isNotEmpty()) item("akis") { ListTitle("Yayın akışına göre") }

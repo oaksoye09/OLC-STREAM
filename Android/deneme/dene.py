@@ -459,7 +459,7 @@ def tv_steps():
         if text == "ali": shot("tv-hesap")
         press(DOWN); hide_keyboard()
     go(DOWN, "Kaydet", 2); press(OK)
-    find("Yeni eklenen filmler", 40)
+    find("Ne izlemeli", 40)
     print("✓ kumandayla hesap eklendi, kumanda:", on("Film"))
     shot("tv-ana-sayfa")
     press(LEFT); go(DOWN, "^Canlı"); press(OK)

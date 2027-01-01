@@ -3,6 +3,7 @@ import android.app.Application
 import android.content.Context
 import coil3.ImageLoader
 import coil3.disk.DiskCache
+import coil3.memory.MemoryCache
 import coil3.PlatformContext
 import okio.Path.Companion.toOkioPath
 import coil3.SingletonImageLoader
@@ -101,6 +102,7 @@ class OlcStreamApp : Application(), SingletonImageLoader.Factory {
 
     // İlk sürümün önbelleğinde harita yerine engel resimleri kalmıştır, klasörün adı bu yüzden değişti.
     override fun newImageLoader(context: PlatformContext) = ImageLoader.Builder(context)
+        .memoryCache { MemoryCache.Builder().maxSizePercent(context, if (isSmall) 0.08 else 0.2).build() }
         .diskCache { DiskCache.Builder().directory(cacheDir.resolve("resimler").toOkioPath()).build() }
         .components { add(OkHttpNetworkFetcherFactory(callFactory = { images })) }.crossfade(!isTelevision())
         // Televizyonda afiş yarı bellekle çizilir, saydamlığı olmayan resimde fark görülmez.
@@ -108,5 +110,8 @@ class OlcStreamApp : Application(), SingletonImageLoader.Factory {
 
     private companion object { val NAMED_HOSTS = listOf("openstreetmap.org", "wikimedia.org", "rainviewer.com") }
 }
+
+/** Belleği az cihaz, çoğu ucuz televizyon. Listeler, afişler ve oynatıcının ön belleği burada küçük tutulur, yoksa sistem uygulamayı kapatır. */
+val Context.isSmall: Boolean get() = (getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager).let { it.isLowRamDevice || it.largeMemoryClass <= 256 }
 
 val Context.app get() = applicationContext as OlcStreamApp

@@ -15,8 +15,9 @@ class Catalog private constructor(
     /** Kategori adlarında geçen platformlar ve kategorileri. Binlerce adın ayıklanması uzun sürer, ekranda değil burada yapılır. */
     val platforms: Map<Platform, List<Section>>,
     private val variants: Map<String, List<MediaItem>>,
-    private val byId: Map<String, MediaItem>,
-    private val searchable: List<Pair<String, MediaItem>>,
+    private val byId: ItemTable,
+    /** Listede görünen bütün öğeler. */
+    private val listed: List<MediaItem>,
 ) {
     class Section(val id: String, val title: String, val items: List<MediaItem>)
 
@@ -37,66 +38,58 @@ class Catalog private constructor(
     fun search(query: String, limit: Int = 200): List<MediaItem> {
         val words = query.searchKey.split(' ').filter { it.isNotEmpty() }
         if (words.isEmpty()) return emptyList()
-        return searchable.asSequence().filter { (key, _) -> words.all { it in key } }.map { it.second }.take(limit).toList()
+        return listed.asSequence().filter { item -> words.all { item.name.hasKey(it) } }.take(limit).toList()
     }
 
     companion object {
-        val Empty = Catalog(emptyList(), emptyList(), emptyList(), emptyList(), emptyList(), emptyMap(), emptyMap(), emptyMap(), emptyList())
+        val Empty = Catalog(emptyList(), emptyList(), emptyList(), emptyList(), emptyList(), emptyMap(), emptyMap(), ItemTable(emptyList()), emptyList())
 
-        fun merge(kind: MediaKind, sources: List<Pair<String, RawCatalog>>, hidesAdult: Boolean = false, /** Çocuk modunda görünecek kategoriler. */ only: Set<String>? = null,
-                  hidden: Set<String> = emptySet(), /** Kullanıcının dizdiği kategoriler, kalanlar arkalarından gelir. */ order: List<String> = emptyList(),
-                  /** Yalnızca kategoriler ve yeniler. Aynı adlıları birleştirmek ve serileri bulmak televizyonda uzun sürer, ekran onları beklemez. */
-                  isQuick: Boolean = false): Catalog {
-            /** Adları ayıklamak işin en uzun yeridir, her ad bir kez ayıklanır. */
-            val parsed = HashMap<String, ProviderTitle>()
-            fun title(item: MediaItem) = parsed.getOrPut(item.name) { ProviderTitle.of(item.name) }
-            val names = LinkedHashMap<String, String>()
-            val items = ArrayList<MediaItem>(sources.sumOf { it.second.items.size })
-            val known = HashSet<String>()
-            for ((account, raw) in sources) {
-                val merged = HashMap<String, String>()
-                val skipped = HashSet<String>()
-                for (category in raw.categories) {
-                    val id = category.name.categoryKey ?: "$account/${category.id}"
-                    if ((hidesAdult && category.name.isAdultCategory) || id in hidden || (only != null && id !in only)) { skipped += category.id; continue }
-                    merged[category.id] = id
-                    names.putIfAbsent(id, category.name)
-                }
-                for (item in raw.items) {
-                    // Sunucu aynı içeriği birkaç kategoride verebilir, listede aynı kimlik iki kez olamaz.
-                    if (item.category in skipped || (only != null && item.category !in merged) || !known.add(item.id)) continue
-                    items += item.copy(category = merged[item.category] ?: UNCATEGORIZED)
-                }
-            }
+        fun merge(kind: MediaKind, sources: List<Pair<String, RawCatalog>>, hidesAdult: Boolean = false, only: Set<String>? = null, hidden: Set<String> = emptySet(), order: List<String> = emptyList()) =
+            Gathered.of(kind, sources.asSequence(), hidesAdult, only, hidden, order).full()
+
+        internal fun build(kind: MediaKind, names: Map<String, String>, items: List<MediaItem>, order: List<String>, isQuick: Boolean): Catalog {
             if (items.isEmpty()) return Empty
-            val variants = if (isQuick) emptyMap() else if (kind == MediaKind.Live) sameChannels(items, names) else sameTitles(items, ::title)
-            /** Aynı kanal veya film listede bir kez görünür. */
+            val isLive = kind == MediaKind.Live
+            // Adları ayıklamak işin en uzun yeridir. Her ad bir kez ayıklanır, ondan yalnızca özetler kalır.
+            val series = LongArray(if (isLive || isQuick) 0 else items.size)
+            val variants = if (isQuick) emptyMap() else if (isLive) sameChannels(items, names) else sameTitles(items, series)
+            /** Aynı kanal veya film listede bir kez ve grubun en iyi üyesiyle görünür: birinci hesapta SD olan kanalın öteki hesaptaki hâli. */
             fun once(list: List<MediaItem>): List<MediaItem> {
+                if (variants.isEmpty()) return list
                 val seen = HashSet<String>()
-                return list.filter { seen.add(variants[it.id]?.first()?.id ?: it.id) }
+                return list.mapNotNull { item -> val group = variants[item.id] ?: return@mapNotNull item; group.first().takeIf { seen.add(it.id) } }
             }
-            /** Satırda grubun en iyi üyesi görünür: birinci hesapta SD olan kanalın öteki hesaptaki hâli. */
-            fun shown(list: List<MediaItem>) = list.map { variants[it.id]?.first() ?: it }
-            val grouped = items.groupBy { it.category }
-            val sections = (names.keys + UNCATEGORIZED).mapNotNull { id ->
-                grouped[id]?.let { Section(id, names[id]?.sharedCategoryName ?: "Diğer", shown(once(it))) }
+            val sections = items.groupBy { it.category }.let { grouped ->
+                (names.keys + UNCATEGORIZED).mapNotNull { id -> grouped[id]?.let { Section(id, names[id]?.sharedCategoryName ?: "Diğer", once(it)) } }
             }
             val listed = once(items)
             val places = order.withIndex().associate { it.value to it.index }
             fun arranged(list: List<Section>) = if (places.isEmpty()) list else list.sortedBy { places[it.id] ?: Int.MAX_VALUE }
+            val own = arranged(sections)
+            /** Türü ve ana kategorisi, grubun hesaptaki ilk üyesinden anlaşılır. */
+            val first = if (variants.isEmpty()) items else HashSet<String>().let { seen -> items.filter { item -> variants[item.id]?.let { seen.add(it.first().id) } ?: true } }
+            fun best(list: List<MediaItem>) = if (variants.isEmpty()) list else list.map { variants[it.id]?.first() ?: it }
             return Catalog(
-                sections = arranged(sections),
-                liveSections = if (kind == MediaKind.Live) arranged(liveSections(listed, names).map { Section(it.id, it.title, shown(it.items)) }) else emptyList(),
-                genres = if (kind == MediaKind.Live) emptyList() else genres(listed, names),
-                newest = listed.filter { it.addedAt > 0 }.sortedByDescending { it.addedAt }.take(60),
-                series = if (kind == MediaKind.Live || isQuick) emptyList() else FilmSeries.all(shown(listed), ::title),
-                platforms = if (kind == MediaKind.Live) emptyMap() else buildMap<Platform, MutableList<Section>> {
-                    for (section in arranged(sections)) for (platform in Platform.all(section.title)) getOrPut(platform) { ArrayList() } += section
+                sections = own,
+                liveSections = if (isLive) arranged(liveSections(first, names).map { Section(it.id, it.title, best(it.items)) }) else emptyList(),
+                genres = if (isLive) emptyList() else genres(first, names),
+                newest = newest(first),
+                series = if (isLive || isQuick) emptyList() else buildList {
+                    series.groups { group -> addAll(FilmSeries.all(once(group.map(items::get)))) }
+                }.sortedWith(FilmSeries.order),
+                platforms = if (isLive) emptyMap() else buildMap<Platform, MutableList<Section>> {
+                    for (section in own) for (platform in Platform.all(section.title)) getOrPut(platform) { ArrayList() } += section
                 },
                 variants = variants,
-                byId = items.associateBy { it.id },
-                searchable = if (isQuick) emptyList() else shown(listed).map { it.name.searchKey to it },
+                byId = ItemTable(items),
+                listed = listed,
             )
+        }
+
+        private fun newest(items: List<MediaItem>): List<MediaItem> {
+            val dates = LongArray(items.size) { items[it].addedAt }.also { it.sort() }
+            val limit = maxOf(1L, if (dates.size > 60) dates[dates.size - 60] else 1L)
+            return items.filter { it.addedAt >= limit }.sortedByDescending { it.addedAt }.take(60)
         }
 
         private fun liveSections(items: List<MediaItem>, names: Map<String, String>): List<Section> {
@@ -132,39 +125,115 @@ class Catalog private constructor(
         private fun sameChannels(items: List<MediaItem>, names: Map<String, String>): Map<String, List<MediaItem>> {
             val countries = names.mapValues { it.value.countryPrefix }
             val filmOnly = names.filterValues { LiveGroup.candidates(it) == listOf(LiveGroup.Movies) }.keys
-            return group(items) { item ->
-                val key = item.name.channelKey ?: return@group null
+            val keys = LongArray(items.size) { index ->
+                val item = items[index]
+                val key = item.name.channelKey ?: return@LongArray 0
                 val account = if (item.category in filmOnly && LiveGroup.isMadeByProvider(item.name)) item.account else ""
-                "${countries[item.category].orEmpty()}|$account|$key"
-            }.values.flatMap { group ->
-                val (low, good) = group.partition { it.quality == StreamQuality.Standard }
-                (good + low).let { sorted -> sorted.map { it.id to sorted } }
-            }.toMap()
-        }
-
-        /** Hesaplardaki aynı film ve diziler. Yıllar bir yıldan fazla ayrıysa aynı adlı başka yapımlardır. */
-        private fun sameTitles(items: List<MediaItem>, title: (MediaItem) -> ProviderTitle): Map<String, List<MediaItem>> {
+                "${countries[item.category].orEmpty()}|$account|$key".digest()
+            }
             val result = HashMap<String, List<MediaItem>>()
-            for (entries in group(items) { title(it).name.titleKey.ifEmpty { null } }.values) {
-                val (dated, undated) = entries.partition { title(it).year != null }
-                val groups = ArrayList<MutableList<MediaItem>>()
-                var last = Int.MIN_VALUE
-                for (item in dated.sortedBy { title(it).year }) {
-                    val year = title(item).year!!
-                    if (groups.isNotEmpty() && year - last <= 1) groups.last() += item else groups += mutableListOf(item)
-                    last = year
-                }
-                // Yılı yazmayan, ancak tek bir yapım varsa onunla birleşir.
-                if (groups.size == 1) groups[0] += undated else if (undated.isNotEmpty()) groups += undated.toMutableList()
-                for (group in groups) if (group.size > 1) for (item in group) result[item.id] = group
+            keys.groups { group ->
+                val (low, good) = group.map(items::get).partition { it.quality == StreamQuality.Standard }
+                val sorted = good + low
+                for (item in sorted) result[item.id] = sorted
             }
             return result
         }
 
-        private fun group(items: List<MediaItem>, key: (MediaItem) -> String?): Map<String, List<MediaItem>> {
-            val groups = LinkedHashMap<String, MutableList<MediaItem>>()
-            for (item in items) groups.getOrPut(key(item) ?: continue) { ArrayList(1) } += item
-            return groups.filterValues { it.size > 1 }
+        /** Hesaplardaki aynı film ve diziler. Yıllar bir yıldan fazla ayrıysa aynı adlı başka yapımlardır. */
+        private fun sameTitles(items: List<MediaItem>, /** Her öğenin serisinin özeti buraya yazılır. */ series: LongArray): Map<String, List<MediaItem>> {
+            val years = ShortArray(items.size)
+            val keys = LongArray(items.size) { index ->
+                val title = ProviderTitle.of(items[index].name)
+                years[index] = (title.year ?: 0).toShort()
+                series[index] = FilmSeries.key(items[index], title).let { if (it.isEmpty()) 0 else it.digest() }
+                title.name.titleKey.let { if (it.isEmpty()) 0 else it.digest() }
+            }
+            val result = HashMap<String, List<MediaItem>>()
+            keys.groups { entries ->
+                val (dated, undated) = entries.partition { years[it] > 0 }
+                val groups = ArrayList<MutableList<Int>>()
+                var last = -10
+                for (index in dated.sortedBy { years[it] }) {
+                    val year = years[index].toInt()
+                    if (groups.isNotEmpty() && year - last <= 1) groups.last() += index else groups += mutableListOf(index)
+                    last = year
+                }
+                // Yılı yazmayan, ancak tek bir yapım varsa onunla birleşir.
+                if (groups.size == 1) groups[0] += undated else if (undated.isNotEmpty()) groups += undated.toMutableList()
+                for (group in groups) if (group.size > 1) { val same = group.map(items::get); for (item in same) result[item.id] = same }
+            }
+            return result
         }
     }
+}
+
+/** Hesapların tek listede toplanmış, henüz birleştirilmemiş içeriği. Yüz binlerce kayıt olabilir, televizyonun belleği buna göre hesaplanır. */
+class Gathered private constructor(private val kind: MediaKind, private val names: Map<String, String>, private val items: List<MediaItem>, private val order: List<String>) {
+    /** Yalnızca kategoriler ve yeniler. Aynı adlıları birleştirmek ve serileri bulmak televizyonda uzun sürer, ekran onları beklemez. */
+    fun quick(): Catalog = Catalog.build(kind, names, items, order, isQuick = true)
+
+    fun full(): Catalog = Catalog.build(kind, names, items, order, isQuick = false)
+
+    companion object {
+        /** `sources` sırayla istenir, hepsi aynı anda bellekte durmaz. */
+        fun of(kind: MediaKind, sources: Sequence<Pair<String, RawCatalog>>, hidesAdult: Boolean = false, /** Çocuk modunda görünecek kategoriler. */ only: Set<String>? = null,
+               hidden: Set<String> = emptySet(), /** Kullanıcının dizdiği kategoriler, kalanlar arkalarından gelir. */ order: List<String> = emptyList()): Gathered {
+            val names = LinkedHashMap<String, String>()
+            val items = ArrayList<MediaItem>()
+            for ((account, raw) in sources) {
+                val merged = HashMap<String, String>()
+                val skipped = HashSet<String>()
+                for (category in raw.categories) {
+                    val id = category.name.categoryKey ?: "$account/${category.id}"
+                    if ((hidesAdult && category.name.isAdultCategory) || id in hidden || (only != null && id !in only)) { skipped += category.id; continue }
+                    merged[category.id] = id
+                    names.putIfAbsent(id, category.name)
+                }
+                // Sunucu aynı içeriği birkaç kategoride verebilir, listede aynı kimlik iki kez olamaz. Kimlik hesapla başlar, hesaplar arasında yinelenmez.
+                val known = HashSet<String>()
+                items.ensureCapacity(items.size + raw.items.size)
+                for (item in raw.items) {
+                    if (item.category in skipped || (only != null && item.category !in merged) || !known.add(item.id)) continue
+                    val category = merged[item.category] ?: UNCATEGORIZED
+                    items += if (category == item.category) item else item.copy(category = category)
+                }
+            }
+            return Gathered(kind, names, items, order)
+        }
+    }
+}
+
+/** Kimliğinden öğeyi bulur. Öğe başına birkaç bayt tutar, sözlük onlarca bayt tutardı. */
+class ItemTable(private val items: List<MediaItem>) {
+    private val slots = IntArray((Integer.highestOneBit(maxOf(items.size, 1)) * 4)) { -1 }
+
+    init { for (index in items.indices) { var slot = place(items[index].id); while (slots[slot] >= 0) slot = (slot + 1) and (slots.size - 1); slots[slot] = index } }
+
+    private fun place(id: String): Int { val hash = id.hashCode() * -0x61c88647; return (hash xor (hash ushr 16)) and (slots.size - 1) }
+
+    operator fun get(id: String): MediaItem? {
+        var slot = place(id)
+        while (slots[slot] >= 0) { val item = items[slots[slot]]; if (item.id == id) return item; slot = (slot + 1) and (slots.size - 1) }
+        return null
+    }
+}
+
+/** Metnin 64 bitlik özeti. Yüz binlerce anahtarı saklamak yerine özetleri karşılaştırılır. */
+internal fun String.digest(): Long { var hash = -0x340d631b7bdddcdbL; for (character in this) hash = (hash xor character.code.toLong()) * 0x100000001b3L; return hash }
+
+/** Özeti aynı olanların sıraları, her kümenin içinde küçükten büyüğe. 0 sayılmaz, tek kalanlar verilmez. */
+internal inline fun LongArray.groups(use: (IntArray) -> Unit) {
+    val sorted = copyOf().also { it.sort() }
+    // Yinelenen özetler azdır, yalnızca onların sıraları tutulur.
+    val repeated = HashMap<Long, IntArray>()
+    var index = 0
+    while (index < sorted.size) {
+        var end = index + 1
+        while (end < sorted.size && sorted[end] == sorted[index]) end++
+        if (end - index > 1 && sorted[index] != 0L) repeated[sorted[index]] = IntArray(end - index + 1)
+        index = end
+    }
+    for (place in indices) repeated[this[place]]?.let { it[1 + it[0]++] = place }
+    for (group in repeated.values) use(group.copyOfRange(1, group.size))
 }
