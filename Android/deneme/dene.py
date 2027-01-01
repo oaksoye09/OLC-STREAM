@@ -470,6 +470,8 @@ def go(key, pattern, limit=8):
 def phone_sends():
     """iPhone'daki "Televizyona gönder"in yaptığını yapar: duyurulan alıcıya bağlanıp yayın açtırır."""
     import json, socket, ssl, struct
+    # Önceki açılışların kapanmış kapıları kayıtta kalmasın.
+    adb("logcat", "-b", "main", "-c"); restart()
     end = time.time() + 40
     while not (ports := re.findall(r"Alıcı hazır: (\d+)", adb("logcat", "-d", "-s", "OlcStream").decode(errors="replace"))):
         assert time.time() < end, "Televizyon kendini ağda duyurmadı"
