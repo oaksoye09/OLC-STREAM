@@ -339,6 +339,9 @@ class Playback(private val context: Context, private val library: Library) {
                 val engine = engine ?: continue
                 if (opening?.isActive == true) continue
                 if (!state.value.isLive && state.value.hasStarted && engine.duration > 0) mutableTime.value = engine.position to engine.duration
+                if (state.value.status == Status.Playing && state.value.resolution.isEmpty()) engine.resolution.let { size ->
+                    if (size.isNotEmpty()) mutableState.update { it.copy(resolution = size) }
+                }
                 if (++ticks % 20 == 0) saveProgress()
                 val limit = if (state.value.isLive) 12_000 else 30_000
                 if (waitingSince > 0 && now() - waitingSince > limit) {

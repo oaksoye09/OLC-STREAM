@@ -36,7 +36,6 @@ class VlcEngine(private val context: Context, private val listener: Engine.Liste
                 MediaPlayer.Event.Paused -> listener.onPlayingChanged(false)
                 MediaPlayer.Event.Buffering -> if (event.buffering >= 100f) listener.onReady() else listener.onBuffering()
                 MediaPlayer.Event.Vout -> {
-                    player.currentVideoTrack?.let { size = "${it.width}x${it.height}" }
                     listener.onReady()
                     listener.onTracksChanged()
                 }
@@ -51,7 +50,11 @@ class VlcEngine(private val context: Context, private val listener: Engine.Liste
     override val name = "VLC"
     override val position get() = if (startAt > 0) startAt else if (isOpen) player.time.coerceAtLeast(0) else 0
     override val duration get() = if (isOpen) player.length.coerceAtLeast(0) else 0
-    override val resolution get() = size
+    /** VLC boyutu görüntü başladıktan bir süre sonra öğrenir, o yüzden her soruşta bakılır. */
+    override val resolution: String get() {
+        if (isOpen && size.isEmpty()) player.currentVideoTrack?.takeIf { it.width > 0 }?.let { size = "${it.width}x${it.height}" }
+        return size
+    }
 
     override fun open(url: String, startAt: Long, isLive: Boolean) {
         size = ""

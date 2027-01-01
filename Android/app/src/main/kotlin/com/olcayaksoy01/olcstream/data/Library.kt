@@ -51,11 +51,13 @@ data class Progress(
 }
 
 enum class PlayerChoice(val title: String) { Automatic("Otomatik"), Exo("ExoPlayer"), Vlc("VLC") }
-enum class ThemeMode(val title: String) { System("Telefondaki gibi"), Light("Açık"), Dark("Koyu") }
+enum class ThemeMode(val title: String) { System("Cihazdaki gibi"), Light("Açık"), Dark("Koyu") }
 
 data class Settings(
     val player: PlayerChoice = PlayerChoice.Automatic, val theme: ThemeMode = ThemeMode.System, val color: String = "mor",
     val hidesAdult: Boolean = false, val startsChannel: Boolean = true, val playsNext: Boolean = true,
+    /** `null`: cihazın televizyon olup olmadığına bakılır. */
+    val isTv: Boolean? = null,
 )
 
 /** Hesaplar, listeler, favoriler ve geçmiş. Uygulama boyunca tektir. */
@@ -319,6 +321,7 @@ class Library private constructor(context: Context) {
         player = stored("oynatici", PlayerChoice.Automatic), theme = stored("gorunum", ThemeMode.System),
         color = preferences.getString("renk", null) ?: "mor", hidesAdult = preferences.getBoolean("yetiskinGizli", false),
         startsChannel = preferences.getBoolean("kanalBaslat", true), playsNext = preferences.getBoolean("sonrakiBolum", true),
+        isTv = if (preferences.contains("televizyon")) preferences.getBoolean("televizyon", false) else null,
     )
 
     fun update(change: (Settings) -> Settings) {
@@ -326,7 +329,8 @@ class Library private constructor(context: Context) {
         val new = change(old)
         mutableSettings.value = new
         preferences.edit().putString("oynatici", new.player.name).putString("gorunum", new.theme.name).putString("renk", new.color)
-            .putBoolean("yetiskinGizli", new.hidesAdult).putBoolean("kanalBaslat", new.startsChannel).putBoolean("sonrakiBolum", new.playsNext).apply()
+            .putBoolean("yetiskinGizli", new.hidesAdult).putBoolean("kanalBaslat", new.startsChannel).putBoolean("sonrakiBolum", new.playsNext)
+            .apply { new.isTv?.let { putBoolean("televizyon", it) } }.apply()
         if (old.hidesAdult != new.hidesAdult) scope.launch { rebuild() }
     }
 

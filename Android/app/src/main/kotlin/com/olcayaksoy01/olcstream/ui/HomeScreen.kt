@@ -11,7 +11,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
@@ -74,37 +74,37 @@ fun HomeScreen(app: OlcStreamApp, navigator: Navigator) {
                 Column {
                     ShelfTitle("İzlemeye devam et")
                     LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        items(unfinished, key = { it.item.id }) { entry ->
+                        itemsIndexed(unfinished, key = { _, entry -> entry.item.id }) { index, entry ->
                             Poster(
                                 entry.item, Modifier.width(128.dp), entry.fraction, entry.episode?.let { "${entry.season}. sezon $it. bölüm" } ?: "${clock(entry.duration - entry.position)} kaldı",
-                                onLongClick = { library.forget(entry) }) { navigator.open(entry.item) }
+                                onLongClick = { library.forget(entry) }, first = index == 0) { navigator.open(entry.item) }
                         }
                     }
                 }
             }
-            if (recents.isNotEmpty()) item("son") { ChannelShelf("Son izlenen kanallar", recents.take(15), navigator::open) }
+            if (recents.isNotEmpty()) item("son") { ChannelShelf("Son izlenen kanallar", recents.take(15), unfinished.isEmpty(), navigator::open) }
             val channels = favorites.filter { it.kind == MediaKind.Live }
-            if (channels.isNotEmpty()) item("favoriKanal") { ChannelShelf("Favori kanallar", channels, navigator::open) }
+            if (channels.isNotEmpty()) item("favoriKanal") { ChannelShelf("Favori kanallar", channels, false, navigator::open) }
             val titles = favorites.filter { it.kind != MediaKind.Live }
             if (titles.isNotEmpty()) item("favoriler") {
-                PosterShelf("Favoriler", titles, { navigator.open(Page.Shelf(MediaKind.Movie, ShelfKind.Favorites, "", "Favoriler")) }, navigator::open)
+                PosterShelf("Favoriler", titles, { navigator.open(Page.Shelf(MediaKind.Movie, ShelfKind.Favorites, "", "Favoriler")) }, onOpen = navigator::open)
             }
-            item("yeniFilm") { PosterShelf("Yeni eklenen filmler", movies.newest, { navigator.open(Page.Shelf(MediaKind.Movie, ShelfKind.Newest, "", "Yeni eklenen filmler")) }, navigator::open) }
-            item("yeniDizi") { PosterShelf("Yeni eklenen diziler", series.newest, { navigator.open(Page.Shelf(MediaKind.Series, ShelfKind.Newest, "", "Yeni eklenen diziler")) }, navigator::open) }
+            item("yeniFilm") { PosterShelf("Yeni eklenen filmler", movies.newest, { navigator.open(Page.Shelf(MediaKind.Movie, ShelfKind.Newest, "", "Yeni eklenen filmler")) }, unfinished.isEmpty() && recents.isEmpty(), navigator::open) }
+            item("yeniDizi") { PosterShelf("Yeni eklenen diziler", series.newest, { navigator.open(Page.Shelf(MediaKind.Series, ShelfKind.Newest, "", "Yeni eklenen diziler")) }, onOpen = navigator::open) }
             for (genre in movies.genres.take(8)) item("tur${genre.id}") {
-                PosterShelf(genre.title, genre.items, { navigator.open(Page.Shelf(MediaKind.Movie, ShelfKind.Genre, genre.id, genre.title)) }, navigator::open)
+                PosterShelf(genre.title, genre.items, { navigator.open(Page.Shelf(MediaKind.Movie, ShelfKind.Genre, genre.id, genre.title)) }, onOpen = navigator::open)
             }
         }
     }
 }
 
 @Composable
-private fun ChannelShelf(title: String, channels: List<MediaItem>, onOpen: (MediaItem) -> Unit) {
+private fun ChannelShelf(title: String, channels: List<MediaItem>, first: Boolean, onOpen: (MediaItem) -> Unit) {
     Column {
         ShelfTitle(title)
         LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            items(channels, key = { it.id }) { channel ->
-                Column(Modifier.width(104.dp).tap { onOpen(channel) }, horizontalAlignment = Alignment.CenterHorizontally) {
+            itemsIndexed(channels, key = { _, channel -> channel.id }) { index, channel ->
+                Column(Modifier.width(104.dp).tap(first = first && index == 0) { onOpen(channel) }, horizontalAlignment = Alignment.CenterHorizontally) {
                     Artwork(channel.artwork, channel.name, Modifier.width(104.dp).height(70.dp).clip(CardShape), ContentScale.Fit)
                     Text(channel.name, Modifier.padding(4.dp), fontSize = 12.sp, lineHeight = 15.sp, maxLines = 2, minLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
                 }

@@ -7,6 +7,7 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalContext
 import com.olcayaksoy01.olcstream.data.Settings
 import com.olcayaksoy01.olcstream.data.ThemeMode
 
@@ -22,7 +23,8 @@ enum class Tint(val id: String, val title: String, val light: Long, val dark: Lo
 
 @Composable
 fun Settings.isDark() = when (theme) {
-    ThemeMode.System -> isSystemInDarkTheme()
+    // Televizyonlar karanlık odada kullanılır, açıkça seçilmedikçe koyu gelir.
+    ThemeMode.System -> isSystemInDarkTheme() || (isTv ?: LocalContext.current.isTelevision())
     ThemeMode.Light -> false
     ThemeMode.Dark -> true
 }

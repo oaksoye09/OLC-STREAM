@@ -1,5 +1,6 @@
 package com.olcayaksoy01.olcstream.ui
 
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -65,10 +66,10 @@ fun LibraryScreen(app: OlcStreamApp, navigator: Navigator, kind: MediaKind) {
         LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (catalog.genres.isNotEmpty()) {
                 item("turler") { ListTitle("Türler") }
-                items(catalog.genres, key = { "tur" + it.id }) { CountRow(it.title, it.items.size) { navigator.open(Page.Shelf(kind, ShelfKind.Genre, it.id, it.title)) } }
+                items(catalog.genres, key = { "tur" + it.id }) { CountRow(it.title, it.items.size, first = it === catalog.genres.first()) { navigator.open(Page.Shelf(kind, ShelfKind.Genre, it.id, it.title)) } }
             }
             item("kategoriler") { ListTitle("Kategoriler") }
-            items(catalog.sections, key = { "kategori" + it.id }) { CountRow(it.title, it.items.size) { navigator.open(Page.Shelf(kind, ShelfKind.Category, it.id, it.title)) } }
+            items(catalog.sections, key = { "kategori" + it.id }) { CountRow(it.title, it.items.size, first = catalog.genres.isEmpty() && it === catalog.sections.first()) { navigator.open(Page.Shelf(kind, ShelfKind.Category, it.id, it.title)) } }
         }
     }
 }
@@ -99,7 +100,7 @@ fun PosterGrid(list: List<MediaItem>, onOpen: (MediaItem) -> Unit) {
     LazyVerticalGrid(
         GridCells.Adaptive(104.dp), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        items(list, key = { it.id }) { Poster(it) { onOpen(it) } }
+        items(list, key = { it.id }) { Poster(it, first = it === list.first()) { onOpen(it) } }
     }
 }
 
@@ -171,7 +172,7 @@ fun TitleScreen(app: OlcStreamApp, navigator: Navigator, item: MediaItem) {
                     } else {
                         val start = entry?.takeIf { !it.isFinished }?.position ?: 0
                         PlayButton(if (start > 0) "Devam et (${clock(start)})" else "Oynat") { app.playback.playMovie(item, start) }
-                        if (start > 0) OutlinedButton({ app.playback.playMovie(item) }, Modifier.fillMaxWidth()) { Text("Baştan başlat") }
+                        if (start > 0) OutlinedButton({ app.playback.playMovie(item) }, Modifier.fillMaxWidth().tvFocus(RoundedCornerShape(50))) { Text("Baştan başlat") }
                     }
                 }
             }
@@ -183,12 +184,12 @@ fun TitleScreen(app: OlcStreamApp, navigator: Navigator, item: MediaItem) {
             if (isSeries) {
                 if (variants.size > 1) item("hesaplar") {
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        items(variants.size) { index -> FilterChip(index == chosen, { chosen = index }, { Text(library.account(variants[index].account)?.name ?: "Hesap ${index + 1}") }) }
+                        items(variants.size) { index -> FilterChip(index == chosen, { chosen = index }, { Text(library.account(variants[index].account)?.name ?: "Hesap ${index + 1}") }, Modifier.tvFocus(ChipShape)) }
                     }
                 }
                 if (seasons.size > 1) item("sezonlar") {
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        items(seasons, key = { it.number }) { FilterChip(it.number == shownSeason?.number, { season = it.number }, { Text(if (it.number == 0) "Özel" else "${it.number}. sezon") }) }
+                        items(seasons, key = { it.number }) { FilterChip(it.number == shownSeason?.number, { season = it.number }, { Text(if (it.number == 0) "Özel" else "${it.number}. sezon") }, Modifier.tvFocus(ChipShape)) }
                     }
                 }
                 items(shownSeason?.episodes.orEmpty(), key = { "bolum" + it.id }) { episode ->
@@ -209,7 +210,7 @@ fun TitleScreen(app: OlcStreamApp, navigator: Navigator, item: MediaItem) {
 }
 
 @Composable
-private fun PlayButton(title: String, onClick: () -> Unit) = Button(onClick, Modifier.fillMaxWidth().height(50.dp)) {
+private fun PlayButton(title: String, onClick: () -> Unit) = Button(onClick, Modifier.fillMaxWidth().height(50.dp).tvFocus(RoundedCornerShape(50), first = true)) {
     Icon(Icons.Rounded.PlayArrow, null)
     Text(title, Modifier.padding(start = 6.dp), fontSize = 16.sp, maxLines = 1)
 }

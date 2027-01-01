@@ -1,5 +1,8 @@
 package com.olcayaksoy01.olcstream
 
+import com.olcayaksoy01.olcstream.ui.isTelevision
+import com.olcayaksoy01.olcstream.ui.LocalIsTv
+import androidx.compose.runtime.CompositionLocalProvider
 import android.app.PictureInPictureParams
 import android.content.pm.PackageManager
 import android.content.res.Configuration
@@ -26,8 +29,10 @@ import kotlinx.coroutines.launch
 class MainActivity : ComponentActivity() {
     private val navigator by lazy { Navigator(app.playback) }
     private var isInWindow by mutableStateOf(false)
+    private val isTelevision by lazy { isTelevision() }
+    // Televizyonda küçük pencere açılmaz, ana ekrana dönünce yayın kapanır.
     private val hasPictureInPicture by lazy {
-        Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)
+        !isTelevision && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -39,7 +44,11 @@ class MainActivity : ComponentActivity() {
                 val bars = if (isDark) SystemBarStyle.dark(android.graphics.Color.TRANSPARENT) else SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT)
                 enableEdgeToEdge(bars, bars)
             }
-            OlcTheme(settings, isDark) { Root(app, navigator, isInWindow, if (hasPictureInPicture) ::enterWindow else null) }
+            OlcTheme(settings, isDark) {
+                CompositionLocalProvider(LocalIsTv provides (settings.isTv ?: isTelevision)) {
+                    Root(app, navigator, isInWindow, if (hasPictureInPicture) ::enterWindow else null)
+                }
+            }
         }
         // Android 12 ve sonrasında ana ekrana dönünce küçük pencere kendiliğinden açılır.
         if (hasPictureInPicture && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) lifecycleScope.launch {

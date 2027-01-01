@@ -1,5 +1,11 @@
 package com.olcayaksoy01.olcstream.ui
 
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.composed
+import androidx.compose.foundation.border
+import androidx.compose.ui.draw.alpha
+import androidx.activity.compose.BackHandler
 import android.widget.FrameLayout
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -12,7 +18,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
@@ -121,31 +126,52 @@ fun PlayerFrame(
     val step by rememberUpdatedState(onStep)
     val current by rememberUpdatedState(state)
     val focus = remember { FocusRequester() }
+    val pauseFocus = remember { FocusRequester() }
+    val isTv = LocalIsTv.current
+    // Kumanda düğmelerin arasında geziyor. Değilken oklar kanal değiştirir ve sarar.
+    var isInControls by remember { mutableStateOf(false) }
 
     LaunchedEffect(showsControls, touches, state.status, showsOptions) {
-        if (showsControls && state.status == Status.Playing && !showsOptions) { delay(4_000); showsControls = false }
+        if (showsControls && state.status == Status.Playing && !showsOptions) { delay(if (isInControls) 8_000 else 4_000); showsControls = false; isInControls = false }
     }
     // Kanal değişince adı bir süre görünür.
     LaunchedEffect(state.item?.id, isFull) { showsControls = true }
-    LaunchedEffect(isFull, showsControls) { if (isFull && !showsControls) focus.requestFocus() }
+    LaunchedEffect(isFull) { isInControls = false }
+    LaunchedEffect(isFull, isInControls, showsOptions) {
+        if (isFull && !showsOptions) runCatching { (if (isInControls) pauseFocus else focus).requestFocus() }
+    }
+    BackHandler(isFull && isInControls) { isInControls = false; showsControls = false }
+
+    fun enterControls() { showsControls = true; isInControls = true }
 
     Box(
         modifier.background(Color.Black)
             .onPreviewKeyEvent { event ->
-                // Televizyon kumandası: düğmeler gizliyken oklar kanal değiştirir ve sarar.
                 touches++
                 if (!isFull || event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
                 when (event.key) {
-                    Key.MediaPlayPause, Key.MediaPlay, Key.MediaPause -> { playback.togglePause(); true }
-                    Key.ChannelUp -> step?.let { it(1); true } ?: false
-                    Key.ChannelDown -> step?.let { it(-1); true } ?: false
-                    Key.DirectionUp -> if (!showsControls && step != null) { step?.invoke(-1); true } else if (!showsControls) { showsControls = true; true } else false
-                    Key.DirectionDown -> if (!showsControls && step != null) { step?.invoke(1); true } else if (!showsControls) { showsControls = true; true } else false
-                    Key.DirectionLeft -> if (!showsControls && !current.isLive) { playback.skip(-10_000); showsControls = false; true } else false
-                    Key.DirectionRight -> if (!showsControls && !current.isLive) { playback.skip(10_000); showsControls = false; true } else false
-                    Key.DirectionCenter, Key.Enter -> if (!showsControls) { showsControls = true; true } else false
-                    else -> false
+                    Key.MediaPlayPause, Key.MediaPlay, Key.MediaPause -> { playback.togglePause(); showsControls = true; return@onPreviewKeyEvent true }
+                    Key.ChannelUp, Key.MediaNext -> step?.let { it(1); return@onPreviewKeyEvent true }
+                    Key.ChannelDown, Key.MediaPrevious -> step?.let { it(-1); return@onPreviewKeyEvent true }
+                    Key.MediaFastForward, Key.MediaRewind -> if (!current.isLive) {
+                        playback.skip(if (event.key == Key.MediaRewind) -30_000 else 30_000)
+                        showsControls = true
+                        return@onPreviewKeyEvent true
+                    }
+                    Key.Menu, Key.Info -> { showsOptions = true; return@onPreviewKeyEvent true }
                 }
+                if (isInControls) return@onPreviewKeyEvent false
+                when (event.key) {
+                    Key.DirectionUp -> step?.invoke(-1) ?: enterControls()
+                    Key.DirectionDown -> step?.invoke(1) ?: enterControls()
+                    Key.DirectionLeft, Key.DirectionRight -> if (current.isLive) enterControls() else {
+                        playback.skip(if (event.key == Key.DirectionLeft) -10_000 else 10_000)
+                        showsControls = true
+                    }
+                    Key.DirectionCenter, Key.Enter, Key.NumPadEnter -> if (current.status == Status.Failed) playback.retry() else enterControls()
+                    else -> return@onPreviewKeyEvent false
+                }
+                true
             }
             .focusRequester(focus).focusable(isFull),
         contentAlignment = Alignment.Center) {
@@ -172,10 +198,11 @@ fun PlayerFrame(
         if (state.status == Status.Failed) Column(
             Modifier.padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(state.message.orEmpty(), color = Color.White, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
-            Button(playback::retry) { Text("Yeniden dene") }
+            Button(playback::retry, Modifier.tvFocus(CircleShape)) { Text("Yeniden dene") }
         }
-        AnimatedVisibility(showsControls || state.status == Status.Failed, Modifier.fillMaxSize(), enter = fadeIn(), exit = fadeOut()) {
-            Controls(playback, state, isFull, programme, openWindow, onClose, onResize, onStep, { showsOptions = true }) { touches++ }
+        // Televizyonda küçük görüntünün üstünde düğme durmaz, açık kanala bir daha basınca tam ekran olur.
+        AnimatedVisibility((showsControls || state.status == Status.Failed) && (isFull || !isTv), Modifier.fillMaxSize(), enter = fadeIn(), exit = fadeOut()) {
+            Controls(playback, state, isFull, programme, openWindow, onClose, onResize, onStep, pauseFocus, { showsOptions = true }) { touches++ }
         }
     }
     if (showsOptions) OptionsSheet(playback, state) { showsOptions = false }
@@ -184,7 +211,7 @@ fun PlayerFrame(
 @Composable
 private fun Controls(
     playback: Playback, state: PlayState, isFull: Boolean, programme: String?, openWindow: (() -> Unit)?, onClose: () -> Unit,
-    onResize: (() -> Unit)?, onStep: ((Int) -> Unit)?, openOptions: () -> Unit, touch: () -> Unit,
+    onResize: (() -> Unit)?, onStep: ((Int) -> Unit)?, pauseFocus: FocusRequester, openOptions: () -> Unit, touch: () -> Unit,
 ) {
     val shade = Color.Black.copy(alpha = 0.65f)
     Column(
@@ -215,10 +242,12 @@ private fun Controls(
             // Küçük hâlde alttaki liste yeter, kanal düğmeleri yalnızca tam ekranda durur.
             if (isFull && onStep != null) PlayerButton(Icons.Rounded.SkipPrevious, "Önceki kanal", large = true) { touch(); onStep(-1) }
             if (!state.isLive) PlayerButton(Icons.Rounded.Replay10, "10 saniye geri", large = true) { touch(); playback.skip(-10_000) }
-            if (state.status != Status.Loading) PlayerButton(
+            // Yüklenirken simgesi görünmez ama yeri durur, yoksa kumanda boşta kalır.
+            val isLoading = state.status == Status.Loading
+            PlayerButton(
                 if (state.status == Status.Paused) Icons.Rounded.PlayArrow else Icons.Rounded.Pause,
-                if (state.status == Status.Paused) "Oynat" else "Duraklat", large = true, onClick = playback::togglePause)
-            else Spacer(Modifier.size(60.dp))
+                if (state.status == Status.Paused) "Oynat" else "Duraklat", large = true,
+                Modifier.focusRequester(pauseFocus).alpha(if (isLoading) 0f else 1f)) { touch(); if (!isLoading) playback.togglePause() }
             if (!state.isLive) PlayerButton(Icons.Rounded.Forward10, "10 saniye ileri", large = true) { touch(); playback.skip(10_000) }
             if (isFull && onStep != null) PlayerButton(Icons.Rounded.SkipNext, "Sonraki kanal", large = true) { touch(); onStep(1) }
             if (!state.isLive && playback.nextEpisode != null) PlayerButton(Icons.Rounded.SkipNext, "Sonraki bölüm", large = true, onClick = playback::playNextEpisode)
@@ -259,12 +288,18 @@ private fun TimeLine(playback: Playback, modifier: Modifier, touch: () -> Unit) 
 private fun PlayerButton(icon: ImageVector, label: String, onClick: () -> Unit) = PlayerButton(icon, label, large = false, onClick = onClick)
 
 @Composable
-private fun PlayerButton(icon: ImageVector, label: String, large: Boolean, onClick: () -> Unit) {
+private fun PlayerButton(icon: ImageVector, label: String, large: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Box(
-        Modifier.size(if (large) 60.dp else 46.dp).clip(CircleShape).then(if (large) Modifier.background(Color.Black.copy(alpha = 0.35f)) else Modifier)
-            .tap(CircleShape, onClick = onClick), Alignment.Center) {
+        modifier.size(if (large) 60.dp else 46.dp).clip(CircleShape).then(if (large) Modifier.background(Color.Black.copy(alpha = 0.35f)) else Modifier)
+            .playerFocus().tap(CircleShape, onClick = onClick), Alignment.Center) {
         Icon(icon, label, Modifier.size(if (large) 38.dp else 26.dp), tint = Color.White)
     }
+}
+
+/** Görüntünün üstünde kumandanın durduğu düğme beyaz zeminle belli olur. */
+private fun Modifier.playerFocus() = composed {
+    var isFocused by remember { mutableStateOf(false) }
+    onFocusChanged { isFocused = it.hasFocus }.then(if (isFocused && LocalIsTv.current) Modifier.background(Color.White.copy(alpha = 0.3f), CircleShape).border(3.dp, Color.White, CircleShape) else Modifier)
 }
 
 /** Yayının geldiği hesap, ses, altyazı ve görüntü oranı. */
@@ -274,7 +309,8 @@ private fun OptionsSheet(playback: Playback, state: PlayState, onClose: () -> Un
     ModalBottomSheet(onClose, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         // Listeler ancak yayın açılınca belli olur, sayfa açıkken de yenilenir.
         val (audio, text) = remember(state.tracks, state.status) { playback.audioTracks to playback.textTracks }
-        Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        val focus = remember { PageFocus() }
+        CompositionLocalProvider(LocalPageFocus provides focus) { Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             if (state.sources.size > 1) {
                 OptionTitle("Yayının geldiği hesap")
                 state.sources.forEachIndexed { index, source -> Option(source.label.ifEmpty { "Yayın ${index + 1}" }, index == state.source) { playback.chooseSource(index); onClose() } }
@@ -289,11 +325,11 @@ private fun OptionsSheet(playback: Playback, state: PlayState, onClose: () -> Un
                 for (track in text) Option(track.label, track.isSelected) { playback.selectText(track.id) }
             }
             OptionTitle("Görüntü oranı")
-            for (fit in PictureFit.entries) Option(fit.title, state.fit == fit) { playback.setFit(fit) }
+            for (fit in PictureFit.entries) Option(fit.title, state.fit == fit, first = state.fit == fit) { playback.setFit(fit) }
             Text(
                 listOf(state.engine, state.resolution).filter { it.isNotEmpty() }.joinToString("  ·  "), Modifier.padding(8.dp),
                 color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
-        }
+        } }
     }
 }
 
@@ -302,8 +338,8 @@ private fun OptionTitle(title: String) =
     Text(title, Modifier.padding(start = 4.dp, top = 12.dp, bottom = 2.dp), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
 @Composable
-fun Option(title: String, isSelected: Boolean, onClick: () -> Unit) {
-    FramedCard(isSelected = isSelected, onClick = onClick) {
+fun Option(title: String, isSelected: Boolean, first: Boolean = false, onClick: () -> Unit) {
+    FramedCard(isSelected = isSelected, onClick = onClick, first = first) {
         Text(title, Modifier.weight(1f))
         if (isSelected) Icon(Icons.Rounded.Check, "Seçili", tint = MaterialTheme.colorScheme.primary)
     }

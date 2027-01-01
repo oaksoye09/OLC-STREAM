@@ -1,5 +1,6 @@
 package com.olcayaksoy01.olcstream.ui
 
+import android.content.ActivityNotFoundException
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -106,7 +107,7 @@ fun SettingsScreen(app: OlcStreamApp, navigator: Navigator) {
     val problems by app.library.problems.collectAsStateWithLifecycle()
     SettingsPage("Ayarlar", navigator) {
         ListTitle("Hesaplar")
-        for (account in accounts) FramedCard(onClick = { navigator.open(Page.AccountInfo(account.id)) }) {
+        for (account in accounts) FramedCard(onClick = { navigator.open(Page.AccountInfo(account.id)) }, first = account === accounts.first()) {
             Column(Modifier.weight(1f)) {
                 Text(account.name, fontWeight = FontWeight.Medium)
                 val note = problems[account.id] ?: if (account.isHidden) "Gizli" else if (account.isXtream) "Xtream" else "M3U listesi"
@@ -114,7 +115,7 @@ fun SettingsScreen(app: OlcStreamApp, navigator: Navigator) {
             }
             Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        FramedCard(onClick = { navigator.open(Page.AddAccount()) }) {
+        FramedCard(onClick = { navigator.open(Page.AddAccount()) }, first = accounts.isEmpty()) {
             Icon(Icons.Rounded.Add, null, tint = MaterialTheme.colorScheme.primary)
             Text("Hesap ekle", Modifier.weight(1f))
         }
@@ -122,7 +123,7 @@ fun SettingsScreen(app: OlcStreamApp, navigator: Navigator) {
 
         ListTitle("Oynatıcı")
         for (choice in PlayerChoice.entries) Option(choice.title, settings.player == choice) { app.library.update { it.copy(player = choice) } }
-        Hint("Otomatik önce telefonun kendi oynatıcısını (ExoPlayer) dener, açamadığı yayını VLC ile açar.")
+        Hint("Otomatik önce cihazın kendi oynatıcısını (ExoPlayer) dener, açamadığı yayını VLC ile açar.")
         SwitchRow("Kategoriye girince kanalı başlat", settings.startsChannel) { on -> app.library.update { it.copy(startsChannel = on) } }
         SwitchRow("Sonraki bölüm kendiliğinden başlasın", settings.playsNext) { on -> app.library.update { it.copy(playsNext = on) } }
 
@@ -131,8 +132,10 @@ fun SettingsScreen(app: OlcStreamApp, navigator: Navigator) {
 
         ListTitle("Görünüm")
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            for (mode in ThemeMode.entries) FilterChip(settings.theme == mode, { app.library.update { it.copy(theme = mode) } }, { Text(mode.title) })
+            for (mode in ThemeMode.entries) FilterChip(settings.theme == mode, { app.library.update { it.copy(theme = mode) } }, { Text(mode.title) }, Modifier.tvFocus(ChipShape))
         }
+        val isTv = LocalIsTv.current
+        SwitchRow("Televizyon görünümü (kumandayla kullanım)", isTv) { on -> app.library.update { it.copy(isTv = on) } }
         val isDark = settings.isDark()
         FlowRow(Modifier.padding(vertical = 4.dp), Arrangement.spacedBy(12.dp), Arrangement.spacedBy(12.dp)) {
             for (tint in Tint.entries) {
@@ -182,7 +185,7 @@ private fun PasswordField(value: String, change: (String) -> Unit, label: String
 
 @Composable
 private fun WorkButton(title: String, isWorking: Boolean, isEnabled: Boolean, onClick: () -> Unit) {
-    Button(onClick, Modifier.fillMaxWidth().height(52.dp), enabled = isEnabled && !isWorking) {
+    Button(onClick, Modifier.fillMaxWidth().height(52.dp).tvFocus(CircleShape), enabled = isEnabled && !isWorking) {
         if (isWorking) CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp) else Text(title, fontSize = 16.sp)
     }
 }
@@ -233,8 +236,8 @@ fun AddAccountScreen(app: OlcStreamApp, navigator: Navigator, editing: String?) 
 
     SettingsPage(if (old == null) "Hesap ekle" else "Hesabı düzenle", navigator) {
         if (old == null) androidx.compose.foundation.layout.Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(!isPlaylist, { isPlaylist = false }, { Text("Xtream") })
-            FilterChip(isPlaylist, { isPlaylist = true }, { Text("M3U bağlantısı") })
+            FilterChip(!isPlaylist, { isPlaylist = false }, { Text("Xtream") }, Modifier.tvFocus(ChipShape, first = true))
+            FilterChip(isPlaylist, { isPlaylist = true }, { Text("M3U bağlantısı") }, Modifier.tvFocus(ChipShape))
         }
         Field(name, { name = it }, "Hesaba vereceğin ad", placeholder = "Örneğin: Ev")
         if (isPlaylist) {
@@ -277,7 +280,7 @@ fun AccountScreen(app: OlcStreamApp, navigator: Navigator, id: String) {
         }
         SwitchRow("Listelerde göster", !account.isHidden) { app.library.setHidden(account, !it) }
         CountRow("Bilgilerini düzenle", null) { navigator.open(Page.AddAccount(id)) }
-        OutlinedButton({ asks = true }, Modifier.fillMaxWidth()) { Text("Hesabı sil", color = MaterialTheme.colorScheme.error) }
+        OutlinedButton({ asks = true }, Modifier.fillMaxWidth().tvFocus(CircleShape)) { Text("Hesabı sil", color = MaterialTheme.colorScheme.error) }
     }
     if (asks) AlertDialog(
         { asks = false }, title = { Text("${account.name} silinsin mi?") }, text = { Text("Bu hesabın favorileri ve kaldığın yerler de silinir.") },
@@ -297,7 +300,10 @@ fun ImportScreen(app: OlcStreamApp, navigator: Navigator) {
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { file = it ?: file; message = null }
     SettingsPage("iPhone yedeğinden al", navigator) {
         Hint("iPhone'daki Olc Stream'de Ayarlar'dan yedek dosyası oluştur ve bu cihaza gönder. Xtream ve M3U hesapların alınır, yeniden yazman gerekmez.")
-        OutlinedButton({ picker.launch(arrayOf("*/*")) }, Modifier.fillMaxWidth()) { Text(if (file == null) "Yedek dosyasını seç" else "Dosya seçildi, değiştir") }
+        OutlinedButton({
+            // Televizyonların çoğunda dosya seçme ekranı yoktur.
+            try { picker.launch(arrayOf("*/*")) } catch (_: ActivityNotFoundException) { message = "Bu cihazda dosya seçme ekranı yok. Hesabı Ayarlar > Hesap ekle ile yazabilirsin." }
+        }, Modifier.fillMaxWidth().tvFocus(CircleShape, first = true)) { Text(if (file == null) "Yedek dosyasını seç" else "Dosya seçildi, değiştir") }
         PasswordField(password, { password = it }, "Yedek parolası")
         WorkButton("Hesapları al", isWorking, file != null && password.isNotEmpty()) {
             isWorking = true

@@ -1,5 +1,9 @@
 package com.olcayaksoy01.olcstream.ui
 
+import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.CompositionLocalProvider
 import android.Manifest
 import android.app.Activity
 import android.content.pm.ActivityInfo
@@ -27,6 +31,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.saveable.SaveableStateHolder
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -44,9 +49,13 @@ import kotlinx.coroutines.delay
 
 @Composable
 fun Root(app: OlcStreamApp, navigator: Navigator, isInWindow: Boolean, openWindow: (() -> Unit)?) {
+    // Film oynarken sayfalar kapanır, dönünce aynı yerden açılsın diye durumları burada tutulur.
+    val holder = rememberSaveableStateHolder()
+    val depths = remember { mutableMapOf<String, Int>() }
     val play by app.playback.state.collectAsStateWithLifecycle()
     val configuration = LocalConfiguration.current
-    val isPhone = configuration.smallestScreenWidthDp < 600
+    val isTv = LocalIsTv.current
+    val isPhone = !isTv && configuration.smallestScreenWidthDp < 600
     val isLandscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
     val isWatchingLive = play.isOn && play.isLive && navigator.tab == Tab.Live && navigator.page == null
     val isWatchingTitle = play.isOn && !play.isLive
@@ -77,13 +86,14 @@ fun Root(app: OlcStreamApp, navigator: Navigator, isInWindow: Boolean, openWindo
 
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         val isWide = configuration.screenWidthDp >= 700 && !(isPhone && !isLandscape)
-        Row {
+        // Televizyonların bir kısmı görüntünün kenarlarını keser.
+        Row(if (isTv && !isFull) Modifier.padding(horizontal = 28.dp, vertical = 18.dp) else Modifier) {
             if (isWide && !isFull) NavigationRail(containerColor = MaterialTheme.colorScheme.background) {
                 for (tab in Tab.entries) NavigationRailItem(
-                    navigator.tab == tab, { navigator.open(tab) }, { Icon(tab.icon, null) }, label = { Text(tab.title, maxLines = 1) })
+                    navigator.tab == tab, { navigator.open(tab) }, { Icon(tab.icon, null) }, Modifier.tvFocus(CardShape), label = { Text(tab.title, maxLines = 1) })
             }
             Column {
-                Box(Modifier.weight(1f).fillMaxWidth()) { Content(app, navigator, isFull, openWindow) }
+                Box(Modifier.weight(1f).fillMaxWidth()) { Content(app, navigator, holder, depths, isFull, openWindow) }
                 if (!isFull && radio.station != null) RadioBar(app, radio, endsAtBottom = isWide)
                 if (!isWide && !isFull) NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainerLow) {
                     for (tab in Tab.entries) NavigationBarItem(
@@ -95,13 +105,11 @@ fun Root(app: OlcStreamApp, navigator: Navigator, isInWindow: Boolean, openWindo
 }
 
 @Composable
-private fun Content(app: OlcStreamApp, navigator: Navigator, isFull: Boolean, openWindow: (() -> Unit)?) {
-    val holder = rememberSaveableStateHolder()
+private fun Content(app: OlcStreamApp, navigator: Navigator, holder: SaveableStateHolder, depths: MutableMap<String, Int>, isFull: Boolean, openWindow: (() -> Unit)?) {
     val page = navigator.page
     // Geri dönünce listeler kaldığı yerde durur.
     val key = "${navigator.tab}/${navigator.pages.size}/${page?.let { it::class.simpleName + it.hashCode() }}"
     // Kapatılan sayfa unutulur, yoksa yeni hesap eklerken öncekinin bilgileri dolu gelir.
-    val depths = remember { mutableMapOf<String, Int>() }
     LaunchedEffect(key) {
         val depth = navigator.pages.size
         for (closed in depths.filter { it.key != key && it.value > 0 && it.value >= depth }.keys) {
@@ -111,7 +119,8 @@ private fun Content(app: OlcStreamApp, navigator: Navigator, isFull: Boolean, op
         depths[key] = depth
     }
     holder.SaveableStateProvider(key) {
-        when (page) {
+        val focus = rememberSaveable(saver = PageFocus.Saver) { PageFocus() }
+        CompositionLocalProvider(LocalPageFocus provides focus) { when (page) {
             null -> when (navigator.tab) {
                 Tab.Home -> HomeScreen(app, navigator)
                 Tab.Live -> LiveScreen(app, navigator, isFull, openWindow)
@@ -126,7 +135,7 @@ private fun Content(app: OlcStreamApp, navigator: Navigator, isFull: Boolean, op
             is Page.AddAccount -> AddAccountScreen(app, navigator, page.editing)
             is Page.AccountInfo -> AccountScreen(app, navigator, page.id)
             Page.Import -> ImportScreen(app, navigator)
-        }
+        } }
     }
 }
 

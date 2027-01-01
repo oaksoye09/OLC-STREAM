@@ -1,5 +1,6 @@
 package com.olcayaksoy01.olcstream.ui
 
+import androidx.compose.material3.Icon
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -85,7 +86,7 @@ fun RadioScreen(app: OlcStreamApp) {
             query, { query = it }, Modifier.fillMaxWidth().padding(horizontal = 16.dp), placeholder = { Text("Radyo ara") }, singleLine = true, shape = CardShape,
             trailingIcon = { if (query.isNotEmpty()) BarButton(Icons.Rounded.Clear, "Temizle") { query = "" } })
         LazyRow(contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(RadioList.entries) { FilterChip(it == list && query.isBlank(), { query = ""; list = it }, { Text(it.title) }) }
+            items(RadioList.entries) { FilterChip(it == list && query.isBlank(), { query = ""; list = it }, { Text(it.title) }, Modifier.tvFocus(ChipShape, first = it == list)) }
         }
         when {
             problem != null -> Notice(Icons.Rounded.Radio, "Radyolar gelmedi", problem, button = "Yeniden dene") { attempts++ }
@@ -94,14 +95,15 @@ fun RadioScreen(app: OlcStreamApp) {
             else -> LazyColumn(contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(shown, key = { it.id }) { station ->
                     val isFavorite = favorites.any { it.id == station.id }
-                    FramedCard(isSelected = playing.station?.id == station.id, onClick = { app.radio.play(station) }) {
+                    FramedCard(isSelected = playing.station?.id == station.id, onLongClick = { app.library.toggleFavorite(station) }, onClick = { app.radio.play(station) }) {
                         ChannelLogo(station.logo, station.name)
                         Column(Modifier.weight(1f)) {
                             Text(station.name, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                             val country = Locale("", station.country).getDisplayCountry(Locale.forLanguageTag("tr"))
                             Text(country, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                         }
-                        BarButton(
+                        if (LocalIsTv.current) { if (isFavorite) Icon(Icons.Rounded.Star, "Favori", tint = MaterialTheme.colorScheme.primary) }
+                        else BarButton(
                             if (isFavorite) Icons.Rounded.Star else Icons.Rounded.StarBorder, if (isFavorite) "Favorilerden çıkar" else "Favorilere ekle",
                             tint = if (isFavorite) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant) { app.library.toggleFavorite(station) }
                     }

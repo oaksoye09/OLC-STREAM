@@ -1,0 +1,67 @@
+package com.olcayaksoy01.olcstream.ui
+
+import android.app.UiModeManager
+import android.content.Context
+import android.content.pm.PackageManager
+import android.content.res.Configuration
+import androidx.compose.foundation.border
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.unit.dp
+import java.util.UUID
+
+/** Televizyon, kutu ve dokunmatiği olmayan cihazlar. */
+fun Context.isTelevision(): Boolean =
+    (getSystemService(Context.UI_MODE_SERVICE) as? UiModeManager)?.currentModeType == Configuration.UI_MODE_TYPE_TELEVISION ||
+        packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK) || !packageManager.hasSystemFeature(PackageManager.FEATURE_TOUCHSCREEN)
+
+/** Uygulama kumandayla mı kullanılıyor. */
+val LocalIsTv = staticCompositionLocalOf { false }
+
+/** Sayfada kumandanın en son durduğu yer. Alt sayfadan geri dönünce oraya gidilir. */
+class PageFocus(var last: String? = null) {
+    var wanted = last
+    /** Sayfada henüz hiçbir yere gelinmedi. */
+    val isFresh get() = last == null
+
+    fun reset() { last = null; wanted = null }
+
+    companion object { val Saver = Saver<PageFocus, String>({ it.last.orEmpty() }, { PageFocus(it.ifEmpty { null }) }) }
+}
+
+val LocalPageFocus = staticCompositionLocalOf<PageFocus?> { null }
+
+/**
+ * Kumandayla gelinen yeri kalın çerçeveyle gösterir ve hatırlar. Düğmenin ve kartın tıklama niteliğinden önce yazılır.
+ * `first`: sayfa açılınca kumanda burada başlar.
+ */
+fun Modifier.tvFocus(shape: Shape = CardShape, first: Boolean = false) = composed {
+    if (!LocalIsTv.current) return@composed Modifier
+    val page = LocalPageFocus.current
+    val id = rememberSaveable { UUID.randomUUID().toString() }
+    val requester = remember { FocusRequester() }
+    var isFocused by remember { mutableStateOf(false) }
+    LaunchedEffect(page, first) {
+        if (page == null) return@LaunchedEffect
+        if (page.wanted == id || (first && page.isFresh)) {
+            page.wanted = null
+            runCatching { requester.requestFocus() }
+        }
+    }
+    focusRequester(requester)
+        .onFocusChanged { isFocused = it.isFocused; if (it.isFocused) { page?.last = id; page?.wanted = null } }
+        .then(if (isFocused) Modifier.border(3.dp, MaterialTheme.colorScheme.onBackground, shape) else Modifier)
+}

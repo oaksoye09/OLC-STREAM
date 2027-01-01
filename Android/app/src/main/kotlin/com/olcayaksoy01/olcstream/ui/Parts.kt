@@ -6,7 +6,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,7 +22,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
@@ -60,15 +59,14 @@ import com.olcayaksoy01.olcstream.core.MediaItem
 import com.olcayaksoy01.olcstream.core.ProviderTitle
 
 val CardShape = RoundedCornerShape(18.dp)
+val ChipShape = RoundedCornerShape(8.dp)
 private val PosterShape = RoundedCornerShape(12.dp)
 
-/** Dokunma ve televizyon kumandası: kumandayla gelinen yer kalın çerçeveyle belli olur. */
+/** Dokunma ve televizyon kumandasıyla seçme. `first`: sayfa açılınca kumanda burada başlar. */
 @OptIn(ExperimentalFoundationApi::class)
-fun Modifier.tap(shape: Shape = CardShape, onLongClick: (() -> Unit)? = null, onClick: () -> Unit) = composed {
+fun Modifier.tap(shape: Shape = CardShape, onLongClick: (() -> Unit)? = null, first: Boolean = false, onClick: () -> Unit) = composed {
     val source = remember { MutableInteractionSource() }
-    val isFocused by source.collectIsFocusedAsState()
-    clip(shape)
-        .then(if (isFocused) Modifier.border(3.dp, MaterialTheme.colorScheme.primary, shape) else Modifier)
+    tvFocus(shape, first).clip(shape)
         .combinedClickable(interactionSource = source, indication = ripple(), onLongClick = onLongClick, onClick = onClick)
 }
 
@@ -76,7 +74,7 @@ fun Modifier.tap(shape: Shape = CardShape, onLongClick: (() -> Unit)? = null, on
 @Composable
 fun FramedCard(
     modifier: Modifier = Modifier, isSelected: Boolean = false, onLongClick: (() -> Unit)? = null, onClick: (() -> Unit)? = null,
-    content: @Composable RowScope.() -> Unit,
+    first: Boolean = false, content: @Composable RowScope.() -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
     val edge by animateColorAsState(if (isSelected) colors.primary else colors.outlineVariant, label = "kenar")
@@ -84,15 +82,15 @@ fun FramedCard(
         modifier.fillMaxWidth().clip(CardShape).background(colors.surfaceContainer)
             .then(if (isSelected) Modifier.background(colors.primary.copy(alpha = 0.14f)) else Modifier)
             .border(if (isSelected) 1.5.dp else 1.dp, edge, CardShape)
-            .then(if (onClick != null) Modifier.tap(CardShape, onLongClick, onClick) else Modifier)
+            .then(if (onClick != null) Modifier.tap(CardShape, onLongClick, first, onClick) else Modifier)
             .heightIn(min = 56.dp).padding(horizontal = 14.dp, vertical = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically, content = content)
 }
 
 /** Kategori satırı: solda ad, sağda sayı. */
 @Composable
-fun CountRow(title: String, count: Int?, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    FramedCard(modifier, onClick = onClick) {
+fun CountRow(title: String, count: Int?, modifier: Modifier = Modifier, first: Boolean = false, onClick: () -> Unit) {
+    FramedCard(modifier, onClick = onClick, first = first) {
         Text(title, Modifier.weight(1f), fontSize = 16.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
         if (count != null) Text("$count", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 15.sp)
         Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -119,9 +117,9 @@ fun ChannelLogo(url: String?, name: String, size: Dp = 46.dp) =
     Artwork(url, name, Modifier.size(size).clip(RoundedCornerShape(10.dp)).let { it }, ContentScale.Fit)
 
 @Composable
-fun Poster(item: MediaItem, modifier: Modifier = Modifier, progress: Float? = null, subtitle: String? = null, onLongClick: (() -> Unit)? = null, onClick: () -> Unit) {
+fun Poster(item: MediaItem, modifier: Modifier = Modifier, progress: Float? = null, subtitle: String? = null, onLongClick: (() -> Unit)? = null, first: Boolean = false, onClick: () -> Unit) {
     val title = remember(item.name) { ProviderTitle.of(item.name) }
-    Column(modifier.tap(PosterShape, onLongClick, onClick)) {
+    Column(modifier.tap(PosterShape, onLongClick, first, onClick)) {
         Box {
             Artwork(item.artwork, title.name, Modifier.fillMaxWidth().aspectRatio(2 / 3f).clip(PosterShape), showsName = true)
             if (progress != null) LinearProgressIndicator(
@@ -145,12 +143,12 @@ fun ShelfTitle(title: String, onMore: (() -> Unit)? = null) {
 }
 
 @Composable
-fun PosterShelf(title: String, list: List<MediaItem>, onMore: (() -> Unit)? = null, onOpen: (MediaItem) -> Unit) {
+fun PosterShelf(title: String, list: List<MediaItem>, onMore: (() -> Unit)? = null, first: Boolean = false, onOpen: (MediaItem) -> Unit) {
     if (list.isEmpty()) return
     Column {
         ShelfTitle(title, onMore)
         LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            items(list.take(30), key = { it.id }) { Poster(it, Modifier.width(112.dp)) { onOpen(it) } }
+            itemsIndexed(list.take(30), key = { _, item -> item.id }) { index, item -> Poster(item, Modifier.width(112.dp), first = first && index == 0) { onOpen(item) } }
         }
     }
 }
@@ -170,9 +168,7 @@ fun TopBar(title: String, onBack: (() -> Unit)? = null, actions: @Composable Row
 @Composable
 fun BarButton(icon: ImageVector, label: String, modifier: Modifier = Modifier, tint: Color = LocalContentColor.current, onClick: () -> Unit) {
     val source = remember { MutableInteractionSource() }
-    val isFocused by source.collectIsFocusedAsState()
-    IconButton(
-        onClick, modifier.then(if (isFocused) Modifier.border(3.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(50)) else Modifier), interactionSource = source) {
+    IconButton(onClick, modifier.tvFocus(RoundedCornerShape(50)), interactionSource = source) {
         Icon(icon, label, tint = tint)
     }
 }
@@ -184,6 +180,6 @@ fun Notice(icon: ImageVector, title: String, text: String?, modifier: Modifier =
         Icon(icon, null, Modifier.size(52.dp), tint = MaterialTheme.colorScheme.primary)
         Text(title, fontSize = 20.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
         if (text != null) Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
-        if (button != null) Button(onClick, Modifier.padding(top = 6.dp)) { Text(button) }
+        if (button != null) Button(onClick, Modifier.padding(top = 6.dp).tvFocus(RoundedCornerShape(50), first = true)) { Text(button) }
     }
 }

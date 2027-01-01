@@ -1,5 +1,8 @@
 package com.olcayaksoy01.olcstream.ui
 
+import com.olcayaksoy01.olcstream.player.Status
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -116,7 +119,14 @@ fun LiveScreen(app: OlcStreamApp, navigator: Navigator, isFull: Boolean, openWin
         }
     }
     val isOn = playingId != null
-    if (isFull && isOn) { player(Modifier.fillMaxSize(), true); return }
+    val isTv = LocalIsTv.current
+    val focus = LocalPageFocus.current
+    if (isFull && isOn) {
+        player(Modifier.fillMaxSize(), true)
+        // Tam ekrandan dönünce kumanda açık kanalın satırında durur.
+        DisposableEffect(Unit) { onDispose { focus?.reset() } }
+        return
+    }
 
     val list: @Composable (Modifier, Boolean) -> Unit = { modifier, showsPlayer ->
         Column(modifier) {
@@ -132,10 +142,13 @@ fun LiveScreen(app: OlcStreamApp, navigator: Navigator, isFull: Boolean, openWin
                             chosen = chip.id
                             if (settings.startsChannel && chip.id != LiveGroup.Radio.name && chip.items.none { it.id == playingId }) app.playback.playChannel(chip.items.first())
                         }
-                    }, { Text(chip.title + if (chip.id == RECENTS) "" else "  ${chip.items.size}", maxLines = 1) })
+                    }, { Text(chip.title + if (chip.id == RECENTS) "" else "  ${chip.items.size}", maxLines = 1) }, Modifier.tvFocus(ChipShape))
                 }
             }
-            if (section == null) EmptyLibrary(app, navigator, "kanal") else ChannelList(app, section, playingId, own)
+            if (section == null) EmptyLibrary(app, navigator, "kanal") else ChannelList(app, section, playingId, own) { channel ->
+                // Televizyonda açık kanala bir daha basınca tam ekran olur.
+                if (isTv && channel.id == playingId && play.status != Status.Failed) navigator.isFull = true else app.playback.playChannel(channel)
+            }
         }
     }
 
@@ -155,20 +168,21 @@ fun LiveScreen(app: OlcStreamApp, navigator: Navigator, isFull: Boolean, openWin
 }
 
 @Composable
-private fun ChannelList(app: OlcStreamApp, section: Catalog.Section, playingId: String?, favorites: List<MediaItem>) {
+private fun ChannelList(app: OlcStreamApp, section: Catalog.Section, playingId: String?, favorites: List<MediaItem>, onOpen: (MediaItem) -> Unit) {
+    val start = section.items.firstOrNull { it.id == playingId } ?: section.items.firstOrNull()
     val stars = remember(favorites) { favorites.mapTo(HashSet()) { it.id } }
     // Başka kategoriye geçince liste baştan başlar, açık kanal o kategorideyse ondan.
     val state = remember(section.id) { androidx.compose.foundation.lazy.LazyListState(section.items.indexOfFirst { it.id == playingId }.coerceAtLeast(0)) }
     LazyColumn(Modifier.fillMaxSize(), state, PaddingValues(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         items(section.items, key = { it.id }) { channel ->
-            ChannelRow(app, channel, channel.id == playingId, channel.id in stars) { app.playback.playChannel(channel) }
+            ChannelRow(app, channel, channel.id == playingId, channel.id in stars, first = channel === start) { onOpen(channel) }
         }
     }
 }
 
 @Composable
-fun ChannelRow(app: OlcStreamApp, channel: MediaItem, isPlaying: Boolean, isFavorite: Boolean, onClick: () -> Unit) {
-    FramedCard(isSelected = isPlaying, onLongClick = { app.library.toggleFavorite(channel) }, onClick = onClick) {
+fun ChannelRow(app: OlcStreamApp, channel: MediaItem, isPlaying: Boolean, isFavorite: Boolean, first: Boolean = false, onClick: () -> Unit) {
+    FramedCard(isSelected = isPlaying, onLongClick = { app.library.toggleFavorite(channel) }, onClick = onClick, first = first) {
         ChannelLogo(channel.artwork, channel.name)
         Column(Modifier.weight(1f)) {
             Text(channel.name, fontSize = 16.sp, fontWeight = if (isPlaying) FontWeight.Bold else FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -177,7 +191,9 @@ fun ChannelRow(app: OlcStreamApp, channel: MediaItem, isPlaying: Boolean, isFavo
             Text(
                 if (count > 1) "$account +${count - 1} yayın" else account, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        BarButton(
+        // Kumandayla satırın içindeki düğmeye gidilemez, orada basılı tutmak favoriye ekler.
+        if (LocalIsTv.current) { if (isFavorite) Icon(Icons.Rounded.Star, "Favori", tint = MaterialTheme.colorScheme.primary) }
+        else BarButton(
             if (isFavorite) Icons.Rounded.Star else Icons.Rounded.StarBorder, if (isFavorite) "Favorilerden çıkar" else "Favorilere ekle",
             tint = if (isFavorite) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant) { app.library.toggleFavorite(channel) }
     }
@@ -190,7 +206,7 @@ private fun ProgrammeCard(app: OlcStreamApp, channel: MediaItem?, programmes: Li
     val current = programmes.firstOrNull { now in it.start until it.end }
     val next = programmes.firstOrNull { it.start >= (current?.end ?: now) }
     val isFavorite = favorites.any { it.id == channel.id }
-    FramedCard(Modifier.padding(horizontal = 12.dp, vertical = 4.dp).height(92.dp)) {
+    FramedCard(Modifier.padding(horizontal = 12.dp, vertical = 4.dp).heightIn(min = 104.dp)) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Text(channel.name, fontWeight = FontWeight.Bold, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(
@@ -198,8 +214,8 @@ private fun ProgrammeCard(app: OlcStreamApp, channel: MediaItem?, programmes: Li
                 color = if (current != null) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant)
             if (current != null) LinearProgressIndicator(
                 { ((now - current.start).toFloat() / (current.end - current.start)).coerceIn(0f, 1f) }, Modifier.fillMaxWidth().height(3.dp), drawStopIndicator = {})
-            if (next != null) Text(
-                "Sonra ${hour(next.start)}  ${next.title}", fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (current != null || next != null) Text(
+                if (next == null) "" else "Sonra ${hour(next.start)}  ${next.title}", fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         BarButton(
             if (isFavorite) Icons.Rounded.Star else Icons.Rounded.StarBorder, if (isFavorite) "Favorilerden çıkar" else "Favorilere ekle",

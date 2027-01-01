@@ -202,10 +202,85 @@ def steps():
     shot("televizyon-kumanda")
 
 
+OK, BACK, UP, DOWN, LEFT, RIGHT = "23", "4", "19", "20", "21", "22"
+
+
+def press(*keys):
+    for key in keys:
+        shell("input", "keyevent", key)
+        time.sleep(0.6)
+
+
+def focused():
+    """Kumandanın durduğu düğmenin bütün yazıları."""
+    shell("rm", "-f", "/sdcard/ekran.xml")
+    shell("uiautomator", "dump", "/sdcard/ekran.xml")
+    text = adb("exec-out", "cat", "/sdcard/ekran.xml").decode(errors="replace")
+    if not text.startswith("<?xml"): return ""
+    places = [node for node in ET.fromstring(text).iter("node") if node.get("focused") == "true"]
+    return " | ".join(part for node in places[-1].iter("node") for part in (node.get("text"), node.get("content-desc")) if part) if places else ""
+
+
+def on(pattern, wait=15):
+    end = time.time() + wait
+    while True:
+        place = focused()
+        if re.search(pattern, place): return place
+        if time.time() > end: raise AssertionError(f"Kumanda burada değil: {pattern}. Durduğu yer: {place!r}")
+        time.sleep(0.5)
+
+
+def go(key, pattern, limit=8):
+    for _ in range(limit):
+        if re.search(pattern, focused()): return
+        press(key)
+    on(pattern, 2)
+
+
+def tv_steps():
+    """Dokunmadan, yalnızca kumandanın tuşlarıyla."""
+    shell("am", "start", "-W", "-n", f"{PACKAGE}/.MainActivity")
+    on("Hesap ekle", 40); shot("tv-bos"); press(OK)
+    on("Xtream")
+    press(DOWN); hide_keyboard()
+    for text in ("Ev", "http://10.0.2.2:8080", "ali", "gizli"):
+        shell("input", "text", text); time.sleep(0.5); hide_keyboard()
+        if text == "ali": shot("tv-hesap")
+        press(DOWN); hide_keyboard()
+    go(DOWN, "Kaydet", 2); press(OK)
+    find("Yeni eklenen filmler", 40)
+    print("✓ kumandayla hesap eklendi, kumanda:", on("Film"))
+    shot("tv-ana-sayfa")
+    press(LEFT); go(DOWN, "^Canlı"); press(OK)
+    on("Deneme 1"); press(OK); time.sleep(6)
+    shot("tv-canli")
+    press(OK); time.sleep(3); shot("tv-tam-ekran")
+    press(OK); on("Duraklat")
+    print("✓ kanal tam ekran:", find("1280x720.*ExoPlayer")[0])
+    press(BACK, DOWN); time.sleep(8)
+    press(OK)
+    print("✓ aşağı oku sonraki kanala geçti:", find("1280x720.*VLC", 30)[0])
+    on("Duraklat"); press(RIGHT); on("Sonraki kanal"); shot("tv-dugmeler")
+    press(UP); go(RIGHT, "Seçenekler", 4); press(OK); on("Sığdır"); shot("tv-secenekler")
+    press(BACK); time.sleep(1); press(OK); time.sleep(1); press(BACK)
+    press(BACK)
+    print("✓ geri tuşuyla listeye dönüldü, kumanda:", on("Deneme MPEG2"))
+    press(LEFT); go(DOWN, "^Film"); press(OK)
+    on("Bilim Kurgu"); shot("tv-filmler"); press(OK)
+    first = on("Film"); press(RIGHT); second = focused()
+    assert first != second, "Sağ ok öteki filme geçmedi"
+    press(LEFT); on(re.escape(first)); shot("tv-film-tur"); press(OK)
+    on("Oynat"); shot("tv-film-sayfasi"); press(OK); time.sleep(12)
+    press(RIGHT); shot("tv-film"); press(BACK)
+    on("Devam et|Oynat"); print("✓ film oynadı ve sayfasına dönüldü")
+    press(BACK); on(re.escape(first)); press(BACK); on("Bilim Kurgu")
+    print("✓ geri dönünce kumanda kaldığı yerde")
+
+
 adb("install", "-r", sys.argv[1])
 adb("logcat", "-c")
 try:
-    steps()
+    tv_steps() if "tv" in sys.argv[3:] else steps()
     log = adb("logcat", "-d", "-b", "crash").decode(errors="replace")
     assert PACKAGE not in log, "Uygulama kapandı:\n" + log
     print("Hepsi geçti")
