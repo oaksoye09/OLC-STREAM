@@ -1063,7 +1063,6 @@ final class RadioPlayer {
     }
 }
 
-/// Yayının içinden gelen şarkı adını okur.
 /// Çalan şarkının bittiğini, radyonun gönderdiği şarkı adının değişmesinden anlar.
 private struct SongWatch {
     private var first: RadioSong?
@@ -1082,6 +1081,7 @@ private struct SongWatch {
     }
 }
 
+/// Yayının içinden gelen şarkı adını okur.
 private final class SongReader: NSObject, AVPlayerItemMetadataOutputPushDelegate {
     private let received: @MainActor @Sendable (String) -> Void
 
