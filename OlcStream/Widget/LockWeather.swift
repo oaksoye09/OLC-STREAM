@@ -135,9 +135,9 @@ struct LockCircle: View {
                 } currentValueLabel: {
                     Text(fact.short)
                 } minimumValueLabel: {
-                    Text("\(Int(dial.range.lowerBound.rounded()))")
+                    Text("\(Int(dial.range.lowerBound.rounded()))").lineLimit(1).minimumScaleFactor(0.5)
                 } maximumValueLabel: {
-                    Text("\(Int(dial.range.upperBound.rounded()))")
+                    Text("\(Int(dial.range.upperBound.rounded()))").lineLimit(1).minimumScaleFactor(0.5)
                 }
                 .gaugeStyle(.accessoryCircular)
             } else {

@@ -506,9 +506,11 @@ private struct SkyHeader: View {
     var body: some View {
         HStack(spacing: 6) {
             if family == .systemSmall {
-                SkyPlace(entry: entry)
+                VStack(alignment: .leading, spacing: 0) {
+                    SkyPlace(entry: entry)
+                    SkyRange(entry: entry)
+                }
                 Spacer(minLength: 0)
-                SkyRange(entry: entry)
             } else {
                 Text(entry.weather?.summary ?? "").foregroundStyle(entry.sunColor(true) ?? entry.ink)
                 SkyRange(entry: entry)
@@ -551,9 +553,13 @@ private struct HourLine: View {
                 ForEach(moments) { moment in
                     Text(moment.hour.flatMap { value(extra, $0) } ?? " ")
                         .font(.caption2.weight(.bold).monospacedDigit())
-                        .padding(.horizontal, 5)
+                        .multilineTextAlignment(.center)
+                        .lineLimit(2)
+                        .minimumScaleFactor(0.55)
+                        .padding(.horizontal, 4)
                         .padding(.vertical, 2)
-                        .background { if moment.hour != nil { Capsule().fill(entry.ink.opacity(0.2)) } }
+                        .background { if moment.hour != nil { RoundedRectangle(cornerRadius: 9).fill(entry.ink.opacity(0.2)) } }
+                        .padding(.horizontal, 1)
                         .frame(maxWidth: .infinity)
                 }
             }
@@ -576,7 +582,7 @@ private struct HourLine: View {
         case .rain: return hour.chance.map { "%\($0)" }
         case .wind:
             let numbers = [hour.weather.wind, hour.gust].compactMap { $0.map { "\(Int($0.rounded()))" } }
-            return numbers.isEmpty ? nil : numbers.joined(separator: "/")
+            return numbers.isEmpty ? nil : numbers.joined(separator: family == .systemSmall ? "\n" : "/")
         }
     }
 }

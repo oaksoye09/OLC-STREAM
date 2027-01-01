@@ -123,7 +123,7 @@ private struct TeamWidgetView: View {
             VStack(alignment: .leading, spacing: 1) {
                 if let match = entry.next ?? entry.last {
                     Label(when(match), systemImage: "sportscourt").font(.caption.weight(.semibold))
-                    Text(match.title).font(.headline).lineLimit(2).minimumScaleFactor(0.8)
+                    names(match).font(.headline)
                 } else {
                     Text(entry.emptyText).font(.caption)
                 }
@@ -161,15 +161,28 @@ private struct TeamWidgetView: View {
             Text(title).font(.caption2.weight(.semibold)).opacity(0.8)
             HStack(spacing: 6) {
                 badge(match.home)
-                Text(match.state(at: entry.date) == .waiting ? "–" : match.score ?? "–").font(.headline).monospacedDigit().fixedSize()
+                Text(match.state(at: entry.date) == .waiting ? "–" : match.score ?? "–").font(.headline).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
                 badge(match.away)
             }
-            Text(match.title).font(.caption.weight(.semibold)).multilineTextAlignment(.center).lineLimit(2)
+            names(match, alignment: .center).font(.caption.weight(.semibold))
             Text(when(match)).font(.caption2).opacity(0.9)
         }
         .minimumScaleFactor(0.8)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .accessibilityElement(children: .combine)
+    }
+
+    /// Takımlar alt altadır, uzun adlar küçülerek sığar.
+    private func names(_ match: SportsMatch, alignment: HorizontalAlignment = .leading) -> some View {
+        VStack(alignment: alignment, spacing: 0) {
+            if match.hasSides {
+                Text(match.home.name).lineLimit(1)
+                Text(match.away.name).lineLimit(1)
+            } else {
+                Text(match.title).lineLimit(2).multilineTextAlignment(alignment == .center ? .center : .leading)
+            }
+        }
+        .minimumScaleFactor(0.55)
     }
 
     @ViewBuilder private func badge(_ side: SportsMatch.Side) -> some View {
@@ -180,7 +193,7 @@ private struct TeamWidgetView: View {
                 Image(systemName: "shield.lefthalf.filled").resizable().scaledToFit().padding(4).opacity(0.7)
             }
         }
-        .frame(width: 40, height: 40)
+        .frame(width: family == .systemSmall ? 32 : 40, height: family == .systemSmall ? 32 : 40)
         .accessibilityHidden(true)
     }
 

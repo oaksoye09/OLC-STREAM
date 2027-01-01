@@ -140,7 +140,7 @@ enum Kartlar {
                     CalendarEntry.Item(
                         id: day * 2 + index, title: titles[(day + index) % 4], color: color, start: start.addingTimeInterval(7200), isAllDay: index == 1))
             }
-            entry.days.append(CalendarEntry.Day(date: start.addingTimeInterval(-16.5 * 3600), items: items))
+            entry.days.append(CalendarEntry.Day(date: start.addingTimeInterval(-16 * 3600), items: items))
         }
         return entry
     }
@@ -245,6 +245,18 @@ enum Kartlar {
         ]
     }
 
+    /// Widget'ta seçilebilen bütün radyo listelerinin adları.
+    static var radioLists: [Kart] {
+        var lists = [RadioTour.favorites, RadioTour.account, RadioTour.allWorld, RadioTour.world, RadioTour.turkey]
+        for mix in TurkishMix.allCases { lists.append(RadioTour.list(of: mix)) }
+        for genre in RadioGenre.allCases { lists.append(genre.rawValue) }
+        for code in ["GB", "BA", "AE", "CD"] { lists.append(RadioTour.list(ofCountry: code)) }
+        return lists.map { list in
+            let tour = RadioTour(list: list, isShuffled: true, seconds: 60, stays: false)
+            return Kart("tür \(list)", [.systemSmall, .accessoryRectangular]) { player { $0.station = nil; $0.tour = tour } }
+        }
+    }
+
     static var otherCards: [Kart] {
         let cover = picture(CGSize(width: 300, height: 300), 0.1).jpegData(compressionQuality: 0.8)
         let tour = RadioTour(list: RadioTour.allTurkey, isShuffled: true, seconds: 60, stays: false)
@@ -270,7 +282,7 @@ enum Kartlar {
             Kart("mac", [.systemSmall, .systemMedium] + lock) { team(Ornek.match(), Ornek.match(finished: true)) },
             Kart("mac sonuç", [.systemSmall, .systemMedium] + lock) { team(nil, Ornek.match(finished: true)) },
             Kart("mac boş", [.systemSmall, .systemMedium] + lock) { team(nil, nil) },
-        ] + ShortcutPage.allCases.map { page in
+        ] + radioLists + ShortcutPage.allCases.map { page in
             Kart("düğme \(page.rawValue)", [.accessoryCircular]) { ShortcutButtonView(page: page).denemeZemini(.clear, for: .widget) }
         }
     }

@@ -491,9 +491,9 @@ struct WeatherWidgetView: View {
         }
     }
 
-    /// Küçük boyda düğmelerin yanına sığan başlık: üstte yer, altında sıcaklık.
+    /// Küçük boyun başlığı: üstte bütün genişlikte yer, altında sıcaklık ve düğmeler.
     private func shortTitle(_ weather: Weather, place: String) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
+        VStack(alignment: .leading, spacing: 1) {
             placeName(place).font(.caption.weight(.medium))
             HStack(spacing: 4) {
                 Text(weather.temperatureText).font(.title3.weight(.medium))
@@ -501,6 +501,8 @@ struct WeatherWidgetView: View {
                     Image(systemName: "exclamationmark.triangle.fill").font(.caption)
                         .foregroundStyle(entry.background == .system ? Color.orange : .yellow).accessibilityLabel(warning.kind.title)
                 }
+                Spacer(minLength: 0)
+                if entry.details != nil { switcher }
             }
         }
     }
@@ -530,14 +532,11 @@ struct WeatherWidgetView: View {
                       }
                     }
                     Spacer(minLength: 0)
-                    if entry.details != nil, family != .systemLarge { switcher }
+                    if entry.details != nil, family == .systemMedium { switcher }
                 }
                 if let details = entry.details {
                     if family == .systemLarge {
-                        hours(details)
-                        Divider()
-                        days(details)
-                        facts(details)
+                        large(details)
                     } else if entry.isDaily {
                         days(details)
                     } else if showsRain(details) {
@@ -559,6 +558,18 @@ struct WeatherWidgetView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         } else {
             small
+        }
+    }
+
+    /// Küçük telefonda iki çizgiye kalan yer azdır, günlerin iki satırına daha büyük pay verilir.
+    private func large(_ details: WeatherDetails) -> some View {
+        GeometryReader { space in
+            VStack(alignment: .leading, spacing: 4) {
+                hours(details)
+                Divider()
+                days(details, height: max(60, (space.size.height - 121) * 0.57))
+                facts(details)
+            }
         }
     }
 
@@ -601,7 +612,7 @@ struct WeatherWidgetView: View {
             points: shown.map { hour in
                 let chance = (hour.chance ?? 0) >= 20 ? hour.chance.map { "%\($0)" } : nil
                 return TemperatureLine.Point(temperature: hour.weather.temperature, symbol: symbol(hour.weather), note: chance, color: entry.sunColor(hour.weather.isDay))
-            }, noteColor: entry.background == .system ? .blue : .cyan, fontSize: hourSize, isColored: isColored)
+            }, noteColor: entry.background == .system ? .blue : Color(red: 0.78, green: 0.95, blue: 1), fontSize: hourSize, isColored: isColored)
         labels(shown.enumerated().map { index, hour in
             index == 0 ? "Şimdi" : hour.start.formatted(style(details).hour(.twoDigits(amPM: .omitted)))
         })
@@ -620,7 +631,7 @@ struct WeatherWidgetView: View {
 
     /// Üstte gündüz, altta gece sıcaklıkları.
     @ViewBuilder
-    private func days(_ details: WeatherDetails) -> some View {
+    private func days(_ details: WeatherDetails, height: CGFloat? = nil) -> some View {
         let shown = Array(details.days.prefix(count))
         let size: CGFloat = family == .systemLarge ? 14 : 11
         VStack(spacing: 0) {
@@ -631,6 +642,7 @@ struct WeatherWidgetView: View {
                 }, fontSize: size, isTextBelow: true, isColored: isColored)
                 .opacity(0.85)
         }
+        .frame(height: height)
         labels(shown.enumerated().map { index, day in index == 0 ? "Bugün" : day.start.formatted(style(details).weekday(.abbreviated)) })
     }
 
