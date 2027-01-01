@@ -122,6 +122,8 @@ struct DemoRoot: View {
                 let teams = (try? await SportsDirectory(http: URLSessionFetcher()).teams(named: "Galatasaray")) ?? []
                 if let team = teams.first, !SportsModel.shared.isFavorite(team) { SportsModel.shared.toggle(team) }
             }
+        case "spor-mac": NavigationStack { DemoMatch(isCenter: false).sportsDestinations().mediaDestinations() }
+        case "spor-merkez": NavigationStack { DemoMatch(isCenter: true).sportsDestinations().mediaDestinations() }
         case "spor-takim": NavigationStack { TeamPicker() }
         case "bildirimler": NavigationStack { NotificationSettingsView() }
         case "yol-kameralari": NavigationStack { TrafficCameraList(region: .turkey) }
@@ -325,6 +327,21 @@ extension WatchStats {
             stats.add(Double(day % 4) * 1500, kind: .series, name: "Deneme dizisi", at: date.addingTimeInterval(-9000))
         }
         return stats
+    }
+}
+
+/// Spor kaynağından gelen ilk maçın sayfası.
+private struct DemoMatch: View {
+    let isCenter: Bool
+    @State private var sports = SportsModel.shared
+
+    var body: some View {
+        Group {
+            if let match = (sports.playing + sports.upcoming).first {
+                if isCenter { MatchCenterView(match: match) } else { MatchView(match: match) }
+            }
+        }
+        .task { await sports.refresh() }
     }
 }
 

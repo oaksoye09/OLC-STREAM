@@ -31,11 +31,12 @@ struct SportsView: View {
                         heading("Spora göre göz at")
                         kindRow
                     }
+                    liveRow
                     todayRow
                     otherRow
                     leagueRow
                     calendarSection
-                    Text("Maçlar ve sonuçlar: TheSportsDB. Skor canlı değildir, maç bitince yenilenir.")
+                    Text("Maçlar ve sonuçlar: TheSportsDB. Canlı skor için Spor ayarlarına Maç merkezi anahtarını ekle.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                         .padding(.horizontal)
@@ -59,6 +60,10 @@ struct SportsView: View {
             await sports.refresh()
             await sports.findChannels(in: model)
             await notifier.scheduleMatches()
+        }
+        .task(id: "skor-\(isTabVisible)-\(scenePhase == .active)") {
+            guard isTabVisible, scenePhase == .active else { return }
+            await sports.followScores()
         }
         .onChange(of: sports.teams, initial: true) { loadCalendar() }
         .onChange(of: isTabVisible) { if isTabVisible { loadCalendar() } }
@@ -173,8 +178,16 @@ struct SportsView: View {
                     .glassButton(isLit: false)
                 Button("Hepsi") { sports.kind = nil }.glassButton(isLit: sports.kind == nil)
                 ForEach(shownKinds) { kind in
-                    Button { sports.kind = kind } label: { Label(kind.name, systemImage: kind.symbol) }
-                        .glassButton(isLit: sports.kind == kind)
+                    Button { sports.kind = kind } label: {
+                        Label(kind.name, systemImage: kind.symbol)
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 14)
+                            .frame(height: 40)
+                            .background(MatchColors.sport(kind), in: .capsule)
+                            .overlay { Capsule().strokeBorder(.white, lineWidth: sports.kind == kind ? 2 : 0) }
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(sports.kind == kind ? .isSelected : [])
                 }
             }
             .font(.subheadline.weight(.medium))
@@ -189,12 +202,33 @@ struct SportsView: View {
         SportsKind.allCases.filter { kind in sports.leagues.contains { SportsLeague.known($0)?.kind == kind } }
     }
 
+    @ViewBuilder private var liveRow: some View {
+        let playing = sports.playing
+        if !playing.isEmpty {
+            VStack(alignment: .leading, spacing: 12) {
+                heading("Şu an canlı")
+                row(playing)
+            }
+        }
+    }
+
+    /// Önümüzdeki 24 saatin maçları, tek bakışta.
     @ViewBuilder private var todayRow: some View {
         let today = sports.today
         if !today.isEmpty {
             VStack(alignment: .leading, spacing: 12) {
                 heading("Bugün canlıda")
-                row(today)
+                ScrollView(.horizontal) {
+                    LazyHStack(spacing: 12) {
+                        ForEach(today) { match in
+                            NavigationLink(value: SportsPage.match(match)) { TodayCard(match: match) }.buttonStyle(.plain)
+                        }
+                    }
+                    .padding(.horizontal)
+                    .scrollTargetLayout()
+                }
+                .scrollTargetBehavior(.viewAligned)
+                .scrollIndicators(.hidden)
             }
         }
     }
@@ -202,15 +236,15 @@ struct SportsView: View {
     @ViewBuilder private var otherRow: some View {
         let others = sports.others
         if !others.isEmpty {
-            let later = Array(sports.later.prefix(12))
+            let later = Array(sports.upcoming.prefix(12))
             VStack(alignment: .leading, spacing: 12) {
                 if !later.isEmpty {
-                    heading("Yaklaşan maçlar")
+                    heading("Kaçırma")
                     row(later)
                 }
                 NavigationLink(value: SportsPage.others) {
                     HStack {
-                        Label("Bütün maçlar", systemImage: "list.bullet")
+                        Label("Diğer maçlar", systemImage: "list.bullet")
                         Spacer()
                         Text("\(others.count)").foregroundStyle(.secondary)
                         Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
@@ -308,14 +342,11 @@ struct MatchTile: View {
 
     private var width: CGFloat { isFeatured ? 225 : 165 }
 
-    /// Kullanıcının eklediği kanallar başta.
-    private var channels: [MediaItem] {
-        let sports = SportsModel.shared
-        let own = sports.ownChannels[match.id] ?? []
-        return own + (sports.channels[match.id] ?? []).map(\.channel).filter { found in !own.contains { $0.id == found.id } }
-    }
+    @Environment(AppModel.self) private var model
 
     var body: some View {
+        let channels = SportsModel.shared.certainChannels(for: match)
+        let isOpen = [.waiting, .playing].contains(match.state())
         VStack(alignment: .leading, spacing: 5) {
             NavigationLink(value: SportsPage.match(match)) {
                 VStack(alignment: .leading, spacing: 5) {
@@ -331,25 +362,24 @@ struct MatchTile: View {
                 .contentShape(.rect)
                 .accessibilityElement(children: .combine)
             }
+            if isOpen { ChannelCount(certain: channels.count, likely: SportsModel.shared.likelyChannels[match.leagueID]?.count ?? 0) }
             if let channel = channels.first {
-                let count = channels.count - 1
                 NavigationLink(value: channel) {
                     HStack(spacing: 6) {
                         Artwork(item: channel).frame(width: 22, height: 22).clipShape(.rect(cornerRadius: 5))
-                        Text(channel.name).lineLimit(1)
-                        if count > 0 { Text("+\(count)").foregroundStyle(.secondary) }
+                        ChannelAndSource(name: channel.name, sources: model.sourceNames(of: channel))
                         Spacer(minLength: 0)
                         Image(systemName: "play.fill").foregroundStyle(.tint)
                     }
                     .font(.caption.weight(.medium))
                     .padding(.horizontal, 8)
-                    .frame(width: width, height: 36)
+                    .frame(width: width, height: 44)
                     .background(Color(.secondarySystemGroupedBackground))
                     .cardShape(10)
                     .contentShape(.rect)
                 }
                 .accessibilityLabel("\(channel.name) kanalını aç")
-            } else if [.waiting, .playing].contains(match.state()), !match.broadcasters.isEmpty {
+            } else if isOpen, !match.broadcasters.isEmpty {
                 ForEach(match.broadcasters, id: \.name) { LikelyChannelRow(match: match, broadcaster: $0, width: width) }
             } else if !match.broadcasters.isEmpty {
                 Label("Olası: \(match.broadcasters.map(\.name).joined(separator: ", "))", systemImage: "tv")
@@ -368,34 +398,92 @@ private struct LikelyChannelRow: View {
     let match: SportsMatch
     let broadcaster: Broadcaster
     let width: CGFloat
+    @Environment(AppModel.self) private var model
 
     var body: some View {
-        let channel = SportsModel.shared.broadcasterChannels[broadcaster.name]
-        if let channel, !broadcaster.hasManyChannels {
-            NavigationLink(value: channel) { row(channel, symbol: "play.fill") }.accessibilityLabel("\(broadcaster.name) kanalını aç")
+        let (channel, isExact) = SportsModel.shared.channel(of: broadcaster, for: match)
+        if let channel, isExact {
+            NavigationLink(value: channel) { row(channel, name: channel.name, symbol: "play.fill") }.accessibilityLabel("\(channel.name) kanalını aç")
         } else {
-            NavigationLink(value: SportsPage.match(match)) { row(channel, symbol: "chevron.right") }
+            NavigationLink(value: SportsPage.match(match)) { row(channel, name: broadcaster.name, symbol: "chevron.right") }
                 .accessibilityLabel("Olası kanal: \(broadcaster.name)")
         }
     }
 
-    private func row(_ channel: MediaItem?, symbol: String) -> some View {
+    private func row(_ channel: MediaItem?, name: String, symbol: String) -> some View {
         HStack(spacing: 6) {
             if let channel {
                 Artwork(item: channel).frame(width: 22, height: 22).clipShape(.rect(cornerRadius: 5))
             } else {
                 Image(systemName: "tv").foregroundStyle(.secondary).frame(width: 22)
             }
-            Text("Olası: \(broadcaster.name)").lineLimit(1).minimumScaleFactor(0.8)
+            ChannelAndSource(name: "Olası: \(name)", sources: channel.map { model.sourceNames(of: $0) } ?? [])
             Spacer(minLength: 0)
             Image(systemName: symbol).foregroundStyle(.tint)
         }
         .font(.caption.weight(.medium))
         .padding(.horizontal, 8)
-        .frame(width: width, height: 36)
+        .frame(width: width, height: 44)
         .background(Color(.secondarySystemGroupedBackground))
         .cardShape(10)
         .contentShape(.rect)
+    }
+}
+
+/// Kanalın adı ve altında hangi IPTV'de olduğu.
+private struct ChannelAndSource: View {
+    let name: String
+    let sources: [String]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 1) {
+            Text(name).lineLimit(1).minimumScaleFactor(0.8)
+            if !sources.isEmpty { Text(sources.joined(separator: " · ")).font(.caption2).foregroundStyle(.secondary).lineLimit(1) }
+        }
+    }
+}
+
+/// "21 kanal mevcut" yeşil, "153 olası kanal" turuncu.
+private struct ChannelCount: View {
+    let certain: Int
+    let likely: Int
+
+    var body: some View {
+        if certain + likely > 0 {
+            Label(certain > 0 ? "\(certain) kanal mevcut" : "\(likely) olası kanal", systemImage: "tv.fill")
+                .font(.caption2.weight(.semibold))
+                .foregroundStyle(certain > 0 ? .green : .orange)
+        }
+    }
+}
+
+/// "Bugün canlıda" sırasının küçük kartı.
+private struct TodayCard: View {
+    let match: SportsMatch
+
+    var body: some View {
+        let isPlaying = match.state() == .playing
+        VStack(alignment: .leading, spacing: 5) {
+            HStack {
+                Image(systemName: match.kind.symbol).font(.footnote)
+                Spacer()
+                Text(isPlaying ? "CANLI" : match.hasClock ? MatchText.clock(match.start) : MatchText.day(match.start))
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(isPlaying ? .white : .secondary)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 3)
+                    .background(isPlaying ? AnyShapeStyle(.red) : AnyShapeStyle(.quaternary), in: .capsule)
+            }
+            Text(match.title).font(.subheadline.weight(.semibold)).lineLimit(1)
+            Text(match.round > 0 && match.round < 60 ? "\(match.league) · \(match.round). hafta" : match.league)
+                .font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+        }
+        .padding(12)
+        .frame(width: 210)
+        .background(Color(.secondarySystemGroupedBackground))
+        .cardShape(16)
+        .contentShape(.rect)
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -414,10 +502,18 @@ enum MatchText {
         date.formatted(Date.FormatStyle(locale: turkish).hour(.twoDigits(amPM: .omitted)).minute(.twoDigits))
     }
 
+    /// Süren maçta "CANLI", skor biliniyorsa dakikayla.
+    @MainActor
+    static func live(_ match: SportsMatch) -> String {
+        guard match.state() == .playing else { return when(match) }
+        guard let minute = SportsModel.shared.live[match.id]?.minute else { return "CANLI" }
+        return "CANLI \(minute)'"
+    }
+
     static func when(_ match: SportsMatch) -> String {
         switch match.state() {
         case .waiting: match.hasClock ? "\(day(match.start)) \(clock(match.start))" : day(match.start)
-        case .playing: "Oynanıyor"
+        case .playing: "Canlı"
         case .finished: day(match.start)
         case .postponed: "Ertelendi"
         }
@@ -496,10 +592,10 @@ private struct SmallMatchCard: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 4) {
-                Text(MatchText.when(match))
+                Text(MatchText.live(match))
                     .padding(.horizontal, 7)
                     .padding(.vertical, 3)
-                    .background(.black.opacity(0.35), in: .capsule)
+                    .background(match.state() == .playing ? Color.red : .black.opacity(0.35), in: .capsule)
                 Spacer(minLength: 0)
                 if match.state() == .finished {
                     Text("MS")
@@ -532,7 +628,7 @@ private struct SmallMatchCard: View {
     }
 
     @ViewBuilder private var middle: some View {
-        if match.state() != .waiting, let score = match.score {
+        if match.state() != .waiting, let score = SportsModel.shared.score(of: match) {
             Text(score).font(.title3.bold()).monospacedDigit().fixedSize()
         } else {
             Text("–").font(.headline).opacity(0.7)
@@ -548,10 +644,10 @@ private struct MatchCard: View {
     var body: some View {
         VStack(spacing: isCompact ? 8 : 14) {
             HStack(alignment: .top) {
-                Text(MatchText.when(match))
+                Text(MatchText.live(match))
                     .padding(.horizontal, 10)
                     .padding(.vertical, 5)
-                    .background(.black.opacity(0.35), in: .capsule)
+                    .background(match.state() == .playing ? Color.red : .black.opacity(0.35), in: .capsule)
                 Spacer(minLength: 4)
                 Text(match.league).padding(.vertical, 5).opacity(0.9)
             }
@@ -582,7 +678,7 @@ private struct MatchCard: View {
     }
 
     @ViewBuilder private var middle: some View {
-        if match.state() != .waiting, let score = match.score {
+        if match.state() != .waiting, let score = SportsModel.shared.score(of: match) {
             Text(score).font(.title.bold()).monospacedDigit().fixedSize()
         } else {
             Text("–").font(.title2.bold()).opacity(0.7)
@@ -720,7 +816,7 @@ private struct LeagueView: View {
 }
 
 /// Maçın saati ve yayın akışında onu gösteren kanallar.
-private struct MatchView: View {
+struct MatchView: View {
     @Environment(AppModel.self) private var model
     let match: SportsMatch
     @Environment(Notifier.self) private var notifier
@@ -760,6 +856,7 @@ private struct MatchView: View {
         .navigationTitle(match.league)
         .navigationBarTitleDisplayMode(.inline)
         .task {
+            await sports.loadStations(of: match)
             await sports.findChannels(in: model, also: match)
         }
         .sheet(isPresented: $addsChannel) { MatchChannelPicker(match: match) }
@@ -780,7 +877,7 @@ private struct MatchView: View {
         }
         let certain = sports.channels[match.id] ?? []
         if !certain.isEmpty {
-            Section("Bu kanalda") {
+            Section("\(certain.count) kanal mevcut") {
                 ForEach(certain) { found in
                     row(found.channel, detail: "\(MatchText.clock(found.programme.start)) \(found.programme.title)")
                 }
@@ -789,15 +886,27 @@ private struct MatchView: View {
             Section { ProgressView("Kanallarına bakılıyor…") }
         }
         let known = Set(certain.map(\.channel.id))
-        let likely = (sports.likelyChannels[match.leagueID] ?? []).filter { !known.contains($0.id) }
-        if !match.broadcasters.isEmpty {
+        let likely = sports.likelyChannels(for: match).filter { !known.contains($0.id) }
+        broadcasterSection
+        if !match.broadcasters.isEmpty || !likely.isEmpty {
             Section {
                 if likely.isEmpty, certain.isEmpty { Text("Hesaplarında bu yayıncının kanalı bulunamadı.").foregroundStyle(.secondary) }
                 ForEach(likely.prefix(30)) { row($0, detail: nil) }
             } header: {
-                Text("Olası kanallar")
+                Text(likely.isEmpty ? "Olası kanallar" : "Olası kanallar (\(likely.count))")
             } footer: {
-                Text("Yayıncı: \(match.broadcasters.map(\.name).joined(separator: ", ")). Kesin kanal, maça birkaç saat kala yayın akışında çıkınca üstte görünür.")
+                Text("Kesin kanal, maça birkaç saat kala yayın akışında çıkınca üstte görünür.")
+            }
+        }
+    }
+
+    /// Maçı veren kanalların adları, hesapta olsun olmasın.
+    @ViewBuilder private var broadcasterSection: some View {
+        let stations = (sports.stations[match.id] ?? []).map { $0.country.isEmpty ? $0.name : "\($0.name) (\($0.country))" }
+        let names = match.broadcasters.map(\.name) + stations + match.foreignBroadcasters.map(\.name)
+        if !names.isEmpty {
+            Section("Eşleşen yayıncılar") {
+                Text(names.joined(separator: " · ")).font(.footnote).foregroundStyle(.secondary)
             }
         }
     }

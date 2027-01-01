@@ -227,6 +227,12 @@ public struct SportsDirectory: Sendable {
         return Self.unique(found)
     }
 
+    /// Maçı veren kanallar. Ücretsiz kaynak maç başına en çok birkaç kanal yazar.
+    public func stations(of match: String) async throws -> [MatchStation] {
+        let answer: Stations = try await fetch("lookuptv.php?id=\(match.percentEncoded)")
+        return (answer.tvevent?.elements ?? []).map { MatchStation(name: $0.strChannel, country: $0.strCountry ?? "") }
+    }
+
     /// Aynı maç birden fazla listeden gelebilir. Tarih sırasıyla.
     public static func unique(_ matches: [SportsMatch]) -> [SportsMatch] {
         var known = Set<String>()
@@ -266,6 +272,14 @@ public struct SportsDirectory: Sendable {
             team = SportsTeam(id: id, name: name, badge: values.webURL(.strBadge), color: values.text(.strColour1), leagues: leagues)
             sport = values.text(.strSport) ?? ""
         }
+    }
+
+    private struct Stations: Decodable {
+        struct Station: Decodable {
+            let strChannel: String
+            let strCountry: String?
+        }
+        let tvevent: LossyList<Station>?
     }
 
     private struct Events: Decodable {
