@@ -44,16 +44,18 @@ class Preview(private val app: OlcStreamApp) {
             val isLive = item.kind == MediaKind.Live
             fun open(at: Long) = engine?.open(address, at, isLive, app.library.options.value.agents[item.account]?.ifEmpty { null } ?: Http.agent)
             var startsLate = !isLive
+            var readyAt = System.nanoTime()
             val new = ExoEngine(app, object : Engine.Listener {
                 override fun onReady() {
                     if (mutableState.value?.id != item.id) return
+                    readyAt = System.nanoTime()
                     mutableState.value = State(item.id, engine, isPlaying = true)
                     seen.remove(item.id); seen.add(item.id)
                     preferences.edit().putString("gosterilen", seen.toList().takeLast(200).joinToString("\n")).apply()
                 }
                 override fun onBuffering() = Unit
-                // Sekiz dakikadan kısa içerik başından gösterilir.
-                override fun onEnded() { if (startsLate && mutableState.value?.isPlaying != true && mutableState.value?.id == item.id) { startsLate = false; open(0) } else fail(item.id, hasEnded = mutableState.value?.isPlaying == true) }
+                // Sekiz dakikadan kısa içerik başından gösterilir. Açılır açılmaz biter, gerçekten sonuna kadar oynamış sayılmaz.
+                override fun onEnded() { if (startsLate && System.nanoTime() - readyAt < 5_000_000_000L && mutableState.value?.id == item.id) { startsLate = false; open(0) } else fail(item.id, hasEnded = mutableState.value?.isPlaying == true) }
                 override fun onFailed(failure: Failure) { app.library.scope.launch { fail(item.id) } }
                 override fun onTracksChanged() = Unit
                 override fun onPlayingChanged(isPlaying: Boolean) = Unit
