@@ -20,15 +20,18 @@ object Quiet : AbstractCoroutineContextElement(QuietKey)
 object QuietKey : CoroutineContext.Key<Quiet>
 
 /** İşi düşük öncelikle yapar, ardından iş parçacığını eski hâline getirir. */
-inline fun <T> unhurried(isQuiet: Boolean, work: () -> T): T {
+inline fun <T> unhurried(isQuiet: Boolean, priority: Int = android.os.Process.THREAD_PRIORITY_BACKGROUND, work: () -> T): T {
     if (!isQuiet) return work()
     val before = android.os.Process.getThreadPriority(android.os.Process.myTid())
-    android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND)
+    android.os.Process.setThreadPriority(priority)
     try { return work() } finally { android.os.Process.setThreadPriority(before) }
 }
 
 /** Kumanda kullanılırken düşük öncelikli liste işleri durur: bellek temizliği ve işlemci gezinmeye kalır. */
 object Pace {
+    /** Açılışta saklanan listeler okunurken: gezinmenin gerisinde kalır ama tuşa basılınca durmaz, yoksa sayfalar yarım dakika boş kalır. */
+    const val OPENING = android.os.Process.THREAD_PRIORITY_BACKGROUND - 1
+
     /** Son tuşun zamanı, yalnızca zayıf televizyonda tutulur. */
     @Volatile var touchedAt = 0L
     /** Kumanda bu kadar durunca iş sürer. Kendiliğinden yenilemede uzun tutulur: okumak için duraklayan kişinin sonraki tuşu işe denk gelmesin. */

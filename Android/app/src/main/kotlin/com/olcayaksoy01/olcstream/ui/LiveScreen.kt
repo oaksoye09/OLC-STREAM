@@ -34,6 +34,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -138,6 +139,7 @@ fun LiveScreen(app: OlcStreamApp, navigator: Navigator, isFull: Boolean, openWin
         return
     }
 
+    val chipCount = growing(chips.size, 3, isReturning = false)
     val list: @Composable (Modifier, Boolean) -> Unit = { modifier, showsPlayer ->
         Column(modifier) {
             if (!showsPlayer) TopBar("Canlı") {
@@ -148,7 +150,7 @@ fun LiveScreen(app: OlcStreamApp, navigator: Navigator, isFull: Boolean, openWin
                 BarButton(Icons.Rounded.Search, "Ara") { navigator.open(Page.Search) }
             }
             LazyRow(contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(chips, key = { it.id }) { chip ->
+                items(chips.take(chipCount), key = { it.id }) { chip ->
                     FilterChip(chip.id == section?.id, {
                         if (chip.id != section?.id) {
                             navigator.liveSection = chip.id
@@ -158,10 +160,10 @@ fun LiveScreen(app: OlcStreamApp, navigator: Navigator, isFull: Boolean, openWin
                     }, { Text(chip.title + if (chip.id == RECENTS) "" else "  ${chip.items.size}", maxLines = 1) }, Modifier.tvFocus(ChipShape))
                 }
             }
-            if (section == null) EmptyLibrary(app, navigator, "kanal") else ChannelList(app, section.id, arranged, playingId, own, header = if (isOwnSection) ({ OrderChips(app, navigator, section) }) else if (section.id == RECENTS) ({ HistoryButton(app, listOf(MediaKind.Live)) }) else null) { channel ->
+            if (section == null) EmptyLibrary(app, navigator, "kanal") else key(section.id) { ChannelList(app, section.id, arranged, playingId, own, header = if (isOwnSection) ({ OrderChips(app, navigator, section) }) else if (section.id == RECENTS) ({ HistoryButton(app, listOf(MediaKind.Live)) }) else null) { channel ->
                 // Televizyonda açık kanala bir daha basınca tam ekran olur.
                 if (isTv && channel.id == playingId && play.status != Status.Failed) navigator.isFull = true else app.playback.playChannel(channel)
-            }
+            } }
         }
     }
 
@@ -201,9 +203,10 @@ private fun ChannelList(
     val stars = remember(favorites) { favorites.mapTo(HashSet()) { it.id } }
     // Başka kategoriye geçince liste baştan başlar, açık kanal o kategorideyse ondan.
     val state = remember(id) { androidx.compose.foundation.lazy.LazyListState(channels.indexOfFirst { it.id == playingId }.let { if (it <= 0) 0 else it + if (header != null) 1 else 0 }) }
+    val shown = growing(channels.size, 2, isReturning = state.firstVisibleItemIndex > 0)
     LazyColumn(Modifier.fillMaxSize(), state, PaddingValues(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (header != null) item("sira") { header() }
-        items(channels, key = { it.id }) { channel ->
+        items(channels.subList(0, minOf(shown, channels.size)), key = { it.id }) { channel ->
             ChannelRow(app, channel, channel.id == playingId, channel.id in stars, first = channel === start) { onOpen(channel) }
         }
     }

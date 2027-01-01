@@ -301,7 +301,7 @@ class Library private constructor(context: Context) {
             rebuilding.withLock {
                 withContext(Dispatchers.IO) {
                     val gathered = if (isSmall) MediaKind.entries.sortedBy { it != MediaKind.Live }.mapNotNull { kind ->
-                        unhurried(true) {
+                        unhurried(true, Pace.OPENING) {
                             val list = gather(kind)
                             // Adların özeti saklıysa liste tek seferde tam kurulur, aynı iş iki kez yapılmaz.
                             if (notes(kind).exists()) { show(kind, list); null } else { catalogs.getValue(kind).value = list.quick(); kind to list }
@@ -311,7 +311,7 @@ class Library private constructor(context: Context) {
                         MediaKind.entries.map { kind -> async { kind to gather(kind).also { catalogs.getValue(kind).value = it.quick() } } }.awaitAll()
                     }
                     isReady.value = true
-                    coroutineScope { for ((kind, list) in gathered) launch { gate.withPermit { unhurried(true) { show(kind, list) } } } }
+                    coroutineScope { for ((kind, list) in gathered) launch { gate.withPermit { unhurried(true, Pace.OPENING) { show(kind, list) } } } }
                 }
             }
             Log.i("OlcStream", "Saklanan listeler hazır")
@@ -470,7 +470,9 @@ class Library private constructor(context: Context) {
         // İlk listeler ekranda beklenir, sonraki yenilemeler arkada acele etmeden yapılır.
         refreshing = scope.launch(if (held.isEmpty()) EmptyCoroutineContext else Quiet) {
             if (waits) {
-                while (Pace.isBusy(idle) || isWatching()) delay(1_000)
+                // Açılışta henüz tuşa basılmamış olması kumandanın bırakıldığını göstermez.
+                val asked = System.nanoTime()
+                while (System.nanoTime() - asked < idle || Pace.isBusy(idle) || isWatching()) delay(1_000)
                 isWaiting = false
             }
             Pace.lull = if (waits) Pace.LONG else Pace.SHORT

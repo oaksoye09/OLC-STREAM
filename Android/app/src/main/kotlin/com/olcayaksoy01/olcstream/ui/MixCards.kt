@@ -43,11 +43,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -119,10 +119,10 @@ fun WideCards(app: OlcStreamApp, section: CardSection, title: String, items: Lis
     val options by app.library.options.collectAsStateWithLifecycle()
     val preview by app.preview.state.collectAsStateWithLifecycle()
     val menu = LocalMenuFocus.current
-    val focus = LocalFocusManager.current
     val row = rememberLazyListState()
     var focused by remember { mutableStateOf<String?>(null) }
     var turn by remember { mutableIntStateOf(0) }
+    val places = remember(items) { items.associate { it.id to FocusRequester() } }
     val isResumed by LocalLifecycleOwner.current.lifecycle.currentStateFlow.map { it.isAtLeast(Lifecycle.State.RESUMED) }.collectAsStateWithLifecycle(true)
     val current = items.firstOrNull { it.id == focused } ?: if (menu.isInMenu) items[turn % items.size] else null
     val isResting by app.isResting.collectAsStateWithLifecycle()
@@ -136,14 +136,18 @@ fun WideCards(app: OlcStreamApp, section: CardSection, title: String, items: Lis
         if (current == null || items.size < 2 || pace == CardPace.OFF || state == null) return@LaunchedEffect
         // Açılmayan kartta kumandanın yeri değişmez.
         if (state.hasEnded) Unit else if (state.isPlaying) delay((CardPace.wait(pace, current.kind == MediaKind.Live) ?: return@LaunchedEffect) * 1000L) else if (state.hasFailed && focused == null) delay(3_000) else return@LaunchedEffect
-        if (focused != null) focus.moveFocus(FocusDirection.Right) else { turn = (items.indexOf(current) + 1) % items.size; row.animateScrollToItem(turn) }
+        val next = (items.indexOf(current) + 1) % items.size
+        val holds = focused != null
+        row.animateScrollToItem(next)
+        // Yana gitmek son kartta satırın dışındaki düğmeye atlardı, sıradaki kart kendisi seçilir.
+        if (holds) runCatching { places.getValue(items[next].id).requestFocus() } else turn = next
     }
     Column {
         ShelfHeader(title, onMore) { PaceButton(app, section) }
         LazyRow(state = row, contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             itemsIndexed(items, key = { _, item -> item.id }) { index, item ->
                 val own = state?.takeIf { it.id == item.id }
-                MixCard(app, item, own?.engine, own?.isPlaying == true, Modifier.width(400.dp).onFocusChanged { if (it.hasFocus) { focused = item.id; turn = index } else if (focused == item.id) focused = null }, first && index == 0) { onOpen(item) }
+                MixCard(app, item, own?.engine, own?.isPlaying == true, Modifier.width(400.dp).focusRequester(places.getValue(item.id)).onFocusChanged { if (it.hasFocus) { focused = item.id; turn = index } else if (focused == item.id) focused = null }, first && index == 0) { onOpen(item) }
             }
         }
     }

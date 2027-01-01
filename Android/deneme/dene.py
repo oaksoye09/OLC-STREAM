@@ -525,7 +525,8 @@ def new_arrives():
     restart(); on("."); go(UP, "Listeleri yenile|Ne izlesem|Keşfet|Takvim|Kitaplık|^Ara$|^Ayarlar", 5); go(LEFT, "Listeleri yenile", 7); press(OK)
     began = time.time(); find("yeni içerik eklendi", 40); find("Yepyeni Film", 5)
     print(f"✓ yeni film yenilemeden {time.time() - began:.0f} sn sonra ekranda"); shot("tv-yeni-film")
-    press(BACK); time.sleep(1); go(DOWN, "^Film|Dizi", 4); time.sleep(8); shot("tv-on-izleme"); time.sleep(14); shot("tv-on-izleme-2")
+    place = focused(); press(DOWN); assert focused() != place, "Bildirim tuşu yuttu"; print("✓ bildirim kumandayı almadı")
+    go(DOWN, "^Film|Dizi", 4); time.sleep(8); shot("tv-on-izleme"); time.sleep(14); shot("tv-on-izleme-2")
     assert "SurfaceView" in "".join(l for l in shell("dumpsys", "SurfaceFlinger", "--list").splitlines() if PACKAGE in l), "Kart oynamadı"
     print("✓ kart kendiliğinden oynadı, kumanda:", focused())
     go(LEFT, "^Ana sayfa", 25); go(DOWN, "^Radyo"); time.sleep(12); shot("tv-radyo")

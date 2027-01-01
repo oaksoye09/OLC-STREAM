@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -44,6 +45,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -63,8 +65,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.olcayaksoy01.olcstream.OlcStreamApp
 import com.olcayaksoy01.olcstream.core.AlertSettings
@@ -84,6 +90,7 @@ import java.time.YearMonth
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlinx.coroutines.delay
 
 private val turkish: Locale = Locale.forLanguageTag("tr")
 
@@ -376,6 +383,19 @@ fun NewContentSheet(app: OlcStreamApp, navigator: Navigator) {
     val news by app.extras.news.collectAsStateWithLifecycle()
     val found = news ?: return
     val close = { app.extras.closeNews() }
+    if (LocalIsTv.current) {
+        // Pencere kumandanın tuşlarını yutardı. Yeniler zaten ana sayfada durduğu için kısa bir bildirim yeter.
+        LaunchedEffect(found) { delay(8_000); close() }
+        Popup(Alignment.TopCenter, IntOffset(0, 40), properties = PopupProperties(focusable = false)) {
+            Surface(shape = CardShape, color = MaterialTheme.colorScheme.primaryContainer, shadowElevation = 8.dp) {
+                Column(Modifier.widthIn(max = 560.dp).padding(horizontal = 24.dp, vertical = 12.dp)) {
+                    Text("${found.films + found.series} yeni içerik eklendi", fontWeight = FontWeight.Bold)
+                    Text(found.items.take(3).joinToString("  ·  ") { ProviderTitle.of(it.name).name }, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+        }
+        return
+    }
     ModalBottomSheet(close, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         val focus = remember { PageFocus() }
         CompositionLocalProvider(LocalPageFocus provides focus) {

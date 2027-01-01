@@ -35,6 +35,7 @@ import com.olcayaksoy01.olcstream.widget.PlayingWidget
 import com.olcayaksoy01.olcstream.widget.RadioWidget
 import com.olcayaksoy01.olcstream.widget.Widget
 import java.util.concurrent.Executors
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -100,6 +101,8 @@ class OlcStreamApp : Application(), SingletonImageLoader.Factory {
         library.playingChannel = { playback.state.value.takeIf { it.isOn && it.isLive }?.item?.id }
         library.isWatching = { playback.state.value.isOn }
         // Televizyonda ana ekrana widget eklenemez.
+        // Keşfet ve Kamera listeleri ilk girişte sayfayı bekletmesin.
+        library.scope.launch(Dispatchers.IO) { library.isReady.first { it }; free }
         if (!isTelevision()) library.scope.launch { radio.state.map { Triple(it.station?.id, it.isPlaying, it.song) }.distinctUntilChanged().drop(1).collect { Widget.refresh(this@OlcStreamApp, RadioWidget(), PlayingWidget()) } }
         if (!isTelevision()) library.scope.launch { merge(library.favorites.drop(1), library.recentChannels.drop(1), library.progress.drop(1), library.favoriteStations.drop(1)).collect { Widget.refreshSoon(this@OlcStreamApp) } }
     }

@@ -70,7 +70,9 @@ fun LibraryScreen(app: OlcStreamApp, navigator: Navigator, kind: MediaKind) {
     val look = LocalLook.current
     Column(Modifier.fillMaxSize()) {
         TopBar(if (kind == MediaKind.Movie) "Filmler" else "Diziler") { BarButton(Icons.Rounded.Search, "Ara") { navigator.open(Page.Search) } }
-        if (catalog.isEmpty) { EmptyLibrary(app, navigator, if (kind == MediaKind.Movie) "film" else "dizi"); return@Column }
+        // Listeler okunurken son eklenenler hemen görünür.
+        val isOpening = catalog.isEmpty && catalog.newest.isNotEmpty()
+        if (catalog.isEmpty && !isOpening) { EmptyLibrary(app, navigator, if (kind == MediaKind.Movie) "film" else "dizi"); return@Column }
         val column = rememberLazyListState()
         val isReturning = column.firstVisibleItemIndex > 0
         val shown = growing(catalog.genres.size + catalog.sections.size, 1, isReturning)
@@ -85,6 +87,11 @@ fun LibraryScreen(app: OlcStreamApp, navigator: Navigator, kind: MediaKind) {
             if (genres.isNotEmpty()) {
                 item("turler") { ListTitle("Türler") }
                 items(genres, key = { "tur" + it.id }) { CountRow(it.title, it.items.size, first = it === catalog.genres.first()) { navigator.open(Page.Shelf(kind, ShelfKind.Genre, it.id, it.title)) } }
+            }
+            if (isOpening) {
+                item("yeniler") { Box(Modifier.bleed(16.dp)) { PosterShelf("Yeni eklenenler", catalog.newest, first = true, onOpen = navigator::open) } }
+                item("okunuyor") { Box(Modifier.fillMaxWidth().padding(24.dp), Alignment.Center) { CircularProgressIndicator() } }
+                return@LazyColumn
             }
             item("kategoriler") { ListTitle("Kategoriler") }
             items(catalog.sections.take(maxOf(shown - genres.size, 0)), key = { "kategori" + it.id }) { CountRow(it.title, it.items.size, first = (catalog.genres.isEmpty() || !look.showsGenres) && catalog.series.isEmpty() && it === catalog.sections.first()) { navigator.open(Page.Shelf(kind, ShelfKind.Category, it.id, it.title)) } }

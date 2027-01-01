@@ -38,6 +38,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -54,6 +55,7 @@ import coil3.compose.AsyncImage
 import com.olcayaksoy01.olcstream.OlcStreamApp
 import com.olcayaksoy01.olcstream.core.CameraRegion
 import com.olcayaksoy01.olcstream.core.CardSection
+import com.olcayaksoy01.olcstream.core.Catalog
 import com.olcayaksoy01.olcstream.core.FilmFeed
 import com.olcayaksoy01.olcstream.core.FreeContent
 import com.olcayaksoy01.olcstream.core.MediaItem
@@ -67,7 +69,9 @@ import com.olcayaksoy01.olcstream.core.isAdultCategory
 import com.olcayaksoy01.olcstream.core.isOnAir
 import com.olcayaksoy01.olcstream.core.quietly
 import com.olcayaksoy01.olcstream.core.searchKey
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 
 private val pictureShape = RoundedCornerShape(12.dp)
 
@@ -126,6 +130,8 @@ fun DiscoverPageScreen(app: OlcStreamApp, navigator: Navigator, place: DiscoverP
     if (place == DiscoverPlace.Suggestions) { SuggestionsScreen(app, navigator); return }
     val live by app.library.catalog(MediaKind.Live).collectAsStateWithLifecycle()
     val chosen by app.library.apps.collectAsStateWithLifecycle()
+    // Yüzlerce kategori adı sayfa çizilirken değil arkada ayıklanır.
+    val own by produceState(emptyList<Catalog.Section>(), live) { if (place == DiscoverPlace.Cameras) value = withContext(Dispatchers.Default) { live.sections.filter { it.title.isCameraCategory } } }
     RowPage(place.title, if (navigator.page == null) null else navigator::back) {
         when (place) {
             DiscoverPlace.Films -> free.genres.forEachIndexed { index, (genre, films) -> row(genre, films.size, index == 0) { navigator.open(Page.Films(genre)) } }
@@ -144,7 +150,6 @@ fun DiscoverPageScreen(app: OlcStreamApp, navigator: Navigator, place: DiscoverP
             }
             DiscoverPlace.Official -> free.official.forEachIndexed { index, it -> row(it.name, first = index == 0) { navigator.open(Page.Official(it)) } }
             DiscoverPlace.Cameras -> {
-                val own = live.sections.filter { it.title.isCameraCategory }
                 item("kartlar") {
                     val cards = remember(own) { own.flatMap { it.items }.take(12) + free.provinces.flatMap { it.direct }.mapNotNull { camera -> camera.stream?.let { freeCard(camera.id, camera.name, it, camera.place, camera.picture) } } }
                     FreeCards(app, CardSection.Camera, "Kameralarda ne var?", cards, navigator::open)
