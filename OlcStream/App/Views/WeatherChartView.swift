@@ -48,6 +48,7 @@ struct WeatherChartView: View {
                     ForEach(WeatherMeasure.allCases) { Label($0.rawValue, systemImage: $0.symbol).tag($0) }
                 }
             }
+            .toggleStyle(.automatic)
         }
         .task { if chart == nil { await load() } }
     }

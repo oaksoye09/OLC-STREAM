@@ -119,6 +119,7 @@ struct SeriesView: View {
                     Picker("Sezon", selection: Binding(get: { season.number }, set: { seasonNumber = $0 })) {
                         ForEach(details.seasons) { Text("\($0.number). sezon").tag($0.number) }
                     }
+                    .toggleStyle(.automatic)
                 }
             }
             if let season {
@@ -267,6 +268,7 @@ private struct SourcePicker: View {
                         .frame(minHeight: 54)
                         .contentShape(.rect)
                 }
+                .toggleStyle(.automatic)
             }
         }
     }

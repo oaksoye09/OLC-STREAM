@@ -36,6 +36,7 @@ struct TVGuideView: View {
                     ForEach(sections) { Text($0.category.name).tag($0.id) }
                 }
             }
+            .toggleStyle(.automatic)
         }
         .task { await model.loadIfNeeded(.live) }
     }
