@@ -124,11 +124,30 @@ private struct AccountProvider: TimelineProvider {
 }
 
 extension WidgetFeed {
+    private static var radioFile: URL { URL.cachesDirectory.appending(path: "calan-radyo.json") }
+
+    /// Yalnızca çalan radyo. Film afişleri okunmaz: widget'ın belleği azdır, dolunca iPhone onu kapatır ve eski radyo kalır.
+    static func playing() async -> Playing? {
+        if let url = URL(string: "http://127.0.0.1:\(port)\(radioPath)") {
+            let request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 3)
+            for attempt in 0..<2 {
+                if attempt > 0 { try? await Task.sleep(for: .milliseconds(500)) }
+                guard let answer = try? await URLSession.shared.data(for: request).0,
+                    let feed = try? JSONDecoder().decode(WidgetFeed.self, from: answer)
+                else { continue }
+                guard let playing = feed.playing else { break }
+                try? JSONEncoder().encode(playing).write(to: radioFile, options: .atomic)
+                return playing
+            }
+        }
+        return stopped((try? Data(contentsOf: radioFile)).flatMap { try? JSONDecoder().decode(Playing.self, from: $0) })
+    }
+
     private static var file: URL { URL.cachesDirectory.appending(path: "uygulamadan.json") }
 
     /// Uygulama çalışıyorsa ondan, çalışmıyorsa son alınandan.
-    static func current(path: String = "/") async -> WidgetFeed {
-        if let url = URL(string: "http://127.0.0.1:\(port)\(path)") {
+    static func current() async -> WidgetFeed {
+        if let url = URL(string: "http://127.0.0.1:\(port)/") {
             let request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 4)
             var answer = try? await URLSession.shared.data(for: request).0
             if answer == nil {

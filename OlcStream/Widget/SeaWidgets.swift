@@ -316,7 +316,7 @@ private struct StormWidgetView: View {
     var body: some View {
         if let storm = entry.storm {
             VStack(alignment: .leading, spacing: 1) {
-                Label(storm.name, systemImage: "hurricane").font(.headline)
+                Label(storm.name, systemImage: "hurricane").font(.headline).lineLimit(1).minimumScaleFactor(0.6)
                 Text(status(storm)).font(.caption.weight(.medium))
                 if family != .systemSmall, entry.others > 0 { Text("Süren \(entry.others) fırtına daha var").font(.caption2) }
                 Spacer(minLength: 0)

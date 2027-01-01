@@ -554,8 +554,8 @@ private struct HourLine: View {
                     Text(moment.hour.flatMap { value(extra, $0) } ?? " ")
                         .font(.caption2.weight(.bold).monospacedDigit())
                         .multilineTextAlignment(.center)
-                        .lineLimit(2)
-                        .minimumScaleFactor(0.55)
+                        .lineLimit(extra == .wind && family == .systemSmall ? 2 : 1)
+                        .minimumScaleFactor(0.5)
                         .padding(.horizontal, 4)
                         .padding(.vertical, 2)
                         .background { if moment.hour != nil { RoundedRectangle(cornerRadius: 9).fill(entry.ink.opacity(0.2)) } }

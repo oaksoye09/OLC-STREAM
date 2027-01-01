@@ -71,7 +71,7 @@ final class RadioPlayer {
     /// Kendiliğinden geçerken sıradaki radyolar ve yaklaşık başlama saatleri.
     var upcoming: [(station: RadioStation, start: Date)] {
         guard isScanning, !isPinned, scanOrder.count > 1, let scanSeconds else { return [] }
-        return (1...min(3, scanOrder.count - 1)).map { step in
+        return (1...min(12, scanOrder.count - 1)).map { step in
             let wait = secondsLeft + Double(step - 1) * (scanSeconds + 1)
             return (scanOrder[(scanIndex + step) % scanOrder.count].shareable, Date.now.addingTimeInterval(max(1, wait)))
         }

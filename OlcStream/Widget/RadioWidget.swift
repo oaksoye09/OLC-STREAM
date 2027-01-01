@@ -276,7 +276,7 @@ private struct NowPlayingProvider: TimelineProvider {
     }
 
     private static func entry() async -> RadioEntry {
-        if let playing = await WidgetFeed.current(path: WidgetFeed.radioPath).playing { return await RadioEntry(playing).withLogo(within: 1) }
+        if let playing = await WidgetFeed.playing() { return await RadioEntry(playing).withLogo(within: 1) }
         var entry = RadioEntry()
         entry.emptyText = "Uygulamada bir radyo aç"
         return entry
@@ -337,8 +337,7 @@ private struct RadioProvider: AppIntentTimelineProvider {
     private func entry(for choice: RadioChoice) async -> RadioEntry {
         if let tour = choice.tour {
             // Çalmıyorken son dinlenen değil, seçilen liste yazar.
-            let feed = await WidgetFeed.current(path: WidgetFeed.radioPath)
-            let playing = feed.playing.flatMap { $0.isOn ? $0 : nil }
+            let playing = await WidgetFeed.playing().flatMap { $0.isOn ? $0 : nil }
             var entry = playing.map { RadioEntry($0) } ?? RadioEntry()
             entry.tour = tour
             return await entry.withLogo(within: playing == nil ? 8 : 1)
@@ -346,7 +345,7 @@ private struct RadioProvider: AppIntentTimelineProvider {
         var station = choice.station.flatMap { RadioStation(code: $0.id) }
         if station == nil { station = try? await RadioDirectory(http: WidgetFetcher()).stations(in: "TR").first }
         // Yalnızca başka bir tek radyolu widget'ın başlattığı radyo burada görünmez, o kendi widget'ındadır.
-        if let playing = await WidgetFeed.current(path: WidgetFeed.radioPath).playing, playing.isOn,
+        if let playing = await WidgetFeed.playing(), playing.isOn,
             playing.station.id == station?.id || playing.startedBy == nil || playing.startedBy == station?.id
         {
             var entry = RadioEntry(playing)
@@ -444,7 +443,11 @@ private struct RadioWidgetView: View {
                     Text(song).font(.headline).lineLimit(family == .systemSmall ? 3 : 2).minimumScaleFactor(0.6)
                     let artist = entry.artist.flatMap { $0.isEmpty ? nil : $0 }
                     if family == .systemSmall {
-                        Text([artist, name].compactMap(\.self).joined(separator: " · ")).font(.caption).lineLimit(2).minimumScaleFactor(0.65)
+                        VStack(alignment: .leading, spacing: 0) {
+                            if let artist { Text(artist) }
+                            Text(name).foregroundStyle(.secondary)
+                        }
+                        .font(.caption).lineLimit(1).minimumScaleFactor(0.55)
                     } else {
                         if let artist { Text(artist).font(.subheadline).lineLimit(2).minimumScaleFactor(0.8) }
                         Text(name).font(.caption).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.7)
