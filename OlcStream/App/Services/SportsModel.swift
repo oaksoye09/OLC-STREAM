@@ -33,6 +33,8 @@ final class SportsModel {
     var kind: SportsKind?
     /// Yayıncısına göre maçı verebilecek kanallar, lig numarasına göre.
     private(set) var likelyChannels: [String: [MediaItem]] = [:]
+    /// Yayıncıların hesaplardaki ilk kanalı, yayıncının adıyla.
+    private(set) var broadcasterChannels: [String: MediaItem] = [:]
     private(set) var isFindingChannels = false
     /// Her maçın kanalına en son ne zaman bakıldığı.
     @ObservationIgnored private var channelChecks: [String: Date] = [:]
@@ -141,7 +143,9 @@ final class SportsModel {
         guard !isFindingChannels else { return }
         if likelyChannels.isEmpty || !model.isLoading(.live) {
             await model.loadIfNeeded(.live)
-            likelyChannels = SportsLeague.likelyChannels(among: model.sportChannels())
+            let channels = model.sportChannels()
+            likelyChannels = SportsLeague.likelyChannels(among: channels)
+            broadcasterChannels = SportsLeague.firstChannels(among: channels)
         }
         let near = Array((nextMatches + (match.map { [$0] } ?? []) + others).filter(Self.isNear).prefix(40))
         let isDue = near.contains { (channelChecks[$0.id] ?? .distantPast).timeIntervalSinceNow < -30 * 60 }
