@@ -89,6 +89,7 @@ data class SportsMatch(
     }
 
     val broadcasters get() = Broadcaster.byLeague[leagueId].orEmpty()
+    val foreignBroadcasters get() = Broadcaster.abroad[leagueId].orEmpty()
 
     companion object {
         private val common = setOf("basketbol", "basketball", "istanbul", "united", "city", "athletic", "sporting", "real")
@@ -124,11 +125,27 @@ class Broadcaster(val name: String, vararg spellings: String, /** beIN Sports 1,
             listOf("4335", "4331", "4332", "4546", "4387", "4330", "4407", "4464").associateWith { sSport } + listOf("4480", "4481", "5071").associateWith { trt } + listOf("4960", "4490").associateWith { atv } +
             listOf("4337", "4668").associateWith { sSport + ht } + listOf("4351", "4406").associateWith { smart } + ("4482" to trt.drop(1)) + ("4483" to ht)
 
+        private fun own(name: String, vararg spellings: String) = Broadcaster(name, *(if (spellings.isEmpty()) arrayOf(name.searchKey) else spellings), hasManyChannels = true)
+        private val tnt = own("TNT Sports"); private val canal = own("Canal+ Foot", "canal foot"); private val champions = own("Movistar Liga de Campeones", "liga de campeones")
+        private val tennis = listOf(own("Sky Sports Tennis", "sky sports tennis", "sky sport tennis"), own("Tennis Channel"), own("Eurosport"))
+
+        /** Maçı yurt dışında verebilecek kanallar. Türkiye'dekilerden sonra gelirler. */
+        val abroad: Map<String, List<Broadcaster>> = mapOf(
+            "4328" to listOf(
+                own("Sky Sports Premier League", "sky sports premier league", "sky sport premier league"), own("Sky Sports Main Event"), tnt, own("Diema Sport"), own("GO3 Extra Sport", "go3 extra"), own("İdman TV", "idman"),
+                own("Setanta Sports"), own("Arena Sport", "arena sport", "arena premium"), own("Nova Sports Premier League", "nova sports premier league", "novasports premier league"), own("V Sport Premier League"),
+                own("Viaplay"), own("SuperSport"), own("Match 4"), own("TV3 MAX"), canal),
+            "4335" to listOf(own("LaLiga TV", "laliga tv", "m laliga", "movistar laliga", "dazn laliga", "la liga")), "4331" to listOf(own("Sky Sport Bundesliga", "sky sport bundesliga", "sky bundesliga", "sky de bundesliga")),
+            "4332" to listOf(own("DAZN", "dazn serie a", "dazn 1 italia", "dazn 1 it", "zona dazn"), own("Sky Sport Calcio")), "4334" to listOf(own("Ligue 1+", "ligue 1")),
+            "4480" to listOf(tnt, champions, canal, own("Sky Sport Uno")), "4481" to listOf(tnt, champions, canal), "4387" to listOf(own("NBA TV"), own("ESPN")),
+            "4370" to listOf(own("Sky Sports F1", "sky sports f1", "sky sport f1"), own("DAZN F1")), "4407" to listOf(own("Sky Sport MotoGP"), own("DAZN MotoGP"), tnt), "4464" to tennis, "4517" to tennis)
+
         /** Her ligin yayıncısına ait kanallar. Hesaptaki yazılış sırası korunur. */
         fun likelyChannels(channels: List<MediaItem>): Map<String, List<MediaItem>> {
             val named = channels.map { it to it.name.words }
-            val found = byLeague.values.flatten().distinct().associateWith { broadcaster -> named.filter { broadcaster.matches(it.second) }.map { it.first } }
-            return byLeague.mapValues { (_, list) -> list.flatMap { found[it].orEmpty() } }
+            val leagues = (byLeague.keys + abroad.keys).associateWith { byLeague[it].orEmpty() + abroad[it].orEmpty() }
+            val found = leagues.values.flatten().distinct().associateWith { broadcaster -> named.filter { broadcaster.matches(it.second) }.map { it.first } }
+            return leagues.mapValues { (_, list) -> list.flatMap { found[it].orEmpty() }.distinctBy { it.id } }
         }
 
         /** Her yayıncının hesaptaki ilk kanalı, kartta logosu ve tek kanallı yayıncıda doğrudan açmak için. */
@@ -239,7 +256,7 @@ data class MatchCenter(
         val isShare get() = name.lowercase().let { "possession" in it || "accuracy" in it } && max(home, away) <= 1
     }
     data class Row(val team: Int, val position: Int, val name: String, val played: Int, val difference: Int, val points: Int)
-    data class Lineup(val team: String, val formation: String, val starters: List<String>, val substitutes: List<String>)
+    data class Lineup(val team: String, val formation: String, val starters: List<String>, val substitutes: List<String>, /** Kaleciden forvete sıra sıra, oyuncunun numarası ve adı. */ val rows: List<List<Pair<String, String>>> = emptyList())
 
     val isOver get() = state in setOf("Finished", "Finished after penalties", "Finished after extra time", "Cancelled", "Abandoned", "Awarded", "Postponed")
 
@@ -277,7 +294,8 @@ data class MatchCenter(
             listOfNotNull(root?.child("homeTeam"), root?.child("awayTeam")).mapNotNull { team ->
                 fun name(it: JsonObject) = listOfNotNull(it.text("number"), it.text("name")).joinToString(" ")
                 val starters = (team["initialLineup"] as? JsonArray)?.flatMap { it.objects() }.orEmpty().map(::name)
-                if (starters.isEmpty()) null else Lineup(team.text("name").orEmpty(), team.text("formation").orEmpty(), starters, team["substitutes"].objects().map(::name))
+                if (starters.isEmpty()) null else Lineup(team.text("name").orEmpty(), team.text("formation").orEmpty(), starters, team["substitutes"].objects().map(::name),
+                    (team["initialLineup"] as? JsonArray)?.map { row -> row.objects().map { it.text("number").orEmpty() to it.text("name").orEmpty() } }.orEmpty().filter { it.isNotEmpty() })
             }
         }
     }

@@ -215,6 +215,16 @@ def profile_steps():
     back(); find("^Profiller: Ben$", 10); back(); alive("profiller"); print("✓ profiller")
 
 
+def name_steps():
+    """Kanalın adı değişir, filmin adından söz silinir, kurala uyanlar akıllı listede toplanır, yapım elle seçilir."""
+    tap("^Canlı$"); tap("^Deneme MPEG2$"); time.sleep(3); tap("^Yeniden adlandır$"); shot("yeniden-adlandir"); write(0, "X"); tap("^Kaydet$"); time.sleep(1)
+    shot("yeni-ad"); assert [n for n in nodes() if "X" in n[0] and "Deneme MPEG" in n[0].replace("X", "")], "Kanalın adı değişmedi"
+    tap("^Ana sayfa$"); tap("^Ayarlar$"); open_row("^Silinecek kelimeler"); write(0, "Dolby"); tap("^Ekle$"); time.sleep(1); shot("kelimeler"); back(); back()
+    tap("^Film$"); open_row("^Akıllı liste ekle"); write(0, "Secmeler"); tap("^8$"); shot("akilli-kural"); tap("^Kaydet$"); time.sleep(1)
+    open_row("^Secmeler$"); find("^Film (8|9|18|19)$", 15); shot("akilli-liste"); tap("^Film (8|9|18|19)$"); open_row("^Eşleşmeyi düzelt"); time.sleep(4); shot("eslesme")
+    back(); back(); back(); alive("adlar"); print("✓ adlar ve akıllı liste")
+
+
 def player_steps():
     """Ayarlardan seçilen her oynatıcı kanalı gerçekten açar. Yedeği devreye girerse adı değişir."""
     for choice, name in (("^mpv$", "mpv"), ("^Android'in oynatıcısı$", "Android"), ("^VLC$", "VLC")):
@@ -772,7 +782,7 @@ try:
         # Bölümler birbirine bağlı değildir: biri kalsa da ötekiler denenir.
         failed = []
         only = [name for name in os.environ.get("BOLUMLER", "").split() if name]
-        for part in (film_steps, series_steps, home_steps, window_steps, settings_steps, discover_steps, live_steps, still_steps, screen_steps, *((saver_shows,) if int(shell("getprop", "ro.build.version.sdk")) < 29 else ()), player_steps, design_steps, look_steps, profile_steps, weather_steps, widget_steps, backup_steps, phone_backup_steps, opening_steps, wide_steps):
+        for part in (film_steps, series_steps, home_steps, window_steps, settings_steps, discover_steps, live_steps, still_steps, screen_steps, *((saver_shows,) if int(shell("getprop", "ro.build.version.sdk")) < 29 else ()), player_steps, design_steps, look_steps, profile_steps, name_steps, weather_steps, widget_steps, backup_steps, phone_backup_steps, opening_steps, wide_steps):
             if only and part.__name__ not in only: continue
             restart()
             try: part()

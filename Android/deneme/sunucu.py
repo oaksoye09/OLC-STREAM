@@ -103,7 +103,7 @@ class Handler(BaseHTTPRequestHandler):
                 return [{"category_id": "7", "category_name": "Bilim Kurgu Filmleri"}]
             case "get_vod_streams":
                 films = [(1, "Deneme Filmi (2021)", "mp4"), (2, "Dolby Filmi (2022) 4K", "mkv")] + [(100 + i, f"Film {i} (20{i % 20 + 10:02})", "mp4") for i in range(40)]
-                return [{"stream_id": i, "name": name, "category_id": "7", "container_extension": ext, "added": str(added or began - i * 1000), "stream_icon": f"http://{self.headers['Host']}/afis/{i}.png"} for i, name, ext, added in [(*film, 0) for film in films] + [(900 + n, "Yepyeni Film (2026)", "mp4", at) for n, at in enumerate(arrived[:1])]]
+                return [{"stream_id": i, "name": name, "category_id": "7", "container_extension": ext, "rating": str(i % 10), "added": str(added or began - i * 1000), "stream_icon": f"http://{self.headers['Host']}/afis/{i}.png"} for i, name, ext, added in [(*film, 0) for film in films] + [(900 + n, "Yepyeni Film (2026)", "mp4", at) for n, at in enumerate(arrived[:1])]]
             case "get_series_categories":
                 return [{"category_id": "9", "category_name": "Yerli Diziler"}] + [{"category_id": str(20 + i), "category_name": f"{name} Dizileri"} for i, name in enumerate(PLATFORMS)]
             case "get_series":

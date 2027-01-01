@@ -9,6 +9,12 @@ class SportsTest {
     private fun channel(name: String) = MediaItem(name, "a", MediaKind.Live, name)
     private val channels = listOf("TR: ATV HD", "TR: beIN Sports Haber", "TR: beIN Sports 1 HD", "TR: beIN Sports 2 HD", "HT Spor", "TR: S Sport 2", "A Spor").map(::channel)
 
+    @Test fun yabanciKanallarTurkiyedekilerdenSonra() {
+        val names = listOf("UK: Sky Sports Main Event HD", "TR: Diema Sport 2 4K", "TR: GO3 Extra Sport 8", "beIN SPORTS 3", "Sky Cinema")
+        val found = Broadcaster.likelyChannels(names.map { MediaItem(it, "h", MediaKind.Live, it, category = "1") })
+        assertEquals(listOf("beIN SPORTS 3", "UK: Sky Sports Main Event HD", "TR: Diema Sport 2 4K", "TR: GO3 Extra Sport 8"), found.getValue("4328").map { it.name })
+    }
+
     @Test fun findsFirstChannelOfEachBroadcaster() {
         val first = Broadcaster.firstChannels(channels).mapValues { it.value.name }
         assertEquals("TR: beIN Sports 1 HD", first["beIN Sports"])

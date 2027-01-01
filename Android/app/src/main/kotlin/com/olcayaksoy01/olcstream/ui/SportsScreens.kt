@@ -1,5 +1,6 @@
 package com.olcayaksoy01.olcstream.ui
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -41,6 +42,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
@@ -183,7 +185,7 @@ fun SportsSettingsScreen(app: OlcStreamApp, navigator: Navigator) {
     }
 }
 
-private enum class MatchPart(val title: String) { Channels("Kanallar"), Statistics("İstatistik"), Events("Olaylar"), Table("Tablo"), Lineups("Kadro") }
+private enum class MatchPart(val title: String) { Channels("Kanallar"), Statistics("İstatistik"), Table("Tablolar"), Today("Bugün"), Lineups("Kadrolar") }
 
 @Composable
 fun MatchScreen(app: OlcStreamApp, navigator: Navigator, match: SportsMatch) {
@@ -231,7 +233,7 @@ fun MatchScreen(app: OlcStreamApp, navigator: Navigator, match: SportsMatch) {
             fun play(channel: MediaItem) { app.playback.playChannel(channel); navigator.isFull = true }
             val programmes = state.channels[match.id].orEmpty().associate { it.first.id to it.second.title }
             val certain = state.certain(match)
-            val named = (state.listed[match.id]?.first.orEmpty().map { it.name } + match.broadcasters.map { it.name }).distinct()
+            val named = (match.broadcasters.map { it.name } + state.listed[match.id]?.first.orEmpty().map { it.name } + match.foreignBroadcasters.map { it.name }).distinct()
             if (named.isNotEmpty()) item("yayincilar") { Column { ListTitle("Eşleşen yayıncılar"); Small(named.joinToString(" · "), Modifier.padding(horizontal = 4.dp)) } }
             if (certain.isNotEmpty()) item("kesin") { ListTitle("Maçı gösteren kanallar: ${certain.size}") }
             items(certain, { "k${it.id}" }) { channel ->
@@ -239,7 +241,7 @@ fun MatchScreen(app: OlcStreamApp, navigator: Navigator, match: SportsMatch) {
                 MatchChannel(app, channel, programmes[channel.id] ?: if (isAdded) "Sen ekledin" else null, if (isAdded) ({ app.sports.toggle(channel, match) }) else null) { play(channel) }
             }
             val likely = state.likely[match.leagueId].orEmpty().filter { channel -> certain.none { it.id == channel.id } }.take(30)
-            if (match.broadcasters.isNotEmpty()) item("olasi") { ListTitle(if (likely.isEmpty()) "Olası kanal hesabında yok" else "Olası kanallar: ${likely.size}") }
+            if (match.broadcasters.isNotEmpty() || likely.isNotEmpty()) item("olasi") { ListTitle(if (likely.isEmpty()) "Olası kanal hesabında yok" else "Olası kanallar: ${likely.size}") }
             items(likely, { "o${it.id}" }) { channel -> MatchChannel(app, channel, null, null) { play(channel) } }
             if (certain.isEmpty() && likely.isEmpty()) item("yok") { Small("Hesaplarında bu maçı gösteren kanal bulunamadı. Yayın akışı maça az kala dolar.") }
             if (match.state() != State.Finished) {
@@ -249,14 +251,17 @@ fun MatchScreen(app: OlcStreamApp, navigator: Navigator, match: SportsMatch) {
                     items(offered, { "e${it.id}" }) { channel -> MatchChannel(app, channel, if (certain.any { it.id == channel.id }) "Eklendi" else "Eklemek için dokun", null) { app.sports.toggle(channel, match) } }
                 }
             }
+        } else if (part == MatchPart.Today) {
+            val day = match.dayTitle()
+            items(state.matches.filter { (it.leagueId in state.leagues || it.leagueId == match.leagueId || it.id == match.id) && it.dayTitle() == day }.sortedBy { it.start }, { "g${it.id}" }) { one -> DayRow(one, one.id == match.id) { if (one.id != match.id) navigator.open(Page.Match(one)) } }
+            item("gunNotu") { Small("Spor ayarlarında seçtiğin liglerin o günkü maçları.") }
         } else if (key.isEmpty()) item("anahtar") { CountRow("Ücretsiz anahtar ekle", null) { navigator.open(Page.SportsSettings) } }
         else if (center == null) item("bekle") { Small(problem ?: "Maç bilgisi alınıyor") }
         else when (part) {
             MatchPart.Statistics -> {
                 if (center!!.statistics.isEmpty()) item("yok") { Small("İstatistikler maç başlayınca gelir.") }
                 items(center!!.statistics) { StatisticRow(it) }
-            }
-            MatchPart.Events -> {
+                item("olaylar") { ListTitle("Olay akışı") }
                 if (center!!.events.isEmpty()) item("yok") { Small("Henüz olay yok.") }
                 items(center!!.events) { event ->
                     FramedCard {
@@ -267,6 +272,9 @@ fun MatchScreen(app: OlcStreamApp, navigator: Navigator, match: SportsMatch) {
                         }
                     }
                 }
+                val next = state.matches.filter { it.leagueId == match.leagueId && it.id != match.id && it.state() == State.Waiting }.take(6)
+                if (next.isNotEmpty()) item("siradaki") { ListTitle("Sıradaki") }
+                items(next, { "s${it.id}" }) { one -> MatchRow(one, one.broadcasters.firstOrNull()?.name) { navigator.open(Page.Match(one)) } }
             }
             MatchPart.Table -> {
                 if (table.isEmpty()) item("yok") { Small("Puan tablosu alınıyor veya bu kupada tablo yok.") }
@@ -288,15 +296,34 @@ fun MatchScreen(app: OlcStreamApp, navigator: Navigator, match: SportsMatch) {
                     FramedCard {
                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text("${team.team} ${team.formation}", fontWeight = FontWeight.Bold)
-                            Text(team.starters.joinToString("\n"), fontSize = 14.sp)
+                            if (team.rows.size > 1) Pitch(team.rows) else Text(team.starters.joinToString("\n"), fontSize = 14.sp)
                             if (team.substitutes.isNotEmpty()) Small("Yedekler: ${team.substitutes.joinToString()}")
                         }
                     }
                 }
             }
-            MatchPart.Channels -> {}
+            MatchPart.Channels, MatchPart.Today -> {}
         }
     }
+}
+
+/** İlk on bir, sahadaki yerleriyle. Kaleci üstte. */
+@Composable
+private fun Pitch(rows: List<List<Pair<String, String>>>) = Column(Modifier.fillMaxWidth().background(Color(0xFF1A6B33), CardShape).padding(horizontal = 6.dp, vertical = 16.dp), Arrangement.spacedBy(14.dp)) {
+    for (players in rows) Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(4.dp)) {
+        for ((number, name) in players) Column(Modifier.weight(1f), Arrangement.spacedBy(4.dp), Alignment.CenterHorizontally) {
+            Box(Modifier.size(32.dp).background(Color(0xFFFF9800), CircleShape), Alignment.Center) { Text(number.ifEmpty { "–" }, color = Color.Black, fontSize = 13.sp, fontWeight = FontWeight.Bold) }
+            Text(name, color = Color.White, fontSize = 11.sp, lineHeight = 13.sp, maxLines = 2, textAlign = TextAlign.Center)
+        }
+    }
+}
+
+@Composable
+private fun DayRow(match: SportsMatch, isCurrent: Boolean, onClick: () -> Unit) = FramedCard(onClick = onClick) {
+    val weight = if (isCurrent) FontWeight.Bold else FontWeight.Normal
+    Text(if (match.hasSides) match.home.name else match.title, Modifier.weight(1f), fontWeight = weight, maxLines = 1, textAlign = if (match.hasSides) TextAlign.End else TextAlign.Start)
+    Text(match.score?.takeIf { match.state() != State.Waiting } ?: match.clockText(), fontWeight = FontWeight.Bold)
+    if (match.hasSides) Text(match.away.name, Modifier.weight(1f), fontWeight = weight, maxLines = 1)
 }
 
 /** Maçı veren kanal ve hangi hesaplarda olduğu. */
