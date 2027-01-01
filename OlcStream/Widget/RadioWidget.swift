@@ -233,7 +233,8 @@ struct NowPlayingWidget: Widget {
         }
         .configurationDisplayName("Şimdi çalan")
         .description("Radyoda çalan şarkı ve şarkıcı. Buradan durdurup yeniden çalabilirsin.")
-        .supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .accessoryRectangular, .accessoryInline])
+        // Ana ekranda yeri yok, Radyo widget'ı aynı işi yapar.
+        .supportedFamilies([.accessoryRectangular, .accessoryInline])
     }
 }
 
