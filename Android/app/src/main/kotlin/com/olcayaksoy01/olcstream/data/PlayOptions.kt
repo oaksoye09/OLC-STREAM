@@ -29,13 +29,26 @@ data class SubtitleStyle(
     val family: TextFamily = TextFamily.Standard, val edge: TextEdge = TextEdge.Shadow, val place: TextPlace = TextPlace.Low,
     /** Film açılınca kendiliğinden gelecek dil: "tur", "eng" veya boş. */
     val language: String = "", val readsAloud: Boolean = false,
-)
+    /** Boyut ve yükseklik adım adım seçilir, seçilmediyse eski seçimden (`size`, `place`) bulunur. */ val sizeStep: Int? = null, val heightStep: Int? = null,
+) {
+    val sizes get() = sizeStep ?: when (size) { TextSize.Small -> -2; TextSize.Medium -> 0; TextSize.Large -> 4; TextSize.Huge -> 7 }
+    val heights get() = heightStep ?: when (place) { TextPlace.Low -> 0; TextPlace.Middle -> 4; TextPlace.High -> 9 }
+    val factor get() = 1 + sizes / 10f
+    val bottom get() = 24 + 8 * heights
+
+    companion object {
+        val sizeSteps = -5..10
+        val heightSteps = -3..20
+        val languages = listOf("" to "Kapalı", "tur" to "Türkçe", "eng" to "İngilizce", "ger" to "Almanca", "spa" to "İspanyolca", "por" to "Portekizce", "rus" to "Rusça", "bul" to "Bulgarca", "ara" to "Arapça", "fre" to "Fransızca", "ita" to "İtalyanca")
+    }
+}
 
 /** Oynatıcının ayrıntılı ayarları. */
 @Serializable
 data class PlayOptions(
     val stability: Stability = Stability.Normal, val decoder: Decoder = Decoder.Automatic, val deinterlaces: Boolean = false, val hlsFirst: Boolean = false,
     /** Film ve diziler yüklü bu uygulamayla açılır (paket adı), boşsa burada. */ val outside: String = "",
+    /** Kanal açılırken biriktirilen saniye, 0 kararlılığa bırakır. */ val startBuffer: Int = 0,
     val skip: Int = 10, val hideAfter: Int = 4, val opening: LiveOpening = LiveOpening.Home, val lastSection: String? = null,
     /** Ekran kilitlenince veya uygulamadan çıkınca ses sürsün. */
     val playsLocked: Boolean = false, val window: Boolean = true, val landscape: Boolean = false, val levels: Boolean = true,
@@ -50,8 +63,16 @@ data class PlayOptions(
     /** Oynatma düğmeleri ortada değil, alttaki çubukta durur. */ val barButtons: Boolean = false, /** Yayın akışının rengi, boşsa menü rengi. */ val guideColor: String = "",
     val previews: Boolean = true, val previewSound: Boolean = false, /** Radyo sekmesine gelince son dinlenen çalar. */ val radioStarts: Boolean = true, /** Kartların geçiş süreleri, bölümün kimliğine göre. */ val cardPaces: Map<String, Int> = emptyMap(), val songs: Boolean = true,
     /** Dizinin kimliği ve o dizide en son seçilen ses dili. */ val seriesAudio: Map<String, String> = emptyMap(),
+    /** Ekran okuyucu açıkken oynatıcının düğmeleri gizlenmez. */ val spokenControls: Boolean = true, /** Hesap eklenince kategoriler sorulur. */ val asksCategories: Boolean = false,
     val screens: Int = 2, val enhance: Enhance = Enhance(), val subtitle: SubtitleStyle = SubtitleStyle(),
 ) {
+    /** Açılışta biriktirilen yayın. Kararlılık ve başlangıç tamponu birbirine bağlıdır. */
+    val waitSeconds get() = if (startBuffer > 0) startBuffer else stability.seconds
+
+    fun with(stability: Stability) = copy(stability = stability, startBuffer = if (stability.seconds >= 10) stability.seconds else 0)
+
+    fun withStart(seconds: Int) = copy(startBuffer = seconds, stability = when { seconds >= 20 -> Stability.Highest; seconds >= 10 -> Stability.High; seconds > 0 -> Stability.Normal; else -> Stability.Low })
+
     fun pace(section: CardSection) = cardPaces[section.id] ?: CardPace.RANDOM
 
     fun audioLanguage(isLive: Boolean) = (if (isLive) liveAudio else audio).let { if (it == "son") lastAudio else it }
@@ -74,15 +95,19 @@ data class PlayOptions(
             cardPaces = cardPaces + CardPace.read(text("kartSureleri").orEmpty()),
             seriesHours = number("sonDizilerSaati")?.takeIf { it in Recents.hours } ?: seriesHours,
             cleanOpening = switch("temizAcilis", cleanOpening), mutedText = switch("sessizdeAltyazi", mutedText), previews = switch("filmOnIzleme", previews), previewSound = switch("onIzlemeSesi", previewSound), songs = switch("radyoSarkilari", songs),
-            pauseInfo = switch("durduruncaBilgi", pauseInfo),
+            pauseInfo = switch("durduruncaBilgi", pauseInfo), spokenControls = switch("voiceOverDugmeleri", spokenControls), asksCategories = switch("kategoriSor", asksCategories),
             agent = text("ozelUserAgent") ?: agent, dns = text("dns") ?: dns, customDns = text("dnsOzelAdres") ?: customDns,
             enhance = enhance.copy(color = pick("iyilestirmeRenk", PictureColor.entries, enhance.color), colorStrength = pick("canliIyilestirmeGucu", Strength.entries, enhance.colorStrength),
                 sharpens = switch("iyilestirmeKeskinlik", enhance.sharpens), sharpness = pick("iyilestirmeKeskinlikGucu", Strength.entries, enhance.sharpness)),
             subtitle = subtitle.copy(
                 color = pick("altyaziRengi", TextTint.entries, subtitle.color), ground = pick("altyaziZemini", TextGround.entries, subtitle.ground), size = pick("altyaziBoyutu", TextSize.entries, subtitle.size),
                 weight = pick("altyaziKalinligi", TextWeight.entries, subtitle.weight), family = pick("altyaziYazisi", TextFamily.entries, subtitle.family), edge = pick("altyaziKenari", TextEdge.entries, subtitle.edge),
-                place = pick("altyaziKonumu", TextPlace.entries, subtitle.place), language = text("altyaziDili") ?: subtitle.language))
+                place = pick("altyaziKonumu", TextPlace.entries, subtitle.place), language = text("altyaziDili") ?: subtitle.language,
+                sizeStep = number("altyaziBoyutAdimi")?.coerceIn(SubtitleStyle.sizeSteps) ?: subtitle.sizeStep, heightStep = number("altyaziKonumAdimi")?.coerceIn(SubtitleStyle.heightSteps) ?: subtitle.heightStep))
     }
 
-    companion object { val skips = listOf(5, 10, 15, 30, 60) }
+    companion object {
+        val skips = listOf(5, 10, 15, 30, 60)
+        val startBuffers = listOf(0, 3, 5, 10, 20, 30)
+    }
 }

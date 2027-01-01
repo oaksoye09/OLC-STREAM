@@ -97,7 +97,7 @@ class Playback(private val context: Context, private val library: Library, find:
 
     /** Oynatıcıların kurulurken aldığı ayarlar. Değişince yeni yayında yeniden kurulurlar. */
     private var built: PlayOptions? = null
-    private fun setup() = options.let { PlayOptions(stability = it.stability, decoder = it.decoder, deinterlaces = it.deinterlaces, playsLocked = it.playsLocked, enhance = com.olcayaksoy01.olcstream.data.Enhance(isOn = it.enhance.isOn), subtitle = it.subtitle) }
+    private fun setup() = options.let { PlayOptions(stability = it.stability, startBuffer = it.startBuffer, decoder = it.decoder, deinterlaces = it.deinterlaces, playsLocked = it.playsLocked, enhance = com.olcayaksoy01.olcstream.data.Enhance(isOn = it.enhance.isOn), subtitle = it.subtitle) }
     private var openedAt = 0L
     val cast = Cast(context)
     /** Yayının gönderildiği televizyon. */

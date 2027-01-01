@@ -87,7 +87,7 @@ import com.olcayaksoy01.olcstream.core.ProviderTitle
 val CardShape = RoundedCornerShape(18.dp)
 val ChipShape = RoundedCornerShape(8.dp)
 private val LogoShape = RoundedCornerShape(10.dp)
-private val PosterShape = RoundedCornerShape(12.dp)
+val PosterShape = RoundedCornerShape(12.dp)
 
 /** Dokunma ve televizyon kumandasıyla seçme. `first`: sayfa açılınca kumanda burada başlar. */
 @OptIn(ExperimentalFoundationApi::class)
@@ -175,6 +175,9 @@ fun Busy() {
 }
 
 /** Afiş kaydırdıkça yeniden kurulur, adı her seferinde baştan ayıklanmasın. */
+/** Yılı ve kalite ekleri ayıklanmış ad. */
+fun cleanName(name: String): String = titles.get(name).name
+
 private val titles = object : android.util.LruCache<String, ProviderTitle>(1_000) { override fun create(key: String) = ProviderTitle.of(key) }
 
 @Composable

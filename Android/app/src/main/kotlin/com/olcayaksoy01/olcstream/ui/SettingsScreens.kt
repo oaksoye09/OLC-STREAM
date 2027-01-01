@@ -131,6 +131,8 @@ fun SettingsScreen(app: OlcStreamApp, navigator: Navigator) {
             Icon(Icons.Rounded.Add, null, tint = MaterialTheme.colorScheme.primary)
             Text("Hesap ekle", Modifier.weight(1f))
         }
+        val options by app.library.options.collectAsStateWithLifecycle()
+        SwitchRow("Hesap girişinde kategori sor", options.asksCategories) { on -> app.library.updateOptions { it.copy(asksCategories = on) } }
         CountRow("Yedeği yükle (iPhone veya Android)", null) { navigator.open(Page.Import) }
 
         CountRow("Yedekle", null) { navigator.open(Page.Backup) }
@@ -170,14 +172,25 @@ fun SettingsScreen(app: OlcStreamApp, navigator: Navigator) {
         CountRow("Uygulama simgesi", null) { navigator.open(Page.Icons) }
         if (!LocalIsTv.current) CountRow("Widget'lar", null) { navigator.open(Page.Widgets) }
 
+        val context = LocalContext.current
+        ListTitle("Erişilebilirlik")
+        SwitchRow("Ekran okuyucu (TalkBack) açıkken oynatıcı düğmelerini hep göster", options.spokenControls) { on -> app.library.updateOptions { it.copy(spokenControls = on) } }
+
         ListTitle("Gizlilik")
         var asks by remember { mutableStateOf(false) }
-        val options by app.library.options.collectAsStateWithLifecycle()
         HistoryChoices(app, MediaKind.entries)
         CountRow("İzleme geçmişini temizle", null) { asks = true }
         if (asks) AlertDialog(
             { asks = false }, title = { Text("Geçmiş temizlensin mi?") }, text = { Text("Kaldığın yerler, izlendi işaretleri ve son izlenen kanallar silinir. Favorilerin kalır.") },
             confirmButton = { TextButton({ asks = false; app.library.clearHistory() }) { Text("Temizle") } }, dismissButton = { TextButton({ asks = false }) { Text("Vazgeç") } })
+
+        var resets by remember { mutableStateOf(false) }
+        CountRow("Her şeyi sıfırla", null) { resets = true }
+        if (resets) AlertDialog(
+            { resets = false }, title = { Text("Her şey silinsin mi?") },
+            text = { Text("Hesapların, favorilerin, izlediklerin ve bütün ayarların bu cihazdan silinir, geri alınamaz. Kaydettiğin yedek dosyaları kalır. Uygulama kapanır, açınca boş gelir.") },
+            confirmButton = { TextButton({ (context.getSystemService(android.content.Context.ACTIVITY_SERVICE) as android.app.ActivityManager).clearApplicationUserData() }) { Text("Her şeyi sil ve kapat", color = MaterialTheme.colorScheme.error) } },
+            dismissButton = { TextButton({ resets = false }) { Text("Vazgeç") } })
 
         ListTitle("Hakkında")
         FramedCard {
@@ -236,6 +249,11 @@ fun AddAccountScreen(app: OlcStreamApp, navigator: Navigator, editing: String?) 
     var problem by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
 
+    /** İstenirse yeni hesabın kategorileri hemen gösterilir. */
+    fun leave(hasCategories: Boolean) {
+        navigator.back()
+        if (hasCategories && editing == null && app.library.options.value.asksCategories) navigator.open(Page.Categories)
+    }
     fun save() {
         isWorking = true
         problem = null
@@ -255,7 +273,7 @@ fun AddAccountScreen(app: OlcStreamApp, navigator: Navigator, editing: String?) 
                         if (type != AccountType.Stalker || "://" in server) throw error
                         app.library.add(typed.copy(server = typed.server.replaceFirst("https://", "http://")))
                     }
-                    navigator.back()
+                    leave(type == AccountType.Stalker)
                     return@launch
                 }
                 val account = if (isPlaylist) {
@@ -268,7 +286,7 @@ fun AddAccountScreen(app: OlcStreamApp, navigator: Navigator, editing: String?) 
                     if (isPlaylist || "://" in server) throw error
                     app.library.add(account.copy(server = account.server.replaceFirst("https://", "http://")))
                 }
-                navigator.back()
+                leave(true)
             } catch (error: SourceException) {
                 problem = error.message
             } finally {

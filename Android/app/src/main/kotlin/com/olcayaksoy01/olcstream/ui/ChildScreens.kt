@@ -1,7 +1,6 @@
 package com.olcayaksoy01.olcstream.ui
-
-import android.app.KeyguardManager
 import android.app.Activity
+import android.app.KeyguardManager
 import android.content.Context
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -17,6 +16,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.ChildCare
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material3.AlertDialog
@@ -28,6 +28,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -38,10 +39,13 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import com.olcayaksoy01.olcstream.OlcStreamApp
+import com.olcayaksoy01.olcstream.core.ChildTime
 import com.olcayaksoy01.olcstream.core.MediaKind
 import com.olcayaksoy01.olcstream.core.isAdultCategory
 import com.olcayaksoy01.olcstream.core.isChildCategory
+import kotlinx.coroutines.delay
 
 internal fun title(kind: MediaKind) = when (kind) { MediaKind.Live -> "Canlı"; MediaKind.Movie -> "Film"; MediaKind.Series -> "Dizi" }
 
@@ -67,6 +71,8 @@ fun ChildSettingsScreen(app: OlcStreamApp, navigator: Navigator) {
                     Text(
                         "Yalnızca aşağıda seçtiğin kategoriler görünür. Ayarlar, arama ve öteki sekmeler kapanır. Çıkmak için şifre gerekir.",
                         color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                    StepRow("Günlük süre sınırı", ChildTime.name(child.minutes), child.minutes, 0..ChildTime.MOST, ChildTime.STEP) { limit -> library.updateChild { it.copy(minutes = limit) } }
+                    Hint("Uygulama çocuk modunda açık kaldıkça sayılır. Süre bitince yayın kapanır, ertesi gün baştan başlar.")
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         for (choice in MediaKind.entries) FilterChip(kind == choice, { kind = choice }, { Text(title(choice)) }, Modifier.tvFocus(ChipShape))
                     }
@@ -119,10 +125,14 @@ fun ChildHome(app: OlcStreamApp, navigator: Navigator) {
     fun leave() { app.playback.stop(); navigator.pages.clear(); library.updateChild { it.copy(isOn = false) } }
     val owner = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { if (it.resultCode == Activity.RESULT_OK) leave() }
     BackHandler { asks = true }
+    val time by library.childTime.collectAsStateWithLifecycle()
+    val child by library.child.collectAsStateWithLifecycle()
+    val isOver = time.isOver(child.minutes, java.time.LocalDate.now().toString())
     Column(Modifier.fillMaxSize()) {
         TopBar("Çocuk modu") { BarButton(Icons.Rounded.Lock, "Çocuk modundan çık") { asks = true } }
         val sections = catalogs.flatMap { (kind, catalog) -> catalog.sections.map { kind to it } }
-        if (sections.isEmpty()) Notice(Icons.Rounded.ChildCare, "Burada içerik yok", "Seçilen kategoriler boş ya da listeler henüz alınmadı.", Modifier.fillMaxSize())
+        if (isOver) Notice(Icons.Rounded.Bedtime, "Bugünkü süre bitti", "Yarın yeniden izleyebilirsin.", Modifier.fillMaxSize(), "Çocuk modundan çık") { asks = true }
+        else if (sections.isEmpty()) Notice(Icons.Rounded.ChildCare, "Burada içerik yok", "Seçilen kategoriler boş ya da listeler henüz alınmadı.", Modifier.fillMaxSize())
         else LazyColumn(contentPadding = PaddingValues(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             items(sections, key = { (kind, section) -> kind.name + section.id }) { (kind, section) ->
                 val first = section === sections.first().second
@@ -144,4 +154,25 @@ fun ChildHome(app: OlcStreamApp, navigator: Navigator) {
         { isForgotten = false }, title = { Text("Cihazın kilidi yok") },
         text = { Text("Bu cihazda ekran kilidi bulunmadığı için şifresiz çıkılamaz. Cihazın ayarlarından Olc Stream'in verilerini silersen hesaplarını yeniden eklemen gerekir.") },
         confirmButton = { TextButton({ isForgotten = false }) { Text("Tamam") } })
+}
+
+/** Çocuk modu ekrandayken süreyi sayar, bitince açık olanı kapatır. */
+@Composable
+fun ChildClock(app: OlcStreamApp, navigator: Navigator) {
+    val owner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    LaunchedEffect(owner) {
+        owner.lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) {
+            // Ekran açık kalmış olabilir, yeni gün hemen görülsün.
+            app.library.addChildTime(0)
+            while (true) {
+                delay(10_000)
+                app.library.addChildTime(10)
+                if (app.library.childTime.value.isOver(app.library.child.value.minutes, java.time.LocalDate.now().toString())) {
+                    if (app.playback.state.value.isOn) app.playback.stop()
+                    navigator.isFull = false
+                    navigator.pages.clear()
+                }
+            }
+        }
+    }
 }

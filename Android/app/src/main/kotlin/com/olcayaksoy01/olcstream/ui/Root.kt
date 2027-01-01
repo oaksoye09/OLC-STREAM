@@ -173,6 +173,7 @@ fun Root(app: OlcStreamApp, navigator: Navigator, isInWindow: Boolean, openWindo
             }
         } }
     }
+    if (child.isOn) ChildClock(app, navigator)
     // Sayfanın üstüne çizilsin diye sonda durur.
     if (!child.isOn && !isFull) NewContentSheet(app, navigator)
 }
@@ -235,6 +236,9 @@ private fun Content(app: OlcStreamApp, navigator: Navigator, holder: SaveableSta
             Page.Trakt -> TraktScreen(app, navigator)
             Page.TitleSettings -> TitleSettingsScreen(app, navigator)
             Page.HomeRows -> HomeRowsScreen(app, navigator)
+            Page.HomeDesigns -> HomeDesignScreen(app, navigator)
+            Page.Backgrounds -> BackgroundScreen(app, navigator)
+            Page.Platforms -> PlatformsScreen(app, navigator)
             Page.Guide -> GuideScreen(app, navigator)
             Page.ChildSettings -> ChildSettingsScreen(app, navigator)
             Page.Alerts -> AlertSettingsScreen(app, navigator)

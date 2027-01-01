@@ -16,9 +16,18 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -41,6 +50,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -48,6 +59,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.olcayaksoy01.olcstream.OlcStreamApp
 import com.olcayaksoy01.olcstream.core.IconPace
+import com.olcayaksoy01.olcstream.core.Palette
 import com.olcayaksoy01.olcstream.core.ScenerySource
 import com.olcayaksoy01.olcstream.data.AppIcon
 import com.olcayaksoy01.olcstream.data.Look
@@ -71,6 +83,9 @@ fun AppearanceScreen(app: OlcStreamApp, navigator: Navigator) {
     fun set(change: Look.() -> Look) = app.library.updateLook(change)
     SettingsPage("Görünüm", navigator) {
         Choices("Gece modu", ThemeMode.entries, settings.theme, { it.title }) { mode -> app.library.update { it.copy(theme = mode) } }
+        Choices("Tema", Palette.themes, Palette.find(look.palette), { it.title }) { app.choose(it) }
+        Hint("Carbon gece moduna uyar. Açık dışındakiler hep koyudur.")
+        CountRow("Arka plan rengi" + (Palette.backgrounds.firstOrNull { it.id == look.palette }?.let { ": ${it.title}" } ?: ""), null) { navigator.open(Page.Backgrounds) }
         Choices("Yazı stili", TextStyle.entries, look.text, { it.title }) { set { copy(text = it) } }
         Choices("Yazı boyutu", TextScale.entries, look.scale, { it.title }) { set { copy(scale = it) } }
         Choices("Afiş boyutu", PosterSize.entries, look.posters, { it.title }) { set { copy(posters = it) } }
@@ -81,6 +96,7 @@ fun AppearanceScreen(app: OlcStreamApp, navigator: Navigator) {
         SwitchRow("Açılış animasyonu", look.opensWithFilm) { set { copy(opensWithFilm = it) } }
         SwitchRow("Türler menüsünü göster", look.showsGenres) { set { copy(showsGenres = it) } }
         CountRow("Sekmeler", null) { navigator.open(Page.Tabs) }
+        CountRow("Ana sayfa tasarımı: ${look.home.title}", null) { navigator.open(Page.HomeDesigns) }
         CountRow("Ana sayfa düzeni", null) { navigator.open(Page.HomeRows) }
         CountRow("Uygulama simgesi", null) { navigator.open(Page.Icons) }
         if (LocalIsTv.current) {
@@ -97,8 +113,8 @@ fun AppearanceScreen(app: OlcStreamApp, navigator: Navigator) {
             }
         }
         ListTitle("Menü rengi")
-        FilterChip(Tint.entries.none { it.id == settings.color }, { app.library.update { it.copy(color = "") } }, { Text("Simge rengiyle aynı") }, Modifier.tvFocus(ChipShape))
-        val isDark = settings.isDark()
+        FilterChip(Tint.entries.none { it.id == settings.color }, { app.library.update { it.copy(color = "") } }, { Text(if (Palette.find(look.palette).accent == null) "Simge rengiyle aynı" else "Temayla aynı") }, Modifier.tvFocus(ChipShape))
+        val isDark = settings.isDark(look)
         FlowRow(Modifier.padding(vertical = 4.dp), Arrangement.spacedBy(12.dp), Arrangement.spacedBy(12.dp)) {
             for (tint in Tint.entries) {
                 val color = Color(if (isDark) tint.dark else tint.light)
@@ -211,6 +227,41 @@ fun SceneryKeysScreen(app: OlcStreamApp, navigator: Navigator) {
             Field(key, { key = it }, source.title.substringBefore(','), onDone = { app.scenery.setKey(source, key) })
             Hint("Anahtar: ${source.keyPage}")
             Button({ app.scenery.setKey(source, key) }, Modifier.tvFocus(ChipShape), enabled = key.trim() != keys[source].orEmpty()) { Text("Kaydet") }
+        }
+    }
+}
+
+/** Kendi vurgusu olan tema seçilince menü rengi de ona uyar. */
+private fun OlcStreamApp.choose(palette: Palette) {
+    library.updateLook { it.copy(palette = palette.id) }
+    if (palette.accent != null) library.update { it.copy(color = "") }
+}
+
+@Composable
+fun BackgroundScreen(app: OlcStreamApp, navigator: Navigator) {
+    val look by app.library.look.collectAsStateWithLifecycle()
+    val colors = MaterialTheme.colorScheme
+    val shape = RoundedCornerShape(18.dp)
+    Column(Modifier.fillMaxSize()) {
+        TopBar("Arka plan rengi", navigator::back)
+        LazyVerticalGrid(
+            if (LocalIsTv.current) GridCells.Adaptive(150.dp) else GridCells.Fixed(3), Modifier.weight(1f), contentPadding = PaddingValues(16.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            item(span = { GridItemSpan(maxLineSpan) }) { Hint("Renge bas, hemen uygulanır. Vurgu rengi de ona göre değişir.") }
+            itemsIndexed(Palette.backgrounds) { index, palette ->
+                val isChosen = palette.id == look.palette
+                val accent = Color(palette.accent ?: 0xFFFFFFFF)
+                Column(Modifier.tap(shape, first = index == 0) { app.choose(palette) }.semantics { selected = isChosen }.padding(3.dp), Arrangement.spacedBy(7.dp), Alignment.CenterHorizontally) {
+                    Column(
+                        Modifier.fillMaxWidth().aspectRatio(0.95f).background(Color(palette.background!!), shape).border(if (isChosen) 3.dp else 1.dp, if (isChosen) accent else colors.outline, shape).padding(13.dp),
+                        Arrangement.spacedBy(8.dp)) {
+                        Box(Modifier.size(40.dp, 9.dp).background(accent, CircleShape))
+                        Row(Modifier.weight(1f), Arrangement.spacedBy(6.dp)) { repeat(2) { Box(Modifier.weight(1f).fillMaxSize().background(Color(palette.card), RoundedCornerShape(7.dp))) } }
+                    }
+                    Text(palette.title, fontSize = 13.sp, fontWeight = if (isChosen) FontWeight.Bold else FontWeight.Medium, maxLines = 1)
+                }
+            }
+            item(span = { GridItemSpan(maxLineSpan) }) { if (look.palette.isNotEmpty()) CountRow("Varsayılana dön", null) { app.choose(Palette.standard) } }
         }
     }
 }

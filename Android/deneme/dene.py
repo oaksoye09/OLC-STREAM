@@ -235,6 +235,17 @@ def look_steps():
     time.sleep(3); alive("sıradaki simge")
 
 
+def design_steps():
+    """Her ana sayfa tasarımı ve birkaç tema açılır, resimleri çekilir."""
+    def appearance(): tap("^Ana sayfa$"); tap("^Ayarlar$"); open_row("^Görünüm, yazı")
+    for name in ("Kapak", "Pano", "Sayfa", "Şerit"):
+        appearance(); open_row("^Ana sayfa tasarımı"); open_row(f"^{name}$"); time.sleep(0.5); shot("tasarim-secim"); back(); back(); back(); time.sleep(4); shot("tasarim-" + name); alive("tasarım " + name)
+        if name == "Şerit": tap("^Yeni eklenen filmler$"); find("^Tümü$", 5); shot("tasarim-serit-acik")
+        print("✓ tasarım:", name)
+    appearance(); open_row("^Ana sayfa tasarımı"); open_row("^Standart$"); back(); open_row("^Arka plan rengi"); open_row("^Mürdüm$"); shot("arka-plan"); back(); back(); back(); time.sleep(3); shot("tema-murdum")
+    appearance(); tap("^Açık$"); time.sleep(0.5); shot("tema-acik"); tap("^Carbon"); alive("temalar"); print("✓ temalar")
+
+
 def weather_steps():
     scroll_to("^Netflix$"); time.sleep(6); shot("platformlar")
     tap("^Keşfet$"); open_row("^Hava durumu"); open_row("^Yerini yaz"); write(0, "Ankara"); time.sleep(4); shot("hava-ara")
@@ -527,6 +538,19 @@ def paces_open():
     on("Kapalı"); press(DOWN); on("^15 dakika"); shot("tv-uyku"); press(OK); print("✓ uyku zamanlayıcısı:", on(r"Uyku zamanlayıcısı: \d\d:\d\d")); shot("tv-radyo-dugmeler")
 
 
+def designs_open():
+    """Televizyonda her tasarım kumandayla seçilir ve ana sayfada kumanda bir karta gelir."""
+    for name in ("Kapak", "Pano", "Sayfa", "Şerit", "Standart"):
+        restart(); on("."); time.sleep(1); go(UP, "Listeleri yenile|Ne izlesem|Keşfet|Takvim|Kitaplık|^Ara$|^Ayarlar", 25); go(RIGHT, "^Ayarlar", 7); press(OK); time.sleep(2)
+        go(DOWN, "Görünüm, yazı", 25); press(OK); time.sleep(1.5); go(DOWN, "Ana sayfa tasarımı", 30); press(OK); time.sleep(1.5)
+        for _ in range(3):
+            if re.search(f"(^|\\W){name}", focused()): break
+            try: go(RIGHT, f"(^|\\W){name}", 5); break
+            except AssertionError: press(DOWN)
+        press(OK); time.sleep(0.5); shot("tv-tasarim-secim"); restart(); time.sleep(4); print("✓ tasarım:", name, "→", on(".")); shot("tv-tasarim-" + name)
+        press(DOWN, DOWN); time.sleep(1); shot("tv-tasarim-" + name); alive("tasarım " + name)
+
+
 def new_arrives():
     """Açılınca yeni eklenen film beklenmeden görünür, kart ve radyo kendiliğinden oynar."""
     import urllib.request
@@ -660,6 +684,7 @@ def tv_steps():
     find("Ne izlemeli", 10); shot("tv-yeniden"); alive("yeniden açılış"); print("✓ yeniden açıldı")
     settings_keep()
     paces_open()
+    designs_open()
     new_arrives()
     idle_shows()
     phone_sends()
@@ -677,7 +702,7 @@ try:
         if os.environ.get("YALNIZ_GONDERME"):
             # Biri kalsa da ötekiler denenir.
             tv_account(); failed = []
-            for part in (paces_open, refresh_keeps, settings_keep, new_arrives, idle_shows, phone_sends, home_fills, saver_shows):
+            for part in (designs_open, paces_open, refresh_keeps, settings_keep, new_arrives, idle_shows, phone_sends, home_fills, saver_shows):
                 try: part()
                 except (AssertionError, IndexError, OSError) as error:
                     failed.append(part.__name__); shot("HATA-" + part.__name__); print("HATA:", part.__name__, repr(error)[:1500])
@@ -688,7 +713,7 @@ try:
         # Bölümler birbirine bağlı değildir: biri kalsa da ötekiler denenir.
         failed = []
         only = [name for name in os.environ.get("BOLUMLER", "").split() if name]
-        for part in (film_steps, series_steps, home_steps, window_steps, settings_steps, discover_steps, live_steps, *((saver_shows,) if int(shell("getprop", "ro.build.version.sdk")) < 29 else ()), player_steps, look_steps, weather_steps, widget_steps, backup_steps, phone_backup_steps, opening_steps, wide_steps):
+        for part in (film_steps, series_steps, home_steps, window_steps, settings_steps, discover_steps, live_steps, *((saver_shows,) if int(shell("getprop", "ro.build.version.sdk")) < 29 else ()), player_steps, design_steps, look_steps, weather_steps, widget_steps, backup_steps, phone_backup_steps, opening_steps, wide_steps):
             if only and part.__name__ not in only: continue
             restart()
             try: part()

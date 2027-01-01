@@ -22,7 +22,7 @@ class VlcEngine(private val context: Context, private val listener: Engine.Liste
     private val vlc = shared ?: LibVLC(context, arrayListOf("--no-video-title-show", "--audio-time-stretch", "--http-reconnect", "--quiet").apply {
         if (options.deinterlaces) addAll(listOf("--deinterlace=1", "--deinterlace-mode=yadif"))
         val style = options.subtitle
-        addAll(listOf("--freetype-color=${style.color.color and 0xFFFFFF}", "--freetype-background-opacity=${(style.ground.alpha * 255).toInt()}", "--freetype-rel-fontsize=${(16 / style.size.factor).toInt()}",
+        addAll(listOf("--freetype-color=${style.color.color and 0xFFFFFF}", "--freetype-background-opacity=${(style.ground.alpha * 255).toInt()}", "--freetype-rel-fontsize=${(16 / style.factor).toInt()}",
             "--freetype-outline-thickness=${if (style.edge == TextEdge.Outline) 6 else 0}", "--freetype-shadow-opacity=${if (style.edge == TextEdge.Shadow) 160 else 0}"))
         if (style.weight.value >= 600) add("--freetype-bold")
     })
@@ -91,7 +91,7 @@ class VlcEngine(private val context: Context, private val listener: Engine.Liste
         media.addOption(":http-user-agent=$agent")
         options.audioLanguage(isLive).let { if (it.isNotEmpty()) media.addOption(":audio-language=$it") }
         (if (isLive) options.liveText else options.subtitle.language).let { if (it.isNotEmpty()) media.addOption(":sub-language=$it") else if (isLive) media.addOption(":no-spu") }
-        media.addOption(":network-caching=${if (options.stability.seconds > 0) options.stability.seconds * 1000 else if (isLive) 1500 else 3000}")
+        media.addOption(":network-caching=${if (options.waitSeconds > 0) options.waitSeconds * 1000 else if (isLive) 1500 else 3000}")
         player.media = media
         media.release()
         player.play()

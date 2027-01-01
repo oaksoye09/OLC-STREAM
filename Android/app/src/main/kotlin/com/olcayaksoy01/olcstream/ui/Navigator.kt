@@ -73,6 +73,9 @@ sealed interface Page {
     data object Trakt : Page
     data object TitleSettings : Page
     data object HomeRows : Page
+    data object HomeDesigns : Page
+    data object Backgrounds : Page
+    data object Platforms : Page
     data object ChildSettings : Page
     data object Alerts : Page
     data object Followed : Page

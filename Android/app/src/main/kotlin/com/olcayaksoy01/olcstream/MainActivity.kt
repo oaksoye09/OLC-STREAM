@@ -73,7 +73,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             val settings by app.library.settings.collectAsStateWithLifecycle()
             val look by app.library.look.collectAsStateWithLifecycle()
-            val isDark = settings.isDark()
+            val isDark = settings.isDark(look)
             SideEffect {
                 val bars = if (isDark) SystemBarStyle.dark(android.graphics.Color.TRANSPARENT) else SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT)
                 enableEdgeToEdge(bars, bars)

@@ -1,6 +1,7 @@
 package com.olcayaksoy01.olcstream.ui
 import android.content.Context
 import android.media.AudioManager
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -8,12 +9,14 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Clear
 import androidx.compose.material.icons.rounded.Close
@@ -41,6 +44,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -65,6 +70,8 @@ private enum class RadioList(val title: String, val load: suspend RadioDirectory
     Pop("Pop", { tagged("pop") }), Rock("Rock", { tagged("rock") }), Jazz("Caz", { tagged("jazz") }), Classical("Klasik", { tagged("classical") }),
     Dance("Dans", { tagged("dance") }), News("Haber", { tagged("news") }), Germany("Almanya", { country("DE") }), Azerbaijan("Azerbaycan", { country("AZ") }),
 }
+
+private val countries = HashMap<String, String>()
 
 @Composable
 fun RadioScreen(app: OlcStreamApp) {
@@ -126,9 +133,16 @@ fun RadioScreen(app: OlcStreamApp) {
         // Kumanda yazı kutusuna gelince klavye açılır, düğmeler onun üstünde kalırsa onlara gidilemez.
         val isTv = LocalIsTv.current
         TopBar("Radyo") { if (!isTv) { SleepButton(app); PaceButton(app, CardSection.Radio) } }
-        OutlinedTextField(
-            query, { query = it }, Modifier.fillMaxWidth().padding(horizontal = 16.dp).leavesWithArrows(), placeholder = { Text("Radyo ara") }, singleLine = true, shape = CardShape,
+        // Yazı kutusu ağırdır ve sekmeye her gelişte kurulurdu. Televizyonda yerinde sade bir düğme durur, basınca kutuya dönüşür.
+        var isTyping by rememberSaveable { mutableStateOf(false) }
+        val box = remember { FocusRequester() }
+        if (isTv && !isTyping && query.isEmpty()) Box(
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp).tap(CardShape) { isTyping = true }.border(1.dp, MaterialTheme.colorScheme.outline, CardShape).height(56.dp).padding(horizontal = 16.dp), Alignment.CenterStart) {
+            Text("Radyo ara", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        } else OutlinedTextField(
+            query, { query = it }, Modifier.fillMaxWidth().padding(horizontal = 16.dp).focusRequester(box).leavesWithArrows(), placeholder = { Text("Radyo ara") }, singleLine = true, shape = CardShape,
             trailingIcon = { if (query.isNotEmpty()) BarButton(Icons.Rounded.Clear, "Temizle") { query = "" } })
+        if (isTv && isTyping) LaunchedEffect(Unit) { box.requestFocus() }
         LazyRow(contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             if (isTv) item("sureler") { Row { SleepButton(app); PaceButton(app, CardSection.Radio) } }
             items(RadioList.entries) { FilterChip(it == list && query.isBlank(), { query = ""; list = it }, { Text(it.title) }, Modifier.tvFocus(ChipShape, first = it == list)) }
@@ -137,15 +151,18 @@ fun RadioScreen(app: OlcStreamApp) {
             problem != null -> Notice(Icons.Rounded.Radio, "Radyolar gelmedi", problem, button = "Yeniden dene") { attempts++ }
             shown == null -> Box(Modifier.fillMaxSize(), Alignment.Center) { CircularProgressIndicator() }
             shown.isEmpty() -> Notice(Icons.Rounded.Radio, if (query.isBlank()) "Favori radyon yok" else "Sonuç yok", if (query.isBlank()) "Radyonun yanındaki yıldıza basınca buraya gelir." else null)
-            else -> LazyColumn(contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(shown, key = { it.id }) { station ->
+            else -> {
+              val place = rememberLazyListState()
+              val count = growing(shown.size, 2, isReturning = place.firstVisibleItemIndex > 0, key = list)
+              LazyColumn(state = place, contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(shown.subList(0, count), key = { it.id }) { station ->
                     val isFavorite = favorites.any { it.id == station.id }
-                    if (options.songs) LaunchedEffect(station.id) { app.songs.follow(station) }
+                    if (options.songs) LaunchedEffect(station.id) { if (isTv) delay(1_500); app.songs.follow(station) }
                     FramedCard(isSelected = playing.station?.id == station.id, onLongClick = { app.library.toggleFavorite(station) }, onClick = { app.radio.play(station) }) {
                         ChannelLogo(station.logo, station.name)
                         Column(Modifier.weight(1f)) {
                             Text(station.name, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                            val country = Locale("", station.country).getDisplayCountry(Locale.forLanguageTag("tr"))
+                            val country = countries.getOrPut(station.country) { Locale("", station.country).getDisplayCountry(Locale.forLanguageTag("tr")) }
                             val song = songs[station.id]?.takeIf { options.songs }
                             Text(song ?: country, fontSize = 13.sp, color = if (song != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
@@ -155,6 +172,7 @@ fun RadioScreen(app: OlcStreamApp) {
                             tint = if (isFavorite) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant) { app.library.toggleFavorite(station) }
                     }
                 }
+            }
             }
         }
     }

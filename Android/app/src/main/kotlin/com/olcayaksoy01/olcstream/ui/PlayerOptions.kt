@@ -87,6 +87,18 @@ fun <T> Choices(title: String, all: List<T>, selected: T, name: (T) -> String, p
     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { items(all) { FilterChip(it == selected, { pick(it) }, { Text(name(it), maxLines = 1) }, Modifier.tvFocus(ChipShape)) } }
 }
 
+/** Eksi ve artıyla değişen sayı. */
+@Composable
+fun StepRow(title: String, text: String, value: Int, range: IntRange, step: Int = 1, pick: (Int) -> Unit) = Row(Modifier.fillMaxWidth().padding(start = 4.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+    Text(title, Modifier.weight(1f), fontSize = 15.sp)
+    FilterChip(false, { pick((value - step).coerceIn(range)) }, { Text("−", fontSize = 18.sp) }, Modifier.tvFocus(ChipShape))
+    Text(text, Modifier.padding(horizontal = 10.dp), fontSize = 15.sp, fontWeight = FontWeight.Medium)
+    FilterChip(false, { pick((value + step).coerceIn(range)) }, { Text("+", fontSize = 18.sp) }, Modifier.tvFocus(ChipShape))
+}
+
+/** TalkBack gibi bir ekran okuyucu açık. */
+val android.content.Context.isSpoken get() = (getSystemService(android.content.Context.ACCESSIBILITY_SERVICE) as? android.view.accessibility.AccessibilityManager)?.isTouchExplorationEnabled == true
+
 private enum class OptionPage { Main, Subtitle, Style, Enhance, Cast }
 
 val languages = listOf("" to "Yayının kendi seçimi", "tr" to "Türkçe", "en" to "İngilizce", "de" to "Almanca", "fr" to "Fransızca", "es" to "İspanyolca", "it" to "İtalyanca", "ru" to "Rusça", "ar" to "Arapça")
@@ -194,17 +206,17 @@ fun SubtitleStyleOptions(app: OlcStreamApp) {
     val style = options.subtitle
     fun set(change: SubtitleStyle.() -> SubtitleStyle) = app.library.updateOptions { it.copy(subtitle = it.subtitle.change()) }
     Box(Modifier.fillMaxWidth().height(96.dp).clip(CardShape).background(Color(0xFF3B5B6B)), Alignment.Center) {
-        Text("Altyazı böyle görünür", Modifier.background(Color.Black.copy(alpha = style.ground.alpha), CardShape).padding(horizontal = 8.dp, vertical = 2.dp), color = Color(style.color.color), fontSize = (20 * style.size.factor).sp,
+        Text("Altyazı böyle görünür", Modifier.background(Color.Black.copy(alpha = style.ground.alpha), CardShape).padding(horizontal = 8.dp, vertical = 2.dp), color = Color(style.color.color), fontSize = (20 * style.factor).sp,
             fontFamily = remember(style) { FontFamily(style.typeface()) }, fontWeight = FontWeight(style.weight.value))
     }
-    Choices("Kendiliğinden gelen dil", listOf("", "tur", "eng"), style.language, { when (it) { "" -> "Kapalı"; "tur" -> "Türkçe"; else -> "İngilizce" } }) { set { copy(language = it) } }
+    Choices("Kendiliğinden gelen dil", SubtitleStyle.languages.map { it.first }, style.language, { code -> SubtitleStyle.languages.first { it.first == code }.second }) { set { copy(language = it) } }
     Choices("Renk", TextTint.entries, style.color, { it.title }) { set { copy(color = it) } }
     Choices("Zemin", TextGround.entries, style.ground, { it.title }) { set { copy(ground = it) } }
-    Choices("Boyut", TextSize.entries, style.size, { it.title }) { set { copy(size = it) } }
+    StepRow("Yazı boyutu", if (style.sizes == 0) "0 (normal)" else "${style.sizes}", style.sizes, SubtitleStyle.sizeSteps) { set { copy(sizeStep = it) } }
     Choices("Kalınlık", TextWeight.entries, style.weight, { it.title }) { set { copy(weight = it) } }
     Choices("Yazı tipi", TextFamily.entries, style.family, { it.title }) { set { copy(family = it) } }
     Choices("Kenar", TextEdge.entries, style.edge, { it.title }) { set { copy(edge = it) } }
-    Choices("Yeri", TextPlace.entries, style.place, { it.title }) { set { copy(place = it) } }
+    StepRow("Konum", style.heights.let { if (it == 0) "0 (normal)" else if (it > 0) "$it (yukarı)" else "$it (aşağı)" }, style.heights, SubtitleStyle.heightSteps) { set { copy(heightStep = it) } }
     SwitchRow("Altyazıyı sesli oku", style.readsAloud) { set { copy(readsAloud = it) } }
 }
 
@@ -241,8 +253,9 @@ fun PlayerSettingsScreen(app: OlcStreamApp, navigator: Navigator) {
         }
         val look by app.library.look.collectAsStateWithLifecycle()
         ListTitle("Oynatma")
-        Choices("Yayın kararlılığı", Stability.entries, options.stability, { it.title }) { set { copy(stability = it) } }
-        Hint("Takılan yayında yükselt. Kanal daha geç açılır ama daha az donar.")
+        Choices("Yayın kararlılığı", Stability.entries, options.stability, { it.title }) { set { with(it) } }
+        Choices("Başlangıç tamponu", PlayOptions.startBuffers, options.startBuffer, { if (it == 0) "Yok (en hızlı)" else "$it sn" }) { set { withStart(it) } }
+        Hint("Kanal açılırken seçtiğin saniye kadar yayın biriktirilir. Kanal daha geç açılır ama internet dalgalanınca daha az donar. İki ayar birbirine bağlıdır.")
         Choices("Görüntü çözücü", Decoder.entries, options.decoder, { it.title }) { set { copy(decoder = it) } }
         SwitchRow("Taraklanmayı düzelt (VLC ile, çok işlem gücü ister)", options.deinterlaces) { set { copy(deinterlaces = it) } }
         Choices("Atlama süresi", PlayOptions.skips, options.skip, { "$it sn" }) { set { copy(skip = it) } }

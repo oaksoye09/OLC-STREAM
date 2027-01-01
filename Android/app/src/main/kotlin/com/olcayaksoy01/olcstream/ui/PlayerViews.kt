@@ -177,8 +177,9 @@ fun PlayerFrame(
     // Kumanda düğmelerin arasında geziyor. Değilken oklar kanal değiştirir ve sarar.
     var isInControls by remember { mutableStateOf(false) }
 
+    val context = androidx.compose.ui.platform.LocalContext.current
     LaunchedEffect(showsControls, touches, state.status, showsOptions) {
-        if (showsControls && state.status == Status.Playing && !showsOptions) { delay(if (isInControls) 8_000 else options.hideAfter * 1000L); showsControls = false; isInControls = false }
+        if (showsControls && state.status == Status.Playing && !showsOptions && !(options.spokenControls && context.isSpoken)) { delay(if (isInControls) 8_000 else options.hideAfter * 1000L); showsControls = false; isInControls = false }
     }
     // Kanal değişince adı bir süre görünür.
     LaunchedEffect(state.item?.id, isFull) { showsControls = true }
@@ -408,10 +409,10 @@ private fun BoxScope.CaptionText(playback: Playback, style: SubtitleStyle, isFul
     val text = captions.at(now)
     LaunchedEffect(text) { playback.captions.read(text) }
     if (text == null) return
-    val size = (if (LocalIsTv.current) 26 else if (isFull) 20 else 13) * style.size.factor
+    val size = (if (LocalIsTv.current) 26 else if (isFull) 20 else 13) * style.factor
     val face = remember(style) { FontFamily(style.typeface()) }
     val base = TextStyle(color = Color(style.color.color), fontSize = size.sp, lineHeight = (size * 1.25f).sp, fontFamily = face, fontWeight = FontWeight(style.weight.value), textAlign = TextAlign.Center)
-    Box(Modifier.align(Alignment.BottomCenter).padding(horizontal = 24.dp).padding(bottom = style.place.bottom.dp)) {
+    Box(Modifier.align(Alignment.BottomCenter).padding(horizontal = 24.dp).padding(bottom = style.bottom.dp)) {
         if (style.edge == TextEdge.Outline) Text(text, Modifier.padding(horizontal = 8.dp, vertical = 2.dp), style = base.copy(color = Color.Black, drawStyle = Stroke(width = size / 3, join = StrokeJoin.Round)))
         Text(text, Modifier.background(Color.Black.copy(alpha = style.ground.alpha), RoundedCornerShape(6.dp)).padding(horizontal = 8.dp, vertical = 2.dp),
             style = if (style.edge == TextEdge.Shadow) base.copy(shadow = Shadow(Color.Black, Offset(2f, 2f), 6f)) else base)

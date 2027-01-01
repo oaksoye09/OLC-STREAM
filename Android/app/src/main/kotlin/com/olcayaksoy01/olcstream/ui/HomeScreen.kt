@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -41,6 +42,7 @@ import coil3.compose.AsyncImage
 import com.olcayaksoy01.olcstream.OlcStreamApp
 import com.olcayaksoy01.olcstream.core.AccountType
 import com.olcayaksoy01.olcstream.core.CardSection
+import com.olcayaksoy01.olcstream.core.HomeDesign
 import com.olcayaksoy01.olcstream.core.HomeRow
 import com.olcayaksoy01.olcstream.core.MediaItem
 import com.olcayaksoy01.olcstream.core.MediaKind
@@ -93,7 +95,36 @@ fun HomeScreen(app: OlcStreamApp, navigator: Navigator) {
 
     // Televizyonda kumandayla gezilen sade afişler durur, zayıf işlemciyi ön izleme yormaz.
     val showsCards = !LocalIsTv.current
-    Column(Modifier.fillMaxSize()) {
+    val settings by library.settings.collectAsStateWithLifecycle()
+    val look = LocalLook.current
+    val design = look.home
+    val blocks = if (design == HomeDesign.Standard) emptyList() else remember(order, hidden, picks, platforms, unfinished, recents, favorites, live, movies, series) {
+        fun shelf(kind: MediaKind, shelf: ShelfKind, id: String, title: String, items: List<MediaItem>) = HomeBlock("$shelf$kind$id", title, items.take(12), page = Page.Shelf(kind, shelf, id, title))
+        fun liked(kind: MediaKind) = favorites.filter { it.kind == kind }
+        order.filter { it !in hidden }.flatMap { row ->
+            when (row) {
+                HomeRow.Featured.name -> listOf(HomeBlock(row, HomeRow.Featured.title, picks.take(12), page = Page.Discover(DiscoverPlace.Suggestions)))
+                HomeRow.Platforms.name -> listOf(HomeBlock(row, HomeRow.Platforms.title, platforms = platforms, page = Page.Platforms))
+                HomeRow.Continue.name -> listOf(HomeBlock(row, "İzlemeye devam et", unfinished.map { it.item }.distinctBy { it.id }.take(12), page = Page.Saved))
+                HomeRow.Recents.name -> listOf(HomeBlock(row, "Son izlenen kanallar", recents.take(12), page = Page.Saved))
+                HomeRow.FavoriteChannels.name -> listOf(HomeBlock(row, "Favori kanallar", liked(MediaKind.Live).take(12), page = Page.Saved))
+                HomeRow.FavoriteMovies.name -> listOf(shelf(MediaKind.Movie, ShelfKind.Favorites, "", HomeRow.FavoriteMovies.title, liked(MediaKind.Movie)))
+                HomeRow.FavoriteSeries.name -> listOf(shelf(MediaKind.Series, ShelfKind.Favorites, "", HomeRow.FavoriteSeries.title, liked(MediaKind.Series)))
+                HomeRow.NewestMovies.name -> listOf(shelf(MediaKind.Movie, ShelfKind.Newest, "", "Yeni eklenen filmler", movies.newest))
+                HomeRow.NewestSeries.name -> listOf(shelf(MediaKind.Series, ShelfKind.Newest, "", "Yeni eklenen diziler", series.newest))
+                HomeRow.NewestEpisodes.name -> emptyList()
+                HomeRow.Genres.name -> movies.genres.take(8).map { shelf(MediaKind.Movie, ShelfKind.Genre, it.id, it.title, it.items) }
+                else -> {
+                    val kind = MediaKind.entries.firstOrNull { it.name == row.substringBefore(':') }
+                    val section = kind?.let { mapOf(MediaKind.Live to live, MediaKind.Movie to movies, MediaKind.Series to series).getValue(it) }?.sections?.firstOrNull { it.id == row.substringAfter(':') }
+                    listOfNotNull(if (kind == null || section == null) null else shelf(kind, ShelfKind.Category, section.id, section.title, section.items))
+                }
+            }
+        }.filter { it.items.isNotEmpty() || it.platforms.isNotEmpty() }
+    }
+    DesignTheme(design, settings, look) {
+    val ground = rememberGround(design)
+    Column(Modifier.fillMaxSize().then(if (design == HomeDesign.Standard) Modifier else Modifier.background(ground.value))) {
         // Telefonda düğmelere yer kalsın diye ad yazmaz, alttaki çubukta da yazıyor.
         TopBar(if (LocalIsTv.current) "Ana sayfa" else "") {
             if (isRefreshing) Busy()
@@ -110,7 +141,7 @@ fun HomeScreen(app: OlcStreamApp, navigator: Navigator) {
             Box(Modifier.weight(1f)) { EmptyLibrary(app, navigator, "içerik") }
             return@Column
         }
-        LazyColumn(contentPadding = PaddingValues(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        val top: LazyListScope.() -> Unit = {
             item("hava") { WeatherStrip(app, navigator) }
             for ((id, message) in problems) item("sorun$id") {
                 FramedCard(Modifier.padding(horizontal = 16.dp), onClick = { navigator.open(Page.AccountInfo(id)) }) {
@@ -120,6 +151,8 @@ fun HomeScreen(app: OlcStreamApp, navigator: Navigator) {
                     }
                 }
             }
+        }
+        fun rows(order: List<String>, start: String?): LazyListScope.() -> Unit = {
             for (row in order) if (row !in hidden) when (row) {
                 HomeRow.Featured.name -> if (picks.isNotEmpty()) item(row) { if (showsCards) MixCards(app, CardSection.Home, HomeRow.Featured.title, picks, { navigator.open(Page.Discover(DiscoverPlace.Suggestions)) }, navigator::open) else WideCards(app, CardSection.Home, HomeRow.Featured.title, picks, { navigator.open(Page.Discover(DiscoverPlace.Suggestions)) }, row == start, navigator::open) }
                 HomeRow.Platforms.name -> if (platforms.isNotEmpty()) item(row) {
@@ -173,9 +206,21 @@ fun HomeScreen(app: OlcStreamApp, navigator: Navigator) {
                     else if (kind != null && section != null) item(row) { PosterShelf(section.title, section.items, { navigator.open(Page.Shelf(kind, ShelfKind.Category, section.id, section.title)) }, row == start, navigator::open) }
                 }
             }
-            // Tanıtım sıraları yalnızca açık bir eklenti veya TMDB anahtarı varken eklenir, içerik yoksa karşılıksız kalırlar.
-            if (titles.hasKey || accounts.any { it.type == AccountType.Addon && !it.isHidden }) for (shelf in TitleShelf.all(titles.hasKey, java.time.LocalDate.now().year)) item("tanitim" + shelf.id) { InfoRow(app, navigator, shelf) }
         }
+        val hasExtra = titles.hasKey || accounts.any { it.type == AccountType.Addon && !it.isHidden }
+        val extra: LazyListScope.() -> Unit = {
+            // Tanıtım sıraları yalnızca açık bir eklenti veya TMDB anahtarı varken eklenir, içerik yoksa karşılıksız kalırlar.
+            if (hasExtra) for (shelf in TitleShelf.all(titles.hasKey, java.time.LocalDate.now().year)) item("tanitim" + shelf.id) { InfoRow(app, navigator, shelf) }
+        }
+        if (design == HomeDesign.Standard) {
+            val all = rows(order, start)
+            LazyColumn(contentPadding = PaddingValues(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) { top(); all(); extra() }
+        } else {
+            // Kapak'taki büyük afişler önerilerdendir, aşağıda yinelenmez.
+            val rest = rows(order - HomeRow.Featured.name, null)
+            HomeDesigned(app, navigator, design, blocks, ground, hasExtra, top, { top(); rest() }, extra, Modifier.weight(1f))
+        }
+    }
     }
 }
 

@@ -60,7 +60,7 @@ class MpvEngine(private val context: Context, private val listener: Engine.Liste
         val style = options.subtitle
         fun color(alpha: Int, rgb: Long) = "#%02X%06X".format(alpha, rgb and 0xFFFFFF)
         set("sub-color", color(255, style.color.color.toLong()))
-        set("sub-font-size", "${(44 * style.size.factor).toInt()}")
+        set("sub-font-size", "${(44 * style.factor).toInt()}")
         set("sub-bold", if (style.weight.value >= 600) "yes" else "no")
         set("sub-border-size", if (style.edge == TextEdge.Outline) "3" else "0")
         set("sub-shadow-offset", if (style.edge == TextEdge.Shadow) "2" else "0")
@@ -106,7 +106,7 @@ class MpvEngine(private val context: Context, private val listener: Engine.Liste
         val text = if (isLive) options.liveText else options.subtitle.language
         mpv.setPropertyString("slang", codes(text))
         mpv.setPropertyString("sid", if (isLive && text.isEmpty()) "no" else "auto")
-        val wait = options.stability.seconds
+        val wait = options.waitSeconds
         mpv.setPropertyString("cache-pause-initial", if (wait > 0) "yes" else "no")
         mpv.setPropertyString("cache-pause-wait", if (wait > 0) "$wait" else "1")
         mpv.setPropertyBoolean("pause", false)

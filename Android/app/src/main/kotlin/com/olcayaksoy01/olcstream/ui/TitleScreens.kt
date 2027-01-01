@@ -81,14 +81,16 @@ fun LibraryScreen(app: OlcStreamApp, navigator: Navigator, kind: MediaKind) {
         val column = rememberLazyListState()
         val isReturning = column.firstVisibleItemIndex > 0
         val shown = growing(catalog.genres.size + catalog.sections.size, 1, isReturning)
-        val genres = if (look.showsGenres) catalog.genres.take(shown) else emptyList()
+        // Kartlar ve seri afişleri aynı karede kurulmaz.
+        val part = growing(3, 1, isReturning)
+        val genres = if (look.showsGenres && part == 3) catalog.genres.take(shown) else emptyList()
         LazyColumn(state = column, contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             val (section, title) = if (kind == MediaKind.Movie) CardSection.Movie to "Filmlerde ne var?" else CardSection.Series to "Dizilerde ne var?"
             if (catalog.newest.isNotEmpty()) item("kartlar") { Box(Modifier.bleed(16.dp)) {
                 if (isTv) WideCards(app, section, title, remember(catalog.newest) { catalog.newest.take(12) }, null, first = false, navigator::open) else MixCards(app, section, title, catalog.newest, onOpen = navigator::open)
             } }
             if (kind == MediaKind.Movie) item("oynayan") { CountRow("Kanallarda oynayan filmler", null) { navigator.open(Page.OnAir) } }
-            if (catalog.series.isNotEmpty()) item("seriler") { Box(Modifier.bleed(16.dp)) { SeriesShelf(catalog.series, kind, navigator, first = (catalog.genres.isEmpty() || !look.showsGenres)) } }
+            if (catalog.series.isNotEmpty() && part >= 2) item("seriler") { Box(Modifier.bleed(16.dp)) { SeriesShelf(catalog.series, kind, navigator, first = (catalog.genres.isEmpty() || !look.showsGenres)) } }
             if (genres.isNotEmpty()) {
                 item("turler") { ListTitle("Türler") }
                 items(genres, key = { "tur" + it.id }) { CountRow(it.title, it.items.size, first = it === catalog.genres.first()) { navigator.open(Page.Shelf(kind, ShelfKind.Genre, it.id, it.title)) } }

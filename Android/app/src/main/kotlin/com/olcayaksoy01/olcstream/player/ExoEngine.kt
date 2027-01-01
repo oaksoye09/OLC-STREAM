@@ -50,10 +50,11 @@ class ExoEngine(private val context: Context, private val listener: Engine.Liste
                 DefaultExtractorsFactory().setTsExtractorFlags(DefaultTsPayloadReaderFactory.FLAG_ALLOW_NON_IDR_KEYFRAMES).setConstantBitrateSeekingEnabled(true)))
         .setLoadControl(DefaultLoadControl.Builder().run {
             // Düşük gecikme yalnızca açılışı hızlandırır. Ön bellek yine dolar, yoksa zayıf Wi-Fi'da film sık sık bekler.
-            val wait = options.stability.seconds * 1000
+            val wait = options.waitSeconds * 1000
             val rest = if (context.isSmall) 5_000 else 2_500
             when {
                 wait >= 10_000 -> setBufferDurationsMs(maxOf(30_000, wait), 90_000, wait, wait)
+                options.startBuffer > 0 -> setBufferDurationsMs(30_000, 60_000, wait, maxOf(rest, wait))
                 options.stability == Stability.Low -> setBufferDurationsMs(30_000, 60_000, 500, rest)
                 else -> setBufferDurationsMs(30_000, 60_000, 1_000, rest)
             }
@@ -127,7 +128,7 @@ class ExoEngine(private val context: Context, private val listener: Engine.Liste
             player = this@ExoEngine.player
             options.subtitle.let { style ->
                 subtitleView?.setApplyEmbeddedStyles(false)
-                subtitleView?.setFractionalTextSize(SubtitleView.DEFAULT_TEXT_SIZE_FRACTION * style.size.factor)
+                subtitleView?.setFractionalTextSize(SubtitleView.DEFAULT_TEXT_SIZE_FRACTION * style.factor)
                 subtitleView?.setStyle(CaptionStyleCompat(style.color.color.toInt(), ((style.ground.alpha * 255).toInt() shl 24), 0,
                     when (style.edge) { TextEdge.None -> CaptionStyleCompat.EDGE_TYPE_NONE; TextEdge.Shadow -> CaptionStyleCompat.EDGE_TYPE_DROP_SHADOW; TextEdge.Outline -> CaptionStyleCompat.EDGE_TYPE_OUTLINE }, android.graphics.Color.BLACK, style.typeface()))
             }

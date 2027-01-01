@@ -1,23 +1,23 @@
 package com.olcayaksoy01.olcstream.ui
-
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.material3.Typography
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Density
 import com.olcayaksoy01.olcstream.R
+import com.olcayaksoy01.olcstream.core.Palette
 import com.olcayaksoy01.olcstream.data.Look
 import com.olcayaksoy01.olcstream.data.Settings
 import com.olcayaksoy01.olcstream.data.TextStyle
@@ -46,15 +46,21 @@ fun Settings.isDark() = when (theme) {
     ThemeMode.Dark -> true
 }
 
+/** Carbon dışındaki temalar gece moduna bakmaz. */
+@Composable
+fun Settings.isDark(look: Look) = Palette.find(look.palette).let { if (it.background == null) isDark() else !it.isLight }
+
 val LocalLook = staticCompositionLocalOf { Look() }
 private val Rounded = FontFamily(
     Font(R.font.yuvarlak, FontWeight.Normal), Font(R.font.yuvarlak_orta, FontWeight.Medium), Font(R.font.yuvarlak_yari, FontWeight.SemiBold), Font(R.font.yuvarlak_kalin, FontWeight.Bold))
 
 @Composable
-fun OlcTheme(settings: Settings, look: Look, isDark: Boolean = settings.isDark(), content: @Composable () -> Unit) {
-    val tint = Tint.of(settings.color, look.icon).let { Color(if (isDark) it.dark else it.light) }
+fun OlcTheme(settings: Settings, look: Look, isDark: Boolean = settings.isDark(look), content: @Composable () -> Unit) {
+    // Koyu sayfa isteyen ana sayfa tasarımı Açık temanın renklerini kullanamaz.
+    val palette = Palette.find(look.palette).takeIf { it.background != null && it.isLight != isDark }
+    val tint = palette?.accent?.takeIf { settings.color.isEmpty() }?.let { Color(it) } ?: Tint.of(settings.color, look.icon).let { Color(if (isDark) it.dark else it.light) }
     val onTint = if (tint.luminance() > 0.35f) Color(0xFF111114) else Color.White
-    val colors = if (isDark) darkColorScheme(
+    val plain = if (isDark) darkColorScheme(
         primary = tint, onPrimary = onTint, secondary = tint, primaryContainer = tint.copy(alpha = 0.22f), onPrimaryContainer = Color.White,
         secondaryContainer = tint.copy(alpha = 0.22f), onSecondaryContainer = Color.White,
         background = Color.Black, onBackground = Color.White, surface = Color.Black, onSurface = Color.White,
@@ -67,6 +73,13 @@ fun OlcTheme(settings: Settings, look: Look, isDark: Boolean = settings.isDark()
         surfaceContainer = Color.White, surfaceContainerLow = Color.White, surfaceContainerHigh = Color(0xFFE6E6EC), surfaceContainerHighest = Color(0xFFDCDCE3),
         surfaceVariant = Color(0xFFE6E6EC), onSurfaceVariant = Color(0xFF5E5E68), outline = Color(0xFFA0A0AA), outlineVariant = Color(0xFFD8D8DF),
     )
+    val colors = if (palette == null) plain else {
+        val (ground, card, raised) = listOf(palette.background!!, palette.card, palette.raised).map { Color(it) }
+        val edge = androidx.compose.ui.graphics.lerp(raised, plain.onSurface, 0.1f)
+        plain.copy(
+            background = ground, surface = ground, surfaceContainer = card, surfaceContainerLow = androidx.compose.ui.graphics.lerp(ground, card, 0.6f), surfaceContainerHigh = raised,
+            surfaceContainerHighest = edge, surfaceVariant = raised, outlineVariant = edge, onSurfaceVariant = androidx.compose.ui.graphics.lerp(plain.onSurface, raised, 0.36f))
+    }
     val family = when (look.text) { TextStyle.Standard -> FontFamily.Default; TextStyle.Rounded -> Rounded; TextStyle.Serif -> FontFamily.Serif; TextStyle.Mono -> FontFamily.Monospace }
     val typography = remember(look.text) {
         Typography().run {

@@ -10,11 +10,13 @@ import com.olcayaksoy01.olcstream.core.AccountStatus
 import com.olcayaksoy01.olcstream.core.Catalog
 import com.olcayaksoy01.olcstream.core.CatalogFile
 import com.olcayaksoy01.olcstream.core.Category
+import com.olcayaksoy01.olcstream.core.ChildTime
 import com.olcayaksoy01.olcstream.core.ChosenDns
 import com.olcayaksoy01.olcstream.core.Details
 import com.olcayaksoy01.olcstream.core.FilmFeed
 import com.olcayaksoy01.olcstream.core.Front
 import com.olcayaksoy01.olcstream.core.Gathered
+import com.olcayaksoy01.olcstream.core.HomeDesign
 import com.olcayaksoy01.olcstream.core.Http
 import com.olcayaksoy01.olcstream.core.IconPace
 import com.olcayaksoy01.olcstream.core.LiveGroup
@@ -23,6 +25,7 @@ import com.olcayaksoy01.olcstream.core.MediaItem
 import com.olcayaksoy01.olcstream.core.MediaKind
 import com.olcayaksoy01.olcstream.core.MediaServer
 import com.olcayaksoy01.olcstream.core.Pace
+import com.olcayaksoy01.olcstream.core.Palette
 import com.olcayaksoy01.olcstream.core.PhoneBackup
 import com.olcayaksoy01.olcstream.core.Programme
 import com.olcayaksoy01.olcstream.core.Quiet
@@ -106,6 +109,7 @@ data class Look(
     /** Televizyonun ana ekranına içerik gönderilir. */ val fillsHome: Boolean = true,
     /** Televizyonda uygulama açıkken beş dakika tuşa basılmazsa ekran koruyucu çıkar. */ val rests: Boolean = true,
     val opensWithFilm: Boolean = true, val showsGenres: Boolean = true, val clock: Boolean = true, val playerWeather: Boolean = true, val radioEverywhere: Boolean = true,
+    val home: HomeDesign = HomeDesign.Standard, /** Tema ya da arka plan renginin kimliği, boşsa uygulamanın kendi renkleri. */ val palette: String = "",
 ) {
     /** Seçilen simgenin kendisi, "her zaman koyu" açıksa koyu hâli. */
     val shownIcon get() = if (iconAlwaysDark && !icon.startsWith("tema_")) icon + "_koyu" else icon
@@ -121,6 +125,8 @@ data class Look(
             icon = text("simgeTemasi")?.let { "tema_$it" } ?: text("simgeRengi") ?: icon, iconAlwaysDark = switch("simgeHepKoyu", iconAlwaysDark), shufflesIcon = switch("simgeHerGun", shufflesIcon),
             skippedIcons = text("simgeKarisikDisi")?.split(',')?.toSet() ?: skippedIcons, opensWithFilm = switch("acilisAnimasyonu", opensWithFilm),
             clock = switch("yayindaSaat", clock), radioEverywhere = switch("radyoHerSekmede", radioEverywhere),
+            palette = (settings["tema"] as? String)?.let { Palette.find(it).id } ?: palette,
+            home = HomeDesign.entries.firstOrNull { it.phone == text("anaSayfaTasarimi") } ?: home,
             iconHours = (settings["simgeSuresi"] as? Number)?.toInt()?.takeIf { it in IconPace.hours } ?: iconHours,
             iconsInOrder = text("simgeDegisimi")?.let { it == IconPace.Mode.InOrder.phone } ?: iconsInOrder)
     }
@@ -165,7 +171,7 @@ data class ChannelOrder(val modes: Map<String, OrderMode> = emptyMap(), val firs
 
 /** Çocuk modunda görünecek kategoriler ve çıkış şifresinin özeti. */
 @Serializable
-data class ChildMode(val isOn: Boolean = false, val categories: Map<MediaKind, Set<String>> = emptyMap(), val salt: String = "", val code: String = "") {
+data class ChildMode(val isOn: Boolean = false, val categories: Map<MediaKind, Set<String>> = emptyMap(), val salt: String = "", val code: String = "", /** Günlük sınır, dakika. 0 kapalı. */ val minutes: Int = 0) {
     val hasCode get() = code.isNotEmpty()
     fun opens(text: String) = hasCode && hash(text, salt) == code
     fun withCode(text: String) = UUID.randomUUID().toString().let { copy(salt = it, code = hash(text, it)) }
@@ -403,6 +409,7 @@ class Library private constructor(context: Context) {
         if (hidden.isNotEmpty() || locked.isNotEmpty()) updateRules { old -> old.copy(hidden = MediaKind.entries.associateWith { old.hidden[it].orEmpty() + hidden[it].orEmpty() + locked[it].orEmpty() }) }
 
         updateOptions { it.restored(backup.settings) }
+        (backup.settings["cocukGunlukSure"] as? Number)?.toInt()?.takeIf { it in 0..ChildTime.MOST }?.let { limit -> updateChild { it.copy(minutes = limit) } }
         updateLook { it.restored(backup.settings) }
         update { old ->
             old.copy(
@@ -781,6 +788,14 @@ class Library private constructor(context: Context) {
     fun arrange(change: (ChannelOrder) -> ChannelOrder) {
         mutableOrder.update(change)
         preferences.edit().putString("kanalSirasi", json.encodeToString(ChannelOrder.serializer(), mutableOrder.value)).apply()
+    }
+
+    private val mutableChildTime = MutableStateFlow(ChildTime(preferences.getString("cocukGunu", null).orEmpty(), preferences.getLong("cocukKullanilan", 0)))
+    val childTime: StateFlow<ChildTime> = mutableChildTime
+
+    fun addChildTime(seconds: Long) {
+        mutableChildTime.update { it.plus(seconds, java.time.LocalDate.now().toString()) }
+        mutableChildTime.value.let { preferences.edit().putString("cocukGunu", it.day).putLong("cocukKullanilan", it.seconds).apply() }
     }
 
     fun updateChild(change: (ChildMode) -> ChildMode) {
