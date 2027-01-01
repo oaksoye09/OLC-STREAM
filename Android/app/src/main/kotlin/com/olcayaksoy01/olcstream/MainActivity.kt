@@ -14,6 +14,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
@@ -55,8 +56,11 @@ class MainActivity : ComponentActivity() {
         intent.getStringExtra(Notifier.LINK)?.let { navigator.link = it }
     }
 
+    private val outside = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { app.playback.outside.returned(it.resultCode, it.data) }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        app.playback.outside.launcher = { outside.launch(it) }
         if (isTelevision()) lifecycleScope.launch(Dispatchers.IO) { (application as OlcStreamApp).scenery.takeKeys(getExternalFilesDir(null)) }
         if (savedInstanceState == null) intent.getStringExtra(Notifier.LINK)?.let { navigator.link = it }
         // Bildirimden gelen beklemez, cihazda animasyonlar kapalıysa da gösterilmez.

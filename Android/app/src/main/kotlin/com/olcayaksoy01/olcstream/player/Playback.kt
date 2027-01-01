@@ -145,23 +145,43 @@ class Playback(private val context: Context, private val library: Library, find:
         start(PlayState(item = item, sources = listOf(Source(item.id, "", listOf(address)))), 0)
     }
 
-    fun playMovie(movie: MediaItem, startAt: Long = 0) {
-        val sources = library.catalog(MediaKind.Movie).value.variants(movie).map { source(it) }.filter { it.urls.isNotEmpty() }
-        start(PlayState(item = movie, sources = sources), startAt)
+    val outside = Outside(context, library)
+
+    /** Film veya bölümü seçilen başka oynatıcıya verir. O yüklü değilse ya da açılmazsa burada oynar. */
+    private fun startAnywhere(new: PlayState, startAt: Long, player: String, details: Details? = null) {
+        fun here() { start(new, startAt); this.details = details }
+        val other = if (player.isEmpty()) null else outside.players().firstOrNull { it.app == player }
+        val source = new.sources.firstOrNull()
+        if (other == null || source == null) { here(); return }
+        if (state.value.isOn) stop()
+        onStart()
+        scope.launch {
+            beforeOpening()
+            val address = try { address(source.urls.first(), new) } catch (_: SourceException) { null }
+            val item = new.item!!
+            val known = library.progress.value.firstOrNull { it.item.id == item.id && it.season == new.episode?.season && it.episode == new.episode?.number }?.duration ?: 0
+            val title = listOfNotNull(item.name, new.subtitle).joinToString(" · ")
+            if (address == null || !outside.open(other, address, title, Progress(item, startAt, known, System.currentTimeMillis(), new.episode?.season, new.episode?.number, new.episode?.id))) here()
+        }
     }
 
-    fun playEpisode(series: MediaItem, details: Details, episode: Episode, startAt: Long = 0) {
+    /** `player`: başka oynatıcının paket adı, boşsa bu uygulama. */
+    fun playMovie(movie: MediaItem, startAt: Long = 0, player: String = options.outside) {
+        val sources = library.catalog(MediaKind.Movie).value.variants(movie).map { source(it) }.filter { it.urls.isNotEmpty() }
+        startAnywhere(PlayState(item = movie, sources = sources), startAt, player)
+    }
+
+    fun playEpisode(series: MediaItem, details: Details, episode: Episode, startAt: Long = 0, player: String = options.outside) {
         val account = library.account(series.account) ?: return
         val last = library.progress.value.firstOrNull { it.item.id == series.id }
         val all = details.seasons.sortedBy { it.number }.filter { it.number > 0 }.flatMap { it.episodes }
         val recap = all.getOrNull(all.indexOfFirst { it.id == episode.id } - 1)
             ?.takeIf { options.showsRecap && startAt == 0L && last != null && System.currentTimeMillis() - last.watchedAt > RECAP_AFTER && !it.plot.isNullOrBlank() }
-        start(
+        startAnywhere(
             PlayState(
                 item = series, recap = recap, subtitle = "${episode.season}. sezon ${episode.number}. bölüm", episode = episode,
                 sources = listOf(Source("${series.id}/${episode.id}", account.name, if (account.type != null) Plan.pending(account) else listOf(account.episode(episode.id, episode.extension))))),
-            startAt)
-        this.details = details
+            startAt, player, details)
     }
 
     private fun source(item: MediaItem): Source {
@@ -262,10 +282,9 @@ class Playback(private val context: Context, private val library: Library, find:
     }
 
     /** Stalker, Jellyfin, Plex ve eklentiler adresi ancak açılırken verir. */
-    private suspend fun address(url: String): String? {
+    private suspend fun address(url: String, now: PlayState = state.value): String? {
         if (!url.startsWith(MediaServer.PENDING)) return url
-        val source = state.value.sources.getOrNull(plan?.source ?: 0) ?: return null
-        val now = state.value
+        val source = now.sources.getOrNull(if (now === state.value) plan?.source ?: 0 else 0) ?: return null
         val item = (if (now.episode != null) now.item else library.catalog(now.item?.kind ?: return null).value.item(source.id) ?: now.item) ?: return null
         return library.server(item.account)?.streams(item, now.episode)?.getOrNull(url.removePrefix(MediaServer.PENDING).toInt())
     }
@@ -388,7 +407,7 @@ class Playback(private val context: Context, private val library: Library, find:
         if (mutableSleep.value == END_OF_ITEM) { mutableSleep.value = null; stop(); onSleep(); return }
         val next = now.episode?.let(::episodeAfter)
         val details = details
-        if (next != null && details != null && library.settings.value.playsNext) playEpisode(item, details, next) else stop()
+        if (next != null && details != null && library.settings.value.playsNext) playEpisode(item, details, next, player = "") else stop()
     }
 
     private fun episodeAfter(episode: Episode): Episode? {
@@ -400,7 +419,7 @@ class Playback(private val context: Context, private val library: Library, find:
 
     fun playNextEpisode() {
         val (item, details, next) = Triple(state.value.item ?: return, details ?: return, nextEpisode ?: return)
-        playEpisode(item, details, next)
+        playEpisode(item, details, next, player = "")
     }
 
     // endregion

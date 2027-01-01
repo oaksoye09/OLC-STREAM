@@ -59,6 +59,7 @@ import com.olcayaksoy01.olcstream.data.LiveOpening
 import com.olcayaksoy01.olcstream.data.PictureColor
 import com.olcayaksoy01.olcstream.data.PlayOptions
 import com.olcayaksoy01.olcstream.data.PlayerChoice
+import com.olcayaksoy01.olcstream.data.Progress
 import com.olcayaksoy01.olcstream.data.Stability
 import com.olcayaksoy01.olcstream.data.Strength
 import com.olcayaksoy01.olcstream.data.SubtitleStyle
@@ -137,17 +138,15 @@ private fun MainOptions(app: OlcStreamApp, state: PlayState, onClose: () -> Unit
         for (track in audio) Option(track.label, track.isSelected) { playback.selectAudio(track.id) }
     }
     state.address?.let { address ->
-        val context = LocalContext.current
-        val view = Intent(Intent.ACTION_VIEW).setDataAndType(address.toUri(), "video/*").putExtra("title", state.item?.name)
         // MX Player, VLC, Just Player ve ötekiler: cihazda yüklü olan her oynatıcı.
-        val others = remember { context.packageManager.queryIntentActivities(view, 0).filter { it.activityInfo.packageName != context.packageName && it.activityInfo.exported }.distinctBy { it.activityInfo.packageName } }
+        val others = remember { playback.outside.players(address) }
         if (others.isNotEmpty()) ListTitle("Başka oynatıcıda aç")
-        for (other in others) CountRow("${other.loadLabel(context.packageManager)}", null) {
-            try {
-                // Filme kaldığı yerden devam edilir (MX Player, Just Player ve VLC bunu okur).
-                context.startActivity(Intent(view).setClassName(other.activityInfo.packageName, other.activityInfo.name).apply { if (!state.isLive) putExtra("position", playback.time.value.first.toInt()) })
-                playback.stop()
-            } catch (_: ActivityNotFoundException) { } catch (_: SecurityException) { }
+        for (other in others) CountRow(other.name, null) {
+            // Filme kaldığı yerden devam edilir.
+            val (position, duration) = playback.time.value
+            val watching = state.item?.takeIf { !state.isLive && !state.isFree }?.let { Progress(it, position, duration, System.currentTimeMillis(), state.episode?.season, state.episode?.number, state.episode?.id) }
+            playback.stop()
+            playback.outside.open(other, address, state.item?.name, watching)
         }
     }
     Choices("Görüntü oranı", PictureFit.entries, state.fit, { it.title }, playback::setFit)
@@ -235,7 +234,11 @@ fun PlayerSettingsScreen(app: OlcStreamApp, navigator: Navigator) {
     SettingsPage("Oynatıcı", navigator) {
         for (choice in PlayerChoice.entries) if (choice != PlayerChoice.Mpv || MpvEngine.isAvailable) Option(choice.title, settings.player == choice, first = choice == settings.player) { app.library.update { it.copy(player = choice) } }
         Hint("Otomatik önce cihazın kendi oynatıcısını (ExoPlayer) dener, açamadığı yayını VLC ile açar. mpv en çok biçimi açar ve altyazıyı en iyi o gösterir. Android'in oynatıcısı en az belleği kullanır, kasan televizyonda onu dene.")
-        Hint("MX Player gibi yüklü bir oynatıcıyla açmak için yayın açıkken Seçenekler sayfasına gir.")
+        val others = remember { app.playback.outside.players() }
+        if (others.isNotEmpty()) {
+            Choices("Film ve dizileri şununla aç", listOf("") + others.map { it.app }, options.outside.takeIf { chosen -> others.any { it.app == chosen } } ?: "", { id -> others.firstOrNull { it.app == id }?.name ?: "Olc Stream" }) { set { copy(outside = it) } }
+            Hint("Cihazda yüklü oynatıcılar. Canlı kanallar hep burada açılır, onları yayın açıkken Seçenekler'den başka oynatıcıya verebilirsin.")
+        }
         val look by app.library.look.collectAsStateWithLifecycle()
         ListTitle("Oynatma")
         Choices("Yayın kararlılığı", Stability.entries, options.stability, { it.title }) { set { copy(stability = it) } }

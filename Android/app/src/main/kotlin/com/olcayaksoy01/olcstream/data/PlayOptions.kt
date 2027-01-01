@@ -35,6 +35,7 @@ data class SubtitleStyle(
 @Serializable
 data class PlayOptions(
     val stability: Stability = Stability.Normal, val decoder: Decoder = Decoder.Automatic, val deinterlaces: Boolean = false, val hlsFirst: Boolean = false,
+    /** Film ve diziler yüklü bu uygulamayla açılır (paket adı), boşsa burada. */ val outside: String = "",
     val skip: Int = 10, val hideAfter: Int = 4, val opening: LiveOpening = LiveOpening.Home, val lastSection: String? = null,
     /** Ekran kilitlenince veya uygulamadan çıkınca ses sürsün. */
     val playsLocked: Boolean = false, val window: Boolean = true, val landscape: Boolean = false, val levels: Boolean = true,

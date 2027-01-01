@@ -18,13 +18,16 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.StarBorder
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -32,7 +35,9 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -217,10 +222,12 @@ fun TitleScreen(app: OlcStreamApp, navigator: Navigator, item: MediaItem) {
                         val found = details
                         if (next != null && found != null) PlayButton(
                             (if (startOf(next) > 0) "Devam et: " else "Oynat: ") + "${next.season}. sezon ${next.number}. bölüm") { app.playback.playEpisode(shown, found, next, startOf(next)) }
+                        if (next != null && found != null) OutsideButton(app) { app.playback.playEpisode(shown, found, next, startOf(next), it) }
                     } else {
                         val start = entry?.takeIf { !it.isFinished }?.position ?: 0
                         PlayButton(if (start > 0) "Devam et (${clock(start)})" else "Oynat") { app.playback.playMovie(item, start) }
                         if (start > 0) OutlinedButton({ app.playback.playMovie(item) }, Modifier.fillMaxWidth().tvFocus(RoundedCornerShape(50))) { Text("Baştan başlat") }
+                        OutsideButton(app) { app.playback.playMovie(item, start, it) }
                         val isSeen = isWatched(null)
                         OutlinedButton({ toggle(null) }, Modifier.fillMaxWidth().tvFocus(RoundedCornerShape(50))) { Text(if (isSeen) "İzlendi işaretini kaldır" else "İzlendi olarak işaretle") }
                     }
@@ -288,4 +295,21 @@ fun TitleScreen(app: OlcStreamApp, navigator: Navigator, item: MediaItem) {
 private fun PlayButton(title: String, onClick: () -> Unit) = Button(onClick, Modifier.fillMaxWidth().height(50.dp).tvFocus(RoundedCornerShape(50), first = true)) {
     Icon(Icons.Rounded.PlayArrow, null)
     Text(title, Modifier.padding(start = 6.dp), fontSize = 16.sp, maxLines = 1)
+}
+
+/** Cihazda başka oynatıcı yüklüyse filmi bir kereliğine onunla açar. */
+@Composable
+private fun OutsideButton(app: OlcStreamApp, play: (String) -> Unit) {
+    val others = remember { app.playback.outside.players() }
+    var isOpen by remember { mutableStateOf(false) }
+    if (others.isEmpty()) return
+    OutlinedButton({ isOpen = true }, Modifier.fillMaxWidth().tvFocus(RoundedCornerShape(50))) { Text("Başka oynatıcıda aç") }
+    if (isOpen) AlertDialog({ isOpen = false }, title = { Text("Başka oynatıcıda aç") }, text = {
+        CompositionLocalProvider(LocalPageFocus provides remember { PageFocus() }, LocalMenuFocus provides remember { MenuFocus() }) {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                val own = if (app.library.options.value.outside.isEmpty()) emptyList() else listOf("" to "Olc Stream")
+                (own + others.map { it.app to it.name }).forEachIndexed { index, (id, name) -> CountRow(name, null, first = index == 0) { isOpen = false; play(id) } }
+            }
+        }
+    }, confirmButton = { TextButton({ isOpen = false }) { Text("Kapat") } })
 }
