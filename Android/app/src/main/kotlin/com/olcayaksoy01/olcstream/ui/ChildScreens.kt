@@ -44,7 +44,7 @@ import com.olcayaksoy01.olcstream.core.MediaKind
 import com.olcayaksoy01.olcstream.core.isAdultCategory
 import com.olcayaksoy01.olcstream.core.isChildCategory
 
-private fun title(kind: MediaKind) = when (kind) { MediaKind.Live -> "Canlı"; MediaKind.Movie -> "Film"; MediaKind.Series -> "Dizi" }
+internal fun title(kind: MediaKind) = when (kind) { MediaKind.Live -> "Canlı"; MediaKind.Movie -> "Film"; MediaKind.Series -> "Dizi" }
 
 /** Ayarlar > Çocuk modu: görünecek kategoriler ve başlatma düğmesi. */
 @Composable
@@ -90,7 +90,7 @@ fun ChildSettingsScreen(app: OlcStreamApp, navigator: Navigator) {
 
 /** `accept` yanlış döndürürse pencere açık kalır. */
 @Composable
-private fun CodeDialog(title: String, text: String, label: String, button: String, onClose: () -> Unit, forgot: (() -> Unit)? = null, accept: (String) -> Boolean) {
+fun CodeDialog(title: String, text: String, label: String, button: String, onClose: () -> Unit, forgot: (() -> Unit)? = null, accept: (String) -> Boolean) {
     var code by remember { mutableStateOf("") }
     var isWrong by remember { mutableStateOf(false) }
     AlertDialog(

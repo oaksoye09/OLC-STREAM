@@ -217,6 +217,7 @@ fun InfoScreen(app: OlcStreamApp, navigator: Navigator, title: TitleInfo) {
     var plot by remember(title) { mutableStateOf<String?>(null) }
     var matches by remember(title) { mutableStateOf<List<MediaItem>?>(null) }
     val wishes by app.extras.wishes.collectAsStateWithLifecycle()
+    val gate = rememberAlertGate(app)
     LaunchedEffect(title) {
         val titles = app.extras.titles.value
         quietly { titles.complete(title) }?.let { info = it }
@@ -243,7 +244,7 @@ fun InfoScreen(app: OlcStreamApp, navigator: Navigator, title: TitleInfo) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Hint("Hesaplarında bu adla bulunamadı. Listelerde başka bir adla kayıtlı olabilir.")
                     val waits = wishes.any { it.name == info.name && it.kind == info.kind }
-                    OutlinedButton({ app.extras.toggleWish(info) }, Modifier.fillMaxWidth().tvFocus(round, first = true)) { Text(if (waits) "Gelince haber verilecek" else "Gelince haber ver") }
+                    OutlinedButton({ if (waits) app.extras.toggleWish(info) else gate { app.extras.toggleWish(info) } }, Modifier.fillMaxWidth().tvFocus(round, first = true)) { Text(if (waits) "Gelince haber verilecek" else "Gelince haber ver") }
                 }
             }
             else items(found.take(8), key = { it.id }) { item ->

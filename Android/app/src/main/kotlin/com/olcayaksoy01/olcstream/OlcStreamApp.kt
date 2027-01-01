@@ -12,11 +12,13 @@ import com.olcayaksoy01.olcstream.core.Http
 import com.olcayaksoy01.olcstream.core.Plex
 import com.olcayaksoy01.olcstream.data.Extras
 import com.olcayaksoy01.olcstream.data.Library
+import com.olcayaksoy01.olcstream.data.Notifier
 import com.olcayaksoy01.olcstream.data.SportsStore
 import com.olcayaksoy01.olcstream.data.WeatherStore
 import com.olcayaksoy01.olcstream.player.Playback
 import com.olcayaksoy01.olcstream.player.Radio
 import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.launch
 
 class OlcStreamApp : Application(), SingletonImageLoader.Factory {
     val library by lazy { Library.get(this) }
@@ -28,6 +30,7 @@ class OlcStreamApp : Application(), SingletonImageLoader.Factory {
     val weather by lazy { WeatherStore(this, MainScope()) }
     val sports by lazy { SportsStore(this, library, MainScope()) }
     val extras by lazy { Extras(this, library) }
+    val notifier by lazy { Notifier(this) }
     val playback by lazy {
         Playback(this, library).also { playback ->
             playback.onStart = { radio.stop() }
@@ -35,6 +38,11 @@ class OlcStreamApp : Application(), SingletonImageLoader.Factory {
             playback.onStop = extras::stopped
             radio.onStart = { playback.stop() }
         }
+    }
+
+    override fun onCreate() {
+        super.onCreate()
+        library.onRefreshed = { library.scope.launch { notifier.check() } }
     }
 
     /** Plex afişleri anahtar ister, anahtar yalnızca o sunucuya gider. */

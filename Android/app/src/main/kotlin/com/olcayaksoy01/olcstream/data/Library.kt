@@ -20,6 +20,7 @@ import com.olcayaksoy01.olcstream.core.RadioStation
 import com.olcayaksoy01.olcstream.core.RawCatalog
 import com.olcayaksoy01.olcstream.core.SourceException
 import com.olcayaksoy01.olcstream.core.Xtream
+import com.olcayaksoy01.olcstream.core.categoryKey
 import java.io.File
 import java.io.IOException
 import java.util.UUID
@@ -114,6 +115,20 @@ data class ChildMode(val isOn: Boolean = false, val categories: Map<MediaKind, S
     private fun hash(text: String, salt: String) = "$salt$text".encodeUtf8().sha256().hex()
 }
 
+/** Gizlenen, şifreyle kilitlenen ve sıralanan kategoriler. */
+@Serializable
+data class CategoryRules(
+    val hidden: Map<MediaKind, Set<String>> = emptyMap(), val locked: Map<MediaKind, Set<String>> = emptyMap(), val order: Map<MediaKind, List<String>> = emptyMap(),
+    val salt: String = "", val code: String = "",
+) {
+    val hasCode get() = code.isNotEmpty()
+    val hasLocks get() = hasCode && locked.values.any { it.isNotEmpty() }
+    fun opens(text: String) = hasCode && hash(text, salt) == code
+    fun withCode(text: String) = UUID.randomUUID().toString().let { copy(salt = it, code = hash(text, it)) }
+    private fun hash(text: String, salt: String) = "$salt$text".encodeUtf8().sha256().hex()
+    fun toggled(set: Map<MediaKind, Set<String>>, kind: MediaKind, id: String) = set[kind].orEmpty().let { set + (kind to if (id in it) it - id else it + id) }
+}
+
 /** Hesaplar, listeler, favoriler ve geçmiş. Uygulama boyunca tektir. */
 class Library private constructor(context: Context) {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -152,6 +167,20 @@ class Library private constructor(context: Context) {
     val order: StateFlow<ChannelOrder> = mutableOrder
     private val mutableChild = MutableStateFlow(stored("cocukModu", ChildMode.serializer()) ?: ChildMode())
     val child: StateFlow<ChildMode> = mutableChild
+    private val mutableRules = MutableStateFlow(stored("kategoriler", CategoryRules.serializer()) ?: CategoryRules())
+    val rules: StateFlow<CategoryRules> = mutableRules
+    /** Kilitli kategoriler şifreyle açıldı. Uygulama kapanınca yeniden kilitlenir. */
+    private val mutableUnlocked = MutableStateFlow(false)
+    val isUnlocked: StateFlow<Boolean> = mutableUnlocked
+    fun setUnlocked(isOn: Boolean) { mutableUnlocked.value = isOn; scope.launch { rebuild() } }
+    fun updateRules(change: (CategoryRules) -> CategoryRules) {
+        mutableRules.update(change)
+        preferences.edit().putString("kategoriler", json.encodeToString(CategoryRules.serializer(), mutableRules.value)).apply()
+        scope.launch { rebuild() }
+    }
+    /** Gizliler de içinde, hesaplardaki bütün kategoriler. */
+    fun categories(kind: MediaKind): List<Pair<String, String>> =
+        mutableAccounts.value.filter { !it.isHidden }.flatMap { account -> raw[account.id to kind]?.categories.orEmpty().map { (it.name.categoryKey ?: "${account.id}/${it.id}") to it.name } }.distinctBy { it.first }
 
     private val raw = ConcurrentHashMap<Pair<String, MediaKind>, RawCatalog>()
     private val rebuilding = Mutex()
@@ -235,6 +264,14 @@ class Library private constructor(context: Context) {
         mutableMarks.update { old -> backup.marks.filter { it.duration > 0 && it.position >= it.duration * 0.93 }.mapNotNull { mark -> here(mark.item)?.let { markKey(it, mark.season, mark.episode) to mark.watchedAt } }.toMap() + old }
         saveHistory()
 
+        fun rules(key: String) = (backup.settings[key] as? Map<*, *>).orEmpty().entries.mapNotNull { (kind, list) ->
+            val own = MediaKind.entries.firstOrNull { it.name.equals(kind.toString(), ignoreCase = true) } ?: return@mapNotNull null
+            own to (list as? List<*>).orEmpty().filterIsInstance<String>().map { ids[it.substringBefore('/')]?.let { _ -> id(PhoneBackup.localId(it)) } ?: it }.toSet()
+        }.toMap()
+        // Kilit şifresi yedekte yoktur, kilitliler burada gizli gelir.
+        val (hidden, locked) = rules("gizliKategoriler") to rules("kilitliKategoriler")
+        if (hidden.isNotEmpty() || locked.isNotEmpty()) updateRules { old -> old.copy(hidden = MediaKind.entries.associateWith { old.hidden[it].orEmpty() + hidden[it].orEmpty() + locked[it].orEmpty() }) }
+
         val modes = (backup.settings["kanalSiralari"] as? Map<*, *>).orEmpty().entries.mapNotNull { (section, mode) ->
             val chosen = when (mode) { "own" -> OrderMode.Own; "accounts" -> OrderMode.Accounts; "mixed" -> OrderMode.Mixed; else -> return@mapNotNull null }
             // Ortak kategorilerin kimliği iPhone'da Türkçe adıdır.
@@ -286,6 +323,8 @@ class Library private constructor(context: Context) {
         if (System.currentTimeMillis() - last > 6 * 60 * 60 * 1000L) refresh()
     }
 
+    var onRefreshed: () -> Unit = {}
+
     fun refresh() {
         if (refreshing?.isActive == true || mutableAccounts.value.isEmpty()) return
         refreshing = scope.launch {
@@ -303,8 +342,11 @@ class Library private constructor(context: Context) {
             } finally {
                 isRefreshing.value = false
             }
+            onRefreshed()
         }
     }
+
+    suspend fun refreshNow() { refresh(); refreshing?.join() }
 
     private suspend fun download(account: Account) = withContext(Dispatchers.IO) {
         if (account.playlist != null) {
@@ -343,9 +385,12 @@ class Library private constructor(context: Context) {
             val accounts = mutableAccounts.value.filter { !it.isHidden }
             val hidesAdult = mutableSettings.value.hidesAdult
             val child = mutableChild.value
+            val rules = mutableRules.value
+            val isLocked = rules.hasLocks && !mutableUnlocked.value
             coroutineScope {
                 for ((kind, flow) in catalogs) launch {
-                    flow.value = Catalog.merge(kind, accounts.mapNotNull { account -> raw[account.id to kind]?.let { account.id to it } }, hidesAdult, if (child.isOn) child.categories[kind].orEmpty() else null)
+                    flow.value = Catalog.merge(kind, accounts.mapNotNull { account -> raw[account.id to kind]?.let { account.id to it } }, hidesAdult, if (child.isOn) child.categories[kind].orEmpty() else null,
+                        rules.hidden[kind].orEmpty() + if (isLocked) rules.locked[kind].orEmpty() else emptySet(), rules.order[kind].orEmpty())
                 }
             }
         }

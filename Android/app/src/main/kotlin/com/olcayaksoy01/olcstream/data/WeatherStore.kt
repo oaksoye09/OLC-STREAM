@@ -107,6 +107,8 @@ class WeatherStore(private val context: Context, private val scope: CoroutineSco
         }
     }
 
+    suspend fun settle() { work?.join() }
+
     /** Eldeki hava yenilenmeden güneş battıysa "Güneşli" yazısı ve simgesi kalmaz. */
     private fun updateDaylight() = mutableState.update { now ->
         val (weather, spot) = (now.weather ?: return@update now) to (now.spot ?: return@update now)

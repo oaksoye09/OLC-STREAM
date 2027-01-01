@@ -6,7 +6,9 @@ import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.LiveTv
 import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.Radio
+import androidx.compose.material.icons.rounded.SportsSoccer
 import androidx.compose.material.icons.rounded.VideoLibrary
+import androidx.compose.material.icons.rounded.Videocam
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -28,6 +30,13 @@ import com.olcayaksoy01.olcstream.player.Playback
 enum class Tab(val title: String, val icon: ImageVector) {
     Home("Ana sayfa", Icons.Rounded.Home), Live("Canlı", Icons.Rounded.LiveTv), Movie("Film", Icons.Rounded.Movie),
     Series("Dizi", Icons.Rounded.VideoLibrary), Discover("Keşfet", Icons.Rounded.Explore), Radio("Radyo", Icons.Rounded.Radio),
+    Cameras("Kamera", Icons.Rounded.Videocam), Sports("Spor", Icons.Rounded.SportsSoccer);
+
+    companion object {
+        const val MOST = 7
+        private val standard = listOf(Home, Live, Movie, Series, Discover)
+        fun shown(saved: List<String>?): List<Tab> = saved?.mapNotNull { name -> entries.firstOrNull { it.name == name } }?.distinct()?.take(MOST)?.ifEmpty { null }?.let { if (Home in it) it else listOf(Home) + it } ?: standard
+    }
 }
 
 sealed interface Page {
@@ -64,6 +73,11 @@ sealed interface Page {
     data object TitleSettings : Page
     data object HomeRows : Page
     data object ChildSettings : Page
+    data object Alerts : Page
+    data object Followed : Page
+    data object Calendar : Page
+    data object Categories : Page
+    data object Tabs : Page
     data object Search : Page
     data object Settings : Page
     data class AddAccount(val editing: String? = null) : Page
@@ -99,6 +113,9 @@ class Navigator(private val playback: Playback) {
         if (tab != Tab.Live && playback.state.value.isLive) playback.stop()
         this.tab = tab
     }
+
+    /** Bildirimden veya widget'tan gelinen yer. Liste hazır olunca `Root` açar. */
+    var link by mutableStateOf<String?>(null)
 
     fun open(item: MediaItem) {
         if (item.kind == MediaKind.Live) {

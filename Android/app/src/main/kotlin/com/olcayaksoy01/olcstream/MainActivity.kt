@@ -4,6 +4,7 @@ import com.olcayaksoy01.olcstream.ui.isTelevision
 import com.olcayaksoy01.olcstream.ui.LocalIsTv
 import androidx.compose.runtime.CompositionLocalProvider
 import android.app.PictureInPictureParams
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.os.Build
@@ -19,6 +20,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
+import com.olcayaksoy01.olcstream.data.Notifier
 import com.olcayaksoy01.olcstream.player.Status
 import com.olcayaksoy01.olcstream.ui.Navigator
 import com.olcayaksoy01.olcstream.ui.OlcTheme
@@ -35,8 +37,16 @@ class MainActivity : ComponentActivity() {
         !isTelevision && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)
     }
 
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        intent.getStringExtra(Notifier.LINK)?.let { navigator.link = it }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (savedInstanceState == null) intent.getStringExtra(Notifier.LINK)?.let { navigator.link = it }
+        app.notifier.arm()
+        app.notifier.schedule()
         setContent {
             val settings by app.library.settings.collectAsStateWithLifecycle()
             val isDark = settings.isDark()

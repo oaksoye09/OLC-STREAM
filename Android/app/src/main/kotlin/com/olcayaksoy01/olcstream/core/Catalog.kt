@@ -41,7 +41,8 @@ class Catalog private constructor(
     companion object {
         val Empty = Catalog(emptyList(), emptyList(), emptyList(), emptyList(), emptyList(), emptyMap(), emptyMap(), emptyList())
 
-        fun merge(kind: MediaKind, sources: List<Pair<String, RawCatalog>>, hidesAdult: Boolean = false, /** Çocuk modunda görünecek kategoriler. */ only: Set<String>? = null): Catalog {
+        fun merge(kind: MediaKind, sources: List<Pair<String, RawCatalog>>, hidesAdult: Boolean = false, /** Çocuk modunda görünecek kategoriler. */ only: Set<String>? = null,
+                  hidden: Set<String> = emptySet(), /** Kullanıcının dizdiği kategoriler, kalanlar arkalarından gelir. */ order: List<String> = emptyList()): Catalog {
             val names = LinkedHashMap<String, String>()
             val items = ArrayList<MediaItem>(sources.sumOf { it.second.items.size })
             val known = HashSet<String>()
@@ -50,7 +51,7 @@ class Catalog private constructor(
                 val skipped = HashSet<String>()
                 for (category in raw.categories) {
                     val id = category.name.categoryKey ?: "$account/${category.id}"
-                    if ((hidesAdult && category.name.isAdultCategory) || (only != null && id !in only)) { skipped += category.id; continue }
+                    if ((hidesAdult && category.name.isAdultCategory) || id in hidden || (only != null && id !in only)) { skipped += category.id; continue }
                     merged[category.id] = id
                     names.putIfAbsent(id, category.name)
                 }
@@ -74,9 +75,11 @@ class Catalog private constructor(
                 grouped[id]?.let { Section(id, names[id]?.sharedCategoryName ?: "Diğer", shown(once(it))) }
             }
             val listed = once(items)
+            val places = order.withIndex().associate { it.value to it.index }
+            fun arranged(list: List<Section>) = if (places.isEmpty()) list else list.sortedBy { places[it.id] ?: Int.MAX_VALUE }
             return Catalog(
-                sections = sections,
-                liveSections = if (kind == MediaKind.Live) liveSections(listed, names).map { Section(it.id, it.title, shown(it.items)) } else emptyList(),
+                sections = arranged(sections),
+                liveSections = if (kind == MediaKind.Live) arranged(liveSections(listed, names).map { Section(it.id, it.title, shown(it.items)) }) else emptyList(),
                 genres = if (kind == MediaKind.Live) emptyList() else genres(listed, names),
                 newest = listed.filter { it.addedAt > 0 }.sortedByDescending { it.addedAt }.take(60),
                 series = if (kind == MediaKind.Live) emptyList() else FilmSeries.all(shown(listed)),

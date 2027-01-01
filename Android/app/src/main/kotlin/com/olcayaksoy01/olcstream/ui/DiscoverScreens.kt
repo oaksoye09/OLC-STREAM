@@ -98,6 +98,8 @@ fun DiscoverScreen(app: OlcStreamApp, navigator: Navigator) {
         title("Sana özel")
         row(DiscoverPlace.Suggestions.title) { open(DiscoverPlace.Suggestions) }
         row("İzleme istatistiklerim") { navigator.open(Page.Stats) }
+        row("Takip ettiklerim") { navigator.open(Page.Followed) }
+        row("Takvim") { navigator.open(Page.Calendar) }
         row("Spor radarı") { navigator.open(Page.Sports) }
         row("Hava durumu") { navigator.open(Page.Weather) }
         row("TV rehberi") { navigator.open(Page.Guide) }
@@ -121,7 +123,7 @@ fun DiscoverPageScreen(app: OlcStreamApp, navigator: Navigator, place: DiscoverP
     if (place == DiscoverPlace.Suggestions) { SuggestionsScreen(app, navigator); return }
     val live by app.library.catalog(MediaKind.Live).collectAsStateWithLifecycle()
     val chosen by app.library.apps.collectAsStateWithLifecycle()
-    RowPage(place.title, navigator::back) {
+    RowPage(place.title, if (navigator.page == null) null else navigator::back) {
         when (place) {
             DiscoverPlace.Films -> free.genres.forEachIndexed { index, (genre, films) -> row(genre, films.size, index == 0) { navigator.open(Page.Films(genre)) } }
             DiscoverPlace.Channels -> {

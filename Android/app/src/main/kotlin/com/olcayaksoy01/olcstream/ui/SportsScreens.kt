@@ -1,5 +1,4 @@
 package com.olcayaksoy01.olcstream.ui
-
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -18,6 +17,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Settings
@@ -27,6 +27,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -58,6 +59,7 @@ import com.olcayaksoy01.olcstream.core.SportsLeague
 import com.olcayaksoy01.olcstream.core.SportsMatch
 import com.olcayaksoy01.olcstream.core.SportsMatch.State
 import com.olcayaksoy01.olcstream.core.SportsTeam
+import com.olcayaksoy01.olcstream.core.now
 import com.olcayaksoy01.olcstream.core.quietly
 import com.olcayaksoy01.olcstream.core.whole
 import java.time.Instant
@@ -213,6 +215,8 @@ private enum class MatchPart(val title: String) { Channels("Kanallar"), Statisti
 fun MatchScreen(app: OlcStreamApp, navigator: Navigator, match: SportsMatch) {
     val state by app.sports.state.collectAsStateWithLifecycle()
     val key = state.key
+    val gate = rememberAlertGate(app)
+    val reminded by app.notifier.matches.collectAsStateWithLifecycle()
     var part by rememberSaveable { mutableStateOf(MatchPart.Channels) }
     var center by remember { mutableStateOf<MatchCenter?>(null) }
     var problem by remember { mutableStateOf<String?>(null) }
@@ -239,6 +243,9 @@ fun MatchScreen(app: OlcStreamApp, navigator: Navigator, match: SportsMatch) {
                 }
                 Small(listOfNotNull("${match.dayTitle()} ${match.clockText()}", center?.let { stateName(it.state) + (it.minute?.takeIf { _ -> !center!!.isOver }?.let { minute -> " $minute'" } ?: "") }, center?.penalties?.let { "Penaltılar $it" }).joinToString(" · "))
             }
+        }
+        if (match.start > now()) item("hatirlat") {
+            OutlinedButton({ gate { app.notifier.toggle(match) } }, Modifier.fillMaxWidth().tvFocus(CircleShape)) { Text(if (reminded.any { it.id == match.id }) "Hatırlatılacak" else "Hatırlat") }
         }
         item("bolum") { LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { items(MatchPart.entries) { FilterChip(part == it, { part = it }, { Text(it.title) }, Modifier.tvFocus(ChipShape, first = it == MatchPart.Channels)) } } }
         if (part == MatchPart.Channels) {

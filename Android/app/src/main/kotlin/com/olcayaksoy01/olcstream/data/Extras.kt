@@ -24,6 +24,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -65,6 +66,29 @@ class Extras(context: Context, private val library: Library) {
     fun setRows(rows: List<String>) { mutableRows.value = rows; preferences.edit().putString("satirlar", rows.joinToString("\n")).apply() }
     fun toggleRow(row: String) { mutableHidden.update { if (row in it) it - row else it + row }; preferences.edit().putStringSet("gizliSatirlar", mutableHidden.value).apply() }
     fun resetRows() { mutableHidden.value = emptySet(); mutableRows.value = emptyList(); preferences.edit().remove("satirlar").remove("gizliSatirlar").apply() }
+
+    // endregion
+    private val mutableTabs = MutableStateFlow(preferences.getString("sekmeler", null)?.split(','))
+    /** Alttaki sekmeler. Seçim yapılmadıysa `null`. */
+    val tabs: StateFlow<List<String>?> = mutableTabs
+    fun setTabs(tabs: List<String>) { mutableTabs.value = tabs; preferences.edit().putString("sekmeler", tabs.joinToString(",")).apply() }
+
+    /** Son bakıştan sonra eklenenler. */
+    data class News(val films: Int, val series: Int, val items: List<MediaItem>)
+    private val mutableNews = MutableStateFlow<News?>(null)
+    val news: StateFlow<News?> = mutableNews
+    var showsNews: Boolean get() = preferences.getBoolean("yeniIcerik", true); set(value) = preferences.edit().putBoolean("yeniIcerik", value).apply()
+    fun closeNews() { mutableNews.value = null }
+    private fun lookForNews() {
+        val found = listOf(MediaKind.Movie, MediaKind.Series).map { kind ->
+            val newest = library.catalog(kind).value.newest
+            val last = preferences.getLong("yeniIcerik-${kind.name}", 0)
+            newest.firstOrNull()?.let { if (it.addedAt > last) preferences.edit().putLong("yeniIcerik-${kind.name}", it.addedAt).apply() }
+            // İlk açılışta eldeki içerik yeni sayılmaz.
+            if (last == 0L) emptyList() else newest.filter { it.addedAt > last }
+        }
+        if (showsNews && found.any { it.isNotEmpty() }) mutableNews.value = News(found[0].size, found[1].size, found.flatMap { it.take(12) })
+    }
 
     // endregion
     // region İstekler
@@ -217,6 +241,7 @@ class Extras(context: Context, private val library: Library) {
 
     /** iPhone yedeğindeki ayarlar. */
     fun restore(settings: Map<String, Any?>) {
+        (settings["sekmeler"] as? String)?.split(',')?.mapNotNull { mapOf("ana" to "Home", "canli" to "Live", "film" to "Movie", "dizi" to "Series", "radyo" to "Radio", "kamera" to "Cameras", "kesfet" to "Discover", "spor" to "Sports")[it] }?.ifEmpty { null }?.let(::setTabs)
         (settings["tmdbAnahtari"] as? String)?.ifEmpty { null }?.let { if (tmdbKey.isEmpty()) setTmdbKey(it) }
         (settings["traktUygulamasi"] as? String)?.ifEmpty { null }?.let { if (trakt.clientId.isEmpty()) trakt.clientId = it }
         (settings["traktaBildir"] as? Boolean)?.let { trakt.sends = it }
@@ -224,6 +249,12 @@ class Extras(context: Context, private val library: Library) {
     }
 
     init {
+        // Pencere açılış başına bir kez, listeler yenilendikten sonra çıkar.
+        scope.launch {
+            library.isRefreshing.first { it }
+            library.isRefreshing.first { !it }
+            lookForNews()
+        }
         scope.launch {
             val stored = withContext(Dispatchers.IO) { try { json.decodeFromString(WatchStats.serializer(), statsFile.readText()) } catch (_: IOException) { null } catch (_: SerializationException) { null } }
             if (stored != null) mutableStats.value = stored

@@ -38,6 +38,7 @@ import com.olcayaksoy01.olcstream.core.LiveGroup
 import com.olcayaksoy01.olcstream.core.MediaItem
 import com.olcayaksoy01.olcstream.core.MediaKind
 import com.olcayaksoy01.olcstream.core.Programme
+import com.olcayaksoy01.olcstream.core.Reminder
 
 /** "TV rehberi": bir kategorinin kanalları ve yanlarında şimdiki ile sıradaki programlar. */
 @Composable
@@ -52,6 +53,8 @@ fun GuideScreen(app: OlcStreamApp, navigator: Navigator) {
     var chosen by rememberSaveable { mutableStateOf(navigator.liveSection) }
     val section = sections.firstOrNull { it.id == chosen } ?: sections.firstOrNull()
     val now = rememberSeconds()
+    val reminders by app.notifier.reminders.collectAsStateWithLifecycle()
+    val gate = rememberAlertGate(app)
     Column(Modifier.fillMaxSize()) {
         TopBar("TV rehberi", navigator::back)
         if (section == null) { EmptyLibrary(app, navigator, "kanal"); return@Column }
@@ -60,13 +63,13 @@ fun GuideScreen(app: OlcStreamApp, navigator: Navigator) {
         }
         val channels = remember(section, order) { order.arranged(section) }
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = 4.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            items(channels, key = { it.id }) { channel -> GuideRow(app, channel, now, channel === channels.first()) { navigator.open(channel) } }
+            items(channels, key = { it.id }) { channel -> GuideRow(app, channel, now, channel === channels.first(), reminders, gate) { navigator.open(channel) } }
         }
     }
 }
 
 @Composable
-private fun GuideRow(app: OlcStreamApp, channel: MediaItem, now: Long, first: Boolean, onOpen: () -> Unit) {
+private fun GuideRow(app: OlcStreamApp, channel: MediaItem, now: Long, first: Boolean, reminders: List<Reminder>, gate: (() -> Unit) -> Unit, onOpen: () -> Unit) {
     // Yalnızca ekrana gelen kanallar sorulur, sunucu yorulmaz. Yanıt gelene kadar `null`.
     val programmes by produceState<List<Programme>?>(null, channel.id) { value = app.library.programmes(channel).sortedBy { it.start } }
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -80,20 +83,20 @@ private fun GuideRow(app: OlcStreamApp, channel: MediaItem, now: Long, first: Bo
             if (left.isEmpty()) Text(
                 if (programmes == null) "Yükleniyor" else "Yayın akışı yok", Modifier.padding(horizontal = 20.dp), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             else LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                items(left) { ProgrammeCell(it, now, onOpen) }
+                items(left) { programme -> ProgrammeCell(programme, now, app.notifier.reminds(reminders, channel, programme), if (programme.start > now) ({ gate { app.notifier.toggle(channel, programme) } }) else onOpen) }
             }
         }
     }
 }
 
 @Composable
-private fun ProgrammeCell(programme: Programme, now: Long, onOpen: () -> Unit) {
+private fun ProgrammeCell(programme: Programme, now: Long, isReminded: Boolean, onOpen: () -> Unit) {
     val isOn = programme.start <= now
     val shape = RoundedCornerShape(12.dp)
     Column(
         Modifier.tap(shape, onClick = onOpen).background(MaterialTheme.colorScheme.surfaceContainer, shape).width(190.dp).height(72.dp).padding(10.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text("${hour(programme.start)} - ${hour(programme.end)}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("${hour(programme.start)} - ${hour(programme.end)}" + if (isReminded) "  🔔" else "", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(programme.title, fontSize = 14.sp, fontWeight = if (isOn) FontWeight.SemiBold else null, maxLines = 1, overflow = TextOverflow.Ellipsis)
         if (isOn) LinearProgressIndicator(
             { ((now - programme.start).toFloat() / (programme.end - programme.start).coerceAtLeast(1)).coerceIn(0f, 1f) }, Modifier.fillMaxWidth().height(3.dp), drawStopIndicator = {})

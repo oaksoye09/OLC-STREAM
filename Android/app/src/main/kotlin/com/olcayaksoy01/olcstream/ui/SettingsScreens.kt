@@ -142,11 +142,16 @@ fun SettingsScreen(app: OlcStreamApp, navigator: Navigator) {
         ListTitle("Listeler")
         SwitchRow("Yetişkin kategorilerini gizle", settings.hidesAdult) { on -> app.library.update { it.copy(hidesAdult = on) } }
 
+        var showsNews by remember { mutableStateOf(app.extras.showsNews) }
+        SwitchRow("Açılınca yeni eklenenleri göster", showsNews) { showsNews = it; app.extras.showsNews = it }
+        CountRow("Kategoriler: gizle, kilitle, sırala", null) { navigator.open(Page.Categories) }
+        CountRow("Bildirimler", null) { navigator.open(Page.Alerts) }
         CountRow("Spor: takımlar ve ligler", null) { navigator.open(Page.SportsSettings) }
         CountRow("Hava durumu", null) { navigator.open(Page.WeatherSettings) }
         CountRow("Film bilgileri (TMDB)", null) { navigator.open(Page.TitleSettings) }
         CountRow("Trakt", null) { navigator.open(Page.Trakt) }
         CountRow("Ana sayfa düzeni", null) { navigator.open(Page.HomeRows) }
+        CountRow("Sekmeler", null) { navigator.open(Page.Tabs) }
         CountRow("Çocuk modu", null) { navigator.open(Page.ChildSettings) }
 
         ListTitle("Görünüm")
@@ -392,7 +397,7 @@ fun ImportScreen(app: OlcStreamApp, navigator: Navigator) {
         app.library.scope.launch {
             message = try {
                 val backup = withContext(Dispatchers.Default) { PhoneBackup.open(file, password) }
-                val added = app.library.restore(backup).also { app.weather.restore(backup.settings); app.sports.restore(backup.settings); app.extras.restore(backup.settings) }
+                val added = app.library.restore(backup).also { app.weather.restore(backup.settings); app.sports.restore(backup.settings); app.extras.restore(backup.settings); app.notifier.restore(backup.settings) }
                 password = ""
                 listOfNotNull(
                     "Yedek yüklendi.", if (added > 0) "$added hesap eklendi." else "Hesapların zaten ekliydi.",

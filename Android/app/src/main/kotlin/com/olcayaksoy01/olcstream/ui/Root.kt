@@ -61,7 +61,10 @@ fun Root(app: OlcStreamApp, navigator: Navigator, isInWindow: Boolean, openWindo
     val configuration = LocalConfiguration.current
     val isTv = LocalIsTv.current
     val isPhone = !isTv && configuration.smallestScreenWidthDp < 600
+    val savedTabs by app.extras.tabs.collectAsStateWithLifecycle()
+    val tabs = Tab.shown(savedTabs)
     val openTab = remember { FocusRequester() }
+    OpenLink(app, navigator)
     val isLandscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
     val child by app.library.child.collectAsStateWithLifecycle()
     val isWatchingLive = play.isOn && play.isLive && !play.isFree && !child.isOn && navigator.tab == Tab.Live && navigator.page == null
@@ -97,6 +100,7 @@ fun Root(app: OlcStreamApp, navigator: Navigator, isInWindow: Boolean, openWindo
         if (radio.station != null && Build.VERSION.SDK_INT >= 33) askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
     }
 
+    if (!child.isOn && !isFull) NewContentSheet(app, navigator)
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         val isWide = configuration.screenWidthDp >= 700 && !(isPhone && !isLandscape)
         // Televizyonların bir kısmı görüntünün kenarlarını keser. Boşluk sonradan kaldırılınca Android 11'de görüntü eski boşluk
@@ -105,15 +109,15 @@ fun Root(app: OlcStreamApp, navigator: Navigator, isInWindow: Boolean, openWindo
             if (isWide && !isFull && !child.isOn) NavigationRail(
                 // Kumandayla menüye geçince hizadaki değil, açık sekme seçilir.
                 Modifier.focusProperties { onEnter = { openTab.requestFocus() } }.focusGroup(), containerColor = MaterialTheme.colorScheme.background) {
-                for (tab in Tab.entries) NavigationRailItem(
+                for (tab in tabs + listOf(Tab.Radio).filter { it !in tabs && tabs.size < Tab.MOST }) NavigationRailItem(
                     navigator.tab == tab, { navigator.open(tab) }, { Icon(tab.icon, null) }, (if (navigator.tab == tab) Modifier.focusRequester(openTab) else Modifier).tvFocus(CardShape), label = { Text(tab.title, maxLines = 1) })
             }
             Column {
                 Box(Modifier.weight(1f).fillMaxWidth()) { Content(app, navigator, holder, depths, isFull, child.isOn, openWindow) }
                 if (!isFull && !child.isOn && radio.station != null) RadioBar(app, radio, endsAtBottom = isWide)
                 if (!isWide && !isFull && !child.isOn) NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainerLow) {
-                    for (tab in Tab.entries - Tab.Radio) NavigationBarItem(
-                        navigator.tab == tab || (tab == Tab.Discover && navigator.tab == Tab.Radio), { navigator.open(tab) }, { Icon(tab.icon, null) }, label = { Text(tab.title, maxLines = 1) })
+                    for (tab in tabs) NavigationBarItem(
+                        navigator.tab == tab || (tab == Tab.Discover && navigator.tab !in tabs), { navigator.open(tab) }, { Icon(tab.icon, null) }, label = { Text(tab.title, maxLines = 1) })
                 }
             }
         } }
@@ -144,6 +148,8 @@ private fun Content(app: OlcStreamApp, navigator: Navigator, holder: SaveableSta
                 Tab.Series -> LibraryScreen(app, navigator, MediaKind.Series)
                 Tab.Discover -> DiscoverScreen(app, navigator)
                 Tab.Radio -> RadioScreen(app)
+                Tab.Cameras -> DiscoverPageScreen(app, navigator, DiscoverPlace.Cameras)
+                Tab.Sports -> SportsScreen(app, navigator)
             }
             is Page.Shelf -> ShelfScreen(app, navigator, page)
             is Page.Title -> TitleScreen(app, navigator, page.item)
@@ -178,6 +184,11 @@ private fun Content(app: OlcStreamApp, navigator: Navigator, holder: SaveableSta
             Page.HomeRows -> HomeRowsScreen(app, navigator)
             Page.Guide -> GuideScreen(app, navigator)
             Page.ChildSettings -> ChildSettingsScreen(app, navigator)
+            Page.Alerts -> AlertSettingsScreen(app, navigator)
+            Page.Followed -> FollowedScreen(app, navigator)
+            Page.Calendar -> CalendarScreen(app, navigator)
+            Page.Categories -> CategoriesScreen(app, navigator)
+            Page.Tabs -> TabsScreen(app, navigator)
             Page.Search -> SearchScreen(app, navigator)
             Page.Settings -> SettingsScreen(app, navigator)
             is Page.AddAccount -> AddAccountScreen(app, navigator, page.editing)
@@ -214,6 +225,30 @@ private fun FullScreen(isOn: Boolean, turns: Boolean) {
             activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_USER_PORTRAIT
             delay(3_000)
             activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+        }
+    }
+}
+
+/** Bildirimin veya widget'ın gösterdiği yeri, listeler okununca açar. */
+@Composable
+private fun OpenLink(app: OlcStreamApp, navigator: Navigator) {
+    val isReady by app.library.isReady.collectAsStateWithLifecycle()
+    val link = navigator.link
+    LaunchedEffect(link, isReady) {
+        if (link == null || !isReady || app.library.child.value.isOn) return@LaunchedEffect
+        navigator.link = null
+        val (place, id) = link.substringBefore(':') to link.substringAfter(':', "")
+        if (place != "icerik" && app.playback.state.value.isOn) app.playback.stop()
+        navigator.video = null
+        when (place) {
+            "icerik" -> MediaKind.entries.firstNotNullOfOrNull { app.library.catalog(it).value.item(id) }?.let { if (app.playback.state.value.isOn && it.kind != MediaKind.Live) app.playback.stop(); navigator.pages.clear(); navigator.open(it) }
+            "hava" -> { navigator.pages.clear(); navigator.open(Page.Weather) }
+            "radar" -> { navigator.pages.clear(); navigator.open(Page.Radar) }
+            "ay" -> { navigator.pages.clear(); navigator.open(Page.Moon) }
+            "spor" -> { navigator.pages.clear(); navigator.open(Page.Sports) }
+            "takvim" -> { navigator.pages.clear(); navigator.open(Page.Calendar) }
+            "sekme" -> Tab.entries.firstOrNull { it.name == id }?.let(navigator::open)
+            "ucretsiz" -> { navigator.pages.clear(); navigator.open(Page.Discover(DiscoverPlace.Films)) }
         }
     }
 }

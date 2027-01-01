@@ -109,6 +109,9 @@ class SportsStore(context: Context, private val library: Library, private val sc
         }
     }
 
+    /** Süren yenilemeyi bekler. */
+    suspend fun settle() { work?.join() }
+
     private fun isStale(page: Saved) = now() - page.date > (if (page.matches.any { it.state() == State.Playing }) 5 else 45) * 60
 
     suspend fun load(league: String, isWide: Boolean = false, isForced: Boolean = false) {
