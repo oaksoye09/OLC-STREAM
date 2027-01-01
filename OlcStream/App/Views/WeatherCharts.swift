@@ -1,3 +1,4 @@
+import Charts
 import StreamCore
 import SwiftUI
 
@@ -13,6 +14,11 @@ struct DayLines: View {
 
     let items: [Item]
     let isColored: Bool
+    /// Parmağın gezdirildiği gün. Paylaşılan resimde yoktur, orada bugün vurgulanır.
+    var chosen: Binding<Int>?
+    @State private var touched: Double?
+
+    private var shown: Int { min(max(0, chosen?.wrappedValue ?? 0), max(0, items.count - 1)) }
 
     var body: some View {
         VStack(spacing: 6) {
@@ -28,21 +34,47 @@ struct DayLines: View {
             HStack(spacing: 0) {
                 ForEach(Array(items.enumerated()), id: \.offset) { index, item in
                     Text(item.label)
-                        .fontWeight(index == 0 ? .bold : .regular)
-                        .foregroundStyle(index == 0 ? .primary : .secondary)
+                        .fontWeight(index == shown ? .bold : .regular)
+                        .foregroundStyle(index == shown ? .primary : .secondary)
                         .frame(maxWidth: .infinity)
                 }
             }
             .font(.caption).lineLimit(1).minimumScaleFactor(0.7)
         }
         .background(alignment: .leading) {
-            // Bugünün sütunu.
+            // Seçilen günün sütunu, başta bugün.
             GeometryReader { space in
+                let width = space.size.width / CGFloat(max(1, items.count))
                 RoundedRectangle(cornerRadius: 8).fill(.quaternary)
-                    .frame(width: space.size.width / CGFloat(max(1, items.count)), height: space.size.height + 8).offset(y: -4)
+                    .frame(width: width, height: space.size.height + 8)
+                    .offset(x: width * CGFloat(shown), y: -4)
+                    .animation(.snappy(duration: 0.2), value: shown)
             }
         }
+        .overlay { if chosen != nil { touchArea } }
+        .sensoryFeedback(.selection, trigger: shown)
         .accessibilityElement(children: .combine)
+    }
+
+    /// Boş bir grafik: parmağı izlemeyi sayfanın kaydırmasını bozmadan yapar.
+    private var touchArea: some View {
+        GeometryReader { space in
+            Chart { RuleMark(x: .value("Gün", 0.0)).foregroundStyle(.clear) }
+                .chartXScale(domain: 0.0...Double(max(1, items.count)))
+                .chartXAxis(.hidden)
+                .chartYAxis(.hidden)
+                .chartXSelection(value: $touched)
+                .contentShape(.rect)
+                .simultaneousGesture(SpatialTapGesture().onEnded { tap in
+                    choose(Double(tap.location.x / max(1, space.size.width)) * Double(items.count))
+                })
+        }
+        // Parmak kalkınca son gün seçili kalır.
+        .onChange(of: touched) { _, place in if let place { choose(place) } }
+    }
+
+    private func choose(_ place: Double) {
+        chosen?.wrappedValue = min(max(0, Int(place)), max(0, items.count - 1))
     }
 }
 

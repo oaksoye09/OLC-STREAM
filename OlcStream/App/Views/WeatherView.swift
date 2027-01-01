@@ -57,6 +57,8 @@ struct WeatherView: View {
     @State private var showsPlaces = false
     @State private var showsSettings = false
     @State private var showsMoon = false
+    /// On günlük grafikte seçilen gün, 0 bugün.
+    @State private var chosenDay = 0
     /// Saatlik çizgisi açılan ölçü.
     @State private var measure: WeatherMeasure?
     @State private var shared: UIImage?
@@ -347,7 +349,12 @@ struct WeatherView: View {
         let lowest = details.days.map(low).min() ?? 0
         let highest = details.days.map(high).max() ?? 1
         return Section("10 günlük tahmin") {
-            DayLines(items: dayItems(details), isColored: isColored).padding(.vertical, 8).listRowInsets(EdgeInsets(top: 8, leading: 10, bottom: 8, trailing: 10))
+            VStack(alignment: .leading, spacing: 14) {
+                DayLines(items: dayItems(details), isColored: isColored, chosen: $chosenDay)
+                if details.days.indices.contains(chosenDay) { chosenDayText(details.days[chosenDay], details) }
+            }
+            .padding(.vertical, 8)
+            .listRowInsets(EdgeInsets(top: 8, leading: 10, bottom: 8, trailing: 10))
             ForEach(details.days) { day in
                 DisclosureGroup {
                     ForEach(dayFacts(day, details), id: \.name) { LabeledContent($0.name, value: $0.value) }
@@ -368,6 +375,20 @@ struct WeatherView: View {
                 }
             }
         }
+    }
+
+    /// Grafikte seçilen günün özeti.
+    private func chosenDayText(_ day: WeatherDetails.Day, _ details: WeatherDetails) -> some View {
+        let isToday = day.start == details.days.first?.start
+        let name = isToday ? "Bugün" : day.start.formatted(style(details).weekday(.wide).day().month(.wide))
+        var parts = [day.weather.summary, "\(degrees(low(day))) / \(degrees(high(day)))"]
+        if let chance = day.chance, chance >= 10 { parts.append("yağış %\(chance)") }
+        if let gust = day.gust { parts.append("ani rüzgâr \(Int(gust.rounded())) km/sa") }
+        return VStack(alignment: .leading, spacing: 2) {
+            Text(name).font(.subheadline.weight(.semibold))
+            Text(parts.joined(separator: " · ")).font(.footnote).foregroundStyle(.secondary)
+        }
+        .padding(.horizontal, 6)
     }
 
     private func dayFacts(_ day: WeatherDetails.Day, _ details: WeatherDetails) -> [(name: String, value: String)] {

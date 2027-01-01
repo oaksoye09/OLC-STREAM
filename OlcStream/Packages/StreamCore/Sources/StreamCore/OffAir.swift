@@ -27,6 +27,17 @@ public enum OffAir {
         "channel temporarily unavailable",
     ]
 
+    /// IPTV satıcısının müşterisine duyurusu. "IPTV" haberde de geçer, bu yüzden yanında bunlardan ikisi aranır.
+    private static let sellerPhrases = [
+        "uyari", "duyuru", "dolandiril", "dolandirici", "bize ulas", "ulasabilirsiniz", "iletisim", "destek", "karistirmayin", "markamiz",
+        "web sitemiz", "whatsapp", "telegram", "https", "yenileme", "satin al",
+    ]
+
+    private static func isSellerNotice(_ text: String) -> Bool {
+        let hits = sellerPhrases.count { " \(text)".contains(" \($0)") }
+        return hits >= 4 || (hits >= 2 && " \(text) ".contains(" iptv"))
+    }
+
     /// Küçültülmüş gri kareler (0-255) birbirinin aynısı mı. Donmuş, siyah ya da sabit resimli yayın böyle tanınır.
     public static func isStill(_ frames: [[UInt8]]) -> Bool {
         guard frames.count >= 4, let first = frames.first, !first.isEmpty, frames.allSatisfy({ $0.count == first.count }) else { return false }
@@ -46,6 +57,7 @@ public enum OffAir {
         guard !lines.isEmpty, lines.count <= 30 else { return false }
         let text = lines.map(plain).joined(separator: " ")
         if surePhrases.contains(where: { " \(text) ".contains(" \($0)") }) { return true }
+        if lines.count <= 20, isSellerNotice(text) { return true }
         guard lines.count <= 14 else { return false }
         if clearPhrases.contains(where: { " \(text) ".contains(" \($0)") }) { return true }
         return lines.count <= 8 && phrases.contains { " \(text) ".contains(" \($0)") }
