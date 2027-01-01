@@ -199,7 +199,7 @@ struct NowPlayingWidget: Widget {
 }
 
 struct RadioEntry: TimelineEntry {
-    let date: Date
+    var date: Date
     var station: RadioStation?
     var song: String?
     var artist: String?
@@ -214,6 +214,8 @@ struct RadioEntry: TimelineEntry {
     var list: String?
     /// Ayarda seçilen radyo. İleri düğmesiyle başkasına geçilmiş olabilir.
     var chosen: RadioStation?
+    /// Kendiliğinden geçerken sıradaki radyolar.
+    var next: [WidgetFeed.Next] = []
 
     init(date: Date = .now, station: RadioStation? = nil) {
         self.date = date
@@ -230,6 +232,25 @@ struct RadioEntry: TimelineEntry {
         isPinned = playing.isPinned ?? false
         list = playing.list
         picture = playing.picture
+        next = playing.isOn ? playing.next ?? [] : []
+    }
+
+    /// Şimdi çalan ve vakti gelince görünecek sıradakiler.
+    func timeline(refresh minutes: Double) -> Timeline<RadioEntry> {
+        var entries = [self]
+        for radio in next where radio.start > date {
+            var entry = self
+            entry.date = radio.start
+            entry.station = radio.station
+            entry.song = nil
+            entry.artist = nil
+            entry.picture = radio.picture
+            entries.append(entry)
+        }
+        guard entries.count > 1, let last = entries.last else {
+            return Timeline(entries: entries, policy: .after(.now.addingTimeInterval(minutes * 60)))
+        }
+        return Timeline(entries: entries, policy: .after(last.date.addingTimeInterval(5)))
     }
 
     /// Uygulama resmi veremediyse radyonun simgesini widget kendisi indirir.
@@ -251,11 +272,11 @@ private struct NowPlayingProvider: TimelineProvider {
 
     func getTimeline(in context: Context, completion: @escaping @Sendable (Timeline<RadioEntry>) -> Void) {
         // Şarkı değişince uygulama haber verir. Uygulama kapanırsa çeyrek saatte "durdu" görünür.
-        Task { completion(Timeline(entries: [await Self.entry()], policy: .after(.now.addingTimeInterval(15 * 60)))) }
+        Task { completion(await Self.entry().timeline(refresh: 15)) }
     }
 
     private static func entry() async -> RadioEntry {
-        if let playing = await WidgetFeed.current().playing { return await RadioEntry(playing).withLogo(within: 2) }
+        if let playing = await WidgetFeed.current(path: WidgetFeed.radioPath).playing { return await RadioEntry(playing).withLogo(within: 1) }
         var entry = RadioEntry()
         entry.emptyText = "Uygulamada bir radyo aç"
         return entry
@@ -309,29 +330,29 @@ private struct RadioProvider: AppIntentTimelineProvider {
             // Uygulama yeni listenin ilk radyosuna geçsin.
             try? await Task.sleep(for: .seconds(1.5))
         }
-        return Timeline(entries: [await entry(for: choice)], policy: .after(.now.addingTimeInterval(30 * 60)))
+        return await entry(for: choice).timeline(refresh: 30)
     }
 
     /// Radyo seçilmediyse Türkiye'de en çok dinlenen.
     private func entry(for choice: RadioChoice) async -> RadioEntry {
         if let tour = choice.tour {
             // Çalmıyorken son dinlenen değil, seçilen liste yazar.
-            let feed = await WidgetFeed.current()
+            let feed = await WidgetFeed.current(path: WidgetFeed.radioPath)
             let playing = feed.playing.flatMap { $0.isOn ? $0 : nil }
             var entry = playing.map { RadioEntry($0) } ?? RadioEntry()
             entry.tour = tour
-            return await entry.withLogo(within: playing == nil ? 8 : 2)
+            return await entry.withLogo(within: playing == nil ? 8 : 1)
         }
         var station = choice.station.flatMap { RadioStation(code: $0.id) }
         if station == nil { station = try? await RadioDirectory(http: WidgetFetcher()).stations(in: "TR").first }
         // Yalnızca başka bir tek radyolu widget'ın başlattığı radyo burada görünmez, o kendi widget'ındadır.
-        if let playing = await WidgetFeed.current().playing, playing.isOn,
+        if let playing = await WidgetFeed.current(path: WidgetFeed.radioPath).playing, playing.isOn,
             playing.station.id == station?.id || playing.startedBy == nil || playing.startedBy == station?.id
         {
             var entry = RadioEntry(playing)
             // Uygulamada açılan radyoda düğme seçili radyoyu başlatmaz, çalanı durdurur.
             if playing.startedBy != nil { entry.chosen = station }
-            return await entry.withLogo(within: 2)
+            return await entry.withLogo(within: 1)
         }
         return await RadioEntry(station: station).withLogo()
     }
