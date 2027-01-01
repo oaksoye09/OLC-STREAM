@@ -66,20 +66,17 @@ final class RadioPlayer {
     @ObservationIgnored private var scanOrder: [RadioStation] = []
     @ObservationIgnored private var scanIndex = 0
     @ObservationIgnored private(set) var scanSeconds: Double?
-    /// Widget'ta "Otomatik" seçiliyse her radyonun rastgele süresi, yoksa boş. Widget sıradakileri bilsin diye önceden belirlenir.
-    @ObservationIgnored private var randomPaces: [Double] = []
-    private func pace(at index: Int) -> Double? { randomPaces.isEmpty ? nil : randomPaces[index % randomPaces.count] }
+    /// Widget'ta "Otomatik" seçili: süreye bakılmaz, çalan şarkı bitince sıradaki radyoya geçilir.
+    @ObservationIgnored private var endsWithSong = false
     /// Çalan radyonun geçişe kadar kalan süresi.
     @ObservationIgnored private var secondsLeft = 0.0
     /// Kendiliğinden geçerken sıradaki radyolar ve yaklaşık başlama saatleri.
     var upcoming: [(station: RadioStation, start: Date)] {
-        guard isScanning, !isPinned, scanOrder.count > 1, let scanSeconds else { return [] }
-        var wait = secondsLeft
+        // Şarkının ne zaman biteceği bilinmez.
+        guard isScanning, !isPinned, !endsWithSong, scanOrder.count > 1, let scanSeconds else { return [] }
         return (1...min(12, scanOrder.count - 1)).map { step in
-            let index = (scanIndex + step) % scanOrder.count
-            let start = Date.now.addingTimeInterval(max(1, wait))
-            wait += (pace(at: index) ?? scanSeconds) + 1
-            return (scanOrder[index].shareable, start)
+            let wait = secondsLeft + Double(step - 1) * (scanSeconds + 1)
+            return (scanOrder[(scanIndex + step) % scanOrder.count].shareable, Date.now.addingTimeInterval(max(1, wait)))
         }
     }
     /// Widget'ın gezdirdiği radyolar, karıştırılmamış sırayla.
@@ -181,7 +178,7 @@ final class RadioPlayer {
         isScanning = true
         scanOrder = stations
         scanSeconds = seconds
-        randomPaces = []
+        endsWithSong = false
         scanning = Task { [weak self] in
             var hasSound: Bool
             repeat {
@@ -195,15 +192,26 @@ final class RadioPlayer {
                     scanStep = 1
                     // İki radyo arasında ses yokken iPhone uygulamayı uyutmasın.
                     stayAwake()
-                    if let pace = pace(at: scanIndex) { scanSeconds = pace }
                     secondsLeft = (scanSeconds ?? 10) + 1
                     // Zaten çalan radyo kesilmez.
                     if self.station?.id == station.id, isOn { list = scanOrder } else { tune(to: station, in: scanOrder) }
                     var heard = 0
                     var step = 0
+                    var firstSong: RadioSong?
+                    // Şarkı adı göndermeyen radyoda şarkının bittiği anlaşılmaz, iki ile dört dakika arası çalar.
+                    let unknownLength = Int.random(in: 120...240)
                     // Süre çalarken değişebilir, bu yüzden her adımda yeniden okunur.
                     while true {
-                        let wanted = Int((scanSeconds ?? CardDuration.seconds(in: .radio, or: 10)) * 4)
+                        var seconds = scanSeconds ?? CardDuration.seconds(in: .radio, or: 10)
+                        if endsWithSong {
+                            // Adı hiç değişmeyen radyoda da sonsuza kadar kalınmaz.
+                            seconds = firstSong == nil ? Double(unknownLength) : 7 * 60
+                            if let song, phase == .playing {
+                                // Açılışta bir önceki şarkının adı gelebilir, ilk 10 saniyedeki değişiklik sayılmaz.
+                                if firstSong == nil || heard < 40 { firstSong = song } else if song != firstSong { break }
+                            }
+                        }
+                        let wanted = Int(seconds * 4)
                         guard heard < wanted, step < wanted + 32 else { break }
                         secondsLeft = Double(wanted - heard) / 4
                         guard (try? await Task.sleep(for: .milliseconds(250))) != nil else { return }
@@ -439,13 +447,8 @@ final class RadioPlayer {
     }
 
     private func setPace(of tour: RadioTour) {
-        if tour.seconds != RadioTour.automatic {
-            randomPaces = []
-            scanSeconds = Double(max(5, tour.seconds))
-        } else if randomPaces.isEmpty {
-            randomPaces = (0..<97).map { _ in Double(Int.random(in: 15...90)) }
-            scanSeconds = pace(at: scanIndex)
-        }
+        endsWithSong = tour.seconds == RadioTour.automatic
+        scanSeconds = endsWithSong ? nil : Double(max(5, tour.seconds))
     }
 
     /// Tek radyolu widget'ın düğmesi. İleri düğmesiyle başka radyoya geçilmişse de çalanı durdurur.
