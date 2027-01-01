@@ -232,14 +232,15 @@ private struct AboutView: View {
 }
 
 /// Son izlenenlerin kendiliğinden silinme süreleri.
-private struct HistoryTimers: View {
+struct HistoryTimers: View {
+    var showsChannels = true
     @Environment(AppModel.self) private var model
     @AppStorage(AppModel.recentHoursKey) private var channelHours = RecentChannels.defaultHours
     @AppStorage(AppModel.filmHoursKey) private var filmHours = RecentChannels.off
     @AppStorage(AppModel.seriesHoursKey) private var seriesHours = RecentChannels.off
 
     var body: some View {
-        picker("Son izlenen kanalları sil", "timer", $channelHours)
+        if showsChannels { picker("Son izlenen kanalları sil", "timer", $channelHours) }
         picker("Son izlenen filmleri sil", "film", $filmHours)
         picker("Son izlenen dizileri sil", "play.tv", $seriesHours)
     }
@@ -250,11 +251,23 @@ private struct HistoryTimers: View {
         } label: {
             Label(title, systemImage: symbol)
         }
+        .pickerStyle(.menu)
         .onChange(of: hours.wrappedValue) { model.dropOldRecents() }
     }
 
     private func name(of hours: Int) -> String {
         if hours == RecentChannels.off { return "Kapalı" }
         return hours < 24 ? "\(hours) saat sonra" : "\(hours / 24) gün sonra"
+    }
+}
+
+/// Aynı süreler, geçmişin göründüğü yerlerdeki saat düğmesinde.
+struct HistoryTimerMenu: View {
+    var body: some View {
+        Menu {
+            HistoryTimers(showsChannels: false)
+        } label: {
+            Label("Silme süresi", systemImage: "timer").labelStyle(.iconOnly)
+        }
     }
 }

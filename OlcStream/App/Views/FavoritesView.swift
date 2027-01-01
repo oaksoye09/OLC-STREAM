@@ -40,6 +40,11 @@ struct CollectionView: View {
                 }
             }
         }
+        .toolbar {
+            if part == .unfinished || part == .watched {
+                ToolbarItem(placement: .topBarTrailing) { HistoryTimerMenu() }
+            }
+        }
         .overlay { if items.isEmpty, part != .downloads { empty } }
         .playsChannelsHere(title: "Kitaplık")
     }
