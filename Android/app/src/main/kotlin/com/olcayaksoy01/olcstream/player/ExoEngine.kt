@@ -198,14 +198,15 @@ class ExoEngine(private val context: Context, private val listener: Engine.Liste
     }
 
     override fun onTracksChanged(tracks: Tracks) {
+        // Sınırını aşıyor denen biçim de denenir: televizyonun çipi 1080p filmi açar ama sorulunca açamam der. Gerçekten açamazsa hata gelir veya ilk kare hiç gelmez.
         // Telefonun çözemediği görüntü veya ses hata vermeden atlanır: ses gelir görüntü gelmez ya da tersi.
-        val isUnplayable = listOf(C.TRACK_TYPE_VIDEO, C.TRACK_TYPE_AUDIO).any { tracks.containsType(it) && !tracks.isTypeSupported(it) }
-        if (isUnplayable) android.util.Log.w("OlcStream", "ExoPlayer açamadı: " + tracks.groups.filter { !it.isSupported }.joinToString { it.getTrackFormat(0).let { format -> "${format.sampleMimeType} ${format.codecs} ${format.width}x${format.height}" } })
+        val isUnplayable = listOf(C.TRACK_TYPE_VIDEO, C.TRACK_TYPE_AUDIO).any { tracks.containsType(it) && !tracks.isTypeSupported(it, true) }
+        if (isUnplayable) android.util.Log.w("OlcStream", "ExoPlayer açamadı: " + tracks.groups.filter { !it.isSupported(true) }.joinToString { it.getTrackFormat(0).let { format -> "${format.sampleMimeType} ${format.codecs} ${format.width}x${format.height}" } })
         if (isUnplayable) listener.onFailed(Failure.Format) else listener.onTracksChanged()
     }
 
     private fun tracks(type: Int) = player.currentTracks.groups.withIndex().filter { it.value.type == type }.flatMap { (index, group) ->
-        (0 until group.length).filter { group.isTrackSupported(it) }.map { track ->
+        (0 until group.length).filter { group.isTrackSupported(it, true) }.map { track ->
             val format = group.getTrackFormat(track)
             Track("$index:$track", languageName(format.language) ?: format.label ?: "", group.isTrackSelected(track))
         }
