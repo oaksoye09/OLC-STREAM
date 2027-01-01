@@ -111,6 +111,7 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         app.playback.enterForeground()
+        if (isSmall) Pace.touchedAt = System.nanoTime()
         app.library.expireRecents()
         app.library.refreshIfStale()
         app.extras.entered()

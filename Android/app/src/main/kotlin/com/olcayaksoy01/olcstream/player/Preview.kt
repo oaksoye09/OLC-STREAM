@@ -1,10 +1,10 @@
 package com.olcayaksoy01.olcstream.player
-
 import com.olcayaksoy01.olcstream.OlcStreamApp
 import com.olcayaksoy01.olcstream.core.Http
 import com.olcayaksoy01.olcstream.core.MediaItem
 import com.olcayaksoy01.olcstream.core.MediaKind
 import com.olcayaksoy01.olcstream.core.MediaServer
+import com.olcayaksoy01.olcstream.core.Pace
 import com.olcayaksoy01.olcstream.core.SourceException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -35,6 +35,8 @@ class Preview(private val app: OlcStreamApp) {
         work = app.library.scope.launch {
             // Hızla geçilen kart açılmaz.
             delay(900)
+            // Zayıf televizyonda çözücünün açılması gezinmeye denk gelmesin.
+            while (Pace.isBusy(2_000_000_000L)) delay(100)
             mutableState.value = State(item.id)
             if (app.playback.state.value.isOn) return@launch
             val address = try { address(item) } catch (_: SourceException) { null }

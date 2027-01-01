@@ -2,6 +2,8 @@ package com.olcayaksoy01.olcstream.data
 import android.content.Context
 import android.content.SharedPreferences
 import android.net.ConnectivityManager
+import android.os.SystemClock
+import android.util.Log
 import com.olcayaksoy01.olcstream.core.Account
 import com.olcayaksoy01.olcstream.core.AccountRecord
 import com.olcayaksoy01.olcstream.core.AccountStatus
@@ -306,6 +308,7 @@ class Library private constructor(context: Context) {
                     coroutineScope { for ((kind, list) in gathered) launch { gate.withPermit { unhurried(true) { show(kind, list) } } } }
                 }
             }
+            Log.i("OlcStream", "Saklanan listeler hazır")
             calm()
             refreshIfStale()
         }
@@ -440,7 +443,7 @@ class Library private constructor(context: Context) {
         // "Her açılışta": kısa süre çıkıp dönünce bütün listeler yeniden inmez, mobil veride daha seyrek bakılır.
         val hours = mutableOptions.value.refreshHours
         val age = if (hours > 0) hours * 3_600_000L else if (isMetered()) 3 * 3_600_000L else 15 * 60_000L
-        if (System.currentTimeMillis() - lastRefresh > age) refresh()
+        if (System.currentTimeMillis() - lastRefresh > age) refresh(isAutomatic = true)
         guide.refreshIfStale()
     }
 
@@ -449,11 +452,25 @@ class Library private constructor(context: Context) {
 
     var onRefreshed: () -> Unit = {}
 
-    fun refresh() {
-        if (refreshing?.isActive == true || mutableAccounts.value.isEmpty()) return
+    /** Kendiliğinden yenileme, zayıf televizyonda kumanda bu kadar bırakılınca başlar: açılıştaki ilk gezinme takılmasın. */
+    private val idle = 45_000_000_000L
+    private var isWaiting = false
+
+    fun refresh(isAutomatic: Boolean = false) {
+        if (mutableAccounts.value.isEmpty()) return
+        if (refreshing?.isActive == true) { if (isWaiting && !isAutomatic) refreshing?.cancel() else return }
+        val waits = isAutomatic && isSmall && held.isNotEmpty()
+        isWaiting = waits
         // İlk listeler ekranda beklenir, sonraki yenilemeler arkada acele etmeden yapılır.
         refreshing = scope.launch(if (held.isEmpty()) EmptyCoroutineContext else Quiet) {
+            if (waits) {
+                while (Pace.isBusy(idle) || isWatching()) delay(1_000)
+                isWaiting = false
+            }
+            Pace.lull = if (waits) Pace.LONG else Pace.SHORT
             isRefreshing.value = true
+            val began = SystemClock.elapsedRealtime()
+            Log.i("OlcStream", "Listeler yenileniyor")
             try {
                 val accounts = mutableAccounts.value.filter { !it.isHidden }
                 val failures = coroutineScope {
@@ -469,12 +486,14 @@ class Library private constructor(context: Context) {
                 rebuild(MediaKind.entries.filter(news::contains))
             } finally {
                 isRefreshing.value = false
+                Pace.lull = Pace.SHORT
+                Log.i("OlcStream", "Yenileme bitti: ${(SystemClock.elapsedRealtime() - began) / 1000} sn")
             }
             onRefreshed()
         }
     }
 
-    suspend fun refreshNow() { refresh(); refreshing?.join() }
+    suspend fun refreshNow() { refresh(isAutomatic = true); refreshing?.join() }
 
     private suspend fun download(account: Account) = withContext(Dispatchers.IO) {
         if (account.playlist != null) {

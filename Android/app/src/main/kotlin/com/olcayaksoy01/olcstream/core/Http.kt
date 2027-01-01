@@ -31,18 +31,21 @@ inline fun <T> unhurried(isQuiet: Boolean, work: () -> T): T {
 object Pace {
     /** Son tuşun zamanı, yalnızca zayıf televizyonda tutulur. */
     @Volatile var touchedAt = 0L
-    private const val LULL = 2_500_000_000L
+    /** Kumanda bu kadar durunca iş sürer. Kendiliğinden yenilemede uzun tutulur: okumak için duraklayan kişinin sonraki tuşu işe denk gelmesin. */
+    @Volatile var lull = SHORT
+    const val SHORT = 2_500_000_000L
+    const val LONG = 8_000_000_000L
     /** Arkada inen listeler önce buraya yazılır. Okuma durunca sunucu bağlantıyı kesmesin. Boşsa doğrudan okunur. */
     @Volatile var folder: java.io.File? = null
 
-    fun isBusy() = touchedAt != 0L && System.nanoTime() - touchedAt < LULL
+    fun isBusy(within: Long = lull) = touchedAt != 0L && System.nanoTime() - touchedAt < within
 
-    /** Uzun döngülerde `index` ile çağrılır. Kumanda 2,5 saniye durunca iş sürer, hiç durmazsa da yarım dakikada bir ilerler. */
+    /** Uzun döngülerde `index` ile çağrılır. Kumanda durunca iş sürer, hiç durmazsa da arada bir ilerler. */
     fun rest(index: Int) {
         if (index and 127 != 0 || !isBusy()) return
         if (android.os.Process.getThreadPriority(android.os.Process.myTid()) < android.os.Process.THREAD_PRIORITY_BACKGROUND) return
         val began = System.nanoTime()
-        while (isBusy() && System.nanoTime() - began < 30_000_000_000L) Thread.sleep(100)
+        while (isBusy() && System.nanoTime() - began < 12 * lull) Thread.sleep(100)
     }
 }
 
