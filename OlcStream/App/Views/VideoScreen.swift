@@ -220,7 +220,7 @@ private struct PlayerSurface: View {
                         .font(.subheadline)
                         .foregroundStyle(.white)
                         .multilineTextAlignment(.center)
-                    Button("Yeniden dene") { open(at: playback.lastPosition) }
+                    Button("Yeniden dene") { open(at: playback.place) }
                         .mainButton()
                 }
                 .padding()
@@ -265,7 +265,7 @@ private struct PlayerSurface: View {
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.didEnterBackgroundNotification)) { _ in
             playback.embedded?.pauseInBackground()
         }
-        .onChange(of: engine) { open(at: playback.lastPosition) }
+        .onChange(of: engine) { open(at: playback.place) }
         .onChange(of: url) { open(at: start) }
         .countsWatching(kind, name: countedName) { playback.isPlaying }
         .onChange(of: playback.endings) {
@@ -289,7 +289,7 @@ private struct PlayerSurface: View {
         }
         .sendsToTV(isChoosing: $choosesTV, usesEmbedded: { playback.embedded != nil }) {
             report()
-            open(at: playback.lastPosition)
+            open(at: playback.place)
         }
         .sheet(isPresented: $showsSettings) {
             PlayerSettingsView(
@@ -416,6 +416,10 @@ private final class Playback {
     @ObservationIgnored private(set) var lastPosition = 0.0
     /// Video açılınca gidilecek saniye.
     @ObservationIgnored private var pendingStart = 0.0
+    /// Gömülü oynatıcıyı kalınan yere götüren iş. Oraya varılınca `pendingStart` sıfırlanır.
+    @ObservationIgnored private var resuming: Task<Void, Never>?
+    /// Açık oynatıcıya inen veri.
+    @ObservationIgnored private var arriving = ArrivingData()
     @ObservationIgnored private var statusObservation: NSKeyValueObservation?
     @ObservationIgnored private var pauseObservation: NSKeyValueObservation?
     @ObservationIgnored private var pauseDelay: Task<Void, Never>?
@@ -485,6 +489,12 @@ private final class Playback {
         return (time, length)
     }
 
+    /// Oynatıcı değişince sürülecek yer. Açılırken ya da kalınan yere giderken istenen yerdir.
+    var place: Double {
+        _ = position
+        return lastPosition
+    }
+
     func pause() {
         player.pause()
         embedded?.pause()
@@ -500,7 +510,7 @@ private final class Playback {
             guard !Task.isCancelled, embedded === current, !(current is KSPlayback), let url else { return }
             // KSPlayer açamazsa önceki oynatıcıya dönülür.
             let previous: PlayerEngine = PlayerEngine.inUse(current)
-            pendingStart = current.time
+            pendingStart = pendingStart > 0 ? pendingStart : current.time
             engines = [.ksplayer, previous] + engines
             openNext(url)
             (embedded as? KSPlayback)?.floatWhenPossible()
@@ -642,7 +652,7 @@ private final class Playback {
         }
     }
 
-    /// Hata vermeden donan video 20 saniye sonra yeniden bağlanır.
+    /// Hata vermeden donan video 20 saniye sonra yeniden bağlanır. Veri geliyorsa bir dakika beklenir, inen boşa gitmesin.
     private func watchClock() {
         watch?.cancel()
         watch = Task { [weak self] in
@@ -650,8 +660,23 @@ private final class Playback {
             var moves = 0
             while (try? await Task.sleep(for: .seconds(1))) != nil {
                 guard let self else { return }
+                arriving.note(counter: NetworkCounter.received)
                 let isPaused = embedded.map { $0.phase == .paused } ?? (player.timeControlStatus == .paused)
-                guard hasPlayed, pendingStart == 0, !isCamera, !isPaused, !TVOutput.shared.isOn, let now = position else {
+                guard hasPlayed, !isCamera, !isPaused, !TVOutput.shared.isOn else {
+                    still = 0
+                    continue
+                }
+                let patience = arriving.isArriving ? 60 : 20
+                // Kalınan yere gidiliyor.
+                if pendingStart > 0 {
+                    still += 1
+                    if still >= patience {
+                        still = 0
+                        recover()
+                    }
+                    continue
+                }
+                guard let now = position else {
                     still = 0
                     continue
                 }
@@ -665,7 +690,7 @@ private final class Playback {
                 still += 1
                 moves = 0
                 // Sonundaki duruş kopma sayılmaz.
-                if still >= 20, now.1 - now.0 > 5 {
+                if still >= patience, now.1 - now.0 > 5 {
                     still = 0
                     recover()
                 }
@@ -678,11 +703,17 @@ private final class Playback {
         openLimit?.cancel()
         guard !isCamera, !TVOutput.shared.isOn, isRecovering || !engines.isEmpty else { return }
         openLimit = Task { [weak self] in
-            for (wait, isReadyToo) in [(5.0, false), (7.0, true)] {
-                guard (try? await Task.sleep(for: .seconds(wait))) != nil, let self, item === player.currentItem, !hasPlayed,
+            var second = 0
+            while (try? await Task.sleep(for: .seconds(1))) != nil {
+                guard let self, item === player.currentItem, !hasPlayed,
                     player.timeControlStatus != .paused || item.status == .unknown
                 else { return }
-                if isReadyToo || item.status == .unknown { return failed(url) }
+                second += 1
+                let isUnknown = item.status == .unknown
+                // Dosyayı tanıması için bu kadar veri yeter, hazır olan dosyada görüntünün birikmesi beklenir.
+                if !arriving.keepsWaiting(second: second, usual: isUnknown ? 5 : 12, plenty: isUnknown ? 12_000_000 : 40_000_000) {
+                    return failed(url)
+                }
             }
         }
     }
@@ -691,8 +722,16 @@ private final class Playback {
     private func limitOpening(of current: any EmbeddedPlayback, _ url: URL) {
         guard !isCamera, !TVOutput.shared.isOn, !isRecovering, !engines.isEmpty, openTimeouts < 2 else { return }
         openLimit = Task { [weak self, weak current] in
-            try? await Task.sleep(for: .seconds(8 + Double(PlaybackStability.filmBuffer)))
-            guard !Task.isCancelled, let self, let current, embedded === current, current.phase == .opening, !hasPlayed else { return }
+            let usual = 8 + PlaybackStability.filmBuffer
+            var second = 0
+            while true {
+                guard (try? await Task.sleep(for: .seconds(1))) != nil, let self, let current, embedded === current,
+                    current.phase == .opening, !hasPlayed
+                else { return }
+                second += 1
+                if !arriving.keepsWaiting(second: second, usual: usual, plenty: 40_000_000) { break }
+            }
+            guard let self else { return }
             openTimeouts += 1
             // Yavaş açılan oynatıcı bozuk sayılmaz, sona alınır.
             engines.append(engine)
@@ -716,8 +755,9 @@ private final class Playback {
                 if status == .readyToPlay, isCamera, !hasPlayed { player.playImmediately(atRate: 1) }
                 if status == .readyToPlay, pendingStart > 0 {
                     let target = CMTime(seconds: pendingStart, preferredTimescale: 600)
-                    pendingStart = 0
+                    // Yer bulunana kadar oynatıcı baştaki saniyeyi bildirir, o kaydedilmez.
                     _ = await player.seek(to: target)
+                    if player.currentItem === item { pendingStart = 0 }
                 }
             }
         }
@@ -738,6 +778,7 @@ private final class Playback {
             return
         }
         hasStarted = true
+        arriving = ArrivingData()
         engine = engines.removeFirst()
         // Bu ikisi ilk görüntüyü hemen gösterip oynarken biriktirir. VLC hep açılıştaki tamponu kullanır, onunki uzun kalır.
         let opensFast = PlaybackStability.filmBuffer == 0 && (engine == .ksplayer || engine == .mdk)
@@ -771,17 +812,43 @@ private final class Playback {
         limitOpening(of: next, url)
     }
 
-    /// Kalınan yere gider. Bazı oynatıcılar uzunluğu görüntüden biraz sonra öğrenir, öncesinde istenen yer boşa gider.
+    /// Kalınan yere gider. Uzunluk bilinmeden istenen yer boşa gider, yavaş ağda öğrenilmesi uzun sürebilir.
+    /// Oraya varılana kadar `pendingStart` durur: bu sırada oynatıcı değişirse video yine oradan sürer.
     private func resume(_ next: any EmbeddedPlayback) {
-        Task { [weak self, weak next] in
-            for _ in 0..<50 {
+        guard resuming == nil else { return }
+        resuming = Task { [weak self, weak next] in
+            var hasAsked = false
+            var retries = 1
+            var near = 0
+            var moved = 0.0
+            var last = 0.0
+            while !Task.isCancelled {
                 guard let self, let next, embedded === next, pendingStart > 0 else { return }
-                if next.length > 0 { break }
-                try? await Task.sleep(for: .milliseconds(100))
+                let target = pendingStart
+                if !hasAsked, next.length > 0 {
+                    hasAsked = true
+                    next.seek(to: target)
+                    last = next.time
+                }
+                guard (try? await Task.sleep(for: .milliseconds(200))) != nil else { return }
+                let now = next.time
+                if now > last, now - last < 1 { moved += now - last }
+                last = now
+                near = hasAsked && abs(now - min(target, next.length)) < 10 ? near + 1 : 0
+                if near >= 5 { break }
+                // Oynuyor ama istenen yerde değil.
+                guard moved >= 5 else { continue }
+                if hasAsked, now < 30, retries > 0 {
+                    retries -= 1
+                    moved = 0
+                    hasAsked = false
+                } else if hasAsked || moved >= 20 {
+                    break
+                }
             }
-            guard let self, let next, embedded === next, pendingStart > 0 else { return }
-            next.seek(to: pendingStart)
+            guard !Task.isCancelled, let self, let next, embedded === next else { return }
             pendingStart = 0
+            resuming = nil
         }
     }
 
@@ -793,6 +860,8 @@ private final class Playback {
             hasStarted = false
         }
         pictureCheck?.cancel()
+        resuming?.cancel()
+        resuming = nil
         guard embedded != nil else { return }
         // Ekrana dönülürse video yeniden açılır.
         hasStarted = false
