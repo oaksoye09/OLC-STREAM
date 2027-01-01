@@ -280,10 +280,12 @@ class Library private constructor(context: Context) {
                 val stored = vault.read()?.let { decode(it, ListSerializer(Account.serializer())) }.orEmpty()
                 mutableAccounts.value = stored
             }
+            // Ana sayfa son hâliyle çizilirken zayıf işlemci listelerle bölünmez.
+            if (isSmall && catalogs.any { (kind, flow) -> kind != MediaKind.Live && flow.value.newest.isNotEmpty() }) delay(4_000)
             // Okunan bölüm ötekileri beklemeden görünür, aynı adlılar ve seriler ardından birleşir.
             rebuilding.withLock {
                 withContext(Dispatchers.IO) {
-                    val gathered = coroutineScope {
+                    val gathered = if (isSmall) MediaKind.entries.sortedBy { it != MediaKind.Live }.map { kind -> kind to unhurried(true) { gather(kind) }.also { catalogs.getValue(kind).value = it.quick() } } else coroutineScope {
                         // Açılışta eski listeler yoktur, üçü birden okunabilir.
                         MediaKind.entries.map { kind -> async { kind to gather(kind).also { catalogs.getValue(kind).value = it.quick() } } }.awaitAll()
                     }

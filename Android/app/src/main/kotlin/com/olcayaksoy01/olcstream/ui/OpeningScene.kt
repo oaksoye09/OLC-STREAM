@@ -48,6 +48,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImagePainter
 import coil3.compose.rememberAsyncImagePainter
 import com.olcayaksoy01.olcstream.OlcStreamApp
+import com.olcayaksoy01.olcstream.isSmall
 
 private const val LENGTH = 2_800
 
@@ -60,7 +61,7 @@ fun OpeningScene(app: OlcStreamApp, onEnd: () -> Unit) {
     val poster = film?.let { rememberAsyncImagePainter(it.second) }
     val time = remember { Animatable(0f) }
     val focus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { runCatching { focus.requestFocus() }; time.animateTo(1f, tween(LENGTH, easing = LinearEasing)); onEnd() }
+    LaunchedEffect(Unit) { runCatching { focus.requestFocus() }; time.animateTo(1f, tween(if (app.isSmall) 1_800 else LENGTH, easing = LinearEasing)); onEnd() }
     val tint = MaterialTheme.colorScheme.primary
     val isReady = poster?.state?.collectAsStateWithLifecycle()?.value is AsyncImagePainter.State.Success
     BoxWithConstraints(
