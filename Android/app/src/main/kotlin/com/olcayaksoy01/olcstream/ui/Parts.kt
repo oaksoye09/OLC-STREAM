@@ -116,9 +116,12 @@ fun Artwork(url: String?, name: String, modifier: Modifier, scale: ContentScale 
 fun ChannelLogo(url: String?, name: String, size: Dp = 46.dp) =
     Artwork(url, name, Modifier.size(size).clip(RoundedCornerShape(10.dp)).let { it }, ContentScale.Fit)
 
+/** Afiş kaydırdıkça yeniden kurulur, adı her seferinde baştan ayıklanmasın. */
+private val titles = object : android.util.LruCache<String, ProviderTitle>(1_000) { override fun create(key: String) = ProviderTitle.of(key) }
+
 @Composable
 fun Poster(item: MediaItem, modifier: Modifier = Modifier, progress: Float? = null, subtitle: String? = null, onLongClick: (() -> Unit)? = null, first: Boolean = false, onClick: () -> Unit) {
-    val title = remember(item.name) { ProviderTitle.of(item.name) }
+    val title = remember(item.name) { titles.get(item.name) }
     Column(modifier.tap(PosterShape, onLongClick, first, onClick)) {
         Box {
             Artwork(item.artwork, title.name, Modifier.fillMaxWidth().aspectRatio(2 / 3f).clip(PosterShape), showsName = true)

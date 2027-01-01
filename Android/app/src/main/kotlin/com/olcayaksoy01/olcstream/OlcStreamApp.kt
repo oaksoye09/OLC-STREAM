@@ -8,7 +8,9 @@ import okio.Path.Companion.toOkioPath
 import coil3.SingletonImageLoader
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import coil3.request.ImageRequest
+import coil3.request.allowRgb565
 import coil3.request.crossfade
+import com.olcayaksoy01.olcstream.ui.isTelevision
 import com.olcayaksoy01.olcstream.core.FreeContent
 import com.olcayaksoy01.olcstream.core.Http
 import com.olcayaksoy01.olcstream.core.MediaKind
@@ -100,7 +102,9 @@ class OlcStreamApp : Application(), SingletonImageLoader.Factory {
     // İlk sürümün önbelleğinde harita yerine engel resimleri kalmıştır, klasörün adı bu yüzden değişti.
     override fun newImageLoader(context: PlatformContext) = ImageLoader.Builder(context)
         .diskCache { DiskCache.Builder().directory(cacheDir.resolve("resimler").toOkioPath()).build() }
-        .components { add(OkHttpNetworkFetcherFactory(callFactory = { images })) }.crossfade(true).build()
+        .components { add(OkHttpNetworkFetcherFactory(callFactory = { images })) }.crossfade(!isTelevision())
+        // Televizyonda afiş yarı bellekle çizilir, saydamlığı olmayan resimde fark görülmez.
+        .allowRgb565(isTelevision()).build()
 
     private companion object { val NAMED_HOSTS = listOf("openstreetmap.org", "wikimedia.org", "rainviewer.com") }
 }

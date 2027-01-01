@@ -17,16 +17,20 @@ import com.olcayaksoy01.olcstream.core.MediaKind
 import com.olcayaksoy01.olcstream.core.MediaServer
 import com.olcayaksoy01.olcstream.core.PhoneBackup
 import com.olcayaksoy01.olcstream.core.Programme
+import com.olcayaksoy01.olcstream.core.Quiet
+import com.olcayaksoy01.olcstream.core.QuietKey
 import com.olcayaksoy01.olcstream.core.RadioStation
 import com.olcayaksoy01.olcstream.core.RawCatalog
 import com.olcayaksoy01.olcstream.core.SecureDns
 import com.olcayaksoy01.olcstream.core.SourceException
 import com.olcayaksoy01.olcstream.core.Xtream
 import com.olcayaksoy01.olcstream.core.categoryKey
+import com.olcayaksoy01.olcstream.core.unhurried
 import java.io.File
 import java.io.IOException
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
+import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.random.Random
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -35,6 +39,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
@@ -399,7 +404,8 @@ class Library private constructor(context: Context) {
 
     fun refresh() {
         if (refreshing?.isActive == true || mutableAccounts.value.isEmpty()) return
-        refreshing = scope.launch {
+        // İlk listeler ekranda beklenir, sonraki yenilemeler arkada acele etmeden yapılır.
+        refreshing = scope.launch(if (raw.isEmpty()) EmptyCoroutineContext else Quiet) {
             isRefreshing.value = true
             try {
                 val accounts = mutableAccounts.value.filter { !it.isHidden }
@@ -459,11 +465,12 @@ class Library private constructor(context: Context) {
             val child = mutableChild.value
             val rules = mutableRules.value
             val isLocked = rules.hasLocks && !mutableUnlocked.value
+            val isQuiet = currentCoroutineContext()[QuietKey] != null
             coroutineScope {
-                for ((kind, flow) in catalogs) launch {
+                for ((kind, flow) in catalogs) launch { unhurried(isQuiet) {
                     flow.value = Catalog.merge(kind, accounts.mapNotNull { account -> raw[account.id to kind]?.let { account.id to it } }, hidesAdult, if (child.isOn) child.categories[kind].orEmpty() else null,
                         rules.hidden[kind].orEmpty() + if (isLocked) rules.locked[kind].orEmpty() else emptySet(), rules.order[kind].orEmpty())
-                }
+                } }
             }
         }
     }

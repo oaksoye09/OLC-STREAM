@@ -4,13 +4,28 @@ import java.io.IOException
 import java.io.InputStream
 import java.util.concurrent.TimeUnit
 import javax.net.ssl.SSLException
+import kotlin.coroutines.AbstractCoroutineContextElement
+import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.runInterruptible
 import okhttp3.ConnectionSpec
 import okhttp3.OkHttpClient
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+
+/** Bu işaretle alınan listeler en düşük öncelikle okunur, zayıf televizyonda gezinmeyi yavaşlatmaz. */
+object Quiet : AbstractCoroutineContextElement(QuietKey)
+object QuietKey : CoroutineContext.Key<Quiet>
+
+/** İşi düşük öncelikle yapar, ardından iş parçacığını eski hâline getirir. */
+inline fun <T> unhurried(isQuiet: Boolean, work: () -> T): T {
+    if (!isQuiet) return work()
+    val before = android.os.Process.getThreadPriority(android.os.Process.myTid())
+    android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND)
+    try { return work() } finally { android.os.Process.setThreadPriority(before) }
+}
 
 interface Fetcher {
     /** Yanıtı akış olarak verir: listeler onlarca megabayt olabilir, belleğe metin olarak alınmaz. */
@@ -35,7 +50,7 @@ object Http : Fetcher {
 
     override suspend fun <T> fetch(url: String, read: (InputStream) -> T): T = send(url, emptyMap(), read = read)
 
-    override suspend fun <T> send(url: String, headers: Map<String, String>, body: String?, method: String?, read: (InputStream) -> T): T = runInterruptible(Dispatchers.IO) {
+    override suspend fun <T> send(url: String, headers: Map<String, String>, body: String?, method: String?, read: (InputStream) -> T): T { val isQuiet = currentCoroutineContext()[QuietKey] != null; return runInterruptible(Dispatchers.IO) { unhurried(isQuiet) {
         val request = try {
             Request.Builder().url(url).header("User-Agent", agent).apply {
                 for ((name, value) in headers) header(name, value)
@@ -58,5 +73,5 @@ object Http : Fetcher {
         } catch (_: IOException) {
             throw SourceException("Sunucuya ulaşılamadı. Adresi ve internet bağlantını kontrol et.")
         }
-    }
+    } } }
 }

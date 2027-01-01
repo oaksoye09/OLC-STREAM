@@ -89,9 +89,12 @@ fun LiveScreen(app: OlcStreamApp, navigator: Navigator, isFull: Boolean, openWin
     }
     // Başka sayfadan açılan kanalın kategorisi seçili gelir.
     val playingId = play.item?.id?.takeIf { play.isLive }
-    val section = chips.firstOrNull { it.id == navigator.liveSection }
-        ?: playingId?.let { id -> catalog.liveSections.firstOrNull { section -> section.items.any { it.id == id } } }
-        ?: catalog.liveSections.firstOrNull() ?: chips.firstOrNull()
+    // On binlerce kanal içinde arama, oynatıcının her haberinde yinelenmesin.
+    val section = remember(chips, navigator.liveSection, playingId) {
+        chips.firstOrNull { it.id == navigator.liveSection }
+            ?: playingId?.let { id -> catalog.liveSections.firstOrNull { section -> section.items.any { it.id == id } } }
+            ?: catalog.liveSections.firstOrNull() ?: chips.firstOrNull()
+    }
     val order by library.order.collectAsStateWithLifecycle()
     val isOwnSection = section != null && section.id != FAVORITES && section.id != RECENTS
     val arranged = remember(section, order) { if (section != null && isOwnSection) order.arranged(section) else section?.items.orEmpty() }

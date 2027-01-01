@@ -12,6 +12,8 @@ class Catalog private constructor(
     val newest: List<MediaItem>,
     /** Aynı serinin filmleri, aynı evrenin dizileri. */
     val series: List<FilmSeries>,
+    /** Kategori adlarında geçen platformlar ve kategorileri. Binlerce adın ayıklanması uzun sürer, ekranda değil burada yapılır. */
+    val platforms: Map<Platform, List<Section>>,
     private val variants: Map<String, List<MediaItem>>,
     private val byId: Map<String, MediaItem>,
     private val searchable: List<Pair<String, MediaItem>>,
@@ -39,7 +41,7 @@ class Catalog private constructor(
     }
 
     companion object {
-        val Empty = Catalog(emptyList(), emptyList(), emptyList(), emptyList(), emptyList(), emptyMap(), emptyMap(), emptyList())
+        val Empty = Catalog(emptyList(), emptyList(), emptyList(), emptyList(), emptyList(), emptyMap(), emptyMap(), emptyMap(), emptyList())
 
         fun merge(kind: MediaKind, sources: List<Pair<String, RawCatalog>>, hidesAdult: Boolean = false, /** Çocuk modunda görünecek kategoriler. */ only: Set<String>? = null,
                   hidden: Set<String> = emptySet(), /** Kullanıcının dizdiği kategoriler, kalanlar arkalarından gelir. */ order: List<String> = emptyList()): Catalog {
@@ -83,6 +85,9 @@ class Catalog private constructor(
                 genres = if (kind == MediaKind.Live) emptyList() else genres(listed, names),
                 newest = listed.filter { it.addedAt > 0 }.sortedByDescending { it.addedAt }.take(60),
                 series = if (kind == MediaKind.Live) emptyList() else FilmSeries.all(shown(listed)),
+                platforms = if (kind == MediaKind.Live) emptyMap() else buildMap<Platform, MutableList<Section>> {
+                    for (section in arranged(sections)) for (platform in Platform.all(section.title)) getOrPut(platform) { ArrayList() } += section
+                },
                 variants = variants,
                 byId = items.associateBy { it.id },
                 searchable = shown(listed).map { it.name.searchKey to it },

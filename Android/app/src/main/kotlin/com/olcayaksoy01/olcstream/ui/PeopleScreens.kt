@@ -261,7 +261,7 @@ fun InfoScreen(app: OlcStreamApp, navigator: Navigator, title: TitleInfo) {
 @Composable
 fun PlatformScreen(app: OlcStreamApp, navigator: Navigator, platform: Platform) {
     var kind by rememberSaveable { mutableStateOf(MediaKind.Series) }
-    val lists = remember(platform) { listOf(MediaKind.Series, MediaKind.Movie).associateWith { each -> app.library.catalog(each).value.sections.filter { platform in Platform.all(it.title) }.flatMap { it.items }.distinctBy { it.id } } }
+    val lists = remember(platform) { listOf(MediaKind.Series, MediaKind.Movie).associateWith { each -> app.library.catalog(each).value.platforms[platform].orEmpty().flatMap { it.items }.distinctBy { it.id } } }
     val shown = lists.getValue(kind).ifEmpty { lists.values.firstOrNull { it.isNotEmpty() }.orEmpty() }
     Column(Modifier.fillMaxSize()) {
         TopBar(platform.title, navigator::back)

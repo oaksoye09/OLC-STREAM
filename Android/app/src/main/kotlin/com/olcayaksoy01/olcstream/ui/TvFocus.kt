@@ -28,7 +28,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.dp
-import java.util.UUID
+import kotlin.random.Random
 import kotlinx.coroutines.delay
 
 /** Televizyon, kutu ve dokunmatiği olmayan cihazlar. */
@@ -59,7 +59,7 @@ val LocalPageFocus = staticCompositionLocalOf<PageFocus?> { null }
 fun Modifier.tvFocus(shape: Shape = CardShape, first: Boolean = false) = composed {
     if (!LocalIsTv.current) return@composed Modifier
     val page = LocalPageFocus.current
-    val id = rememberSaveable { UUID.randomUUID().toString() }
+    val id = rememberSaveable { Random.nextLong().toString(36) }
     val requester = remember { FocusRequester() }
     var isFocused by remember { mutableStateOf(false) }
     LaunchedEffect(page, first) {

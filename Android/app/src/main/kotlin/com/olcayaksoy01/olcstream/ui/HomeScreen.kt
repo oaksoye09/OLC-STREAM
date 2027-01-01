@@ -61,7 +61,7 @@ fun HomeScreen(app: OlcStreamApp, navigator: Navigator) {
     val hidden by app.extras.hiddenRows.collectAsStateWithLifecycle()
     val titles by app.extras.titles.collectAsStateWithLifecycle()
     val order = remember(rows) { HomeRow.all(rows) }
-    val platforms = remember(movies, series) { (movies.sections + series.sections).flatMap { Platform.all(it.title) }.distinct().sortedBy { it.ordinal } }
+    val platforms = remember(movies, series) { (movies.platforms.keys + series.platforms.keys).sortedBy { it.ordinal } }
     // Her gün listenin başka bir yerinden başlar.
     val picks = remember(movies, series) {
         val day = java.time.LocalDate.now().toEpochDay().toInt()
