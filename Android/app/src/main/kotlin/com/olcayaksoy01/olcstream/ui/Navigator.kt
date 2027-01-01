@@ -23,6 +23,11 @@ enum class Tab(val title: String, val icon: ImageVector) {
 sealed interface Page {
     data class Shelf(val kind: MediaKind, val shelf: ShelfKind, val id: String, val title: String) : Page
     data class Title(val item: MediaItem) : Page
+    data class AllSeries(val kind: MediaKind) : Page
+    data class Series(val kind: MediaKind, val id: String, val title: String) : Page
+    data class Arrange(val section: String) : Page
+    data object Guide : Page
+    data object ChildSettings : Page
     data object Search : Page
     data object Settings : Page
     data class AddAccount(val editing: String? = null) : Page

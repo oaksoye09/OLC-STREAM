@@ -197,3 +197,45 @@ class PhoneBackupTest {
         assertThrows(SourceException::class.java) { PhoneBackup.open("başka dosya".toByteArray(), "x") }
     }
 }
+
+class FilmSeriesTest {
+    private fun films(vararg names: String, kind: MediaKind = MediaKind.Movie) = names.mapIndexed { index, name -> MediaItem("a/$index", "a", kind, name) }
+    private fun names(list: List<MediaItem>) = FilmSeries.all(list).map { it.title to it.films.map(MediaItem::name) }
+
+    @Test fun numaraliFilmlerSirayla() = assertEquals(
+        listOf("Recep İvedik" to listOf("Recep İvedik", "Recep İvedik 2", "Recep İvedik 3")), names(films("Recep İvedik 3", "Recep İvedik", "Recep İvedik 2", "Ayla")))
+
+    @Test fun ayniFilmBirKez() = assertEquals(
+        listOf("Örümcek Adam" to listOf("Örümcek Adam (2002)", "Örümcek Adam 2: Doktor Ahtapot (2004)")),
+        names(films("Orumcek Adam 2", "Örümcek Adam 2: Doktor Ahtapot (2004)", "Örümcek Adam (2002)")))
+
+    @Test fun ayniEvreninDizileri() {
+        assertEquals(listOf("CSI"), FilmSeries.all(films("CSI: Miami", "CSI: NY", kind = MediaKind.Series)).map { it.title })
+        assertEquals(emptyList<FilmSeries>(), FilmSeries.all(films("Netflix: Ad", "Netflix: Başka", kind = MediaKind.Series)))
+    }
+
+    @Test fun numaralar() {
+        assertEquals(SeriesName("Kill Bill", 2, true), SeriesName.of("Kill Bill Vol. 2"))
+        assertEquals(SeriesName("Yaşam", 2, true), SeriesName.of("Yaşam 2. Bölüm"))
+        assertEquals(SeriesName("Dune", 2, true), SeriesName.of("Dune: Bölüm İki"))
+        assertEquals(SeriesName("Rocky", 4, true), SeriesName.of("Rocky IV"))
+        assertEquals(SeriesName("Ayla", null, false), SeriesName.of("Ayla"))
+    }
+}
+
+class PropertyListTest {
+    @Test fun ayarlarOkunur() {
+        val text = """<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+            <plist version="1.0"><dict><key>kanalSiralari</key><dict><key>Spor</key><string>own</string></dict>
+            <key>filmKanallariBasta</key><array><string>A/live-1</string></array><key>x</key><data>
+            YWI=
+            </data><key>acik</key><true/><key>n</key><integer>3</integer></dict></plist>"""
+        val read = PropertyList.read(text.toByteArray())
+        assertEquals(mapOf("Spor" to "own"), read["kanalSiralari"])
+        assertEquals(listOf("A/live-1"), read["filmKanallariBasta"])
+        assertEquals("ab", String(read["x"] as ByteArray))
+        assertEquals(true, read["acik"])
+        assertEquals(3L, read["n"])
+        assertEquals("A/Live-1", PhoneBackup.localId("A/live-1"))
+    }
+}

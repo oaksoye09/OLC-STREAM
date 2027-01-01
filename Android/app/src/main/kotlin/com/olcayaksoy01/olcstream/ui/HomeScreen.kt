@@ -82,9 +82,9 @@ fun HomeScreen(app: OlcStreamApp, navigator: Navigator) {
                     }
                 }
             }
-            if (recents.isNotEmpty()) item("son") { ChannelShelf("Son izlenen kanallar", recents.take(15), unfinished.isEmpty(), navigator::open) }
+            if (recents.isNotEmpty()) item("son") { ChannelShelf("Son izlenen kanallar", recents.take(15), unfinished.isEmpty(), onOpen = navigator::open) }
             val channels = favorites.filter { it.kind == MediaKind.Live }
-            if (channels.isNotEmpty()) item("favoriKanal") { ChannelShelf("Favori kanallar", channels, false, navigator::open) }
+            if (channels.isNotEmpty()) item("favoriKanal") { ChannelShelf("Favori kanallar", channels, false, onOpen = navigator::open) }
             val titles = favorites.filter { it.kind != MediaKind.Live }
             if (titles.isNotEmpty()) item("favoriler") {
                 PosterShelf("Favoriler", titles, { navigator.open(Page.Shelf(MediaKind.Movie, ShelfKind.Favorites, "", "Favoriler")) }, onOpen = navigator::open)
@@ -99,9 +99,9 @@ fun HomeScreen(app: OlcStreamApp, navigator: Navigator) {
 }
 
 @Composable
-private fun ChannelShelf(title: String, channels: List<MediaItem>, first: Boolean, onOpen: (MediaItem) -> Unit) {
+fun ChannelShelf(title: String, channels: List<MediaItem>, first: Boolean, onMore: (() -> Unit)? = null, onOpen: (MediaItem) -> Unit) {
     Column {
-        ShelfTitle(title)
+        ShelfTitle(title, onMore)
         LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             itemsIndexed(channels, key = { _, channel -> channel.id }) { index, channel ->
                 Column(Modifier.width(104.dp).tap(first = first && index == 0) { onOpen(channel) }, horizontalAlignment = Alignment.CenterHorizontally) {

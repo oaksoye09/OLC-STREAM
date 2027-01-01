@@ -128,6 +128,11 @@ private val adultWords = setOf("xxx", "adult", "adults", "yetiskin", "yetiskinle
 /** Adında yetişkinler için olduğu yazan kategori: "XXX | Adults", "Yetişkin +18". */
 val String.isAdultCategory: Boolean get() = searchKey.wordsKeeping("+").any { it in adultWords }
 
+private val childWords = setOf("cocuk", "cocuklar", "kids", "kid", "children", "bebek", "baby", "cizgi", "animasyon", "animation", "masal", "minik")
+
+/** Adında çocuklar için olduğu yazan kategori: "TR | Çocuk", "Çizgi Film". */
+val String.isChildCategory: Boolean get() = !isAdultCategory && searchKey.wordsKeeping("+").any { it in childWords }
+
 /** Sağlayıcının yayının adına yazdığı görüntü kalitesi. */
 enum class StreamQuality(val label: String) {
     Standard("SD"), HD("HD"), FullHD("Full HD"), UltraHD("4K");

@@ -1,9 +1,9 @@
 package com.olcayaksoy01.olcstream.ui
 
 import android.content.ActivityNotFoundException
-import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -41,6 +41,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -51,6 +52,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -69,6 +72,10 @@ import com.olcayaksoy01.olcstream.core.AccountStatus
 import com.olcayaksoy01.olcstream.core.MediaKind
 import com.olcayaksoy01.olcstream.core.PhoneBackup
 import com.olcayaksoy01.olcstream.core.SourceException
+import com.google.zxing.BarcodeFormat
+import com.google.zxing.EncodeHintType
+import com.google.zxing.qrcode.QRCodeWriter
+import com.olcayaksoy01.olcstream.data.PhoneReceiver
 import com.olcayaksoy01.olcstream.data.PlayerChoice
 import com.olcayaksoy01.olcstream.data.ThemeMode
 import java.io.IOException
@@ -119,7 +126,7 @@ fun SettingsScreen(app: OlcStreamApp, navigator: Navigator) {
             Icon(Icons.Rounded.Add, null, tint = MaterialTheme.colorScheme.primary)
             Text("Hesap ekle", Modifier.weight(1f))
         }
-        CountRow("iPhone yedeğinden hesapları al", null) { navigator.open(Page.Import) }
+        CountRow("iPhone yedeğini yükle", null) { navigator.open(Page.Import) }
 
         ListTitle("Oynatıcı")
         for (choice in PlayerChoice.entries) Option(choice.title, settings.player == choice) { app.library.update { it.copy(player = choice) } }
@@ -129,6 +136,8 @@ fun SettingsScreen(app: OlcStreamApp, navigator: Navigator) {
 
         ListTitle("Listeler")
         SwitchRow("Yetişkin kategorilerini gizle", settings.hidesAdult) { on -> app.library.update { it.copy(hidesAdult = on) } }
+
+        CountRow("Çocuk modu", null) { navigator.open(Page.ChildSettings) }
 
         ListTitle("Görünüm")
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -288,43 +297,88 @@ fun AccountScreen(app: OlcStreamApp, navigator: Navigator, id: String) {
         dismissButton = { TextButton({ asks = false }) { Text("Vazgeç") } })
 }
 
-/** iPhone'daki Ayarlar > Yedekle sayfasının verdiği dosyadan hesapları alır. */
+/** iPhone'daki yedek dosyasını alır. Dosya bu cihazdan seçilir ya da telefonun tarayıcısından Wi-Fi ile gönderilir. */
 @Composable
 fun ImportScreen(app: OlcStreamApp, navigator: Navigator) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var file by remember { mutableStateOf<Uri?>(null) }
+    val isTv = LocalIsTv.current
+    var data by remember { mutableStateOf<ByteArray?>(null) }
     var password by remember { mutableStateOf("") }
     var isWorking by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { file = it ?: file; message = null }
-    SettingsPage("iPhone yedeğinden al", navigator) {
-        Hint("iPhone'daki Olc Stream'de Ayarlar'dan yedek dosyası oluştur ve bu cihaza gönder. Xtream ve M3U hesapların alınır, yeniden yazman gerekmez.")
-        OutlinedButton({
-            // Televizyonların çoğunda dosya seçme ekranı yoktur.
-            try { picker.launch(arrayOf("*/*")) } catch (_: ActivityNotFoundException) { message = "Bu cihazda dosya seçme ekranı yok. Hesabı Ayarlar > Hesap ekle ile yazabilirsin." }
-        }, Modifier.fillMaxWidth().tvFocus(CircleShape, first = true)) { Text(if (file == null) "Yedek dosyasını seç" else "Dosya seçildi, değiştir") }
-        PasswordField(password, { password = it }, "Yedek parolası")
-        WorkButton("Hesapları al", isWorking, file != null && password.isNotEmpty()) {
-            isWorking = true
+    var receiver by remember { mutableStateOf<PhoneReceiver?>(null) }
+    // Televizyonda dosya seçmek zordur, adres hemen görünür. Telefonda ancak istenince açılır.
+    var listens by remember { mutableStateOf(isTv) }
+    DisposableEffect(listens) {
+        val opened = if (listens) try { PhoneReceiver { file -> scope.launch { data = file; message = null } } } catch (_: IOException) { null } else null
+        receiver = opened
+        onDispose { opened?.close(); receiver = null }
+    }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) scope.launch {
             message = null
-            scope.launch {
-                message = try {
-                    val result = withContext(Dispatchers.Default) {
-                        val data = context.contentResolver.openInputStream(file!!)?.use { it.readBytes() } ?: throw SourceException("Dosya açılamadı.")
-                        PhoneBackup.open(data, password)
-                    }
-                    val added = app.library.importAccounts(result.accounts)
-                    "$added hesap eklendi, listeler alınıyor." + if (result.skipped > 0) " ${result.skipped} hesabın türü (Plex, Stalker gibi) Android'de henüz yok." else ""
-                } catch (error: SourceException) {
-                    error.message
-                } catch (_: IOException) {
-                    "Dosya açılamadı."
-                } finally {
-                    isWorking = false
+            data = withContext(Dispatchers.IO) { try { context.contentResolver.openInputStream(uri)?.use { it.readBytes() } } catch (_: IOException) { null } }
+            if (data == null) message = "Dosya açılamadı."
+        }
+    }
+    fun load() {
+        val file = data ?: return
+        isWorking = true
+        message = null
+        // Sayfadan çıkılsa da yarıda kalmaz.
+        app.library.scope.launch {
+            message = try {
+                val backup = withContext(Dispatchers.Default) { PhoneBackup.open(file, password) }
+                val added = app.library.restore(backup)
+                password = ""
+                listOfNotNull(
+                    "Yedek yüklendi.", if (added > 0) "$added hesap eklendi." else "Hesapların zaten ekliydi.",
+                    if (backup.skipped > 0) "${backup.skipped} hesabın türü burada henüz açılmıyor." else null).joinToString(" ")
+            } catch (error: SourceException) {
+                error.message
+            } catch (_: IOException) {
+                "Yedek cihaza yazılamadı."
+            } finally {
+                isWorking = false
+            }
+        }
+    }
+    SettingsPage("iPhone yedeğini yükle", navigator) {
+        Hint("iPhone'daki Olc Stream'de Ayarlar'dan yedek dosyası oluştur. Hesapların, favorilerin, kaldığın yerler ve kanal sıran alınır.")
+        val address = receiver?.address
+        if (data == null && listens) FramedCard {
+            if (address == null) Text("Bu cihaz Wi-Fi'ye bağlı değil.")
+            else {
+                QrCode(address, Modifier.size(150.dp))
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("iPhone'unun kamerasını koda tut ya da Safari'de bu adresi aç, sonra yedek dosyanı seç:")
+                    Text(address, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                    Hint("İki cihaz aynı Wi-Fi'de olmalı. Dosya şifreli gider, adres bu sayfa kapanınca geçersiz olur.")
                 }
             }
         }
+        if (!listens) OutlinedButton({ listens = true }, Modifier.fillMaxWidth().tvFocus(CircleShape)) { Text("Başka telefondan Wi-Fi ile gönder") }
+        OutlinedButton({
+            // Televizyonların çoğunda dosya seçme ekranı yoktur.
+            try { picker.launch(arrayOf("*/*")) } catch (_: ActivityNotFoundException) { message = "Bu cihazda dosya seçme ekranı yok. Dosyayı yukarıdaki adresten gönder."; listens = true }
+        }, Modifier.fillMaxWidth().tvFocus(CircleShape, first = true)) { Text(if (data == null) "Bu cihazdaki dosyayı seç" else "Yedek alındı, değiştir") }
+        if (data != null) {
+            PasswordField(password, { password = it }, "Yedeğin parolası") { if (password.isNotEmpty() && !isWorking) load() }
+            WorkButton("Yedeği yükle", isWorking, password.isNotEmpty(), ::load)
+            if (isWorking) Hint("Yedek açılıyor ve listeler alınıyor. Birkaç dakika sürebilir.")
+        }
         message?.let { Text(it) }
+    }
+}
+
+@Composable
+private fun QrCode(text: String, modifier: Modifier) {
+    val matrix = remember(text) { QRCodeWriter().encode(text, BarcodeFormat.QR_CODE, 0, 0, mapOf(EncodeHintType.MARGIN to 2)) }
+    Canvas(modifier.background(Color.White)) {
+        val cell = size.width / matrix.width
+        for (x in 0 until matrix.width) for (y in 0 until matrix.height) {
+            if (matrix[x, y]) drawRect(Color.Black, Offset(x * cell, y * cell), Size(cell + 0.5f, cell + 0.5f))
+        }
     }
 }

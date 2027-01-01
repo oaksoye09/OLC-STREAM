@@ -63,8 +63,10 @@ fun Root(app: OlcStreamApp, navigator: Navigator, isInWindow: Boolean, openWindo
     val isPhone = !isTv && configuration.smallestScreenWidthDp < 600
     val openTab = remember { FocusRequester() }
     val isLandscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
-    val isWatchingLive = play.isOn && play.isLive && navigator.tab == Tab.Live && navigator.page == null
-    val isWatchingTitle = play.isOn && !play.isLive
+    val child by app.library.child.collectAsStateWithLifecycle()
+    val isWatchingLive = play.isOn && play.isLive && !child.isOn && navigator.tab == Tab.Live && navigator.page == null
+    // Çocuk modunda kanal da film gibi doğrudan tam ekran açılır.
+    val isWatchingTitle = play.isOn && (!play.isLive || child.isOn)
     // Telefon yan çevrilince canlı yayın bütün ekranı kaplar.
     val isFull = isWatchingTitle || (isWatchingLive && (navigator.isFull || (isPhone && isLandscape)))
 
@@ -81,7 +83,7 @@ fun Root(app: OlcStreamApp, navigator: Navigator, isInWindow: Boolean, openWindo
     }
     BackHandler(navigator.isFull && isWatchingLive) { navigator.isFull = false }
     BackHandler(navigator.page != null) { navigator.back() }
-    BackHandler(navigator.page == null && !navigator.isFull && navigator.tab != Tab.Home) { navigator.open(Tab.Home) }
+    BackHandler(!child.isOn && navigator.page == null && !navigator.isFull && navigator.tab != Tab.Home) { navigator.open(Tab.Home) }
 
     val radio by app.radio.state.collectAsStateWithLifecycle()
     val askNotifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
@@ -95,16 +97,16 @@ fun Root(app: OlcStreamApp, navigator: Navigator, isInWindow: Boolean, openWindo
         // Televizyonların bir kısmı görüntünün kenarlarını keser. Boşluk sonradan kaldırılınca Android 11'de görüntü eski boşluk
         // kadar kayık çiziliyor, bu yüzden tam ekrana geçerken sayfa baştan kurulur. Oynatıcı ayrı durduğu için yayın kesilmez.
         key(isTv && isFull) { Row(if (isTv && !isFull) Modifier.padding(horizontal = 28.dp, vertical = 18.dp) else Modifier) {
-            if (isWide && !isFull) NavigationRail(
+            if (isWide && !isFull && !child.isOn) NavigationRail(
                 // Kumandayla menüye geçince hizadaki değil, açık sekme seçilir.
                 Modifier.focusProperties { onEnter = { openTab.requestFocus() } }.focusGroup(), containerColor = MaterialTheme.colorScheme.background) {
                 for (tab in Tab.entries) NavigationRailItem(
                     navigator.tab == tab, { navigator.open(tab) }, { Icon(tab.icon, null) }, (if (navigator.tab == tab) Modifier.focusRequester(openTab) else Modifier).tvFocus(CardShape), label = { Text(tab.title, maxLines = 1) })
             }
             Column {
-                Box(Modifier.weight(1f).fillMaxWidth()) { Content(app, navigator, holder, depths, isFull, openWindow) }
-                if (!isFull && radio.station != null) RadioBar(app, radio, endsAtBottom = isWide)
-                if (!isWide && !isFull) NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainerLow) {
+                Box(Modifier.weight(1f).fillMaxWidth()) { Content(app, navigator, holder, depths, isFull, child.isOn, openWindow) }
+                if (!isFull && !child.isOn && radio.station != null) RadioBar(app, radio, endsAtBottom = isWide)
+                if (!isWide && !isFull && !child.isOn) NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainerLow) {
                     for (tab in Tab.entries) NavigationBarItem(
                         navigator.tab == tab, { navigator.open(tab) }, { Icon(tab.icon, null) }, label = { Text(tab.title, maxLines = 1) })
                 }
@@ -114,10 +116,10 @@ fun Root(app: OlcStreamApp, navigator: Navigator, isInWindow: Boolean, openWindo
 }
 
 @Composable
-private fun Content(app: OlcStreamApp, navigator: Navigator, holder: SaveableStateHolder, depths: MutableMap<String, Int>, isFull: Boolean, openWindow: (() -> Unit)?) {
+private fun Content(app: OlcStreamApp, navigator: Navigator, holder: SaveableStateHolder, depths: MutableMap<String, Int>, isFull: Boolean, isChild: Boolean, openWindow: (() -> Unit)?) {
     val page = navigator.page
     // Geri dönünce listeler kaldığı yerde durur.
-    val key = "${navigator.tab}/${navigator.pages.size}/${page?.let { it::class.simpleName + it.hashCode() }}"
+    val key = "${if (isChild) "cocuk" else navigator.tab}/${navigator.pages.size}/${page?.let { it::class.simpleName + it.hashCode() }}"
     // Kapatılan sayfa unutulur, yoksa yeni hesap eklerken öncekinin bilgileri dolu gelir.
     LaunchedEffect(key) {
         val depth = navigator.pages.size
@@ -130,7 +132,7 @@ private fun Content(app: OlcStreamApp, navigator: Navigator, holder: SaveableSta
     holder.SaveableStateProvider(key) {
         val focus = rememberSaveable(saver = PageFocus.Saver) { PageFocus() }
         CompositionLocalProvider(LocalPageFocus provides focus) { when (page) {
-            null -> when (navigator.tab) {
+            null -> if (isChild) ChildHome(app, navigator) else when (navigator.tab) {
                 Tab.Home -> HomeScreen(app, navigator)
                 Tab.Live -> LiveScreen(app, navigator, isFull, openWindow)
                 Tab.Movie -> LibraryScreen(app, navigator, MediaKind.Movie)
@@ -139,6 +141,11 @@ private fun Content(app: OlcStreamApp, navigator: Navigator, holder: SaveableSta
             }
             is Page.Shelf -> ShelfScreen(app, navigator, page)
             is Page.Title -> TitleScreen(app, navigator, page.item)
+            is Page.AllSeries -> AllSeriesScreen(app, navigator, page.kind)
+            is Page.Series -> SeriesScreen(app, navigator, page)
+            is Page.Arrange -> ArrangeScreen(app, navigator, page.section)
+            Page.Guide -> GuideScreen(app, navigator)
+            Page.ChildSettings -> ChildSettingsScreen(app, navigator)
             Page.Search -> SearchScreen(app, navigator)
             Page.Settings -> SettingsScreen(app, navigator)
             is Page.AddAccount -> AddAccountScreen(app, navigator, page.editing)

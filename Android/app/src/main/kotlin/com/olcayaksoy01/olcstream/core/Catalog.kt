@@ -10,6 +10,8 @@ class Catalog private constructor(
     val genres: List<Section>,
     /** Son eklenenler, yeniden eskiye. */
     val newest: List<MediaItem>,
+    /** Aynı serinin filmleri, aynı evrenin dizileri. */
+    val series: List<FilmSeries>,
     private val variants: Map<String, List<MediaItem>>,
     private val byId: Map<String, MediaItem>,
     private val searchable: List<Pair<String, MediaItem>>,
@@ -37,9 +39,9 @@ class Catalog private constructor(
     }
 
     companion object {
-        val Empty = Catalog(emptyList(), emptyList(), emptyList(), emptyList(), emptyMap(), emptyMap(), emptyList())
+        val Empty = Catalog(emptyList(), emptyList(), emptyList(), emptyList(), emptyList(), emptyMap(), emptyMap(), emptyList())
 
-        fun merge(kind: MediaKind, sources: List<Pair<String, RawCatalog>>, hidesAdult: Boolean = false): Catalog {
+        fun merge(kind: MediaKind, sources: List<Pair<String, RawCatalog>>, hidesAdult: Boolean = false, /** Çocuk modunda görünecek kategoriler. */ only: Set<String>? = null): Catalog {
             val names = LinkedHashMap<String, String>()
             val items = ArrayList<MediaItem>(sources.sumOf { it.second.items.size })
             val known = HashSet<String>()
@@ -47,14 +49,14 @@ class Catalog private constructor(
                 val merged = HashMap<String, String>()
                 val skipped = HashSet<String>()
                 for (category in raw.categories) {
-                    if (hidesAdult && category.name.isAdultCategory) { skipped += category.id; continue }
                     val id = category.name.categoryKey ?: "$account/${category.id}"
+                    if ((hidesAdult && category.name.isAdultCategory) || (only != null && id !in only)) { skipped += category.id; continue }
                     merged[category.id] = id
                     names.putIfAbsent(id, category.name)
                 }
                 for (item in raw.items) {
                     // Sunucu aynı içeriği birkaç kategoride verebilir, listede aynı kimlik iki kez olamaz.
-                    if (item.category in skipped || !known.add(item.id)) continue
+                    if (item.category in skipped || (only != null && item.category !in merged) || !known.add(item.id)) continue
                     items += item.copy(category = merged[item.category] ?: UNCATEGORIZED)
                 }
             }
@@ -77,6 +79,7 @@ class Catalog private constructor(
                 liveSections = if (kind == MediaKind.Live) liveSections(listed, names).map { Section(it.id, it.title, shown(it.items)) } else emptyList(),
                 genres = if (kind == MediaKind.Live) emptyList() else genres(listed, names),
                 newest = listed.filter { it.addedAt > 0 }.sortedByDescending { it.addedAt }.take(60),
+                series = if (kind == MediaKind.Live) emptyList() else FilmSeries.all(shown(listed)),
                 variants = variants,
                 byId = items.associateBy { it.id },
                 searchable = shown(listed).map { it.name.searchKey to it },

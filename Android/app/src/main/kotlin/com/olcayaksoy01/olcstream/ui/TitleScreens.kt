@@ -42,6 +42,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -64,14 +65,22 @@ fun LibraryScreen(app: OlcStreamApp, navigator: Navigator, kind: MediaKind) {
         TopBar(if (kind == MediaKind.Movie) "Filmler" else "Diziler") { BarButton(Icons.Rounded.Search, "Ara") { navigator.open(Page.Search) } }
         if (catalog.isEmpty) { EmptyLibrary(app, navigator, if (kind == MediaKind.Movie) "film" else "dizi"); return@Column }
         LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (catalog.series.isNotEmpty()) item("seriler") { Box(Modifier.bleed(16.dp)) { SeriesShelf(catalog.series, kind, navigator, first = catalog.genres.isEmpty()) } }
             if (catalog.genres.isNotEmpty()) {
                 item("turler") { ListTitle("Türler") }
                 items(catalog.genres, key = { "tur" + it.id }) { CountRow(it.title, it.items.size, first = it === catalog.genres.first()) { navigator.open(Page.Shelf(kind, ShelfKind.Genre, it.id, it.title)) } }
             }
             item("kategoriler") { ListTitle("Kategoriler") }
-            items(catalog.sections, key = { "kategori" + it.id }) { CountRow(it.title, it.items.size, first = catalog.genres.isEmpty() && it === catalog.sections.first()) { navigator.open(Page.Shelf(kind, ShelfKind.Category, it.id, it.title)) } }
+            items(catalog.sections, key = { "kategori" + it.id }) { CountRow(it.title, it.items.size, first = catalog.genres.isEmpty() && catalog.series.isEmpty() && it === catalog.sections.first()) { navigator.open(Page.Shelf(kind, ShelfKind.Category, it.id, it.title)) } }
         }
     }
+}
+
+/** Listenin yan boşluğunu aşar, yana kayan satırlar ekranın kenarına kadar uzanır. */
+fun Modifier.bleed(by: androidx.compose.ui.unit.Dp) = layout { measurable, constraints ->
+    val extra = (by * 2).roundToPx()
+    val placeable = measurable.measure(constraints.copy(minWidth = 0, maxWidth = constraints.maxWidth + extra))
+    layout(constraints.maxWidth, placeable.height) { placeable.place(-extra / 2, 0) }
 }
 
 @Composable

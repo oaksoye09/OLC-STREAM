@@ -8,17 +8,21 @@ import com.olcayaksoy01.olcstream.core.Catalog
 import com.olcayaksoy01.olcstream.core.CatalogFile
 import com.olcayaksoy01.olcstream.core.Details
 import com.olcayaksoy01.olcstream.core.Http
+import com.olcayaksoy01.olcstream.core.LiveGroup
 import com.olcayaksoy01.olcstream.core.M3u
 import com.olcayaksoy01.olcstream.core.MediaItem
 import com.olcayaksoy01.olcstream.core.MediaKind
+import com.olcayaksoy01.olcstream.core.PhoneBackup
 import com.olcayaksoy01.olcstream.core.Programme
 import com.olcayaksoy01.olcstream.core.RadioStation
 import com.olcayaksoy01.olcstream.core.RawCatalog
 import com.olcayaksoy01.olcstream.core.SourceException
 import com.olcayaksoy01.olcstream.core.Xtream
 import java.io.File
+import java.io.IOException
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
+import kotlin.random.Random
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -35,9 +39,11 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.Transient
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
+import okio.ByteString.Companion.encodeUtf8
 
 /** Yarım kalan film veya bölüm. Dizide `item` dizinin kendisidir. */
 @Serializable
@@ -59,6 +65,48 @@ data class Settings(
     /** `null`: cihazın televizyon olup olmadığına bakılır. */
     val isTv: Boolean? = null,
 )
+
+enum class OrderMode(val title: String) { Own("Kendi sıram"), Accounts("İPTV sırası"), Mixed("Karışık") }
+
+/** Canlı'daki kategorilerde kanalların sırası. `first`: başa alınan kanallar, kullanıcının sırasıyla. Her kategori içinden kendininkileri alır. */
+@Serializable
+data class ChannelOrder(val modes: Map<String, OrderMode> = emptyMap(), val first: List<String> = emptyList(), @Transient val seed: Long = Random.nextLong()) {
+    /** Seçim yapılmadıysa kullanıcının dizdiği sıra, o da yoksa hesapların sırası. */
+    fun mode(section: Catalog.Section): OrderMode {
+        val mode = modes[section.id] ?: OrderMode.Own
+        return if (mode == OrderMode.Own && chosen(section.items).isEmpty()) OrderMode.Accounts else mode
+    }
+
+    /** Başa alınanlardan listede bulunanlar. Silinen hesabın kanalı atlanır. */
+    fun chosen(channels: List<MediaItem>): List<MediaItem> {
+        if (first.isEmpty()) return emptyList()
+        val wanted = first.toHashSet()
+        val found = channels.filter { it.id in wanted }.associateBy { it.id }
+        return first.mapNotNull(found::get)
+    }
+
+    fun arranged(section: Catalog.Section): List<MediaItem> = when (mode(section)) {
+        OrderMode.Accounts -> section.items
+        OrderMode.Mixed -> section.items.shuffled(Random(seed))
+        OrderMode.Own -> chosen(section.items).let { chosen -> chosen + chosen.mapTo(HashSet()) { it.id }.let { ids -> section.items.filter { it.id !in ids } } }
+    }
+
+    /** Karışık her seçildiğinde yeni bir sıra gelir. Kullanıcının dizdiği sıra öteki seçimlerde de saklı kalır. */
+    fun using(mode: OrderMode, section: Catalog.Section) = copy(modes = modes + (section.id to mode), seed = Random.nextLong())
+
+    /** Bir kategorinin başa alınanlarını yeniden dizer, ötekilerinkine dokunmaz. */
+    fun arranging(ids: List<String>, removed: String? = null) = copy(first = first.filter { it !in ids && it != removed } + ids)
+}
+
+/** Çocuk modunda görünecek kategoriler ve çıkış şifresinin özeti. */
+@Serializable
+data class ChildMode(val isOn: Boolean = false, val categories: Map<MediaKind, Set<String>> = emptyMap(), val salt: String = "", val code: String = "") {
+    val hasCode get() = code.isNotEmpty()
+    fun opens(text: String) = hasCode && hash(text, salt) == code
+    fun withCode(text: String) = UUID.randomUUID().toString().let { copy(salt = it, code = hash(text, it)) }
+
+    private fun hash(text: String, salt: String) = "$salt$text".encodeUtf8().sha256().hex()
+}
 
 /** Hesaplar, listeler, favoriler ve geçmiş. Uygulama boyunca tektir. */
 class Library private constructor(context: Context) {
@@ -90,6 +138,11 @@ class Library private constructor(context: Context) {
     val favoriteStations: StateFlow<List<RadioStation>> = mutableStations
     private val mutableSettings = MutableStateFlow(readSettings())
     val settings: StateFlow<Settings> = mutableSettings
+
+    private val mutableOrder = MutableStateFlow(stored("kanalSirasi", ChannelOrder.serializer()) ?: ChannelOrder())
+    val order: StateFlow<ChannelOrder> = mutableOrder
+    private val mutableChild = MutableStateFlow(stored("cocukModu", ChildMode.serializer()) ?: ChildMode())
+    val child: StateFlow<ChildMode> = mutableChild
 
     private val raw = ConcurrentHashMap<Pair<String, MediaKind>, RawCatalog>()
     private val rebuilding = Mutex()
@@ -134,12 +187,48 @@ class Library private constructor(context: Context) {
         rebuild()
     }
 
-    suspend fun importAccounts(list: List<Account>): Int {
+    /** iPhone yedeğindekileri buradakilere ekler. Aynı hesap zaten ekliyse yedektekilerin hepsi ona bağlanır. Eklenen hesap sayısını verir. */
+    suspend fun restore(backup: PhoneBackup.Result): Int {
         val known = mutableAccounts.value
-        val new = list.filter { candidate -> known.none { it.id == candidate.id || (it.server == candidate.server && it.username == candidate.username && it.playlist == candidate.playlist) } }
+        val ids = HashMap<String, String>()
+        val new = backup.accounts.filter { candidate ->
+            val same = known.firstOrNull { it.id == candidate.id || (it.server == candidate.server && it.username == candidate.username && it.playlist == candidate.playlist) }
+            ids[candidate.id] = same?.id ?: candidate.id
+            same == null
+        }
+        withContext(Dispatchers.IO) { for (account in new) backup.playlists[account.id]?.let { playlistFile(account.id).writeAtomically(it) } }
         mutableAccounts.update { it + new }
         saveAccounts()
+        refreshing?.join()
         refresh()
+        refreshing?.join()
+
+        fun id(text: String) = ids[text.substringBefore('/')]?.let { it + "/" + text.substringAfter('/') }
+        fun here(item: MediaItem): MediaItem? {
+            val account = ids[item.account] ?: return null
+            if (item.remoteId != 0) return item.copy(id = id(item.id)!!, account = account)
+            // M3U listesindeki adres yedeğe yazılmaz, aynı adlı öğe yeni alınan listede aranır.
+            return raw[account to item.kind]?.items?.firstOrNull { it.name == item.name }
+        }
+        val favorites = backup.favorites.mapNotNull(::here)
+        val recents = backup.recents.mapNotNull(::here)
+        val marks = backup.marks.sortedByDescending { it.watchedAt }.distinctBy { it.item.id }.mapNotNull { mark ->
+            here(mark.item)?.let { Progress(it, mark.position, mark.duration, mark.watchedAt, mark.season, mark.episode) }
+        }
+        mutableFavorites.update { old -> (old + favorites).distinctBy { it.id } }
+        mutableRecents.update { old -> (old + recents).distinctBy { it.id }.take(30) }
+        mutableProgress.update { old -> (old + marks).sortedByDescending { it.watchedAt }.distinctBy { it.item.id }.take(200) }
+        (backup.settings["favoriRadyolar"] as? ByteArray)?.let { decode(it.toString(Charsets.UTF_8), ListSerializer(RadioStation.serializer())) }
+            ?.let { radios -> mutableStations.update { old -> (old + radios).distinctBy { it.id } } }
+        saveHistory()
+
+        val modes = (backup.settings["kanalSiralari"] as? Map<*, *>).orEmpty().entries.mapNotNull { (section, mode) ->
+            val chosen = when (mode) { "own" -> OrderMode.Own; "accounts" -> OrderMode.Accounts; "mixed" -> OrderMode.Mixed; else -> return@mapNotNull null }
+            // Ortak kategorilerin kimliği iPhone'da Türkçe adıdır.
+            (LiveGroup.entries.firstOrNull { it.title == section }?.name ?: section.toString()) to chosen
+        }
+        val first = (backup.settings["filmKanallariBasta"] as? List<*>).orEmpty().mapNotNull { (it as? String)?.let(PhoneBackup::localId)?.let(::id) }
+        arrange { it.copy(modes = modes.toMap() + it.modes, first = (it.first + first).distinct()) }
         return new.size
     }
 
@@ -151,7 +240,7 @@ class Library private constructor(context: Context) {
         mutableProgress.update { list -> list.filter { it.item.account != account.id } }
         saveHistory()
         saveAccounts()
-        withContext(Dispatchers.IO) { MediaKind.entries.forEach { raw.remove(account.id to it); file(account.id, it).delete() } }
+        withContext(Dispatchers.IO) { MediaKind.entries.forEach { raw.remove(account.id to it); file(account.id, it).delete() }; playlistFile(account.id).delete() }
         rebuild()
     }
 
@@ -201,7 +290,9 @@ class Library private constructor(context: Context) {
 
     private suspend fun download(account: Account) = withContext(Dispatchers.IO) {
         if (account.playlist != null) {
-            val lists = Http.fetch(account.playlist) { M3u.read(account.id, it) }
+            val lists = if (account.playlist.startsWith(PhoneBackup.LOCAL_PLAYLIST)) {
+                try { playlistFile(account.id).inputStream().use { M3u.read(account.id, it) } } catch (_: IOException) { throw SourceException("Liste dosyası bulunamadı.") }
+            } else Http.fetch(account.playlist) { M3u.read(account.id, it) }
             for (kind in MediaKind.entries) keep(account, kind, lists[kind] ?: RawCatalog(emptyList(), emptyList()))
             return@withContext
         }
@@ -232,14 +323,16 @@ class Library private constructor(context: Context) {
         withContext(Dispatchers.Default) {
             val accounts = mutableAccounts.value.filter { !it.isHidden }
             val hidesAdult = mutableSettings.value.hidesAdult
+            val child = mutableChild.value
             coroutineScope {
                 for ((kind, flow) in catalogs) launch {
-                    flow.value = Catalog.merge(kind, accounts.mapNotNull { account -> raw[account.id to kind]?.let { account.id to it } }, hidesAdult)
+                    flow.value = Catalog.merge(kind, accounts.mapNotNull { account -> raw[account.id to kind]?.let { account.id to it } }, hidesAdult, if (child.isOn) child.categories[kind].orEmpty() else null)
                 }
             }
         }
     }
 
+    private fun playlistFile(account: String) = File(folder, "liste-$account.m3u")
     private fun file(account: String, kind: MediaKind) = File(folder, "liste-$account-${kind.name}")
 
     suspend fun details(item: MediaItem): Details {
@@ -332,6 +425,20 @@ class Library private constructor(context: Context) {
             .putBoolean("yetiskinGizli", new.hidesAdult).putBoolean("kanalBaslat", new.startsChannel).putBoolean("sonrakiBolum", new.playsNext)
             .apply { new.isTv?.let { putBoolean("televizyon", it) } }.apply()
         if (old.hidesAdult != new.hidesAdult) scope.launch { rebuild() }
+    }
+
+    private fun <T> stored(key: String, serializer: KSerializer<T>): T? = preferences.getString(key, null)?.let { decode(it, serializer) }
+
+    fun arrange(change: (ChannelOrder) -> ChannelOrder) {
+        mutableOrder.update(change)
+        preferences.edit().putString("kanalSirasi", json.encodeToString(ChannelOrder.serializer(), mutableOrder.value)).apply()
+    }
+
+    fun updateChild(change: (ChildMode) -> ChildMode) {
+        val wasOn = mutableChild.value.isOn
+        mutableChild.update(change)
+        preferences.edit().putString("cocukModu", json.encodeToString(ChildMode.serializer(), mutableChild.value)).apply()
+        if (wasOn != mutableChild.value.isOn) scope.launch { rebuild() }
     }
 
     // endregion

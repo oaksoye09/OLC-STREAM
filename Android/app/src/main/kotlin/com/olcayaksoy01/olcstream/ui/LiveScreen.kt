@@ -20,6 +20,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.CalendarViewDay
 import androidx.compose.material.icons.rounded.LiveTv
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
@@ -55,6 +56,7 @@ import com.olcayaksoy01.olcstream.core.LiveGroup
 import com.olcayaksoy01.olcstream.core.MediaItem
 import com.olcayaksoy01.olcstream.core.MediaKind
 import com.olcayaksoy01.olcstream.core.Programme
+import com.olcayaksoy01.olcstream.data.OrderMode
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -87,7 +89,10 @@ fun LiveScreen(app: OlcStreamApp, navigator: Navigator, isFull: Boolean, openWin
     val section = chips.firstOrNull { it.id == navigator.liveSection }
         ?: playingId?.let { id -> catalog.liveSections.firstOrNull { section -> section.items.any { it.id == id } } }
         ?: catalog.liveSections.firstOrNull() ?: chips.firstOrNull()
-    val channels by rememberUpdatedState(section?.items.orEmpty())
+    val order by library.order.collectAsStateWithLifecycle()
+    val isOwnSection = section != null && section.id != FAVORITES && section.id != RECENTS
+    val arranged = remember(section, order) { if (section != null && isOwnSection) order.arranged(section) else section?.items.orEmpty() }
+    val channels by rememberUpdatedState(arranged)
 
     fun step(by: Int) {
         val list = channels
@@ -132,6 +137,7 @@ fun LiveScreen(app: OlcStreamApp, navigator: Navigator, isFull: Boolean, openWin
             if (!showsPlayer) TopBar("Canlı") {
                 if (isRefreshing) CircularProgressIndicator(Modifier.padding(12.dp).width(22.dp).height(22.dp), strokeWidth = 2.dp)
                 else BarButton(Icons.Rounded.Refresh, "Listeleri yenile") { library.refresh() }
+                BarButton(Icons.Rounded.CalendarViewDay, "TV rehberi") { navigator.open(Page.Guide) }
                 BarButton(Icons.Rounded.Search, "Ara") { navigator.open(Page.Search) }
             }
             LazyRow(contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -139,12 +145,12 @@ fun LiveScreen(app: OlcStreamApp, navigator: Navigator, isFull: Boolean, openWin
                     FilterChip(chip.id == section?.id, {
                         if (chip.id != section?.id) {
                             navigator.liveSection = chip.id
-                            if (settings.startsChannel && chip.id != LiveGroup.Radio.name && chip.items.none { it.id == playingId }) app.playback.playChannel(chip.items.first())
+                            if (settings.startsChannel && chip.id != LiveGroup.Radio.name && chip.items.none { it.id == playingId }) app.playback.playChannel((if (chip.id == FAVORITES || chip.id == RECENTS) chip.items else order.arranged(chip)).first())
                         }
                     }, { Text(chip.title + if (chip.id == RECENTS) "" else "  ${chip.items.size}", maxLines = 1) }, Modifier.tvFocus(ChipShape))
                 }
             }
-            if (section == null) EmptyLibrary(app, navigator, "kanal") else ChannelList(app, section, playingId, own) { channel ->
+            if (section == null) EmptyLibrary(app, navigator, "kanal") else ChannelList(app, section.id, arranged, playingId, own, header = if (isOwnSection) ({ OrderChips(app, navigator, section) }) else null) { channel ->
                 // Televizyonda açık kanala bir daha basınca tam ekran olur.
                 if (isTv && channel.id == playingId && play.status != Status.Failed) navigator.isFull = true else app.playback.playChannel(channel)
             }
@@ -167,13 +173,29 @@ fun LiveScreen(app: OlcStreamApp, navigator: Navigator, isFull: Boolean, openWin
 }
 
 @Composable
-private fun ChannelList(app: OlcStreamApp, section: Catalog.Section, playingId: String?, favorites: List<MediaItem>, onOpen: (MediaItem) -> Unit) {
-    val start = section.items.firstOrNull { it.id == playingId } ?: section.items.firstOrNull()
+private fun OrderChips(app: OlcStreamApp, navigator: Navigator, section: Catalog.Section) {
+    val order by app.library.order.collectAsStateWithLifecycle()
+    val mode = order.mode(section)
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        for (choice in OrderMode.entries) FilterChip(mode == choice, {
+            // Seçiliyken yeniden basınca dizme sayfası açılır.
+            if (choice == OrderMode.Own && (mode == choice || order.chosen(section.items).isEmpty())) navigator.open(Page.Arrange(section.id))
+            app.library.arrange { it.using(choice, section) }
+        }, { Text(choice.title, maxLines = 1) }, Modifier.tvFocus(ChipShape))
+    }
+}
+
+@Composable
+private fun ChannelList(
+    app: OlcStreamApp, id: String, channels: List<MediaItem>, playingId: String?, favorites: List<MediaItem>, header: (@Composable () -> Unit)?, onOpen: (MediaItem) -> Unit,
+) {
+    val start = channels.firstOrNull { it.id == playingId } ?: channels.firstOrNull()
     val stars = remember(favorites) { favorites.mapTo(HashSet()) { it.id } }
     // Başka kategoriye geçince liste baştan başlar, açık kanal o kategorideyse ondan.
-    val state = remember(section.id) { androidx.compose.foundation.lazy.LazyListState(section.items.indexOfFirst { it.id == playingId }.coerceAtLeast(0)) }
+    val state = remember(id) { androidx.compose.foundation.lazy.LazyListState(channels.indexOfFirst { it.id == playingId }.let { if (it <= 0) 0 else it + if (header != null) 1 else 0 }) }
     LazyColumn(Modifier.fillMaxSize(), state, PaddingValues(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        items(section.items, key = { it.id }) { channel ->
+        if (header != null) item("sira") { header() }
+        items(channels, key = { it.id }) { channel ->
             ChannelRow(app, channel, channel.id == playingId, channel.id in stars, first = channel === start) { onOpen(channel) }
         }
     }
@@ -223,13 +245,13 @@ private fun ProgrammeCard(app: OlcStreamApp, channel: MediaItem?, programmes: Li
 }
 
 @Composable
-private fun rememberSeconds(): Long {
+fun rememberSeconds(): Long {
     var now by remember { mutableLongStateOf(System.currentTimeMillis() / 1000) }
     LaunchedEffect(Unit) { while (true) { delay(20_000); now = System.currentTimeMillis() / 1000 } }
     return now
 }
 
-private fun hour(seconds: Long): String = SimpleDateFormat("HH:mm", Locale.ROOT).format(Date(seconds * 1000))
+fun hour(seconds: Long): String = SimpleDateFormat("HH:mm", Locale.ROOT).format(Date(seconds * 1000))
 
 /** Hesap yokken ya da hesapta bu türden içerik yokken. */
 @Composable
