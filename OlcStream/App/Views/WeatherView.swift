@@ -349,51 +349,50 @@ struct WeatherView: View {
         let lowest = details.days.map(low).min() ?? 0
         let highest = details.days.map(high).max() ?? 1
         return Section("10 günlük tahmin") {
-            VStack(alignment: .leading, spacing: 14) {
-                DayLines(items: dayItems(details), isColored: isColored, chosen: $chosenDay)
-                if details.days.indices.contains(chosenDay) { chosenDayText(details.days[chosenDay], details) }
-            }
-            .padding(.vertical, 8)
-            .listRowInsets(EdgeInsets(top: 8, leading: 10, bottom: 8, trailing: 10))
-            ForEach(details.days) { day in
-                DisclosureGroup {
-                    ForEach(dayFacts(day, details), id: \.name) { LabeledContent($0.name, value: $0.value) }
-                } label: {
-                    HStack(spacing: 8) {
-                        Text(day.start == details.days.first?.start ? "Bugün" : day.start.formatted(style(details).weekday(.abbreviated)))
-                            .frame(width: 54, alignment: .leading)
-                        Image(systemName: day.weather.symbol).symbolRenderingMode(isColored ? .multicolor : .monochrome).frame(width: 28)
-                        Text((day.chance ?? 0) >= 10 ? "%\(day.chance ?? 0)" : "").font(.caption).foregroundStyle(.cyan).frame(width: 36)
-                        Text(degrees(low(day))).foregroundStyle(.secondary).frame(width: 36, alignment: .trailing)
-                        RangeBar(low: low(day), high: high(day), lowest: lowest, highest: highest)
-                        Text(degrees(high(day))).fontWeight(.semibold).frame(width: 36, alignment: .leading)
-                    }
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
-                    .monospacedDigit()
-                    .accessibilityElement(children: .combine)
-                }
+            DayLines(items: dayItems(details), isColored: isColored, chosen: $chosenDay)
+                .padding(.vertical, 8)
+                .listRowInsets(EdgeInsets(top: 8, leading: 10, bottom: 8, trailing: 10))
+            // Altta yalnızca grafikte seçilen günün bilgileri durur.
+            if let day = details.days.indices.contains(chosenDay) ? details.days[chosenDay] : details.days.first {
+                chosenDayRow(day, details, lowest: lowest, highest: highest)
+                ForEach(dayFacts(day, details), id: \.name) { LabeledContent($0.name, value: $0.value) }
             }
         }
     }
 
-    /// Grafikte seçilen günün özeti.
-    private func chosenDayText(_ day: WeatherDetails.Day, _ details: WeatherDetails) -> some View {
+    private func chosenDayRow(_ day: WeatherDetails.Day, _ details: WeatherDetails, lowest: Double, highest: Double) -> some View {
+        let date = day.start.formatted(style(details).weekday(.wide).day().month(.wide))
         let isToday = day.start == details.days.first?.start
-        let name = isToday ? "Bugün" : day.start.formatted(style(details).weekday(.wide).day().month(.wide))
-        var parts = [day.weather.summary, "\(degrees(low(day))) / \(degrees(high(day)))"]
-        if let chance = day.chance, chance >= 10 { parts.append("yağış %\(chance)") }
-        if let gust = day.gust { parts.append("ani rüzgâr \(Int(gust.rounded())) km/sa") }
-        return VStack(alignment: .leading, spacing: 2) {
-            Text(name).font(.subheadline.weight(.semibold))
-            Text(parts.joined(separator: " · ")).font(.footnote).foregroundStyle(.secondary)
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 10) {
+                Image(systemName: day.weather.symbol).symbolRenderingMode(isColored ? .multicolor : .monochrome).font(.title2).frame(width: 36)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(isToday ? "Bugün, \(date)" : date).font(.headline)
+                    Text(day.weather.summary).font(.subheadline).foregroundStyle(.secondary)
+                }
+            }
+            HStack(spacing: 8) {
+                Text(degrees(low(day))).foregroundStyle(.secondary)
+                RangeBar(low: low(day), high: high(day), lowest: lowest, highest: highest)
+                Text(degrees(high(day))).fontWeight(.semibold)
+            }
+            .monospacedDigit()
         }
-        .padding(.horizontal, 6)
+        .padding(.vertical, 4)
+        .accessibilityElement(children: .combine)
+    }
+
+    /// Üstte hissedilen yazıyorsa gerçek sıcaklık, gerçek yazıyorsa hissedilen.
+    private func feelsText(_ day: WeatherDetails.Day) -> String? {
+        if feels { return "\(degrees(day.low)) / \(degrees(day.high))" }
+        guard let low = day.feelsLow, let high = day.feelsHigh else { return nil }
+        return "\(degrees(low)) / \(degrees(high))"
     }
 
     private func dayFacts(_ day: WeatherDetails.Day, _ details: WeatherDetails) -> [(name: String, value: String)] {
         [
-            ("Hava", day.weather.summary),
+            feelsText(day).map { (feels ? "Gerçek" : "Hissedilen", $0) },
+            day.chance.map { ("Yağış olasılığı", "%\($0)") },
             day.rain.map { ("Yağış", "\($0.formatted(.number.precision(.fractionLength(0...1)))) mm") },
             day.gust.map { ("Ani rüzgâr", "\(Int($0.rounded())) km/sa") },
             day.uv.map { ("En yüksek UV", "\(Int($0.rounded())), \(WeatherDetails.uvLevel($0).lowercased(with: Self.turkish))") },
