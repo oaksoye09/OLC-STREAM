@@ -253,6 +253,7 @@ private struct PlayerSurface: View {
                 .padding(.trailing, screen.isLandscape ? 60 : 20)
                 .padding(.bottom, 100)
         }
+        .overlay { LongWaitNotice(reason: playback.longWait, hasChoices: choices.count > 1).offset(y: 76) }
         .modifier(MutedSubtitles(subtitles: subtitles))
         .onChange(of: about.item, initial: true) { playback.item = about.item }
         // Tam ekrana geçiş bu ekranı yeniden gösterebilir, yayın baştan başlatılmaz.
@@ -349,6 +350,35 @@ private struct PlayerSurface: View {
     }
 }
 
+/// Film uzun süre beklerken yükleme halkasının altında nedeni yazar.
+private struct LongWaitNotice: View {
+    let reason: LongWait.Reason?
+    let hasChoices: Bool
+
+    var body: some View {
+        if let reason {
+            Text(text(of: reason))
+                .font(.footnote.weight(.medium))
+                .foregroundStyle(.white)
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 8)
+                .background(.black.opacity(0.6), in: .rect(cornerRadius: 14))
+                .padding(.horizontal, 30)
+                .allowsHitTesting(false)
+        }
+    }
+
+    private func text(of reason: LongWait.Reason) -> String {
+        var line = "Sunucudan veri gelmiyor."
+        if case .slow(let speed) = reason {
+            let number = speed.formatted(.number.precision(.fractionLength(1)).locale(Locale(identifier: "tr_TR")))
+            line = "İnternet bu video için yavaş: \(number) Mbit/sn."
+        }
+        return hasChoices ? line + " Ayarlar'dan başka sürümünü deneyebilirsin." : line
+    }
+}
+
 /// Canlı görüntü gelene kadar kameranın son fotoğrafı.
 private struct CameraPoster: View {
     let camera: TrafficCamera
@@ -420,6 +450,10 @@ private final class Playback {
     @ObservationIgnored private var resuming: Task<Void, Never>?
     /// Açık oynatıcıya inen veri.
     @ObservationIgnored private var arriving = ArrivingData()
+    @ObservationIgnored private var waiting = LongWait()
+    @ObservationIgnored private var shownTime = 0.0
+    /// Video uzun süredir bekliyorsa nedeni.
+    private(set) var longWait: LongWait.Reason?
     @ObservationIgnored private var statusObservation: NSKeyValueObservation?
     @ObservationIgnored private var pauseObservation: NSKeyValueObservation?
     @ObservationIgnored private var pauseDelay: Task<Void, Never>?
@@ -548,6 +582,7 @@ private final class Playback {
         lastPosition = position
         hasStarted = true
         failure = nil
+        (waiting, longWait) = (LongWait(), nil)
         self.url = url
         recovery?.cancel()
         recovery = nil
@@ -652,6 +687,18 @@ private final class Playback {
         }
     }
 
+    /// Görüntü ilerlemiyorsa beklemeyi sayar.
+    private func noteWaiting() {
+        let time = embedded?.time ?? player.currentTime().seconds
+        let now = time.isFinite ? time : 0
+        let isResting = embedded.map { $0.phase == .paused || $0.phase == .ended }
+            ?? (player.timeControlStatus == .paused && player.currentItem?.status == .readyToPlay)
+        let isWaiting = now == shownTime && !isResting && !isCamera && failure == nil && !TVOutput.shared.isOn
+        shownTime = now
+        waiting.note(isWaiting: isWaiting, bytes: arriving.latest)
+        if longWait != waiting.reason { longWait = waiting.reason }
+    }
+
     /// Hata vermeden donan video 20 saniye sonra yeniden bağlanır. Veri geliyorsa bir dakika beklenir, inen boşa gitmesin.
     private func watchClock() {
         watch?.cancel()
@@ -661,6 +708,7 @@ private final class Playback {
             while (try? await Task.sleep(for: .seconds(1))) != nil {
                 guard let self else { return }
                 arriving.note(counter: NetworkCounter.received)
+                noteWaiting()
                 let isPaused = embedded.map { $0.phase == .paused } ?? (player.timeControlStatus == .paused)
                 guard hasPlayed, !isCamera, !isPaused, !TVOutput.shared.isOn else {
                     still = 0
