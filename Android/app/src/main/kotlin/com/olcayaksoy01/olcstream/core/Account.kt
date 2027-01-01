@@ -24,6 +24,7 @@ data class Account(
 ) {
     val type get() = AccountType.of(kind)
     val isXtream get() = playlist == null && kind == null
+    val isAddon get() = type == AccountType.Addon
     val typeTitle get() = type?.title ?: if (isXtream) "Xtream hesabı" else "M3U listesi"
 
     /** Parolanın günlüklere düşmesini önler. */

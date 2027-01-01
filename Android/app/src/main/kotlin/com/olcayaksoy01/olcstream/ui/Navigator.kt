@@ -1,12 +1,11 @@
 package com.olcayaksoy01.olcstream.ui
-
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Explore
 import androidx.compose.material.icons.outlined.Home
-import androidx.compose.material.icons.outlined.Tv
-import androidx.compose.material.icons.outlined.Theaters
 import androidx.compose.material.icons.outlined.Radio
 import androidx.compose.material.icons.outlined.SportsSoccer
+import androidx.compose.material.icons.outlined.Theaters
+import androidx.compose.material.icons.outlined.Tv
 import androidx.compose.material.icons.outlined.VideoLibrary
 import androidx.compose.material.icons.outlined.Videocam
 import androidx.compose.runtime.getValue
@@ -19,9 +18,10 @@ import com.olcayaksoy01.olcstream.core.MediaItem
 import com.olcayaksoy01.olcstream.core.MediaKind
 import com.olcayaksoy01.olcstream.core.OfficialChannel
 import com.olcayaksoy01.olcstream.core.Platform
+import com.olcayaksoy01.olcstream.core.Profile
+import com.olcayaksoy01.olcstream.core.SportsMatch
 import com.olcayaksoy01.olcstream.core.TitleInfo
 import com.olcayaksoy01.olcstream.core.TitleShelf
-import com.olcayaksoy01.olcstream.core.SportsMatch
 import com.olcayaksoy01.olcstream.core.TrafficCamera
 import com.olcayaksoy01.olcstream.core.WebVideo
 import com.olcayaksoy01.olcstream.core.WebVideoList
@@ -96,6 +96,15 @@ sealed interface Page {
     data class AddAccount(val editing: String? = null) : Page
     data class AccountInfo(val id: String) : Page
     data object Import : Page
+    data object Accounts : Page
+    data object Addons : Page
+    data object Players : Page
+    data object Subtitles : Page
+    data object HomeSettings : Page
+    data object Accessibility : Page
+    data object About : Page
+    data object Profiles : Page
+    data class ProfileEdit(val profile: Profile) : Page
     data object Backup : Page
     data object Appearance : Page
     data object Icons : Page

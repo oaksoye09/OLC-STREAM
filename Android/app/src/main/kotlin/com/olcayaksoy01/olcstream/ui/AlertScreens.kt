@@ -273,6 +273,7 @@ fun CategoriesScreen(app: OlcStreamApp, navigator: Navigator) {
         if (asks) UnlockDialog(app) { asks = false }
         return
     }
+    val settings by library.settings.collectAsStateWithLifecycle()
     Column(Modifier.fillMaxSize()) {
         TopBar("Kategoriler", navigator::back)
         LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -290,6 +291,7 @@ fun CategoriesScreen(app: OlcStreamApp, navigator: Navigator) {
                             OutlinedButton({ library.setUnlocked(false) }, Modifier.fillMaxWidth().tvFocus(CircleShape)) { Text("Şimdi kilitle") }
                             TextButton({ library.updateRules { it.copy(locked = emptyMap(), code = "", salt = "") } }, Modifier.fillMaxWidth().tvFocus(CircleShape)) { Text("Bütün kilitleri ve şifreyi kaldır", color = MaterialTheme.colorScheme.error) }
                         }
+                        SwitchRow("Yetişkin kategorilerini gizle", settings.hidesAdult) { on -> library.update { it.copy(hidesAdult = on) } }
                         Hint("Gizlenen kategori hiçbir yerde görünmez. Kilitlenen, şifre girilene kadar gizlenir. Değiştirmek için kategoriye bas.")
                     } else Hint("Canlı'nın üstünde yana kayan kategorilerin sırası. Taşımak için birine bas.")
                     Field(query, { query = it }, "Kategori ara")

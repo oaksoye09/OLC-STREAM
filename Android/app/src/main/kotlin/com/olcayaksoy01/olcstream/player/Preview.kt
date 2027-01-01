@@ -6,6 +6,7 @@ import com.olcayaksoy01.olcstream.core.MediaKind
 import com.olcayaksoy01.olcstream.core.MediaServer
 import com.olcayaksoy01.olcstream.core.Pace
 import com.olcayaksoy01.olcstream.core.SourceException
+import com.olcayaksoy01.olcstream.isSmall
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -37,6 +38,8 @@ class Preview(private val app: OlcStreamApp) {
             delay(900)
             // Zayıf televizyonda çözücünün açılması gezinmeye denk gelmesin.
             while (Pace.isBusy(2_000_000_000L)) delay(100)
+            // Önceki kartın çözücüsü bütünüyle kapanmadan yenisi açılmaz. İkisinin birden açılması televizyonun video çipini zorlar.
+            releasing?.join()
             mutableState.value = State(item.id)
             if (app.playback.state.value.isOn) return@launch
             val address = try { address(item) } catch (_: SourceException) { null }
@@ -92,6 +95,7 @@ class Preview(private val app: OlcStreamApp) {
 
     /** Kapanan oynatıcı. Görüntüsü, çözücü arkada durana kadar ekranda saydam kalır: hemen kaldırılırsa ekran çözücüyü bekler ve donar. */
     private var closing: Engine? = null
+    private var releasing: Job? = null
 
     fun stop() {
         work?.cancel()
@@ -101,11 +105,14 @@ class Preview(private val app: OlcStreamApp) {
         if (old == null) { if (closing == null) mutableState.value = null; return }
         closing = old
         mutableState.value = mutableState.value?.copy(isPlaying = false)
-        app.library.scope.launch {
+        val before = releasing
+        releasing = app.library.scope.launch {
+            before?.join()
             old.close()
             delay(350)
             if (closing === old) { closing = null; if (mutableState.value?.engine === old) mutableState.value = null }
             old.release()
+            if (app.isSmall) delay(SETTLE)
         }
     }
 
@@ -115,9 +122,14 @@ class Preview(private val app: OlcStreamApp) {
         wanted = null
         closing = null
         mutableState.value = null
-        val old = engine ?: return
+        val old = engine
         engine = null
+        // Karttan filme geçerken sayfa kapanmış, oynatıcı arkada kapanıyor olabilir. Bitmeden yenisi açılmaz.
+        if (old == null) { releasing?.join(); return }
         old.close()
         old.release()
+        if (app.isSmall) delay(SETTLE)
     }
+
+    private companion object { /** Zayıf televizyonda çipin çözücüyü bırakması için. */ const val SETTLE = 250L }
 }

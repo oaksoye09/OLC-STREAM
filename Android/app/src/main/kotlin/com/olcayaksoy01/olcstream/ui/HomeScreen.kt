@@ -21,13 +21,17 @@ import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.VideoLibrary
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -48,6 +52,7 @@ import com.olcayaksoy01.olcstream.core.MediaItem
 import com.olcayaksoy01.olcstream.core.MediaKind
 import com.olcayaksoy01.olcstream.core.Platform
 import com.olcayaksoy01.olcstream.core.TitleShelf
+import com.olcayaksoy01.olcstream.data.Progress
 
 @Composable
 fun HomeScreen(app: OlcStreamApp, navigator: Navigator) {
@@ -175,13 +180,19 @@ fun HomeScreen(app: OlcStreamApp, navigator: Navigator) {
                     }
                 }
                 HomeRow.Continue.name -> if (unfinished.isNotEmpty()) item("devam") {
+                    var removed by remember { mutableStateOf<Progress?>(null) }
+                    removed?.let { entry ->
+                        AlertDialog(
+                            { removed = null }, title = { Text("Listeden çıkarılsın mı?") }, text = { Text("${entry.item.name} için kaldığın yer silinir.") },
+                            confirmButton = { TextButton({ removed = null; library.forget(entry) }) { Text("Çıkar") } }, dismissButton = { TextButton({ removed = null }) { Text("Vazgeç") } })
+                    }
                     Column {
                         ShelfHeader("İzlemeye devam et") { HistoryButton(app, listOf(MediaKind.Movie, MediaKind.Series)) }
                         LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             itemsIndexed(unfinished, key = { _, entry -> entry.item.id }) { index, entry ->
                                 Poster(
                                     entry.item, Modifier.width(LocalLook.current.posters.width.dp), entry.fraction, entry.episode?.let { "${entry.season}. sezon $it. bölüm" } ?: "${clock(entry.duration - entry.position)} kaldı",
-                                    onLongClick = { library.forget(entry) }, first = row == start && index == 0) { navigator.open(entry.item) }
+                                    onLongClick = { removed = entry }, first = row == start && index == 0) { navigator.open(entry.item) }
                             }
                         }
                     }

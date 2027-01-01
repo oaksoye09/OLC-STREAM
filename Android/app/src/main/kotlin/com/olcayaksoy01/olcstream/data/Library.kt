@@ -17,7 +17,6 @@ import com.olcayaksoy01.olcstream.core.FilmFeed
 import com.olcayaksoy01.olcstream.core.Front
 import com.olcayaksoy01.olcstream.core.Gathered
 import com.olcayaksoy01.olcstream.core.HomeDesign
-import com.olcayaksoy01.olcstream.core.ScreenDesign
 import com.olcayaksoy01.olcstream.core.Http
 import com.olcayaksoy01.olcstream.core.IconPace
 import com.olcayaksoy01.olcstream.core.LiveGroup
@@ -28,12 +27,14 @@ import com.olcayaksoy01.olcstream.core.MediaServer
 import com.olcayaksoy01.olcstream.core.Pace
 import com.olcayaksoy01.olcstream.core.Palette
 import com.olcayaksoy01.olcstream.core.PhoneBackup
+import com.olcayaksoy01.olcstream.core.Profile
 import com.olcayaksoy01.olcstream.core.Programme
 import com.olcayaksoy01.olcstream.core.Quiet
 import com.olcayaksoy01.olcstream.core.QuietKey
 import com.olcayaksoy01.olcstream.core.RadioStation
 import com.olcayaksoy01.olcstream.core.RawCatalog
 import com.olcayaksoy01.olcstream.core.Recents
+import com.olcayaksoy01.olcstream.core.ScreenDesign
 import com.olcayaksoy01.olcstream.core.SecureDns
 import com.olcayaksoy01.olcstream.core.SourceException
 import com.olcayaksoy01.olcstream.core.Xtream
@@ -216,6 +217,11 @@ class Library private constructor(context: Context) {
     /** Hesabın adı ve son yenilemede alınan hata. */
     val problems = MutableStateFlow<Map<String, String>>(emptyMap())
 
+    private val mutableProfiles = MutableStateFlow(Profile.complete(stored("profiller", ListSerializer(Profile.serializer())).orEmpty()))
+    val profiles: StateFlow<List<Profile>> = mutableProfiles
+    private val mutableProfile = MutableStateFlow(preferences.getString("acikProfil", null).let { id -> mutableProfiles.value.firstOrNull { it.id == id } ?: mutableProfiles.value.first { it.isMain } })
+    /** Açık profil. */
+    val profile: StateFlow<Profile> = mutableProfile
     private val mutableFavorites = MutableStateFlow<List<MediaItem>>(emptyList())
     val favorites: StateFlow<List<MediaItem>> = mutableFavorites
     private val mutableRecents = MutableStateFlow<List<MediaItem>>(emptyList())
@@ -295,18 +301,17 @@ class Library private constructor(context: Context) {
     private val downloads = Semaphore(if (isSmall) 1 else 8)
     private val rebuilding = Mutex()
     private var refreshing: Job? = null
+    private val historyLock = Mutex()
+    /** Diske son yazılan listeler, dosya adıyla. */
+    private val written = HashMap<String, List<*>>()
 
     init {
         if (isSmall) Pace.folder = context.cacheDir
         // 1.0.21.17 ve öncesinin özetleri.
         for (kind in MediaKind.entries) File(folder, "ozet-${kind.name}").delete()
-        mutableFavorites.value = readList("favoriler", MediaItem.serializer())
-        mutableRecents.value = readList("sonKanallar", MediaItem.serializer())
-        recentTimes = readList("sonKanalZamanlari", Mark.serializer()).associate { it.key to it.at }
+        readHistory()
         scope.launch { while (true) { delay(1); expireRecents(); delay(5 * 60_000) } }
-        mutableProgress.value = readList("ilerleme", Progress.serializer())
         mutableStations.value = readList("radyolar", RadioStation.serializer())
-        mutableMarks.value = readList("izlenenler", Mark.serializer()).associate { it.key to it.at }
         scope.launch {
             withContext(Dispatchers.IO) {
                 // Yüz binlerce kaydın okunması zayıf televizyonda uzun sürer, ana sayfa son hâliyle hemen açılır.
@@ -339,6 +344,61 @@ class Library private constructor(context: Context) {
             refreshIfStale()
         }
     }
+
+    // region Profiller
+
+    /** Açık profilin favorileri ve izledikleri. */
+    private fun readHistory() {
+        val profile = mutableProfile.value
+        mutableFavorites.value = readList(profile.file("favoriler"), MediaItem.serializer())
+        mutableRecents.value = readList(profile.file("sonKanallar"), MediaItem.serializer())
+        recentTimes = readList(profile.file("sonKanalZamanlari"), Mark.serializer()).associate { it.key to it.at }
+        mutableProgress.value = readList(profile.file("ilerleme"), Progress.serializer())
+        mutableMarks.value = readList(profile.file("izlenenler"), Mark.serializer()).associate { it.key to it.at }
+    }
+
+    /** Favorileri ve izlenenleri seçilen kişininkilerle değiştirir. */
+    suspend fun openProfile(id: String) = withContext(Dispatchers.IO) {
+        historyLock.withLock {
+            val new = mutableProfiles.value.firstOrNull { it.id == id } ?: return@withLock
+            if (new.id == mutableProfile.value.id) return@withLock
+            writeHistory()
+            mutableProfile.value = new
+            preferences.edit().putString("acikProfil", id).apply()
+            readHistory()
+            // Bu arada kaldırılan hesapların kayıtları açılmaz.
+            val known = mutableAccounts.value.map { it.id }.toSet()
+            if (isReady.value) {
+                mutableFavorites.update { list -> list.filter { it.account in known } }
+                mutableRecents.update { list -> list.filter { it.account in known } }
+                mutableProgress.update { list -> list.filter { it.item.account in known } }
+            }
+        }
+        expireRecents()
+    }
+
+    fun save(profile: Profile) {
+        mutableProfiles.update { list -> if (list.any { it.id == profile.id }) list.map { if (it.id == profile.id) profile else it } else list + profile }
+        if (mutableProfile.value.id == profile.id) mutableProfile.value = profile
+        preferences.edit().putString("profiller", json.encodeToString(ListSerializer(Profile.serializer()), mutableProfiles.value)).apply()
+    }
+
+    /** Favorileri ve izledikleriyle birlikte siler. */
+    fun delete(profile: Profile) = scope.launch {
+        if (profile.isMain) return@launch
+        if (mutableProfile.value.id == profile.id) openProfile(Profile.MAIN)
+        mutableProfiles.update { list -> list.filter { it.id != profile.id } }
+        preferences.edit().putString("profiller", json.encodeToString(ListSerializer(Profile.serializer()), mutableProfiles.value)).apply()
+        withContext(Dispatchers.IO) { historyLock.withLock { for (name in listOf("favoriler", "sonKanallar", "sonKanalZamanlari", "ilerleme", "izlenenler")) { written.remove(profile.file(name)); File(folder, profile.file(name) + ".json").delete() } } }
+    }
+
+    var asksProfile: Boolean
+        get() = preferences.getBoolean("profilSor", false)
+        set(value) = preferences.edit().putBoolean("profilSor", value).apply()
+    /** "Açılışta profil sor" açıkken bu açılışta henüz seçilmedi. */
+    val isChoosingProfile = MutableStateFlow(asksProfile && mutableProfiles.value.size > 1)
+
+    // endregion
 
     /** Ekranda yayın var mı. */
     var isWatching: () -> Boolean = { false }
@@ -388,6 +448,21 @@ class Library private constructor(context: Context) {
             // M3U listesindeki adres yedeğe yazılmaz, aynı adlı öğe yeni alınan listede aranır.
             return lists.getOrPut(account to item.kind) { CatalogFile.read(file(account, item.kind), account)?.items.orEmpty().associateBy { it.name } }[item.name]
         }
+        // Yedeğin asıl kayıtları ilk profilindir.
+        val opened = mutableProfile.value.id
+        openProfile(Profile.MAIN)
+        fun progress(marks: List<PhoneBackup.Mark>) = marks.sortedByDescending { it.watchedAt }.distinctBy { it.item.id }.mapNotNull { mark -> here(mark.item)?.let { Progress(it, mark.position, mark.duration, mark.watchedAt, mark.season, mark.episode) } }
+        for (entry in backup.profiles) {
+            if (mutableProfiles.value.any { it.id == entry.profile.id } || Profile.complete(listOf(entry.profile)).none { it.id == entry.profile.id }) continue
+            withContext(Dispatchers.IO) { historyLock.withLock {
+                writeList(entry.profile.file("favoriler"), MediaItem.serializer(), entry.favorites.mapNotNull(::here))
+                writeList(entry.profile.file("sonKanallar"), MediaItem.serializer(), entry.recents.mapNotNull(::here))
+                writeList(entry.profile.file("ilerleme"), Progress.serializer(), progress(entry.marks))
+                writeList(entry.profile.file("izlenenler"), Mark.serializer(), entry.marks.filter { it.isOver }.mapNotNull { mark -> here(mark.item)?.let { Mark(markKey(it, mark.season, mark.episode), mark.watchedAt) } }.distinctBy { it.key })
+            } }
+            save(entry.profile)
+        }
+        (backup.settings["profilSor"] as? Boolean)?.let { asksProfile = it }
         val favorites = backup.favorites.mapNotNull(::here)
         val recents = backup.recents.mapNotNull(::here)
         val marks = backup.marks.sortedByDescending { it.watchedAt }.distinctBy { it.item.id }.mapNotNull { mark ->
@@ -400,7 +475,7 @@ class Library private constructor(context: Context) {
             ?.let { radios -> mutableStations.update { old -> (old + radios).distinctBy { it.id } } }
         saveHistory()
 
-        mutableMarks.update { old -> backup.marks.filter { it.duration > 0 && it.position >= it.duration * 0.93 }.mapNotNull { mark -> here(mark.item)?.let { markKey(it, mark.season, mark.episode) to mark.watchedAt } }.toMap() + old }
+        mutableMarks.update { old -> backup.marks.filter { it.isOver }.mapNotNull { mark -> here(mark.item)?.let { markKey(it, mark.season, mark.episode) to mark.watchedAt } }.toMap() + old }
         saveHistory()
 
         fun rules(key: String) = (backup.settings[key] as? Map<*, *>).orEmpty().entries.mapNotNull { (kind, list) ->
@@ -427,6 +502,7 @@ class Library private constructor(context: Context) {
         }
         val first = (backup.settings["filmKanallariBasta"] as? List<*>).orEmpty().mapNotNull { (it as? String)?.let(PhoneBackup::localId)?.let(::id) }
         arrange { it.copy(modes = modes.toMap() + it.modes, first = (it.first + first).distinct()) }
+        openProfile(opened)
         return new.size
     }
 
@@ -697,8 +773,10 @@ class Library private constructor(context: Context) {
     /** Aynı içerik birkaç hesapta varsa önce üsttekinden açılır. */
     fun move(account: Account, by: Int) = scope.launch {
         mutableAccounts.update { list ->
+            // Hesaplar ve eklentiler kendi aralarında sıralanır.
+            val own = list.indices.filter { list[it].isAddon == account.isAddon }
             val from = list.indexOfFirst { it.id == account.id }
-            val to = (from + by).coerceIn(list.indices)
+            val to = own.getOrNull(own.indexOf(from) + by) ?: from
             if (from < 0 || from == to) list else list.toMutableList().apply { add(to, removeAt(from)) }
         }
         saveAccounts()
@@ -711,23 +789,19 @@ class Library private constructor(context: Context) {
         saveHistory()
     }
 
-    private val historyLock = Mutex()
+    private fun saveHistory() { scope.launch(Dispatchers.IO) { historyLock.withLock { writeHistory() } } }
 
-    private fun saveHistory() {
-        scope.launch(Dispatchers.IO) {
-            historyLock.withLock {
-                writeList("favoriler", MediaItem.serializer(), mutableFavorites.value)
-                writeList("sonKanallar", MediaItem.serializer(), mutableRecents.value)
-                writeList("sonKanalZamanlari", Mark.serializer(), recentTimes.map { Mark(it.key, it.value) })
-                writeList("ilerleme", Progress.serializer(), mutableProgress.value)
-                writeList("radyolar", RadioStation.serializer(), mutableStations.value)
-                writeList("izlenenler", Mark.serializer(), mutableMarks.value.map { Mark(it.key, it.value) })
-            }
-        }
+    private fun writeHistory() {
+        val profile = mutableProfile.value
+        writeList(profile.file("favoriler"), MediaItem.serializer(), mutableFavorites.value)
+        writeList(profile.file("sonKanallar"), MediaItem.serializer(), mutableRecents.value)
+        writeList(profile.file("sonKanalZamanlari"), Mark.serializer(), recentTimes.map { Mark(it.key, it.value) })
+        writeList(profile.file("ilerleme"), Progress.serializer(), mutableProgress.value)
+        writeList(profile.file("izlenenler"), Mark.serializer(), mutableMarks.value.map { Mark(it.key, it.value) })
+        writeList("radyolar", RadioStation.serializer(), mutableStations.value)
     }
 
     /** İzlerken konum on saniyede bir yazılır. Değişmeyen listeler diski ve filmi boşuna meşgul etmesin. */
-    private val written = HashMap<String, List<*>>()
     private fun <T> writeList(name: String, serializer: KSerializer<T>, list: List<T>) {
         if (written[name] == list) return
         File(folder, "$name.json").writeAtomically(json.encodeToString(ListSerializer(serializer), list).toByteArray())

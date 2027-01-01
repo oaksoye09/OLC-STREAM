@@ -25,6 +25,8 @@ object PhoneBackup {
     private const val SALT = 16
     private const val NONCE = 12
 
+    class Person(val profile: Profile, val favorites: List<MediaItem>, val recents: List<MediaItem>, val marks: List<Mark>)
+
     class Result(
         val accounts: List<Account>, /** Android'de henüz açılmayan hesap türleri (Plex, Stalker…). */ val skipped: Int,
         val favorites: List<MediaItem> = emptyList(), val recents: List<MediaItem> = emptyList(), val marks: List<Mark> = emptyList(),
@@ -32,10 +34,13 @@ object PhoneBackup {
         val playlists: Map<String, ByteArray> = emptyMap(),
         /** iPhone'daki ayarlar, oradaki adlarıyla: metin, sayı, doğru/yanlış, liste, sözlük veya ham veri. */
         val settings: Map<String, Any> = emptyMap(),
+        /** İlk profilin dışındakiler. */ val profiles: List<Person> = emptyList(),
     )
 
     /** İzlenen film veya bölüm. Süreler milisaniyedir. */
-    class Mark(val item: MediaItem, val season: Int?, val episode: Int?, val position: Long, val duration: Long, val watchedAt: Long)
+    class Mark(val item: MediaItem, val season: Int?, val episode: Int?, val position: Long, val duration: Long, val watchedAt: Long) {
+        /** Sonuna kadar izlendi. */ val isOver get() = duration > 0 && position >= duration * 0.93
+    }
 
     fun isBackup(data: ByteArray) = data.size > signature.size && data.copyOf(signature.size).contentEquals(signature)
 
@@ -98,7 +103,16 @@ object PhoneBackup {
                 else -> null
             }
         }
-        val marks = ((body["progress"] as? JsonObject)?.get("entries") as? JsonObject)?.values.orEmpty().mapNotNull { value ->
+        return Result(
+            accounts, entries.size - accounts.size, items(body, "favorites"), items(body, "recents"), marks(body["progress"]), playlists,
+            body.text("settings")?.let(::base64)?.let(PropertyList::read).orEmpty(),
+            (body["profiles"] as? JsonArray).orEmpty().mapNotNull { entry ->
+                val (profile, library) = ((entry as? JsonObject)?.child("profile") ?: return@mapNotNull null) to (entry.child("library") ?: return@mapNotNull null)
+                Person(Profile(profile.text("id") ?: return@mapNotNull null, profile.text("name") ?: "Profil", profile.text("emoji") ?: "😀", profile.integer("color")?.toInt() ?: 0), items(library, "favorites"), items(library, "recents"), marks(entry["progress"]))
+            })
+    }
+
+    private fun marks(progress: JsonElement?): List<Mark> = ((progress as? JsonObject)?.get("entries") as? JsonObject)?.values.orEmpty().mapNotNull { value ->
             val entry = value as? JsonObject ?: return@mapNotNull null
             val item = (entry["item"] as? JsonObject)?.let(::item) ?: return@mapNotNull null
             val episode = entry["episode"] as? JsonObject
@@ -106,10 +120,6 @@ object PhoneBackup {
                 item, episode?.integer("season")?.toInt(), episode?.integer("number")?.toInt(), milliseconds(entry, "position"), milliseconds(entry, "length"),
                 milliseconds(entry, "date") + APPLE_EPOCH * 1000)
         }
-        return Result(
-            accounts, entries.size - accounts.size, items(body, "favorites"), items(body, "recents"), marks, playlists,
-            body.text("settings")?.let(::base64)?.let(PropertyList::read).orEmpty())
-    }
 
     private fun milliseconds(record: JsonObject, key: String) = ((record.text(key)?.toDoubleOrNull() ?: 0.0) * 1000).toLong()
 

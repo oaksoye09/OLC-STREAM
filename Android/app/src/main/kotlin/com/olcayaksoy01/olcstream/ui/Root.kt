@@ -128,6 +128,8 @@ fun Root(app: OlcStreamApp, navigator: Navigator, isInWindow: Boolean, openWindo
         VideoSurface(app.playback, Modifier.fillMaxSize().background(Color.Black))
         return
     }
+    val isChoosing by app.library.isChoosingProfile.collectAsStateWithLifecycle()
+    if (isChoosing && !child.isOn) { ProfileChooser(app); return }
     if (isWatchingTitle) {
         menu.place = null
         BackHandler { app.playback.stop() }
@@ -260,6 +262,15 @@ private fun Content(app: OlcStreamApp, navigator: Navigator, holder: SaveableSta
             is Page.AccountInfo -> AccountScreen(app, navigator, page.id)
             Page.Import -> ImportScreen(app, navigator)
             Page.Backup -> BackupScreen(app, navigator)
+            Page.Accounts -> AccountsScreen(app, navigator)
+            Page.Addons -> AddonsScreen(app, navigator)
+            Page.Players -> PlayersScreen(app, navigator)
+            Page.Subtitles -> SubtitlesScreen(app, navigator)
+            Page.HomeSettings -> HomeSettingsScreen(app, navigator)
+            Page.Accessibility -> AccessibilityScreen(app, navigator)
+            Page.About -> AboutScreen(navigator)
+            Page.Profiles -> ProfilesScreen(app, navigator)
+            is Page.ProfileEdit -> ProfileEditScreen(app, navigator, page.profile)
             Page.Appearance -> AppearanceScreen(app, navigator)
             Page.Icons -> IconsScreen(app, navigator)
             Page.SceneryKeys -> SceneryKeysScreen(app, navigator)

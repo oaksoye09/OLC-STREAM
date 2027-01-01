@@ -176,8 +176,8 @@ class Extras(context: Context, private val library: Library) {
         var clientId: String get() = preferences.getString("traktKimlik", null).orEmpty(); set(value) = preferences.edit().putString("traktKimlik", value.trim()).apply()
         var sends: Boolean get() = preferences.getBoolean("traktGonder", true); set(value) = preferences.edit().putBoolean("traktGonder", value).apply()
         var takes: Boolean get() = preferences.getBoolean("traktOku", true); set(value) = preferences.edit().putBoolean("traktOku", value).apply()
-        val reports get() = mutableTokens.value != null && sends
-        val reads get() = mutableTokens.value != null && takes
+        val reports get() = mutableTokens.value != null && sends && library.profile.value.isMain
+        val reads get() = mutableTokens.value != null && takes && library.profile.value.isMain
         private val client get() = Trakt(clientId)
         private var signIn: Job? = null
         private val queue = Mutex()

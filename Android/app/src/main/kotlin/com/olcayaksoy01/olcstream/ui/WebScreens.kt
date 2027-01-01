@@ -1,5 +1,4 @@
 package com.olcayaksoy01.olcstream.ui
-
 import android.annotation.SuppressLint
 import android.content.ActivityNotFoundException
 import android.content.Intent
@@ -50,6 +49,7 @@ import com.olcayaksoy01.olcstream.app
 import com.olcayaksoy01.olcstream.core.FilmFeed
 import com.olcayaksoy01.olcstream.core.WebVideo
 import com.olcayaksoy01.olcstream.core.WebVideoList
+import kotlinx.coroutines.delay
 
 private fun android.content.Context.openOutside(address: String) {
     try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(address)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: ActivityNotFoundException) {}
@@ -64,7 +64,7 @@ fun WebPlayerScreen(navigator: Navigator, video: WebVideo, list: WebVideoList) {
     val isFull = LocalIsTv.current || LocalConfiguration.current.let { it.screenWidthDp > it.screenHeightDp }
     val player: @Composable (Modifier) -> Unit = { modifier ->
         Box(modifier.background(Color.Black), Alignment.Center) {
-            YouTubePlayer(video, showsControls = !list.isLive) { hasFailed = true }
+            if (!hasFailed) YouTubePlayer(video, showsControls = !list.isLive) { hasFailed = true }
             if (hasFailed) Column(Modifier.fillMaxSize().background(Color.Black), Arrangement.spacedBy(12.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
                 Text("Bu video burada açılmıyor.", color = Color.White)
                 Button({ context.openOutside(video.page) }, Modifier.tvFocus(CardShape, first = true)) { Text("YouTube'da aç") }
@@ -101,15 +101,20 @@ private fun YouTubePlayer(video: WebVideo, showsControls: Boolean, onFailure: ()
             webChromeClient = WebChromeClient()
         }
     }
-    val state = remember { object { var wanted = video; var isLoaded = false; var fail = onFailure } }
+    val state = remember { object { var wanted = video; var isLoaded = false; var fail = onFailure; var hasStarted = false; var triesChannel = false } }
+    // YouTube'un oynatıcısı Chrome 71 ve sonrasını ister. Eski televizyonlarda eksik işlev, ancak sayfa çerçevesiz açılırsa eklenebilir.
+    val isOld = remember { (Regex("Chrome/(\\d+)").find(view.settings.userAgentString)?.groupValues?.get(1)?.toIntOrNull() ?: 999) < 71 }
     state.fail = onFailure
-    fun play() { if (state.isLoaded) view.evaluateJavascript("play('${state.wanted.id}', '${state.wanted.channel?.takeIf { Regex("UC[\\w-]+").matches(it) }.orEmpty()}')", null) }
+    fun open(address: String) = view.loadUrl("${address}autoplay=1&playsinline=1&rel=0&controls=${if (showsControls) 1 else 0}", mapOf("Referer" to ORIGIN))
+    fun play() { if (isOld) { state.triesChannel = false; open("https://www.youtube.com/embed/${state.wanted.id}?") } else if (state.isLoaded) view.evaluateJavascript("play('${state.wanted.id}', '${state.wanted.channel?.takeIf { Regex("UC[\\w-]+").matches(it) }.orEmpty()}')", null) }
     DisposableEffect(Unit) {
         view.addJavascriptInterface(object {
             @JavascriptInterface fun failed(id: String) { view.post { if (id == state.wanted.id) state.fail() } }
+            @JavascriptInterface fun started(id: String) { view.post { if (id == state.wanted.id) state.hasStarted = true } }
         }, "olcstream")
         view.webViewClient = object : WebViewClient() {
-            override fun onPageFinished(page: WebView, url: String?) { state.isLoaded = true; play() }
+            override fun onPageStarted(page: WebView, url: String?, icon: android.graphics.Bitmap?) { if (isOld) page.evaluateJavascript(MICROTASK, null) }
+            override fun onPageFinished(page: WebView, url: String?) { if (!isOld) { state.isLoaded = true; play() } }
             override fun shouldOverrideUrlLoading(page: WebView, request: WebResourceRequest): Boolean {
                 // Oynatıcıdaki YouTube bağlantıları oynatıcının yerine geçmez, dışarıda açılır.
                 if (!request.isForMainFrame) return false
@@ -118,12 +123,34 @@ private fun YouTubePlayer(video: WebVideo, showsControls: Boolean, onFailure: ()
             }
         }
         // YouTube gömülü oynatıcıdan, onu gösteren uygulamanın kimliğini ister.
-        view.loadDataWithBaseURL("https://com.olcayaksoy01.olcstream", page.replace("CONTROLS", if (showsControls) "1" else "0"), "text/html", "utf-8", null)
+        if (!isOld) view.loadDataWithBaseURL(ORIGIN, page.replace("CONTROLS", if (showsControls) "1" else "0"), "text/html", "utf-8", null)
         onDispose { view.stopLoading(); view.destroy() }
     }
-    LaunchedEffect(video.id) { state.wanted = video; play() }
+    LaunchedEffect(video.id) {
+        state.wanted = video
+        state.hasStarted = false
+        play()
+        // Oynatıcı hata bildirmeden siyah kalabilir, ekran yazısız bekletilmez.
+        for (second in 1..30) {
+            delay(1_000)
+            if (isOld) view.evaluateJavascript(LOOK) { found ->
+                if (found == "1") state.hasStarted = true
+                else if (found == "-1") {
+                    val channel = video.channel?.takeIf { Regex("UC[\\w-]+").matches(it) }
+                    if (channel != null && !state.triesChannel) { state.triesChannel = true; open("https://www.youtube.com/embed/live_stream?channel=$channel&") } else state.fail()
+                }
+            }
+            if (state.hasStarted) break
+        }
+        if (!state.hasStarted) state.fail()
+    }
     AndroidView({ (view.parent as? ViewGroup)?.removeView(view); view }, Modifier.fillMaxSize())
 }
+
+private const val ORIGIN = "https://com.olcayaksoy01.olcstream"
+private const val MICROTASK = "if(!window.queueMicrotask)window.queueMicrotask=function(f){Promise.resolve().then(f)}"
+/** 1: oynuyor, -1: oynatıcı hata yazdı, 0: bekliyor. */
+private const val LOOK = "(function(){var v=document.querySelector('video');if(v&&v.currentTime>0)return 1;return document.querySelector('.ytp-error')?-1:0})()"
 
 private val page = """
 <!DOCTYPE html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="strict-origin-when-cross-origin">
@@ -135,7 +162,7 @@ document.getElementById("box").innerHTML='<iframe id="p" allow="autoplay; encryp
 document.getElementById("p").src=address+"enablejsapi=1&playsinline=1&autoplay=1&controls=CONTROLS&rel=0&origin="+encodeURIComponent(location.origin);
 player=new YT.Player("p",{events:{
 onReady:function(e){ready=true;if(started!==wanted)e.target.loadVideoById(wanted);else e.target.playVideo()},
-onStateChange:function(e){if(e.data===YT.PlayerState.ENDED&&channel)useChannel()},
+onStateChange:function(e){if(e.data===YT.PlayerState.PLAYING)olcstream.started(wanted);if(e.data===YT.PlayerState.ENDED&&channel)useChannel()},
 onError:function(){if(channel)useChannel();else olcstream.failed(wanted)}}})}
 // Canlı yayının adresi değişmiş: kanalın o anki yayını denenir.
 function useChannel(){var address="https://www.youtube.com/embed/live_stream?channel="+channel+"&";channel="";build(address)}

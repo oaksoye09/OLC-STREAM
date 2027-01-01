@@ -236,13 +236,12 @@ fun EnhanceOptions(app: OlcStreamApp, engine: String? = null) {
     Hint(if (!engine.isNullOrEmpty() && engine != "ExoPlayer") "Bu yayın $engine ile açık, Olc Enhance yalnızca ExoPlayer'da çalışır." else "Görüntüyü ekran kartı işler, daha çok pil harcar. Yayın takılırsa kapat.")
 }
 
-/** Ayarlar'daki oynatıcı sayfası. */
+/** Hangi oynatıcıyla açılacağı. */
 @Composable
-fun PlayerSettingsScreen(app: OlcStreamApp, navigator: Navigator) {
+fun PlayersScreen(app: OlcStreamApp, navigator: Navigator) {
     val options by app.library.options.collectAsStateWithLifecycle()
     val settings by app.library.settings.collectAsStateWithLifecycle()
     fun set(change: PlayOptions.() -> PlayOptions) = app.library.updateOptions { it.change() }
-    val isTv = LocalIsTv.current
     SettingsPage("Oynatıcı", navigator) {
         for (choice in PlayerChoice.entries) if (choice != PlayerChoice.Mpv || MpvEngine.isAvailable) Option(choice.title, settings.player == choice, first = choice == settings.player) { app.library.update { it.copy(player = choice) } }
         Hint("Otomatik önce cihazın kendi oynatıcısını (ExoPlayer) dener, açamadığı yayını VLC ile açar. mpv en çok biçimi açar ve altyazıyı en iyi o gösterir. Android'in oynatıcısı en az belleği kullanır, kasan televizyonda onu dene.")
@@ -251,6 +250,17 @@ fun PlayerSettingsScreen(app: OlcStreamApp, navigator: Navigator) {
             Choices("Film ve dizileri şununla aç", listOf("") + others.map { it.app }, options.outside.takeIf { chosen -> others.any { it.app == chosen } } ?: "", { id -> others.firstOrNull { it.app == id }?.name ?: "Olc Stream" }) { set { copy(outside = it) } }
             Hint("Cihazda yüklü oynatıcılar. Canlı kanallar hep burada açılır, onları yayın açıkken Seçenekler'den başka oynatıcıya verebilirsin.")
         }
+    }
+}
+
+/** Ayarlar'daki oynatma sayfası. */
+@Composable
+fun PlayerSettingsScreen(app: OlcStreamApp, navigator: Navigator) {
+    val options by app.library.options.collectAsStateWithLifecycle()
+    val settings by app.library.settings.collectAsStateWithLifecycle()
+    fun set(change: PlayOptions.() -> PlayOptions) = app.library.updateOptions { it.change() }
+    val isTv = LocalIsTv.current
+    SettingsPage("Oynatma ve Canlı TV", navigator) {
         val look by app.library.look.collectAsStateWithLifecycle()
         ListTitle("Oynatma")
         Choices("Yayın kararlılığı", Stability.entries, options.stability, { it.title }) { set { with(it) } }
@@ -285,6 +295,8 @@ fun PlayerSettingsScreen(app: OlcStreamApp, navigator: Navigator) {
         SwitchRow("Temiz kanal açılışı", options.cleanOpening) { set { copy(cleanOpening = it) } }
         SwitchRow("Sessizde otomatik altyazı", options.mutedText) { set { copy(mutedText = it) } }
         Choices("Yayın akışı rengi", listOf<Tint?>(null) + Tint.entries, Tint.entries.firstOrNull { it.id == options.guideColor }, { it?.title ?: "Menü rengi" }) { set { copy(guideColor = it?.id.orEmpty()) } }
+        var showsNews by remember { mutableStateOf(app.extras.showsNews) }
+        SwitchRow("Yeni içerik penceresi", showsNews) { showsNews = it; app.extras.showsNews = it }
         SwitchRow("Kategoriye girince kanalı başlat", settings.startsChannel) { on -> app.library.update { it.copy(startsChannel = on) } }
         Choices("Uygulama açılınca", LiveOpening.entries, options.opening, { it.title }) { set { copy(opening = it) } }
         Choices("Yayın biçimi", listOf(false, true), options.hlsFirst, { if (it) "HLS (.m3u8)" else "MPEG-TS (.ts)" }) { set { copy(hlsFirst = it) } }
@@ -303,8 +315,6 @@ fun PlayerSettingsScreen(app: OlcStreamApp, navigator: Navigator) {
 
         ListTitle("Olc Enhance")
         EnhanceOptions(app)
-        ListTitle("Altyazı görünümü")
-        SubtitleStyleOptions(app)
     }
 }
 

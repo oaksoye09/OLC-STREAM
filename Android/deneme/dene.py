@@ -170,9 +170,10 @@ def send_backup(data):
 
 
 SETTINGS = [
-    ("^Oynatıcı, altyazı", "oynatici"), ("^Bağlantı ve yenileme", "baglanti"), ("^IPTV karşılaştırması", "karsilastirma"), ("^Videolarım", "videolarim"), ("^Kategoriler: gizle", "kategoriler"),
-    ("^Bildirimler", "bildirimler"), ("^Spor: takımlar", "spor-ayar"), ("^Hava durumu", "hava-ayar"), ("^Film bilgileri", "film-bilgileri"), ("^Trakt", "trakt"), ("^Çocuk modu", "cocuk"),
-    ("^Görünüm, yazı", "gorunum"), ("^Uygulama simgesi", "simgeler"), ("^Widget'lar", "widgetlar")]
+    ("^Hesaplar", "hesaplar"), ("^Kategoriler", "kategoriler"), ("^Profiller", "profiller"), ("^Çocuk modu", "cocuk"), ("^Eklentiler", "eklentiler"),
+    ("^Oynatıcı: ", "oynatici"), ("^Oynatma ve Canlı", "oynatma"), ("^Hava durumu", "hava-ayar"), ("^Altyazı", "altyazi"), ("^Film bilgisi", "film-bilgileri"), ("^Trakt", "trakt"), ("^Videolarım", "videolarim"),
+    ("^Görünüm$", "gorunum"), ("^Ana sayfa: ", "ana-sayfa"), ("^Uygulama simgesi", "simgeler"), ("^Widget'lar", "widgetlar"), ("^Bildirimler", "bildirimler"), ("^Erişilebilirlik", "erisilebilirlik"),
+    ("^Yedekle ve geri", "yedekle"), ("^Hakkında", "hakkinda")]
 DISCOVER = [
     ("^Ne izlesem", "ne-izlesem"), ("^İzleme istatistik", "istatistik"), ("^Takip ettiklerim", "takip"), ("^Takvim", "takvim"), ("^Spor radarı", "spor"), ("^Hava durumu", "hava"), ("^TV rehberi", "rehber"),
     ("^Ücretsiz filmler", "ucretsiz-filmler"), ("^Ücretsiz canlı TV", "ucretsiz-canli"), ("^YouTube canlı", "youtube"), ("^Resmî YouTube", "resmi"), ("^Kameralar", "kameralar")]
@@ -204,19 +205,29 @@ def live_steps():
     tap("^Deneme 1"); player_says("ExoPlayer"); player_says("^Seçenekler$", taps=True); time.sleep(1); shot("secenekler"); alive("seçenekler"); back()
 
 
+def profile_steps():
+    """İkinci profil kendi favorileriyle açılır, açılışta sorulur, silinince ilk profil döner."""
+    tap("^Ana sayfa$"); tap("^Ayarlar$"); open_row("^Profiller: Ben"); open_row("^Profil ekle$"); write(0, "Deniz"); shot("profil-yeni"); open_row("^Kaydet$"); time.sleep(1)
+    open_row("^Deniz$"); open_row("^Açılışta profil sor$"); shot("profiller")
+    restart(); find("^Kim izliyor", 20); shot("kim-izliyor"); tap("^Deniz$"); find("Ne izlemeli|Yeni eklenen", 30); time.sleep(2)
+    assert not [n for n in nodes() if n[0] == "Favori kanallar"], "Yeni profilde eski favoriler var"
+    tap("^Ayarlar$"); find("^Profiller: Deniz$", 10); open_row("^Profiller"); open_row("^Açılışta profil sor$"); open_row("^Deniz profilini düzenle"); open_row("^Profili sil$"); tap("^Profili sil$"); time.sleep(2)
+    back(); find("^Profiller: Ben$", 10); back(); alive("profiller"); print("✓ profiller")
+
+
 def player_steps():
     """Ayarlardan seçilen her oynatıcı kanalı gerçekten açar. Yedeği devreye girerse adı değişir."""
     for choice, name in (("^mpv$", "mpv"), ("^Android'in oynatıcısı$", "Android"), ("^VLC$", "VLC")):
-        restart(); tap("^Ana sayfa$"); tap("^Ayarlar$"); open_row("^Oynatıcı, altyazı"); open_row(choice); back(); back()
+        restart(); tap("^Ana sayfa$"); tap("^Ayarlar$"); open_row("^Oynatıcı: "); open_row(choice); back(); back()
         tap("^Canlı$"); tap("^Deneme 1")
         print("✓ oynatıcı:", player_says(rf"^Ev.*  {name}$", 30)); time.sleep(3); shot("oynatici-" + name); time.sleep(12); shot("oynatici-sonra-" + name)
         # Cihazın kendi oynatıcısı bitmeyen TS yayınını sanal telefonda açamıyor. O zaman yedeğinin açtığına bakılır.
         print("  sonra:", player_says(r"(Android|ExoPlayer)$" if name == "Android" else rf"^Ev.*  {name}$", 15)); alive(name)
-    restart(); tap("^Ana sayfa$"); tap("^Ayarlar$"); open_row("^Oynatıcı, altyazı"); open_row("^Otomatik$")
+    restart(); tap("^Ana sayfa$"); tap("^Ayarlar$"); open_row("^Oynatıcı: "); open_row("^Otomatik$")
 
 
 def look_steps():
-    tap("^Ana sayfa$"); tap("^Ayarlar$"); open_row("^Görünüm, yazı")
+    tap("^Ana sayfa$"); tap("^Ayarlar$"); open_row("^Görünüm$")
     tap("^Yuvarlak$"); tap("^Büyük$"); shot("gorunum-degisti")
     back(); open_row("^Uygulama simgesi"); open_row("^Hilal$"); shot("simge-secildi")
     shell("input", "keyevent", "3"); time.sleep(6)
@@ -226,7 +237,7 @@ def look_steps():
     print("✓ simge değişti:", found.split()[-1])
     shell("monkey", "-p", PACKAGE, "-c", "android.intent.category.LAUNCHER", "1")
     time.sleep(3); alive("yeni simge")
-    tap("^Ana sayfa$"); tap("^Ayarlar$"); open_row("^Görünüm, yazı"); open_row("^Uygulama simgesi"); tap("^Simge kendiliğinden değişsin$"); tap(r"^Otomatik \(sırayla\)$"); find("^3 saat$", 5); shot("simge-suresi")
+    tap("^Ana sayfa$"); tap("^Ayarlar$"); open_row("^Uygulama simgesi"); tap("^Simge kendiliğinden değişsin$"); tap(r"^Otomatik \(sırayla\)$"); find("^3 saat$", 5); shot("simge-suresi")
     shell("input", "keyevent", "3"); time.sleep(6)
     found = shell("cmd", "package", "resolve-activity", "--brief", "-c", "android.intent.category.LAUNCHER", PACKAGE)
     assert "tema_kapadokya" in found, "Simge sıradakine geçmedi: " + found
@@ -237,12 +248,12 @@ def look_steps():
 
 def design_steps():
     """Her ana sayfa tasarımı ve birkaç tema açılır, resimleri çekilir."""
-    def appearance(): tap("^Ana sayfa$"); tap("^Ayarlar$"); open_row("^Görünüm, yazı")
+    def appearance(): tap("^Ana sayfa$"); tap("^Ayarlar$"); open_row("^Ana sayfa: ")
     for name in ("Kapak", "Pano", "Sayfa", "Şerit"):
         appearance(); open_row("^Ana sayfa tasarımı"); open_row(f"^{name}$"); time.sleep(0.5); shot("tasarim-secim"); back(); back(); back(); time.sleep(4); shot("tasarim-" + name); alive("tasarım " + name)
         if name == "Şerit": tap("^Yeni eklenen filmler$"); find("^Tümü$", 5); shot("tasarim-serit-acik")
         print("✓ tasarım:", name)
-    appearance(); open_row("^Ana sayfa tasarımı"); open_row("^Standart$"); back(); open_row("^Arka plan rengi"); open_row("^Mürdüm$"); shot("arka-plan"); back(); back(); back(); time.sleep(3); shot("tema-murdum")
+    appearance(); open_row("^Ana sayfa tasarımı"); open_row("^Standart$"); back(); back(); open_row("^Görünüm$"); open_row("^Arka plan rengi"); open_row("^Mürdüm$"); shot("arka-plan"); back(); back(); back(); time.sleep(3); shot("tema-murdum")
     appearance(); tap("^Açık$"); time.sleep(0.5); shot("tema-acik"); tap("^Carbon"); alive("temalar"); print("✓ temalar")
 
 
@@ -262,7 +273,7 @@ def still_steps():
 def screen_steps():
     """Canlı, Film ve Dizi'nin her tasarımı açılır, resimleri çekilir."""
     for name in ("Sahne", "Dergi", "Zaman", "Masa", "Mozaik", "Standart"):
-        tap("^Ana sayfa$"); tap("^Ayarlar$"); open_row("^Görünüm, yazı"); open_row("^Ekran tasarımı"); open_row(f"^{name}$"); time.sleep(0.5)
+        tap("^Ana sayfa$"); tap("^Ayarlar$"); open_row("^Görünüm$"); open_row("^Ekran tasarımı"); open_row(f"^{name}$"); time.sleep(0.5)
         if name == "Sahne": shot("ekran-secim")
         back(); back(); back()
         tap("^Canlı$"); find("^Deneme (Spor|1)", 10); time.sleep(3); shot("ekran-canli-" + name); alive("canlı " + name)
@@ -299,7 +310,7 @@ def widget_steps():
 
 def backup_steps():
     # Yedek dosyası oluşturulur, hesap silinir, dosya Wi-Fi adresinden geri yüklenir.
-    tap("^Ayarlar$"); open_row("^Yedekle$")
+    tap("^Ayarlar$"); open_row("^Yedekle ve geri")
     write(0, "parola123"); write(1, "parola123")
     open_row("^Yedek dosyası oluştur$"); time.sleep(3); shot("yedek-kaydet")
     tap("^(SAVE|Save|KAYDET|Kaydet)$", 20)
@@ -313,10 +324,10 @@ def backup_steps():
     scroll = lambda: shell("input", "swipe", "500", "500", "500", "1800", "200")
     for _ in range(4): scroll()
     time.sleep(1)
-    open_row("^Yazlik$"); open_row("^Hesabı sil$"); tap("^Sil$"); time.sleep(2)
+    open_row("^Hesaplar"); open_row("^Yazlik$"); open_row("^Hesabı sil$"); tap("^Sil$"); time.sleep(2)
     for _ in range(4): scroll()
     assert not [n for n in nodes() if n[0] == "Yazlik"], "Hesap silinmedi"
-    open_row("^Yedeği yükle"); open_row("^Başka telefondan"); send_backup(data)
+    back(); open_row("^Yedekle ve geri"); open_row("^Yedeği yükle"); open_row("^Başka telefondan"); send_backup(data)
     open_row("^Yedeğin parolası"); hide_keyboard()
     write(0, "parola123")
     # Başlık da aynı yazı, düğme onun altında.
@@ -324,16 +335,16 @@ def backup_steps():
     find("Ana sayfa|yeni içerik", 60); time.sleep(4)
     # Listeler yeniden alındığı için "yeni içerik" özeti açılabilir.
     if any(n[0] == "Kapat" for n in nodes()): tap("^Kapat$")
-    tap("^Ayarlar$"); find("^Yazlik$", 20); shot("yedek-yuklendi")
+    tap("^Ayarlar$"); open_row("^Hesaplar"); find("^Yazlik$", 20); shot("yedek-yuklendi")
     print("✓ yedek geri yüklendi, silinen hesap döndü")
-    back()
+    back(); back()
 
 
 def phone_backup_steps():
     # iPhone'dan gelen yedek buradakilere eklenir.
-    tap("^Ayarlar$"); open_row("^Yedeği yükle"); open_row("^Başka telefondan")
+    tap("^Ayarlar$"); open_row("^Yedekle ve geri"); open_row("^Yedeği yükle"); open_row("^Başka telefondan")
     send_backup((Path(__file__).parents[1] / "app/src/test/resources/yedek.olc").read_bytes())
-    find("^Yedeğin parolası", 20); shot("iphone-yedegi"); back(); back()
+    find("^Yedeğin parolası", 20); shot("iphone-yedegi"); back(); back(); back()
 
 
 def opening_steps():
@@ -367,11 +378,11 @@ def steps():
     assert not [n for n in nodes() if n[3] == "android.widget.EditText" and "10.0.2.2" in n[0]], "Kapatılan sayfanın bilgileri duruyor"
     add_account("Ev", "ali")
     find("Yeni eklenen filmler", 40)
-    tap("^Ayarlar$"); tap("^Hesap ekle$")
+    tap("^Ayarlar$"); tap("^Hesaplar"); tap("^Hesap ekle$")
     add_account("Yazlik", "veli")
     find("^Yazlik$", 40)
     shot("ayarlar")
-    shell("input", "keyevent", "4")
+    back(); back()
     find("Yeni eklenen filmler")
     shot("ana-sayfa")
     print("✓ iki hesap eklendi")
@@ -542,11 +553,11 @@ def refresh_keeps():
 def settings_keep():
     """Ayarların alt sayfaları açılınca kumanda menüde değil sayfada başlar."""
     restart(); on("."); go(UP, "Listeleri yenile|Ne izlesem|Keşfet|Takvim|Kitaplık|^Ara$|^Ayarlar", 5); go(RIGHT, "^Ayarlar", 7); press(OK); time.sleep(2)
-    for name in ("Oynatıcı, altyazı", "^Bildirimler", "Görünüm, yazı"):
+    for name in ("^Hesaplar", "^Oynatma ve Canlı", "^Görünüm", "^Bildirimler"):
         go(DOWN, name, 25); press(OK); time.sleep(2); place = focused(); shot("tv-ayar")
         assert place and not re.search("^(Ana sayfa|Canlı|Film|Dizi|Radyo|Kamera|Spor)$", place), f"Ayar açılınca kumanda menüde: {name} {place!r}"
         print("✓ ayar sayfası:", name, "→", place); press(BACK); time.sleep(1.5); on(name)
-    go(DOWN, "(saat|gün) sonra", 25); time.sleep(1); shot("tv-son-kanallar"); print("✓ son izlenen kanallar ayarı:", focused())
+    go(DOWN, "(saat|gün) sonra", 40); time.sleep(1); shot("tv-son-kanallar"); print("✓ son izlenen kanallar ayarı:", focused())
 
 
 def paces_open():
@@ -565,7 +576,7 @@ def designs_open():
     """Televizyonda her tasarım kumandayla seçilir ve ana sayfada kumanda bir karta gelir."""
     for name in ("Kapak", "Pano", "Sayfa", "Şerit", "Standart"):
         restart(); on("."); time.sleep(1); go(UP, "Listeleri yenile|Ne izlesem|Keşfet|Takvim|Kitaplık|^Ara$|^Ayarlar", 25); go(RIGHT, "^Ayarlar", 7); press(OK); time.sleep(2)
-        go(DOWN, "Görünüm, yazı", 25); press(OK); time.sleep(1.5); go(DOWN, "Ana sayfa tasarımı", 30); press(OK); time.sleep(1.5)
+        go(DOWN, "^Ana sayfa: ", 40); press(OK); time.sleep(1.5); go(DOWN, "Ana sayfa tasarımı", 5); press(OK); time.sleep(1.5)
         for _ in range(3):
             if re.search(f"(^|\\W){name}", focused()): break
             try: go(RIGHT, f"(^|\\W){name}", 5); break
@@ -578,7 +589,7 @@ def screens_open():
     """Televizyonda her ekran tasarımında kumanda listeye girer ve kanal açılır."""
     for name in ("Sahne", "Dergi", "Zaman", "Masa", "Mozaik", "Standart"):
         restart(); on("."); time.sleep(1); go(UP, "Listeleri yenile|Ne izlesem|Keşfet|Takvim|Kitaplık|^Ara$|^Ayarlar", 25); go(RIGHT, "^Ayarlar", 7); press(OK); time.sleep(2)
-        go(DOWN, "Görünüm, yazı", 25); press(OK); time.sleep(1.5); go(DOWN, "Ekran tasarımı", 30); press(OK); time.sleep(1.5)
+        go(DOWN, "^Görünüm", 40); press(OK); time.sleep(1.5); go(DOWN, "Ekran tasarımı", 30); press(OK); time.sleep(1.5)
         for _ in range(3):
             if re.search(f"(^|\\W){name}", focused()): break
             try: go(RIGHT, f"(^|\\W){name}", 5); break
@@ -761,7 +772,7 @@ try:
         # Bölümler birbirine bağlı değildir: biri kalsa da ötekiler denenir.
         failed = []
         only = [name for name in os.environ.get("BOLUMLER", "").split() if name]
-        for part in (film_steps, series_steps, home_steps, window_steps, settings_steps, discover_steps, live_steps, still_steps, screen_steps, *((saver_shows,) if int(shell("getprop", "ro.build.version.sdk")) < 29 else ()), player_steps, design_steps, look_steps, weather_steps, widget_steps, backup_steps, phone_backup_steps, opening_steps, wide_steps):
+        for part in (film_steps, series_steps, home_steps, window_steps, settings_steps, discover_steps, live_steps, still_steps, screen_steps, *((saver_shows,) if int(shell("getprop", "ro.build.version.sdk")) < 29 else ()), player_steps, design_steps, look_steps, profile_steps, weather_steps, widget_steps, backup_steps, phone_backup_steps, opening_steps, wide_steps):
             if only and part.__name__ not in only: continue
             restart()
             try: part()

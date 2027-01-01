@@ -1,0 +1,215 @@
+package com.olcayaksoy01.olcstream.ui
+
+import android.app.ActivityManager
+import android.content.Context
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.olcayaksoy01.olcstream.BuildConfig
+import com.olcayaksoy01.olcstream.OlcStreamApp
+import com.olcayaksoy01.olcstream.core.Addon
+import com.olcayaksoy01.olcstream.core.MediaKind
+import com.olcayaksoy01.olcstream.core.SourceException
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import kotlinx.coroutines.launch
+
+/** Ayarların girişi. Bölümler ve sıraları iPhone'dakiyle aynıdır, yalnızca Android'de olanlar yakın oldukları yere eklenir. */
+@Composable
+fun SettingsScreen(app: OlcStreamApp, navigator: Navigator) {
+    val accounts by app.library.accounts.collectAsStateWithLifecycle()
+    val settings by app.library.settings.collectAsStateWithLifecycle()
+    val profile by app.library.profile.collectAsStateWithLifecycle()
+    val look by app.library.look.collectAsStateWithLifecycle()
+    val isTv = LocalIsTv.current
+    val context = LocalContext.current
+    fun open(page: Page): () -> Unit = { navigator.open(page) }
+    SettingsPage("Ayarlar", navigator) {
+        ListTitle("Kaynaklar")
+        CountRow("Hesaplar", accounts.count { !it.isAddon }, first = true, onClick = open(Page.Accounts))
+        CountRow("Kategoriler", null, onClick = open(Page.Categories))
+        CountRow("Profiller: ${profile.name}", null, onClick = open(Page.Profiles))
+        CountRow("Çocuk modu", null, onClick = open(Page.ChildSettings))
+        CountRow("Eklentiler", accounts.count { it.isAddon }, onClick = open(Page.Addons))
+
+        ListTitle("İzleme")
+        CountRow("Oynatıcı: ${settings.player.title}", null, onClick = open(Page.Players))
+        CountRow("Oynatma ve Canlı TV", null, onClick = open(Page.PlayerSettings))
+        CountRow("Hava durumu", null, onClick = open(Page.WeatherSettings))
+        CountRow("Altyazı", null, onClick = open(Page.Subtitles))
+        CountRow("Film bilgisi", null, onClick = open(Page.TitleSettings))
+        CountRow("Trakt", null, onClick = open(Page.Trakt))
+        CountRow("Spor", null, onClick = open(Page.SportsSettings))
+        CountRow("Çoklu ekran", null, onClick = open(Page.Screens))
+        CountRow("Videolarım", null, onClick = open(Page.Saved))
+
+        ListTitle("Kişiselleştirme")
+        CountRow("Görünüm", null, onClick = open(Page.Appearance))
+        CountRow("Ana sayfa: ${look.home.title}", null, onClick = open(Page.HomeSettings))
+        CountRow("Uygulama simgesi", null, onClick = open(Page.Icons))
+        if (!isTv) CountRow("Widget'lar", null, onClick = open(Page.Widgets))
+        CountRow("Bildirimler", null, onClick = open(Page.Alerts))
+        CountRow("Erişilebilirlik", null, onClick = open(Page.Accessibility))
+
+        ListTitle("Uygulama")
+        CountRow("Yedekle ve geri yükle", null, onClick = open(Page.Backup))
+        HistoryChoices(app, MediaKind.entries)
+        var asks by remember { mutableStateOf(false) }
+        CountRow("İzleme geçmişini temizle", null) { asks = true }
+        CountRow("Hakkında", null, onClick = open(Page.About))
+        var resets by remember { mutableStateOf(false) }
+        CountRow("Her şeyi sıfırla", null) { resets = true }
+        if (asks) AlertDialog(
+            { asks = false }, title = { Text("Geçmiş temizlensin mi?") }, text = { Text("Kaldığın yerler, izlendi işaretleri ve son izlenen kanallar silinir. Favorilerin kalır.") },
+            confirmButton = { TextButton({ asks = false; app.library.clearHistory() }) { Text("Temizle") } }, dismissButton = { TextButton({ asks = false }) { Text("Vazgeç") } })
+        if (resets) AlertDialog(
+            { resets = false }, title = { Text("Her şey silinsin mi?") },
+            text = { Text("Hesapların, favorilerin, izlediklerin ve bütün ayarların bu cihazdan silinir, geri alınamaz. Kaydettiğin yedek dosyaları kalır. Uygulama kapanır, açınca boş gelir.") },
+            confirmButton = { TextButton({ (context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager).clearApplicationUserData() }) { Text("Her şeyi sil ve kapat", color = MaterialTheme.colorScheme.error) } },
+            dismissButton = { TextButton({ resets = false }) { Text("Vazgeç") } })
+    }
+}
+
+/** IPTV hesapları ve medya sunucuları. Eklentiler kendi sayfasındadır. */
+@Composable
+fun AccountsScreen(app: OlcStreamApp, navigator: Navigator) {
+    val all by app.library.accounts.collectAsStateWithLifecycle()
+    val problems by app.library.problems.collectAsStateWithLifecycle()
+    val options by app.library.options.collectAsStateWithLifecycle()
+    val accounts = all.filter { !it.isAddon }
+    SettingsPage("Hesaplar", navigator) {
+        for (account in accounts) FramedCard(onClick = { navigator.open(Page.AccountInfo(account.id)) }, first = account === accounts.first()) {
+            Column(Modifier.weight(1f)) {
+                Text(account.name, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+                val note = problems[account.id] ?: if (account.isHidden) "Gizli" else account.typeTitle
+                Text(note, fontSize = 13.sp, color = if (account.id in problems) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        FramedCard(onClick = { navigator.open(Page.AddAccount()) }, first = accounts.isEmpty()) {
+            Icon(Icons.Rounded.Add, null, tint = MaterialTheme.colorScheme.primary)
+            Text("Hesap ekle", Modifier.weight(1f), fontSize = 16.sp)
+        }
+        if (accounts.size > 1) CountRow("IPTV karşılaştırması", null) { navigator.open(Page.Compare) }
+        SwitchRow("Hesap girişinde kategori sor", options.asksCategories) { on -> app.library.updateOptions { it.copy(asksCategories = on) } }
+        ListTitle("Yenileme")
+        if (all.isNotEmpty()) {
+            val isRefreshing by app.library.isRefreshing.collectAsStateWithLifecycle()
+            FramedCard(onClick = { app.library.refresh() }) {
+                Column(Modifier.weight(1f)) {
+                    Text(if (isRefreshing) "Listeler güncelleniyor" else "Şimdi güncelle", fontSize = 16.sp)
+                    app.library.lastRefresh.let { if (it > 0) Hint("Son güncelleme: " + SimpleDateFormat("d MMMM HH:mm", Locale.forLanguageTag("tr")).format(Date(it))) }
+                }
+                if (isRefreshing) CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
+            }
+        }
+        CountRow("Bağlantı ve yenileme (DNS, EPG)", null) { navigator.open(Page.Connection) }
+    }
+}
+
+@Composable
+fun AddonsScreen(app: OlcStreamApp, navigator: Navigator) {
+    val all by app.library.accounts.collectAsStateWithLifecycle()
+    val problems by app.library.problems.collectAsStateWithLifecycle()
+    val addons = all.filter { it.isAddon }
+    val scope = rememberCoroutineScope()
+    var address by remember { mutableStateOf("") }
+    var isWorking by remember { mutableStateOf(false) }
+    var problem by remember { mutableStateOf<String?>(null) }
+    var chosen by remember { mutableStateOf<String?>(null) }
+    fun install() {
+        if (isWorking || address.isBlank()) return
+        isWorking = true; problem = null
+        scope.launch {
+            try { app.library.add(Addon.account(app.library.newId(), "", address.trim())); address = "" } catch (error: SourceException) { problem = error.message } finally { isWorking = false }
+        }
+    }
+    SettingsPage("Eklentiler", navigator) {
+        Hint("Film, dizi, kanal ve yayın veren Stremio eklentileri. Eklentinin manifest.json adresini yapıştır.")
+        Field(address, { address = it }, "Eklenti adresi", KeyboardType.Uri, placeholder = "https://…/manifest.json") { install() }
+        WorkButton("Eklentiyi kur", isWorking, address.isNotBlank()) { install() }
+        problem?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        ListTitle("Kurulu eklentiler")
+        if (addons.isEmpty()) Hint("Henüz kurulu eklenti yok.")
+        for (addon in addons) FramedCard(onClick = { chosen = addon.id }) {
+            Column(Modifier.weight(1f)) {
+                Text(addon.name, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+                Text(problems[addon.id] ?: if (addon.isHidden) "Kapalı" else "Açık", fontSize = 13.sp, color = if (addon.id in problems) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Switch(!addon.isHidden, null)
+        }
+    }
+    var deletes by remember { mutableStateOf(false) }
+    val addon = addons.firstOrNull { it.id == chosen } ?: return
+    val place = addons.indexOf(addon)
+    if (deletes) AlertDialog(
+        { deletes = false }, title = { Text("Eklenti silinsin mi?") }, text = { Text("${addon.name} ve listeleri kaldırılır.") },
+        confirmButton = { TextButton({ deletes = false; chosen = null; app.library.remove(addon) }) { Text("Sil", color = MaterialTheme.colorScheme.error) } }, dismissButton = { TextButton({ deletes = false }) { Text("Vazgeç") } })
+    else AlertDialog({ chosen = null }, title = { Text(addon.name) }, text = {
+        Column {
+            TextButton({ app.library.setHidden(addon, !addon.isHidden) }) { Text(if (addon.isHidden) "Aç" else "Kapat") }
+            TextButton({ app.library.move(addon, -1) }, enabled = place > 0) { Text("Yukarı taşı") }
+            TextButton({ app.library.move(addon, 1) }, enabled = place < addons.lastIndex) { Text("Aşağı taşı") }
+            TextButton({ chosen = null; navigator.open(Page.AccountInfo(addon.id)) }) { Text("Bilgileri ve düzenle") }
+            TextButton({ deletes = true }) { Text("Sil", color = MaterialTheme.colorScheme.error) }
+        }
+    }, confirmButton = { TextButton({ chosen = null }) { Text("Bitti") } })
+}
+
+@Composable
+fun SubtitlesScreen(app: OlcStreamApp, navigator: Navigator) = SettingsPage("Altyazı", navigator) { SubtitleStyleOptions(app) }
+
+@Composable
+fun AccessibilityScreen(app: OlcStreamApp, navigator: Navigator) {
+    val options by app.library.options.collectAsStateWithLifecycle()
+    SettingsPage("Erişilebilirlik", navigator) {
+        SwitchRow("Ekran okuyucu (TalkBack) açıkken oynatıcı düğmelerini hep göster", options.spokenControls) { on -> app.library.updateOptions { it.copy(spokenControls = on) } }
+        Hint("Kapalıyken düğmeler ekran okuyucuda da birkaç saniye sonra gizlenir.")
+    }
+}
+
+@Composable
+fun HomeSettingsScreen(app: OlcStreamApp, navigator: Navigator) {
+    val look by app.library.look.collectAsStateWithLifecycle()
+    SettingsPage("Ana sayfa", navigator) {
+        CountRow("Ana sayfa tasarımı: ${look.home.title}", null, first = true) { navigator.open(Page.HomeDesigns) }
+        CountRow("Ana sayfa düzeni", null) { navigator.open(Page.HomeRows) }
+        CountRow("Platformlar", null) { navigator.open(Page.Platforms) }
+        if (LocalIsTv.current) SwitchRow("Televizyonun ana ekranına içerik gönder", look.fillsHome) { on -> app.library.updateLook { it.copy(fillsHome = on) }; app.tvHome.send() }
+    }
+}
+
+@Composable
+fun AboutScreen(navigator: Navigator) = SettingsPage("Hakkında", navigator) {
+    FramedCard {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text("Olc Stream ${BuildConfig.VERSION_NAME}", fontWeight = FontWeight.Medium)
+            Text("Geliştiren: 01cay", fontSize = 14.sp)
+            Hint("Uygulama hiçbir kanal, sunucu veya hesap içermez. Oynatıcılar: AndroidX Media3 ExoPlayer (Apache 2.0), VideoLAN libVLC (LGPL 2.1), mpv ve FFmpeg ses çözücüsü (GPL 3). Radyo listesi: Radio Browser.")
+        }
+    }
+}

@@ -92,14 +92,10 @@ fun AppearanceScreen(app: OlcStreamApp, navigator: Navigator) {
         Choices("Dizi bölümleri", listOf(false, true), look.episodesAcross, { if (it) "Yan yana" else "Alt alta" }) { set { copy(episodesAcross = it) } }
         SwitchRow("Televizyon görünümü (kumandayla kullanım)", LocalIsTv.current) { on -> app.library.update { it.copy(isTv = on) } }
         if (LocalIsTv.current) SwitchRow("iPhone'dan yayın al (Televizyona gönder)", look.receives) { on -> set { copy(receives = on) }; if (on) app.receiver.start() else app.receiver.close() }
-        if (LocalIsTv.current) SwitchRow("Televizyonun ana ekranına içerik gönder", look.fillsHome) { on -> set { copy(fillsHome = on) }; app.tvHome.send() }
         SwitchRow("Açılış animasyonu", look.opensWithFilm) { set { copy(opensWithFilm = it) } }
         SwitchRow("Türler menüsünü göster", look.showsGenres) { set { copy(showsGenres = it) } }
         CountRow("Sekmeler", null) { navigator.open(Page.Tabs) }
-        CountRow("Ana sayfa tasarımı: ${look.home.title}", null) { navigator.open(Page.HomeDesigns) }
         CountRow("Ekran tasarımı: ${look.screen.title}", null) { navigator.open(Page.ScreenDesigns) }
-        CountRow("Ana sayfa düzeni", null) { navigator.open(Page.HomeRows) }
-        CountRow("Uygulama simgesi", null) { navigator.open(Page.Icons) }
         if (LocalIsTv.current) {
             val sources by app.scenery.sources.collectAsStateWithLifecycle()
             val context = LocalContext.current
@@ -196,7 +192,9 @@ fun BackupScreen(app: OlcStreamApp, navigator: Navigator) {
             isWorking = false
         }
     }
-    SettingsPage("Yedekle", navigator) {
+    SettingsPage("Yedekle ve geri yükle", navigator) {
+        CountRow("Yedeği yükle (iPhone veya Android)", null, first = true) { navigator.open(Page.Import) }
+        ListTitle("Yedekle")
         Hint("Hesapların, favorilerin, kaldığın yerler ve ayarların tek bir şifreli dosyaya yazılır. Dosyayı başka bir Android telefonda veya televizyonda \"Yedeği yükle\" ile açabilirsin. iPhone bu dosyayı açamaz.")
         state.file?.let { file ->
             FramedCard {
