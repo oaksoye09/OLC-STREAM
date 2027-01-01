@@ -597,43 +597,6 @@ fun ClimateScreen(app: OlcStreamApp, navigator: Navigator) {
     }
 }
 
-@Composable
-fun MoonScreen(app: OlcStreamApp, navigator: Navigator) {
-    val state by app.weather.state.collectAsStateWithLifecycle()
-    val zone = state.details?.zone ?: ZoneId.systemDefault()
-    val time = now()
-    WeatherPage("Ay", navigator::back) {
-        item("simdi") {
-            Column(Modifier.fillMaxWidth().padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(MoonPhase.at(time).symbol, fontSize = 96.sp)
-                Text(MoonPhase.at(time).title, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
-                Small("Aydınlık bölümü %${MoonSky.light(time)}, uzaklığı ${String.format(turkish, "%,d", MoonSky.distance(time).whole())} km")
-            }
-        }
-        item("sira") {
-            FramedCard {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("Sıradakiler", fontWeight = FontWeight.SemiBold)
-                    for ((name, next) in listOf("Yeni ay" to 0.0, "İlk dördün" to 90.0, "Dolunay" to 180.0, "Son dördün" to 270.0).map { it.first to MoonSky.next(it.second, time) }.sortedBy { it.second })
-                        Small("$name: ${next.at(zone).format(dayMonth)}, ${next.clock(zone)}")
-                }
-            }
-        }
-        val spot = state.spot
-        items((0L until 30).toList()) { ahead ->
-            val day = LocalDate.now(zone).plusDays(ahead)
-            val evening = day.atTime(21, 0).atZone(zone).toEpochSecond()
-            FramedCard(onClick = {}) {
-                Text(MoonPhase.at(evening).symbol, fontSize = 24.sp)
-                Column {
-                    Text("${day.format(dayMonth)}, ${MoonPhase.at(evening).title}")
-                    if (spot != null) MoonSky.moonCrossings(day, zone, spot.first, spot.second).let { Small("Doğuş ${it.rise.clock(zone)}, batış ${it.set.clock(zone)}") }
-                }
-            }
-        }
-    }
-}
-
 /** Son iki saatin yağış radarı, harita üstünde oynatılır. */
 @Composable
 fun RadarScreen(app: OlcStreamApp, navigator: Navigator) {

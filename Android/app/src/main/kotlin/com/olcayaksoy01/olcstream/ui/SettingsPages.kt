@@ -1,5 +1,4 @@
 package com.olcayaksoy01.olcstream.ui
-
 import android.app.ActivityManager
 import android.content.Context
 import androidx.compose.foundation.layout.Arrangement
@@ -23,6 +22,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -207,11 +207,30 @@ fun HomeSettingsScreen(app: OlcStreamApp, navigator: Navigator) {
 
 @Composable
 fun AboutScreen(navigator: Navigator) = SettingsPage("Hakkında", navigator) {
+    val links = LocalUriHandler.current
     FramedCard {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text("Olc Stream ${BuildConfig.VERSION_NAME}", fontWeight = FontWeight.Medium)
             Text("Geliştiren: 01cay", fontSize = 14.sp)
-            Hint("Uygulama hiçbir kanal, sunucu veya hesap içermez. Oynatıcılar: AndroidX Media3 ExoPlayer (Apache 2.0), VideoLAN libVLC (LGPL 2.1), mpv ve FFmpeg ses çözücüsü (GPL 3). Radyo listesi: Radio Browser.")
+            Hint("Uygulama hiçbir kanal, sunucu veya hesap içermez.")
         }
     }
+    ListTitle("Kaynaklar ve lisanslar")
+    // TMDB'nin istediği açıklama, sözcükleri değiştirilmez.
+    Hint("This product uses the TMDB API but is not endorsed or certified by TMDB.")
+    for ((title, address) in sources) CountRow(title, null) {
+        // Televizyonda tarayıcı olmayabilir.
+        try { links.openUri(address) } catch (_: IllegalArgumentException) { } catch (_: android.content.ActivityNotFoundException) { }
+    }
 }
+
+private val sources = listOf(
+    "Film bilgisi: TMDB" to "https://www.themoviedb.org/", "Radyo listesi: Radio Browser" to "https://www.radio-browser.info/",
+    "Spor: TheSportsDB" to "https://www.thesportsdb.com/", "Harita: OpenStreetMap (ODbL)" to "https://www.openstreetmap.org/copyright",
+    "Hava: Open-Meteo (CC BY 4.0)" to "https://open-meteo.com/", "Fırtınalar: GDACS" to "https://www.gdacs.org/", "Hava: MET Norway (CC BY 4.0)" to "https://www.met.no/en",
+    "Hava: OpenWeather" to "https://openweathermap.org/", "Hava: WeatherAPI.com" to "https://www.weatherapi.com/", "Hava: Pirate Weather" to "https://pirateweather.net/",
+    "Hava: Tomorrow.io" to "https://www.tomorrow.io/", "Hava: Visual Crossing" to "https://www.visualcrossing.com/", "Hava: Weatherbit" to "https://www.weatherbit.io/",
+    "Hava ölçümleri: NOAA Aviation Weather Center" to "https://aviationweather.gov/", "Ay görüntüleri: NASA" to "https://science.nasa.gov/svs/",
+    "ExoPlayer, AndroidX Media3 (Apache 2.0)" to "https://github.com/androidx/media", "libVLC (LGPL 2.1)" to "https://code.videolan.org/videolan/vlc-android",
+    "mpv (GPL)" to "https://mpv.io/", "FFmpeg (GPL 3)" to "https://ffmpeg.org/",
+)

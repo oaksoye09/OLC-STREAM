@@ -78,6 +78,17 @@ object MoonSky {
     /** Dünya'nın merkezine uzaklığı, kilometre. */
     fun distance(at: Long) = 6378.14 / sine(moon(at).parallax)
 
+    /** Kuzey kutbu yukarıda duran resmin, gökte göründüğü gibi olması için saat yönünde döneceği açı. */
+    fun tilt(at: Long, spot: Pair<Double, Double>?): Double {
+        val moon = moon(at)
+        val (ascension, declination) = equatorial(moon.longitude, moon.latitude)
+        // Ayın ekseni, tutulum düzleminin kutbuna neredeyse diktir (1,5 derece).
+        val axis = arc(cosine(66.561) * sine(270 - ascension), sine(66.561) * cosine(declination) - cosine(66.561) * sine(declination) * cosine(270 - ascension))
+        if (spot == null) return -axis
+        val angle = starTime(at, spot.second) - ascension
+        return arc(sine(angle), sine(spot.first) / cosine(spot.first) * cosine(declination) - sine(declination) * cosine(angle)) - axis
+    }
+
     /** Ayın o gün doğduğu ve battığı an. Ay bazı günler hiç doğmaz ya da batmaz. */
     fun moonCrossings(day: LocalDate, zone: ZoneId, latitude: Double, longitude: Double) = crossings(day, zone) { time ->
         val moon = moon(time)
@@ -141,12 +152,18 @@ object MoonSky {
         return 280.460 + 0.9856474 * days + 1.915 * sine(anomaly) + 0.02 * sine(2 * anomaly)
     }
 
-    private fun altitude(longitude: Double, latitude: Double, time: Long, placeLatitude: Double, placeLongitude: Double): Double {
+    /** Gökteki yeri: sağ açıklık ve yükselim. */
+    private fun equatorial(longitude: Double, latitude: Double): Pair<Double, Double> {
         val slope = 23.439
-        val ascension = arc(sine(longitude) * cosine(slope) - sine(latitude) / cosine(latitude) * sine(slope), cosine(longitude))
-        val declination = asin(sine(latitude) * cosine(slope) + cosine(latitude) * sine(slope) * sine(longitude)) * 180 / PI
-        val angle = turn(280.46062 + 360.98564737 * days(time) + placeLongitude) - ascension
-        return asin(sine(placeLatitude) * sine(declination) + cosine(placeLatitude) * cosine(declination) * cosine(angle)) * 180 / PI
+        return arc(sine(longitude) * cosine(slope) - sine(latitude) / cosine(latitude) * sine(slope), cosine(longitude)) to
+            asin(sine(latitude) * cosine(slope) + cosine(latitude) * sine(slope) * sine(longitude)) * 180 / PI
+    }
+
+    private fun starTime(time: Long, longitude: Double) = turn(280.46062 + 360.98564737 * days(time) + longitude)
+
+    private fun altitude(longitude: Double, latitude: Double, time: Long, placeLatitude: Double, placeLongitude: Double): Double {
+        val (ascension, declination) = equatorial(longitude, latitude)
+        return asin(sine(placeLatitude) * sine(declination) + cosine(placeLatitude) * cosine(declination) * cosine(starTime(time, placeLongitude) - ascension)) * 180 / PI
     }
 }
 
