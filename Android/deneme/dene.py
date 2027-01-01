@@ -747,7 +747,7 @@ def tv_steps():
     press(OK)
     print("✓ aşağı oku sonraki kanala geçti:", find("Ev.*VLC", 30)[0])
     on("Duraklat"); press(RIGHT); on("Sonraki kanal"); shot("tv-dugmeler")
-    press(UP); go(RIGHT, "Seçenekler", 4); press(OK); on("Altyazı: Kapalı"); go(DOWN, "^Kapalı$|^15 dk", 9); press(UP); go(LEFT, "^Otomatik$", 6); shot("tv-secenekler")
+    press(UP); go(RIGHT, "Seçenekler", 4); press(OK); on("Altyazı: Kapalı"); go(DOWN, r"^Kapalı$|^\d+ dk", 9); press(UP); go(LEFT, "^Otomatik$", 6); shot("tv-secenekler")
     press(BACK); time.sleep(9)
     press(BACK)
     print("✓ geri tuşuyla listeye dönüldü, kumanda:", on("Deneme MPEG2"))

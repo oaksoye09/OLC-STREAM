@@ -22,7 +22,9 @@ class Outside(private val context: Context, private val library: Library) {
     fun players(address: String = "http://a/a.mp4"): List<Player> {
         val packages = context.packageManager
         return packages.queryIntentActivities(Intent(Intent.ACTION_VIEW).setDataAndType(Uri.parse(address), "video/*"), 0)
-            .filter { it.activityInfo.packageName != context.packageName && it.activityInfo.exported }.distinctBy { it.activityInfo.packageName }
+            
+            // Android TV'deki "stubs" paketi hiçbir şey oynatmaz, yalnızca "uygulama yok" der.
+            .filter { it.activityInfo.packageName != context.packageName && it.activityInfo.exported && "stub" !in it.activityInfo.packageName }.distinctBy { it.activityInfo.packageName }
             .map { Player(it.activityInfo.packageName, it.activityInfo.name, "${it.loadLabel(packages)}") }
             // Sıra telefondan telefona değişmesin: VLC, Just Player, sonra ötekiler.
             .sortedWith(compareBy({ order.indexOf(it.app).let { place -> if (place < 0) order.size else place } }, { it.name }))
