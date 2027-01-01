@@ -72,6 +72,7 @@ fun AppearanceScreen(app: OlcStreamApp, navigator: Navigator) {
         Choices("Dizi bölümleri", listOf(false, true), look.episodesAcross, { if (it) "Yan yana" else "Alt alta" }) { set { copy(episodesAcross = it) } }
         SwitchRow("Televizyon görünümü (kumandayla kullanım)", LocalIsTv.current) { on -> app.library.update { it.copy(isTv = on) } }
         if (LocalIsTv.current) SwitchRow("iPhone'dan yayın al (Televizyona gönder)", look.receives) { on -> set { copy(receives = on) }; if (on) app.receiver.start() else app.receiver.close() }
+        if (LocalIsTv.current) SwitchRow("Televizyonun ana ekranına içerik gönder", look.fillsHome) { on -> set { copy(fillsHome = on) }; app.tvHome.send() }
         SwitchRow("Açılış animasyonu", look.opensWithFilm) { set { copy(opensWithFilm = it) } }
         SwitchRow("Türler menüsünü göster", look.showsGenres) { set { copy(showsGenres = it) } }
         CountRow("Sekmeler", null) { navigator.open(Page.Tabs) }

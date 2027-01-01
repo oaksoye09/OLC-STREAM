@@ -467,6 +467,23 @@ def go(key, pattern, limit=8):
     on(pattern, 2)
 
 
+def home_fills():
+    """Ana ekrana dönünce içerik gönderilir, oradaki karta basınca uygulamada o film açılır."""
+    adb("logcat", "-b", "main", "-c"); restart(); find("Ne izlemeli", 20); time.sleep(6)
+    press(3); end = time.time() + 20
+    while not (sent := re.findall(r"Ana ekrana gönderilen içerik: (\d+)", adb("logcat", "-d", "-s", "OlcStream").decode(errors="replace"))):
+        assert time.time() < end, "Ana ekrana içerik gönderilmedi:\n" + adb("logcat", "-d", "-s", "OlcStream").decode(errors="replace")[-3000:]
+        time.sleep(1)
+    assert int(sent[-1]) > 10, f"Az içerik gönderildi: {sent}"
+    time.sleep(6); shot("tv-ana-ekran")
+    adb("root"); time.sleep(3)
+    rows = shell("content", "query", "--uri", "content://android.media.tv/preview_program", "--projection", "title:intent_uri")
+    print("✓ ana ekrana gönderildi:", sent[-1], "· satırlar:", rows[:300].replace("\n", " "))
+    film = re.search(r"title=(Deneme Filmi[^,]*), intent_uri=(\S+)", rows)
+    if film:
+        shell(f"am start '{film[2]}'"); find("Oynat|Devam et", 20); shot("tv-karttan"); print("✓ ana ekrandaki karttan film açıldı")
+
+
 def phone_sends():
     """iPhone'daki "Televizyona gönder"in yaptığını yapar: duyurulan alıcıya bağlanıp yayın açtırır."""
     import json, socket, ssl, struct
@@ -501,7 +518,7 @@ def phone_sends():
     print("✓ telefondan gönderilen yayın açıldı")
 
 
-def tv_steps():
+def tv_account():
     """Dokunmadan, yalnızca kumandanın tuşlarıyla."""
     shell("am", "start", "-W", "-n", f"{PACKAGE}/.MainActivity")
     on("Hesap ekle", 40); shot("tv-bos"); press(OK)
@@ -514,6 +531,10 @@ def tv_steps():
     go(DOWN, "Kaydet", 2); press(OK)
     find("Ne izlemeli", 40)
     print("✓ kumandayla hesap eklendi, kumanda:", on("Film"))
+
+
+def tv_steps():
+    tv_account()
     shot("tv-ana-sayfa")
     press(LEFT); go(DOWN, "^Canlı"); press(OK)
     on("Deneme 1"); press(OK); time.sleep(6)
@@ -551,6 +572,7 @@ def tv_steps():
     shell("settings", "put", "global", "animator_duration_scale", "0")
     find("Ne izlemeli", 10); shot("tv-yeniden"); alive("yeniden açılış"); print("✓ yeniden açıldı")
     phone_sends()
+    home_fills()
 
 
 adb("install", "-r", sys.argv[1])
@@ -560,7 +582,8 @@ shell("settings", "put", "secure", "immersive_mode_confirmations", "confirmed")
 shell("settings", "put", "global", "hide_error_dialogs", "1")
 try:
     if "tv" in sys.argv[3:]:
-        if os.environ.get("YALNIZ_GONDERME"): phone_sends()
+        if os.environ.get("YALNIZ_GONDERME"):
+            tv_account(); phone_sends(); home_fills()
         else: tv_steps()
     else:
         steps()

@@ -110,6 +110,7 @@ class MainActivity : ComponentActivity() {
             app.playback.enterBackground()
             app.preview.stop()
             if (app.library.settings.value.isTv ?: isTelevision) app.receiver.close()
+            app.tvHome.send()
             AppIcon.leave(app)
             app.backup.refreshIfOn()
         }
