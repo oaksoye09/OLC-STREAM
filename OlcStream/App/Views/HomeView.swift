@@ -269,7 +269,7 @@ struct HomeView: View {
     private var continueShelf: some View {
         let entries = model.continueWatching
         if !entries.isEmpty {
-            Shelf(title: "İzlemeye devam et") {
+            Shelf(title: "İzlemeye devam et", accessory: { HistoryTimerMenu() }) {
                 ForEach(entries.prefix(20)) { ContinueCard(entry: $0) }
             }
         }

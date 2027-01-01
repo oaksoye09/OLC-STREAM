@@ -497,15 +497,27 @@ final class RadioPlayer {
     func togglePin(tour: RadioTour?) async {
         if isOn, !isVideoSound, isScanning {
             isPinned.toggle()
-        } else if var tour {
-            let isPlaying = isOn && !isVideoSound
-            // Dururken basıldıysa raptiyenin widget'ta görünen hâli tersine döner.
-            let pins = !isPlaying && !tour.isFixed
-            tour.stays = false
-            await start(tour, step: 0, from: isPlaying ? station?.id : nil)
-            if pins, isScanning, isOn { isPinned = true }
+        } else if let tour {
+            await startMoving(tour)
         }
         WidgetUpdates.shared.radioChanged(self)
+    }
+
+    /// Swift 6.2.4 burada `var tour` ile çöküyor, kopya ayrı işlevde alınır.
+    private func startMoving(_ tour: RadioTour) async {
+        let isPlaying = isOn && !isVideoSound
+        let current: String? = isPlaying ? station?.id : nil
+        // Dururken basıldıysa raptiyenin widget'ta görünen hâli tersine döner.
+        let pins = !isPlaying && !tour.isFixed
+        let moving = Self.moving(tour)
+        await start(moving, step: 0, from: current)
+        if pins, isScanning, isOn { isPinned = true }
+    }
+
+    private static func moving(_ tour: RadioTour) -> RadioTour {
+        var copy = tour
+        copy.stays = false
+        return copy
     }
 
     private func setPace(of tour: RadioTour) {
