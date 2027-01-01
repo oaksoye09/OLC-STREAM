@@ -349,6 +349,8 @@ struct MatchTile: View {
                     .contentShape(.rect)
                 }
                 .accessibilityLabel("\(channel.name) kanalını aç")
+            } else if [.waiting, .playing].contains(match.state()), !match.broadcasters.isEmpty {
+                ForEach(match.broadcasters, id: \.name) { LikelyChannelRow(match: match, broadcaster: $0, width: width) }
             } else if !match.broadcasters.isEmpty {
                 Label("Olası: \(match.broadcasters.map(\.name).joined(separator: ", "))", systemImage: "tv")
                     .font(.caption2)
@@ -358,6 +360,42 @@ struct MatchTile: View {
             }
         }
         .buttonStyle(.plain)
+    }
+}
+
+/// Maçı verebilecek bir kanal. Tek kanallı yayıncı hemen açılır, numaralı kanalları olan maçın sayfasındaki listeye gider.
+private struct LikelyChannelRow: View {
+    let match: SportsMatch
+    let broadcaster: Broadcaster
+    let width: CGFloat
+
+    var body: some View {
+        let channel = SportsModel.shared.broadcasterChannels[broadcaster.name]
+        if let channel, !broadcaster.hasManyChannels {
+            NavigationLink(value: channel) { row(channel, symbol: "play.fill") }.accessibilityLabel("\(broadcaster.name) kanalını aç")
+        } else {
+            NavigationLink(value: SportsPage.match(match)) { row(channel, symbol: "chevron.right") }
+                .accessibilityLabel("Olası kanal: \(broadcaster.name)")
+        }
+    }
+
+    private func row(_ channel: MediaItem?, symbol: String) -> some View {
+        HStack(spacing: 6) {
+            if let channel {
+                Artwork(item: channel).frame(width: 22, height: 22).clipShape(.rect(cornerRadius: 5))
+            } else {
+                Image(systemName: "tv").foregroundStyle(.secondary).frame(width: 22)
+            }
+            Text("Olası: \(broadcaster.name)").lineLimit(1).minimumScaleFactor(0.8)
+            Spacer(minLength: 0)
+            Image(systemName: symbol).foregroundStyle(.tint)
+        }
+        .font(.caption.weight(.medium))
+        .padding(.horizontal, 8)
+        .frame(width: width, height: 36)
+        .background(Color(.secondarySystemGroupedBackground))
+        .cardShape(10)
+        .contentShape(.rect)
     }
 }
 
