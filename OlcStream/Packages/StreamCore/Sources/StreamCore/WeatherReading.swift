@@ -5,9 +5,12 @@ public struct WeatherReading: Codable, Equatable, Sendable {
     public let latitude: Double
     public let longitude: Double
     public let date: Date
-    public let weather: Weather
+    public private(set) var weather: Weather
     public let rain: RainForecast?
-    public let details: WeatherDetails?
+    public private(set) var details: WeatherDetails?
+    /// Uygulamanın gösterdiği derecenin widget'ın bulduğundan farkı. Uygulama kullanıcının kendi kaynaklarını da sorar.
+    public private(set) var lead = 0.0
+    public private(set) var leadDate: Date?
 
     public init(latitude: Double, longitude: Double, date: Date, weather: Weather, rain: RainForecast?, details: WeatherDetails?) {
         self.latitude = latitude
@@ -17,6 +20,36 @@ public struct WeatherReading: Codable, Equatable, Sendable {
         self.rain = rain
         self.details = details
     }
+
+    /// Uygulamanın gösterdiği hava olduğu gibi alınır, aradaki fark sonraki yenilemeler için saklanır.
+    public func following(_ app: Weather, from date: Date) -> WeatherReading {
+        var copy = self
+        copy.lead = app.temperature - (weather.temperature - lead)
+        copy.fullLead = copy.lead
+        copy.leadDate = date
+        copy.weather = app
+        copy.details = details?.corrected(by: 0, current: app)
+        return copy
+    }
+
+    /// Uygulama kapalıyken önceki fark altı saat boyunca azalarak sürer, derece birden değişmez.
+    public func carrying(from old: WeatherReading?) -> WeatherReading {
+        guard let old, let start = old.leadDate, date >= start else { return self }
+        let share = 1 - date.timeIntervalSince(start) / (6 * 3600)
+        guard share > 0 else { return self }
+        // Saklanan fark o ana kadar azalmış haldir, baştan hesaplanır.
+        let degrees = old.fullLead * share
+        var copy = self
+        copy.fullLead = old.fullLead
+        copy.lead = degrees
+        copy.leadDate = start
+        copy.weather = Weather(temperature: weather.temperature + degrees, code: weather.code, isDay: weather.isDay, wind: weather.wind)
+        copy.details = details?.corrected(by: degrees, current: copy.weather)
+        return copy
+    }
+
+    /// Uygulama açıkken ölçülen ilk fark.
+    private var fullLead = 0.0
 
     private static let turn: TimeInterval = 30 * 60
 

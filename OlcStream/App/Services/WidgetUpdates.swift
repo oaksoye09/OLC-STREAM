@@ -14,6 +14,7 @@ final class WidgetUpdates {
         feed.teams = SportsModel.savedTeams
         return feed
     }()
+    private var weather: WidgetFeed.AppWeather?
     private var listener: NWListener?
     /// Art arda açılamayan bağlantı sayısı.
     private var attempts = 0
@@ -104,6 +105,8 @@ final class WidgetUpdates {
             var short = WidgetFeed()
             short.playing = feed.playing
             body = (try? JSONEncoder().encode(short)) ?? Data()
+        } else if line.hasPrefix("GET \(WidgetFeed.weatherPath)") {
+            body = weather.flatMap { try? JSONEncoder().encode($0) } ?? Data()
         } else if !line.hasPrefix("GET \(Self.probe)") {
             body = (try? JSONEncoder().encode(feed)) ?? Data()
         }
@@ -186,6 +189,17 @@ final class WidgetUpdates {
             }
         }
         return picks.shuffled()
+    }
+
+    private static let weatherKinds = [
+        "hava", "havaYalnizSimdi", "havaGenel", "havaAyrinti", "havaGunler", "havaSimdi", "havaSaatlik", "havaGunluk",
+        "havaSaatlikAyrinti", "havaTahmin", "yagmur", "radar",
+    ]
+
+    /// Hava widget'ları uygulamadaki dereceyi göstersin. Uygulamada başka bir yer seçiliyse `weather` boştur.
+    func weatherChanged(_ weather: Weather?) {
+        self.weather = weather.map { WidgetFeed.AppWeather(weather: $0, date: .now) }
+        for kind in Self.weatherKinds { WidgetCenter.shared.reloadTimelines(ofKind: kind) }
     }
 
     /// Favori takım widget'ı maçları kendisi sorar, uygulama yalnızca hangi takımlar olduğunu söyler.

@@ -25,6 +25,20 @@ struct WeatherReadingTests {
         #expect(!found.isNear(latitude: 39.92, longitude: 33.0))
     }
 
+    @Test func uygulamaninDerecesiSurer() {
+        let app = Weather(temperature: 11.6, code: 3, isDay: false)
+        let followed = reading(at: 0).following(app, from: Date(timeIntervalSince1970: 0))
+        #expect(followed.weather == app)
+        #expect(abs(followed.lead - 2) < 0.001)
+        // Aynı değer ikinci kez gelirse fark büyümez.
+        #expect(abs(followed.following(app, from: .now).lead - 2) < 0.001)
+        let later = reading(at: 3 * 3600).carrying(from: followed)
+        #expect(abs(later.weather.temperature - 10.6) < 0.001)
+        #expect(abs(reading(at: 4.5 * 3600).carrying(from: later).weather.temperature - 10.1) < 0.001)
+        #expect(reading(at: 7 * 3600).carrying(from: later).weather.temperature == 9.6)
+        #expect(reading(at: 60).carrying(from: reading(at: 0)).weather.temperature == 9.6)
+    }
+
     @Test func kaydedilipOkunur() throws {
         let found = reading(at: 1_800_060)
         #expect(try JSONDecoder().decode(WeatherReading.self, from: JSONEncoder().encode(found)) == found)

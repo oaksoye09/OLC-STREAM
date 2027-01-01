@@ -7,6 +7,14 @@ import UIKit
 /// widget bunu uygulama açıkken telefonun içinden (127.0.0.1) okur ve kendine saklar.
 /// Aynı adresi başka uygulamalar da okuyabilir: yayın adresi, hesap bilgisi ve konum buraya konmaz.
 struct WidgetFeed: Codable, Sendable {
+    /// Uygulamanın bulunulan yer için gösterdiği hava. Yerin adı ve konumu yazılmaz.
+    struct AppWeather: Codable, Sendable {
+        let weather: Weather
+        let date: Date
+    }
+
+    static let weatherPath = "/hava"
+
     struct Title: Codable, Identifiable, Sendable {
         let id: String
         let name: String
