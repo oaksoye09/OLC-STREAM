@@ -206,7 +206,7 @@ struct FilmsView: View {
             Label(entry.films.first?.name ?? entry.title, systemImage: "film").widgetURL(entry.films.first?.link)
         } else if family == .accessoryRectangular {
             VStack(alignment: .leading) {
-                Label(entry.title, systemImage: "film").font(.caption2).foregroundStyle(.secondary)
+                Label(entry.title, systemImage: "film").font(.caption2).foregroundStyle(.secondary).minimumScaleFactor(0.7)
                 Text(entry.films.first?.name ?? entry.emptyText).font(.headline).lineLimit(2).minimumScaleFactor(0.7)
                 if let source = entry.films.first?.source { Text(source).font(.caption) }
             }
@@ -277,9 +277,9 @@ struct FilmsView: View {
     private func card(_ film: WidgetFeed.Title) -> some View {
         VStack(spacing: 2) {
             Poster(film: film)
-            Text(film.name).font(.caption2).lineLimit(family == .systemLarge ? 2 : 1, reservesSpace: true).minimumScaleFactor(0.8)
+            Text(film.name).font(.caption2).lineLimit(2, reservesSpace: true).minimumScaleFactor(0.8)
                 .multilineTextAlignment(.center)
-            if let source = film.source { Text(source).font(.system(size: 9)).foregroundStyle(.secondary) }
+            if let source = film.source { Text(source).font(.system(size: 9)).foregroundStyle(.secondary).minimumScaleFactor(0.7) }
         }
         .lineLimit(1)
         .frame(maxWidth: .infinity)
