@@ -269,6 +269,7 @@ private fun Content(app: OlcStreamApp, navigator: Navigator, holder: SaveableSta
             Page.HomeSettings -> HomeSettingsScreen(app, navigator)
             Page.Accessibility -> AccessibilityScreen(app, navigator)
             Page.About -> AboutScreen(navigator)
+            Page.InfoBars -> InfoBarScreen(app, navigator)
             Page.HiddenWords -> HiddenWordsScreen(navigator)
             is Page.MatchFix -> MatchFixScreen(app, navigator, page.item)
             is Page.Smart -> SmartListScreen(app, navigator, page.id)

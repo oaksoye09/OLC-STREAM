@@ -44,6 +44,9 @@ data class SubtitleStyle(
 }
 
 /** Oynatıcının ayrıntılı ayarları. */
+/** Tam ekrandaki kanal bilgisinin görünümü. */
+enum class InfoBar(val title: String) { Simple("Sade"), Flow("Akış"), Corner("Köşe"), Panel("Panel") }
+
 @Serializable
 data class PlayOptions(
     val stability: Stability = Stability.Normal, val decoder: Decoder = Decoder.Automatic, val deinterlaces: Boolean = false, val hlsFirst: Boolean = false,
@@ -60,7 +63,7 @@ data class PlayOptions(
     val agent: String = "", val agents: Map<String, String> = emptyMap(),
     val dns: String = "", val customDns: String = "", /** En iyi ölçülen hesap önce denenir. */ val picksBest: Boolean = true,
     /** Kanal değişirken ilk bozuk kareler gösterilmez. */ val cleanOpening: Boolean = true, /** Ses sıfıra inince altyazı açılır. */ val mutedText: Boolean = false,
-    /** Oynatma düğmeleri ortada değil, alttaki çubukta durur. */ val barButtons: Boolean = false, /** Yayın akışının rengi, boşsa menü rengi. */ val guideColor: String = "",
+    /** Oynatma düğmeleri ortada değil, alttaki çubukta durur. */ val barButtons: Boolean = false, /** Yayın akışının rengi, boşsa menü rengi. */ val guideColor: String = "", val infoBar: InfoBar = InfoBar.Flow,
     val previews: Boolean = true, val previewSound: Boolean = false, /** Radyo sekmesine gelince son dinlenen çalar. */ val radioStarts: Boolean = true, /** Kartların geçiş süreleri, bölümün kimliğine göre. */ val cardPaces: Map<String, Int> = emptyMap(), val songs: Boolean = true,
     /** Dizinin kimliği ve o dizide en son seçilen ses dili. */ val seriesAudio: Map<String, String> = emptyMap(),
     /** Ekran okuyucu açıkken oynatıcının düğmeleri gizlenmez. */ val spokenControls: Boolean = true, /** Hesap eklenince kategoriler sorulur. */ val asksCategories: Boolean = false,
@@ -89,7 +92,7 @@ data class PlayOptions(
             opening = text("canliAcilis")?.let { id -> LiveOpening.entries.firstOrNull { it.id == id } } ?: opening,
             window = switch("kucukPencereKendiliginden", window), landscape = switch("yatayBaslat", landscape), levels = switch("kenarKaydirma", levels),
             audio = text("sesDili") ?: audio, liveAudio = text("canliSesDili") ?: liveAudio, showsSkip = switch("jenerikDugmesi", showsSkip), showsRecap = switch("oncekiBolumlerde", showsRecap),
-            showsNext = switch("sonrakiBolumDugmesi", showsNext), guideShift = number("yayinAkisiKaydirma")?.coerceIn(-12, 12) ?: guideShift,
+            showsNext = switch("sonrakiBolumDugmesi", showsNext), infoBar = InfoBar.entries.firstOrNull { it.name.equals(text("bilgiCubugu"), true) } ?: infoBar, guideShift = number("yayinAkisiKaydirma")?.coerceIn(-12, 12) ?: guideShift,
             refreshHours = number("yenilemeSaati")?.takeIf { it >= 0 } ?: refreshHours, guideHours = number("yayinAkisiYenileme")?.takeIf { it >= 0 } ?: guideHours,
             recentHours = number("sonKanallarSaati")?.takeIf { it in Recents.hours } ?: recentHours, filmHours = number("sonFilmlerSaati")?.takeIf { it in Recents.hours } ?: filmHours,
             cardPaces = cardPaces + CardPace.read(text("kartSureleri").orEmpty()),

@@ -106,6 +106,7 @@ sealed interface Page {
     data object About : Page
     data object Profiles : Page
     data object HiddenWords : Page
+    data object InfoBars : Page
     data class MatchFix(val item: MediaItem) : Page
     data class Smart(val id: String) : Page
     data class SmartEdit(val list: SmartList) : Page

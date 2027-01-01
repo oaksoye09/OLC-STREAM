@@ -111,6 +111,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.olcayaksoy01.olcstream.OlcStreamApp
 import com.olcayaksoy01.olcstream.app
+import com.olcayaksoy01.olcstream.core.Programme
 import com.olcayaksoy01.olcstream.core.ProviderTitle
 import com.olcayaksoy01.olcstream.core.SkipSpan
 import com.olcayaksoy01.olcstream.core.TitleInfo
@@ -155,7 +156,7 @@ fun FullPlayer(app: OlcStreamApp, openWindow: (() -> Unit)?, onClose: () -> Unit
 @Composable
 fun PlayerFrame(
     playback: Playback, modifier: Modifier, isFull: Boolean, openWindow: (() -> Unit)?, onClose: () -> Unit,
-    onResize: (() -> Unit)? = null, onStep: ((Int) -> Unit)? = null, programme: String? = null,
+    onResize: (() -> Unit)? = null, onStep: ((Int) -> Unit)? = null, programme: String? = null, programmes: List<Programme> = emptyList(),
 ) {
     val state by playback.state.collectAsStateWithLifecycle()
     val app = LocalContext.current.app
@@ -300,7 +301,7 @@ fun PlayerFrame(
         if (isFull && !state.isLive) SkipButton(playback, state, options, Modifier.align(Alignment.BottomEnd).padding(end = 32.dp, bottom = 84.dp))
         // Televizyonda küçük görüntünün üstünde düğme durmaz, açık kanala bir daha basınca tam ekran olur.
         AnimatedVisibility((showsControls || state.status == Status.Failed) && (isFull || !isTv), Modifier.fillMaxSize(), enter = fadeIn(), exit = fadeOut()) {
-            Controls(playback, state, options.skip, isFull, programme, openWindow, onClose, onResize, onStep, pauseFocus, { showsOptions = true }) { touches++ }
+            Controls(playback, state, options.skip, isFull, programme, programmes, openWindow, onClose, onResize, onStep, pauseFocus, { showsOptions = true }) { touches++ }
         }
     }
     if (showsOptions) OptionsSheet(app, state) { showsOptions = false; playback.applyOptions() }
@@ -308,7 +309,7 @@ fun PlayerFrame(
 
 @Composable
 private fun Controls(
-    playback: Playback, state: PlayState, skip: Int, isFull: Boolean, programme: String?, openWindow: (() -> Unit)?, onClose: () -> Unit,
+    playback: Playback, state: PlayState, skip: Int, isFull: Boolean, programme: String?, programmes: List<Programme>, openWindow: (() -> Unit)?, onClose: () -> Unit,
     onResize: (() -> Unit)?, onStep: ((Int) -> Unit)?, pauseFocus: FocusRequester, openOptions: () -> Unit, touch: () -> Unit,
 ) {
     val shade = Color.Black.copy(alpha = 0.65f)
@@ -336,11 +337,11 @@ private fun Controls(
             if (isFull) PlayerButton(Icons.AutoMirrored.Rounded.ArrowBack, "Kapat") { if (onResize != null) onResize() else onClose() }
             Column(Modifier.weight(1f).padding(horizontal = 8.dp)) {
                 if (isFull) {
-                    val name = state.item?.name.orEmpty()
+                    val name = state.item?.shownName.orEmpty()
                     Text(
                         if (state.isLive) name else remember(name) { ProviderTitle.of(name).name }, color = Color.White, fontSize = 18.sp,
                         fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    val detail = state.subtitle ?: programme
+                    val detail = state.subtitle ?: programme.takeIf { !state.isLive || programmes.isEmpty() }
                     if (detail != null) Text(detail, color = Color.White.copy(alpha = 0.8f), fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
@@ -355,6 +356,7 @@ private fun Controls(
         val isInBar = app.library.options.collectAsStateWithLifecycle().value.barButtons && isFull
         if (isInBar) Box(Modifier.weight(1f)) else Row(Modifier.weight(1f).fillMaxWidth(), Arrangement.spacedBy(28.dp, Alignment.CenterHorizontally), Alignment.CenterVertically) { buttons(true) }
         if (isInBar) Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(14.dp, Alignment.CenterHorizontally), Alignment.CenterVertically) { buttons(false) }
+        if (isFull && state.isLive && !state.isFree) state.item?.let { ChannelBar(app, it, programmes, app.library.options.collectAsStateWithLifecycle().value.infoBar) }
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (state.isLive) {
                 val facts = listOfNotNull(

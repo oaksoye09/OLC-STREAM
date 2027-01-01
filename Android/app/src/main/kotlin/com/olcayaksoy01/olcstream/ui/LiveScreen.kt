@@ -145,7 +145,7 @@ fun LiveScreen(app: OlcStreamApp, navigator: Navigator, isFull: Boolean, openWin
 
     // Küçük hâlden tam ekrana geçerken görüntü yeniden açılmasın diye aynı oynatıcı taşınır.
     val frame: @Composable (Modifier, Boolean) -> Unit = { modifier, full ->
-        PlayerFrame(app.playback, modifier, full, openWindow, onClose = app.playback::stop, onResize = { currentResize() }, onStep = ::step, programme = programmeText)
+        PlayerFrame(app.playback, modifier, full, openWindow, onClose = app.playback::stop, onResize = { currentResize() }, onStep = ::step, programme = programmeText, programmes = programmes)
     }
     val moving = remember { movableContentOf(frame) }
     // Televizyonda tam ekrana geçince bütün sayfa yeniden kurulur (Root), taşınacak görünüm kalmaz.

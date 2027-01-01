@@ -222,7 +222,8 @@ def name_steps():
     tap("^Ana sayfa$"); tap("^Ayarlar$"); open_row("^Silinecek kelimeler"); write(0, "Dolby"); tap("^Ekle$"); time.sleep(1); shot("kelimeler"); back(); back()
     tap("^Film$"); open_row("^Akıllı liste ekle"); write(0, "Secmeler"); tap("^8$"); shot("akilli-kural"); tap("^Kaydet$"); time.sleep(1)
     open_row("^Secmeler$"); find("^Film (8|9|18|19)$", 15); shot("akilli-liste"); tap("^Film (8|9|18|19)$"); open_row("^Eşleşmeyi düzelt"); time.sleep(4); shot("eslesme")
-    back(); back(); back(); alive("adlar"); print("✓ adlar ve akıllı liste")
+    back(); back(); back(); tap("^Ana sayfa$"); tap("^Ayarlar$"); open_row("^Oynatma ve Canlı"); open_row("^Canlı TV bilgi barı"); shot("bilgi-bari"); back(); back(); back()
+    alive("adlar"); print("✓ adlar ve akıllı liste")
 
 
 def player_steps():

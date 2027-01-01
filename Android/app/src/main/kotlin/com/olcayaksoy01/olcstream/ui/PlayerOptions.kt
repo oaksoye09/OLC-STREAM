@@ -262,59 +262,70 @@ fun PlayerSettingsScreen(app: OlcStreamApp, navigator: Navigator) {
     val isTv = LocalIsTv.current
     SettingsPage("Oynatma ve Canlı TV", navigator) {
         val look by app.library.look.collectAsStateWithLifecycle()
-        ListTitle("Oynatma")
-        Choices("Yayın kararlılığı", Stability.entries, options.stability, { it.title }) { set { with(it) } }
-        Choices("Başlangıç tamponu", PlayOptions.startBuffers, options.startBuffer, { if (it == 0) "Yok (en hızlı)" else "$it sn" }) { set { withStart(it) } }
-        Hint("Kanal açılırken seçtiğin saniye kadar yayın biriktirilir. Kanal daha geç açılır ama internet dalgalanınca daha az donar. İki ayar birbirine bağlıdır.")
-        Choices("Görüntü çözücü", Decoder.entries, options.decoder, { it.title }) { set { copy(decoder = it) } }
-        SwitchRow("Taraklanmayı düzelt (VLC ile, çok işlem gücü ister)", options.deinterlaces) { set { copy(deinterlaces = it) } }
-        Choices("Atlama süresi", PlayOptions.skips, options.skip, { "$it sn" }) { set { copy(skip = it) } }
-        Choices("Düğmeler kaç saniyede gizlensin", listOf(2, 3, 4, 6, 10), options.hideAfter, { "$it sn" }) { set { copy(hideAfter = it) } }
-        SwitchRow("Ekran kilitlenince ses sürsün", options.playsLocked) { set { copy(playsLocked = it) } }
-        if (!isTv) {
-            SwitchRow("Çıkınca küçük pencere kendiliğinden açılsın", options.window) { set { copy(window = it) } }
-            SwitchRow("Filmler yatay başlasın", options.landscape) { set { copy(landscape = it) } }
-            SwitchRow("Kaydırarak ses ve parlaklık", options.levels) { set { copy(levels = it) } }
-        }
-        SwitchRow("Durdurunca içerik bilgisini göster", options.pauseInfo) { set { copy(pauseInfo = it) } }
-
-        SwitchRow("Oynatma düğmeleri alttaki çubukta dursun", options.barButtons) { set { copy(barButtons = it) } }
-        SwitchRow("İzlerken saati göster", look.clock) { on -> app.library.updateLook { it.copy(clock = on) } }
-        SwitchRow("İzlerken havayı göster", look.playerWeather) { on -> app.library.updateLook { it.copy(playerWeather = on) } }
-
-        ListTitle("Ön izleme ve radyo")
-        SwitchRow("Film ve dizi kartlarında ön izleme", options.previews) { set { copy(previews = it) } }
-        SwitchRow("Ön izlemelerin sesi", options.previewSound) { set { copy(previewSound = it) } }
-        for ((section, title) in listOf(CardSection.Home to "Ana sayfa", CardSection.Movie to "Film", CardSection.Series to "Dizi", CardSection.Discover to "Keşfet", CardSection.Radio to "Radyo", CardSection.Camera to "Kamera"))
-            Choices("Geçiş süresi: $title", section.choices, options.pace(section), section::title) { set { copy(cardPaces = cardPaces + (section.id to it)) } }
-        SwitchRow("Radyo sekmesine gelince çalsın", options.radioStarts) { set { copy(radioStarts = it) } }
-        SwitchRow("Radyo listesinde çalan şarkılar", options.songs) { set { copy(songs = it) } }
-        SwitchRow("Radyo öteki sekmelerde de çalsın", look.radioEverywhere) { on -> app.library.updateLook { it.copy(radioEverywhere = on) } }
-
-        ListTitle("Canlı TV")
-        SwitchRow("Temiz kanal açılışı", options.cleanOpening) { set { copy(cleanOpening = it) } }
-        SwitchRow("Sessizde otomatik altyazı", options.mutedText) { set { copy(mutedText = it) } }
-        Choices("Yayın akışı rengi", listOf<Tint?>(null) + Tint.entries, Tint.entries.firstOrNull { it.id == options.guideColor }, { it?.title ?: "Menü rengi" }) { set { copy(guideColor = it?.id.orEmpty()) } }
         var showsNews by remember { mutableStateOf(app.extras.showsNews) }
         SwitchRow("Yeni içerik penceresi", showsNews) { showsNews = it; app.extras.showsNews = it }
-        SwitchRow("Kategoriye girince kanalı başlat", settings.startsChannel) { on -> app.library.update { it.copy(startsChannel = on) } }
-        Choices("Uygulama açılınca", LiveOpening.entries, options.opening, { it.title }) { set { copy(opening = it) } }
-        Choices("Yayın biçimi", listOf(false, true), options.hlsFirst, { if (it) "HLS (.m3u8)" else "MPEG-TS (.ts)" }) { set { copy(hlsFirst = it) } }
-        SwitchRow("En iyi hesabı kendisi seçsin", options.picksBest) { set { copy(picksBest = it) } }
-        CountRow("IPTV karşılaştırması", null) { navigator.open(Page.Compare) }
-        Choices("Canlı ses dili", listOf("son" to "Son seçtiğim") + languages, (listOf("son" to "Son seçtiğim") + languages).firstOrNull { it.first == options.liveAudio }, { it!!.second }) { set { copy(liveAudio = it!!.first) } }
-        Choices("Canlı altyazı", listOf("" to "Kapalı") + languages.drop(1), (listOf("" to "Kapalı") + languages.drop(1)).firstOrNull { it.first == options.liveText }, { it!!.second }) { set { copy(liveText = it!!.first) } }
-        Choices("Yayın akışının saatini kaydır", (-12..12).toList(), options.guideShift, { if (it == 0) "Kapalı" else "%+d saat".format(it) }) { set { copy(guideShift = it) } }
 
-        ListTitle("Film ve dizi")
-        Choices("Ses dili", languages, languages.firstOrNull { it.first == options.audio }, { it!!.second }) { set { copy(audio = it!!.first) } }
-        SwitchRow("Sonraki bölüm kendiliğinden başlasın", settings.playsNext) { on -> app.library.update { it.copy(playsNext = on) } }
-        SwitchRow("Jeneriği atla düğmesi", options.showsSkip) { set { copy(showsSkip = it) } }
-        SwitchRow("\"Önceki bölümlerde\" düğmesi", options.showsRecap) { set { copy(showsRecap = it) } }
+        ListTitle("Oynatıcı")
+        SwitchRow("Oynatıcı düğmeleri alttaki çubukta dursun", options.barButtons) { set { copy(barButtons = it) } }
+        SwitchRow("Jeneriği / özeti atla düğmesi", options.showsSkip) { set { copy(showsSkip = it) } }
         SwitchRow("Sonraki bölüm düğmesi", options.showsNext) { set { copy(showsNext = it) } }
+        SwitchRow("Önceki bölümlerde", options.showsRecap) { set { copy(showsRecap = it) } }
+        SwitchRow("Sessizde otomatik altyazı", options.mutedText) { set { copy(mutedText = it) } }
+        SwitchRow("Sonraki bölümü otomatik aç", settings.playsNext) { on -> app.library.update { it.copy(playsNext = on) } }
 
         ListTitle("Olc Enhance")
         EnhanceOptions(app)
+
+        ListTitle("Pencere ve kilit ekranı")
+        if (!isTv) SwitchRow("Kendiliğinden küçük pencere", options.window) { set { copy(window = it) } }
+        SwitchRow("Ekran kilitliyken ses sürsün", options.playsLocked) { set { copy(playsLocked = it) } }
+        SwitchRow("Radyo öteki sekmelerde de çalsın", look.radioEverywhere) { on -> app.library.updateLook { it.copy(radioEverywhere = on) } }
+
+        ListTitle("Düğmeler")
+        Choices("Düğmelerin gizlenme süresi", listOf(2, 3, 4, 6, 10), options.hideAfter, { "$it sn" }) { set { copy(hideAfter = it) } }
+        Choices("Atlama süresi", PlayOptions.skips, options.skip, { "$it sn" }) { set { copy(skip = it) } }
+        if (!isTv) {
+            SwitchRow("Oynatıcıyı yatay başlat", options.landscape) { set { copy(landscape = it) } }
+            SwitchRow("Kaydırarak ses ve parlaklık", options.levels) { set { copy(levels = it) } }
+        }
+        SwitchRow("İzlerken saati göster", look.clock) { on -> app.library.updateLook { it.copy(clock = on) } }
+        SwitchRow("İzlerken havayı göster", look.playerWeather) { on -> app.library.updateLook { it.copy(playerWeather = on) } }
+
+        ListTitle("Ses ve altyazı dili")
+        Choices("Film ve dizi ses dili", languages, languages.firstOrNull { it.first == options.audio }, { it!!.second }) { set { copy(audio = it!!.first) } }
+        Choices("Canlı TV ses dili", listOf("son" to "Son seçtiğim") + languages, (listOf("son" to "Son seçtiğim") + languages).firstOrNull { it.first == options.liveAudio }, { it!!.second }) { set { copy(liveAudio = it!!.first) } }
+        Choices("Canlı TV altyazı", listOf("" to "Kapalı") + languages.drop(1), (listOf("" to "Kapalı") + languages.drop(1)).firstOrNull { it.first == options.liveText }, { it!!.second }) { set { copy(liveText = it!!.first) } }
+
+        ListTitle("Bilgi barı")
+        SwitchRow("Film bilgi barını göster", options.pauseInfo) { set { copy(pauseInfo = it) } }
+        CountRow("Canlı TV bilgi barı: ${options.infoBar.title}", null) { navigator.open(Page.InfoBars) }
+        Choices("EPG vurgu rengi", listOf<Tint?>(null) + Tint.entries, Tint.entries.firstOrNull { it.id == options.guideColor }, { it?.title ?: "Menü rengi" }) { set { copy(guideColor = it?.id.orEmpty()) } }
+
+        ListTitle("Canlı TV")
+        Choices("Yayın akışı saati", (-12..12).toList(), options.guideShift, { if (it == 0) "Olduğu gibi" else "%+d saat".format(it) }) { set { copy(guideShift = it) } }
+        Choices("Canlı TV açılışı", LiveOpening.entries, options.opening, { it.title }) { set { copy(opening = it) } }
+        SwitchRow("Kanalı kendiliğinden başlat", settings.startsChannel) { on -> app.library.update { it.copy(startsChannel = on) } }
+        SwitchRow("En iyi hesabı kendisi seçsin", options.picksBest) { set { copy(picksBest = it) } }
+        CountRow("IPTV karşılaştırması", null) { navigator.open(Page.Compare) }
+
+        ListTitle("Ön izleme")
+        SwitchRow("Film ve Dizi'de ön izleme", options.previews) { set { copy(previews = it) } }
+        SwitchRow("Ön izlemelerin sesi", options.previewSound) { set { copy(previewSound = it) } }
+        SwitchRow("Radyoda çalan şarkılar", options.songs) { set { copy(songs = it) } }
+        SwitchRow("Radyo sekmesine gelince çalsın", options.radioStarts) { set { copy(radioStarts = it) } }
+        for ((section, title) in listOf(CardSection.Home to "Ana sayfa", CardSection.Movie to "Film", CardSection.Series to "Dizi", CardSection.Discover to "Keşfet", CardSection.Radio to "Radyo", CardSection.Camera to "Kamera"))
+            Choices("Geçiş süresi: $title", section.choices, options.pace(section), section::title) { set { copy(cardPaces = cardPaces + (section.id to it)) } }
+
+        ListTitle("Tampon")
+        Choices("Oynatma kararlılığı", Stability.entries, options.stability, { it.title }) { set { with(it) } }
+        Choices("Başlangıç tamponu", PlayOptions.startBuffers, options.startBuffer, { if (it == 0) "Yok (en hızlı)" else "$it sn" }) { set { withStart(it) } }
+        Hint("Kanal açılırken seçtiğin saniye kadar yayın biriktirilir. Kanal daha geç açılır ama internet dalgalanınca daha az donar. İki ayar birbirine bağlıdır.")
+
+        ListTitle("Yayın")
+        SwitchRow("Temiz kanal açılışı (Canlı TV)", options.cleanOpening) { set { copy(cleanOpening = it) } }
+        Choices("Canlı yayın akış formatı", listOf(false, true), options.hlsFirst, { if (it) "HLS (.m3u8)" else "MPEG-TS (.ts)" }) { set { copy(hlsFirst = it) } }
+        Choices("Video kod çözücü", Decoder.entries, options.decoder, { it.title }) { set { copy(decoder = it) } }
+        SwitchRow("Deinterlace filtresi (VLC ile, çok işlem gücü ister)", options.deinterlaces) { set { copy(deinterlaces = it) } }
     }
 }
 
