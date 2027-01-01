@@ -48,7 +48,7 @@ fun SearchScreen(app: OlcStreamApp, navigator: Navigator) {
     Column(Modifier.fillMaxSize()) {
         TopBar("Ara", navigator::back)
         OutlinedTextField(
-            query, { query = it }, Modifier.fillMaxWidth().padding(horizontal = 16.dp).focusRequester(focus), placeholder = { Text("Kanal, film veya dizi") }, singleLine = true,
+            query, { query = it }, Modifier.fillMaxWidth().padding(horizontal = 16.dp).focusRequester(focus).leavesWithArrows(), placeholder = { Text("Kanal, film veya dizi") }, singleLine = true,
             shape = CardShape, trailingIcon = { if (query.isNotEmpty()) BarButton(Icons.Rounded.Clear, "Temizle") { query = "" } })
         val found = results ?: return@Column
         if (found.values.all { it.isEmpty() }) { Notice(Icons.Rounded.Search, "Sonuç yok", "“$query” hesaplarında bulunamadı."); return@Column }

@@ -16,7 +16,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Shape
@@ -64,4 +71,14 @@ fun Modifier.tvFocus(shape: Shape = CardShape, first: Boolean = false) = compose
     focusRequester(requester)
         .onFocusChanged { isFocused = it.isFocused; if (it.isFocused) { page?.last = id; page?.wanted = null } }
         .then(if (isFocused) Modifier.border(3.dp, MaterialTheme.colorScheme.onBackground, shape) else Modifier)
+}
+
+/** Yazı kutusundan yukarı ve aşağı okla çıkılır. */
+fun Modifier.leavesWithArrows() = composed {
+    val focus = LocalFocusManager.current
+    onPreviewKeyEvent { event ->
+        val direction = when (event.key) { Key.DirectionUp -> FocusDirection.Up; Key.DirectionDown -> FocusDirection.Down; else -> return@onPreviewKeyEvent false }
+        if (event.type == KeyEventType.KeyDown) focus.moveFocus(direction)
+        true
+    }
 }

@@ -163,7 +163,7 @@ fun SettingsScreen(app: OlcStreamApp, navigator: Navigator) {
 @Composable
 private fun Field(value: String, change: (String) -> Unit, label: String, type: KeyboardType = KeyboardType.Text, placeholder: String? = null, onDone: (() -> Unit)? = null) {
     OutlinedTextField(
-        value, change, Modifier.fillMaxWidth(), label = { Text(label) }, placeholder = placeholder?.let { { Text(it) } }, singleLine = true, shape = CardShape,
+        value, change, Modifier.fillMaxWidth().leavesWithArrows(), label = { Text(label) }, placeholder = placeholder?.let { { Text(it) } }, singleLine = true, shape = CardShape,
         keyboardOptions = KeyboardOptions(KeyboardCapitalization.None, false, type, if (onDone == null) ImeAction.Next else ImeAction.Done),
         keyboardActions = doneActions(onDone))
 }
@@ -176,7 +176,7 @@ private fun doneActions(onDone: (() -> Unit)?) =
 private fun PasswordField(value: String, change: (String) -> Unit, label: String, onDone: (() -> Unit)? = null) {
     var isVisible by remember { mutableStateOf(false) }
     OutlinedTextField(
-        value, change, Modifier.fillMaxWidth(), label = { Text(label) }, singleLine = true, shape = CardShape,
+        value, change, Modifier.fillMaxWidth().leavesWithArrows(), label = { Text(label) }, singleLine = true, shape = CardShape,
         visualTransformation = if (isVisible) VisualTransformation.None else PasswordVisualTransformation(),
         keyboardOptions = KeyboardOptions(KeyboardCapitalization.None, false, KeyboardType.Password, ImeAction.Done),
         keyboardActions = doneActions(onDone),

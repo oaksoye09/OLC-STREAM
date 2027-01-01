@@ -83,7 +83,7 @@ fun RadioScreen(app: OlcStreamApp) {
     Column(Modifier.fillMaxSize()) {
         TopBar("Radyo")
         OutlinedTextField(
-            query, { query = it }, Modifier.fillMaxWidth().padding(horizontal = 16.dp), placeholder = { Text("Radyo ara") }, singleLine = true, shape = CardShape,
+            query, { query = it }, Modifier.fillMaxWidth().padding(horizontal = 16.dp).leavesWithArrows(), placeholder = { Text("Radyo ara") }, singleLine = true, shape = CardShape,
             trailingIcon = { if (query.isNotEmpty()) BarButton(Icons.Rounded.Clear, "Temizle") { query = "" } })
         LazyRow(contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             items(RadioList.entries) { FilterChip(it == list && query.isBlank(), { query = ""; list = it }, { Text(it.title) }, Modifier.tvFocus(ChipShape, first = it == list)) }
