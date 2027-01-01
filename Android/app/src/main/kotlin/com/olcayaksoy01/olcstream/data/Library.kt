@@ -25,8 +25,10 @@ import com.olcayaksoy01.olcstream.core.MediaItem
 import com.olcayaksoy01.olcstream.core.MediaKind
 import com.olcayaksoy01.olcstream.core.MediaServer
 import com.olcayaksoy01.olcstream.core.Pace
+import com.olcayaksoy01.olcstream.core.PageSpot
 import com.olcayaksoy01.olcstream.core.Palette
 import com.olcayaksoy01.olcstream.core.PhoneBackup
+import com.olcayaksoy01.olcstream.core.PlayerSpot
 import com.olcayaksoy01.olcstream.core.Profile
 import com.olcayaksoy01.olcstream.core.Programme
 import com.olcayaksoy01.olcstream.core.Quiet
@@ -110,7 +112,7 @@ data class Look(
     /** Televizyonda: iPhone'daki "Televizyona gönder" listesinde görünür. */ val receives: Boolean = true,
     /** Televizyonun ana ekranına içerik gönderilir. */ val fillsHome: Boolean = true,
     /** Televizyonda uygulama açıkken beş dakika tuşa basılmazsa ekran koruyucu çıkar. */ val rests: Boolean = true,
-    val opensWithFilm: Boolean = true, val showsGenres: Boolean = true, val clock: Boolean = true, val playerWeather: Boolean = true, val radioEverywhere: Boolean = true,
+    val opensWithFilm: Boolean = true, val showsGenres: Boolean = true, val clock: Boolean = true, val playerWeather: Boolean = true, val date: Boolean = true, val pageSpot: PageSpot = PageSpot.Hidden, val playerSpot: PlayerSpot = PlayerSpot.Automatic, val radioEverywhere: Boolean = true,
     val home: HomeDesign = HomeDesign.Standard, /** Tema ya da arka plan renginin kimliği, boşsa uygulamanın kendi renkleri. */ val palette: String = "",
     /** Canlı, Film ve Dizi ekranları. */ val screen: ScreenDesign = ScreenDesign.Standard,
 ) {
@@ -127,7 +129,8 @@ data class Look(
             posters = PosterSize.entries.firstOrNull { it.phone == text("afisBoyutu") } ?: posters, episodesAcross = text("bolumDuzeni")?.let { it == "yatay" } ?: episodesAcross,
             icon = text("simgeTemasi")?.let { "tema_$it" } ?: text("simgeRengi") ?: icon, iconAlwaysDark = switch("simgeHepKoyu", iconAlwaysDark), shufflesIcon = switch("simgeHerGun", shufflesIcon),
             skippedIcons = text("simgeKarisikDisi")?.split(',')?.toSet() ?: skippedIcons, opensWithFilm = switch("acilisAnimasyonu", opensWithFilm),
-            clock = switch("yayindaSaat", clock), radioEverywhere = switch("radyoHerSekmede", radioEverywhere),
+            clock = switch("yayindaSaat", clock), date = switch("saatYanindaTarih", date),
+            pageSpot = PageSpot.entries.firstOrNull { it.phone == text("havaSayfaYeri") } ?: pageSpot, playerSpot = PlayerSpot.entries.firstOrNull { it.phone == text("havaYayinYeri") } ?: playerSpot, radioEverywhere = switch("radyoHerSekmede", radioEverywhere),
             palette = (settings["tema"] as? String)?.let { Palette.find(it).id } ?: palette,
             home = HomeDesign.entries.firstOrNull { it.phone == text("anaSayfaTasarimi") } ?: home,
             screen = ScreenDesign.entries.firstOrNull { it.phone == text("ekranTasarimi") } ?: screen,

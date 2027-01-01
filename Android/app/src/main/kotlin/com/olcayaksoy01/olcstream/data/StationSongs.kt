@@ -26,6 +26,7 @@ class StationSongs {
 
     /** Satır ekranda kaldığı sürece çalışır. Kaydırırken geçilen satırlar sorulmaz. */
     suspend fun follow(station: RadioStation) {
+        if (station.accountItem != null) return
         delay(600)
         while (true) {
             val song = gate.withPermit { current(station.url) }

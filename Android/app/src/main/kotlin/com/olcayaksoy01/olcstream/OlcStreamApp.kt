@@ -14,6 +14,7 @@ import coil3.request.crossfade
 import com.olcayaksoy01.olcstream.core.FreeContent
 import com.olcayaksoy01.olcstream.core.Http
 import com.olcayaksoy01.olcstream.core.MediaKind
+import com.olcayaksoy01.olcstream.core.MediaServer
 import com.olcayaksoy01.olcstream.core.Plex
 import com.olcayaksoy01.olcstream.core.ProviderTitle
 import com.olcayaksoy01.olcstream.data.BackupStore
@@ -27,6 +28,7 @@ import com.olcayaksoy01.olcstream.data.SceneryStore
 import com.olcayaksoy01.olcstream.data.SportsStore
 import com.olcayaksoy01.olcstream.data.StationSongs
 import com.olcayaksoy01.olcstream.data.WeatherStore
+import com.olcayaksoy01.olcstream.player.Plan
 import com.olcayaksoy01.olcstream.player.Playback
 import com.olcayaksoy01.olcstream.player.Preview
 import com.olcayaksoy01.olcstream.player.Radio
@@ -49,7 +51,17 @@ import okio.Path.Companion.toOkioPath
 
 class OlcStreamApp : Application(), SingletonImageLoader.Factory {
     val library by lazy { Library.get(this) }
-    val radio by lazy { Radio(this) }
+    val radio by lazy {
+        Radio(this, { library.scope }) { id ->
+            val catalog = library.catalog(MediaKind.Live).value
+            val item = catalog.item(id) ?: return@Radio emptyList()
+            // Radyo bu hesapta açılmazsa öteki hesaptaki denenir.
+            (listOf(item) + catalog.variants(item)).distinctBy { it.id }.flatMap { one ->
+                val urls = Plan.urls(one, library.account(one.account), library.options.value.hlsFirst)
+                if (urls.any { it.startsWith(MediaServer.PENDING) }) library.server(one.account)?.streams(one, null).orEmpty() else urls
+            }
+        }
+    }
     val free by lazy {
         fun read(name: String) = assets.open("$name.json").use { it.reader().readText() }
         FreeContent(read("ucretsiz-filmler"), read("ucretsiz-canli"), read("resmi-kanallar"))

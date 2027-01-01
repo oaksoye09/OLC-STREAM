@@ -504,6 +504,7 @@ fun WeatherSettingsScreen(app: OlcStreamApp, navigator: Navigator) {
     val state by app.weather.state.collectAsStateWithLifecycle()
     WeatherPage("Hava ayarları", navigator::back) {
         item("acik") { SwitchRow("Hava durumunu göster", state.isOn) { on -> app.weather.update { it.copy(isOn = on) } } }
+        item("yer") { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { ClockChoices(app) } }
         item("uyari") { SwitchRow("Uyarıları göster", state.showsWarnings) { on -> app.weather.update { it.copy(showsWarnings = on) } } }
         item("his") { SwitchRow("Hissedilen sıcaklığı göster", state.feels) { on -> app.weather.update { it.copy(feels = on) } } }
         item("ek") {

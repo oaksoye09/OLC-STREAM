@@ -50,6 +50,7 @@ import com.olcayaksoy01.olcstream.core.HomeDesign
 import com.olcayaksoy01.olcstream.core.HomeRow
 import com.olcayaksoy01.olcstream.core.MediaItem
 import com.olcayaksoy01.olcstream.core.MediaKind
+import com.olcayaksoy01.olcstream.core.PageSpot
 import com.olcayaksoy01.olcstream.core.Platform
 import com.olcayaksoy01.olcstream.core.TitleShelf
 import com.olcayaksoy01.olcstream.data.Progress
@@ -148,8 +149,10 @@ fun HomeScreen(app: OlcStreamApp, navigator: Navigator) {
             Box(Modifier.weight(1f)) { EmptyLibrary(app, navigator, "içerik") }
             return@Column
         }
+        // Aynı bilgi sayfanın kendi hava satırında varsa iki kez yazmaz.
+        val hasStrip = LocalLook.current.pageSpot == PageSpot.Hidden
         val top: LazyListScope.() -> Unit = {
-            item("hava") { WeatherStrip(app, navigator) }
+            if (hasStrip) item("hava") { WeatherStrip(app, navigator) }
             for ((id, message) in problems) item("sorun$id") {
                 FramedCard(Modifier.padding(horizontal = 16.dp), onClick = { navigator.open(Page.AccountInfo(id)) }) {
                     Column {

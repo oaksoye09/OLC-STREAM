@@ -52,6 +52,8 @@ sealed interface Page {
     data class Region(val region: CameraRegion) : Page
     data class Picture(val camera: TrafficCamera) : Page
     data class Site(val title: String, val address: String) : Page
+    /** Bir ülkenin, türün ya da IPTV kategorisinin radyoları. */
+    data class Stations(val source: RadioSource) : Page
     data object Weather : Page
     data object WeatherPlaces : Page
     data object WeatherSettings : Page

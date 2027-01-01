@@ -266,6 +266,7 @@ fun TopBar(title: String, onBack: (() -> Unit)? = null, actions: @Composable Row
         Text(title, Modifier.weight(1f).padding(vertical = 8.dp), fontSize = if (onBack == null) 26.sp else 19.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
         actions()
     }
+    if (onBack == null) LocalUnderBar.current?.invoke()
 }
 
 @Composable

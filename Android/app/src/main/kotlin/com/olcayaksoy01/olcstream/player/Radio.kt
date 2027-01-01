@@ -16,16 +16,24 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.session.CommandButton
 import androidx.media3.session.MediaController
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
+import androidx.media3.session.SessionCommand
+import androidx.media3.session.SessionResult
 import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.MoreExecutors
+import android.os.Bundle
 import com.olcayaksoy01.olcstream.MainActivity
+import com.olcayaksoy01.olcstream.OlcStreamApp
 import com.olcayaksoy01.olcstream.core.Http
 import com.olcayaksoy01.olcstream.core.RadioStation
 import java.util.concurrent.ExecutionException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
@@ -46,13 +54,27 @@ class RadioService : MediaSessionService() {
             .setWakeMode(C.WAKE_MODE_NETWORK)
             .build()
         val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        session = MediaSession.Builder(this, player).setSessionActivity(open).setCallback(Addresses).build()
+        session = MediaSession.Builder(this, player).setSessionActivity(open).setCallback(Callback((application as OlcStreamApp).radio)).setCustomLayout(listOf(
+            CommandButton.Builder(CommandButton.ICON_PREVIOUS).setDisplayName("Önceki radyo").setSessionCommand(previous).build(),
+            CommandButton.Builder(CommandButton.ICON_NEXT).setDisplayName("Sonraki radyo").setSessionCommand(next).build())).build()
     }
 
     /** Adres oynatıcıya ulaşana kadar yalnızca istek bilgisinde taşınır. */
-    private object Addresses : MediaSession.Callback {
+    @OptIn(UnstableApi::class)
+    private class Callback(private val radio: Radio) : MediaSession.Callback {
+        override fun onConnect(session: MediaSession, controller: MediaSession.ControllerInfo): MediaSession.ConnectionResult = MediaSession.ConnectionResult.AcceptedResultBuilder(session)
+            .setAvailableSessionCommands(MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS.buildUpon().add(previous).add(next).build()).build()
+
+        override fun onCustomCommand(session: MediaSession, controller: MediaSession.ControllerInfo, command: SessionCommand, args: Bundle) =
+            Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS)).also { radio.skip(if (command.customAction == previous.customAction) -1 else 1) }
+
         override fun onAddMediaItems(session: MediaSession, controller: MediaSession.ControllerInfo, items: MutableList<MediaItem>) =
             Futures.immediateFuture(items.map { item -> item.requestMetadata.mediaUri?.let { item.buildUpon().setUri(it).build() } ?: item }.toMutableList())
+    }
+
+    private companion object {
+        val previous = SessionCommand("onceki", Bundle.EMPTY)
+        val next = SessionCommand("sonraki", Bundle.EMPTY)
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo) = session
@@ -67,7 +89,7 @@ class RadioService : MediaSessionService() {
 data class RadioState(val station: RadioStation? = null, val isPlaying: Boolean = false, val isLoading: Boolean = false, val song: String? = null, val hasFailed: Boolean = false)
 
 /** Ekranların radyoyla konuştuğu yer. */
-class Radio(private val context: Context) : Player.Listener {
+class Radio(private val context: Context, private val scope: () -> CoroutineScope, /** IPTV hesabındaki radyonun adresleri, denenecek sırayla. */ private val addresses: suspend (String) -> List<String>) : Player.Listener {
     private val mutableState = MutableStateFlow(RadioState())
     val state: StateFlow<RadioState> = mutableState
     private var controller: MediaController? = null
@@ -81,16 +103,46 @@ class Radio(private val context: Context) : Player.Listener {
     var isAutomatic = false
         private set
 
-    fun play(station: RadioStation, isAutomatic: Boolean = false) {
+    /** Önceki ve sonraki düğmelerinin gezdiği liste. */
+    private var queue: List<RadioStation> = emptyList()
+    private var left: List<String> = emptyList()
+    private var opening: Job? = null
+    val canSkip: Boolean get() = queue.size > 1
+
+    fun skip(step: Int) {
+        val station = state.value.station ?: return
+        if (canSkip) play(queue[queue.indexOfFirst { it.id == station.id }.let { if (it < 0) 0 else (it + step).mod(queue.size) }])
+    }
+
+    fun play(station: RadioStation, isAutomatic: Boolean = false, queue: List<RadioStation>? = null) {
         this.isAutomatic = isAutomatic
+        if (queue != null) this.queue = queue else if (this.queue.none { it.id == station.id }) this.queue = emptyList()
         if (!isAutomatic) preferences.edit().putString("son", Json.encodeToString(RadioStation.serializer(), station)).apply()
         onStart()
         mutableState.value = RadioState(station, isLoading = true)
+        left = emptyList()
+        opening?.cancel()
+        val account = station.accountItem ?: return open(station, station.url)
+        // Önceki radyo yenisinin adresi sorulurken çalmayı sürdürmez.
+        controller?.run { stop(); clearMediaItems() }
+        opening = scope().launch {
+            left = addresses(account)
+            openNext(station)
+        }
+    }
+
+    private fun openNext(station: RadioStation) {
+        val url = left.firstOrNull()
+        left = left.drop(1)
+        if (url != null) open(station, url) else mutableState.value = RadioState(station, hasFailed = true)
+    }
+
+    private fun open(station: RadioStation, url: String) {
         withController { controller ->
             val metadata = MediaMetadata.Builder().setTitle(station.name).setArtist("Olc Stream").setStation(station.name)
                 .setMediaType(MediaMetadata.MEDIA_TYPE_RADIO_STATION).setArtworkUri(station.logo?.toUri()).build()
             val item = MediaItem.Builder().setMediaId(station.id).setMediaMetadata(metadata)
-                .setRequestMetadata(MediaItem.RequestMetadata.Builder().setMediaUri(station.url.toUri()).build())
+                .setRequestMetadata(MediaItem.RequestMetadata.Builder().setMediaUri(url.toUri()).build())
             controller.setMediaItem(item.build())
             controller.prepare()
             controller.play()
@@ -110,6 +162,8 @@ class Radio(private val context: Context) : Player.Listener {
     fun pause() { controller?.pause() }
 
     fun stop() {
+        opening?.cancel()
+        left = emptyList()
         controller?.run { stop(); clearMediaItems() }
         mutableState.value = RadioState()
     }
@@ -136,7 +190,11 @@ class Radio(private val context: Context) : Player.Listener {
         it.copy(isLoading = state == Player.STATE_BUFFERING, hasFailed = if (state == Player.STATE_READY) false else it.hasFailed)
     }
 
-    override fun onPlayerError(error: PlaybackException) = mutableState.update { it.copy(isLoading = false, isPlaying = false, hasFailed = true) }
+    override fun onPlayerError(error: PlaybackException) {
+        // Radyo bu adreste açılmadıysa aynı radyonun sıradaki adresi denenir.
+        val station = state.value.station
+        if (station != null && left.isNotEmpty()) openNext(station) else mutableState.update { it.copy(isLoading = false, isPlaying = false, hasFailed = true) }
+    }
 
     override fun onMediaMetadataChanged(metadata: MediaMetadata) = mutableState.update { state ->
         state.copy(song = metadata.title?.toString()?.trim()?.takeIf { it.isNotEmpty() && it != state.station?.name })

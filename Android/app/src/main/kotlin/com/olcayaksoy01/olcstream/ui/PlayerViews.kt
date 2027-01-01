@@ -299,6 +299,7 @@ fun PlayerFrame(
             Button(playback::retry, Modifier.tvFocus(CircleShape)) { Text("Yeniden dene") }
         }
         if (isFull && !state.isLive) SkipButton(playback, state, options, Modifier.align(Alignment.BottomEnd).padding(end = 32.dp, bottom = 84.dp))
+        if (isFull && !showsControls && state.status != Status.Failed) PlacedClock()
         // Televizyonda küçük görüntünün üstünde düğme durmaz, açık kanala bir daha basınca tam ekran olur.
         AnimatedVisibility((showsControls || state.status == Status.Failed) && (isFull || !isTv), Modifier.fillMaxSize(), enter = fadeIn(), exit = fadeOut()) {
             Controls(playback, state, options.skip, isFull, programme, programmes, openWindow, onClose, onResize, onStep, pauseFocus, { showsOptions = true }) { touches++ }
@@ -345,7 +346,7 @@ private fun Controls(
                     if (detail != null) Text(detail, color = Color.White.copy(alpha = 0.8f), fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
-            if (isFull) ClockWeather()
+            if (isFull) ClockBadge(Modifier.padding(horizontal = 8.dp))
             if (openWindow != null && state.status != Status.Failed) PlayerButton(Icons.Rounded.PictureInPictureAlt, "Küçük pencere", openWindow)
             PlayerButton(Icons.Rounded.AspectRatio, "Görüntü oranı: ${state.fit.title}") {
                 touch()
@@ -382,17 +383,6 @@ private fun SkipButton(playback: Playback, state: PlayState, options: PlayOption
     val span = state.skips.shown(options).firstOrNull { position in it.start until it.end - 1_000 }
     if (span != null) Button({ playback.seek(span.end) }, modifier.tvFocus(CircleShape)) { Text(span.title) }
     else if (options.showsNext && duration > 300_000 && duration - position < 30_000 && playback.nextEpisode != null) Button(playback::playNextEpisode, modifier.tvFocus(CircleShape)) { Text("Sonraki bölüm") }
-}
-
-/** Düğmeler açıkken sağ üstte saat ve derece. */
-@Composable
-private fun ClockWeather() {
-    val app = LocalContext.current.app
-    val look = LocalLook.current
-    val weather by app.weather.state.collectAsStateWithLifecycle()
-    val now = rememberSeconds()
-    val text = listOfNotNull(hour(now).takeIf { look.clock }, weather.temperatureText?.takeIf { look.playerWeather && weather.isOn }).joinToString("  ")
-    if (text.isNotEmpty()) Text(text, Modifier.padding(horizontal = 8.dp), color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
 }
 
 /** İnternetten veya dosyadan gelen altyazı. Videonun kendi altyazısını oynatıcı çizer. */

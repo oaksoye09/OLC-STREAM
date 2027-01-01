@@ -289,8 +289,8 @@ fun PlayerSettingsScreen(app: OlcStreamApp, navigator: Navigator) {
             SwitchRow("Oynatıcıyı yatay başlat", options.landscape) { set { copy(landscape = it) } }
             SwitchRow("Kaydırarak ses ve parlaklık", options.levels) { set { copy(levels = it) } }
         }
-        SwitchRow("İzlerken saati göster", look.clock) { on -> app.library.updateLook { it.copy(clock = on) } }
-        SwitchRow("İzlerken havayı göster", look.playerWeather) { on -> app.library.updateLook { it.copy(playerWeather = on) } }
+        ListTitle("Saat ve hava")
+        ClockChoices(app)
 
         ListTitle("Ses ve altyazı dili")
         Choices("Film ve dizi ses dili", languages, languages.firstOrNull { it.first == options.audio }, { it!!.second }) { set { copy(audio = it!!.first) } }

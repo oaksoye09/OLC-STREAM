@@ -14,9 +14,13 @@ import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -62,6 +66,7 @@ import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.olcayaksoy01.olcstream.OlcStreamApp
 import com.olcayaksoy01.olcstream.core.MediaKind
+import com.olcayaksoy01.olcstream.core.PageSpot
 import com.olcayaksoy01.olcstream.data.LiveOpening
 import com.olcayaksoy01.olcstream.player.Status
 import kotlinx.coroutines.delay
@@ -168,7 +173,17 @@ fun Root(app: OlcStreamApp, navigator: Navigator, isInWindow: Boolean, openWindo
                     Modifier.focusRequester(tabPlaces.getValue(tab)).onFocusChanged { if (it.isFocused) focusedTab = tab }.tvFocus(CardShape), label = { Text(tab.title, maxLines = 1) })
             }
             Column {
-                Box(Modifier.weight(1f).fillMaxWidth().onPreviewKeyEvent { if (it.key == Key.DirectionLeft) leftAt = SystemClock.uptimeMillis(); false }.onFocusChanged { if (it.hasFocus) menu.place = navigator.tab to navigator.page }) { CompositionLocalProvider(LocalMenuFocus provides menu) { Content(app, navigator, holder, depths, isFull, child.isOn, openWindow) } }
+                Box(Modifier.weight(1f).fillMaxWidth().onPreviewKeyEvent { if (it.key == Key.DirectionLeft) leftAt = SystemClock.uptimeMillis(); false }.onFocusChanged { if (it.hasFocus) menu.place = navigator.tab to navigator.page }) { 
+                    val spot = if (isFull || child.isOn) PageSpot.Hidden else look.pageSpot
+                    val row: @Composable () -> Unit = { ClockRow(app, navigator) }
+                    CompositionLocalProvider(LocalMenuFocus provides menu, LocalUnderBar provides row.takeIf { spot == PageSpot.Top }) {
+                        Column {
+                            if (spot == PageSpot.AboveBar) ClockRow(app, navigator, Modifier.statusBarsPadding())
+                            Box(Modifier.weight(1f).fillMaxWidth().then(if (spot == PageSpot.AboveBar) Modifier.consumeWindowInsets(WindowInsets.statusBars) else Modifier)) { Content(app, navigator, holder, depths, isFull, child.isOn, openWindow) }
+                            if (spot == PageSpot.Bottom && navigator.page == null) row()
+                        }
+                    }
+                }
                 if (!isFull && !child.isOn && radio.station != null) RadioBar(app, radio, endsAtBottom = isWide)
                 if (!isWide && !isFull && !child.isOn) NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainerLow) {
                     for (tab in tabs) NavigationBarItem(
@@ -205,10 +220,11 @@ private fun Content(app: OlcStreamApp, navigator: Navigator, holder: SaveableSta
                 Tab.Movie -> LibraryScreen(app, navigator, MediaKind.Movie)
                 Tab.Series -> LibraryScreen(app, navigator, MediaKind.Series)
                 Tab.Discover -> DiscoverScreen(app, navigator)
-                Tab.Radio -> RadioScreen(app)
+                Tab.Radio -> RadioScreen(app, navigator)
                 Tab.Cameras -> DiscoverPageScreen(app, navigator, DiscoverPlace.Cameras)
                 Tab.Sports -> SportsScreen(app, navigator)
             }
+            is Page.Stations -> StationsScreen(app, navigator, page.source)
             is Page.Shelf -> ShelfScreen(app, navigator, page)
             is Page.Title -> TitleScreen(app, navigator, page.item)
             is Page.Discover -> DiscoverPageScreen(app, navigator, page.place)
