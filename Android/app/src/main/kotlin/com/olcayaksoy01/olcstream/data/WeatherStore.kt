@@ -99,9 +99,12 @@ class WeatherStore(private val context: Context, private val scope: CoroutineSco
                 mutableState.update { it.copy(isLoading = false, problem = if (asked.chosen?.needsKey == true) "${asked.chosen.title} yanıt vermedi. Anahtarını kontrol et." else "Hava alınamadı. İnternet bağlantını kontrol et.") }
                 return@launch
             }
-            mutableState.update { it.copy(weather = report.weather, providers = report.providers, station = report.station, spot = spot, city = asked.place?.name ?: it.city) }
+            fun show() = mutableState.update { it.copy(weather = report.weather, providers = report.providers, station = report.station, spot = spot, city = asked.place?.name ?: it.city) }
             updated = System.currentTimeMillis()
+            // Hissedilen derece ayrıntılarla gelir. Önce ölçülen yazılıp birkaç saniye sonra başka bir dereceye dönmesin.
+            if (!asked.feels) show()
             val details = quietly { WeatherDetails.load(spot.first, spot.second, asked.chosen, asked.keys) }?.corrected(report.correction, report.weather)
+            if (asked.feels) show()
             mutableState.update { it.copy(details = details ?: it.details, isLoading = false) }
             if (asked.place == null) cityName(spot)?.let { name -> mutableState.update { it.copy(city = name) } }
         }
