@@ -501,7 +501,10 @@ def new_arrives():
     urllib.request.urlopen("http://localhost:8080/yeni").read()
     adb("root"); time.sleep(3)
     shell("am", "force-stop", PACKAGE)
-    shell(f"sed -i 's/name=\"yenilendi\" value=\"[0-9]*\"/name=\"yenilendi\" value=\"1\"/' /data/data/{PACKAGE}/shared_prefs/ayarlar.xml")
+    # Yerinde değiştirilen dosya yöneticinin olur, uygulama okuyamaz. İçeriği değişir, sahibi kalır.
+    place = f"/data/data/{PACKAGE}/shared_prefs/ayarlar.xml"
+    shell(f"sed 's/name=.yenilendi. value=.[0-9]*./name=\"yenilendi\" value=\"1\"/' {place} > /data/local/tmp/a.xml; cat /data/local/tmp/a.xml > {place}")
+    assert 'name="yenilendi" value="1"' in shell("cat", place)
     began = time.time(); start(); find("yeni içerik eklendi", 40); find("Yepyeni Film", 5)
     print(f"✓ yeni film açılıştan {time.time() - began:.0f} sn sonra ekranda"); shot("tv-yeni-film")
     press(BACK); time.sleep(8); shot("tv-on-izleme"); time.sleep(14); shot("tv-on-izleme-2")

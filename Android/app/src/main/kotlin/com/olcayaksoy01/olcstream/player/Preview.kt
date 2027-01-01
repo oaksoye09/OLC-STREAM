@@ -36,6 +36,9 @@ class Preview(private val app: OlcStreamApp) {
             if (app.playback.state.value.isOn) return@launch
             val address = try { address(item) } catch (_: SourceException) { null }
             if (address == null) { fail(item.id); return@launch }
+            val isLive = item.kind == MediaKind.Live
+            fun open(at: Long) = engine?.open(address, at, isLive, app.library.options.value.agents[item.account]?.ifEmpty { null } ?: Http.agent)
+            var startsLate = !isLive
             val new = ExoEngine(app, object : Engine.Listener {
                 override fun onReady() {
                     if (mutableState.value?.id != item.id) return
@@ -44,7 +47,8 @@ class Preview(private val app: OlcStreamApp) {
                     preferences.edit().putString("gosterilen", seen.toList().takeLast(200).joinToString("\n")).apply()
                 }
                 override fun onBuffering() = Unit
-                override fun onEnded() = fail(item.id)
+                // Sekiz dakikadan kısa içerik başından gösterilir.
+                override fun onEnded() { if (startsLate && mutableState.value?.id == item.id) { startsLate = false; open(0) } else fail(item.id) }
                 override fun onFailed(failure: Failure) { app.library.scope.launch { fail(item.id) } }
                 override fun onTracksChanged() = Unit
                 override fun onPlayingChanged(isPlaying: Boolean) = Unit
@@ -54,7 +58,7 @@ class Preview(private val app: OlcStreamApp) {
             setSound(hasSound)
             mutableState.value = State(item.id, new)
             // Filmin başındaki yazılar yerine ortasından bir yer gösterilir.
-            new.open(address, if (item.kind == MediaKind.Live) 0 else 8 * 60_000L, item.kind == MediaKind.Live, app.library.options.value.agents[item.account]?.ifEmpty { null } ?: Http.agent)
+            open(if (isLive) 0 else 8 * 60_000L)
         }
     }
 
