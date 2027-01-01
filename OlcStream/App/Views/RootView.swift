@@ -99,6 +99,7 @@ struct RootView: View {
         .task(id: scenePhase) {
             // Uygulama uzun süre açık kalırsa da listeler eskimez.
             while scenePhase == .active, !Task.isCancelled {
+                model.dropOldRecents()
                 try? await Task.sleep(for: .seconds(10 * 60))
                 if !Task.isCancelled { await model.refreshIfStale(minimum: 60 * 60) }
             }
