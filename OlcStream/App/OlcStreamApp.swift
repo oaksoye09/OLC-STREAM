@@ -28,7 +28,10 @@ struct OlcStreamApp: App {
             WidgetUpdates.shared.start()
             await RadioPlayer.shared.toggle($0)
         }
-        RadioRemote.pin = { RadioPlayer.shared.togglePin() }
+        RadioRemote.pin = {
+            WidgetUpdates.shared.start()
+            await RadioPlayer.shared.togglePin(tour: $0)
+        }
         RadioRemote.skip = { step, tour, station in
             WidgetUpdates.shared.start()
             await RadioPlayer.shared.skip(step, tour: tour, station: station)

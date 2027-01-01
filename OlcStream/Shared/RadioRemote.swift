@@ -82,16 +82,22 @@ struct SkipRadio: AudioPlaybackIntent {
     }
 }
 
-/// Radyolar gezilirken çalanda kalır, yeniden basılınca geçişler sürer.
+/// Çalan radyoda kalır, yeniden basılınca widget'ın listesi kendiliğinden geçer.
 struct PinRadio: AudioPlaybackIntent {
     static let title: LocalizedStringResource = "Geçişi durdur"
     static let isDiscoverable = false
 
+    /// Widget'ın gezdiği liste, metin olarak.
+    @Parameter(title: "Seçim")
+    var choice: String?
+
     init() {}
+
+    init(_ tour: RadioTour?) { choice = tour?.code }
 
     @MainActor
     func perform() async throws -> some IntentResult {
-        RadioRemote.pin?()
+        await RadioRemote.pin?(choice.flatMap(RadioTour.init(code:)))
         return .result()
     }
 }
@@ -104,6 +110,8 @@ struct RadioTour: Codable, Equatable, Sendable {
     static let account = "iptv"
     static let turkey = "turkiye"
     static let world = "dunya"
+    /// Süre seçilmedi, uygulamadaki radyo süresi kullanılır.
+    static let automatic = 0
 
     /// Yukarıdaki listelerden biri veya bir müzik türünün adı (`RadioGenre`).
     let list: String
@@ -177,7 +185,7 @@ struct RadioTour: Codable, Equatable, Sendable {
 enum RadioRemote {
     static var toggle: (@MainActor (RadioStation) async -> Void)?
     static var toggleTour: (@MainActor (RadioTour) async -> Void)?
-    static var pin: (@MainActor () -> Void)?
+    static var pin: (@MainActor (RadioTour?) async -> Void)?
     static var skip: (@MainActor (Int, RadioTour?, RadioStation?) async -> Void)?
 }
 
