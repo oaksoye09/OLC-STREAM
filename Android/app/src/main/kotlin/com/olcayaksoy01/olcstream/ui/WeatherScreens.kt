@@ -109,7 +109,6 @@ import kotlin.math.pow
 import kotlin.math.tan
 import kotlinx.coroutines.delay
 
-private val turkish = Locale.forLanguageTag("tr")
 private val dayName = DateTimeFormatter.ofPattern("EEEE", turkish)
 private val dayMonth = DateTimeFormatter.ofPattern("d MMMM", turkish)
 private val clock = DateTimeFormatter.ofPattern("HH:mm")

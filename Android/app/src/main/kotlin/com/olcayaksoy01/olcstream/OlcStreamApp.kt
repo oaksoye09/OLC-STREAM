@@ -66,6 +66,7 @@ class OlcStreamApp : Application(), SingletonImageLoader.Factory {
         fun read(name: String) = assets.open("$name.json").use { it.reader().readText() }
         FreeContent(read("ucretsiz-filmler"), read("ucretsiz-canli"), read("resmi-kanallar"))
     }
+    val calendar by lazy { com.olcayaksoy01.olcstream.data.PhoneCalendar(this) }
     val weather by lazy { WeatherStore(this, MainScope()) }
     val sports by lazy { SportsStore(this, library, MainScope()) }
     val extras by lazy { Extras(this, library) }

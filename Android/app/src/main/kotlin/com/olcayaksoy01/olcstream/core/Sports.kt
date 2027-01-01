@@ -96,6 +96,16 @@ data class SportsMatch(
         /** "Fenerbahçe Basketbol" ve "KK Partizan" için "fenerbahce" ve "partizan". */
         fun shortName(name: String): String = name.words.filter { it !in common }.maxByOrNull { it.length } ?: name.searchKey
 
+        private val matchWords = listOf("mac", "spor", "fikstur", "fixture", "futbol", "football", "soccer", "basket", "lig", "league")
+
+        /** Telefonun takvimindeki kayıt bir maç mı. Toplantılar karışmasın diye yalnızca çizgiye bakılmaz. */
+        fun isMatch(title: String, calendar: String, teams: List<SportsTeam>): Boolean {
+            val name = title.searchKey
+            if (teams.any { shortName(it.name) in name } || " vs " in name || " vs. " in name) return true
+            val hasSides = listOf(" - ", " – ", " v ").any { it in name }
+            return hasSides && calendar.words.any { word -> matchWords.any(word::startsWith) } || name.words.any { it == "mac" || it == "maci" || it == "derbi" }
+        }
+
         /** Aynı maç birden fazla listeden gelebilir. Tarih sırasıyla. */
         fun unique(list: List<SportsMatch>) = list.distinctBy { it.id }.sortedWith(compareBy({ it.start }, { it.id }))
     }

@@ -67,6 +67,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.olcayaksoy01.olcstream.OlcStreamApp
 import com.olcayaksoy01.olcstream.core.AlertSettings
@@ -81,6 +82,7 @@ import com.olcayaksoy01.olcstream.core.isAdultCategory
 import com.olcayaksoy01.olcstream.core.quietly
 import com.olcayaksoy01.olcstream.core.searchKey
 import com.olcayaksoy01.olcstream.data.Names
+import com.olcayaksoy01.olcstream.data.PhoneCalendar
 import com.olcayaksoy01.olcstream.data.shownName
 import java.time.Instant
 import java.time.LocalDate
@@ -90,7 +92,6 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlinx.coroutines.delay
 
-private val turkish: Locale = Locale.forLanguageTag("tr")
 
 /** Bildirim izni yoksa önce onu sorar. İzin verilirse `work` çalışır. */
 @Composable
@@ -198,17 +199,40 @@ fun CalendarScreen(app: OlcStreamApp, navigator: Navigator) {
     var selected by rememberSaveable { mutableStateOf(LocalDate.now().toString()) }
     val titles by app.extras.titles.collectAsStateWithLifecycle()
     val followed = remember { app.notifier.followedSeries() }
+    val phone = app.calendar
+    val isTv = LocalIsTv.current
+    val context = LocalContext.current
+    var isAllowed by remember { mutableStateOf(phone.isAllowed) }
+    var isRefused by remember { mutableStateOf(false) }
+    var adds by remember { mutableStateOf(phone.addsEpisodes) }
+    var hasFailed by remember { mutableStateOf(false) }
+    // Ayarlardan izin verilip ya da takvime kayıt eklenip dönülmüş olabilir.
+    var visit by remember { mutableStateOf(0) }
+    LifecycleResumeEffect(Unit) { isAllowed = phone.isAllowed; visit++; onPauseOrDispose { } }
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { isAllowed = phone.isAllowed; isRefused = !isAllowed; visit++ }
+    /** Bütün dizilere bakılınca dolar: eksik kalan varsa takvimdeki eski kayıtlar silinmez. */
+    var complete by remember { mutableStateOf<Boolean?>(null) }
     val airings by produceState<Map<String, List<Airing>>?>(null, titles) {
         val found = ArrayList<Airing>()
+        var isWhole = followed.size <= 40
         // Hepsi bitmeden de bulunanlar görünür.
         for (series in followed.take(40)) {
-            val info = titles.info(series) ?: continue
-            quietly { titles.guide.episodeDates(info.id) }?.let { list -> found += list.map { Airing(series, it) } }
+            val list = titles.info(series)?.let { info -> quietly { titles.guide.episodeDates(info.id) } }
+            if (list == null) { isWhole = false; continue }
+            found += list.map { Airing(series, it) }
             value = found.groupBy { it.episode.day }
         }
         value = found.groupBy { it.episode.day }
+        complete = isWhole
     }
     val shown = YearMonth.parse(month)
+    val entries by produceState(emptyMap<LocalDate, List<PhoneCalendar.Entry>>(), month, isAllowed, visit) { value = if (isAllowed) phone.month(shown) else emptyMap() }
+    LaunchedEffect(adds, isAllowed, complete) {
+        if (!isAllowed) return@LaunchedEffect
+        hasFailed = !if (!adds) phone.removeOwnCalendar() else complete?.let { isWhole ->
+            phone.write(airings.orEmpty().values.flatten().mapNotNull { one -> runCatching { LocalDate.parse(one.episode.day) }.getOrNull()?.let { "${one.series.shownName} S${one.episode.season} B${one.episode.number}" to it } }, isWhole)
+        } ?: true
+    }
     fun move(by: Long) { val next = shown.plusMonths(by); month = next.toString(); selected = (if (next == YearMonth.now()) LocalDate.now() else next.atDay(1)).toString() }
     SettingsPage("Takvim", navigator) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -226,7 +250,10 @@ fun CalendarScreen(app: OlcStreamApp, navigator: Navigator) {
                 val isChosen = day.toString() == selected
                 Column(Modifier.weight(1f).tap(ChipShape, first = isChosen) { selected = day.toString() }.background(if (isChosen) MaterialTheme.colorScheme.surfaceContainerHighest else Color.Transparent, ChipShape).height(44.dp), Arrangement.Center, Alignment.CenterHorizontally) {
                     Text("$number", fontWeight = if (day == LocalDate.now()) FontWeight.Bold else null, color = if (day == LocalDate.now()) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
-                    Box(Modifier.size(6.dp).background(if (airings?.get(day.toString()) != null) MaterialTheme.colorScheme.primary else Color.Transparent, CircleShape))
+                    Row(Modifier.height(6.dp), Arrangement.spacedBy(3.dp)) {
+                        if (airings?.get(day.toString()) != null) Box(Modifier.size(6.dp).background(MaterialTheme.colorScheme.primary, CircleShape))
+                        entries[day]?.firstOrNull()?.let { Box(Modifier.size(6.dp).background(Color(it.color or 0xFF000000.toInt()), CircleShape)) }
+                    }
                 }
             }
         }
@@ -235,7 +262,20 @@ fun CalendarScreen(app: OlcStreamApp, navigator: Navigator) {
         for (airing in today) FramedCard(onClick = { navigator.open(airing.series) }) {
             Column { Text(ProviderTitle.of(airing.series.name).name); Hint("${airing.episode.season}. sezon ${airing.episode.number}. bölüm" + airing.episode.name?.let { " · $it" }.orEmpty()) }
         }
-        if (today.isEmpty()) Hint(if (followed.isEmpty()) "Yeni bölümler, favorilere eklediğin ve izlediğin dizilerden gelir." else if (airings == null) "Bölümlerin tarihine bakılıyor" else "Bu gün yeni bölüm yok.")
+        val own = entries[LocalDate.parse(selected)].orEmpty()
+        for (entry in own) Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+            Box(Modifier.size(10.dp).background(Color(entry.color or 0xFF000000.toInt()), CircleShape))
+            Column { Text(entry.title); Hint(listOf(entry.start?.atZone(ZoneId.systemDefault())?.format(DateTimeFormatter.ofPattern("HH:mm")) ?: "Bütün gün", entry.calendar).filter { it.isNotEmpty() }.joinToString(" · ")) }
+        }
+        if (today.isEmpty() && own.isEmpty()) Hint(if (airings == null && followed.isNotEmpty()) "Bölümlerin tarihine bakılıyor" else if (isAllowed) "Bu gün kayıt yok." else "Bu gün yeni bölüm yok.")
+        if (!isTv) {
+            if (isAllowed) SwitchRow("Yeni bölümleri telefonun takvimine ekle", adds) { adds = it; phone.addsEpisodes = it }
+            else if (!isRefused) OutlinedButton({ ask.launch(PhoneCalendar.PERMISSIONS) }, Modifier.fillMaxWidth()) { Text("Telefonun takvimine izin ver") }
+            else OutlinedButton({ runCatching { context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}"))) } }, Modifier.fillMaxWidth()) { Text("Takvim iznini aç") }
+            Hint(if (hasFailed) "Takvime yazılamadı. Biraz sonra yeniden dene." else if (isAllowed) "Bölümler ayrı bir Olc Stream takvimine yazılır ve bu sayfa açıldıkça yenilenir. Kapatınca o takvim silinir, öteki takvimlerine dokunulmaz."
+                else "İzin verirsen bütün takvimlerindeki kayıtlar da burada görünür. Kayıtların telefonundan çıkmaz.")
+        }
+        if (followed.isEmpty()) Hint("Yeni bölümler, favorilere eklediğin ve izlediğin dizilerden gelir.")
     }
 }
 

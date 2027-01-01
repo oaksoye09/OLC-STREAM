@@ -1,4 +1,9 @@
 package com.olcayaksoy01.olcstream.ui
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -33,11 +38,13 @@ import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Tv
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -45,12 +52,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.olcayaksoy01.olcstream.OlcStreamApp
 import com.olcayaksoy01.olcstream.core.MediaItem
@@ -59,8 +68,12 @@ import com.olcayaksoy01.olcstream.core.SportsKind
 import com.olcayaksoy01.olcstream.core.SportsLeague
 import com.olcayaksoy01.olcstream.core.SportsMatch
 import com.olcayaksoy01.olcstream.core.SportsMatch.State
+import com.olcayaksoy01.olcstream.core.SportsTeam
+import com.olcayaksoy01.olcstream.data.PhoneCalendar
 import com.olcayaksoy01.olcstream.data.SportsState
 import com.olcayaksoy01.olcstream.data.shownName
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.delay
 
 private val MatchShape = RoundedCornerShape(18.dp)
@@ -100,6 +113,7 @@ fun SportsScreen(app: OlcStreamApp, navigator: Navigator) {
         Lists(state.own.take(8), playing.take(12), today.take(20), state.results, state.later.chosen().take(12), state.others.size)
     }
     val kinds = remember(state.leagues) { SportsKind.entries.filter { kind -> state.leagues.any { SportsLeague.known(it)?.kind == kind } } }
+    val isTv = LocalIsTv.current
     val list = rememberLazyListState()
     // Kartlar ağırdır, televizyonda bölümler birer birer kurulur.
     val shown = growing(10, 2, isReturning = list.firstVisibleItemIndex > 0)
@@ -127,8 +141,6 @@ fun SportsScreen(app: OlcStreamApp, navigator: Navigator) {
                     Column { Text("Favori takımını seç", fontWeight = FontWeight.Bold); Small("Sıradaki maçları ve son sonuçları burada görünür.") }
                 }
             }
-            row("simdi", "Şu an canlı", lists.playing) { match -> Tile(app, navigator, state, match, 250.dp, isLive = true) { BigCard(state, match) } }
-            row("bugun", "Bugün canlıda", lists.today) { match -> Tile(app, navigator, state, match, 230.dp) { TodayCard(match) } }
             part("takimlar") {
                 Column {
                     ShelfTitle("Favori takımlar")
@@ -154,8 +166,10 @@ fun SportsScreen(app: OlcStreamApp, navigator: Navigator) {
                     }
                 }
             }
+            row("simdi", "Şu an canlı", lists.playing) { match -> Tile(app, navigator, state, match, 250.dp, isLive = true) { BigCard(state, match) } }
+            row("bugun", "Bugün canlıda", lists.today) { match -> Tile(app, navigator, state, match, 230.dp) { TodayCard(match) } }
             row("sonra", "Kaçırma", lists.later) { match -> Tile(app, navigator, state, match, 176.dp) { SmallCard(state, match) } }
-            if (lists.count > 0) part("hepsi") { CountRow("Bütün maçlar", lists.count, Modifier.padding(horizontal = 16.dp)) { navigator.open(Page.Matches()) } }
+            if (lists.count > 0) part("hepsi") { CountRow("Diğer maçlar", lists.count, Modifier.padding(horizontal = 16.dp)) { navigator.open(Page.Matches()) } }
             else if (state.matches.isEmpty()) part("bos") { Small(state.problem ?: if (state.isLoading) "Maçlar alınıyor" else "Seçtiğin liglerde yakında maç yok.", Modifier.padding(horizontal = 16.dp)) }
             part("lig") {
                 Column {
@@ -170,7 +184,36 @@ fun SportsScreen(app: OlcStreamApp, navigator: Navigator) {
                     }
                 }
             }
+            if (!isTv) part("takvim") { CalendarMatches(app, state.teams) }
             part("kaynak") { Small("Maçlar TheSportsDB'den gelir, skor canlı değildir. Yayıncı bilgisi 2026-2027 sezonuna göredir.", Modifier.padding(horizontal = 16.dp)) }
+        }
+    }
+}
+
+/** Telefonun takvimindeki maçlar. */
+@Composable
+private fun CalendarMatches(app: OlcStreamApp, teams: List<SportsTeam>) {
+    val phone = app.calendar
+    val context = LocalContext.current
+    var isAllowed by remember { mutableStateOf(phone.isAllowed) }
+    var isRefused by remember { mutableStateOf(false) }
+    var visit by remember { mutableStateOf(0) }
+    LifecycleResumeEffect(Unit) { isAllowed = phone.isAllowed; visit++; onPauseOrDispose { } }
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { isAllowed = phone.isAllowed; isRefused = !isAllowed; visit++ }
+    val matches by produceState(emptyList<PhoneCalendar.Entry>(), teams, isAllowed, visit) { value = if (isAllowed) phone.matches(teams) else emptyList() }
+    Column {
+        ShelfTitle("Takvimindeki maçlar")
+        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).background(MaterialTheme.colorScheme.surfaceContainer, MatchShape).padding(14.dp), Arrangement.spacedBy(12.dp)) {
+            when {
+                isAllowed && matches.isEmpty() -> Small("Önümüzdeki iki ayda takviminde maç yok.")
+                isAllowed -> for (match in matches.take(15)) Column {
+                    Text(match.title, fontWeight = FontWeight.SemiBold)
+                    val time = match.start?.atZone(ZoneId.systemDefault())?.format(DateTimeFormatter.ofPattern(" HH:mm")).orEmpty()
+                    Small(listOf(match.day.format(DateTimeFormatter.ofPattern("d MMMM EEEE", turkish)) + time, match.calendar).filter { it.isNotEmpty() }.joinToString(" · "))
+                }
+                !isRefused -> OutlinedButton({ ask.launch(PhoneCalendar.PERMISSIONS) }) { Text("Telefonun takvimine izin ver") }
+                else -> OutlinedButton({ runCatching { context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}"))) } }) { Text("Takvim iznini aç") }
+            }
         }
     }
 }
@@ -281,7 +324,7 @@ fun MatchesScreen(app: OlcStreamApp, navigator: Navigator, page: Page.Matches) {
         val all = when { page.team != null -> state.matches.filter { it.hasTeam(page.team.id) }; page.league != null -> state.matches.filter { it.leagueId == page.league.id }; else -> state.others }
         all.filter { it.state() != State.Finished } to (if (page == Page.Matches()) emptyList() else all.filter { it.state() == State.Finished }.reversed())
     }
-    SportsPageFrame(page.team?.name ?: page.league?.name ?: "Bütün maçlar", navigator) {
+    SportsPageFrame(page.team?.name ?: page.league?.name ?: "Diğer maçlar", navigator) {
         page.team?.let { team ->
             val isFavorite = state.isFavorite(team.id)
             item("takim") {

@@ -75,7 +75,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
-private val turkish = Locale.forLanguageTag("tr")
+internal val turkish = Locale.forLanguageTag("tr")
 private val clock = DateTimeFormatter.ofPattern("HH:mm")
 private fun Long.local() = Instant.ofEpochSecond(this).atZone(ZoneId.systemDefault())
 internal fun SportsMatch.dayTitle(): String = start.local().toLocalDate().let {

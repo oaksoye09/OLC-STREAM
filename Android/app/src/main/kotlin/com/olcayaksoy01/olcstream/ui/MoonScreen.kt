@@ -44,7 +44,6 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.roundToInt
 
-private val turkish = Locale.forLanguageTag("tr")
 private val moment = DateTimeFormatter.ofPattern("d MMMM EEEE HH:mm", turkish)
 private val shortDay = DateTimeFormatter.ofPattern("d MMMM EEE", turkish)
 private val monthName = DateTimeFormatter.ofPattern("LLLL yyyy", turkish)
