@@ -33,6 +33,20 @@ import Testing
         #expect(!data.isArriving)
     }
 
+    @Test func longWaitTellsTheReason() {
+        var wait = LongWait()
+        for _ in 0..<8 { wait.note(isWaiting: true, bytes: 500_000) }
+        #expect(wait.reason == nil)
+        wait.note(isWaiting: true, bytes: 500_000)
+        #expect(wait.reason == .slow(4))
+        for _ in 0..<5 { wait.note(isWaiting: true, bytes: 100) }
+        #expect(wait.reason == .noData)
+        wait.note(isWaiting: false, bytes: 0)
+        #expect(wait.reason == nil)
+        for _ in 0..<12 { wait.note(isWaiting: true, bytes: 10_000_000) }
+        #expect(wait.reason == nil)
+    }
+
     @Test func counterMayWrapOrReset() {
         let wrapped = flow(perSecond: 500_000, seconds: 5, from: .max - 1_000_000)
         #expect(wrapped.total == 2_500_000)
