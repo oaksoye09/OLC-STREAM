@@ -369,7 +369,7 @@ def film_steps():
     shell("input", "keyevent", "4")
     tap("Dolby Filmi"); tap("^Oynat$")
     time.sleep(16)
-    shot("film-ac3")
+    shot("film-ac3"); player_says("ExoPlayer")
     shell("input", "keyevent", "4")
     print("✓ AC-3 sesli MKV oynadı:", find(r"^Devam et \(0:")[0])
 

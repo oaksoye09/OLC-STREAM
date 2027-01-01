@@ -42,7 +42,7 @@ import java.util.concurrent.TimeUnit
 class ExoEngine(private val context: Context, private val listener: Engine.Listener, override var options: PlayOptions = PlayOptions(), enhance: (() -> Enhance)? = null, holdsFocus: Boolean = true) : Engine, Player.Listener {
     private val source = OkHttpDataSource.Factory(Http.client.newBuilder().connectTimeout(8, TimeUnit.SECONDS).readTimeout(15, TimeUnit.SECONDS).build())
     private val player: ExoPlayer = ExoPlayer.Builder(context)
-        .setRenderersFactory(DefaultRenderersFactory(context).setEnableDecoderFallback(true))
+        .setRenderersFactory(Renderers(context))
         .setMediaSourceFactory(
             DefaultMediaSourceFactory(
                 DefaultDataSource.Factory(context, source),
@@ -80,12 +80,18 @@ class ExoEngine(private val context: Context, private val listener: Engine.Liste
     override val resolution get() = player.videoSize.let { if (it.width > 0) "${it.width}x${it.height}" else "" }
 
     private var hasFrame = false
+    /** Meşgul video çipi veya kısa süre yanıt vermeyen sunucu için bir kez yeniden denenir. */
+    private var hasRetried = false
+    private val handler = android.os.Handler(android.os.Looper.getMainLooper())
+    private val retry = Runnable { player.prepare() }
     override val hasPicture get() = hasFrame || !player.currentTracks.containsType(C.TRACK_TYPE_VIDEO)
     override fun onRenderedFirstFrame() { hasFrame = true }
 
     override fun open(url: String, startAt: Long, isLive: Boolean, agent: String) {
         source.setUserAgent(agent)
         hasFrame = false
+        hasRetried = false
+        handler.removeCallbacks(retry)
         val item = MediaItem.Builder().setUri(url)
         if (".m3u8" in url) item.setMimeType(MimeTypes.APPLICATION_M3U8)
         player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
@@ -102,13 +108,14 @@ class ExoEngine(private val context: Context, private val listener: Engine.Liste
     override fun seek(position: Long) = player.seekTo(position)
 
     override suspend fun close() {
+        handler.removeCallbacks(retry)
         player.stop()
         player.clearMediaItems()
     }
 
     override fun setSpeed(speed: Float) = player.setPlaybackSpeed(speed)
     override fun setVolume(volume: Float) { player.volume = volume }
-    override fun release() { detach(); player.release() }
+    override fun release() { handler.removeCallbacks(retry); detach(); player.release() }
 
     override fun attach(container: FrameLayout) {
         detach()
@@ -172,6 +179,15 @@ class ExoEngine(private val context: Context, private val listener: Engine.Liste
             player.prepare()
             return
         }
+        // Adres yazılmaz, hesabın parolası içindedir.
+        android.util.Log.w("OlcStream", "ExoPlayer: ${error.errorCodeName}")
+        val isBusy = error.errorCode == PlaybackException.ERROR_CODE_DECODER_INIT_FAILED || error.errorCode == PlaybackException.ERROR_CODE_DECODING_RESOURCES_RECLAIMED
+        if (!hasRetried && (isBusy || hasFrame && error.errorCode in 2000..2999 && !player.isCurrentMediaItemLive)) {
+            hasRetried = true
+            listener.onBuffering()
+            handler.postDelayed(retry, 700)
+            return
+        }
         listener.onFailed(
             when (error.errorCode) {
                 PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED, PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT,
@@ -184,6 +200,7 @@ class ExoEngine(private val context: Context, private val listener: Engine.Liste
     override fun onTracksChanged(tracks: Tracks) {
         // Telefonun çözemediği görüntü veya ses hata vermeden atlanır: ses gelir görüntü gelmez ya da tersi.
         val isUnplayable = listOf(C.TRACK_TYPE_VIDEO, C.TRACK_TYPE_AUDIO).any { tracks.containsType(it) && !tracks.isTypeSupported(it) }
+        if (isUnplayable) android.util.Log.w("OlcStream", "ExoPlayer açamadı: " + tracks.groups.filter { !it.isSupported }.joinToString { it.getTrackFormat(0).let { format -> "${format.sampleMimeType} ${format.codecs} ${format.width}x${format.height}" } })
         if (isUnplayable) listener.onFailed(Failure.Format) else listener.onTracksChanged()
     }
 
@@ -210,6 +227,18 @@ class ExoEngine(private val context: Context, private val listener: Engine.Liste
         if (id != null) return select(id, C.TRACK_TYPE_TEXT)
         player.trackSelectionParameters = player.trackSelectionParameters.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true).build()
     }
+}
+
+/**
+ * Görüntüyü cihazın video çipi, çipin açamadığı sesi (AC-3, DTS…) FFmpeg çözer.
+ * Yalnızca sesi yüzünden VLC'ye geçen film zayıf televizyonda donar, VLC görüntüyü de işlemciyle çözer.
+ */
+@OptIn(UnstableApi::class)
+private class Renderers(context: Context) : DefaultRenderersFactory(context) {
+    init { setEnableDecoderFallback(true); setExtensionRendererMode(EXTENSION_RENDERER_MODE_ON) }
+    override fun buildVideoRenderers(context: Context, mode: Int, selector: androidx.media3.exoplayer.mediacodec.MediaCodecSelector, fallback: Boolean, handler: android.os.Handler,
+        listener: androidx.media3.exoplayer.video.VideoRendererEventListener, joining: Long, out: ArrayList<androidx.media3.exoplayer.Renderer>) =
+        super.buildVideoRenderers(context, EXTENSION_RENDERER_MODE_OFF, selector, fallback, handler, listener, joining, out)
 }
 
 internal fun SubtitleStyle.typeface(): Typeface {

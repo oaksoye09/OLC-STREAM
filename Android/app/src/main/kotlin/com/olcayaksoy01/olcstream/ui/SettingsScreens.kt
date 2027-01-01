@@ -183,7 +183,7 @@ fun SettingsScreen(app: OlcStreamApp, navigator: Navigator) {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text("Olc Stream ${BuildConfig.VERSION_NAME}", fontWeight = FontWeight.Medium)
                 Text("Geliştiren: 01cay", fontSize = 14.sp)
-                Hint("Uygulama hiçbir kanal, sunucu veya hesap içermez. Oynatıcılar: AndroidX Media3 ExoPlayer (Apache 2.0), VideoLAN libVLC (LGPL 2.1). Radyo listesi: Radio Browser.")
+                Hint("Uygulama hiçbir kanal, sunucu veya hesap içermez. Oynatıcılar: AndroidX Media3 ExoPlayer (Apache 2.0), VideoLAN libVLC (LGPL 2.1), mpv ve FFmpeg ses çözücüsü (GPL 3). Radyo listesi: Radio Browser.")
             }
         }
     }

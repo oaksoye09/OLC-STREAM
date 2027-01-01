@@ -71,6 +71,7 @@ dependencies {
     implementation("androidx.media3:media3-session:1.11.2")
     implementation("androidx.media3:media3-ui:1.11.2")
     implementation("androidx.media3:media3-effect:1.11.2")
+    implementation("org.jellyfin.media3:media3-ffmpeg-decoder:1.9.0+1")
     implementation("org.videolan.android:libvlc-all:3.7.8")
     implementation("dev.jdtech.mpv:libmpv:1.1.0")
     implementation("com.squareup.okhttp3:okhttp:5.5.1")

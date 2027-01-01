@@ -17,6 +17,7 @@ import com.olcayaksoy01.olcstream.data.Library
 import com.olcayaksoy01.olcstream.data.PlayOptions
 import com.olcayaksoy01.olcstream.data.PlayerChoice
 import com.olcayaksoy01.olcstream.data.Progress
+import com.olcayaksoy01.olcstream.isSmall
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -188,7 +189,7 @@ class Playback(private val context: Context, private val library: Library, find:
         }
     }
 
-    private fun plan(sources: List<Source>) = Plan(sources, if (options.decoder == Decoder.Software || mutableTarget.value != null) PlayerChoice.Vlc else library.settings.value.player, guardsHls = MpvEngine.isAvailable && mutableTarget.value == null) { it in needsVlc || options.deinterlaces }
+    private fun plan(sources: List<Source>) = Plan(sources, if (options.decoder == Decoder.Software || mutableTarget.value != null) PlayerChoice.Vlc else library.settings.value.player, guardsHls = MpvEngine.isAvailable && mutableTarget.value == null) { it in needsVlc || options.deinterlaces && (state.value.isLive || !context.isSmall) }
 
     /** Yayın adresinin gittiği hesaba bildirilecek oynatıcı adı. */
     private fun agent(): String {
@@ -279,6 +280,7 @@ class Playback(private val context: Context, private val library: Library, find:
 
     private fun tryNext(failure: Failure) {
         val attempt = plan?.current ?: return
+        android.util.Log.w("OlcStream", "${attempt.tool} bırakıldı: $failure")
         if (state.value.isLive && !state.value.isFree && !state.value.hasStarted && failure != Failure.Format) record { it.failure() }
         if (failure == Failure.Format && attempt.tool == Tool.Exo) state.value.sources.getOrNull(state.value.source)?.let { needsVlc += it.id }
         // Film ortasında kesilirse kaldığı yerden sürer.
@@ -497,6 +499,9 @@ class Playback(private val context: Context, private val library: Library, find:
 
     // endregion
 
+    /** Zayıf televizyonda video çipinin ilk karesi geç gelir. Erken vazgeçilirse film VLC'ye düşer ve işlemciyle çözülüp donar. */
+    private val patience = if (context.isSmall) 9_000L..14_000L else 2_500L..6_000L
+
     private fun tick() {
         ticking?.cancel()
         ticking = scope.launch {
@@ -513,7 +518,7 @@ class Playback(private val context: Context, private val library: Library, find:
                     }
                 }
                 // Ses ilerleyip görüntü gelmiyorsa beklenmez, öteki oynatıcı denenir.
-                if (state.value.status == Status.Playing && playingSince > 0 && now() - playingSince in 2_500..6_000 && !engine.hasPicture && container != null) { tryNext(Failure.Format); continue }
+                if (state.value.status == Status.Playing && playingSince > 0 && now() - playingSince in patience && !engine.hasPicture && container != null) { tryNext(Failure.Format); continue }
                 if (options.mutedText) followVolume()
                 if (++ticks % 20 == 0) saveProgress()
                 if (ticks % 20 == 0 && state.value.status == Status.Playing) onWatch(state.value, mutableTime.value.first, mutableTime.value.second)
