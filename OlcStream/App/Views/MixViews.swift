@@ -653,7 +653,7 @@ private struct TitleMixCard: View {
             .overlay(alignment: .bottomLeading) {
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(item.name).font(.headline).lineLimit(2).multilineTextAlignment(.leading)
+                        Text(item.shownName).font(.headline).lineLimit(2).multilineTextAlignment(.leading)
                         PlayingSourceLabel(item: item)
                     }
                     Spacer()

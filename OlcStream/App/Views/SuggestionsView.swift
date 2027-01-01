@@ -85,7 +85,7 @@ struct SuggestionsView: View {
                     .overlay { Artwork(item: pick.item) }
                     .cardShape()
                 VStack(alignment: .leading, spacing: 6) {
-                    Text(pick.info?.name ?? pick.item.name).font(.headline).lineLimit(2)
+                    Text(pick.info?.name ?? pick.item.shownName).font(.headline).lineLimit(2)
                     HStack(spacing: 8) {
                         RatingLabel(info: pick.info)
                         if let year = pick.info?.year { Text(String(year)).font(.caption).foregroundStyle(.secondary) }

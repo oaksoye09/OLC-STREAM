@@ -83,7 +83,7 @@ private struct HomeCategoryPicker: View {
                 savedRows = HomeRow.save((isAdded ? rows.filter { $0 != row } : rows + [row]).map(\.id))
             } label: {
                 HStack {
-                    Text(section.category.name).foregroundStyle(Color.primary)
+                    Text(section.category.shownName).foregroundStyle(Color.primary)
                     Spacer()
                     if isAdded { Image(systemName: "checkmark").accessibilityLabel("Ana sayfada") }
                 }

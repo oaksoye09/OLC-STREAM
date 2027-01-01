@@ -34,6 +34,8 @@ final class AppModel {
     private var allFavorites: [MediaItem]
     private var allRecents: [MediaItem]
     @ObservationIgnored private var recentDates: [String: Date]
+    /// Başka profil açıkken ilk profilin favorileri ve son izlenenleri.
+    @ObservationIgnored private var mainLibrary: SavedLibrary?
     /// Son izlenen kanalların kaç saat sonra silineceği.
     static let recentHoursKey = "sonKanallarSaati"
     static let filmHoursKey = "sonFilmlerSaati"
@@ -98,10 +100,13 @@ final class AppModel {
             secrets.deleteAll()
         }
         sources = saved?.sources ?? []
-        allFavorites = saved?.favorites ?? []
-        allRecents = saved?.recents ?? []
-        recentDates = saved?.recentDates ?? [:]
-        progress = store.loadProgress() ?? WatchProgress()
+        let profile = Profiles.shared.activeID
+        let own = profile == Profile.mainID ? saved : store.loadProfile(profile)
+        if profile != Profile.mainID { mainLibrary = saved ?? SavedLibrary() }
+        allFavorites = own?.favorites ?? []
+        allRecents = own?.recents ?? []
+        recentDates = own?.recentDates ?? [:]
+        progress = store.loadProgress(of: profile) ?? WatchProgress()
         hidden = Self.savedHidden
         hasLockCode = (try? DeviceSecretStore(files: .live).text(for: Self.lockCodeID)) != nil
         orders = UserDefaults.standard.dictionary(forKey: Self.ordersKey) as? [String: [String]] ?? [:]
@@ -375,7 +380,7 @@ final class AppModel {
 
     func updateProgress(_ change: (inout WatchProgress) -> Void) {
         change(&progress)
-        try? store.saveProgress(progress)
+        try? store.saveProgress(progress, of: Profiles.shared.activeID)
     }
 
     /// Trakt'ta izlenmiş film burada da izlendi olur.
@@ -426,10 +431,14 @@ final class AppModel {
         let guide = titles.guide
         do {
             var info: TitleInfo?
-            if let id = item.addonID, id.hasPrefix("tt") {
+            if let chosen = Names.shared.match(of: item) {
+                info = try await guide.info(chosen.id, kind: item.kind)
+            } else if let id = item.addonID, id.hasPrefix("tt") {
                 info = try await guide.info(id, kind: item.kind)
             } else {
-                let hint = TitleHint(names: [item.name, originalName].compactMap { $0 }, tmdbID: tmdbID)
+                let shown = item.shownName
+                let names = [item.name, shown == item.name ? nil : shown, originalName].compactMap { $0 }
+                let hint = TitleHint(names: names, tmdbID: tmdbID)
                 info = try await guide.find(hint, kind: item.kind)
             }
             if let found = info { info = await titles.inTurkish(found) }
@@ -438,6 +447,13 @@ final class AppModel {
         } catch {
             return nil
         }
+    }
+
+    /// Kullanıcının seçtiği yapım, aynı filmin öteki hesaplardaki kopyalarında da geçerlidir.
+    func setMatch(_ title: TitleInfo?, for item: MediaItem) {
+        let copies = [item] + variants(of: item)
+        Names.shared.setMatch(title, for: copies)
+        for copy in copies { infos[copy.id] = nil }
     }
 
     /// Türkçe konu: önce TMDB, anahtar yoksa hesabın kendi açıklaması.
@@ -491,16 +507,70 @@ final class AppModel {
                     secret: try secrets.secret(for: source.id),
                     playlist: source.kind == .playlistFile ? try store.playlist(for: source.id) : nil)
             },
-            favorites: allFavorites,
-            recents: allRecents,
-            recentDates: recentDates,
+            favorites: mainLibrary?.favorites ?? allFavorites,
+            recents: mainLibrary?.recents ?? allRecents,
+            recentDates: mainLibrary.map { $0.recentDates ?? [:] } ?? recentDates,
             orders: orders,
-            progress: progress,
-            settings: try BackupSettings.read())
+            progress: mainLibrary == nil ? progress : store.loadProgress(),
+            settings: try BackupSettings.read(),
+            profiles: Profiles.shared.all.filter { $0.id != Profile.mainID }.map { profile in
+                let isOpen = profile.id == Profiles.shared.activeID
+                return ProfileBackup(
+                    profile: profile, library: isOpen ? ownLibrary : store.loadProfile(profile.id) ?? SavedLibrary(),
+                    progress: isOpen ? progress : store.loadProgress(of: profile.id))
+            })
+    }
+
+    // MARK: - Profiller
+
+    private var ownLibrary: SavedLibrary {
+        SavedLibrary(favorites: allFavorites, recents: allRecents, recentDates: recentDates)
+    }
+
+    /// Favorileri ve izlenenleri seçilen kişininkilerle değiştirir.
+    func openProfile(_ id: UUID) {
+        let old = Profiles.shared.activeID
+        guard id != old else { return }
+        save()
+        let isMain = id == Profile.mainID
+        let own = isMain ? mainLibrary : store.loadProfile(id)
+        mainLibrary = isMain ? nil : mainLibrary ?? ownLibrary
+        Profiles.shared.open(id)
+        // Bu arada kaldırılan hesapların kayıtları açılmaz.
+        let known = Set(sources.map(\.id))
+        let isKept: (MediaItem) -> Bool = { $0.sourceID.map(known.contains) ?? true }
+        allFavorites = (own?.favorites ?? []).filter(isKept)
+        allRecents = (own?.recents ?? []).filter(isKept)
+        recentDates = own?.recentDates ?? [:]
+        progress = store.loadProgress(of: id) ?? WatchProgress()
+        dropOldRecents()
+        save()
+    }
+
+    func deleteProfile(_ id: UUID) {
+        guard id != Profile.mainID else { return }
+        if id == Profiles.shared.activeID { openProfile(Profile.mainID) }
+        Profiles.shared.remove(id)
+        store.deleteProfile(id)
+    }
+
+    /// Yedekteki profillerden telefonda olmayanları ekler.
+    private func restoreProfiles(_ saved: [ProfileBackup]) throws {
+        let known = Set(Profiles.shared.all.map(\.id))
+        for entry in saved where !known.contains(entry.profile.id) {
+            try store.saveProfile(entry.library, for: entry.profile.id)
+            if let progress = entry.progress { try store.saveProgress(progress, of: entry.profile.id) }
+            Profiles.shared.save(entry.profile)
+        }
     }
 
     /// Yedektekileri var olanlara ekler, telefondaki hesap ve favorileri silmez. Ayarlar yedekteki gibi olur.
     func restore(_ backup: Backup) throws {
+        // Yedeğin asıl kayıtları ilk profilindir.
+        let opened = Profiles.shared.activeID
+        openProfile(Profile.mainID)
+        defer { openProfile(opened) }
+        try restoreProfiles(backup.profiles ?? [])
         for entry in backup.entries where !sources.contains(where: { $0.id == entry.source.id }) {
             if let secret = entry.secret { try secrets.save(secret, for: entry.source.id) }
             if let playlist = entry.playlist { try store.savePlaylist(playlist, for: entry.source.id) }
@@ -515,6 +585,7 @@ final class AppModel {
         if let saved = backup.progress { updateProgress { $0.merge(saved) } }
         if let settings = backup.settings {
             BackupSettings.apply(settings)
+            Names.shared.reload()
             SecureDNS.apply()
             hidden = Self.savedHidden
             categoryRules = .saved
@@ -528,6 +599,9 @@ final class AppModel {
     /// Üyelik hesabındaki içeriği bu telefondakiyle birleştirir. `base`, iki tarafın en son aynı olduğu hâldir:
     /// yalnızca ona bakılarak "burada silindi" ile "orada eklendi" ayırt edilebilir.
     func merge(_ remote: Backup, base: SyncBase?, key: SymmetricKey) throws {
+        let opened = Profiles.shared.activeID
+        openProfile(Profile.mainID)
+        defer { openProfile(opened) }
         let here = try SyncBase(makeBackup(), key: key)
         let there = try SyncBase(remote, key: key)
         let accounts = SyncChanges(local: here.accounts, remote: there.accounts, base: base?.accounts)
@@ -552,7 +626,8 @@ final class AppModel {
             favorites: remote.favorites.filter { favorites.added.contains($0.id) },
             recents: remote.recents.filter { recents.added.contains($0.id) },
             recentDates: remote.recentDates,
-            orders: remote.orders, progress: remote.progress, settings: keepsSettings ? nil : remote.settings))
+            orders: remote.orders, progress: remote.progress, settings: keepsSettings ? nil : remote.settings,
+            profiles: remote.profiles))
     }
 
     // MARK: - İçerik
@@ -1510,7 +1585,10 @@ final class AppModel {
 
     private func save() {
         do {
-            try store.save(SavedLibrary(sources: sources, favorites: allFavorites, recents: allRecents, recentDates: recentDates))
+            var main = mainLibrary ?? ownLibrary
+            main.sources = sources
+            try store.save(main)
+            if mainLibrary != nil { try store.saveProfile(ownLibrary, for: Profiles.shared.activeID) }
             saveFailed = false
         } catch {
             saveFailed = true

@@ -57,8 +57,10 @@ final class TraktAccount {
         TraktClient(clientID: defaults.string(forKey: Self.clientKey) ?? "", http: http)
     }
 
-    private var reports: Bool { isConnected && defaults.object(forKey: Self.reportsKey) as? Bool ?? true }
-    private var reads: Bool { isConnected && defaults.object(forKey: Self.readsKey) as? Bool ?? true }
+    /// Trakt hesabı ilk profilindir, ötekilerin izledikleri ona yazılmaz.
+    private var isOwner: Bool { Profiles.shared.activeID == Profile.mainID }
+    private var reports: Bool { isConnected && isOwner && defaults.object(forKey: Self.reportsKey) as? Bool ?? true }
+    private var reads: Bool { isConnected && isOwner && defaults.object(forKey: Self.readsKey) as? Bool ?? true }
 
     // MARK: Bağlanma
 

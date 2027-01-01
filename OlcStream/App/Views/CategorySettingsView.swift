@@ -8,6 +8,7 @@ struct CategorySettingsView: View {
     @State private var kind = MediaKind.live
     @State private var search = ""
     @State private var categoryToLock: MediaCategory?
+    @State private var renamed: NameTarget?
 
     var body: some View {
         Group {
@@ -43,7 +44,7 @@ struct CategorySettingsView: View {
                 Button("Hepsini göster", systemImage: "eye") { model.setHiddenCategories([], in: kind) }
                     .disabled(hidden.isEmpty)
             } footer: {
-                Text("Göz, kategoriyi her yerden gizler. Kilit, şifre girilene kadar gizler.")
+                Text("Göz, kategoriyi her yerden gizler. Kilit, şifre girilene kadar gizler. Kalem, görünen adını değiştirir.")
             }
             Section {
                 ForEach(shown) { category in
@@ -75,13 +76,15 @@ struct CategorySettingsView: View {
             }
         }
         .task(id: kind) { await model.loadIfNeeded(kind) }
+        .modifier(NameEditing(target: $renamed))
         .modifier(NewLockCode(category: $categoryToLock) { model.setLocked(true, $0, in: kind) })
     }
 
     private func row(_ category: MediaCategory, isHidden: Bool, isLocked: Bool) -> some View {
         HStack(spacing: 16) {
-            Text(category.name).foregroundStyle(isHidden ? Color.secondary : Color.primary)
+            Text(category.shownName).foregroundStyle(isHidden ? Color.secondary : Color.primary)
             Spacer()
+            Button("Yeniden adlandır", systemImage: "pencil") { renamed = .category(category) }.foregroundStyle(.tertiary)
             Button(isLocked ? "Kilidi kaldır" : "Kilitle", systemImage: isLocked ? "lock.fill" : "lock.open") {
                 if isLocked || model.hasLockCode {
                     model.setLocked(!isLocked, category, in: kind)

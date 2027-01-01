@@ -127,7 +127,7 @@ struct ChannelCard: View {
                     .frame(width: 92, height: 92)
                     .background(Color(.secondarySystemBackground))
                     .cardShape(22)
-                Text(item.name)
+                Text(item.shownName)
                     .font(.caption)
                     .multilineTextAlignment(.center)
                     .lineLimit(2)

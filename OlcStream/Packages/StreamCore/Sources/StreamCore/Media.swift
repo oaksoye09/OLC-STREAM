@@ -27,10 +27,12 @@ public struct MediaItem: Identifiable, Hashable, Codable, Sendable {
         let addonID: String?
         let addedAt: Int?
         let direct: String?
+        let rating: Double?
 
         init(
             id: String, sourceID: UUID?, kind: MediaKind, name: String, artwork: String?, categoryID: String, remoteID: Int?,
-            fileExtension: String?, genres: [Genre], addonID: String?, addedAt: Int?, direct: String?
+            fileExtension: String?, genres: [Genre], addonID: String?, addedAt: Int?, direct: String?,
+            rating: Double?
         ) {
             self.id = id
             self.sourceID = sourceID
@@ -44,6 +46,7 @@ public struct MediaItem: Identifiable, Hashable, Codable, Sendable {
             self.addonID = addonID
             self.addedAt = addedAt
             self.direct = direct
+            self.rating = rating
         }
     }
 
@@ -63,11 +66,13 @@ public struct MediaItem: Identifiable, Hashable, Codable, Sendable {
     public var addonID: String? { storage.addonID }
     /// Sunucuya eklendiği an (Unix saniyesi). Her hesap vermez.
     public var addedAt: Int? { storage.addedAt }
+    /// Hesabın listede bildirdiği puan, 10 üzerinden. Her hesap vermez.
+    public var rating: Double? { storage.rating }
     /// M3U listesindeki adres. İçinde kullanıcı adı ve parola olabildiği için diske yazılmaz.
     public var directURL: URL? { storage.direct.flatMap(URL.init(string:)) }
 
     private enum CodingKeys: String, CodingKey {
-        case id, sourceID, kind, name, artworkURL, categoryID, remoteID, fileExtension, genres, addonID, addedAt
+        case id, sourceID, kind, name, artworkURL, categoryID, remoteID, fileExtension, genres, addonID, addedAt, rating
     }
 
     public init(
@@ -82,12 +87,13 @@ public struct MediaItem: Identifiable, Hashable, Codable, Sendable {
         genres: [Genre] = [],
         addonID: String? = nil,
         addedAt: Int? = nil,
-        directURL: URL? = nil
+        directURL: URL? = nil,
+        rating: Double? = nil
     ) {
         storage = Storage(
             id: id, sourceID: sourceID, kind: kind, name: name, artwork: artworkURL?.absoluteString, categoryID: categoryID,
             remoteID: remoteID, fileExtension: fileExtension, genres: genres, addonID: addonID, addedAt: addedAt,
-            direct: directURL?.absoluteString)
+            direct: directURL?.absoluteString, rating: rating)
     }
 
     /// Öğeyi birleşik listeye taşır. Adresler yeniden çözümlenmez.
@@ -96,7 +102,7 @@ public struct MediaItem: Identifiable, Hashable, Codable, Sendable {
             Storage(
                 id: "\(sourceID)/\(id)", sourceID: sourceID, kind: kind, name: name, artwork: storage.artwork, categoryID: categoryID,
                 remoteID: remoteID, fileExtension: fileExtension, genres: genres, addonID: addonID, addedAt: addedAt,
-                direct: storage.direct))
+                direct: storage.direct, rating: rating))
     }
 
     private init(_ storage: Storage) { self.storage = storage }
@@ -106,7 +112,8 @@ public struct MediaItem: Identifiable, Hashable, Codable, Sendable {
         return a === b
             || (a.id == b.id && a.sourceID == b.sourceID && a.kind == b.kind && a.name == b.name && a.artwork == b.artwork
                 && a.categoryID == b.categoryID && a.remoteID == b.remoteID && a.fileExtension == b.fileExtension
-                && a.genres == b.genres && a.addonID == b.addonID && a.addedAt == b.addedAt && a.direct == b.direct)
+                && a.genres == b.genres && a.addonID == b.addonID && a.addedAt == b.addedAt && a.direct == b.direct
+                && a.rating == b.rating)
     }
 
     public func hash(into hasher: inout Hasher) { hasher.combine(id) }
@@ -124,6 +131,7 @@ public struct MediaItem: Identifiable, Hashable, Codable, Sendable {
         try values.encode(genres, forKey: .genres)
         try values.encodeIfPresent(addonID, forKey: .addonID)
         try values.encodeIfPresent(addedAt, forKey: .addedAt)
+        try values.encodeIfPresent(rating, forKey: .rating)
     }
 
     public init(from decoder: any Decoder) throws {
@@ -139,7 +147,8 @@ public struct MediaItem: Identifiable, Hashable, Codable, Sendable {
             fileExtension: try values.decodeIfPresent(String.self, forKey: .fileExtension),
             genres: try values.decodeIfPresent([Genre].self, forKey: .genres) ?? [],
             addonID: try values.decodeIfPresent(String.self, forKey: .addonID),
-            addedAt: try values.decodeIfPresent(Int.self, forKey: .addedAt)
+            addedAt: try values.decodeIfPresent(Int.self, forKey: .addedAt),
+            rating: try values.decodeIfPresent(Double.self, forKey: .rating)
         )
     }
 }

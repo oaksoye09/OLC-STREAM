@@ -66,7 +66,13 @@ struct OlcStreamApp: App {
     }
 
     @ViewBuilder private var root: some View {
-        if model.isChildMode { childRoot } else { fullRoot }
+        if model.isChildMode {
+            childRoot
+        } else if Profiles.shared.isAsking {
+            ProfileChooser().modifier(AppStyle()).environment(model)
+        } else {
+            fullRoot
+        }
     }
 
     private var childRoot: some View {

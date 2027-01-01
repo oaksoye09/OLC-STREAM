@@ -22,13 +22,15 @@ struct Backup: Codable {
     let progress: WatchProgress?
     /// Ayarların özellik listesi.
     let settings: Data?
+    /// İlk profilin dışındakiler. Eski yedeklerde yoktur.
+    var profiles: [ProfileBackup]? = nil
 }
 
 /// Yedeğe giren ayarlar. Liste sıraları ayrıca saklanır.
 @MainActor
 enum BackupSettings {
     private static let keys = [
-        LiveSettings.opening, LiveSettings.startsChannel, LiveSettings.opensFast, LiveSettings.hidesFirstFrames,
+        Profiles.asksKey, Names.channelsKey, Names.categoriesKey, Names.wordsKey, Names.matchesKey, Names.listsKey, LiveSettings.opening, LiveSettings.startsChannel, LiveSettings.opensFast, LiveSettings.hidesFirstFrames,
         LiveSettings.format, LiveSettings.buffer, LiveSettings.controlSeconds, LiveSettings.decoder, LiveSettings.deinterlacing, LiveSettings.lastCategory, LiveSettings.refreshHours, AppModel.recentHoursKey, AppModel.filmHoursKey, AppModel.seriesHoursKey, CustomGuide.hoursKey, PlayerEngine.storageKey,
         VideoScreen.playsNext, WeatherModel.clockKey, WeatherModel.dateKey, WeatherModel.weatherKey, WeatherModel.providerKey, WeatherModel.placeKey, WeatherModel.placesKey, PageWeatherSpot.storageKey, PlayerWeatherSpot.storageKey,
         AppModel.tmdbKey, AppModel.hiddenKey, RadioPlayer.favoritesKey, RadioPlayer.everywhereKey, OpeningScene.enabledKey,

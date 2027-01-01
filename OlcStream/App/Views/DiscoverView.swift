@@ -190,7 +190,7 @@ private struct AccountCameraList: View {
 
     var body: some View {
         if let section = model.catalog(of: .live)?.section(id: category.id) {
-            CategoryView(title: section.category.name, items: section.items)
+            CategoryView(title: section.category.shownName, items: section.items)
         } else {
             ContentUnavailableView("Kamera bulunamadı", systemImage: "video.slash")
         }
@@ -213,7 +213,7 @@ private struct CameraMenu: View {
             if !accounts.isEmpty {
                 RowGroup(title: "IPTV kameraları") {
                     ForEach(accounts) {
-                        GroupRow(title: $0.category.name, count: $0.items.count, value: AccountCameras(id: $0.id))
+                        GroupRow(title: $0.category.shownName, count: $0.items.count, value: AccountCameras(id: $0.id))
                     }
                 }
             }

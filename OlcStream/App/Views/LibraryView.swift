@@ -172,13 +172,23 @@ private struct CatalogList: View {
         sections.arranged(by: model.order(of: .categories, in: kind), id: \.category.id)
     }
 
+    /// Kullanıcının verdiği adla aranan kanallar.
+    private var renamed: [MediaItem] {
+        guard kind == .live else { return [] }
+        let words = query.searchKey.split(separator: " ")
+        let names = Names.shared.channels.filter { entry in words.allSatisfy { entry.value.searchKey.contains($0) } }
+        guard !names.isEmpty else { return [] }
+        var seen = Set<String>()
+        return catalog.sections.flatMap(\.items).filter { names[$0.name] != nil && seen.insert($0.id).inserted }
+    }
+
     private var isSearching: Bool {
         !query.trimmingCharacters(in: .whitespaces).isEmpty
     }
 
     var body: some View {
         if isSearching {
-            let results = catalog.oncePerTitle(catalog.search(query))
+            let results = catalog.oncePerTitle(renamed + catalog.search(query))
             if results.isEmpty {
                 ContentUnavailableView.search(text: query)
             } else {
@@ -199,6 +209,7 @@ private struct CatalogList: View {
                 CategoryView(
                     title: genre.rawValue, items: catalog.genres.first { $0.genre == genre }?.items ?? [])
             }
+            .navigationDestination(for: SmartList.self) { SmartListPage(id: $0.id) }
             .navigationDestination(for: FilmSeriesList.self) { FilmSeriesPage(list: $0) }
             .navigationDestination(for: FilmSeries.self) { CategoryView(title: $0.title, items: $0.films) }
             .navigationDestination(for: LiveList.self) { list in
@@ -211,7 +222,7 @@ private struct CatalogList: View {
                     if catalog.liveSections.first(where: { $0.group == .radio })?.sections.contains(where: { $0.id == category.id }) == true {
                         AccountRadioView(category: AccountRadio(id: category.id))
                     } else {
-                        CategoryView(title: category.name, items: catalog.section(id: category.id)?.items ?? [])
+                        CategoryView(title: category.shownName, items: catalog.section(id: category.id)?.items ?? [])
                     }
                 }
                     .onAppear { if kind == .live { lastCategory = category.id } }
@@ -271,6 +282,7 @@ private struct CatalogList: View {
         TitleMix(title: kind == .movie ? "Filmlerde ne var?" : "Dizilerde ne var?", items: catalog.newest, section: kind == .movie ? .movie : .series) { EmptyView() }
         favoriteShelf
         FilmSeriesShelf(kind: kind)
+        SmartListRows(kind: kind)
         if showsGenres, !catalog.genres.isEmpty {
             RowGroup(title: "Türler") {
                 ForEach(shownGenres) { group in
@@ -285,7 +297,7 @@ private struct CatalogList: View {
             }
         } content: {
             ForEach(sections) { section in
-                GroupRow(title: section.category.name, count: section.items.count, value: section.category)
+                GroupRow(title: section.category.shownName, count: section.items.count, value: section.category)
             }
         }
     }
@@ -372,7 +384,7 @@ private struct ChannelsHere: ViewModifier {
                 .transformEnvironment(\.isTabVisible) { if root != nil, shown != nil { $0 = false } }
         }
         .measuresScreen()
-        .navigationTitle(root == nil ? shown?.name ?? title : title)
+        .navigationTitle(root == nil ? shown?.shownName ?? title : title)
         .navigationBarTitleDisplayMode(.inline)
         // Liste sonradan gelirse ya da ayar açılırsa.
         .onChange(of: first?.id) { if root != nil, playing == nil, !isClosedForRadio { playing = first } }

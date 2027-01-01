@@ -125,7 +125,7 @@ private struct HomeCover<Rows: View, Extra: View>: View {
             .overlay { LinearGradient(colors: [.clear, .clear, tint], startPoint: .top, endPoint: .bottom) }
             .overlay(alignment: .bottom) {
                 VStack(spacing: 14) {
-                    Text(item.name)
+                    Text(item.shownName)
                         .font(.title.bold())
                         .lineLimit(2)
                         .minimumScaleFactor(0.7)
@@ -413,7 +413,7 @@ private struct BigCard: View {
                 .overlay { BlockPicture(item: item) }
                 .overlay { LinearGradient(colors: [.clear, .clear, .black.opacity(0.8)], startPoint: .top, endPoint: .bottom) }
                 .overlay(alignment: .bottomLeading) {
-                    Text(item.name)
+                    Text(item.shownName)
                         .font(.headline)
                         .foregroundStyle(.white)
                         .lineLimit(2)

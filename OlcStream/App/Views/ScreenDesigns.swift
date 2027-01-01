@@ -90,7 +90,7 @@ struct FilmDesigned: View {
         var chips: [Chip] = []
         if !catalog.newest.isEmpty { chips.append(Chip(id: Self.newID, title: "Yeni eklenenler", symbol: "sparkles")) }
         if !favorites.isEmpty { chips.append(Chip(id: Self.favoritesID, title: "Favoriler", symbol: "star.fill")) }
-        chips += sections.filter { !$0.items.isEmpty }.map { Chip(id: $0.id, title: $0.category.name, count: $0.items.count) }
+        chips += sections.filter { !$0.items.isEmpty }.map { Chip(id: $0.id, title: $0.category.shownName, count: $0.items.count) }
         return chips + genres.map { Chip(id: "tur-\($0.genre.rawValue)", title: $0.genre.rawValue, count: $0.items.count) }
     }
 
@@ -165,7 +165,7 @@ private struct StageRow: View {
         MediaLink(item: item) {
             HStack(spacing: 12) {
                 TilePicture(item: item).frame(width: 40, height: 40)
-                Text(item.name).font(.body.weight(isOpen ? .bold : .medium)).lineLimit(1)
+                Text(item.shownName).font(.body.weight(isOpen ? .bold : .medium)).lineLimit(1)
                 Spacer(minLength: 0)
             }
             .foregroundStyle(isOpen ? Color.black : Color.white)
@@ -208,7 +208,7 @@ private struct StageFilms: View {
             .overlay { LinearGradient(colors: [.clear, .clear, .black.opacity(0.9)], startPoint: .top, endPoint: .bottom) }
             .overlay(alignment: .bottomLeading) {
                 VStack(alignment: .leading, spacing: 12) {
-                    Text(item.name).font(.largeTitle.bold()).lineLimit(3).minimumScaleFactor(0.6).foregroundStyle(.white)
+                    Text(item.shownName).font(.largeTitle.bold()).lineLimit(3).minimumScaleFactor(0.6).foregroundStyle(.white)
                     SourceLabel(item: item)
                     Label("Aç", systemImage: "play.fill")
                         .font(.headline)
@@ -264,7 +264,7 @@ private struct MagazinePage: View {
             VStack(alignment: .leading, spacing: 10) {
                 Color.clear.aspectRatio(1, contentMode: .fit).overlay { Artwork(item: item) }.clipped()
                 label("Öne çıkan")
-                Text(item.name).font(.system(.title, design: .serif, weight: .bold)).lineLimit(3).multilineTextAlignment(.leading)
+                Text(item.shownName).font(.system(.title, design: .serif, weight: .bold)).lineLimit(3).multilineTextAlignment(.leading)
             }
             .padding(.bottom, 16)
         }
@@ -284,7 +284,7 @@ private struct MagazinePage: View {
                         .frame(minWidth: 34, alignment: .leading)
                     VStack(alignment: .leading, spacing: 4) {
                         if isOpen { label("Şimdi açık") }
-                        Text(entry.item.name)
+                        Text(entry.item.shownName)
                             .font(.system(.headline, design: .serif))
                             .lineLimit(2)
                             .multilineTextAlignment(.leading)
@@ -374,7 +374,7 @@ private struct TimeRow: View {
             VStack(alignment: .leading, spacing: 5) {
                 HStack(spacing: 8) {
                     TilePicture(item: item).frame(width: 30, height: 30)
-                    Text(item.name).font(.subheadline.weight(.semibold)).lineLimit(1)
+                    Text(item.shownName).font(.subheadline.weight(.semibold)).lineLimit(1)
                     if isOpen { Image(systemName: "play.circle.fill").accessibilityLabel("Şu an açık") }
                 }
                 bars(shown, isOpen: isOpen)
@@ -554,7 +554,7 @@ private struct DeskRow: View {
         MediaLink(item: item) {
             HStack(spacing: 8) {
                 TilePicture(item: item).frame(width: 30, height: item.kind == .live ? 30 : 40).clipShape(.rect(cornerRadius: 4))
-                Text(item.name).font(.footnote.weight(isOpen ? .bold : .regular)).lineLimit(2).multilineTextAlignment(.leading)
+                Text(item.shownName).font(.footnote.weight(isOpen ? .bold : .regular)).lineLimit(2).multilineTextAlignment(.leading)
                 Spacer(minLength: 0)
             }
             .foregroundStyle(isOpen ? Color.white : Color.primary)
@@ -608,7 +608,7 @@ private struct MosaicPage: View {
                 .overlay { Artwork(item: item) }
                 .overlay { LinearGradient(colors: [.clear, .black.opacity(0.8)], startPoint: .center, endPoint: .bottom) }
                 .overlay(alignment: .bottomLeading) {
-                    Text(item.name).font(.title2.bold()).foregroundStyle(.white).lineLimit(2).multilineTextAlignment(.leading).padding(16)
+                    Text(item.shownName).font(.title2.bold()).foregroundStyle(.white).lineLimit(2).multilineTextAlignment(.leading).padding(16)
                 }
                 .cardShape(22)
         }
@@ -634,7 +634,7 @@ private struct MosaicTile: View {
                         .padding(10)
                 }
                 .overlay(alignment: .topLeading) {
-                    Text(item.name)
+                    Text(item.shownName)
                         .font(.headline)
                         .foregroundStyle(.white)
                         .lineLimit(item.kind == .live ? 2 : 4)

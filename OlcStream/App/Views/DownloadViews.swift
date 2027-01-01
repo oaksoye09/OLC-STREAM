@@ -79,8 +79,8 @@ struct DownloadButton: View {
     @State private var isPreparing = false
 
     private var title: String {
-        guard let episode else { return item.name }
-        return "\(item.name) \(episode.mark.text) \(episode.title)"
+        guard let episode else { return item.shownName }
+        return "\(item.shownName) \(episode.mark.text) \(episode.title)"
     }
 
     var body: some View {

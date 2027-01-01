@@ -55,7 +55,7 @@ struct ChildModeSettings: View {
             }
             Section {
                 ForEach(shown) { category in
-                    Toggle(category.name, isOn: Binding(
+                    Toggle(category.shownName, isOn: Binding(
                         get: { chosen.contains(category.id) }, set: { choose(category, $0) }))
                 }
             } header: {
@@ -182,7 +182,7 @@ struct ChildModeView: View {
     private func shelves(_ kind: MediaKind) -> some View {
         let sections = (model.catalog(of: kind)?.sections ?? []).filter { !$0.items.isEmpty }
         ForEach(sections) { section in
-            Shelf(title: section.category.name) {
+            Shelf(title: section.category.shownName) {
                 NavigationLink("Tümü", value: Place(kind: kind, id: section.id))
             } content: {
                 ForEach(section.items.prefix(12)) { item in

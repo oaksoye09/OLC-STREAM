@@ -99,7 +99,7 @@ public struct TitleGuide: Sendable {
     }
 
     /// Ad, oyuncu ve yönetmene göre arama.
-    func search(_ text: String, kind: MediaKind) async throws -> [TitleInfo] {
+    public func search(_ text: String, kind: MediaKind) async throws -> [TitleInfo] {
         try await list(kind, path: "top/search=\(text.percentEncoded).json")
     }
 

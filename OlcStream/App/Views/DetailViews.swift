@@ -15,13 +15,13 @@ struct MovieView: View {
 
     var body: some View {
         TitlePage(
-            name: item.name, info: info,
+            name: item.shownName, info: info,
             facts: [details?.releaseDate, details?.duration, details?.genre].compactMap { $0 },
             plot: details?.plot, cast: details?.cast, director: details?.director
         ) {
             Artwork(item: item)
         } actions: {
-            NavigationLink(value: PlayRequest(title: item.name, video: .movie(item))) {
+            NavigationLink(value: PlayRequest(title: item.shownName, video: .movie(item))) {
                 Label(model.progress.resumePoint(item) == nil ? "İzle" : "Devam et", systemImage: "play.fill")
                     .font(.headline)
                     .frame(maxWidth: .infinity)
@@ -31,6 +31,7 @@ struct MovieView: View {
             if let fraction = model.progress.fraction(item) { ProgressView(value: fraction) }
         } sources: {
             SourcePicker(item: $item)
+            MatchButton(item: item) { refreshInfo() }
         } extra: {
             EmptyView()
         }
@@ -51,6 +52,12 @@ struct MovieView: View {
             info = await model.info(for: item, originalName: details?.originalName, tmdbID: details?.tmdbID)
             await model.markWatchedOnTrakt(item, info)
         }
+    }
+
+    /// Elle seçilen yapımın bilgisi hemen gelir.
+    private func refreshInfo() {
+        info = nil
+        Task { info = await model.info(for: item, originalName: details?.originalName, tmdbID: details?.tmdbID) }
     }
 }
 
@@ -83,7 +90,7 @@ struct SeriesView: View {
 
     var body: some View {
         TitlePage(
-            name: item.name, info: info, facts: [details?.genre].compactMap { $0 }, plot: details?.plot,
+            name: item.shownName, info: info, facts: [details?.genre].compactMap { $0 }, plot: details?.plot,
             cast: details?.cast, director: details?.director
         ) {
             Artwork(item: item)
@@ -101,12 +108,19 @@ struct SeriesView: View {
             }
         } sources: {
             SourcePicker(item: $item)
+            MatchButton(item: item) { refreshInfo() }
         } extra: {
             episodes
         }
         .toolbar { FavoriteButton(item: item) }
         .onAppear { if details == nil { item = model.preferredVariant(of: item) } }
         .task(id: item.id) { if loadedID != item.id { await load() } }
+    }
+
+    /// Elle seçilen yapımın bilgisi hemen gelir.
+    private func refreshInfo() {
+        info = nil
+        Task { info = await model.info(for: item, originalName: details?.originalName, tmdbID: details?.tmdbID) }
     }
 
     @ViewBuilder

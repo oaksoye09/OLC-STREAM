@@ -33,7 +33,7 @@ struct TVGuideView: View {
             Menu("Kategori", systemImage: "line.3.horizontal.decrease.circle") {
                 Picker("Kategori", selection: Binding(get: { current }, set: { chosen = $0 })) {
                     if !favorites.isEmpty { Text("Favoriler").tag("") }
-                    ForEach(sections) { Text($0.category.name).tag($0.id) }
+                    ForEach(sections) { Text($0.category.shownName).tag($0.id) }
                 }
             }
             .toggleStyle(.automatic)
@@ -61,7 +61,7 @@ private struct GuideRow: View {
                         .frame(width: 40, height: 40)
                         .background(Color(.secondarySystemBackground))
                         .cardShape(10)
-                    Text(channel.name).font(.headline).lineLimit(1)
+                    Text(channel.shownName).font(.headline).lineLimit(1)
                     Spacer(minLength: 0)
                 }
                 .contentShape(.rect)

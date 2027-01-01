@@ -27,7 +27,7 @@ struct LiveCategories: View {
         var chips = [Chip(id: Self.featuredID, title: "Oynayan filmler", symbol: "film")]
         if !favorites.isEmpty { chips.append(Chip(id: Self.favoritesID, title: "Favoriler", symbol: "star.fill")) }
         return chips + groups.map { group in
-            Chip(id: group.id, title: group.title, count: group.channels.count)
+            Chip(id: group.id, title: group.shownTitle, count: group.channels.count)
         }
     }
 
@@ -194,7 +194,7 @@ private struct FilmChannelArranger: View {
                             .contentShape(.rect)
                         }
                         .buttonStyle(.plain)
-                        .accessibilityLabel("\(channel.name), başa al")
+                        .accessibilityLabel("\(channel.shownName), başa al")
                     }
                 }
             }
@@ -224,7 +224,7 @@ private struct FilmChannelArranger: View {
 
     private func row(_ channel: MediaItem) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(channel.name)
+            Text(channel.shownName)
             SourceLabel(item: channel)
         }
     }
