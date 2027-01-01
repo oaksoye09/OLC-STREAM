@@ -93,21 +93,36 @@ def player_says(pattern, wait=40, taps=False):
     raise AssertionError(f"Oynatıcı bunu göstermedi: {pattern}. Ekranda: {[n[0] or n[1] for n in nodes() if n[0] or n[1]]}")
 
 
+def start():
+    shell("am", "start", "-W", "-n", f"{PACKAGE}/.MainActivity")
+
+
+def restart():
+    shell("am", "force-stop", PACKAGE); start(); time.sleep(3)
+
+
 def back():
     shell("input", "keyevent", "4")
     time.sleep(1)
 
 
-def scroll_to(pattern, tries=14):
-    """Uzun sayfada yazı görünene kadar aşağı kaydırır."""
+def scroll_to(pattern, tries=12):
+    """Uzun sayfada yazı görünene kadar önce aşağı, sonra yukarı kaydırır."""
     width, height = map(int, re.findall(r"\d+", shell("wm", "size").splitlines()[-1]))
-    for _ in range(tries):
-        for text, label, bounds, _ in nodes():
+    before = None
+    way = (0.72, 0.38)
+    for _ in range(tries * 2):
+        seen = nodes()
+        for text, label, bounds, _ in seen:
             if re.search(pattern, text) or re.search(pattern, label):
                 x, y = center(bounds)
                 # Alttaki sekme çubuğunun altında kalan satıra basılamaz.
                 if y < height * 0.86: return x, y
-        shell("input", "swipe", str(width // 2), str(int(height * 0.72)), str(width // 2), str(int(height * 0.38)), "300")
+        if seen == before:
+            if way[0] < way[1]: break
+            way = way[::-1]
+        before = seen
+        shell("input", "swipe", str(width // 2), str(int(height * way[0])), str(width // 2), str(int(height * way[1])), "300")
         time.sleep(0.8)
     raise AssertionError(f"Kaydırınca da yok: {pattern}. Ekranda: {[n[0] or n[1] for n in nodes() if n[0] or n[1]]}")
 
@@ -145,24 +160,33 @@ DISCOVER = [
     ("^Ücretsiz filmler", "ucretsiz-filmler"), ("^Ücretsiz canlı TV", "ucretsiz-canli"), ("^YouTube canlı", "youtube"), ("^Resmî YouTube", "resmi"), ("^Kameralar", "kameralar")]
 
 
-def more_steps():
-    """Bütün sayfalar tek tek açılır, ardından görünüm, çoklu ekran, simge ve yedek denenir."""
-    def start():
-        shell("am", "start", "-W", "-n", f"{PACKAGE}/.MainActivity")
-    time.sleep(3); shot("ana-sayfa-kartlar")
-    tap("^Ayarlar$")
-    for pattern, name in SETTINGS:
-        open_row(pattern); time.sleep(1); shot("ayar-" + name); alive(name); back()
-    print("✓ bütün ayar sayfaları açıldı")
-    tap("^Geri$")
-    tap("^Keşfet$")
-    for pattern, name in DISCOVER:
-        open_row(pattern); time.sleep(3); shot("kesfet-" + name); alive(name); back()
-    print("✓ Keşfet'teki bütün sayfalar açıldı")
+def open_pages(tab, pages, prefix, wait):
+    """Sayfaları tek tek açar. Biri açılmazsa ötekilere devam eder."""
+    tap(tab)
+    failed = []
+    for pattern, name in pages:
+        try: open_row(pattern); time.sleep(wait); shot(prefix + name); alive(name); back()
+        except AssertionError as error:
+            failed.append(f"{name}: {error}"); shot("HATA-" + name); adb("logcat", "-b", "crash", "-c"); restart(); tap(tab)
+    assert not failed, "\n".join(failed)
+    print("✓ açılan sayfa:", len(pages))
 
+
+def settings_steps():
+    time.sleep(3); shot("ana-sayfa-kartlar")
+    open_pages("^Ayarlar$", SETTINGS, "ayar-", 1)
+
+
+def discover_steps():
+    open_pages("^Keşfet$", DISCOVER, "kesfet-", 3)
+
+
+def live_steps():
     tap("^Canlı$"); tap("^Çoklu ekran$"); time.sleep(1); shot("coklu-ekran"); alive("çoklu ekran"); back()
     tap("^Deneme 1"); player_says("ExoPlayer"); player_says("^Seçenekler$", taps=True); time.sleep(1); shot("secenekler"); alive("seçenekler"); back()
 
+
+def look_steps():
     tap("^Ana sayfa$"); tap("^Ayarlar$"); open_row("^Görünüm, yazı")
     tap("^Yuvarlak$"); tap("^Büyük$"); shot("gorunum-degisti")
     back(); open_row("^Uygulama simgesi"); open_row("^Hilal$"); shot("simge-secildi")
@@ -174,11 +198,10 @@ def more_steps():
     shell("monkey", "-p", PACKAGE, "-c", "android.intent.category.LAUNCHER", "1")
     time.sleep(3); alive("yeni simge")
 
+
+def widget_steps():
     # Widget'lar uygulamanın içinden ana ekrana eklenir, her biri gerçekten çizilir.
-    for _ in range(4):
-        if any(n[0] == "Ayarlar" for n in nodes()): break
-        back()
-    open_row("^Widget'lar")
+    tap("^Ayarlar$"); open_row("^Widget'lar")
     manifest = (Path(__file__).parents[1] / "app/src/main/AndroidManifest.xml").read_text()
     added = []
     for name in re.findall(r'android:name="\.widget\.\w+Widget".*?android:label="([^"]+)"', manifest):
@@ -194,11 +217,10 @@ def more_steps():
         shot(f"widget-{page + 1}"); shell("input", "swipe", "950", "900", "100", "900", "200"); time.sleep(1.5)
     start(); time.sleep(2)
 
+
+def backup_steps():
     # Yedek dosyası oluşturulur, hesap silinir, dosya Wi-Fi adresinden geri yüklenir.
-    for _ in range(4):
-        if any(n[0] == "Ayarlar" for n in nodes()): break
-        back()
-    open_row("^Yedekle$")
+    tap("^Ayarlar$"); open_row("^Yedekle$")
     write(0, "parola123"); write(1, "parola123")
     open_row("^Yedek dosyası oluştur$"); time.sleep(3); shot("yedek-kaydet")
     tap("^(SAVE|Save|KAYDET|Kaydet)$", 20)
@@ -221,11 +243,15 @@ def more_steps():
     print("✓ yedek geri yüklendi, silinen hesap döndü")
     back()
 
+
+def phone_backup_steps():
     # iPhone'dan gelen yedek buradakilere eklenir.
     tap("^Ayarlar$"); open_row("^Yedeği yükle"); open_row("^Başka telefondan")
     send_backup((Path(__file__).parents[1] / "app/src/test/resources/yedek.olc").read_bytes())
     find("^Yedeğin parolası", 20); shot("iphone-yedegi"); back(); back()
 
+
+def opening_steps():
     # Açılış sahnesi yalnızca animasyonlar açıkken görünür.
     shell("settings", "put", "global", "animator_duration_scale", "1")
     shell("am", "force-stop", PACKAGE); start(); shot("acilis"); time.sleep(0.5); shot("acilis-2"); time.sleep(4)
@@ -293,9 +319,11 @@ def steps():
     find("^Ulusal")
     print("✓ tam ekrana girip çıkıldı")
 
+
+def film_steps():
     tap("^Film$")
-    find("^Bilim Kurgu$"); shot("filmler")
-    tap("^Bilim Kurgu$"); find("Deneme Filmi"); shot("film-tur")
+    time.sleep(3); shot("filmler")
+    open_row("^Bilim Kurgu$"); find("Deneme Filmi"); shot("film-tur")
     tap("Deneme Filmi"); find("üretilmiş"); shot("film-sayfasi")
     tap("^Oynat$")
     time.sleep(14)
@@ -310,17 +338,21 @@ def steps():
     shell("input", "keyevent", "4")
     print("✓ AC-3 sesli MKV oynadı:", find(r"^Devam et \(0:")[0])
 
-    tap("^Dizi$"); tap("^Yerli Diziler$"); tap("^Deneme Dizisi$"); find("Bölüm 3"); shot("dizi-sayfasi")
+
+def series_steps():
+    tap("^Dizi$"); open_row("^Yerli Diziler$"); tap("^Deneme Dizisi$"); find("Bölüm 3"); shot("dizi-sayfasi")
     tap("^Bölüm 2$")
     time.sleep(14)
     shell("input", "keyevent", "4")
     print("✓ bölüm oynadı:", find("^Devam et: 1. sezon 2. bölüm")[0])
 
+
+def home_steps():
     tap("^Ana sayfa$"); find("İzlemeye devam et"); shot("ana-sayfa-devam")
     tap("^Ara$"); write(0, "deneme"); find("^Kanallar$"); shot("arama"); shell("input", "swipe", "500", "1500", "500", "400", "400"); find("^Deneme Spor")
     time.sleep(0.5)
     if not [n for n in nodes() if "Ana sayfa" in n[0]]: shell("input", "keyevent", "4")
-    tap("^Radyo$")
+    tap("^Keşfet$"); open_row("^Radyo$")
     time.sleep(6)
     shot("radyo")
     print("· radyo listesi:", [n[0] for n in nodes() if n[0]][:14])
@@ -331,6 +363,8 @@ def steps():
     find("İzlemeye devam et", 20)
     print("✓ kapatıp açınca hesaplar ve kaldığı yer duruyor")
 
+
+def window_steps():
     # Canlı izlerken ana ekrana dönünce küçük pencere açılır.
     tap("^Canlı$"); tap("^Deneme 1"); player_says("ExoPlayer")
     shell("input", "keyevent", "3"); time.sleep(4)
@@ -339,6 +373,8 @@ def steps():
     shell("am", "start", "-n", f"{PACKAGE}/.MainActivity"); time.sleep(3)
     find("^Ulusal", 20)
 
+
+def wide_steps():
     # Televizyon boyu: kategoriler solda, görüntü sağda.
     shell("wm", "size", "1920x1080"); shell("wm", "density", "320"); time.sleep(5)
     shell("am", "force-stop", PACKAGE)
@@ -348,6 +384,7 @@ def steps():
     for key in ("19", "20", "20", "22"):
         shell("input", "keyevent", key)
     shot("televizyon-kumanda")
+    shell("wm", "size", "reset"); shell("wm", "density", "reset")
 
 
 OK, BACK, UP, DOWN, LEFT, RIGHT = "23", "4", "19", "20", "21", "22"
@@ -410,12 +447,12 @@ def tv_steps():
     press(OK)
     print("✓ aşağı oku sonraki kanala geçti:", find("Ev.*VLC", 30)[0])
     on("Duraklat"); press(RIGHT); on("Sonraki kanal"); shot("tv-dugmeler")
-    press(UP); go(RIGHT, "Seçenekler", 4); press(OK); on("Sığdır"); shot("tv-secenekler")
+    press(UP); go(RIGHT, "Seçenekler", 4); press(OK); on("Altyazı: Kapalı"); go(DOWN, "Sığdır", 4); shot("tv-secenekler")
     press(BACK); time.sleep(9)
     press(BACK)
     print("✓ geri tuşuyla listeye dönüldü, kumanda:", on("Deneme MPEG2"))
     press(LEFT); go(DOWN, "^Film"); press(OK)
-    on("Bilim Kurgu"); shot("tv-filmler"); press(OK)
+    time.sleep(2); shot("tv-filmler"); go(DOWN, "Bilim Kurgu", 8); press(OK)
     first = on("Film"); press(RIGHT); second = focused()
     assert first != second, "Sağ ok öteki filme geçmedi"
     press(LEFT); on(re.escape(first)); shot("tv-film-tur"); press(OK)
@@ -433,7 +470,19 @@ shell("settings", "put", "secure", "immersive_mode_confirmations", "confirmed")
 shell("settings", "put", "global", "hide_error_dialogs", "1")
 try:
     if "tv" in sys.argv[3:]: tv_steps()
-    else: steps(); more_steps()
+    else:
+        steps()
+        # Bölümler birbirine bağlı değildir: biri kalsa da ötekiler denenir.
+        failed = []
+        for part in (film_steps, series_steps, home_steps, window_steps, settings_steps, discover_steps, live_steps, look_steps, widget_steps, backup_steps, phone_backup_steps, opening_steps, wide_steps):
+            restart()
+            try: part()
+            except (AssertionError, IndexError, OSError) as error:
+                failed.append(part.__name__); shot("HATA-" + part.__name__)
+                print("HATA:", part.__name__, repr(error)[:3000])
+                print(adb("logcat", "-d", "-b", "crash").decode(errors="replace")[-4000:])
+                adb("logcat", "-b", "crash", "-c")
+        assert not failed, f"Geçmeyen bölümler: {failed}"
     log = adb("logcat", "-d", "-b", "crash").decode(errors="replace")
     assert PACKAGE not in log, "Uygulama kapandı:\n" + log
     print("Hepsi geçti")
