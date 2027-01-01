@@ -1,0 +1,151 @@
+package com.olcayaksoy01.olcstream.ui
+
+import android.Manifest
+import android.app.Activity
+import android.content.pm.ActivityInfo
+import android.content.res.Configuration
+import android.os.Build
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalView
+import androidx.activity.compose.LocalActivity
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.olcayaksoy01.olcstream.OlcStreamApp
+import com.olcayaksoy01.olcstream.core.MediaKind
+import com.olcayaksoy01.olcstream.player.Status
+import kotlinx.coroutines.delay
+
+@Composable
+fun Root(app: OlcStreamApp, navigator: Navigator, isInWindow: Boolean, openWindow: (() -> Unit)?) {
+    val play by app.playback.state.collectAsStateWithLifecycle()
+    val configuration = LocalConfiguration.current
+    val isPhone = configuration.smallestScreenWidthDp < 600
+    val isLandscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+    val isWatchingLive = play.isOn && play.isLive && navigator.tab == Tab.Live && navigator.page == null
+    val isWatchingTitle = play.isOn && !play.isLive
+    // Telefon yan çevrilince canlı yayın bütün ekranı kaplar.
+    val isFull = isWatchingTitle || (isWatchingLive && (navigator.isFull || (isPhone && isLandscape)))
+
+    KeepAwake(play.status == Status.Playing || play.status == Status.Loading)
+    FullScreen(isFull && !isInWindow, turns = isPhone && (isWatchingTitle || navigator.isFull))
+    if (isInWindow && play.isOn) {
+        VideoSurface(app.playback, Modifier.fillMaxSize().background(Color.Black))
+        return
+    }
+    if (isWatchingTitle) {
+        BackHandler { app.playback.stop() }
+        FullPlayer(app, openWindow, onClose = app.playback::stop)
+        return
+    }
+    BackHandler(navigator.isFull && isWatchingLive) { navigator.isFull = false }
+    BackHandler(navigator.page != null) { navigator.back() }
+    BackHandler(navigator.page == null && !navigator.isFull && navigator.tab != Tab.Home) { navigator.open(Tab.Home) }
+
+    val radio by app.radio.state.collectAsStateWithLifecycle()
+    val askNotifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
+    LaunchedEffect(radio.station != null) {
+        // Radyonun bildirimi kilit ekranında görünsün diye ilk radyoda sorulur.
+        if (radio.station != null && Build.VERSION.SDK_INT >= 33) askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+    }
+
+    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+        val isWide = configuration.screenWidthDp >= 700 && !(isPhone && !isLandscape)
+        Row {
+            if (isWide && !isFull) NavigationRail(containerColor = MaterialTheme.colorScheme.background) {
+                for (tab in Tab.entries) NavigationRailItem(
+                    navigator.tab == tab, { navigator.open(tab) }, { Icon(tab.icon, null) }, label = { Text(tab.title, maxLines = 1) })
+            }
+            Column {
+                Box(Modifier.weight(1f).fillMaxWidth()) { Content(app, navigator, isFull, openWindow) }
+                if (!isFull && radio.station != null) RadioBar(app, radio, endsAtBottom = isWide)
+                if (!isWide && !isFull) NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainerLow) {
+                    for (tab in Tab.entries) NavigationBarItem(
+                        navigator.tab == tab, { navigator.open(tab) }, { Icon(tab.icon, null) }, label = { Text(tab.title, maxLines = 1) })
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Content(app: OlcStreamApp, navigator: Navigator, isFull: Boolean, openWindow: (() -> Unit)?) {
+    val holder = rememberSaveableStateHolder()
+    val page = navigator.page
+    // Geri dönünce listeler kaldığı yerde durur.
+    val key = "${navigator.tab}/${navigator.pages.size}/${page?.let { it::class.simpleName + it.hashCode() }}"
+    holder.SaveableStateProvider(key) {
+        when (page) {
+            null -> when (navigator.tab) {
+                Tab.Home -> HomeScreen(app, navigator)
+                Tab.Live -> LiveScreen(app, navigator, isFull, openWindow)
+                Tab.Movie -> LibraryScreen(app, navigator, MediaKind.Movie)
+                Tab.Series -> LibraryScreen(app, navigator, MediaKind.Series)
+                Tab.Radio -> RadioScreen(app)
+            }
+            is Page.Shelf -> ShelfScreen(app, navigator, page)
+            is Page.Title -> TitleScreen(app, navigator, page.item)
+            Page.Search -> SearchScreen(app, navigator)
+            Page.Settings -> SettingsScreen(app, navigator)
+            is Page.AddAccount -> AddAccountScreen(app, navigator, page.editing)
+            is Page.AccountInfo -> AccountScreen(app, navigator, page.id)
+            Page.Import -> ImportScreen(app, navigator)
+        }
+    }
+}
+
+@Composable
+private fun KeepAwake(isOn: Boolean) {
+    val view = LocalView.current
+    DisposableEffect(isOn) {
+        view.keepScreenOn = isOn
+        onDispose { view.keepScreenOn = false }
+    }
+}
+
+/** Saat ve gezinme çubuklarını gizler. `turns` telefonu yan çevirir. */
+@Composable
+private fun FullScreen(isOn: Boolean, turns: Boolean) {
+    val activity: Activity = LocalActivity.current ?: return
+    LaunchedEffect(isOn) {
+        WindowCompat.getInsetsController(activity.window, activity.window.decorView).run {
+            systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            if (isOn) hide(WindowInsetsCompat.Type.systemBars()) else show(WindowInsetsCompat.Type.systemBars())
+        }
+    }
+    LaunchedEffect(turns) {
+        if (turns) {
+            activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_USER_LANDSCAPE
+        } else if (activity.requestedOrientation == ActivityInfo.SCREEN_ORIENTATION_USER_LANDSCAPE) {
+            // Telefon hâlâ yan tutuluyorken küçültülünce hemen yeniden büyümesin.
+            activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_USER_PORTRAIT
+            delay(3_000)
+            activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+        }
+    }
+}

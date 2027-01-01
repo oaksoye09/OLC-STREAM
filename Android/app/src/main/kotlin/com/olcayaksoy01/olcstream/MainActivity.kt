@@ -1,0 +1,86 @@
+package com.olcayaksoy01.olcstream
+
+import android.app.PictureInPictureParams
+import android.content.pm.PackageManager
+import android.content.res.Configuration
+import android.os.Build
+import android.os.Bundle
+import android.util.Rational
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.SystemBarStyle
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
+import com.olcayaksoy01.olcstream.player.Status
+import com.olcayaksoy01.olcstream.ui.Navigator
+import com.olcayaksoy01.olcstream.ui.OlcTheme
+import com.olcayaksoy01.olcstream.ui.Root
+import com.olcayaksoy01.olcstream.ui.isDark
+import kotlinx.coroutines.launch
+
+class MainActivity : ComponentActivity() {
+    private val navigator by lazy { Navigator(app.playback) }
+    private var isInWindow by mutableStateOf(false)
+    private val hasPictureInPicture by lazy {
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContent {
+            val settings by app.library.settings.collectAsStateWithLifecycle()
+            val isDark = settings.isDark()
+            SideEffect {
+                val bars = if (isDark) SystemBarStyle.dark(android.graphics.Color.TRANSPARENT) else SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT)
+                enableEdgeToEdge(bars, bars)
+            }
+            OlcTheme(settings, isDark) { Root(app, navigator, isInWindow, if (hasPictureInPicture) ::enterWindow else null) }
+        }
+        // Android 12 ve sonrasında ana ekrana dönünce küçük pencere kendiliğinden açılır.
+        if (hasPictureInPicture && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) lifecycleScope.launch {
+            app.playback.state.collect { setPictureInPictureParams(windowParams(opensItself = it.status == Status.Playing)) }
+        }
+    }
+
+    private fun windowParams(opensItself: Boolean = false): PictureInPictureParams {
+        val size = app.playback.state.value.resolution.split('x').mapNotNull { it.toIntOrNull() }
+        // Android yalnızca 1:2.39 ile 2.39:1 arasındaki oranları kabul eder.
+        val ratio = if (size.size == 2 && size[1] > 0 && size[0].toFloat() / size[1] in 0.45f..2.35f) Rational(size[0], size[1]) else Rational(16, 9)
+        return PictureInPictureParams.Builder().setAspectRatio(ratio)
+            .apply { if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) setAutoEnterEnabled(opensItself) }.build()
+    }
+
+    private fun enterWindow() { if (hasPictureInPicture) enterPictureInPictureMode(windowParams()) }
+
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S && app.playback.state.value.status == Status.Playing) enterWindow()
+    }
+
+    override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: Configuration) {
+        super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
+        isInWindow = isInPictureInPictureMode
+    }
+
+    override fun onStart() {
+        super.onStart()
+        app.playback.enterForeground()
+        app.library.refreshIfStale()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        // Küçük pencere kapatılınca da buraya gelinir, ses arkada kalmaz.
+        if (!isChangingConfigurations) app.playback.enterBackground()
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        if (isFinishing) app.playback.stop()
+    }
+}

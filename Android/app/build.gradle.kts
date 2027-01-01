@@ -1,0 +1,77 @@
+import java.util.Properties
+
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.plugin.compose")
+    id("org.jetbrains.kotlin.plugin.serialization")
+}
+
+// İmza anahtarı depoda durmaz. Yeri `-PimzaDosyasi=...` ile verilir, verilmezse deneme anahtarı kullanılır.
+val signing = (findProperty("imzaDosyasi") as String?)?.let { path -> Properties().apply { file(path).inputStream().use(::load) } }
+
+android {
+    namespace = "com.olcayaksoy01.olcstream"
+    compileSdk { version = release(37) { minorApiLevel = 1 } }
+    buildToolsVersion = "36.1.0"
+
+    defaultConfig {
+        applicationId = "com.olcayaksoy01.olcstream"
+        minSdk = 24
+        targetSdk = 36
+        versionCode = 1
+        versionName = "0.1.0"
+        // Telefon ve televizyon kutuları. x86_64 yalnızca deneme makinesi için eklenir.
+        ndk { abiFilters += ((findProperty("islemci") as String?) ?: "arm64-v8a,armeabi-v7a").split(",") }
+    }
+
+    signingConfigs {
+        if (signing != null) create("release") {
+            storeFile = file(signing.getProperty("dosya"))
+            storePassword = signing.getProperty("parola")
+            keyAlias = signing.getProperty("ad")
+            keyPassword = signing.getProperty("parola")
+        }
+    }
+
+    buildTypes {
+        release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+    buildFeatures { compose = true; buildConfig = true }
+    packaging {
+        jniLibs { useLegacyPackaging = true }
+        resources.excludes += setOf("META-INF/{AL2.0,LGPL2.1}", "META-INF/LICENSE*")
+    }
+    lint { checkReleaseBuilds = false }
+    testOptions { unitTests.isReturnDefaultValues = true }
+}
+
+dependencies {
+    implementation(platform("androidx.compose:compose-bom:2026.12.00"))
+    implementation("androidx.compose.material3:material3")
+    implementation("androidx.compose.material:material-icons-extended")
+    implementation("androidx.activity:activity-compose:1.13.1")
+    implementation("androidx.core:core-ktx:1.20.0")
+    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.11.1")
+    implementation("androidx.media3:media3-exoplayer:1.11.2")
+    implementation("androidx.media3:media3-exoplayer-hls:1.11.2")
+    implementation("androidx.media3:media3-datasource-okhttp:1.11.2")
+    implementation("androidx.media3:media3-session:1.11.2")
+    implementation("androidx.media3:media3-ui:1.11.2")
+    implementation("org.videolan.android:libvlc-all:3.7.8")
+    implementation("com.squareup.okhttp3:okhttp:5.5.1")
+    implementation("io.coil-kt.coil3:coil-compose:3.7.0")
+    implementation("io.coil-kt.coil3:coil-network-okhttp:3.7.0")
+    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
+    testImplementation("junit:junit:4.13.2")
+}

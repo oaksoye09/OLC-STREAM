@@ -1,0 +1,199 @@
+package com.olcayaksoy01.olcstream.core
+
+import java.io.File
+import java.io.InputStream
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** Gerçek sunucu yerine `action` değerine göre hazır yanıt döner. */
+private class FakeServer(private vararg val responses: Pair<String, String>) : Fetcher {
+    override suspend fun <T> fetch(url: String, read: (InputStream) -> T): T {
+        val action = Regex("action=([a-z_]+)").find(url)?.groupValues?.get(1) ?: "login"
+        val body = responses.toMap()[action] ?: throw SourceException("404")
+        return read(body.byteInputStream())
+    }
+}
+
+private val account = Account("a", "Ev", "http://ornek.test:8080", "ali", "gizli")
+private fun item(account: String, number: Int, name: String, category: String, kind: MediaKind = MediaKind.Live, genre: String? = null, added: Long = 0) =
+    MediaItem("$account/$kind-$number", account, kind, name, category = category, remoteId = number, genre = genre, addedAt = added)
+
+class AccountTest {
+    @Test fun sunucuAdresiDuzeltilir() {
+        for ((input, expected) in listOf(
+            "ornek.test:8080" to "https://ornek.test:8080", " http://ornek.test:8080/ " to "http://ornek.test:8080",
+            "HTTP://ornek.test/player_api.php?username=x&password=y" to "http://ornek.test", "https://ornek.test/panel/" to "https://ornek.test/panel",
+            "http://ornek.test:80" to "http://ornek.test:80",
+        )) assertEquals(expected, Account.normalizedServer(input))
+        for (input in listOf("", "ftp://ornek.test", "http://", "iki kelime")) assertThrows(SourceException::class.java) { Account.normalizedServer(input) }
+    }
+
+    @Test fun ozelHarflerKodlanir() {
+        val account = Account("1", "x", "http://ornek.test", "a@b", "p/ş&?+#1")
+        assertEquals("http://ornek.test/live/a%40b/p%2F%C5%9F%26%3F%2B%231/7.ts", account.live(7, "ts"))
+        assertEquals("http://ornek.test/player_api.php?username=a%40b&password=p%2F%C5%9F%26%3F%2B%231&action=x", account.api("x"))
+        assertFalse("$account".contains("p/ş"))
+    }
+
+    @Test fun listeBaglantisiHesabaDoner() {
+        val found = Account.fromPlaylistLink("1", "x", "http://ornek.test:8080/get.php?username=ali&password=p%26q&type=m3u_plus")!!
+        assertEquals(listOf("http://ornek.test:8080", "ali", "p&q"), listOf(found.server, found.username, found.password))
+        assertNull(Account.fromPlaylistLink("1", "x", "http://ornek.test/liste.m3u"))
+    }
+}
+
+class TextTest {
+    @Test fun aramaAnahtari() {
+        for (text in listOf("İSTANBUL", "Istanbul", "ıstanbul")) assertEquals("istanbul", text.searchKey)
+        assertEquals("cocuk", "ÇOCUK".searchKey)
+    }
+
+    @Test fun kanalAnahtari() {
+        for (name in listOf("TR: TRT 1 FHD", "TRT1 HD", "TRT 1", "TRT 1 ᴴᴰ", "TRT 1 1080 p", "TR | TRT 1 50 FPS")) assertEquals(name, "trt1", name.channelKey)
+        assertEquals("trt11", "TRT 11".channelKey)
+        assertEquals("beIN Sports 1".channelKey, "TR: beIN Sport 1 Full HD".channelKey)
+        assertEquals("Now TV".channelKey, "NOW HD".channelKey)
+    }
+
+    @Test fun filmAdi() {
+        assertEquals(ProviderTitle("Dune", 2021), ProviderTitle.of("TR | Dune (2021) 4K"))
+        assertEquals(ProviderTitle("Dune: Part Two", 2024), ProviderTitle.of("Dune: Part Two - 2024"))
+        assertEquals(ProviderTitle("Molly", 1999), ProviderTitle.of("Molly | 1999 | TR-EN"))
+        assertEquals(ProviderTitle("2012", null), ProviderTitle.of("2012"))
+        assertEquals(ProviderTitle("CSI: Miami", null), ProviderTitle.of("CSI: Miami"))
+    }
+
+    @Test fun kategoriler() {
+        assertEquals("Spor".categoryKey, "[TR] SPOR".categoryKey)
+        assertEquals("tabii", "TR: TABII 4K".sharedCategoryKey)
+        assertEquals("TABII 4K", "TR: TABII 4K ★".sharedCategoryName)
+        assertTrue("XXX | Adults".isAdultCategory)
+        assertFalse("TR | Aile".isAdultCategory)
+        assertEquals(listOf(LiveGroup.Sport), LiveGroup.candidates("TR | SPOR KANALLARI"))
+        assertEquals(listOf(LiveGroup.Movies), LiveGroup.candidates("Sinema: beIN"))
+        assertEquals(listOf(LiveGroup.Abroad), LiveGroup.candidates("DE: Sport"))
+        assertEquals(LiveGroup.National, LiveGroup.ofChannel("TR: TV8.5 HD"))
+        assertNull(LiveGroup.ofChannel("Star Gurme"))
+    }
+}
+
+class XtreamTest {
+    @Test fun giris() = runBlocking {
+        val good = Xtream(account, FakeServer("login" to """{"user_info":{"auth":"1","status":"Active","exp_date":"1900000000","max_connections":"2","active_cons":0}}"""))
+        assertEquals(AccountStatus(1900000000, 2, 0), good.authenticate())
+        for (body in listOf("""{"user_info":{"auth":0}}""", """{"user_info":{"auth":1,"status":"Expired"}}""", """{"x":1}""", "<html>", "")) {
+            assertThrows(body, SourceException::class.java) { runBlocking { Xtream(account, FakeServer("login" to body)).authenticate() } }
+        }
+    }
+
+    @Test fun karisikKayitlar() = runBlocking {
+        val server = FakeServer(
+            "get_live_categories" to """[{"category_id":1,"category_name":"Ulusal"},{"category_id":"2","category_name":"Spor"}]""",
+            "get_live_streams" to """ [{"stream_id":"7","name":"TRT 1","stream_icon":"http://x/a.png","category_id":"1","added":"5"},
+                {"name":"numarasız"},null,{"stream_id":8,"name":null,"stream_icon":"","category_id":null,"category_ids":[9,2]}]""",
+            "get_vod_categories" to "[]", "get_vod_streams" to """{"1":{"stream_id":2,"name":"B"},"0":{"stream_id":1,"name":"A","container_extension":"mkv"}}""",
+            "get_series_categories" to "false", "get_series" to "null",
+        )
+        val live = Xtream(account, server).catalog(MediaKind.Live)
+        assertEquals(listOf("TRT 1" to "1", "Adsız yayın" to "2"), live.items.map { it.name to it.category })
+        assertEquals(listOf("http://x/a.png", null), live.items.map { it.artwork })
+        assertEquals(listOf("A", "B"), Xtream(account, server).catalog(MediaKind.Movie).items.map { it.name })
+        assertEquals(0, Xtream(account, server).catalog(MediaKind.Series).items.size)
+    }
+
+    @Test fun bolumlerVeAkis() = runBlocking {
+        val server = FakeServer(
+            "get_series_info" to """{"info":{"plot":"Konu"},"episodes":{"2":[{"id":"21","episode_num":1}],"1":[{"id":11,"episode_num":"1","title":"Başlangıç","container_extension":"mkv","info":[]}]}}""",
+            "get_vod_info" to """{"info":[]}""",
+            "get_short_epg" to """{"epg_listings":[{"title":"SGFiZXJsZXI=","start_timestamp":"200","stop_timestamp":"300"},{"title":"Düz metin","start_timestamp":100,"stop_timestamp":200}]}""",
+        )
+        val details = Xtream(account, server).series(1)
+        assertEquals("Konu", details.plot)
+        assertEquals(listOf(1, 2), details.seasons.map { it.number })
+        assertEquals(listOf("Başlangıç", "1. bölüm"), details.seasons.map { it.episodes[0].title })
+        assertEquals(Details(), Xtream(account, server).movie(1))
+        assertEquals(listOf("Düz metin", "Haberler"), Xtream(account, server).programmes(1).map { it.title })
+    }
+}
+
+class CatalogTest {
+    private val first = RawCatalog(
+        listOf(Category("1", "TR | ULUSAL"), Category("2", "TR: Nostalji"), Category("3", "XXX Adult"), Category("4", "Sinema")),
+        listOf(item("a", 1, "TRT 1 SD", "1"), item("a", 2, "Show TV HD", "1"), item("a", 3, "Tabii Özel", "2"), item("a", 4, "Gizli", "3"), item("a", 5, "Kemal Sunal", "4"), item("a", 1, "TRT 1 SD", "2")),
+    )
+    private val second = RawCatalog(
+        listOf(Category("9", "Ulusal"), Category("8", "NOSTALJI KANALLARI HD"), Category("7", "Sinema")),
+        listOf(item("b", 1, "TR: TRT 1 FHD", "9"), item("b", 2, "ATV", "9"), item("b", 3, "Tabii Spor 1", "8"), item("b", 4, "Kemal Sunal", "7"), item("b", 5, "Kategorisiz", "yok")),
+    )
+
+    @Test fun hesaplarBirlesir() {
+        val catalog = Catalog.merge(MediaKind.Live, listOf("a" to first, "b" to second), hidesAdult = true)
+        assertEquals(listOf("Ulusal", "Film ve Dizi", "Nostalji", "Kanallar"), catalog.liveSections.map { it.title })
+        // SD olanın yerinde öteki hesaptaki görünür, kanal yine bir kez listelenir.
+        assertEquals(listOf("TR: TRT 1 FHD", "Show TV HD", "ATV"), catalog.liveSections[0].items.map { it.name })
+        assertEquals(listOf("TR: TRT 1 FHD", "TRT 1 SD"), catalog.variants(catalog.item("b/Live-1")!!).map { it.name })
+        // Sağlayıcının kendi film kanalları hesaplar arasında birleşmez.
+        assertEquals(2, catalog.liveSections[1].items.size)
+        assertEquals(emptyList<MediaItem>(), catalog.search("gizli"))
+        assertEquals(1, catalog.search("trt 1").size)
+        assertEquals(1, Catalog.merge(MediaKind.Live, listOf("a" to first)).search("gizli").size)
+    }
+
+    @Test fun filmlerBirlesir() {
+        val a = RawCatalog(listOf(Category("1", "Korku Filmleri")), listOf(item("a", 1, "Dune (2021)", "1", MediaKind.Movie, "Sci-Fi", 10), item("a", 2, "Dune (1984)", "1", MediaKind.Movie)))
+        val b = RawCatalog(listOf(Category("5", "4K")), listOf(item("b", 1, "TR | Dune 2021 | 2021", "5", MediaKind.Movie), item("b", 2, "Dune [2020] 4K", "5", MediaKind.Movie, added = 20)))
+        val catalog = Catalog.merge(MediaKind.Movie, listOf("a" to a, "b" to b))
+        assertEquals(listOf("a/Movie-1", "b/Movie-2"), catalog.variants(a.items[0]).map { it.id })
+        assertEquals(1, catalog.variants(a.items[1]).size)
+        assertEquals(listOf("Korku", "Bilim Kurgu"), catalog.genres.map { it.title })
+        assertEquals(listOf("a/Movie-1"), catalog.newest.map { it.id })
+    }
+
+    @Test fun dosyayaYazilipOkunur() {
+        val file = File.createTempFile("liste", null)
+        CatalogFile.write(file, first)
+        val back = CatalogFile.read(file, "a")!!
+        assertEquals(first.items, back.items)
+        assertEquals(first.categories, back.categories)
+        file.writeBytes(file.readBytes().copyOf(40))
+        assertNull(CatalogFile.read(file, "a"))
+    }
+
+    @Test fun buyukListe() {
+        val items = List(60_000) { item("a", it, "TR | Film $it (20${it % 20 + 10})", "${it % 50}", MediaKind.Movie, "Aksiyon, Dram") }
+        val raw = RawCatalog(List(50) { Category("$it", "Kategori $it") }, items)
+        val start = System.nanoTime()
+        assertEquals(60_000, Catalog.merge(MediaKind.Movie, listOf("a" to raw)).genres[0].items.size)
+        println("60 bin film: ${(System.nanoTime() - start) / 1_000_000} ms")
+    }
+}
+
+class M3uTest {
+    @Test fun liste() {
+        val text = "\uFEFF#EXTM3U\n#EXTINF:-1 tvg-logo=\"http://x/a.png\" group-title=\"Ulusal, TR\",TRT 1\nhttp://x/1.ts\n#EXTINF:-1,Kanal, iki\n#EXTGRP:Spor\nhttp://x/2\n" +
+            "#EXTINF:-1 group-title=\"Filmler\",Film\nhttp://x/movie/u/p/3.mkv?a=1\nrtmp://x/4\n#EXTINF:-1 group-title=\"Ulusal, TR\",TRT 1\nhttp://x/5"
+        val lists = M3u.read("a", text.byteInputStream())
+        assertEquals(listOf("TRT 1", "Kanal, iki", "TRT 1"), lists[MediaKind.Live]!!.items.map { it.name })
+        assertEquals(listOf("Ulusal, TR", "Spor"), lists[MediaKind.Live]!!.categories.map { it.name })
+        assertEquals(listOf("Film"), lists[MediaKind.Movie]!!.items.map { it.name })
+        assertEquals(3, lists[MediaKind.Live]!!.items.map { it.id }.toSet().size)
+        for (bad in listOf("", "<html>", "#EXTM3U\n#EXT-X-TARGETDURATION:6\nhttp://x/a.ts")) assertThrows(SourceException::class.java) { M3u.read("a", bad.byteInputStream()) }
+    }
+}
+
+class PhoneBackupTest {
+    /** Dosya, iPhone'daki düzenle (PBKDF2 600 bin, AES-GCM, "OLCY1") Python'da hazırlandı. */
+    @Test fun iPhoneYedegi() {
+        val data = javaClass.getResourceAsStream("/yedek.olc")!!.readBytes()
+        val result = PhoneBackup.open(data, "şifre-123")
+        assertEquals(1, result.skipped)
+        assertEquals(listOf(Account("11", "Ev", "http://ornek.test:8080", "ali", "p&q"), Account("22", "Liste", playlist = "http://ornek.test/l.m3u")), result.accounts)
+        assertThrows(SourceException::class.java) { PhoneBackup.open(data, "yanlış") }
+        assertThrows(SourceException::class.java) { PhoneBackup.open("başka dosya".toByteArray(), "x") }
+    }
+}

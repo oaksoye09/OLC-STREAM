@@ -1,0 +1,134 @@
+package com.olcayaksoy01.olcstream.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Clear
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Radio
+import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.StarBorder
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.olcayaksoy01.olcstream.OlcStreamApp
+import com.olcayaksoy01.olcstream.core.RadioDirectory
+import com.olcayaksoy01.olcstream.core.RadioStation
+import com.olcayaksoy01.olcstream.core.SourceException
+import com.olcayaksoy01.olcstream.core.searchKey
+import com.olcayaksoy01.olcstream.player.RadioState
+import java.util.Locale
+import kotlinx.coroutines.delay
+
+private enum class RadioList(val title: String, val load: suspend RadioDirectory.() -> List<RadioStation>) {
+    Favorites("Favoriler", { emptyList() }), Turkey("Türkiye", { country("TR") }), World("Dünya", { worldwide() }), Folk("Türkü", { country("TR").filter { station -> "${station.name} ${station.tags}".searchKey.let { "turku" in it || "halk" in it || "folk" in it } } }),
+    Pop("Pop", { tagged("pop") }), Rock("Rock", { tagged("rock") }), Jazz("Caz", { tagged("jazz") }), Classical("Klasik", { tagged("classical") }),
+    Dance("Dans", { tagged("dance") }), News("Haber", { tagged("news") }), Germany("Almanya", { country("DE") }), Azerbaijan("Azerbaycan", { country("AZ") }),
+}
+
+@Composable
+fun RadioScreen(app: OlcStreamApp) {
+    val favorites by app.library.favoriteStations.collectAsStateWithLifecycle()
+    val playing by app.radio.state.collectAsStateWithLifecycle()
+    var list by rememberSaveable { mutableStateOf(if (favorites.isEmpty()) RadioList.Turkey else RadioList.Favorites) }
+    var query by rememberSaveable { mutableStateOf("") }
+    var attempts by remember { mutableIntStateOf(0) }
+    var stations by remember { mutableStateOf<List<RadioStation>?>(null) }
+    var problem by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(list, query, attempts) {
+        problem = null
+        stations = null
+        if (query.isBlank() && list == RadioList.Favorites) return@LaunchedEffect
+        if (query.isNotBlank()) delay(400)
+        try {
+            val directory = RadioDirectory()
+            stations = if (query.isBlank()) list.load(directory) else directory.named(query.trim())
+        } catch (error: SourceException) {
+            problem = error.message
+        }
+    }
+    val shown = if (query.isBlank() && list == RadioList.Favorites) favorites else stations
+    Column(Modifier.fillMaxSize()) {
+        TopBar("Radyo")
+        OutlinedTextField(
+            query, { query = it }, Modifier.fillMaxWidth().padding(horizontal = 16.dp), placeholder = { Text("Radyo ara") }, singleLine = true, shape = CardShape,
+            trailingIcon = { if (query.isNotEmpty()) BarButton(Icons.Rounded.Clear, "Temizle") { query = "" } })
+        LazyRow(contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(RadioList.entries) { FilterChip(it == list && query.isBlank(), { query = ""; list = it }, { Text(it.title) }) }
+        }
+        when {
+            problem != null -> Notice(Icons.Rounded.Radio, "Radyolar gelmedi", problem, button = "Yeniden dene") { attempts++ }
+            shown == null -> Box(Modifier.fillMaxSize(), Alignment.Center) { CircularProgressIndicator() }
+            shown.isEmpty() -> Notice(Icons.Rounded.Radio, if (query.isBlank()) "Favori radyon yok" else "Sonuç yok", if (query.isBlank()) "Radyonun yanındaki yıldıza basınca buraya gelir." else null)
+            else -> LazyColumn(contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(shown, key = { it.id }) { station ->
+                    val isFavorite = favorites.any { it.id == station.id }
+                    FramedCard(isSelected = playing.station?.id == station.id, onClick = { app.radio.play(station) }) {
+                        ChannelLogo(station.logo, station.name)
+                        Column(Modifier.weight(1f)) {
+                            Text(station.name, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            val country = Locale("", station.country).getDisplayCountry(Locale.forLanguageTag("tr"))
+                            Text(country, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                        }
+                        BarButton(
+                            if (isFavorite) Icons.Rounded.Star else Icons.Rounded.StarBorder, if (isFavorite) "Favorilerden çıkar" else "Favorilere ekle",
+                            tint = if (isFavorite) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant) { app.library.toggleFavorite(station) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Çalan radyo bütün sekmelerin altında durur. */
+@Composable
+fun RadioBar(app: OlcStreamApp, state: RadioState, endsAtBottom: Boolean) {
+    val station = state.station ?: return
+    Surface(color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+        Row(
+            Modifier.fillMaxWidth().then(if (endsAtBottom) Modifier.navigationBarsPadding() else Modifier).padding(horizontal = 12.dp, vertical = 6.dp),
+            Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
+            ChannelLogo(station.logo, station.name, 40.dp)
+            Column(Modifier.weight(1f)) {
+                Text(station.name, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(
+                    if (state.hasFailed) "Bu radyo şu an açılmıyor" else state.song ?: if (state.isLoading) "Bağlanıyor" else if (state.isPlaying) "Çalıyor" else "Durdu",
+                    fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            if (state.isLoading) CircularProgressIndicator(Modifier.padding(12.dp).size(22.dp), strokeWidth = 2.dp)
+            else BarButton(if (state.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, if (state.isPlaying) "Durdur" else "Çal", onClick = app.radio::toggle)
+            BarButton(Icons.Rounded.Close, "Radyoyu kapat", onClick = app.radio::stop)
+        }
+    }
+}

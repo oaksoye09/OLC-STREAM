@@ -1,0 +1,56 @@
+package com.olcayaksoy01.olcstream.player
+
+import com.olcayaksoy01.olcstream.core.Account
+import com.olcayaksoy01.olcstream.core.MediaItem
+import com.olcayaksoy01.olcstream.core.MediaKind
+import com.olcayaksoy01.olcstream.data.PlayerChoice
+
+/** Oynatılacak adres ve onu açacak oynatıcı. */
+data class Attempt(val url: String, val usesVlc: Boolean) {
+    /** Adreste parola bulunur, günlüklere yazılmaz. */
+    override fun toString() = "Attempt(vlc=$usesVlc)"
+}
+
+/** Aynı yayının bir hesaptaki karşılığı. */
+data class Source(val id: String, val label: String, val urls: List<String>)
+
+/** Yayın açılmazsa sırayla nelerin deneneceği. */
+class Plan(sources: List<Source>, choice: PlayerChoice, startsWithVlc: (String) -> Boolean = { false }) {
+    private val attempts: List<Pair<Int, Attempt>> = sources.flatMapIndexed { index, source ->
+        val exo = source.urls.map { Attempt(it, false) }
+        // VLC ham yayını ve HLS'i aynı çözücüyle açar, ilk adres yeter.
+        val vlc = source.urls.take(1).map { Attempt(it, true) }
+        when (choice) {
+            PlayerChoice.Exo -> exo
+            PlayerChoice.Vlc -> source.urls.map { Attempt(it, true) }
+            PlayerChoice.Automatic -> if (startsWithVlc(source.id)) vlc + exo else exo + vlc
+        }.map { index to it }
+    }
+    private var place = 0
+
+    val current: Attempt? get() = attempts.getOrNull(place)?.second
+    val source: Int get() = attempts.getOrNull(place)?.first ?: 0
+
+    /** Sıradaki denemeye geçer. Kalmadıysa `false`. */
+    fun advance(failure: Failure): Boolean {
+        val (source, attempt) = attempts.getOrNull(place) ?: return false
+        val rest = (place + 1 until attempts.size)
+        place = when (failure) {
+            // Biçimi açamayan oynatıcıyla aynı yayının öteki adresi de açılmaz.
+            Failure.Format -> rest.firstOrNull { attempts[it].first != source || attempts[it].second.usesVlc != attempt.usesVlc }
+            Failure.Refused -> rest.firstOrNull()
+            Failure.Unreachable -> rest.firstOrNull { attempts[it].first != source } ?: rest.firstOrNull { attempts[it].second.usesVlc != attempt.usesVlc }
+        } ?: attempts.size
+        return place < attempts.size
+    }
+
+    companion object {
+        /** Yayının adresleri, açılma olasılığı yüksek olandan başlayarak. */
+        fun urls(item: MediaItem, account: Account?): List<String> = when {
+            item.direct != null -> listOf(item.direct)
+            account == null -> emptyList()
+            item.kind == MediaKind.Live -> listOf(account.live(item.remoteId, "ts"), account.live(item.remoteId, "m3u8"))
+            else -> listOf(account.movie(item.remoteId, item.extension ?: "mp4"))
+        }
+    }
+}

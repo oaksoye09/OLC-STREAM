@@ -1,0 +1,232 @@
+package com.olcayaksoy01.olcstream.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.LiveTv
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.StarBorder
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.movableContentOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.olcayaksoy01.olcstream.OlcStreamApp
+import com.olcayaksoy01.olcstream.core.Catalog
+import com.olcayaksoy01.olcstream.core.LiveGroup
+import com.olcayaksoy01.olcstream.core.MediaItem
+import com.olcayaksoy01.olcstream.core.MediaKind
+import com.olcayaksoy01.olcstream.core.Programme
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import kotlinx.coroutines.delay
+
+private const val FAVORITES = "favoriler"
+private const val RECENTS = "sonIzlenenler"
+
+/** Kategoriler üstte yana kayar, kanala dokununca görüntü listenin üstünde açılır. */
+@Composable
+fun LiveScreen(app: OlcStreamApp, navigator: Navigator, isFull: Boolean, openWindow: (() -> Unit)?) {
+    val library = app.library
+    val catalog by library.catalog(MediaKind.Live).collectAsStateWithLifecycle()
+    val favorites by library.favorites.collectAsStateWithLifecycle()
+    val recents by library.recentChannels.collectAsStateWithLifecycle()
+    val play by app.playback.state.collectAsStateWithLifecycle()
+    val settings by library.settings.collectAsStateWithLifecycle()
+    val isRefreshing by library.isRefreshing.collectAsStateWithLifecycle()
+    var chosen by rememberSaveable { mutableStateOf<String?>(null) }
+
+    val own = remember(favorites) { favorites.filter { it.kind == MediaKind.Live } }
+    val chips = remember(catalog, own, recents) {
+        buildList {
+            if (own.isNotEmpty()) add(Catalog.Section(FAVORITES, "Favoriler", own))
+            if (recents.isNotEmpty()) add(Catalog.Section(RECENTS, "Son izlenenler", recents))
+            addAll(catalog.liveSections)
+        }
+    }
+    // Başka sayfadan açılan kanalın kategorisi seçili gelir.
+    val playingId = play.item?.id?.takeIf { play.isLive }
+    val section = chips.firstOrNull { it.id == chosen }
+        ?: playingId?.let { id -> catalog.liveSections.firstOrNull { section -> section.items.any { it.id == id } } }
+        ?: catalog.liveSections.firstOrNull() ?: chips.firstOrNull()
+    val channels by rememberUpdatedState(section?.items.orEmpty())
+
+    fun step(by: Int) {
+        val list = channels
+        if (list.isEmpty()) return
+        val index = list.indexOfFirst { it.id == app.playback.state.value.item?.id }
+        app.playback.playChannel(list[if (index < 0) 0 else Math.floorMod(index + by, list.size)])
+    }
+
+    var programmes by remember { mutableStateOf<List<Programme>>(emptyList()) }
+    LaunchedEffect(playingId) {
+        programmes = emptyList()
+        val item = app.playback.state.value.item ?: return@LaunchedEffect
+        // Kanallar arasında hızlı gezerken her birinin akışı sorulmaz.
+        delay(700)
+        while (true) { programmes = library.programmes(item); delay(5 * 60_000) }
+    }
+    val now = rememberSeconds()
+    val current = programmes.firstOrNull { now in it.start until it.end }
+    val programmeText by rememberUpdatedState(current?.let { "${hour(it.start)}  ${it.title}" })
+    val resize = { navigator.isFull = !isFull }
+    val currentResize by rememberUpdatedState(resize)
+
+    // Küçük hâlden tam ekrana geçerken görüntü yeniden açılmasın diye aynı oynatıcı taşınır.
+    val player = remember {
+        movableContentOf<Modifier, Boolean> { modifier, full ->
+            PlayerFrame(app.playback, modifier, full, openWindow, onClose = app.playback::stop, onResize = { currentResize() }, onStep = ::step, programme = programmeText)
+        }
+    }
+    val isOn = playingId != null
+    if (isFull && isOn) { player(Modifier.fillMaxSize(), true); return }
+
+    val list: @Composable (Modifier, Boolean) -> Unit = { modifier, showsPlayer ->
+        Column(modifier) {
+            if (!showsPlayer) TopBar("Canlı") {
+                if (isRefreshing) CircularProgressIndicator(Modifier.padding(12.dp).width(22.dp).height(22.dp), strokeWidth = 2.dp)
+                else BarButton(Icons.Rounded.Refresh, "Listeleri yenile") { library.refresh() }
+                BarButton(Icons.Rounded.Search, "Ara") { navigator.open(Page.Search) }
+            }
+            LazyRow(contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(chips, key = { it.id }) { chip ->
+                    FilterChip(chip.id == section?.id, {
+                        if (chip.id != section?.id) {
+                            chosen = chip.id
+                            if (settings.startsChannel && chip.id != LiveGroup.Radio.name && chip.items.none { it.id == playingId }) app.playback.playChannel(chip.items.first())
+                        }
+                    }, { Text(chip.title + if (chip.id == RECENTS) "" else "  ${chip.items.size}", maxLines = 1) })
+                }
+            }
+            if (section == null) EmptyLibrary(app, navigator, "kanal") else ChannelList(app, section, playingId, own)
+        }
+    }
+
+    if (LocalConfiguration.current.screenWidthDp >= 700) Row(Modifier.fillMaxSize()) {
+        list(Modifier.weight(0.42f).fillMaxHeight().then(if (isOn) Modifier.statusBarsPadding() else Modifier), isOn)
+        if (isOn) Column(Modifier.weight(0.58f).statusBarsPadding().padding(end = 12.dp, top = 8.dp)) {
+            player(Modifier.fillMaxWidth().aspectRatio(16 / 9f).clip(CardShape), false)
+            ProgrammeCard(app, play.item, programmes, now, own)
+        }
+    } else Column(Modifier.fillMaxSize()) {
+        if (isOn) Column(Modifier.statusBarsPadding()) {
+            player(Modifier.padding(horizontal = 12.dp, vertical = 6.dp).fillMaxWidth().aspectRatio(16 / 9f).clip(CardShape), false)
+            ProgrammeCard(app, play.item, programmes, now, own)
+        }
+        list(Modifier.weight(1f), isOn)
+    }
+}
+
+@Composable
+private fun ChannelList(app: OlcStreamApp, section: Catalog.Section, playingId: String?, favorites: List<MediaItem>) {
+    val stars = remember(favorites) { favorites.mapTo(HashSet()) { it.id } }
+    // Başka kategoriye geçince liste baştan başlar, açık kanal o kategorideyse ondan.
+    val state = remember(section.id) { androidx.compose.foundation.lazy.LazyListState(section.items.indexOfFirst { it.id == playingId }.coerceAtLeast(0)) }
+    LazyColumn(Modifier.fillMaxSize(), state, PaddingValues(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        items(section.items, key = { it.id }) { channel ->
+            ChannelRow(app, channel, channel.id == playingId, channel.id in stars) { app.playback.playChannel(channel) }
+        }
+    }
+}
+
+@Composable
+fun ChannelRow(app: OlcStreamApp, channel: MediaItem, isPlaying: Boolean, isFavorite: Boolean, onClick: () -> Unit) {
+    FramedCard(isSelected = isPlaying, onLongClick = { app.library.toggleFavorite(channel) }, onClick = onClick) {
+        ChannelLogo(channel.artwork, channel.name)
+        Column(Modifier.weight(1f)) {
+            Text(channel.name, fontSize = 16.sp, fontWeight = if (isPlaying) FontWeight.Bold else FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            val count = remember(channel.id) { app.library.catalog(MediaKind.Live).value.variants(channel).size }
+            val account = app.library.account(channel.account)?.name.orEmpty()
+            Text(
+                if (count > 1) "$account +${count - 1} yayın" else account, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        BarButton(
+            if (isFavorite) Icons.Rounded.Star else Icons.Rounded.StarBorder, if (isFavorite) "Favorilerden çıkar" else "Favorilere ekle",
+            tint = if (isFavorite) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant) { app.library.toggleFavorite(channel) }
+    }
+}
+
+/** Açık kanal ve yayın akışı. Akış sonradan gelince liste kaymasın diye boyu sabittir. */
+@Composable
+private fun ProgrammeCard(app: OlcStreamApp, channel: MediaItem?, programmes: List<Programme>, now: Long, favorites: List<MediaItem>) {
+    if (channel == null) return
+    val current = programmes.firstOrNull { now in it.start until it.end }
+    val next = programmes.firstOrNull { it.start >= (current?.end ?: now) }
+    val isFavorite = favorites.any { it.id == channel.id }
+    FramedCard(Modifier.padding(horizontal = 12.dp, vertical = 4.dp).height(92.dp)) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(channel.name, fontWeight = FontWeight.Bold, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(
+                current?.let { "${hour(it.start)} – ${hour(it.end)}  ${it.title}" } ?: "Yayın akışı yok", fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                color = if (current != null) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant)
+            if (current != null) LinearProgressIndicator(
+                { ((now - current.start).toFloat() / (current.end - current.start)).coerceIn(0f, 1f) }, Modifier.fillMaxWidth().height(3.dp), drawStopIndicator = {})
+            if (next != null) Text(
+                "Sonra ${hour(next.start)}  ${next.title}", fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        BarButton(
+            if (isFavorite) Icons.Rounded.Star else Icons.Rounded.StarBorder, if (isFavorite) "Favorilerden çıkar" else "Favorilere ekle",
+            tint = MaterialTheme.colorScheme.primary) { app.library.toggleFavorite(channel) }
+    }
+}
+
+@Composable
+private fun rememberSeconds(): Long {
+    var now by remember { mutableLongStateOf(System.currentTimeMillis() / 1000) }
+    LaunchedEffect(Unit) { while (true) { delay(20_000); now = System.currentTimeMillis() / 1000 } }
+    return now
+}
+
+private fun hour(seconds: Long): String = SimpleDateFormat("HH:mm", Locale.ROOT).format(Date(seconds * 1000))
+
+/** Hesap yokken ya da hesapta bu türden içerik yokken. */
+@Composable
+fun EmptyLibrary(app: OlcStreamApp, navigator: Navigator, thing: String) {
+    val accounts by app.library.accounts.collectAsStateWithLifecycle()
+    val isReady by app.library.isReady.collectAsStateWithLifecycle()
+    val isRefreshing by app.library.isRefreshing.collectAsStateWithLifecycle()
+    when {
+        !isReady || (isRefreshing && accounts.isNotEmpty()) -> Box(Modifier.fillMaxSize(), Alignment.Center) { CircularProgressIndicator() }
+        accounts.isEmpty() -> Notice(
+            Icons.Rounded.LiveTv, "Hesabını ekle", "Uygulama boş gelir. Kendi Xtream hesabını veya M3U bağlantını ekleyince kanallar, filmler ve diziler burada görünür.",
+            Modifier.fillMaxSize(), "Hesap ekle") { navigator.open(Page.AddAccount()) }
+        else -> Notice(Icons.Rounded.LiveTv, "Burada $thing yok", "Hesaplarında $thing bulunamadı ya da liste alınamadı.", Modifier.fillMaxSize(), "Listeleri yenile") { app.library.refresh() }
+    }
+}

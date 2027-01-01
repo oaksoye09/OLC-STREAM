@@ -1,0 +1,50 @@
+package com.olcayaksoy01.olcstream.player
+
+import android.widget.FrameLayout
+
+enum class PictureFit(val title: String) { Fit("Sığdır"), Crop("Kırp"), Stretch("Uzat"), Wide("16:9"), Square("4:3") }
+
+data class Track(val id: String, val label: String, val isSelected: Boolean)
+
+/** Yayının neden açılmadığı, sıradaki denemeyi belirler. */
+enum class Failure {
+    /** Oynatıcı bu biçimi açamıyor, yayın sağlam. Öteki oynatıcı denenir. */
+    Format,
+    /** Sunucu isteği geri çevirdi. Aynı hesabın öteki adresi denenir. */
+    Refused,
+    /** Sunucuya ulaşılamıyor. Öteki hesaba geçilir. */
+    Unreachable,
+}
+
+/** Gömülü oynatıcılar. Bütün çağrılar ana iş parçacığından yapılır. */
+interface Engine {
+    interface Listener {
+        fun onReady()
+        fun onBuffering()
+        fun onEnded()
+        fun onFailed(failure: Failure)
+        fun onTracksChanged()
+        fun onPlayingChanged(isPlaying: Boolean)
+    }
+
+    val name: String
+    val position: Long
+    val duration: Long
+    /** "1920x1080", bilinmiyorsa boş. */
+    val resolution: String
+    val audioTracks: List<Track>
+    val textTracks: List<Track>
+
+    fun open(url: String, startAt: Long, isLive: Boolean)
+    fun play()
+    fun pause()
+    fun seek(position: Long)
+    /** Bağlantı kapanınca döner: hesabın tek bağlantı hakkı varsa yenisi ancak ondan sonra açılır. */
+    suspend fun close()
+    fun attach(container: FrameLayout)
+    fun detach()
+    fun selectAudio(id: String)
+    /** `null` altyazıyı kapatır. */
+    fun selectText(id: String?)
+    fun setFit(fit: PictureFit)
+}

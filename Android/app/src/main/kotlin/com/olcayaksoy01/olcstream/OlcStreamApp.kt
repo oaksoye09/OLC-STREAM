@@ -1,0 +1,29 @@
+package com.olcayaksoy01.olcstream
+
+import android.app.Application
+import android.content.Context
+import coil3.ImageLoader
+import coil3.PlatformContext
+import coil3.SingletonImageLoader
+import coil3.network.okhttp.OkHttpNetworkFetcherFactory
+import coil3.request.crossfade
+import com.olcayaksoy01.olcstream.core.Http
+import com.olcayaksoy01.olcstream.data.Library
+import com.olcayaksoy01.olcstream.player.Playback
+import com.olcayaksoy01.olcstream.player.Radio
+
+class OlcStreamApp : Application(), SingletonImageLoader.Factory {
+    val library by lazy { Library.get(this) }
+    val radio by lazy { Radio(this) }
+    val playback by lazy {
+        Playback(this, library).also { playback ->
+            playback.onStart = { radio.stop() }
+            radio.onStart = { playback.stop() }
+        }
+    }
+
+    override fun newImageLoader(context: PlatformContext) = ImageLoader.Builder(context)
+        .components { add(OkHttpNetworkFetcherFactory(callFactory = { Http.client })) }.crossfade(true).build()
+}
+
+val Context.app get() = applicationContext as OlcStreamApp

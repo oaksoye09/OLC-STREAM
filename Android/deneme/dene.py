@@ -1,0 +1,208 @@
+"""Yayımlanacak APK'yı sanal telefonda dışarıdan kullanır: düğmelere dokunur, yazı yazar, ekranı okur ve resmini çeker."""
+import re
+import subprocess
+import sys
+import time
+import xml.etree.ElementTree as ET
+from pathlib import Path
+
+PACKAGE = "com.olcayaksoy01.olcstream"
+shots = Path(sys.argv[2])
+shots.mkdir(parents=True, exist_ok=True)
+count = 0
+
+
+def adb(*command, **options):
+    return subprocess.run(["adb", *command], capture_output=True, timeout=60, **options).stdout
+
+
+def shell(*command):
+    return adb("shell", *command).decode(errors="replace")
+
+
+def nodes():
+    for _ in range(8):
+        shell("rm", "-f", "/sdcard/ekran.xml")
+        shell("uiautomator", "dump", "/sdcard/ekran.xml")
+        text = adb("exec-out", "cat", "/sdcard/ekran.xml").decode(errors="replace")
+        if text.startswith("<?xml"):
+            return [(node.get("text") or "", node.get("content-desc") or "", node.get("bounds"), node.get("class")) for node in ET.fromstring(text).iter("node")]
+        time.sleep(0.7)
+    return []
+
+
+def center(bounds):
+    left, top, right, bottom = map(int, re.findall(r"-?\d+", bounds))
+    return (left + right) // 2, (top + bottom) // 2
+
+
+def find(pattern, wait=15):
+    end = time.time() + wait
+    while True:
+        for text, label, bounds, _ in nodes():
+            if re.search(pattern, text) or re.search(pattern, label):
+                return text or label, center(bounds)
+        if time.time() > end:
+            raise AssertionError(f"Ekranda yok: {pattern}")
+        time.sleep(0.5)
+
+
+def tap(pattern, wait=15):
+    _, (x, y) = find(pattern, wait)
+    shell("input", "tap", str(x), str(y))
+    time.sleep(0.8)
+
+
+def write(index, text):
+    fields = [node for node in nodes() if node[3] == "android.widget.EditText"]
+    x, y = center(fields[index][2])
+    shell("input", "tap", str(x), str(y))
+    time.sleep(0.5)
+    shell("input", "text", text)
+    shell("input", "keyevent", "111")
+    time.sleep(0.5)
+
+
+def shot(name):
+    global count
+    count += 1
+    (shots / f"{count:02}-{name}.png").write_bytes(adb("exec-out", "screencap", "-p"))
+
+
+def player_says(pattern, wait=40):
+    """Görüntünün altındaki "hesap · 1280x720 · oynatıcı" yazısı. Düğmeler gizlendiyse yeniden açılır."""
+    end = time.time() + wait
+    while time.time() < end:
+        for text, label, bounds, _ in nodes():
+            if re.search(pattern, text) or re.search(pattern, label):
+                return text or label
+        size = re.findall(r"\d+", shell("wm", "size").splitlines()[-1])
+        if not any("Seçenekler" in node[1] for node in nodes()):
+            shell("input", "tap", str(int(size[0]) // 2), str(int(int(size[1]) * 0.13)))
+        time.sleep(1)
+    raise AssertionError(f"Oynatıcı bunu göstermedi: {pattern}. Ekranda: {[n[0] or n[1] for n in nodes() if n[0] or n[1]]}")
+
+
+def add_account(name, user):
+    write(0, name)
+    write(1, "http://10.0.2.2:8080")
+    write(2, user)
+    write(3, "gizli")
+    tap("^Kaydet$")
+
+
+def steps():
+    shell("am", "start", "-W", "-n", f"{PACKAGE}/.MainActivity")
+    tap("^Hesap ekle$", 40)
+    write(1, "http://10.0.2.2:8080"); write(2, "ali"); write(3, "yanlis")
+    shot("hesap-ekle")
+    tap("^Kaydet$")
+    find("parola yanlış")
+    print("✓ yanlış parola reddedildi")
+    shell("input", "keyevent", "4")
+    tap("^Hesap ekle$")
+    add_account("Ev", "ali")
+    find("Yeni eklenen filmler", 40)
+    tap("^Ayarlar$"); tap("^Hesap ekle$")
+    add_account("Yazlik", "veli")
+    find("^Yazlik$", 40)
+    shot("ayarlar")
+    shell("input", "keyevent", "4")
+    find("Yeni eklenen filmler")
+    shot("ana-sayfa")
+    print("✓ iki hesap eklendi")
+
+    tap("^Canlı$")
+    find("^Ulusal")
+    shot("canli-liste")
+    tap("^Deneme 1")
+    line = player_says(r"1920x1080.*ExoPlayer|1280x720.*ExoPlayer")
+    find("Deneme programı")
+    shot("canli-kanal")
+    print("✓ kanal açıldı:", line)
+    tap("^Deneme Bozuk")
+    print("✓ bozuk kanal öteki hesaptan açıldı:", player_says(r"Yazlik.*1920x1080"))
+    tap("^Deneme MPEG2")
+    print("✓ telefonun açamadığı yayın VLC ile açıldı:", player_says(r"1280x720.*VLC", 50))
+    shot("canli-vlc")
+    tap("^Deneme 1")
+    player_says(r"ExoPlayer")
+    print("✓ VLC'den sonra kanal yeniden açıldı")
+    player_says("^Tam ekran$"); tap("^Tam ekran$")
+    time.sleep(4)
+    shot("tam-ekran")
+    shell("input", "keyevent", "4")
+    time.sleep(4)
+    find("^Ulusal")
+    print("✓ tam ekrana girip çıkıldı")
+
+    tap("^Film$")
+    find("^Bilim Kurgu$"); shot("filmler")
+    tap("^Bilim Kurgu$"); find("Deneme Filmi"); shot("film-tur")
+    tap("Deneme Filmi"); find("üretilmiş"); shot("film-sayfasi")
+    tap("^Oynat$")
+    time.sleep(14)
+    shot("film")
+    shell("input", "keyevent", "4")
+    find(r"^Devam et \(0:")
+    print("✓ film oynadı, kaldığı yer saklandı:", find(r"^Devam et")[0])
+    shell("input", "keyevent", "4")
+    tap("Dolby Filmi"); tap("^Oynat$")
+    time.sleep(16)
+    shot("film-ac3")
+    shell("input", "keyevent", "4")
+    print("✓ AC-3 sesli MKV oynadı:", find(r"^Devam et \(0:")[0])
+
+    tap("^Dizi$"); tap("^Yerli Diziler$"); tap("^Deneme Dizisi$"); find("Bölüm 3"); shot("dizi-sayfasi")
+    tap("^Bölüm 2$")
+    time.sleep(14)
+    shell("input", "keyevent", "4")
+    print("✓ bölüm oynadı:", find("^Devam et: 1. sezon 2. bölüm")[0])
+
+    tap("^Ana sayfa$"); find("İzlemeye devam et"); shot("ana-sayfa-devam")
+    tap("^Ara$"); write(0, "deneme"); find("^Deneme Spor$"); shot("arama")
+    shell("input", "keyevent", "4"); time.sleep(0.5)
+    if not [n for n in nodes() if "Ana sayfa" in n[0]]: shell("input", "keyevent", "4")
+    tap("^Radyo$")
+    time.sleep(6)
+    shot("radyo")
+    print("· radyo listesi:", [n[0] for n in nodes() if n[0]][:14])
+
+    # Uygulama kapanıp açılınca listeler saklandığı yerden gelir.
+    shell("am", "force-stop", PACKAGE)
+    shell("am", "start", "-W", "-n", f"{PACKAGE}/.MainActivity")
+    find("İzlemeye devam et", 20)
+    print("✓ kapatıp açınca hesaplar ve kaldığı yer duruyor")
+
+    # Canlı izlerken ana ekrana dönünce küçük pencere açılır.
+    tap("^Canlı$"); tap("^Deneme 1"); player_says("ExoPlayer")
+    shell("input", "keyevent", "3"); time.sleep(4)
+    shot("kucuk-pencere")
+    print("· küçük pencere:", "pinned" in shell("dumpsys", "activity", "activities").lower())
+    shell("am", "start", "-n", f"{PACKAGE}/.MainActivity"); time.sleep(3)
+    find("^Ulusal", 20)
+
+    # Televizyon boyu: kategoriler solda, görüntü sağda.
+    shell("wm", "size", "1920x1080"); shell("wm", "density", "320"); time.sleep(5)
+    shell("am", "force-stop", PACKAGE)
+    shell("am", "start", "-W", "-n", f"{PACKAGE}/.MainActivity"); time.sleep(3)
+    tap("^Canlı$"); tap("^Deneme 1"); time.sleep(8)
+    shot("televizyon")
+    for key in ("19", "20", "20", "22"):
+        shell("input", "keyevent", key)
+    shot("televizyon-kumanda")
+
+
+adb("install", "-r", sys.argv[1])
+adb("logcat", "-c")
+try:
+    steps()
+    log = adb("logcat", "-d", "-b", "crash").decode(errors="replace")
+    assert PACKAGE not in log, "Uygulama kapandı:\n" + log
+    print("Hepsi geçti")
+except AssertionError as error:
+    shot("HATA")
+    print("HATA:", error)
+    print(adb("logcat", "-d", "-b", "crash").decode(errors="replace")[-6000:])
+    print("\n".join(adb("logcat", "-d", "*:W").decode(errors="replace").splitlines()[-60:]))
+    sys.exit(1)

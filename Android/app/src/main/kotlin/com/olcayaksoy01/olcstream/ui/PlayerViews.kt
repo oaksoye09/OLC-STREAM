@@ -1,0 +1,310 @@
+package com.olcayaksoy01.olcstream.ui
+
+import android.widget.FrameLayout
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.background
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.AspectRatio
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Forward10
+import androidx.compose.material.icons.rounded.Fullscreen
+import androidx.compose.material.icons.rounded.FullscreenExit
+import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.PictureInPictureAlt
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Replay10
+import androidx.compose.material.icons.rounded.SkipNext
+import androidx.compose.material.icons.rounded.SkipPrevious
+import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.olcayaksoy01.olcstream.OlcStreamApp
+import com.olcayaksoy01.olcstream.core.ProviderTitle
+import com.olcayaksoy01.olcstream.player.PictureFit
+import com.olcayaksoy01.olcstream.player.PlayState
+import com.olcayaksoy01.olcstream.player.Playback
+import com.olcayaksoy01.olcstream.player.Status
+import kotlin.math.abs
+import kotlinx.coroutines.delay
+
+/** Görüntünün durduğu yer. Oynatıcı kendi görünümünü içine koyar. */
+@Composable
+fun VideoSurface(playback: Playback, modifier: Modifier) {
+    AndroidView(
+        factory = { context -> FrameLayout(context).also { it.setBackgroundColor(android.graphics.Color.BLACK); playback.attach(it) } },
+        modifier = modifier, onRelease = playback::detach)
+}
+
+internal fun clock(milliseconds: Long): String {
+    val seconds = milliseconds / 1000
+    val (hours, minutes) = seconds / 3600 to seconds / 60 % 60
+    return if (hours > 0) "%d:%02d:%02d".format(hours, minutes, seconds % 60) else "%d:%02d".format(minutes, seconds % 60)
+}
+
+/** Film ve bölümler hep tam ekran oynar. */
+@Composable
+fun FullPlayer(app: OlcStreamApp, openWindow: (() -> Unit)?, onClose: () -> Unit) {
+    PlayerFrame(app.playback, Modifier.fillMaxSize(), isFull = true, openWindow = openWindow, onClose = onClose)
+}
+
+/**
+ * Görüntü ve üstündeki düğmeler. Canlıda `onStep` öteki kanala geçer (-1 önceki, 1 sonraki).
+ * `onResize` tam ekranla küçük hâl arasında geçirir.
+ */
+@Composable
+fun PlayerFrame(
+    playback: Playback, modifier: Modifier, isFull: Boolean, openWindow: (() -> Unit)?, onClose: () -> Unit,
+    onResize: (() -> Unit)? = null, onStep: ((Int) -> Unit)? = null, programme: String? = null,
+) {
+    val state by playback.state.collectAsStateWithLifecycle()
+    var showsControls by remember { mutableStateOf(true) }
+    var touches by remember { mutableIntStateOf(0) }
+    var showsOptions by remember { mutableStateOf(false) }
+    val step by rememberUpdatedState(onStep)
+    val current by rememberUpdatedState(state)
+    val focus = remember { FocusRequester() }
+
+    LaunchedEffect(showsControls, touches, state.status, showsOptions) {
+        if (showsControls && state.status == Status.Playing && !showsOptions) { delay(4_000); showsControls = false }
+    }
+    // Kanal değişince adı bir süre görünür.
+    LaunchedEffect(state.item?.id, isFull) { showsControls = true }
+    LaunchedEffect(isFull, showsControls) { if (isFull && !showsControls) focus.requestFocus() }
+
+    Box(
+        modifier.background(Color.Black)
+            .onPreviewKeyEvent { event ->
+                // Televizyon kumandası: düğmeler gizliyken oklar kanal değiştirir ve sarar.
+                touches++
+                if (!isFull || event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                when (event.key) {
+                    Key.MediaPlayPause, Key.MediaPlay, Key.MediaPause -> { playback.togglePause(); true }
+                    Key.ChannelUp -> step?.let { it(1); true } ?: false
+                    Key.ChannelDown -> step?.let { it(-1); true } ?: false
+                    Key.DirectionUp -> if (!showsControls && step != null) { step?.invoke(-1); true } else if (!showsControls) { showsControls = true; true } else false
+                    Key.DirectionDown -> if (!showsControls && step != null) { step?.invoke(1); true } else if (!showsControls) { showsControls = true; true } else false
+                    Key.DirectionLeft -> if (!showsControls && !current.isLive) { playback.skip(-10_000); showsControls = false; true } else false
+                    Key.DirectionRight -> if (!showsControls && !current.isLive) { playback.skip(10_000); showsControls = false; true } else false
+                    Key.DirectionCenter, Key.Enter -> if (!showsControls) { showsControls = true; true } else false
+                    else -> false
+                }
+            }
+            .focusRequester(focus).focusable(isFull),
+        contentAlignment = Alignment.Center) {
+        VideoSurface(playback, Modifier.fillMaxSize())
+        // Dokunmalar görüntünün üstündeki bu katmanda karşılanır.
+        Box(
+            Modifier.fillMaxSize()
+                .pointerInput(Unit) {
+                    detectTapGestures(
+                        onDoubleTap = { place ->
+                            if (!current.isLive) playback.skip(if (place.x < size.width / 2) -10_000 else 10_000)
+                            else onResize?.invoke()
+                        },
+                        onTap = { showsControls = !showsControls })
+                }
+                .then(if (isFull && onStep != null) Modifier.pointerInput(Unit) {
+                    var distance = 0f
+                    detectVerticalDragGestures(
+                        onDragStart = { distance = 0f },
+                        onDragEnd = { if (abs(distance) > 80.dp.toPx()) step?.invoke(if (distance < 0) 1 else -1) },
+                    ) { _, amount -> distance += amount }
+                } else Modifier))
+        if (state.status == Status.Loading) CircularProgressIndicator(color = Color.White)
+        if (state.status == Status.Failed) Column(
+            Modifier.padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(state.message.orEmpty(), color = Color.White, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
+            Button(playback::retry) { Text("Yeniden dene") }
+        }
+        AnimatedVisibility(showsControls || state.status == Status.Failed, Modifier.fillMaxSize(), enter = fadeIn(), exit = fadeOut()) {
+            Controls(playback, state, isFull, programme, openWindow, onClose, onResize, onStep, { showsOptions = true }) { touches++ }
+        }
+    }
+    if (showsOptions) OptionsSheet(playback, state) { showsOptions = false }
+}
+
+@Composable
+private fun Controls(
+    playback: Playback, state: PlayState, isFull: Boolean, programme: String?, openWindow: (() -> Unit)?, onClose: () -> Unit,
+    onResize: (() -> Unit)?, onStep: ((Int) -> Unit)?, openOptions: () -> Unit, touch: () -> Unit,
+) {
+    val shade = Color.Black.copy(alpha = 0.65f)
+    Column(
+        Modifier.fillMaxSize().background(Brush.verticalGradient(0f to shade, 0.35f to Color.Transparent, 0.65f to Color.Transparent, 1f to shade))
+            .then(if (isFull) Modifier.windowInsetsPadding(WindowInsets.displayCutout).padding(horizontal = 12.dp, vertical = 8.dp) else Modifier.padding(4.dp)),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (isFull) PlayerButton(Icons.AutoMirrored.Rounded.ArrowBack, "Kapat") { if (onResize != null) onResize() else onClose() }
+            Column(Modifier.weight(1f).padding(horizontal = 8.dp)) {
+                if (isFull) {
+                    val name = state.item?.name.orEmpty()
+                    Text(
+                        if (state.isLive) name else remember(name) { ProviderTitle.of(name).name }, color = Color.White, fontSize = 18.sp,
+                        fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    val detail = state.subtitle ?: programme
+                    if (detail != null) Text(detail, color = Color.White.copy(alpha = 0.8f), fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+            if (openWindow != null && state.status != Status.Failed) PlayerButton(Icons.Rounded.PictureInPictureAlt, "Küçük pencere", openWindow)
+            PlayerButton(Icons.Rounded.AspectRatio, "Görüntü oranı: ${state.fit.title}") {
+                touch()
+                playback.setFit(PictureFit.entries[(state.fit.ordinal + 1) % PictureFit.entries.size])
+            }
+            PlayerButton(Icons.Rounded.Tune, "Seçenekler", openOptions)
+        }
+        Row(Modifier.weight(1f).fillMaxWidth(), Arrangement.spacedBy(28.dp, Alignment.CenterHorizontally), Alignment.CenterVertically) {
+            if (state.status == Status.Failed) return@Row
+            // Küçük hâlde alttaki liste yeter, kanal düğmeleri yalnızca tam ekranda durur.
+            if (isFull && onStep != null) PlayerButton(Icons.Rounded.SkipPrevious, "Önceki kanal", large = true) { touch(); onStep(-1) }
+            if (!state.isLive) PlayerButton(Icons.Rounded.Replay10, "10 saniye geri", large = true) { touch(); playback.skip(-10_000) }
+            if (state.status != Status.Loading) PlayerButton(
+                if (state.status == Status.Paused) Icons.Rounded.PlayArrow else Icons.Rounded.Pause,
+                if (state.status == Status.Paused) "Oynat" else "Duraklat", large = true, onClick = playback::togglePause)
+            else Spacer(Modifier.size(60.dp))
+            if (!state.isLive) PlayerButton(Icons.Rounded.Forward10, "10 saniye ileri", large = true) { touch(); playback.skip(10_000) }
+            if (isFull && onStep != null) PlayerButton(Icons.Rounded.SkipNext, "Sonraki kanal", large = true) { touch(); onStep(1) }
+            if (!state.isLive && playback.nextEpisode != null) PlayerButton(Icons.Rounded.SkipNext, "Sonraki bölüm", large = true, onClick = playback::playNextEpisode)
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (state.isLive) {
+                val facts = listOfNotNull(
+                    state.sources.getOrNull(state.source)?.label?.ifEmpty { null }, state.resolution.ifEmpty { null }, state.engine.ifEmpty { null },
+                    state.fit.title.takeIf { state.fit != PictureFit.Fit })
+                Text(
+                    facts.joinToString("  ·  "), Modifier.weight(1f).padding(horizontal = 8.dp), color = Color.White.copy(alpha = 0.85f), fontSize = 12.sp, maxLines = 1,
+                    overflow = TextOverflow.Ellipsis)
+            } else {
+                TimeLine(playback, Modifier.weight(1f), touch)
+            }
+            if (onResize != null) PlayerButton(if (isFull) Icons.Rounded.FullscreenExit else Icons.Rounded.Fullscreen, if (isFull) "Küçült" else "Tam ekran", onClick = onResize)
+        }
+    }
+}
+
+@Composable
+private fun TimeLine(playback: Playback, modifier: Modifier, touch: () -> Unit) {
+    val time by playback.time.collectAsStateWithLifecycle()
+    val (position, duration) = time
+    var dragged by remember { mutableFloatStateOf(-1f) }
+    val shown = if (dragged >= 0) (dragged * duration).toLong() else position
+    Row(modifier.padding(horizontal = 8.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+        Text(clock(shown), color = Color.White, fontSize = 13.sp)
+        Slider(
+            value = if (dragged >= 0) dragged else if (duration > 0) (position.toFloat() / duration).coerceIn(0f, 1f) else 0f,
+            onValueChange = { dragged = it; touch() }, onValueChangeFinished = { playback.seek((dragged * duration).toLong()); dragged = -1f },
+            modifier = Modifier.weight(1f), enabled = duration > 0)
+        Text(if (duration > 0) "-" + clock(duration - shown) else "", color = Color.White, fontSize = 13.sp)
+    }
+}
+
+@Composable
+private fun PlayerButton(icon: ImageVector, label: String, onClick: () -> Unit) = PlayerButton(icon, label, large = false, onClick = onClick)
+
+@Composable
+private fun PlayerButton(icon: ImageVector, label: String, large: Boolean, onClick: () -> Unit) {
+    Box(
+        Modifier.size(if (large) 60.dp else 46.dp).clip(CircleShape).then(if (large) Modifier.background(Color.Black.copy(alpha = 0.35f)) else Modifier)
+            .tap(CircleShape, onClick = onClick), Alignment.Center) {
+        Icon(icon, label, Modifier.size(if (large) 38.dp else 26.dp), tint = Color.White)
+    }
+}
+
+/** Yayının geldiği hesap, ses, altyazı ve görüntü oranı. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun OptionsSheet(playback: Playback, state: PlayState, onClose: () -> Unit) {
+    ModalBottomSheet(onClose, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        // Listeler ancak yayın açılınca belli olur, sayfa açıkken de yenilenir.
+        val (audio, text) = remember(state.tracks, state.status) { playback.audioTracks to playback.textTracks }
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            if (state.sources.size > 1) {
+                OptionTitle("Yayının geldiği hesap")
+                state.sources.forEachIndexed { index, source -> Option(source.label.ifEmpty { "Yayın ${index + 1}" }, index == state.source) { playback.chooseSource(index); onClose() } }
+            }
+            if (audio.size > 1) {
+                OptionTitle("Ses")
+                for (track in audio) Option(track.label, track.isSelected) { playback.selectAudio(track.id) }
+            }
+            if (text.isNotEmpty()) {
+                OptionTitle("Altyazı")
+                Option("Kapalı", text.none { it.isSelected }) { playback.selectText(null) }
+                for (track in text) Option(track.label, track.isSelected) { playback.selectText(track.id) }
+            }
+            OptionTitle("Görüntü oranı")
+            for (fit in PictureFit.entries) Option(fit.title, state.fit == fit) { playback.setFit(fit) }
+            Text(
+                listOf(state.engine, state.resolution).filter { it.isNotEmpty() }.joinToString("  ·  "), Modifier.padding(8.dp),
+                color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
+        }
+    }
+}
+
+@Composable
+private fun OptionTitle(title: String) =
+    Text(title, Modifier.padding(start = 4.dp, top = 12.dp, bottom = 2.dp), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
+
+@Composable
+fun Option(title: String, isSelected: Boolean, onClick: () -> Unit) {
+    FramedCard(isSelected = isSelected, onClick = onClick) {
+        Text(title, Modifier.weight(1f))
+        if (isSelected) Icon(Icons.Rounded.Check, "Seçili", tint = MaterialTheme.colorScheme.primary)
+    }
+}

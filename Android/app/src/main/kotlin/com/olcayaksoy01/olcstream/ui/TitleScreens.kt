@@ -1,0 +1,215 @@
+package com.olcayaksoy01.olcstream.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.StarBorder
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.olcayaksoy01.olcstream.OlcStreamApp
+import com.olcayaksoy01.olcstream.core.Details
+import com.olcayaksoy01.olcstream.core.Episode
+import com.olcayaksoy01.olcstream.core.MediaItem
+import com.olcayaksoy01.olcstream.core.MediaKind
+import com.olcayaksoy01.olcstream.core.ProviderTitle
+import com.olcayaksoy01.olcstream.core.SourceException
+
+/** Film ve dizi sekmeleri: türler, ardından hesapların kategorileri, sağda sayılarıyla sade satırlar. */
+@Composable
+fun LibraryScreen(app: OlcStreamApp, navigator: Navigator, kind: MediaKind) {
+    val catalog by app.library.catalog(kind).collectAsStateWithLifecycle()
+    Column(Modifier.fillMaxSize()) {
+        TopBar(if (kind == MediaKind.Movie) "Filmler" else "Diziler") { BarButton(Icons.Rounded.Search, "Ara") { navigator.open(Page.Search) } }
+        if (catalog.isEmpty) { EmptyLibrary(app, navigator, if (kind == MediaKind.Movie) "film" else "dizi"); return@Column }
+        LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (catalog.genres.isNotEmpty()) {
+                item("turler") { ListTitle("Türler") }
+                items(catalog.genres, key = { "tur" + it.id }) { CountRow(it.title, it.items.size) { navigator.open(Page.Shelf(kind, ShelfKind.Genre, it.id, it.title)) } }
+            }
+            item("kategoriler") { ListTitle("Kategoriler") }
+            items(catalog.sections, key = { "kategori" + it.id }) { CountRow(it.title, it.items.size) { navigator.open(Page.Shelf(kind, ShelfKind.Category, it.id, it.title)) } }
+        }
+    }
+}
+
+@Composable
+fun ListTitle(text: String) = Text(text, Modifier.padding(start = 4.dp, top = 12.dp, bottom = 2.dp), fontSize = 17.sp, fontWeight = FontWeight.Bold)
+
+@Composable
+fun ShelfScreen(app: OlcStreamApp, navigator: Navigator, page: Page.Shelf) {
+    val catalog by app.library.catalog(page.kind).collectAsStateWithLifecycle()
+    val favorites by app.library.favorites.collectAsStateWithLifecycle()
+    val list = remember(catalog, favorites, page) {
+        when (page.shelf) {
+            ShelfKind.Genre -> catalog.genres.firstOrNull { it.id == page.id }?.items
+            ShelfKind.Category -> catalog.sections.firstOrNull { it.id == page.id }?.items
+            ShelfKind.Newest -> catalog.newest
+            ShelfKind.Favorites -> favorites.filter { it.kind != MediaKind.Live }
+        }.orEmpty()
+    }
+    Column(Modifier.fillMaxSize()) {
+        TopBar(page.title, navigator::back)
+        PosterGrid(list, navigator::open)
+    }
+}
+
+@Composable
+fun PosterGrid(list: List<MediaItem>, onOpen: (MediaItem) -> Unit) {
+    LazyVerticalGrid(
+        GridCells.Adaptive(104.dp), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        items(list, key = { it.id }) { Poster(it) { onOpen(it) } }
+    }
+}
+
+/** Film veya dizinin sayfası. */
+@Composable
+fun TitleScreen(app: OlcStreamApp, navigator: Navigator, item: MediaItem) {
+    val library = app.library
+    val favorites by library.favorites.collectAsStateWithLifecycle()
+    val progress by library.progress.collectAsStateWithLifecycle()
+    val isSeries = item.kind == MediaKind.Series
+    val variants = remember(item.id) { library.catalog(item.kind).value.variants(item) }
+    // Dizide bölümler hesaba göre değişir, hangi hesaptan izleneceği seçilir.
+    var chosen by rememberSaveable { mutableIntStateOf(variants.indexOfFirst { variant -> progress.any { it.item.id == variant.id } }.coerceAtLeast(0)) }
+    val shown = variants.getOrElse(chosen) { item }
+    val title = remember(item.name) { ProviderTitle.of(item.name) }
+    var details by remember(shown.id) { mutableStateOf<Details?>(null) }
+    var problem by remember(shown.id) { mutableStateOf<String?>(null) }
+    LaunchedEffect(shown.id) {
+        try { details = library.details(shown) } catch (error: SourceException) { problem = error.message; details = Details() }
+    }
+    val entry = progress.firstOrNull { entry -> variants.any { it.id == entry.item.id } }
+    val isFavorite = favorites.any { favorite -> variants.any { it.id == favorite.id } }
+    val seasons = details?.seasons.orEmpty()
+    var season by rememberSaveable(shown.id) { mutableStateOf<Int?>(null) }
+    val shownSeason = seasons.firstOrNull { it.number == (season ?: entry?.season) } ?: seasons.firstOrNull { it.number > 0 } ?: seasons.firstOrNull()
+
+    /** Yarım kalan bölüm, bittiyse sonraki, hiç izlenmediyse ilk bölüm. */
+    fun nextToWatch(): Episode? {
+        val all = seasons.sortedBy { if (it.number == 0) Int.MAX_VALUE else it.number }.flatMap { it.episodes }
+        val index = all.indexOfFirst { it.season == entry?.season && it.number == entry?.episode }
+        return when {
+            index < 0 -> all.firstOrNull()
+            entry?.isFinished == true -> all.getOrNull(index + 1) ?: all[index]
+            else -> all[index]
+        }
+    }
+
+    fun startOf(episode: Episode) = entry?.takeIf { it.season == episode.season && it.episode == episode.number && !it.isFinished }?.position ?: 0
+
+    Column(Modifier.fillMaxSize()) {
+        TopBar(title.name, navigator::back) {
+            BarButton(
+                if (isFavorite) Icons.Rounded.Star else Icons.Rounded.StarBorder, if (isFavorite) "Favorilerden çıkar" else "Favorilere ekle", tint = MaterialTheme.colorScheme.primary) {
+                library.toggleFavorite(variants.firstOrNull { variant -> favorites.any { it.id == variant.id } } ?: item)
+            }
+        }
+        LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            item("ozet") {
+                Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Artwork(item.artwork, title.name, Modifier.width(128.dp).aspectRatio(2 / 3f).clip(CardShape), showsName = true)
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(title.name, fontSize = 20.sp, lineHeight = 24.sp, fontWeight = FontWeight.Bold)
+                        val facts = listOfNotNull(
+                            title.year?.toString() ?: details?.releaseDate?.take(4), details?.duration?.takeIf { it != "00:00:00" && !isSeries },
+                            seasons.size.takeIf { it > 0 }?.let { "$it sezon" }, shown.quality?.label)
+                        if (facts.isNotEmpty()) Text(facts.joinToString("  ·  "), fontSize = 14.sp)
+                        (details?.genre ?: item.genre)?.let { Text(it, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                        Text(variants.mapNotNull { library.account(it.account)?.name }.distinct().joinToString(", "), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
+            item("oynat") {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (isSeries) {
+                        val next = nextToWatch()
+                        val found = details
+                        if (next != null && found != null) PlayButton(
+                            (if (startOf(next) > 0) "Devam et: " else "Oynat: ") + "${next.season}. sezon ${next.number}. bölüm") { app.playback.playEpisode(shown, found, next, startOf(next)) }
+                    } else {
+                        val start = entry?.takeIf { !it.isFinished }?.position ?: 0
+                        PlayButton(if (start > 0) "Devam et (${clock(start)})" else "Oynat") { app.playback.playMovie(item, start) }
+                        if (start > 0) OutlinedButton({ app.playback.playMovie(item) }, Modifier.fillMaxWidth()) { Text("Baştan başlat") }
+                    }
+                }
+            }
+            details?.plot?.let { item("konu") { Text(it, fontSize = 15.sp, lineHeight = 21.sp) } }
+            val people = listOfNotNull(details?.director?.let { "Yönetmen: $it" }, details?.cast?.let { "Oyuncular: $it" })
+            if (people.isNotEmpty()) item("kisiler") { Text(people.joinToString("\n"), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            problem?.let { item("sorun") { Text(it, color = MaterialTheme.colorScheme.error) } }
+            if (details == null) item("bekle") { Box(Modifier.fillMaxWidth().padding(24.dp), Alignment.Center) { CircularProgressIndicator() } }
+            if (isSeries) {
+                if (variants.size > 1) item("hesaplar") {
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(variants.size) { index -> FilterChip(index == chosen, { chosen = index }, { Text(library.account(variants[index].account)?.name ?: "Hesap ${index + 1}") }) }
+                    }
+                }
+                if (seasons.size > 1) item("sezonlar") {
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(seasons, key = { it.number }) { FilterChip(it.number == shownSeason?.number, { season = it.number }, { Text(if (it.number == 0) "Özel" else "${it.number}. sezon") }) }
+                    }
+                }
+                items(shownSeason?.episodes.orEmpty(), key = { "bolum" + it.id }) { episode ->
+                    val own = entry?.takeIf { it.season == episode.season && it.episode == episode.number }
+                    FramedCard(isSelected = own != null, onClick = { details?.let { app.playback.playEpisode(shown, it, episode, startOf(episode)) } }) {
+                        Text("${episode.number}", Modifier.width(28.dp), fontSize = 17.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text(episode.title, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            (episode.plot ?: episode.duration)?.let { Text(it, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                            if (own != null && !own.isFinished) LinearProgressIndicator({ own.fraction }, Modifier.fillMaxWidth().height(3.dp), drawStopIndicator = {})
+                        }
+                        Icon(if (own?.isFinished == true) Icons.Rounded.CheckCircle else Icons.Rounded.PlayArrow, null, tint = MaterialTheme.colorScheme.primary)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PlayButton(title: String, onClick: () -> Unit) = Button(onClick, Modifier.fillMaxWidth().height(50.dp)) {
+    Icon(Icons.Rounded.PlayArrow, null)
+    Text(title, Modifier.padding(start = 6.dp), fontSize = 16.sp, maxLines = 1)
+}
