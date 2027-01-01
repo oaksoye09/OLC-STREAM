@@ -78,7 +78,7 @@ fun WebPlayerScreen(navigator: Navigator, video: WebVideo, list: WebVideoList) {
         LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(list.videos, key = { it.id }) { other ->
                 FramedCard(isSelected = other.id == video.id, onClick = { navigator.video = other to list }) {
-                    Artwork(other.picture, " ", Modifier.width(112.dp).aspectRatio(16 / 9f).clip(ChipShape))
+                    Artwork(other.picture, " ", Modifier.width(112.dp).aspectRatio(16 / 9f), shape = ChipShape)
                     Text(other.name, Modifier.weight(1f), maxLines = 2)
                 }
             }

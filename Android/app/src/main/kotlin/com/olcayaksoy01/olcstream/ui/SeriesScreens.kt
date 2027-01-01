@@ -13,6 +13,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -51,10 +52,12 @@ fun AllSeriesScreen(app: OlcStreamApp, navigator: Navigator, kind: MediaKind) {
     val catalog by app.library.catalog(kind).collectAsStateWithLifecycle()
     Column(Modifier.fillMaxSize()) {
         TopBar(seriesTitle(kind), navigator::back)
+        val grid = rememberLazyGridState()
+        val shown = growing(catalog.series.size, 8, grid.firstVisibleItemIndex > 0, enough = 32, step = 2)
         LazyVerticalGrid(
-            GridCells.Adaptive(104.dp), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
+            GridCells.Adaptive(104.dp), state = grid, contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            items(catalog.series, key = { it.id }) { SeriesCard(it, first = it === catalog.series.first()) { navigator.open(Page.Series(kind, it.id, it.title)) } }
+            items(catalog.series.subList(0, shown), key = { it.id }) { SeriesCard(it, first = it === catalog.series.first()) { navigator.open(Page.Series(kind, it.id, it.title)) } }
         }
     }
 }
@@ -74,8 +77,8 @@ fun SeriesScreen(app: OlcStreamApp, navigator: Navigator, page: Page.Series) {
 private fun SeriesCard(series: FilmSeries, modifier: Modifier = Modifier, first: Boolean = false, onClick: () -> Unit) {
     Column(modifier.tap(shape, first = first, onClick = onClick)) {
         Box {
-            Box(Modifier.padding(horizontal = 8.dp).fillMaxWidth().aspectRatio(2 / 3f).clip(shape).background(MaterialTheme.colorScheme.outlineVariant))
-            Artwork(series.films.first().artwork, series.title, Modifier.padding(top = 6.dp).fillMaxWidth().aspectRatio(2 / 3f).clip(shape), showsName = true)
+            Box(Modifier.padding(horizontal = 8.dp).fillMaxWidth().aspectRatio(2 / 3f).background(MaterialTheme.colorScheme.outlineVariant, shape))
+            Artwork(series.films.first().artwork, series.title, Modifier.padding(top = 6.dp).fillMaxWidth().aspectRatio(2 / 3f), showsName = true, shape = shape)
         }
         Text(series.title, Modifier.padding(start = 2.dp, top = 6.dp), fontSize = 13.sp, lineHeight = 16.sp, maxLines = 2, minLines = 2, overflow = TextOverflow.Ellipsis)
         Text(

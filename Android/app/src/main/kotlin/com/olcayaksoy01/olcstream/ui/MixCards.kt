@@ -20,6 +20,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.VolumeOff
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
@@ -153,16 +154,20 @@ fun WideCards(app: OlcStreamApp, section: CardSection, title: String, items: Lis
     }
 }
 
+private val LowerShape = RoundedCornerShape(bottomStart = 18.dp, bottomEnd = 18.dp)
+
 @Composable
 private fun MixCard(app: OlcStreamApp, item: MediaItem, engine: Engine?, isPlaying: Boolean, modifier: Modifier = Modifier.fillMaxWidth(), first: Boolean = false, onClick: () -> Unit) {
     val titles by app.extras.titles.collectAsStateWithLifecycle()
     val info by produceState<TitleInfo?>(null, item.id, titles) { value = if (item.kind == MediaKind.Live) null else quietly { titles.info(item) } }
     val name = remember(item.name) { ProviderTitle.of(item.name) }
-    Box(modifier.widthIn(max = 720.dp).aspectRatio(16 / 9f).clip(CardShape).background(Color.Black).tap(CardShape, first = first, onClick = onClick)) {
-        Artwork(info?.background ?: item.artwork, name.name, Modifier.fillMaxSize(), showsName = true)
+    val isTv = LocalIsTv.current
+    // Televizyonda yalnızca oynayan kart kırpılır, kırpma ayrı bir katmandır.
+    Box(modifier.widthIn(max = 720.dp).aspectRatio(16 / 9f).then(if (isTv && engine == null) Modifier else Modifier.clip(CardShape)).background(Color.Black, CardShape).tap(CardShape, first = first, onClick = onClick)) {
+        Artwork(info?.background ?: item.artwork, name.name, Modifier.fillMaxSize(), showsName = true, shape = CardShape)
         if (engine != null) AndroidView({ FrameLayout(it) }, Modifier.fillMaxSize().alpha(if (isPlaying) 1f else 0f), update = { frame -> if (frame.childCount == 0) engine.attach(frame) })
         Column(
-            Modifier.align(Alignment.BottomStart).fillMaxWidth().background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.85f)))).padding(start = 16.dp, end = 16.dp, top = 36.dp, bottom = 12.dp)) {
+            Modifier.align(Alignment.BottomStart).fillMaxWidth().background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.85f))), LowerShape).padding(start = 16.dp, end = 16.dp, top = 36.dp, bottom = 12.dp)) {
             Text(info?.name ?: name.name, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             val facts = if (item.kind == MediaKind.Live) listOfNotNull(item.genre) else listOfNotNull(if (item.kind == MediaKind.Movie) "Film" else "Dizi", (info?.year ?: name.year)?.toString(), info?.rating?.let { "IMDb %.1f".format(it) }, info?.genres ?: item.genre)
             Text(facts.joinToString("  ·  "), color = Color.White.copy(alpha = 0.85f), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)

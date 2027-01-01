@@ -34,7 +34,6 @@ import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -167,7 +166,7 @@ fun ActorScreen(app: OlcStreamApp, navigator: Navigator, name: String) {
 
 @Composable
 fun InfoCard(title: TitleInfo, modifier: Modifier = Modifier, first: Boolean = false, onClick: () -> Unit) = Column(modifier.tap(RoundedCornerShape(12.dp), first = first, onClick = onClick)) {
-    Artwork(title.poster, title.name, Modifier.fillMaxWidth().aspectRatio(2 / 3f).clip(RoundedCornerShape(12.dp)), showsName = true)
+    Artwork(title.poster, title.name, Modifier.fillMaxWidth().aspectRatio(2 / 3f), showsName = true, shape = RoundedCornerShape(12.dp))
     Text(title.name, Modifier.padding(start = 2.dp, top = 6.dp), fontSize = 13.sp, lineHeight = 16.sp, maxLines = 2, minLines = 2, overflow = TextOverflow.Ellipsis)
     Text(title.year?.toString().orEmpty(), Modifier.padding(start = 2.dp, bottom = 4.dp), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
@@ -230,7 +229,7 @@ fun InfoScreen(app: OlcStreamApp, navigator: Navigator, title: TitleInfo) {
         LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             item("ozet") {
                 Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                    Artwork(info.poster, info.name, Modifier.width(128.dp).aspectRatio(2 / 3f).clip(CardShape), showsName = true)
+                    Artwork(info.poster, info.name, Modifier.width(128.dp).aspectRatio(2 / 3f), showsName = true, shape = CardShape)
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(info.name, fontSize = 20.sp, lineHeight = 24.sp, fontWeight = FontWeight.Bold)
                         info.rating?.let { Rating(it) }

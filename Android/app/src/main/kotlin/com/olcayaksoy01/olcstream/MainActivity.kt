@@ -14,6 +14,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
@@ -74,7 +75,8 @@ class MainActivity : ComponentActivity() {
                 enableEdgeToEdge(bars, bars)
             }
             OlcTheme(settings, look, isDark) {
-                CompositionLocalProvider(LocalIsTv provides (settings.isTv ?: isTelevision)) {
+                // Kaydırılan her liste bunu sorar, yanıtı her seferinde sistemden sorulup bulunuyordu.
+                CompositionLocalProvider(LocalIsTv provides (settings.isTv ?: isTelevision), LocalBringIntoViewSpec provides LocalBringIntoViewSpec.current) {
                     Root(app, navigator, isInWindow, if (hasPictureInPicture) ::enterWindow else null)
                     if (showsOpening) OpeningScene(app) { showsOpening = false }
                 }

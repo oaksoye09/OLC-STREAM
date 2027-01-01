@@ -186,7 +186,7 @@ fun ChannelShelf(title: String, channels: List<MediaItem>, first: Boolean, onMor
         LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             itemsIndexed(channels, key = { _, channel -> channel.id }) { index, channel ->
                 Column(Modifier.width(104.dp).tap(first = first && index == 0) { onOpen(channel) }, horizontalAlignment = Alignment.CenterHorizontally) {
-                    Artwork(channel.artwork, channel.name, Modifier.width(104.dp).height(70.dp).clip(CardShape), ContentScale.Fit)
+                    Artwork(channel.artwork, channel.name, Modifier.width(104.dp).height(70.dp), ContentScale.Fit, shape = CardShape)
                     Text(channel.name, Modifier.padding(4.dp), fontSize = 12.sp, lineHeight = 15.sp, maxLines = 2, minLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
                 }
             }

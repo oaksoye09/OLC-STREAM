@@ -25,7 +25,6 @@ import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.StarBorder
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -205,7 +204,7 @@ private fun ChannelList(
     val stars = remember(favorites) { favorites.mapTo(HashSet()) { it.id } }
     // Başka kategoriye geçince liste baştan başlar, açık kanal o kategorideyse ondan.
     val state = remember(id) { androidx.compose.foundation.lazy.LazyListState(channels.placeOf(playingId).let { if (it <= 0) 0 else it + if (header != null) 1 else 0 }) }
-    val shown = growing(channels.size, 2, isReturning = state.firstVisibleItemIndex > 0)
+    val shown = growing(channels.size, 2, isReturning = state.firstVisibleItemIndex > 0, key = id)
     LazyColumn(Modifier.fillMaxSize(), state, PaddingValues(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (header != null) item("sira") { header() }
         items(channels.subList(0, minOf(shown, channels.size)), key = { it.id }) { channel ->

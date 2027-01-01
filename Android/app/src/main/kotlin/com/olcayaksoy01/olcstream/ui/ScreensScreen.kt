@@ -27,7 +27,6 @@ import androidx.compose.material.icons.rounded.AddCircle
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -161,7 +160,7 @@ fun SavedScreen(app: OlcStreamApp, navigator: Navigator) {
         for (video in videos) {
             val done = progress[video.id]
             FramedCard(onLongClick = { removing = video }, onClick = { if (done == 1f) app.playback.playFree(video.title, video.address, isLive = false) else removing = video }, first = video === videos.first()) {
-                Artwork(video.artwork, video.title, Modifier.width(54.dp).aspectRatio(2 / 3f).clip(CardShape))
+                Artwork(video.artwork, video.title, Modifier.width(54.dp).aspectRatio(2 / 3f), shape = CardShape)
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(video.title, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     Hint(listOfNotNull(video.detail, if (video.id in progress && done == null) "İndirilemedi" else if (done != null && done < 1f) "İndiriliyor, %${(done * 100).toInt()}" else null).joinToString("  ·  "))

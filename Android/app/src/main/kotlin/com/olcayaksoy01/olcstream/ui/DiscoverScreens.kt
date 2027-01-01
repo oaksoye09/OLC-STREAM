@@ -26,7 +26,6 @@ import androidx.compose.material.icons.rounded.VideocamOff
 import androidx.compose.material.icons.rounded.WifiOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -207,7 +206,7 @@ private val String.isCameraCategory: Boolean
     }
 
 @Composable
-private fun WebPicture(url: String?, modifier: Modifier) = Artwork(url, " ", modifier.aspectRatio(16 / 9f).clip(pictureShape))
+private fun WebPicture(url: String?, modifier: Modifier) = Artwork(url, " ", modifier.aspectRatio(16 / 9f), shape = pictureShape)
 
 @Composable
 private fun VideoCell(video: WebVideo, modifier: Modifier = Modifier, note: String? = null, first: Boolean = false, onClick: () -> Unit) {

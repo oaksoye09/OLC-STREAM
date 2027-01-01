@@ -1,4 +1,9 @@
 package com.olcayaksoy01.olcstream.ui
+import android.graphics.Bitmap
+import android.graphics.BitmapShader
+import android.graphics.Matrix
+import android.graphics.Paint
+import android.graphics.Shader
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -23,6 +28,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
@@ -34,10 +40,12 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
@@ -51,27 +59,41 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import coil3.BitmapImage
 import coil3.compose.AsyncImage
+import coil3.compose.AsyncImagePainter
 import com.olcayaksoy01.olcstream.core.MediaItem
 import com.olcayaksoy01.olcstream.core.ProviderTitle
 
 val CardShape = RoundedCornerShape(18.dp)
 val ChipShape = RoundedCornerShape(8.dp)
+private val LogoShape = RoundedCornerShape(10.dp)
 private val PosterShape = RoundedCornerShape(12.dp)
 
 /** Dokunma ve televizyon kumandasıyla seçme. `first`: sayfa açılınca kumanda burada başlar. */
 @OptIn(ExperimentalFoundationApi::class)
 fun Modifier.tap(shape: Shape = CardShape, onLongClick: (() -> Unit)? = null, first: Boolean = false, onClick: () -> Unit) = composed {
+    // Dalga ve kırpma yalnızca dokunurken görünür. Eski Android'de kırpılan her parça ayrı katmandır, televizyonda her biri çizimi uzatır.
+    if (LocalIsTv.current) return@composed tvFocus(shape, first).combinedClickable(interactionSource = null, indication = null, onLongClick = onLongClick, onClick = onClick)
     val source = remember { MutableInteractionSource() }
     tvFocus(shape, first).clip(shape)
         .combinedClickable(interactionSource = source, indication = ripple(), onLongClick = onLongClick, onClick = onClick)
@@ -87,8 +109,8 @@ fun FramedCard(
     val target = if (isSelected) colors.primary else colors.outlineVariant
     val edge = if (LocalIsTv.current) target else animateColorAsState(target, label = "kenar").value
     Row(
-        modifier.fillMaxWidth().clip(CardShape).background(colors.surfaceContainer)
-            .then(if (isSelected) Modifier.background(colors.primary.copy(alpha = 0.14f)) else Modifier)
+        modifier.fillMaxWidth().background(colors.surfaceContainer, CardShape)
+            .then(if (isSelected) Modifier.background(colors.primary.copy(alpha = 0.14f), CardShape) else Modifier)
             .border(if (isSelected) 1.5.dp else 1.dp, edge, CardShape)
             .then(if (onClick != null) Modifier.tap(CardShape, onLongClick, first, onClick) else Modifier)
             .heightIn(min = 56.dp).padding(horizontal = 14.dp, vertical = 10.dp),
@@ -105,24 +127,45 @@ fun CountRow(title: String, count: Int?, modifier: Modifier = Modifier, first: B
     }
 }
 
+/** Alanını dolduran, köşeleri yuvarlak resim. Kırpma katmanı istemez. */
+private class RoundPicture(private val bitmap: Bitmap, private val radius: Float) : Painter() {
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+    private val shader = BitmapShader(bitmap, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
+    override val intrinsicSize get() = Size.Unspecified
+
+    override fun DrawScope.onDraw() {
+        val scale = maxOf(size.width / bitmap.width, size.height / bitmap.height)
+        shader.setLocalMatrix(Matrix().apply { setScale(scale, scale); postTranslate((size.width - bitmap.width * scale) / 2, (size.height - bitmap.height * scale) / 2) })
+        paint.shader = shader
+        drawIntoCanvas { it.nativeCanvas.drawRoundRect(0f, 0f, size.width, size.height, radius, radius, paint) }
+    }
+}
+
 /** Resim yoksa ya da açılmazsa adın baş harfleri görünür. */
 @Composable
-fun Artwork(url: String?, name: String, modifier: Modifier, scale: ContentScale = ContentScale.Crop, showsName: Boolean = false) {
+fun Artwork(url: String?, name: String, modifier: Modifier, scale: ContentScale = ContentScale.Crop, showsName: Boolean = false, shape: RoundedCornerShape? = null) {
+    val isTv = LocalIsTv.current
+    val color = MaterialTheme.colorScheme.surfaceContainerHigh
+    // Televizyonda köşeler resmin kendisinde yuvarlanır, her afiş için ayrı katman kurulmaz.
+    val radius = if (isTv && shape != null && scale == ContentScale.Crop) with(LocalDensity.current) { shape.topStart.toPx(Size(1_000f, 1_000f), this) } else 0f
     var hasPicture by remember(url) { mutableStateOf(false) }
-    Box(modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh), contentAlignment = Alignment.Center) {
+    Box(if (shape == null) modifier.background(color) else if (isTv) modifier.background(color, shape) else modifier.clip(shape).background(color), contentAlignment = Alignment.Center) {
         if (!hasPicture) {
             val text = if (showsName) name else name.split(' ', ':', '|').filter { word -> word.any(Char::isLetterOrDigit) }.take(2).joinToString("") { it.take(1) }
             Text(
                 text, Modifier.padding(6.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.SemiBold,
                 fontSize = if (showsName) 13.sp else 15.sp, textAlign = TextAlign.Center, maxLines = 4, overflow = TextOverflow.Ellipsis)
         }
-        if (url != null) AsyncImage(url, null, Modifier.fillMaxSize(), contentScale = scale, onSuccess = { hasPicture = true })
+        if (url == null) return@Box
+        if (isTv) AsyncImage(url, null, Modifier.fillMaxSize(), contentScale = scale, clipToBounds = false, transform = { state ->
+            if (state !is AsyncImagePainter.State.Success) state else { hasPicture = true; (state.result.image as? BitmapImage)?.takeIf { scale == ContentScale.Crop }?.let { state.copy(painter = RoundPicture(it.bitmap, radius)) } ?: state }
+        }) else AsyncImage(url, null, Modifier.fillMaxSize(), contentScale = scale, onSuccess = { hasPicture = true })
     }
 }
 
 @Composable
 fun ChannelLogo(url: String?, name: String, size: Dp = 46.dp) =
-    Artwork(url, name, Modifier.size(size).clip(RoundedCornerShape(10.dp)).let { it }, ContentScale.Fit)
+    Artwork(url, name, Modifier.size(size), ContentScale.Fit, shape = LogoShape)
 
 /** Arkada iş sürüyor. Televizyonda durur: dönen halka zayıf işlemciye bütün ekranı sürekli yeniden çizdirir. */
 @Composable
@@ -139,7 +182,7 @@ fun Poster(item: MediaItem, modifier: Modifier = Modifier, progress: Float? = nu
     val title = remember(item.name) { titles.get(item.name) }
     Column(modifier.tap(PosterShape, onLongClick, first, onClick)) {
         Box {
-            Artwork(item.artwork, title.name, Modifier.fillMaxWidth().aspectRatio(2 / 3f).clip(PosterShape), showsName = true)
+            Artwork(item.artwork, title.name, Modifier.fillMaxWidth().aspectRatio(2 / 3f), showsName = true, shape = PosterShape)
             if (progress != null) LinearProgressIndicator(
                 progress = { progress }, Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(6.dp).height(4.dp), trackColor = Color.Black.copy(alpha = 0.5f), drawStopIndicator = {})
         }
@@ -164,13 +207,30 @@ fun ShelfTitle(title: String, onMore: (() -> Unit)? = null) {
     }
 }
 
-/** Televizyonda uzun sıralar ilk açılışta her karede biraz daha kurulur, hepsi tek karede ekranı dondururdu. Geri dönülen sayfada yer kaybolmasın diye hemen tamdır. */
+/**
+ * Televizyonda uzun sıralar ilk açılışta her karede biraz daha kurulur, hepsi tek karede ekranı dondururdu. `enough`: ekranı dolduran sayı,
+ * gerisi görünmediği için beklemez. Geri dönülen sayfada yer kaybolmasın diye hemen tamdır. `key` değişince baştan başlar.
+ */
 @Composable
-fun growing(size: Int, start: Int, isReturning: Boolean): Int {
+fun growing(size: Int, start: Int, isReturning: Boolean, enough: Int = 10, step: Int = 1, key: Any? = null): Int {
     if (!LocalIsTv.current) return size
-    var shown by remember { mutableIntStateOf(if (isReturning) Int.MAX_VALUE else start) }
-    LaunchedEffect(Unit) { while (shown < 40) { withFrameNanos { }; shown++ }; shown = Int.MAX_VALUE }
+    val page = LocalPageFocus.current
+    var shown by remember(key) { mutableIntStateOf(if (isReturning || page?.wanted != null) Int.MAX_VALUE else start) }
+    LaunchedEffect(key) { while (shown < minOf(size, enough)) { withFrameNanos { }; shown += step }; shown = Int.MAX_VALUE }
     return minOf(size, shown)
+}
+
+/** Seçenek düğmesi. Televizyonda Material'inki yerine aynı görünen sade bir kutu çizilir, kategori satırı onlarla doludur. */
+@Composable
+fun FilterChip(selected: Boolean, onClick: () -> Unit, label: @Composable () -> Unit, modifier: Modifier = Modifier) {
+    if (!LocalIsTv.current) { androidx.compose.material3.FilterChip(selected, onClick, label, modifier); return }
+    val colors = MaterialTheme.colorScheme
+    Row(
+        modifier.combinedClickable(interactionSource = null, indication = null, role = Role.Checkbox, onClick = onClick).semantics { this.selected = selected }
+            .then(if (selected) Modifier.background(colors.secondaryContainer, ChipShape) else Modifier.border(1.dp, colors.outlineVariant, ChipShape))
+            .height(36.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+        CompositionLocalProvider(LocalContentColor provides if (selected) colors.onSecondaryContainer else colors.onSurfaceVariant, LocalTextStyle provides MaterialTheme.typography.labelLarge, content = label)
+    }
 }
 
 @Composable
@@ -205,6 +265,10 @@ fun TopBar(title: String, onBack: (() -> Unit)? = null, actions: @Composable Row
 
 @Composable
 fun BarButton(icon: ImageVector, label: String, modifier: Modifier = Modifier, tint: Color = LocalContentColor.current, onClick: () -> Unit) {
+    if (LocalIsTv.current) {
+        Box(modifier.tap(CircleShape, onClick = onClick).size(48.dp), Alignment.Center) { Icon(icon, label, tint = tint) }
+        return
+    }
     val source = remember { MutableInteractionSource() }
     IconButton(onClick, modifier.tvFocus(RoundedCornerShape(50)), interactionSource = source) {
         Icon(icon, label, tint = tint)

@@ -15,6 +15,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -26,7 +27,6 @@ import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.StarBorder
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -129,10 +129,12 @@ fun ShelfScreen(app: OlcStreamApp, navigator: Navigator, page: Page.Shelf) {
 
 @Composable
 fun PosterGrid(list: List<MediaItem>, onOpen: (MediaItem) -> Unit) {
+    val grid = rememberLazyGridState()
+    val shown = growing(list.size, 8, grid.firstVisibleItemIndex > 0, enough = 32, step = 2)
     LazyVerticalGrid(
-        GridCells.Adaptive(104.dp), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
+        GridCells.Adaptive(104.dp), state = grid, contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        items(list, key = { it.id }) { Poster(it, first = it.id == list.first().id) { onOpen(it) } }
+        items(list.subList(0, shown), key = { it.id }) { Poster(it, first = it.id == list.first().id) { onOpen(it) } }
     }
 }
 
@@ -195,7 +197,7 @@ fun TitleScreen(app: OlcStreamApp, navigator: Navigator, item: MediaItem) {
         LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             item("ozet") {
                 Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                    Artwork(item.artwork, title.name, Modifier.width(128.dp).aspectRatio(2 / 3f).clip(CardShape), showsName = true)
+                    Artwork(item.artwork, title.name, Modifier.width(128.dp).aspectRatio(2 / 3f), showsName = true, shape = CardShape)
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(title.name, fontSize = 20.sp, lineHeight = 24.sp, fontWeight = FontWeight.Bold)
                         val facts = listOfNotNull(
