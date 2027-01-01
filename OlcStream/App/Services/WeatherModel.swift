@@ -318,6 +318,11 @@ final class WeatherModel: NSObject {
 
 // Konum yöneticisi ana iş parçacığında kurulduğu için bildirimleri de orada gelir.
 extension WeatherModel: CLLocationManagerDelegate {
+    private static let widgetKinds = [
+        "hava", "havaYalnizSimdi", "havaGenel", "havaAyrinti", "havaGunler", "havaSimdi", "havaSaatlik", "havaGunluk",
+        "havaSaatlikAyrinti", "havaTahmin", "yagmur", "radar",
+    ]
+
     nonisolated func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
         MainActor.assumeIsolated { requestLocation() }
     }
@@ -326,7 +331,7 @@ extension WeatherModel: CLLocationManagerDelegate {
         guard let location = locations.last else { return }
         Task { @MainActor in
             // Uygulama açıkken widget'lar da konumu alabilir, yerlerini tazelesinler.
-            for kind in ["hava", "havaYalnizSimdi", "havaTahmin", "yagmur", "radar"] { WidgetCenter.shared.reloadTimelines(ofKind: kind) }
+            for kind in Self.widgetKinds { WidgetCenter.shared.reloadTimelines(ofKind: kind) }
             if place == nil { await load(location) }
         }
     }

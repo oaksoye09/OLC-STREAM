@@ -1,8 +1,8 @@
 import Foundation
 
 /// Rüzgâr, nem, saatlik ve on günlük tahmin. "Dinamik"te kaynakların ortalaması.
-public struct WeatherDetails: Equatable, Sendable {
-    public struct Hour: Equatable, Sendable, Identifiable {
+public struct WeatherDetails: Codable, Equatable, Sendable {
+    public struct Hour: Codable, Equatable, Sendable, Identifiable {
         public var id: Date { start }
         public let start: Date
         public internal(set) var weather: Weather
@@ -17,7 +17,7 @@ public struct WeatherDetails: Equatable, Sendable {
         public var airQuality: Int?
     }
 
-    public struct Day: Equatable, Sendable, Identifiable {
+    public struct Day: Codable, Equatable, Sendable, Identifiable {
         public var id: Date { start }
         public let start: Date
         public internal(set) var code: Int
@@ -37,8 +37,8 @@ public struct WeatherDetails: Equatable, Sendable {
         public var weather: Weather { Weather(temperature: high, code: code, isDay: true) }
     }
 
-    public struct Warning: Equatable, Sendable, Identifiable {
-        public enum Kind: String, CaseIterable, Sendable {
+    public struct Warning: Codable, Equatable, Sendable, Identifiable {
+        public enum Kind: String, CaseIterable, Codable, Sendable {
             case storm, wind, hail, thunder, downpour, snow, ice, frost, heat, fog
         }
 
