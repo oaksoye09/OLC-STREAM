@@ -35,7 +35,7 @@ jobs:
     needs: build
     name: telefon (${{ matrix.mode }} ${{ matrix.api }})
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 50
     strategy:
       fail-fast: false
       matrix:

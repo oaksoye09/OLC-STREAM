@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="app_name">Olc Stream</string>
     <string name="w_newfilms">Hesaplarına son eklenen filmler</string>
     <string name="w_newseries">Hesaplarına son eklenen diziler</string>
     <string name="w_resume">Yarım kalan film ve dizilerin</string>

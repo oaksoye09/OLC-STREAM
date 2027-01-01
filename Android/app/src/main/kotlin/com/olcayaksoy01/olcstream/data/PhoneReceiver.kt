@@ -1,5 +1,6 @@
 package com.olcayaksoy01.olcstream.data
 
+import com.olcayaksoy01.olcstream.core.AppBackup
 import com.olcayaksoy01.olcstream.core.PhoneBackup
 import java.io.BufferedInputStream
 import java.io.ByteArrayOutputStream
@@ -54,7 +55,7 @@ class PhoneReceiver(private val onFile: (ByteArray) -> Unit) {
         val data = ByteArray(length)
         var read = 0
         while (read < length) { val count = input.read(data, read, length - read); if (count < 0) return; read += count }
-        if (!PhoneBackup.isBackup(data)) return reply(socket, "400 Bad Request", "Bu dosya bir Olc Stream yedeği değil.")
+        if (!PhoneBackup.isBackup(data) && !AppBackup.isBackup(data)) return reply(socket, "400 Bad Request", "Bu dosya bir Olc Stream yedeği değil.")
         onFile(data)
         reply(socket, "200 OK", "Yedek gönderildi. Şimdi öteki ekranda yedeğin parolasını yaz.")
     }
@@ -91,7 +92,7 @@ class PhoneReceiver(private val onFile: (ByteArray) -> Unit) {
             <!doctype html><html lang="tr"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Olc Stream yedeği</title>
             <style>body{font:18px -apple-system,sans-serif;margin:0;padding:32px 20px;background:#111;color:#eee;text-align:center}
             label{display:block;margin:28px 0;padding:20px;border-radius:18px;background:#8b5cf6;color:#fff;font-weight:600}input{display:none}</style>
-            <h2>Olc Stream yedeği</h2><p>iPhone'da Ayarlar'dan aldığın yedek dosyasını seç.</p>
+            <h2>Olc Stream yedeği</h2><p>Ayarlar'dan aldığın yedek dosyasını seç.</p>
             <label>Dosyayı seç<input type="file" id="f"></label><p id="s"></p>
             <script>f.onchange=async()=>{if(!f.files[0])return;s.textContent='Gönderiliyor...';
             try{s.textContent=await(await fetch(location.href,{method:'POST',body:f.files[0]})).text()}catch(e){s.textContent='Gönderilemedi. İki cihaz aynı Wi-Fi ağında olmalı.'}f.value=''}</script></html>

@@ -3,6 +3,8 @@ import re
 import subprocess
 import sys
 import time
+import urllib.error
+import urllib.request
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
@@ -89,6 +91,127 @@ def player_says(pattern, wait=40, taps=False):
             shell("input", "tap", str(int(size[0]) // 2), str(int(int(size[1]) * 0.13)))
         time.sleep(1)
     raise AssertionError(f"Oynatıcı bunu göstermedi: {pattern}. Ekranda: {[n[0] or n[1] for n in nodes() if n[0] or n[1]]}")
+
+
+def back():
+    shell("input", "keyevent", "4")
+    time.sleep(1)
+
+
+def scroll_to(pattern, tries=14):
+    """Uzun sayfada yazı görünene kadar aşağı kaydırır."""
+    width, height = map(int, re.findall(r"\d+", shell("wm", "size").splitlines()[-1]))
+    for _ in range(tries):
+        for text, label, bounds, _ in nodes():
+            if re.search(pattern, text) or re.search(pattern, label):
+                x, y = center(bounds)
+                # Alttaki sekme çubuğunun altında kalan satıra basılamaz.
+                if y < height * 0.86: return x, y
+        shell("input", "swipe", str(width // 2), str(int(height * 0.72)), str(width // 2), str(int(height * 0.38)), "300")
+        time.sleep(0.8)
+    raise AssertionError(f"Kaydırınca da yok: {pattern}. Ekranda: {[n[0] or n[1] for n in nodes() if n[0] or n[1]]}")
+
+
+def open_row(pattern):
+    shell("input", "tap", *map(str, scroll_to(pattern)))
+    time.sleep(1.2)
+
+
+def alive(place):
+    log = adb("logcat", "-d", "-b", "crash").decode(errors="replace")
+    assert PACKAGE not in log, f"{place} açılınca uygulama kapandı:\n{log[-5000:]}"
+
+
+def send_backup(data):
+    """Dosyayı, telefondaki tarayıcı gibi uygulamanın gösterdiği adrese yollar."""
+    port, code = re.search(r"http://[\d.]+:(\d+)/(\d+)", find(r"^http://[\d.]+:\d+/\d+$", 20)[0]).groups()
+    adb("forward", "tcp:9797", f"tcp:{port}")
+    page = urllib.request.urlopen(f"http://127.0.0.1:9797/{code}", timeout=20).read().decode()
+    assert "Dosyayı seç" in page
+    try:
+        urllib.request.urlopen(urllib.request.Request(f"http://127.0.0.1:9797/{code}", b"yedek olmayan dosya"), timeout=20)
+        raise AssertionError("Yedek olmayan dosya kabul edildi")
+    except urllib.error.HTTPError as error:
+        assert error.code == 400
+    print("·", urllib.request.urlopen(urllib.request.Request(f"http://127.0.0.1:9797/{code}", data), timeout=30).read().decode())
+
+
+SETTINGS = [
+    ("^Oynatıcı, altyazı", "oynatici"), ("^Bağlantı ve yenileme", "baglanti"), ("^IPTV karşılaştırması", "karsilastirma"), ("^Videolarım", "videolarim"), ("^Kategoriler: gizle", "kategoriler"),
+    ("^Bildirimler", "bildirimler"), ("^Spor: takımlar", "spor-ayar"), ("^Hava durumu", "hava-ayar"), ("^Film bilgileri", "film-bilgileri"), ("^Trakt", "trakt"), ("^Çocuk modu", "cocuk"),
+    ("^Görünüm, yazı", "gorunum"), ("^Uygulama simgesi", "simgeler"), ("^Widget'lar", "widgetlar")]
+DISCOVER = [
+    ("^Ne izlesem", "ne-izlesem"), ("^İzleme istatistik", "istatistik"), ("^Takip ettiklerim", "takip"), ("^Takvim", "takvim"), ("^Spor radarı", "spor"), ("^Hava durumu", "hava"), ("^TV rehberi", "rehber"),
+    ("^Ücretsiz filmler", "ucretsiz-filmler"), ("^Ücretsiz canlı TV", "ucretsiz-canli"), ("^YouTube canlı", "youtube"), ("^Resmî YouTube", "resmi"), ("^Kameralar", "kameralar")]
+
+
+def more_steps():
+    """Bütün sayfalar tek tek açılır, ardından görünüm, çoklu ekran, simge ve yedek denenir."""
+    def start():
+        shell("am", "start", "-W", "-n", f"{PACKAGE}/.MainActivity")
+    time.sleep(3); shot("ana-sayfa-kartlar")
+    tap("^Ayarlar$")
+    for pattern, name in SETTINGS:
+        open_row(pattern); time.sleep(1); shot("ayar-" + name); alive(name); back()
+    print("✓ bütün ayar sayfaları açıldı")
+    tap("^Geri$")
+    tap("^Keşfet$")
+    for pattern, name in DISCOVER:
+        open_row(pattern); time.sleep(3); shot("kesfet-" + name); alive(name); back()
+    print("✓ Keşfet'teki bütün sayfalar açıldı")
+
+    tap("^Canlı$"); tap("^Çoklu ekran$"); time.sleep(1); shot("coklu-ekran"); alive("çoklu ekran"); back()
+    tap("^Deneme 1"); player_says("ExoPlayer"); player_says("^Seçenekler$", taps=True); time.sleep(1); shot("secenekler"); alive("seçenekler"); back()
+
+    tap("^Ana sayfa$"); tap("^Ayarlar$"); open_row("^Görünüm, yazı")
+    tap("^Yuvarlak$"); tap("^Büyük$"); shot("gorunum-degisti")
+    back(); open_row("^Uygulama simgesi"); open_row("^Hilal$"); shot("simge-secildi")
+    shell("input", "keyevent", "3"); time.sleep(6)
+    found = shell("cmd", "package", "resolve-activity", "--brief", "-c", "android.intent.category.LAUNCHER", PACKAGE)
+    assert "tema_hilal" in found, "Simge değişmedi: " + found
+    shot("ana-ekran")
+    print("✓ simge değişti:", found.split()[-1])
+    shell("monkey", "-p", PACKAGE, "-c", "android.intent.category.LAUNCHER", "1")
+    time.sleep(3); alive("yeni simge")
+
+    # Yedek dosyası oluşturulur, hesap silinir, dosya Wi-Fi adresinden geri yüklenir.
+    for _ in range(4):
+        if any(n[0] == "Ayarlar" for n in nodes()): break
+        back()
+    open_row("^Yedekle$")
+    write(0, "parola123"); write(1, "parola123")
+    open_row("^Yedek dosyası oluştur$"); time.sleep(3); shot("yedek-kaydet")
+    tap("^(SAVE|Save|KAYDET|Kaydet)$", 20)
+    find("^Yedek kaydedildi", 60); shot("yedek-kaydedildi")
+    path = shell("find", "/sdcard/Download", "-name", "*.olcyedek").strip().splitlines()[0]
+    data = adb("exec-out", f"cat '{path}'")
+    assert data[:5] == b"OLCA1" and b"gizli" not in data, "Yedek dosyası bozuk"
+    print("✓ yedek oluşturuldu:", len(data), "bayt")
+    back()
+    scroll = lambda: shell("input", "swipe", "500", "500", "500", "1800", "200")
+    for _ in range(4): scroll()
+    time.sleep(1)
+    open_row("^Yazlik$"); open_row("^Hesabı sil$"); tap("^Sil$"); time.sleep(2)
+    for _ in range(4): scroll()
+    assert not [n for n in nodes() if n[0] == "Yazlik"], "Hesap silinmedi"
+    open_row("^Yedeği yükle"); open_row("^Başka telefondan"); send_backup(data)
+    open_row("^Yedeğin parolası"); hide_keyboard()
+    write(0, "parola123"); open_row("^Yedeği yükle$"); time.sleep(15)
+    start(); find("Yeni eklenen filmler|Favori|İzlemeye", 60); tap("^Ayarlar$"); find("^Yazlik$", 20); shot("yedek-yuklendi")
+    print("✓ yedek geri yüklendi, silinen hesap döndü")
+    back()
+
+    # iPhone'dan gelen yedek buradakilere eklenir.
+    tap("^Ayarlar$"); open_row("^Yedeği yükle"); open_row("^Başka telefondan")
+    send_backup((Path(__file__).parents[1] / "app/src/test/resources/yedek.olc").read_bytes())
+    find("^Yedeğin parolası", 20); shot("iphone-yedegi"); back(); back()
+
+    # Açılış sahnesi yalnızca animasyonlar açıkken görünür.
+    shell("settings", "put", "global", "animator_duration_scale", "1")
+    shell("am", "force-stop", PACKAGE); start(); shot("acilis"); time.sleep(0.5); shot("acilis-2"); time.sleep(4)
+    shell("settings", "put", "global", "animator_duration_scale", "0")
+    alive("açılış sahnesi"); find("Ana sayfa", 20)
+    print("✓ açılış sahnesi bitti")
 
 
 def add_account(name, user):
@@ -289,7 +412,8 @@ adb("logcat", "-c")
 shell("settings", "put", "secure", "immersive_mode_confirmations", "confirmed")
 shell("settings", "put", "global", "hide_error_dialogs", "1")
 try:
-    tv_steps() if "tv" in sys.argv[3:] else steps()
+    if "tv" in sys.argv[3:]: tv_steps()
+    else: steps(); more_steps()
     log = adb("logcat", "-d", "-b", "crash").decode(errors="replace")
     assert PACKAGE not in log, "Uygulama kapandı:\n" + log
     print("Hepsi geçti")
