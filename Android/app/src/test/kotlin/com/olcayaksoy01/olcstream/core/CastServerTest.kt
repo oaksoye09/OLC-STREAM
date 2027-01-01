@@ -3,9 +3,7 @@ package com.olcayaksoy01.olcstream.core
 import java.io.DataInputStream
 import java.io.DataOutputStream
 import java.security.KeyPairGenerator
-import java.security.KeyStore
 import java.security.cert.X509Certificate
-import javax.net.ssl.KeyManagerFactory
 import javax.net.ssl.SSLContext
 import javax.net.ssl.X509TrustManager
 import org.junit.Assert.assertEquals
@@ -22,11 +20,7 @@ class CastServerTest {
         override fun stop() { done += "kapat" }
     }
 
-    private fun context() = SSLContext.getInstance("TLS").apply {
-        val keys = KeyPairGenerator.getInstance("RSA").apply { initialize(2048) }.generateKeyPair()
-        val store = KeyStore.getInstance(KeyStore.getDefaultType()).apply { load(null); setKeyEntry("a", keys.private, CharArray(0), arrayOf(OwnCertificate.of(keys))) }
-        init(KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm()).apply { init(store, CharArray(0)) }.keyManagers, null, null)
-    }
+    private fun context() = KeyPairGenerator.getInstance("RSA").apply { initialize(2048) }.generateKeyPair().let { OwnCertificate.context(it.private, OwnCertificate.of(it)) }
 
     @Test fun phoneOpensItsOwnStream() {
         val screen = Television()

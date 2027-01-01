@@ -478,7 +478,9 @@ def phone_sends():
         time.sleep(2)
     adb("forward", "tcp:9009", "tcp:" + ports[-1]); adb("reverse", "tcp:8081", "tcp:8080")
     trust = ssl.create_default_context(); trust.check_hostname = False; trust.verify_mode = ssl.CERT_NONE
-    with trust.wrap_socket(socket.create_connection(("127.0.0.1", 9009), 15)) as phone:
+    try: secure = trust.wrap_socket(socket.create_connection(("127.0.0.1", 9009), 15))
+    except OSError as error: raise AssertionError(f"Alıcıya bağlanılamadı: {error!r}\n" + adb("logcat", "-d", "-s", "OlcStream").decode(errors="replace")[-5000:])
+    with secure as phone:
         def field(number, text): return bytes([number << 3 | 2]) + (bytes([len(text) & 127 | 128, len(text) >> 7]) if len(text) > 127 else bytes([len(text)])) + text
         def read(size):
             data = b""
@@ -557,7 +559,9 @@ adb("logcat", "-c")
 shell("settings", "put", "secure", "immersive_mode_confirmations", "confirmed")
 shell("settings", "put", "global", "hide_error_dialogs", "1")
 try:
-    if "tv" in sys.argv[3:]: tv_steps()
+    if "tv" in sys.argv[3:]:
+        if os.environ.get("YALNIZ_GONDERME"): phone_sends()
+        else: tv_steps()
     else:
         steps()
         # Bölümler birbirine bağlı değildir: biri kalsa da ötekiler denenir.

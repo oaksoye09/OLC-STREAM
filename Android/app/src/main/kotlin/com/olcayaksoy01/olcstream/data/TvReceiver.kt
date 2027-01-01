@@ -17,11 +17,9 @@ import java.security.GeneralSecurityException
 import java.security.KeyFactory
 import java.security.KeyPair
 import java.security.KeyPairGenerator
-import java.security.KeyStore
 import java.security.cert.CertificateFactory
 import java.security.cert.X509Certificate
 import java.security.spec.PKCS8EncodedKeySpec
-import javax.net.ssl.KeyManagerFactory
 import javax.net.ssl.SSLContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -101,9 +99,7 @@ class TvReceiver(private val app: OlcStreamApp) : CastServer.Screen {
             key = keys.private; certificate = OwnCertificate.of(keys)
             saved.edit().putString("anahtar", Base64.encodeToString(key.encoded, Base64.NO_WRAP)).putString("sertifika", Base64.encodeToString(certificate.encoded, Base64.NO_WRAP)).apply()
         }
-        val store = KeyStore.getInstance(KeyStore.getDefaultType()).apply { load(null); setKeyEntry("alici", key, CharArray(0), arrayOf(certificate)) }
-        val managers = KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm()).apply { init(store, CharArray(0)) }.keyManagers
-        return SSLContext.getInstance("TLS").apply { init(managers, null, null) }
+        return OwnCertificate.context(key, certificate)
     }
 
     private val isOurs get() = address != null && app.playback.state.value.item?.direct == address
@@ -120,6 +116,8 @@ class TvReceiver(private val app: OlcStreamApp) : CastServer.Screen {
     override fun play() { main.post { if (isOurs && app.playback.state.value.status == Status.Paused) app.playback.togglePause() } }
     override fun pause() { main.post { if (isOurs && app.playback.state.value.status == Status.Playing) app.playback.togglePause() } }
     override fun stop() { main.post { if (isOurs) app.playback.stop(); address = null } }
+
+    override fun failed(error: Exception) { Log.w("OlcStream", "Alıcıya bağlanılamadı", error) }
 
     override val now: CastServer.Now get() {
         if (address == null) return CastServer.Now()

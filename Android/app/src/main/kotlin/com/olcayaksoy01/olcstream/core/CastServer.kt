@@ -9,13 +9,19 @@ import java.math.BigInteger
 import java.net.Socket
 import java.net.URI
 import java.security.KeyPair
+import java.security.Principal
+import java.security.PrivateKey
 import java.security.SecureRandom
 import java.security.Signature
 import java.security.cert.CertificateFactory
 import java.security.cert.X509Certificate
 import java.util.concurrent.CopyOnWriteArrayList
+import javax.net.ssl.KeyManager
 import javax.net.ssl.SSLContext
+import javax.net.ssl.SSLEngine
+import javax.net.ssl.SSLException
 import javax.net.ssl.SSLServerSocket
+import javax.net.ssl.X509ExtendedKeyManager
 import kotlin.concurrent.thread
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
@@ -40,6 +46,8 @@ class CastServer(context: SSLContext, private val screen: Screen) {
         fun pause()
         fun stop()
         val now: Now
+        /** Güvenli bağlantı kurulamadı. */
+        fun failed(error: Exception) = Unit
     }
 
     enum class Playing { Idle, Buffering, Playing, Paused }
@@ -87,7 +95,7 @@ class CastServer(context: SSLContext, private val screen: Screen) {
                     if (size !in 1..MAX) return
                     answer(CastMessage.parse(ByteArray(size).also(input::readFully)) ?: return)
                 }
-            } catch (_: IOException) {} catch (_: SerializationException) {} catch (_: IllegalArgumentException) {}
+            } catch (error: IOException) { failed(error) } catch (_: SerializationException) {} catch (_: IllegalArgumentException) {}
         }
 
         private fun answer(message: CastMessage) {
@@ -163,6 +171,8 @@ class CastServer(context: SSLContext, private val screen: Screen) {
         }
     }
 
+    private fun failed(error: IOException) { if (error is SSLException) screen.failed(error) }
+
     private fun JsonObject.text(name: String) = (get(name) as? JsonPrimitive)?.contentOrNull
     private fun JsonObject.number(name: String) = (get(name) as? JsonPrimitive)?.intOrNull
 
@@ -209,6 +219,21 @@ class CastMessage(val from: String, val to: String, val space: String, val text:
 
 /** Kendi imzaladığı sertifika. Android bunu kurmak için hazır bir sınıf vermez, bu yüzden elle yazılır. */
 object OwnCertificate {
+    /** Tek anahtarı ve sertifikayı sunan taraf. Anahtar deposundan geçmez, çünkü depo cihazdan cihaza başka davranır. */
+    fun context(key: PrivateKey, certificate: X509Certificate): SSLContext {
+        val only = object : X509ExtendedKeyManager() {
+            private fun name(type: String?) = if (type == null || type.startsWith("RSA")) "alici" else null
+            override fun chooseServerAlias(type: String?, issuers: Array<Principal>?, socket: Socket?) = name(type)
+            override fun chooseEngineServerAlias(type: String?, issuers: Array<Principal>?, engine: SSLEngine?) = name(type)
+            override fun getServerAliases(type: String?, issuers: Array<Principal>?) = name(type)?.let { arrayOf(it) }
+            override fun chooseClientAlias(types: Array<String>?, issuers: Array<Principal>?, socket: Socket?): String? = null
+            override fun getClientAliases(type: String?, issuers: Array<Principal>?): Array<String>? = null
+            override fun getCertificateChain(alias: String?) = arrayOf(certificate)
+            override fun getPrivateKey(alias: String?) = key
+        }
+        return SSLContext.getInstance("TLS").apply { init(arrayOf<KeyManager>(only), null, null) }
+    }
+
     fun of(keys: KeyPair): X509Certificate {
         fun part(tag: Int, vararg parts: ByteArray): ByteArray {
             val size = parts.sumOf { it.size }
