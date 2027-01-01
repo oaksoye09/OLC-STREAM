@@ -578,6 +578,11 @@ def tv_steps():
     print("✓ geri dönünce kumanda kaldığı yerde")
     restart(); on("."); go(DOWN, "^(Netflix|Disney|BluTV|Exxen)", 6); go(LEFT, "^Netflix"); time.sleep(5); shot("tv-platformlar"); press(OK); find("Netflix Dizisi"); shot("tv-netflix")
     print("✓ platformlar")
+    # Basılan düğme ve kartlar yenilenirken kaybolur, kumanda menüye düşmemeli.
+    restart(); on("."); go(UP, "Listeleri yenile|Ne izlesem|Keşfet|Takvim|Kitaplık|^Ara$|^Ayarlar", 5); go(LEFT, "Listeleri yenile", 7); press(OK); time.sleep(6)
+    place = focused(); shot("tv-yenilendi")
+    assert place and not re.search("^(Ana sayfa|Canlı|Film|Dizi|Radyo|Kamera|Spor)$", place), f"Yenilenince kumanda menüye düştü: {place!r}"
+    print("✓ liste yenilenince kumanda sayfada kaldı:", place)
     # Yeniden açılış: ad televizyonun üstünde durur, ana sayfa listeleri beklemez.
     shell("settings", "put", "global", "animator_duration_scale", "1")
     shell("am", "force-stop", PACKAGE); start()

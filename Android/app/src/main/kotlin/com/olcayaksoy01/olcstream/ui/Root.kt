@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.pm.ActivityInfo
 import android.content.res.Configuration
 import android.os.Build
+import android.os.SystemClock
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -30,6 +31,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -93,7 +95,14 @@ fun Root(app: OlcStreamApp, navigator: Navigator, isInWindow: Boolean, openWindo
         menu.holds = false
         menu.entries++
         // Sayfa daha yükleniyorsa ya da kumandanın yeri belli değilse sağdakine geçilir.
-        scope.launch { delay(150); if (focusedTab != null) focus.moveFocus(FocusDirection.Right) }
+        scope.launch { delay(150); if (focusedTab != null) focus.moveFocus(FocusDirection.Right); menu.isLost = false }
+    }
+    var leftAt by remember { mutableLongStateOf(0L) }
+    fun menuEntered() {
+        // Üstünde durulan kart veya düğme kaybolunca sistem kumandayı menüye atar. Sol tuşa basılmadıysa sayfaya geri dönülür.
+        val isAccident = menu.place == navigator.tab to navigator.page && SystemClock.uptimeMillis() - leftAt > 1_000
+        menu.place = null
+        if (isAccident) { menu.isLost = true; enterPage() }
     }
     OpenLink(app, navigator)
     OpenStart(app, navigator)
@@ -114,6 +123,7 @@ fun Root(app: OlcStreamApp, navigator: Navigator, isInWindow: Boolean, openWindo
         return
     }
     if (isWatchingTitle) {
+        menu.place = null
         BackHandler { app.playback.stop() }
         FullPlayer(app, openWindow, onClose = app.playback::stop)
         return
@@ -142,14 +152,14 @@ fun Root(app: OlcStreamApp, navigator: Navigator, isInWindow: Boolean, openWindo
         key(isTv && isFull) { Row(if (isTv && !isFull) Modifier.padding(horizontal = 28.dp, vertical = 18.dp) else Modifier) {
             if (isWide && !isFull && !child.isOn) NavigationRail(
                 // Kumandayla menüye geçince hizadaki değil, açık sekme seçilir.
-                Modifier.focusProperties { onEnter = { runCatching { tabPlaces[navigator.tab]?.requestFocus() } } }.onFocusChanged { if (!it.hasFocus) { menu.holds = false; focusedTab = null } }
+                Modifier.focusProperties { onEnter = { runCatching { tabPlaces[navigator.tab]?.requestFocus() } } }.onFocusChanged { if (!it.hasFocus) { menu.holds = false; focusedTab = null } else if (isTv && menu.place != null) menuEntered() }
                     .onPreviewKeyEvent { (isTv && it.key == Key.DirectionRight).also { isRight -> if (isRight && it.type == KeyEventType.KeyDown) enterPage() } }.focusGroup(), containerColor = MaterialTheme.colorScheme.background) {
                 for (tab in tabs + listOf(Tab.Radio).filter { it !in tabs && tabs.size < Tab.MOST }) NavigationRailItem(
                     navigator.tab == tab, { if (isTv && navigator.tab == tab && navigator.page == null) enterPage() else { menu.holds = false; navigator.open(tab) } }, { Icon(tab.icon, null) },
                     Modifier.focusRequester(tabPlaces.getValue(tab)).onFocusChanged { if (it.isFocused) focusedTab = tab }.tvFocus(CardShape), label = { Text(tab.title, maxLines = 1) })
             }
             Column {
-                Box(Modifier.weight(1f).fillMaxWidth()) { CompositionLocalProvider(LocalMenuFocus provides menu) { Content(app, navigator, holder, depths, isFull, child.isOn, openWindow) } }
+                Box(Modifier.weight(1f).fillMaxWidth().onPreviewKeyEvent { if (it.key == Key.DirectionLeft) leftAt = SystemClock.uptimeMillis(); false }.onFocusChanged { if (it.hasFocus) menu.place = navigator.tab to navigator.page }) { CompositionLocalProvider(LocalMenuFocus provides menu) { Content(app, navigator, holder, depths, isFull, child.isOn, openWindow) } }
                 if (!isFull && !child.isOn && radio.station != null) RadioBar(app, radio, endsAtBottom = isWide)
                 if (!isWide && !isFull && !child.isOn) NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainerLow) {
                     for (tab in tabs) NavigationBarItem(

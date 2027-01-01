@@ -55,6 +55,10 @@ class MenuFocus {
     var holds = false
     /** Menüden sayfaya her geçişte artar, sayfa kumandayı o zaman alır. */
     var entries by mutableStateOf(0)
+    /** Kumandanın menüden önce durduğu sayfa, kumanda menüdeyken boştur. */
+    var place: Any? = null
+    /** Üstünde durulan kart liste yenilenince kalktı, sayfanın ilk kartı kumandayı alır. */
+    var isLost = false
 }
 
 val LocalMenuFocus = staticCompositionLocalOf { MenuFocus() }
@@ -74,6 +78,12 @@ fun Modifier.tvFocus(shape: Shape = CardShape, first: Boolean = false) = compose
     var isFocused by remember { mutableStateOf(false) }
     LaunchedEffect(page, first, menu.entries) {
         if (page == null || menu.holds) return@LaunchedEffect
+        if (first && menu.isLost) {
+            menu.isLost = false
+            page.wanted = null
+            runCatching { requester.requestFocus() }
+            return@LaunchedEffect
+        }
         // Son durulan yer artık yoksa (ilk hesap eklenince "Hesap ekle" düğmesi gibi) yine ilk yerden başlanır.
         if (first && page.wanted != null && page.wanted != id) {
             delay(500)

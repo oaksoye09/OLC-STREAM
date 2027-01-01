@@ -286,7 +286,10 @@ fun PlayerFrame(
         if (isFull && options.pauseInfo && state.status == Status.Paused && !isInControls) PauseInfo(app, state, programme, Modifier.align(Alignment.CenterStart))
         val target by playback.target.collectAsStateWithLifecycle()
         target?.let { Text("${it.displayName ?: it.name} üzerinde oynuyor", Modifier.padding(top = 120.dp), color = Color.White) }
-        if (state.status == Status.Loading) CircularProgressIndicator(color = Color.White)
+        if (state.status == Status.Loading) {
+            CircularProgressIndicator(color = Color.White)
+            state.slow?.let { Text(if (state.sources.size > 1) "$it\nSeçeneklerden başka sürümünü deneyebilirsin." else it, Modifier.padding(top = 110.dp), color = Color.White, fontSize = 14.sp, textAlign = TextAlign.Center) }
+        }
         if (state.status == Status.Failed) Column(
             Modifier.padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(state.message.orEmpty(), color = Color.White, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)

@@ -69,6 +69,7 @@ import com.olcayaksoy01.olcstream.data.TextPlace
 import com.olcayaksoy01.olcstream.data.TextSize
 import com.olcayaksoy01.olcstream.data.TextTint
 import com.olcayaksoy01.olcstream.data.TextWeight
+import com.olcayaksoy01.olcstream.isSmall
 import com.olcayaksoy01.olcstream.player.MpvEngine
 import com.olcayaksoy01.olcstream.player.PictureFit
 import com.olcayaksoy01.olcstream.player.PlayState
@@ -213,6 +214,7 @@ fun EnhanceOptions(app: OlcStreamApp, engine: String? = null) {
     val options by app.library.options.collectAsStateWithLifecycle()
     val plan = options.enhance
     fun set(change: Enhance.() -> Enhance) = app.library.updateOptions { it.copy(enhance = it.enhance.change()) }
+    if (LocalContext.current.isSmall) Hint("Bu cihazın ekran kartı zayıf, açıkken film takılabilir. Takılırsa kapat.")
     SwitchRow("Olc Enhance", plan.isOn) { set { copy(isOn = it) } }
     if (plan.isOn) {
         Choices("Renk iyileştirme", PictureColor.entries, plan.color, { it.title }) { set { copy(color = it) } }

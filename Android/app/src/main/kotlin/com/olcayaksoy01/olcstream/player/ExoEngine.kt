@@ -49,11 +49,13 @@ class ExoEngine(private val context: Context, private val listener: Engine.Liste
                 // Yayınların çoğunda anahtar kare seyrektir, ilk görüntü beklenmeden gelsin.
                 DefaultExtractorsFactory().setTsExtractorFlags(DefaultTsPayloadReaderFactory.FLAG_ALLOW_NON_IDR_KEYFRAMES).setConstantBitrateSeekingEnabled(true)))
         .setLoadControl(DefaultLoadControl.Builder().run {
+            // Düşük gecikme yalnızca açılışı hızlandırır. Ön bellek yine dolar, yoksa zayıf Wi-Fi'da film sık sık bekler.
             val wait = options.stability.seconds * 1000
+            val rest = if (context.isSmall) 5_000 else 2_500
             when {
                 wait >= 10_000 -> setBufferDurationsMs(maxOf(30_000, wait), 90_000, wait, wait)
-                options.stability == Stability.Low -> setBufferDurationsMs(5_000, 20_000, 500, 1_000)
-                else -> setBufferDurationsMs(15_000, 50_000, 1_000, 2_500)
+                options.stability == Stability.Low -> setBufferDurationsMs(30_000, 60_000, 500, rest)
+                else -> setBufferDurationsMs(30_000, 60_000, 1_000, rest)
             }
             // Varsayılan ön bellek 130 MB'a çıkar, küçük televizyonda uygulamanın bütün belleği o kadardır.
             if (context.isSmall) setTargetBufferBytes(28 shl 20).setPrioritizeTimeOverSizeThresholds(false)

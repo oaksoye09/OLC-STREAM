@@ -45,6 +45,8 @@ data class PlayState(
     /** Ses ve altyazı listesi değişince artar. */
     val tracks: Int = 0,
     val message: String? = null,
+    /** Uzun süren beklemenin nedeni, halkanın altında yazar. */
+    val slow: String? = null,
     /** Jenerik, özet ve bitiş yazıları. */
     val skips: List<SkipSpan> = emptyList(),
     /** Uzun aradan sonra açılan bölümden öncekinin özeti gösterilir. */
@@ -212,7 +214,7 @@ class Playback(private val context: Context, private val library: Library, find:
         }
         waitingSince = now()
         playingSince = 0
-        mutableState.update { it.copy(status = Status.Loading, source = plan?.source ?: 0, resolution = "", message = null) }
+        mutableState.update { it.copy(status = Status.Loading, source = plan?.source ?: 0, resolution = "", message = null, slow = null) }
         opening?.cancel()
         opening = scope.launch {
             // Önceki bağlantı kapanmadan yenisi açılırsa tek bağlantılık hesap yayını vermez.
@@ -333,7 +335,7 @@ class Playback(private val context: Context, private val library: Library, find:
                 playingSince = now()
                 if (state.value.isLive && !state.value.isFree) record { it.opening((now() - openedAt) / 1000.0) }
             }
-            mutableState.update { if (it.status == Status.Loading) it.copy(status = Status.Playing, hasStarted = true, resolution = engine?.resolution.orEmpty()) else it }
+            mutableState.update { if (it.status == Status.Loading) it.copy(slow = null, status = Status.Playing, hasStarted = true, resolution = engine?.resolution.orEmpty()) else it }
         }
 
         override fun onBuffering() {
@@ -502,6 +504,12 @@ class Playback(private val context: Context, private val library: Library, find:
     /** Zayıf televizyonda video çipinin ilk karesi geç gelir. Erken vazgeçilirse film VLC'ye düşer ve işlemciyle çözülüp donar. */
     private val patience = if (context.isSmall) 9_000L..14_000L else 2_500L..6_000L
 
+    private var countedFrom = 0L
+    private var countedBytes = 0L
+    private var patienceLeft = 4
+    /** Uygulamanın indirdiği toplam, hangi oynatıcı olursa olsun. */
+    private fun received() = android.net.TrafficStats.getUidRxBytes(android.os.Process.myUid()).coerceAtLeast(0)
+
     private fun tick() {
         ticking?.cancel()
         ticking = scope.launch {
@@ -523,7 +531,21 @@ class Playback(private val context: Context, private val library: Library, find:
                 if (++ticks % 20 == 0) saveProgress()
                 if (ticks % 20 == 0 && state.value.status == Status.Playing) onWatch(state.value, mutableTime.value.first, mutableTime.value.second)
                 val limit = if (state.value.isLive) 12_000 else 30_000
-                if (waitingSince > 0 && now() - waitingSince > limit) {
+                if (waitingSince == 0L || waitingSince != countedFrom) { countedFrom = waitingSince; countedBytes = received(); patienceLeft = if (waitingSince == 0L) 4 else patienceLeft }
+                val waited = now() - waitingSince
+                if (waitingSince > 0 && !state.value.isLive && waited > 8_000 && ticks % 4 == 0) {
+                    val speed = (received() - countedBytes) * 8 / 1000.0 / waited
+                    mutableState.update { it.copy(slow = if (speed > 0.1) "İnternet bu video için yavaş: %.1f Mbit/sn".format(java.util.Locale.forLanguageTag("tr"), speed) else "Sunucudan veri gelmiyor") }
+                }
+                // Veri geldiği sürece oynatıcı değişmez, yoksa inen kısım atılır ve film hiç açılmaz.
+                if (waitingSince > 0 && waited > limit && !state.value.isLive && received() - countedBytes > 500_000 && patienceLeft > 0) {
+                    patienceLeft--
+                    waitingSince = now()
+                    countedFrom = waitingSince
+                    countedBytes = received()
+                    continue
+                }
+                if (waitingSince > 0 && waited > limit) {
                     waitingSince = now()
                     if (state.value.hasStarted && restarts == 0) restart() else tryNext(Failure.Refused)
                 }
