@@ -154,6 +154,8 @@ struct DemoRoot: View {
             PlayerSettingsView(
                 about: PlayingTitle(title: "Film", info: Self.sampleTitle), subtitles: OnlineSubtitles(), embedded: nil,
                 badges: ["4K", "HDR10", "Dolby Atmos"], choices: [], stream: .constant(nil), speed: .constant(1))
+        case "profiller": NavigationStack { ProfilesView() }
+        case "profil-sec": ProfileChooser()
         case "takvim": NavigationStack { CalendarView() }
         case "favoriler": NavigationStack { CollectionView() }
         case "ucretsiz-film": NavigationStack { FreeFilmsView(group: FreeFilms.groups[0]) }

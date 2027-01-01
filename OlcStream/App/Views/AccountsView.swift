@@ -31,6 +31,11 @@ struct AccountsView: View {
                     NavigationLink { CategorySettingsView() } label: {
                         Label("Kategoriler", systemImage: "square.grid.2x2")
                     }
+                    NavigationLink { ProfilesView() } label: {
+                        LabeledContent { Text(Profiles.shared.active.name).lineLimit(1) } label: {
+                            Label("Profiller", systemImage: "person.crop.circle")
+                        }
+                    }
                     NavigationLink { ChildModeSettings() } label: {
                         Label("Çocuk modu", systemImage: "figure.and.child.holdinghands")
                     }
