@@ -66,11 +66,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Popup
-import androidx.compose.ui.window.PopupProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.olcayaksoy01.olcstream.OlcStreamApp
 import com.olcayaksoy01.olcstream.core.AlertSettings
@@ -386,7 +383,7 @@ fun NewContentSheet(app: OlcStreamApp, navigator: Navigator) {
     if (LocalIsTv.current) {
         // Pencere kumandanın tuşlarını yutardı. Yeniler zaten ana sayfada durduğu için kısa bir bildirim yeter.
         LaunchedEffect(found) { delay(8_000); close() }
-        Popup(Alignment.TopCenter, IntOffset(0, 40), properties = PopupProperties(focusable = false)) {
+        Box(Modifier.fillMaxSize().padding(top = 20.dp), Alignment.TopCenter) {
             Surface(shape = CardShape, color = MaterialTheme.colorScheme.primaryContainer, shadowElevation = 8.dp) {
                 Column(Modifier.widthIn(max = 560.dp).padding(horizontal = 24.dp, vertical = 12.dp)) {
                     Text("${found.films + found.series} yeni içerik eklendi", fontWeight = FontWeight.Bold)

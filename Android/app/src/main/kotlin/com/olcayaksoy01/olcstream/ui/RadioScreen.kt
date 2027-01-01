@@ -124,11 +124,14 @@ fun RadioScreen(app: OlcStreamApp) {
     }
     DisposableEffect(Unit) { onDispose { if (app.radio.isAutomatic) app.radio.stop() } }
     Column(Modifier.fillMaxSize()) {
-        TopBar("Radyo") { SleepButton(app); PaceButton(app, CardSection.Radio) }
+        // Kumanda yazı kutusuna gelince klavye açılır, düğmeler onun üstünde kalırsa onlara gidilemez.
+        val isTv = LocalIsTv.current
+        TopBar("Radyo") { if (!isTv) { SleepButton(app); PaceButton(app, CardSection.Radio) } }
         OutlinedTextField(
             query, { query = it }, Modifier.fillMaxWidth().padding(horizontal = 16.dp).leavesWithArrows(), placeholder = { Text("Radyo ara") }, singleLine = true, shape = CardShape,
             trailingIcon = { if (query.isNotEmpty()) BarButton(Icons.Rounded.Clear, "Temizle") { query = "" } })
-        LazyRow(contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        LazyRow(contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (isTv) item("sureler") { Row { SleepButton(app); PaceButton(app, CardSection.Radio) } }
             items(RadioList.entries) { FilterChip(it == list && query.isBlank(), { query = ""; list = it }, { Text(it.title) }, Modifier.tvFocus(ChipShape, first = it == list)) }
         }
         when {

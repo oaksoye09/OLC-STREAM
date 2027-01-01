@@ -513,7 +513,7 @@ def paces_open():
     press(DOWN); first = on("."); time.sleep(25); second = focused(); shot("tv-gecis-sonrasi")
     assert first != second, f"Kart kendiliğinden geçmedi: {first!r}"
     print("✓ kart geçti:", first, "→", second)
-    go(LEFT, "^(Ana sayfa|Film)$", 25); go(DOWN, "^Radyo"); time.sleep(3); press(RIGHT); time.sleep(1); go(UP, "Uyku|Geçiş", 5); go(LEFT, "^Uyku", 3); press(OK)
+    go(LEFT, "^(Ana sayfa|Film)$", 25); go(DOWN, "^Radyo"); time.sleep(3); press(RIGHT); time.sleep(1); go(LEFT, "^Uyku", 5); press(OK)
     on("Kapalı"); press(DOWN); on("^15 dakika"); shot("tv-uyku"); press(OK); print("✓ uyku zamanlayıcısı:", on(r"Uyku zamanlayıcısı: \d\d:\d\d")); shot("tv-radyo-dugmeler")
 
 

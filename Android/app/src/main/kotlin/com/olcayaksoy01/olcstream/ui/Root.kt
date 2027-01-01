@@ -150,7 +150,6 @@ fun Root(app: OlcStreamApp, navigator: Navigator, isInWindow: Boolean, openWindo
         if (radio.station != null && Build.VERSION.SDK_INT >= 33) askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
     }
 
-    if (!child.isOn && !isFull) NewContentSheet(app, navigator)
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         val isWide = configuration.screenWidthDp >= 700 && !(isPhone && !isLandscape)
         // Televizyonların bir kısmı görüntünün kenarlarını keser. Boşluk sonradan kaldırılınca Android 11'de görüntü eski boşluk
@@ -174,6 +173,8 @@ fun Root(app: OlcStreamApp, navigator: Navigator, isInWindow: Boolean, openWindo
             }
         } }
     }
+    // Sayfanın üstüne çizilsin diye sonda durur.
+    if (!child.isOn && !isFull) NewContentSheet(app, navigator)
 }
 
 @Composable
