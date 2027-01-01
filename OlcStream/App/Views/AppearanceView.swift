@@ -5,7 +5,8 @@ import SwiftUI
 struct AppearanceView: View {
     @AppStorage(AppColor.iconKey) private var icon = AppColor.purple
     @AppStorage(IconTheme.storageKey) private var theme = ""
-    @AppStorage(IconChange.storageKey) private var change = IconChange.initial
+    @AppStorage(IconChange.storageKey) private var change = IconChange.random
+    @AppStorage(AppColor.dailyKey) private var changes = false
     @AppStorage(IconChange.hoursKey) private var hours = IconChange.defaultHours
     @AppStorage(AppColor.menuKey) private var menu = ""
     @AppStorage(ColorMode.storageKey) private var mode = ColorMode.system
@@ -25,7 +26,7 @@ struct AppearanceView: View {
                 Picker("Dizi bölümleri", selection: $episodes) { ForEach(EpisodeLayout.allCases) { Text($0.name).tag($0) } }
             }
             Section {
-                NavigationLink { AppIconView() } label: { LabeledContent("Uygulama simgesi", value: change == .off ? iconName : change.name) }
+                NavigationLink { AppIconView() } label: { LabeledContent("Uygulama simgesi", value: changes ? change.name : iconName) }
             }
             Section {
                 Picker("Menü rengi", selection: $menu) {
@@ -50,15 +51,17 @@ struct AppIconView: View {
     @AppStorage(AppColor.iconKey) private var icon = AppColor.purple
     @AppStorage(IconTheme.storageKey) private var theme = ""
     @AppStorage(AppColor.alwaysDarkKey) private var alwaysDark = false
-    @AppStorage(IconChange.storageKey) private var change = IconChange.initial
+    @AppStorage(IconChange.storageKey) private var change = IconChange.random
+    @AppStorage(AppColor.dailyKey) private var changes = false
     @AppStorage(IconChange.hoursKey) private var hours = IconChange.defaultHours
     @AppStorage(IconGroup.skippedKey) private var skipped = ""
 
     var body: some View {
         List {
             Section {
-                Picker("Simge değişimi", selection: $change) { ForEach(IconChange.allCases) { Text($0.name).tag($0) } }
-                if change != .off {
+                Toggle("Simge kendiliğinden değişsin", isOn: $changes)
+                if changes {
+                    Picker("Simge değişimi", selection: $change) { ForEach(IconChange.allCases) { Text($0.name).tag($0) } }
                     Picker("Süre", selection: $hours) {
                         ForEach(IconPace.hourChoices, id: \.self) { Text(IconChange.title(hours: $0)).tag($0) }
                     }
@@ -95,7 +98,7 @@ struct AppIconView: View {
     }
 
     private var changeNote: String {
-        if change == .off { return "Simge sen değiştirene kadar aynı kalır." }
+        if !changes { return "Simge sen değiştirene kadar aynı kalır." }
         return "Yalnızca açık olan kategorilerden seçilir. Süre dolunca simge, uygulamadan ilk çıkışında değişir. iPhone o anda izin vermezse bir sonraki açışında değişir."
     }
 
