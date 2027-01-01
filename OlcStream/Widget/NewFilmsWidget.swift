@@ -8,6 +8,7 @@ import WidgetKit
 @main
 struct OlcStreamWidgets: WidgetBundle {
     var body: some Widget {
+        // Ekleme listesinde de bu sırayla durur: film ve dizi, hava, radyo, takvim ve kısayollar, en sonda maç.
         AccountFilmsWidget()
         AccountSeriesWidget()
         ContinueWidget()
