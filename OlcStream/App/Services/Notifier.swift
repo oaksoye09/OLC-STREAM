@@ -584,7 +584,8 @@ final class Notifier {
 
     /// Ne zaman çalışacağına iOS karar verir, uygulama sık kullanılıyorsa daha sık çalışır.
     func planRefresh() {
-        guard isEnabled else { return BGTaskScheduler.shared.cancelAllTaskRequests() }
+        // Yeni içerik penceresi açılışta hazır olsun diye bildirimler kapalıyken de yenilenir.
+        guard isEnabled || WaitingContent.isEnabled else { return BGTaskScheduler.shared.cancelAllTaskRequests() }
         let request = BGAppRefreshTaskRequest(identifier: Self.refreshTask)
         request.earliestBeginDate = Date(timeIntervalSinceNow: 4 * 60 * 60)
         try? BGTaskScheduler.shared.submit(request)
@@ -592,8 +593,9 @@ final class Notifier {
 
     func refreshInBackground(_ model: AppModel) async {
         planRefresh()
-        guard isEnabled else { return }
+        guard isEnabled || WaitingContent.isEnabled else { return }
         for kind in [MediaKind.movie, .series] where model.supports(kind) { await model.load(kind) }
+        await WaitingContent.collect(from: model)
         await check(model)
     }
 }

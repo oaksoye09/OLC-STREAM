@@ -16,6 +16,8 @@ struct OpeningScene: ViewModifier {
     }()
 
     private static let newFilm = OpeningFilm.takeNext()
+    /// Sahne bitti ya da hiç gösterilmedi. Yeni içerik penceresi sahnenin üstüne açılmaz.
+    private(set) static var isOver = false
 
     @Environment(AppModel.self) private var model
     @Environment(WeatherModel.self) private var weather
@@ -59,6 +61,7 @@ struct OpeningScene: ViewModifier {
                 }
             }
         }
+        .onAppear { if !isEnabled || reduceMotion { Self.isOver = true } }
         .task(id: model.lastRefresh) {
             guard isEnabled, model.lastRefresh != nil else { return }
             // Açılışı yavaşlatmasın diye listeler geldikten sonra hazırlanır.
@@ -79,6 +82,7 @@ struct OpeningScene: ViewModifier {
     }
 
     private func finish() {
+        Self.isOver = true
         withAnimation(.easeOut(duration: 0.35)) { isFinished = true }
     }
 }
