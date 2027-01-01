@@ -327,7 +327,7 @@ private fun SuggestionsScreen(app: OlcStreamApp, navigator: Navigator) {
     val picks: List<MediaItem> = remember(kind, genre, round, catalog) {
         val watched = app.library.progress.value.mapTo(HashSet()) { it.item.id }
         val all = catalog.genres.firstOrNull { it.id == genre }?.items ?: catalog.sections.filter { !it.title.isAdultCategory }.flatMap { it.items }
-        all.filter { it.id !in watched && it.artwork != null }.shuffled().distinctBy { it.id }.take(12)
+        all.filter { it.id !in watched }.let { list -> list.filter { it.artwork != null }.ifEmpty { list } }.shuffled().distinctBy { it.id }.take(12)
     }
     Column(Modifier.fillMaxSize()) {
         TopBar("Ne izlesem?", navigator::back)

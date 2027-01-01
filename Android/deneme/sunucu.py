@@ -3,10 +3,12 @@
 Her hesabın tek bağlantı hakkı vardır: eski yayın kapanmadan yenisi istenirse 403 döner.
 """
 import json
+import struct
 import subprocess
 import sys
 import threading
 import time
+import zlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
@@ -67,6 +69,8 @@ class Handler(BaseHTTPRequestHandler):
         address = urlparse(self.path)
         if address.path == "/player_api.php":
             return self.answer(self.api({key: value[0] for key, value in parse_qs(address.query).items()}))
+        if address.path.startswith("/afis/"):
+            return self.poster(int(address.path.split("/")[2].split(".")[0]))
         parts = address.path.strip("/").split("/")
         if len(parts) != 4:
             return self.refuse(404)
@@ -90,11 +94,11 @@ class Handler(BaseHTTPRequestHandler):
                 return [{"category_id": "7", "category_name": "Bilim Kurgu Filmleri"}]
             case "get_vod_streams":
                 films = [(1, "Deneme Filmi (2021)", "mp4"), (2, "Dolby Filmi (2022) 4K", "mkv")] + [(100 + i, f"Film {i} (20{i % 20 + 10:02})", "mp4") for i in range(40)]
-                return [{"stream_id": i, "name": name, "category_id": "7", "container_extension": ext, "added": str(now - i * 1000)} for i, name, ext in films]
+                return [{"stream_id": i, "name": name, "category_id": "7", "container_extension": ext, "added": str(now - i * 1000), "stream_icon": f"http://{self.headers['Host']}/afis/{i}.png"} for i, name, ext in films]
             case "get_series_categories":
                 return [{"category_id": "9", "category_name": "Yerli Diziler"}]
             case "get_series":
-                return [{"series_id": 1, "name": "Deneme Dizisi", "category_id": "9", "genre": "Dram", "last_modified": str(now), "cover": ""}]
+                return [{"series_id": 1, "name": "Deneme Dizisi", "category_id": "9", "genre": "Dram", "last_modified": str(now), "cover": f"http://{self.headers['Host']}/afis/77.png"}]
             case "get_vod_info":
                 return {"info": {"plot": "Deneme için üretilmiş bir video.", "genre": "Bilim Kurgu", "duration": "00:01:30", "cast": "Renkli Çubuklar"}}
             case "get_series_info":
@@ -129,6 +133,18 @@ class Handler(BaseHTTPRequestHandler):
             process.kill()
             process.wait()
             busy[user] = False
+
+    def poster(self, number):
+        """Numaraya göre renkli, 200x300 bir PNG."""
+        color = [(number * step) % 200 + 30 for step in (67, 131, 29)]
+        rows = b"".join(b"\0" + bytes(part * (400 - y) // 400 for part in color) * 200 for y in range(300))
+        chunk = lambda name, data: struct.pack(">I", len(data)) + name + data + struct.pack(">I", zlib.crc32(name + data))
+        data = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", 200, 300, 8, 2, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b"")
+        self.send_response(200)
+        self.send_header("Content-Type", "image/png")
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
 
     def file(self, path):
         size = path.stat().st_size

@@ -213,8 +213,8 @@ def widget_steps():
     time.sleep(6); alive("widget'lar")
     print("✓ widget eklendi:", len(added), added)
     shell("input", "keyevent", "3"); time.sleep(3)
-    for page in range(6):
-        shot(f"widget-{page + 1}"); shell("input", "swipe", "950", "900", "100", "900", "200"); time.sleep(1.5)
+    for page in range(9):
+        shot(f"widget-{page + 1}"); shell("input", "swipe", "900", "1400", "150", "1400", "350"); time.sleep(2)
     start(); time.sleep(2)
 
 
@@ -238,7 +238,9 @@ def backup_steps():
     assert not [n for n in nodes() if n[0] == "Yazlik"], "Hesap silinmedi"
     open_row("^Yedeği yükle"); open_row("^Başka telefondan"); send_backup(data)
     open_row("^Yedeğin parolası"); hide_keyboard()
-    write(0, "parola123"); open_row("^Yedeği yükle$"); time.sleep(15)
+    write(0, "parola123")
+    # Başlık da aynı yazı, düğme onun altında.
+    shell("input", "tap", *map(str, [center(n[2]) for n in nodes() if n[0] == "Yedeği yükle"][-1])); time.sleep(15)
     start(); find("Yeni eklenen filmler|Favori|İzlemeye", 60); tap("^Ayarlar$"); find("^Yazlik$", 20); shot("yedek-yuklendi")
     print("✓ yedek geri yüklendi, silinen hesap döndü")
     back()
@@ -349,7 +351,7 @@ def series_steps():
 
 def home_steps():
     tap("^Ana sayfa$"); find("İzlemeye devam et"); shot("ana-sayfa-devam")
-    tap("^Ara$"); write(0, "deneme"); find("^Kanallar$"); shot("arama"); shell("input", "swipe", "500", "1500", "500", "400", "400"); find("^Deneme Spor")
+    tap("^Ara$"); write(0, "deneme"); find("^Filmler$"); shot("arama"); scroll_to("^Kanallar$"); scroll_to("^Deneme Spor")
     time.sleep(0.5)
     if not [n for n in nodes() if "Ana sayfa" in n[0]]: shell("input", "keyevent", "4")
     tap("^Keşfet$"); open_row("^Radyo$")
@@ -447,7 +449,7 @@ def tv_steps():
     press(OK)
     print("✓ aşağı oku sonraki kanala geçti:", find("Ev.*VLC", 30)[0])
     on("Duraklat"); press(RIGHT); on("Sonraki kanal"); shot("tv-dugmeler")
-    press(UP); go(RIGHT, "Seçenekler", 4); press(OK); on("Altyazı: Kapalı"); go(DOWN, "Sığdır", 4); shot("tv-secenekler")
+    press(UP); go(RIGHT, "Seçenekler", 4); press(OK); on("Altyazı: Kapalı"); go(DOWN, "Sığdır|Kırp|Uzat|16:9|4:3", 4); go(LEFT, "Sığdır", 5); shot("tv-secenekler")
     press(BACK); time.sleep(9)
     press(BACK)
     print("✓ geri tuşuyla listeye dönüldü, kumanda:", on("Deneme MPEG2"))
