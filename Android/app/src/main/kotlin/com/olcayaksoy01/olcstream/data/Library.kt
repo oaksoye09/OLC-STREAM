@@ -90,6 +90,7 @@ enum class PosterSize(val title: String, val phone: String, val width: Int) { Sm
 data class Look(
     val text: TextStyle = TextStyle.Standard, val scale: TextScale = TextScale.Medium, val posters: PosterSize = PosterSize.Medium, val episodesAcross: Boolean = false,
     val icon: String = "mor", val iconAlwaysDark: Boolean = false, val shufflesIcon: Boolean = false, val skippedIcons: Set<String> = emptySet(), val iconDay: Long = 0,
+    /** Televizyonda: iPhone'daki "Televizyona gönder" listesinde görünür. */ val receives: Boolean = true,
     val opensWithFilm: Boolean = true, val showsGenres: Boolean = true, val clock: Boolean = true, val playerWeather: Boolean = true, val radioEverywhere: Boolean = true,
 ) {
     /** Seçilen simgenin kendisi, "her zaman koyu" açıksa koyu hâli. */

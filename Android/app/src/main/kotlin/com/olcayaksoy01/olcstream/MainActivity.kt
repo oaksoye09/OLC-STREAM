@@ -100,6 +100,7 @@ class MainActivity : ComponentActivity() {
         super.onStart()
         app.playback.enterForeground()
         app.library.refreshIfStale()
+        if ((app.library.settings.value.isTv ?: isTelevision) && app.library.look.value.receives) app.receiver.start()
     }
 
     override fun onStop() {
@@ -108,6 +109,7 @@ class MainActivity : ComponentActivity() {
         if (!isChangingConfigurations) {
             app.playback.enterBackground()
             app.preview.stop()
+            if (app.library.settings.value.isTv ?: isTelevision) app.receiver.close()
             AppIcon.leave(app)
             app.backup.refreshIfOn()
         }

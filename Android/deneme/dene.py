@@ -467,6 +467,36 @@ def go(key, pattern, limit=8):
     on(pattern, 2)
 
 
+def phone_sends():
+    """iPhone'daki "Televizyona gönder"in yaptığını yapar: duyurulan alıcıya bağlanıp yayın açtırır."""
+    import json, socket, ssl, struct
+    end = time.time() + 40
+    while not (ports := re.findall(r"Alıcı hazır: (\d+)", adb("logcat", "-d", "-s", "OlcStream").decode(errors="replace"))):
+        assert time.time() < end, "Televizyon kendini ağda duyurmadı"
+        time.sleep(2)
+    adb("forward", "tcp:9009", "tcp:" + ports[-1]); adb("reverse", "tcp:8081", "tcp:8080")
+    trust = ssl.create_default_context(); trust.check_hostname = False; trust.verify_mode = ssl.CERT_NONE
+    with trust.wrap_socket(socket.create_connection(("127.0.0.1", 9009), 15)) as phone:
+        def field(number, text): return bytes([number << 3 | 2]) + (bytes([len(text) & 127 | 128, len(text) >> 7]) if len(text) > 127 else bytes([len(text)])) + text
+        def read(size):
+            data = b""
+            while len(data) < size:
+                part = phone.recv(size - len(data)); assert part, "Televizyon bağlantıyı kesti"; data += part
+            return data
+        def ask(space, to, **message):
+            data = b"\x08\0" + field(2, b"sender-1") + field(3, to) + field(4, b"urn:x-cast:com.google.cast." + space) + b"\x28\0" + field(6, json.dumps(message).encode())
+            phone.sendall(struct.pack(">I", len(data)) + data)
+            return read(struct.unpack(">I", read(4))[0]).decode(errors="replace")
+        assert "CC1AD845" in ask(b"receiver", b"receiver-0", type="LAUNCH", appId="CC1AD845", requestId=1)
+        answer = ask(b"media", b"olcstream-1", type="LOAD", requestId=2, media={"contentId": "http://127.0.0.1:8081/live/ali/gizli/1.ts", "streamType": "LIVE", "metadata": {"title": "Telefondan gelen"}})
+        end = time.time() + 30
+        while "PLAYING" not in answer:
+            assert time.time() < end, "Telefonun gönderdiği yayın açılmadı: " + answer[-300:]
+            time.sleep(1); answer = ask(b"media", b"olcstream-1", type="GET_STATUS", requestId=3)
+        time.sleep(3); shot("tv-telefondan")
+    print("✓ telefondan gönderilen yayın açıldı")
+
+
 def tv_steps():
     """Dokunmadan, yalnızca kumandanın tuşlarıyla."""
     shell("am", "start", "-W", "-n", f"{PACKAGE}/.MainActivity")
@@ -516,6 +546,7 @@ def tv_steps():
     for part in range(4): shot(f"tv-acilis-{part + 1}"); time.sleep(0.3)
     shell("settings", "put", "global", "animator_duration_scale", "0")
     find("Ne izlemeli", 10); shot("tv-yeniden"); alive("yeniden açılış"); print("✓ yeniden açıldı")
+    phone_sends()
 
 
 adb("install", "-r", sys.argv[1])

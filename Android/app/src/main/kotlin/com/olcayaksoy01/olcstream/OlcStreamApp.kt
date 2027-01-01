@@ -53,6 +53,7 @@ class OlcStreamApp : Application(), SingletonImageLoader.Factory {
     val notifier by lazy { Notifier(this) }
     val downloads by lazy { Downloads(this, library) }
     val backup by lazy { BackupStore(this) }
+    val receiver by lazy { com.olcayaksoy01.olcstream.data.TvReceiver(this) }
     val preview by lazy { Preview(this) }
     val songs by lazy { StationSongs() }
     val platformIcons by lazy { PlatformIcons(this) }
