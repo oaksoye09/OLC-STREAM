@@ -2,6 +2,7 @@ package com.olcayaksoy01.olcstream.data
 import com.olcayaksoy01.olcstream.core.CardPace
 import com.olcayaksoy01.olcstream.core.CardSection
 import com.olcayaksoy01.olcstream.core.Recents
+import com.olcayaksoy01.olcstream.player.Outside
 import kotlinx.serialization.Serializable
 
 enum class Stability(val title: String, val seconds: Int) { Low("Düşük gecikme", 1), Normal("Normal", 0), High("Yüksek (10 sn)", 10), Highest("En yüksek (30 sn)", 30) }
@@ -50,7 +51,7 @@ enum class InfoBar(val title: String) { Simple("Sade"), Flow("Akış"), Corner("
 @Serializable
 data class PlayOptions(
     val stability: Stability = Stability.Normal, val decoder: Decoder = Decoder.Automatic, val deinterlaces: Boolean = false, val hlsFirst: Boolean = false,
-    /** Film ve diziler yüklü bu uygulamayla açılır (paket adı), boşsa burada. */ val outside: String = "",
+    /** Film ve diziler yüklü bu uygulamayla açılır (paket adı), boşsa yalnızca burada. */ val outside: String = Outside.AUTOMATIC,
     /** Kanal açılırken biriktirilen saniye, 0 kararlılığa bırakır. */ val startBuffer: Int = 0,
     val skip: Int = 10, val hideAfter: Int = 4, val opening: LiveOpening = LiveOpening.Home, val lastSection: String? = null,
     /** Ekran kilitlenince veya uygulamadan çıkınca ses sürsün. */

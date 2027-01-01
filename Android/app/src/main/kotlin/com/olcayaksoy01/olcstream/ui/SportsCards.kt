@@ -260,8 +260,8 @@ private fun SmallCard(state: SportsState, match: SportsMatch) = Column(Modifier.
         Sides(match, 38)
         Box(Modifier.height(2.dp))
     }
-    Text(match.title, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-    Text(match.league, fontSize = 12.sp, maxLines = 1, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Text(match.title, Modifier.padding(horizontal = 6.dp), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    Text(match.league, Modifier.padding(start = 6.dp, end = 6.dp, bottom = 5.dp), fontSize = 12.sp, maxLines = 1, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 @Composable

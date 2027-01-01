@@ -192,9 +192,9 @@ fun Poster(item: MediaItem, modifier: Modifier = Modifier, progress: Float? = nu
                 progress = { progress }, Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(6.dp).height(4.dp), trackColor = Color.Black.copy(alpha = 0.5f), drawStopIndicator = {})
         }
         Text(
-            title.name, Modifier.padding(start = 2.dp, top = 6.dp), fontSize = 13.sp, lineHeight = 16.sp, maxLines = 2, minLines = 2, overflow = TextOverflow.Ellipsis)
+            title.name, Modifier.padding(start = 6.dp, top = 6.dp, end = 4.dp), fontSize = 13.sp, lineHeight = 16.sp, maxLines = 2, minLines = 2, overflow = TextOverflow.Ellipsis)
         val detail = subtitle ?: title.year?.toString()
-        Text(detail.orEmpty(), Modifier.padding(start = 2.dp, bottom = 4.dp), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+        Text(detail.orEmpty(), Modifier.padding(start = 6.dp, end = 4.dp, bottom = 5.dp), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
     }
 }
 

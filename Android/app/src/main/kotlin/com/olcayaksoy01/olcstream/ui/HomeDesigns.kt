@@ -414,11 +414,11 @@ fun <T> DesignPicker(title: String, footer: String, designs: List<T>, chosen: T,
                 val isChosen = design == chosen
                 Column(Modifier.tap(BoxShape, first = index == 0) { choose(design) }.semantics { selected = isChosen }.padding(4.dp), Arrangement.spacedBy(5.dp)) {
                     Box(Modifier.fillMaxWidth().aspectRatio(1.1f).clip(RoundedCornerShape(18.dp)).border(if (isChosen) 3.dp else 1.dp, if (isChosen) colors.primary else colors.outlineVariant, RoundedCornerShape(18.dp))) { sketch(design) }
-                    Row(Modifier.padding(top = 4.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
+                    Row(Modifier.padding(start = 8.dp, top = 4.dp, end = 8.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
                         if (isChosen) Icon(Icons.Rounded.CheckCircle, "Seçili", Modifier.size(20.dp), tint = colors.primary)
                         Text(name(design), fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
                     }
-                    Text(note(design), fontSize = 14.sp, lineHeight = 18.sp, color = colors.onSurfaceVariant)
+                    Text(note(design), Modifier.padding(start = 8.dp, end = 8.dp, bottom = 8.dp), fontSize = 14.sp, lineHeight = 18.sp, color = colors.onSurfaceVariant)
                 }
             }
             item(span = { GridItemSpan(maxLineSpan) }) { Hint(footer) }

@@ -72,6 +72,7 @@ import com.olcayaksoy01.olcstream.data.TextTint
 import com.olcayaksoy01.olcstream.data.TextWeight
 import com.olcayaksoy01.olcstream.isSmall
 import com.olcayaksoy01.olcstream.player.MpvEngine
+import com.olcayaksoy01.olcstream.player.Outside
 import com.olcayaksoy01.olcstream.player.PictureFit
 import com.olcayaksoy01.olcstream.player.PlayState
 import com.olcayaksoy01.olcstream.player.Playback
@@ -247,8 +248,8 @@ fun PlayersScreen(app: OlcStreamApp, navigator: Navigator) {
         Hint("Otomatik önce cihazın kendi oynatıcısını (ExoPlayer) dener, açamadığı yayını VLC ile açar. mpv en çok biçimi açar ve altyazıyı en iyi o gösterir. Android'in oynatıcısı en az belleği kullanır, kasan televizyonda onu dene.")
         val others = remember { app.playback.outside.players() }
         if (others.isNotEmpty()) {
-            Choices("Film ve dizileri şununla aç", listOf("") + others.map { it.app }, options.outside.takeIf { chosen -> others.any { it.app == chosen } } ?: "", { id -> others.firstOrNull { it.app == id }?.name ?: "Olc Stream" }) { set { copy(outside = it) } }
-            Hint("Cihazda yüklü oynatıcılar. Canlı kanallar hep burada açılır, onları yayın açıkken Seçenekler'den başka oynatıcıya verebilirsin.")
+            Choices("Film ve dizileri şununla aç", listOf(Outside.AUTOMATIC, "") + others.map { it.app }, options.outside.takeIf { chosen -> chosen.isEmpty() || others.any { it.app == chosen } } ?: Outside.AUTOMATIC, { id -> if (id == Outside.AUTOMATIC) "Otomatik" else others.firstOrNull { it.app == id }?.name ?: "Olc Stream" }) { set { copy(outside = it) } }
+            Hint("Otomatik önce Olc Stream'de açar, açamadığı filmi yüklü oynatıcıya verir. Canlı kanallar hep burada açılır, onları yayın açıkken Seçenekler'den başka oynatıcıya verebilirsin.")
         }
     }
 }

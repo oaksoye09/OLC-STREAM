@@ -74,6 +74,7 @@ import com.olcayaksoy01.olcstream.data.markKey
 import com.olcayaksoy01.olcstream.data.shownArtwork
 import com.olcayaksoy01.olcstream.data.shownName
 import com.olcayaksoy01.olcstream.data.shownTitle
+import com.olcayaksoy01.olcstream.player.Outside
 import java.util.UUID
 
 /** Film ve dizi sekmeleri: türler, ardından hesapların kategorileri, sağda sayılarıyla sade satırlar. */
@@ -341,7 +342,7 @@ private fun OutsideButton(app: OlcStreamApp, play: (String) -> Unit) {
     if (isOpen) AlertDialog({ isOpen = false }, title = { Text("Başka oynatıcıda aç") }, text = {
         CompositionLocalProvider(LocalPageFocus provides remember { PageFocus() }, LocalMenuFocus provides remember { MenuFocus() }) {
             Column(Modifier.verticalScroll(rememberScrollState())) {
-                val own = if (app.library.options.value.outside.isEmpty()) emptyList() else listOf("" to "Olc Stream")
+                val own = if (app.library.options.value.outside.let { it.isEmpty() || it == Outside.AUTOMATIC }) emptyList() else listOf("" to "Olc Stream")
                 (own + others.map { it.app to it.name }).forEachIndexed { index, (id, name) -> CountRow(name, null, first = index == 0) { isOpen = false; play(id) } }
             }
         }

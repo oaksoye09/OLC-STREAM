@@ -607,6 +607,8 @@ def designs_open():
         for _ in range(3):
             if re.search(f"(^|\\W){name}", focused()): break
             try: go(RIGHT, f"(^|\\W){name}", 5); break
+            except AssertionError: pass
+            try: go(LEFT, f"(^|\\W){name}", 2); break
             except AssertionError: press(DOWN)
         press(OK); time.sleep(0.5); shot("tv-tasarim-secim"); restart(); time.sleep(4); print("✓ tasarım:", name, "→", on(".")); shot("tv-tasarim-" + name)
         press(DOWN, DOWN); time.sleep(1); shot("tv-tasarim-" + name); alive("tasarım " + name)

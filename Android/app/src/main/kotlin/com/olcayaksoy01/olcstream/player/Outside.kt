@@ -50,6 +50,8 @@ class Outside(private val context: Context, private val library: Library) {
 
     companion object {
         private const val VLC = "org.videolan.vlc"
+        /** Önce bu uygulama, açamazsa yüklü oynatıcı. */
+        const val AUTOMATIC = "otomatik"
 
         /** Kalınan yer ve toplam süre. Oynatıcı süreyi bildirmediyse önceden bilinen kullanılır, yine yoksa saklanacak bir şey yoktur. */
         fun place(position: Long?, duration: Long?, isOver: Boolean, known: Long): Pair<Long, Long>? {

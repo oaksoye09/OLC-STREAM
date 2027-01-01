@@ -122,6 +122,8 @@ class Playback(private val context: Context, private val library: Library, find:
     private var playingSince = 0L
     private var restarts = 0
     private var hasWaited = false
+    /** Burada açılmayan film yüklü başka oynatıcıya verilir. */
+    private var passesOn = false
     private val needsVlc = HashSet<String>()
     private var resumesLive = false
     /** Sunucunun yayını neden vermediği. */
@@ -149,7 +151,7 @@ class Playback(private val context: Context, private val library: Library, find:
 
     /** Film veya bölümü seçilen başka oynatıcıya verir. O yüklü değilse ya da açılmazsa burada oynar. */
     private fun startAnywhere(new: PlayState, startAt: Long, player: String, details: Details? = null) {
-        fun here() { start(new, startAt); this.details = details }
+        fun here() { start(new, startAt); this.details = details; passesOn = player == Outside.AUTOMATIC }
         val other = if (player.isEmpty()) null else outside.players().firstOrNull { it.app == player }
         val source = new.sources.firstOrNull()
         if (other == null || source == null) { here(); return }
@@ -196,6 +198,7 @@ class Playback(private val context: Context, private val library: Library, find:
         this.startAt = startAt
         restarts = 0
         hasWaited = false
+        passesOn = false
         problem = null
         plan = plan(new.sources)
         mutableTime.value = startAt to 0L
@@ -299,6 +302,18 @@ class Playback(private val context: Context, private val library: Library, find:
         }
     }
 
+    /** Sunucuya ulaşılamıyorsa öteki oynatıcı da açamaz, boşuna denenmez. */
+    private fun passOn(failure: Failure): Boolean {
+        val now = state.value
+        val item = now.item?.takeIf { passesOn && !now.isLive && !now.isFree && failure != Failure.Unreachable } ?: return false
+        val address = now.address ?: return false
+        passesOn = false
+        val other = outside.players(address).firstOrNull() ?: return false
+        val watching = Progress(item, startAt, mutableTime.value.second, System.currentTimeMillis(), now.episode?.season, now.episode?.number, now.episode?.id)
+        stop()
+        return outside.open(other, address, listOfNotNull(item.name, now.subtitle).joinToString(" · "), watching)
+    }
+
     private fun tryNext(failure: Failure) {
         val attempt = plan?.current ?: return
         android.util.Log.w("OlcStream", "${attempt.tool} bırakıldı: $failure")
@@ -306,7 +321,7 @@ class Playback(private val context: Context, private val library: Library, find:
         if (failure == Failure.Format && attempt.tool == Tool.Exo) state.value.sources.getOrNull(state.value.source)?.let { needsVlc += it.id }
         // Film ortasında kesilirse kaldığı yerden sürer.
         if (!state.value.isLive) startAt = maxOf(startAt, mutableTime.value.first)
-        if (plan?.advance(failure) == true) open() else if (hasWaited) fail() else waitAndOpen()
+        if (plan?.advance(failure) == true) open() else if (!hasWaited) waitAndOpen() else if (!passOn(failure)) fail()
     }
 
     /** Sunucu bir önceki kanalın bağlantısını hemen kapatmayabilir ve yenisini reddeder. Hepsi bir kez daha denenir. */
