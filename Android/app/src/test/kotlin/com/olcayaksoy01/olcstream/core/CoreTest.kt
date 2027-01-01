@@ -147,6 +147,11 @@ class CatalogTest {
     @Test fun filmlerBirlesir() {
         val a = RawCatalog(listOf(Category("1", "Korku Filmleri")), listOf(item("a", 1, "Dune (2021)", "1", MediaKind.Movie, "Sci-Fi", 10), item("a", 2, "Dune (1984)", "1", MediaKind.Movie)))
         val b = RawCatalog(listOf(Category("5", "4K")), listOf(item("b", 1, "TR | Dune 2021 | 2021", "5", MediaKind.Movie), item("b", 2, "Dune [2020] 4K", "5", MediaKind.Movie, added = 20)))
+        // Özetler dosyadan okununca da aynı sonuç çıkar.
+        val notes = java.io.File.createTempFile("ozet", null)
+        fun full() = Gathered.of(MediaKind.Movie, sequenceOf("a" to a, "b" to b)).full(notes).let { made -> made.sections.map { it.items } to made.series.map { it.title } }
+        assertEquals(full(), full())
+        assertEquals(Catalog.merge(MediaKind.Movie, listOf("a" to a, "b" to b)).sections.map { it.items }, full().first)
         val catalog = Catalog.merge(MediaKind.Movie, listOf("a" to a, "b" to b))
         assertEquals(listOf("a/Movie-1", "b/Movie-2"), catalog.variants(a.items[0]).map { it.id })
         assertEquals(1, catalog.variants(a.items[1]).size)

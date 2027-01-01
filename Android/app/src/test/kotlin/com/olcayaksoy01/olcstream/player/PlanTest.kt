@@ -32,6 +32,12 @@ class PlanTest {
         assertEquals("a.ts system", steps(PlayerChoice.System, Failure.Format).first())
     }
 
+    @Test fun hlsListesiVlcyeVerilmez() {
+        val plan = Plan(listOf(Source("a", "Ev", listOf("a.m3u8"))), PlayerChoice.Automatic, guardsHls = true)
+        assertTrue(plan.advance(Failure.Format))
+        assertEquals(Attempt("a.m3u8", Tool.Mpv), plan.current)
+    }
+
     @Test fun hesapYoksaDenenecekYoktur() {
         val plan = Plan(emptyList(), PlayerChoice.Automatic)
         assertEquals(null, plan.current)

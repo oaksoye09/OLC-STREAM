@@ -43,7 +43,7 @@ class Screens(private val context: Context, private val library: Library) {
             sources = library.ranked(library.catalog(MediaKind.Live).value.variants(channel)).sortedBy { it.account in busy }.map { item ->
                 item to Source(item.id, library.account(item.account)?.name.orEmpty(), Plan.urls(item, library.account(item.account), library.options.value.hlsFirst))
             }.filter { it.second.urls.isNotEmpty() }
-            plan = Plan(sources.map { it.second }, library.settings.value.player)
+            plan = Plan(sources.map { it.second }, library.settings.value.player, guardsHls = MpvEngine.isAvailable)
             mutableState.update { it.copy(channel = channel) }
             start()
         }

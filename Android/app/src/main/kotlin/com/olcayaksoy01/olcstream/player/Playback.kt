@@ -188,7 +188,7 @@ class Playback(private val context: Context, private val library: Library, find:
         }
     }
 
-    private fun plan(sources: List<Source>) = Plan(sources, if (options.decoder == Decoder.Software || mutableTarget.value != null) PlayerChoice.Vlc else library.settings.value.player) { it in needsVlc || options.deinterlaces }
+    private fun plan(sources: List<Source>) = Plan(sources, if (options.decoder == Decoder.Software || mutableTarget.value != null) PlayerChoice.Vlc else library.settings.value.player, guardsHls = MpvEngine.isAvailable && mutableTarget.value == null) { it in needsVlc || options.deinterlaces }
 
     /** Yayın adresinin gittiği hesaba bildirilecek oynatıcı adı. */
     private fun agent(): String {

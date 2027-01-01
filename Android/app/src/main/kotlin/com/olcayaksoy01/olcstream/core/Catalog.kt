@@ -1,5 +1,9 @@
 package com.olcayaksoy01.olcstream.core
 
+import java.io.File
+import java.io.IOException
+import java.nio.ByteBuffer
+
 /** Bir bölümün (canlı, film, dizi) bütün hesaplardan birleşmiş, kategorilere ayrılmış ve aranabilir içeriği. */
 class Catalog private constructor(
     /** Aynı adlı kategoriler birleşmiş hâlde, hesaplardaki sırayla. */
@@ -47,12 +51,12 @@ class Catalog private constructor(
         fun merge(kind: MediaKind, sources: List<Pair<String, RawCatalog>>, hidesAdult: Boolean = false, only: Set<String>? = null, hidden: Set<String> = emptySet(), order: List<String> = emptyList()) =
             Gathered.of(kind, sources.asSequence(), hidesAdult, only, hidden, order).full()
 
-        internal fun build(kind: MediaKind, names: Map<String, String>, items: List<MediaItem>, order: List<String>, isQuick: Boolean): Catalog {
+        internal fun build(kind: MediaKind, names: Map<String, String>, items: List<MediaItem>, order: List<String>, isQuick: Boolean, notes: File? = null): Catalog {
             if (items.isEmpty()) return Empty
             val isLive = kind == MediaKind.Live
             // Adları ayıklamak işin en uzun yeridir. Her ad bir kez ayıklanır, ondan yalnızca özetler kalır.
-            val series = LongArray(if (isLive || isQuick) 0 else items.size)
-            val variants = if (isQuick) emptyMap() else if (isLive) sameChannels(items, names) else sameTitles(items, series)
+            val digests = if (isQuick) null else Digests.of(items, names, notes) { if (isLive) channelDigests(items, names) else titleDigests(items) }
+            val variants = if (digests == null) emptyMap() else if (isLive) sameChannels(items, digests) else sameTitles(items, digests)
             /** Aynı kanal veya film listede bir kez ve grubun en iyi üyesiyle görünür: birinci hesapta SD olan kanalın öteki hesaptaki hâli. */
             fun once(list: List<MediaItem>): List<MediaItem> {
                 if (variants.isEmpty()) return list
@@ -75,7 +79,7 @@ class Catalog private constructor(
                 genres = if (isLive) emptyList() else genres(first, names),
                 newest = newest(first),
                 series = if (isLive || isQuick) emptyList() else buildList {
-                    series.groups { group -> addAll(FilmSeries.all(once(group.map(items::get)))) }
+                    digests!!.series.groups { group -> addAll(FilmSeries.all(once(group.map(items::get)))) }
                 }.sortedWith(FilmSeries.order),
                 platforms = if (isLive) emptyMap() else buildMap<Platform, MutableList<Section>> {
                     for (section in own) for (platform in Platform.all(section.title)) getOrPut(platform) { ArrayList() } += section
@@ -122,17 +126,9 @@ class Catalog private constructor(
         }
 
         /** Aynı adı taşıyan kanallar. Adında SD yazanlar sona kalır, 4K olanlar başa gelmez: her telefonda akıcı oynamaz. */
-        private fun sameChannels(items: List<MediaItem>, names: Map<String, String>): Map<String, List<MediaItem>> {
-            val countries = names.mapValues { it.value.countryPrefix }
-            val filmOnly = names.filterValues { LiveGroup.candidates(it) == listOf(LiveGroup.Movies) }.keys
-            val keys = LongArray(items.size) { index ->
-                val item = items[index]
-                val key = item.name.channelKey ?: return@LongArray 0
-                val account = if (item.category in filmOnly && LiveGroup.isMadeByProvider(item.name)) item.account else ""
-                "${countries[item.category].orEmpty()}|$account|$key".digest()
-            }
+        private fun sameChannels(items: List<MediaItem>, digests: Digests): Map<String, List<MediaItem>> {
             val result = HashMap<String, List<MediaItem>>()
-            keys.groups { group ->
+            digests.names.groups { group ->
                 val (low, good) = group.map(items::get).partition { it.quality == StreamQuality.Standard }
                 val sorted = good + low
                 for (item in sorted) result[item.id] = sorted
@@ -140,8 +136,20 @@ class Catalog private constructor(
             return result
         }
 
+        private fun channelDigests(items: List<MediaItem>, names: Map<String, String>): Digests {
+            val countries = names.mapValues { it.value.countryPrefix }
+            val filmOnly = names.filterValues { LiveGroup.candidates(it) == listOf(LiveGroup.Movies) }.keys
+            return Digests(LongArray(items.size) { index ->
+                val item = items[index]
+                val key = item.name.channelKey ?: return@LongArray 0
+                val account = if (item.category in filmOnly && LiveGroup.isMadeByProvider(item.name)) item.account else ""
+                "${countries[item.category].orEmpty()}|$account|$key".digest()
+            }, LongArray(0), ShortArray(0))
+        }
+
         /** Hesaplardaki aynı film ve diziler. Yıllar bir yıldan fazla ayrıysa aynı adlı başka yapımlardır. */
-        private fun sameTitles(items: List<MediaItem>, /** Her öğenin serisinin özeti buraya yazılır. */ series: LongArray): Map<String, List<MediaItem>> {
+        private fun titleDigests(items: List<MediaItem>): Digests {
+            val series = LongArray(items.size)
             val years = ShortArray(items.size)
             val keys = LongArray(items.size) { index ->
                 val title = ProviderTitle.of(items[index].name)
@@ -149,8 +157,13 @@ class Catalog private constructor(
                 series[index] = FilmSeries.key(items[index], title).let { if (it.isEmpty()) 0 else it.digest() }
                 title.name.titleKey.let { if (it.isEmpty()) 0 else it.digest() }
             }
+            return Digests(keys, series, years)
+        }
+
+        private fun sameTitles(items: List<MediaItem>, digests: Digests): Map<String, List<MediaItem>> {
+            val years = digests.years
             val result = HashMap<String, List<MediaItem>>()
-            keys.groups { entries ->
+            digests.names.groups { entries ->
                 val (dated, undated) = entries.partition { years[it] > 0 }
                 val groups = ArrayList<MutableList<Int>>()
                 var last = -10
@@ -173,7 +186,8 @@ class Gathered private constructor(private val kind: MediaKind, private val name
     /** Yalnızca kategoriler ve yeniler. Aynı adlıları birleştirmek ve serileri bulmak televizyonda uzun sürer, ekran onları beklemez. */
     fun quick(): Catalog = Catalog.build(kind, names, items, order, isQuick = true)
 
-    fun full(): Catalog = Catalog.build(kind, names, items, order, isQuick = false)
+    /** `notes` verilirse adlardan çıkarılanlar oraya yazılır, liste değişmedikçe sonraki açılışta yeniden çıkarılmaz. */
+    fun full(notes: File? = null): Catalog = Catalog.build(kind, names, items, order, isQuick = false, notes)
 
     companion object {
         /** `sources` sırayla istenir, hepsi aynı anda bellekte durmaz. */
@@ -216,6 +230,36 @@ class ItemTable(private val items: List<MediaItem>) {
         var slot = place(id)
         while (slots[slot] >= 0) { val item = items[slots[slot]]; if (item.id == id) return item; slot = (slot + 1) and (slots.size - 1) }
         return null
+    }
+}
+
+/** Adların özetleri: aynı adlıları ve serileri bulmaya yeter. Zayıf televizyonda yüz binlerce adı ayıklamak yarım dakika sürer. */
+internal class Digests(val names: LongArray, val series: LongArray, val years: ShortArray) {
+    companion object {
+        /** Ad ayıklama kuralları değişince artırılır, eski özetler atılır. */
+        private const val VERSION = 1L
+
+        inline fun of(items: List<MediaItem>, categories: Map<String, String>, file: File?, make: () -> Digests): Digests {
+            if (file == null) return make()
+            var stamp = VERSION * 31 + categories.hashCode()
+            for (item in items) { stamp = stamp * 1_000_003 + item.name.hashCode(); stamp = stamp * 31 + item.category.hashCode(); stamp = stamp * 31 + item.account.hashCode() }
+            return read(file, stamp) ?: make().also { it.write(file, stamp) }
+        }
+
+        fun read(file: File, stamp: Long): Digests? = try {
+            val data = ByteBuffer.wrap(file.readBytes())
+            if (data.remaining() < 20 || data.long != stamp) null else {
+                val (names, series, years) = List(3) { data.int }
+                if (data.remaining() != (names + series) * 8 + years * 2) null
+                else Digests(LongArray(names) { data.long }, LongArray(series) { data.long }, ShortArray(years) { data.short })
+            }
+        } catch (_: IOException) { null }
+    }
+
+    fun write(file: File, stamp: Long) {
+        val data = ByteBuffer.allocate(20 + (names.size + series.size) * 8 + years.size * 2).putLong(stamp).putInt(names.size).putInt(series.size).putInt(years.size)
+        names.forEach(data::putLong); series.forEach(data::putLong); years.forEach(data::putShort)
+        try { file.writeBytes(data.array()) } catch (_: IOException) { file.delete() }
     }
 }
 

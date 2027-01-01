@@ -19,14 +19,16 @@ data class Attempt(val url: String, val tool: Tool) {
 data class Source(val id: String, val label: String, val urls: List<String>)
 
 /** Yayın açılmazsa sırayla nelerin deneneceği. */
-class Plan(sources: List<Source>, choice: PlayerChoice, startsWithVlc: (String) -> Boolean = { false }) {
+class Plan(sources: List<Source>, choice: PlayerChoice, /** VLC bozuk HLS listesinde bütün uygulamayı kapatır, o listeleri mpv açar. */ private val guardsHls: Boolean = false, startsWithVlc: (String) -> Boolean = { false }) {
+    private fun vlc(url: String) = Attempt(url, if (guardsHls && ".m3u8" in url) Tool.Mpv else Tool.Vlc)
+
     private val attempts: List<Pair<Int, Attempt>> = sources.flatMapIndexed { index, source ->
         val exo = source.urls.map { Attempt(it, Tool.Exo) }
         // VLC ham yayını ve HLS'i aynı çözücüyle açar, ilk adres yeter.
-        val vlc = source.urls.take(1).map { Attempt(it, Tool.Vlc) }
+        val vlc = source.urls.take(1).map(::vlc)
         when (choice) {
             PlayerChoice.Exo -> exo
-            PlayerChoice.Vlc -> source.urls.map { Attempt(it, Tool.Vlc) }
+            PlayerChoice.Vlc -> source.urls.map(::vlc)
             // Bunların açamadığını ötekiler dener.
             PlayerChoice.Mpv -> source.urls.map { Attempt(it, Tool.Mpv) } + exo + vlc
             PlayerChoice.System -> source.urls.map { Attempt(it, Tool.System) } + exo + vlc

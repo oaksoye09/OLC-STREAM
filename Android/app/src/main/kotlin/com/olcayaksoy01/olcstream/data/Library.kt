@@ -284,7 +284,7 @@ class Library private constructor(context: Context) {
                         MediaKind.entries.map { kind -> async { gate.withPermit { kind to gather(kind).also { catalogs.getValue(kind).value = it.quick() } } } }.awaitAll()
                     }
                     isReady.value = true
-                    coroutineScope { for ((kind, list) in gathered) launch { gate.withPermit { unhurried(true) { catalogs.getValue(kind).value = list.full() } } } }
+                    coroutineScope { for ((kind, list) in gathered) launch { gate.withPermit { unhurried(true) { catalogs.getValue(kind).value = list.full(notes(kind)) } } } }
                 }
             }
             // Zayıf televizyonda açılışta gezinmek yenilemeden önce gelir.
@@ -484,9 +484,11 @@ class Library private constructor(context: Context) {
         withContext(Dispatchers.Default) {
             val isQuiet = currentCoroutineContext()[QuietKey] != null
             news -= kinds.toSet()
-            coroutineScope { for (kind in kinds) launch { gate.withPermit { unhurried(isQuiet) { catalogs.getValue(kind).value = gather(kind).full() } } } }
+            coroutineScope { for (kind in kinds) launch { gate.withPermit { unhurried(isQuiet) { catalogs.getValue(kind).value = gather(kind).full(notes(kind)) } } } }
         }
     }
+
+    private fun notes(kind: MediaKind) = File(folder, "ozet-${kind.name}")
 
     private fun gather(kind: MediaKind): Gathered {
         val child = mutableChild.value
