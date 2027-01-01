@@ -262,7 +262,8 @@ def tv_steps():
     press(OK); time.sleep(3); shot("tv-tam-ekran")
     press(OK); on("Duraklat")
     print("✓ kanal tam ekran:", find("1280x720.*ExoPlayer")[0])
-    press(BACK, DOWN); time.sleep(8); shot("tv-sonraki")
+    # Düğmeler 8 saniyede kendiliğinden kapanır. Kapanınca açılıp geri tuşuyla kapatılır, tam ekranda kalınmalı.
+    time.sleep(9); press(OK, BACK, DOWN); time.sleep(8); shot("tv-sonraki")
     press(OK)
     print("✓ aşağı oku sonraki kanala geçti:", find("Ev.*VLC", 30)[0])
     on("Duraklat"); press(RIGHT); on("Sonraki kanal"); shot("tv-dugmeler")
