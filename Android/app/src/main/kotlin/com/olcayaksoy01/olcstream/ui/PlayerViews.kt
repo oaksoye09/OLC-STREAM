@@ -148,6 +148,11 @@ fun PlayerFrame(
         modifier.background(Color.Black)
             .onPreviewKeyEvent { event ->
                 touches++
+                // Geri tuşu düğmeleri kapatır. Burada karşılanmazsa Compose yalnızca odağı düğmeden çıkarır.
+                if (isFull && isInControls && event.key == Key.Back) {
+                    if (event.type == KeyEventType.KeyUp) { isInControls = false; showsControls = false }
+                    return@onPreviewKeyEvent true
+                }
                 if (!isFull || event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
                 when (event.key) {
                     Key.MediaPlayPause, Key.MediaPlay, Key.MediaPause -> { playback.togglePause(); showsControls = true; return@onPreviewKeyEvent true }

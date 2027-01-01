@@ -81,7 +81,8 @@ class VlcEngine(private val context: Context, private val listener: Engine.Liste
 
     override fun attach(container: FrameLayout) {
         detach()
-        layout = VLCVideoLayout(context).also {
+        // VLC görüntünün boyunu ancak görünüm etkinliğin içindeyse ayarlar, uygulamanın bağlamıyla köşede küçük kalır.
+        layout = VLCVideoLayout(container.context).also {
             container.addView(it, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
             player.attachViews(it, null, true, false)
             it.addOnLayoutChangeListener { _, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom ->
@@ -91,7 +92,7 @@ class VlcEngine(private val context: Context, private val listener: Engine.Liste
         setFit(fit)
     }
 
-    /** VLC telefon dönerken açılan görüntünün boyunu kaçırır, köşede küçük kalır. */
+    /** Telefon dönerken açılan görüntünün boyu, yer belli olunca yeniden ayarlanır. */
     private fun resize() {
         val layout = layout ?: return
         for (wait in longArrayOf(0, 400)) layout.postDelayed({ if (this.layout === layout) player.updateVideoSurfaces() }, wait)
