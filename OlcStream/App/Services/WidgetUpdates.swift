@@ -247,7 +247,7 @@ final class WidgetUpdates {
             if isCalm {
                 _ = await addPictures(pictures, reloads: false)
                 let wait = 20 + radioReadAt.timeIntervalSinceNow
-                guard wait <= 0 || (try? await Task.sleep(for: .seconds(wait))) != nil else { return }
+                guard (try? await Task.sleep(for: .seconds(max(0, wait)))) != nil else { return }
             } else {
                 guard (try? await Task.sleep(for: .milliseconds(100))) != nil else { return }
             }
