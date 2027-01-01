@@ -470,7 +470,7 @@ def go(key, pattern, limit=8):
 def home_fills():
     """Ana ekrana dönünce içerik gönderilir, oradaki karta basınca uygulamada o film açılır."""
     adb("logcat", "-b", "main", "-c"); restart(); find("Ne izlemeli", 20); time.sleep(6)
-    press(3); end = time.time() + 20
+    press("3"); end = time.time() + 20
     while not (sent := re.findall(r"Ana ekrana gönderilen içerik: (\d+)", adb("logcat", "-d", "-s", "OlcStream").decode(errors="replace"))):
         assert time.time() < end, "Ana ekrana içerik gönderilmedi:\n" + adb("logcat", "-d", "-s", "OlcStream").decode(errors="replace")[-3000:]
         time.sleep(1)
@@ -494,7 +494,7 @@ def saver_shows():
         time.sleep(2)
     time.sleep(4); shot("tv-koruyucu"); time.sleep(22); shot("tv-koruyucu-2")
     print("✓ ekran koruyucu:", re.findall(r"Ekran koruyucu: .*", log)[-1], "·", shell("dumpsys", "meminfo", PACKAGE + ":koruyucu").split("TOTAL")[1][:40].strip() if "TOTAL" in shell("dumpsys", "meminfo", PACKAGE + ":koruyucu") else "")
-    press(4)
+    press("4")
 
 
 def phone_sends():

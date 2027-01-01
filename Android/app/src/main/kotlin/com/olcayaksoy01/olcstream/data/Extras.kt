@@ -69,6 +69,10 @@ class Extras(context: Context, private val library: Library) {
     fun resetRows() { mutableHidden.value = emptySet(); mutableRows.value = emptyList(); preferences.edit().remove("satirlar").remove("gizliSatirlar").apply() }
 
     // endregion
+    init {
+        // Menü 1.0.21.7'de iPhone'daki sıraya geçti. Önceki seçim bir kez bırakılır, sonra yapılan kalır.
+        if (!preferences.getBoolean("sekmeSirasi", false)) preferences.edit().remove("sekmeler").putBoolean("sekmeSirasi", true).apply()
+    }
     private val mutableTabs = MutableStateFlow(preferences.getString("sekmeler", null)?.split(','))
     /** Alttaki sekmeler. Seçim yapılmadıysa `null`. */
     val tabs: StateFlow<List<String>?> = mutableTabs

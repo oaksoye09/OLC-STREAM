@@ -14,9 +14,12 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AutoFixHigh
+import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.VideoLibrary
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -59,6 +62,7 @@ fun HomeScreen(app: OlcStreamApp, navigator: Navigator) {
     val rows by app.extras.rows.collectAsStateWithLifecycle()
     val hidden by app.extras.hiddenRows.collectAsStateWithLifecycle()
     val titles by app.extras.titles.collectAsStateWithLifecycle()
+    val tabs by app.extras.tabs.collectAsStateWithLifecycle()
     val order = remember(rows) { HomeRow.all(rows) }
     val platforms = remember(movies, series) { (movies.platforms.keys + series.platforms.keys).sortedBy { it.ordinal } }
     // Her gün listenin başka bir yerinden başlar.
@@ -86,9 +90,14 @@ fun HomeScreen(app: OlcStreamApp, navigator: Navigator) {
     // Televizyonda kumandayla gezilen sade afişler durur, zayıf işlemciyi ön izleme yormaz.
     val showsCards = !LocalIsTv.current
     Column(Modifier.fillMaxSize()) {
-        TopBar("Ana sayfa") {
+        // Telefonda düğmelere yer kalsın diye ad yazmaz, alttaki çubukta da yazıyor.
+        TopBar(if (LocalIsTv.current) "Ana sayfa" else "") {
             if (isRefreshing) Busy()
             else if (accounts.isNotEmpty()) BarButton(Icons.Rounded.Refresh, "Listeleri yenile") { library.refresh() }
+            BarButton(Icons.Rounded.AutoFixHigh, "Ne izlesem?") { navigator.open(Page.Discover(DiscoverPlace.Suggestions)) }
+            if (Tab.Discover !in Tab.shown(tabs)) BarButton(Tab.Discover.icon, Tab.Discover.title) { navigator.open(Tab.Discover) }
+            BarButton(Icons.Rounded.CalendarMonth, "Takvim") { navigator.open(Page.Calendar) }
+            BarButton(Icons.Rounded.VideoLibrary, "Kitaplık") { navigator.open(Page.Saved) }
             BarButton(Icons.Rounded.Search, "Ara") { navigator.open(Page.Search) }
             BarButton(Icons.Rounded.Settings, "Ayarlar") { navigator.open(Page.Settings) }
         }
@@ -108,7 +117,7 @@ fun HomeScreen(app: OlcStreamApp, navigator: Navigator) {
                 }
             }
             for (row in order) if (row !in hidden) when (row) {
-                HomeRow.Featured.name -> if (picks.isNotEmpty()) item(row) { if (showsCards) MixCards(app, HomeRow.Featured.title, picks, { navigator.open(Page.Discover(DiscoverPlace.Suggestions)) }, navigator::open) else PosterShelf(HomeRow.Featured.title, picks, { navigator.open(Page.Discover(DiscoverPlace.Suggestions)) }, row == start, navigator::open) }
+                HomeRow.Featured.name -> if (picks.isNotEmpty()) item(row) { if (showsCards) MixCards(app, HomeRow.Featured.title, picks, { navigator.open(Page.Discover(DiscoverPlace.Suggestions)) }, navigator::open) else WideCards(app, HomeRow.Featured.title, picks, { navigator.open(Page.Discover(DiscoverPlace.Suggestions)) }, row == start, navigator::open) }
                 HomeRow.Platforms.name -> if (platforms.isNotEmpty()) item(row) {
                     val icons by app.platformIcons.urls.collectAsStateWithLifecycle()
                     LaunchedEffect(Unit) { app.platformIcons.refresh() }

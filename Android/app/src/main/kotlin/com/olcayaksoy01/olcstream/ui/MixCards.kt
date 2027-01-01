@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
@@ -102,12 +103,21 @@ fun MixCards(app: OlcStreamApp, title: String, items: List<MediaItem>, onMore: (
     }
 }
 
+/** Televizyondaki büyük kartlar. Zayıf işlemciyi yormasın diye ön izleme oynamaz ve kendiliğinden ilerlemez. */
 @Composable
-private fun MixCard(app: OlcStreamApp, item: MediaItem, engine: Engine?, isPlaying: Boolean, onClick: () -> Unit) {
+fun WideCards(app: OlcStreamApp, title: String, items: List<MediaItem>, onMore: (() -> Unit)?, first: Boolean, onOpen: (MediaItem) -> Unit) = Column {
+    ShelfTitle(title, onMore)
+    LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        itemsIndexed(items, key = { _, item -> item.id }) { index, item -> MixCard(app, item, null, false, Modifier.width(400.dp), first && index == 0) { onOpen(item) } }
+    }
+}
+
+@Composable
+private fun MixCard(app: OlcStreamApp, item: MediaItem, engine: Engine?, isPlaying: Boolean, modifier: Modifier = Modifier.fillMaxWidth(), first: Boolean = false, onClick: () -> Unit) {
     val titles by app.extras.titles.collectAsStateWithLifecycle()
     val info by produceState<TitleInfo?>(null, item.id, titles) { value = quietly { titles.info(item) } }
     val name = remember(item.name) { ProviderTitle.of(item.name) }
-    Box(Modifier.fillMaxWidth().widthIn(max = 720.dp).aspectRatio(16 / 9f).clip(CardShape).background(Color.Black).tap(CardShape, onClick = onClick)) {
+    Box(modifier.widthIn(max = 720.dp).aspectRatio(16 / 9f).clip(CardShape).background(Color.Black).tap(CardShape, first = first, onClick = onClick)) {
         Artwork(info?.background ?: item.artwork, name.name, Modifier.fillMaxSize(), showsName = true)
         if (engine != null) AndroidView({ FrameLayout(it) }, Modifier.fillMaxSize().alpha(if (isPlaying) 1f else 0f), update = { frame -> if (frame.childCount == 0) engine.attach(frame) })
         Column(

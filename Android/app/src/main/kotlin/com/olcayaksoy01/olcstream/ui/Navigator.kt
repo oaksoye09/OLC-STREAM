@@ -1,14 +1,14 @@
 package com.olcayaksoy01.olcstream.ui
 
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Explore
-import androidx.compose.material.icons.rounded.Home
-import androidx.compose.material.icons.rounded.LiveTv
-import androidx.compose.material.icons.rounded.Movie
-import androidx.compose.material.icons.rounded.Radio
-import androidx.compose.material.icons.rounded.SportsSoccer
-import androidx.compose.material.icons.rounded.VideoLibrary
-import androidx.compose.material.icons.rounded.Videocam
+import androidx.compose.material.icons.outlined.Explore
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Tv
+import androidx.compose.material.icons.outlined.Theaters
+import androidx.compose.material.icons.outlined.Radio
+import androidx.compose.material.icons.outlined.SportsSoccer
+import androidx.compose.material.icons.outlined.VideoLibrary
+import androidx.compose.material.icons.outlined.Videocam
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -28,13 +28,14 @@ import com.olcayaksoy01.olcstream.core.WebVideoList
 import com.olcayaksoy01.olcstream.player.Playback
 
 enum class Tab(val title: String, val icon: ImageVector) {
-    Home("Ana sayfa", Icons.Rounded.Home), Live("Canlı", Icons.Rounded.LiveTv), Movie("Film", Icons.Rounded.Movie),
-    Series("Dizi", Icons.Rounded.VideoLibrary), Discover("Keşfet", Icons.Rounded.Explore), Radio("Radyo", Icons.Rounded.Radio),
-    Cameras("Kamera", Icons.Rounded.Videocam), Sports("Spor", Icons.Rounded.SportsSoccer);
+    Home("Ana sayfa", Icons.Outlined.Home), Live("Canlı", Icons.Outlined.Tv), Movie("Film", Icons.Outlined.Theaters),
+    Series("Dizi", Icons.Outlined.VideoLibrary), Discover("Keşfet", Icons.Outlined.Explore), Radio("Radyo", Icons.Outlined.Radio),
+    Cameras("Kamera", Icons.Outlined.Videocam), Sports("Spor", Icons.Outlined.SportsSoccer);
 
     companion object {
         const val MOST = 7
-        private val standard = listOf(Home, Live, Movie, Series, Discover)
+        /** iPhone'daki sıra. Keşfet orada olduğu gibi ana sayfanın üstünden açılır. */
+        private val standard = listOf(Home, Live, Movie, Series, Radio, Cameras, Sports)
         fun shown(saved: List<String>?): List<Tab> = saved?.mapNotNull { name -> entries.firstOrNull { it.name == name } }?.distinct()?.take(MOST)?.ifEmpty { null }?.let { if (Home in it) it else listOf(Home) + it } ?: standard
     }
 }
