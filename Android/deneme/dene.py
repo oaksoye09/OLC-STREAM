@@ -515,7 +515,7 @@ def new_arrives():
     press(BACK); time.sleep(1); go(DOWN, "^Film|Dizi", 4); time.sleep(8); shot("tv-on-izleme"); time.sleep(14); shot("tv-on-izleme-2")
     assert "SurfaceView" in "".join(l for l in shell("dumpsys", "SurfaceFlinger", "--list").splitlines() if PACKAGE in l), "Kart oynamadı"
     print("✓ kart kendiliğinden oynadı, kumanda:", focused())
-    press(LEFT); go(DOWN, "^Radyo"); time.sleep(12); shot("tv-radyo")
+    go(LEFT, "^Ana sayfa", 25); go(DOWN, "^Radyo"); time.sleep(12); shot("tv-radyo")
     state = re.search(r"state=PlaybackState \{state=(\w+)", shell("dumpsys", "media_session"))
     print("· radyo:", state and state[1])
     press(UP); time.sleep(4); shot("tv-radyo-sonrasi")
