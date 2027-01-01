@@ -23,6 +23,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Search
@@ -63,11 +64,17 @@ import com.olcayaksoy01.olcstream.core.MediaItem
 import com.olcayaksoy01.olcstream.core.MediaKind
 import com.olcayaksoy01.olcstream.core.ProviderTitle
 import com.olcayaksoy01.olcstream.core.ScreenDesign
+import com.olcayaksoy01.olcstream.core.SmartList
 import com.olcayaksoy01.olcstream.core.SourceException
 import com.olcayaksoy01.olcstream.core.TitleInfo
 import com.olcayaksoy01.olcstream.core.WebVideo
 import com.olcayaksoy01.olcstream.core.WebVideoList
+import com.olcayaksoy01.olcstream.data.Names
 import com.olcayaksoy01.olcstream.data.markKey
+import com.olcayaksoy01.olcstream.data.shownArtwork
+import com.olcayaksoy01.olcstream.data.shownName
+import com.olcayaksoy01.olcstream.data.shownTitle
+import java.util.UUID
 
 /** Film ve dizi sekmeleri: türler, ardından hesapların kategorileri, sağda sayılarıyla sade satırlar. */
 @Composable
@@ -104,6 +111,16 @@ fun LibraryScreen(app: OlcStreamApp, navigator: Navigator, kind: MediaKind) {
             } }
             if (kind == MediaKind.Movie) item("oynayan") { CountRow("Kanallarda oynayan filmler", null) { navigator.open(Page.OnAir) } }
             if (catalog.series.isNotEmpty() && part >= 2) item("seriler") { Box(Modifier.bleed(16.dp)) { SeriesShelf(catalog.series, kind, navigator, first = (catalog.genres.isEmpty() || !look.showsGenres)) } }
+            if (!isOpening && part >= 2) {
+                item("akilli") { ListTitle("Akıllı listeler") }
+                items(Names.lists.filter { it.kind == kind }, key = { "akilli" + it.id }) { CountRow(it.name, null) { navigator.open(Page.Smart(it.id)) } }
+                item("akilliEkle") {
+                    FramedCard(onClick = { navigator.open(Page.SmartEdit(SmartList(UUID.randomUUID().toString(), "", kind))) }) {
+                        Icon(Icons.Rounded.Add, null, tint = MaterialTheme.colorScheme.primary)
+                        Column(Modifier.weight(1f)) { Text("Akıllı liste ekle", fontSize = 16.sp); if (Names.lists.none { it.kind == kind }) Hint("Kuralı sen koy, liste kendini güncellesin.") }
+                    }
+                }
+            }
             if (genres.isNotEmpty()) {
                 item("turler") { ListTitle("Türler") }
                 items(genres, key = { "tur" + it.id }) { CountRow(it.title, it.items.size, first = it === catalog.genres.first()) { navigator.open(Page.Shelf(kind, ShelfKind.Genre, it.id, it.title)) } }
@@ -114,7 +131,7 @@ fun LibraryScreen(app: OlcStreamApp, navigator: Navigator, kind: MediaKind) {
                 return@LazyColumn
             }
             item("kategoriler") { ListTitle("Kategoriler") }
-            items(catalog.sections.take(maxOf(shown - genres.size, 0)), key = { "kategori" + it.id }) { CountRow(it.title, it.items.size, first = (catalog.genres.isEmpty() || !look.showsGenres) && catalog.series.isEmpty() && it === catalog.sections.first()) { navigator.open(Page.Shelf(kind, ShelfKind.Category, it.id, it.title)) } }
+            items(catalog.sections.take(maxOf(shown - genres.size, 0)), key = { "kategori" + it.id }) { CountRow(it.shownTitle, it.items.size, first = (catalog.genres.isEmpty() || !look.showsGenres) && catalog.series.isEmpty() && it === catalog.sections.first()) { navigator.open(Page.Shelf(kind, ShelfKind.Category, it.id, it.shownTitle)) } }
         }
     }
 }
@@ -169,7 +186,8 @@ fun TitleScreen(app: OlcStreamApp, navigator: Navigator, item: MediaItem) {
     // Dizide bölümler hesaba göre değişir, hangi hesaptan izleneceği seçilir.
     var chosen by rememberSaveable { mutableIntStateOf(variants.indexOfFirst { variant -> progress.any { it.item.id == variant.id } }.coerceAtLeast(0)) }
     val shown = variants.getOrElse(chosen) { item }
-    val title = remember(item.name) { ProviderTitle.of(item.name) }
+    val title = remember(item.shownName) { ProviderTitle.of(item.shownName) }
+    val match = Names.match(item)
     var details by remember(shown.id) { mutableStateOf<Details?>(null) }
     var problem by remember(shown.id) { mutableStateOf<String?>(null) }
     LaunchedEffect(shown.id) {
@@ -180,7 +198,7 @@ fun TitleScreen(app: OlcStreamApp, navigator: Navigator, item: MediaItem) {
     val titles by app.extras.titles.collectAsStateWithLifecycle()
     var info by remember(item.name) { mutableStateOf<TitleInfo?>(null) }
     var turkishPlot by remember(item.name) { mutableStateOf<String?>(null) }
-    LaunchedEffect(item.name, titles) { info = titles.info(item); info?.let { turkishPlot = titles.turkishPlot(it) } }
+    LaunchedEffect(item.name, titles, match) { info = titles.info(item); info?.let { turkishPlot = titles.turkishPlot(it) } }
     LaunchedEffect(shown.id) { app.extras.readTrakt(shown) }
     fun isWatched(episode: Episode?) = variants.any { markKey(it, episode?.season, episode?.number) in marks }
     fun toggle(episode: Episode?) {
@@ -217,7 +235,7 @@ fun TitleScreen(app: OlcStreamApp, navigator: Navigator, item: MediaItem) {
         LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             item("ozet") {
                 Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                    Artwork(item.artwork, title.name, Modifier.width(128.dp).aspectRatio(2 / 3f), showsName = true, shape = CardShape)
+                    Artwork(item.shownArtwork, title.name, Modifier.width(128.dp).aspectRatio(2 / 3f), showsName = true, shape = CardShape)
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(title.name, fontSize = 20.sp, lineHeight = 24.sp, fontWeight = FontWeight.Bold)
                         val facts = listOfNotNull(
@@ -258,6 +276,7 @@ fun TitleScreen(app: OlcStreamApp, navigator: Navigator, item: MediaItem) {
             val own = details?.cast.orEmpty().split(',', '/', '|').map { it.trim() }.filter { it.isNotEmpty() }
             val cast = (if (own.size >= info?.cast.orEmpty().size) own else info!!.cast).distinct().take(15)
             if (cast.isNotEmpty() && !isSeries) item("oyuncular") { Box(Modifier.bleed(16.dp)) { CastRow(app, navigator, cast) } }
+            item("eslesme") { CountRow("Eşleşmeyi düzelt", null) { navigator.open(Page.MatchFix(item)) } }
             problem?.let { item("sorun") { Text(it, color = MaterialTheme.colorScheme.error) } }
             if (details == null) item("bekle") { Box(Modifier.fillMaxWidth().padding(24.dp), Alignment.Center) { CircularProgressIndicator() } }
             if (isSeries) {

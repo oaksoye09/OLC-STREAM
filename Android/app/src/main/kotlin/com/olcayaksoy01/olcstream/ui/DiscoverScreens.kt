@@ -71,6 +71,7 @@ import com.olcayaksoy01.olcstream.core.mixed
 import com.olcayaksoy01.olcstream.core.quietly
 import com.olcayaksoy01.olcstream.core.searchKey
 import com.olcayaksoy01.olcstream.core.without
+import com.olcayaksoy01.olcstream.data.shownTitle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -157,7 +158,7 @@ fun DiscoverPageScreen(app: OlcStreamApp, navigator: Navigator, place: DiscoverP
                     FreeCards(app, CardSection.Camera, "Kameralarda ne var?", cards, navigator::open)
                 }
                 if (own.isNotEmpty()) title("IPTV kameraları")
-                for (section in own) item("iptv" + section.id) { CountRow(section.title, section.items.size) { navigator.open(Page.Shelf(MediaKind.Live, ShelfKind.Category, section.id, section.title)) } }
+                for (section in own) item("iptv" + section.id) { CountRow(section.shownTitle, section.items.size) { navigator.open(Page.Shelf(MediaKind.Live, ShelfKind.Category, section.id, section.shownTitle)) } }
                 title("Türkiye, illere göre")
                 free.provinces.forEachIndexed { index, it -> row(it.name, it.count, index == 0) { navigator.open(Page.Province(it.name)) } }
                 title("Yurt dışı")

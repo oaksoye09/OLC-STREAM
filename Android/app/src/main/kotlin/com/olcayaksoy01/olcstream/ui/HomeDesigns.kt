@@ -1,5 +1,4 @@
 package com.olcayaksoy01.olcstream.ui
-
 import android.graphics.Bitmap
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -85,6 +84,7 @@ import com.olcayaksoy01.olcstream.core.MediaKind
 import com.olcayaksoy01.olcstream.core.Platform
 import com.olcayaksoy01.olcstream.data.Look
 import com.olcayaksoy01.olcstream.data.Settings
+import com.olcayaksoy01.olcstream.data.shownName
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -138,7 +138,7 @@ fun HomeDesigned(
 /** Filmde afiş kartı doldurur, kanalda logo kırpılmadan sığar. */
 @Composable
 private fun BlockPicture(item: MediaItem, modifier: Modifier, shape: RoundedCornerShape) =
-    Artwork(item.artwork, cleanName(item.name), modifier, if (item.kind == MediaKind.Live) ContentScale.Fit else ContentScale.Crop, shape = shape)
+    Artwork(item.artwork, cleanName(item.shownName), modifier, if (item.kind == MediaKind.Live) ContentScale.Fit else ContentScale.Crop, shape = shape)
 
 @Composable
 private fun PlatformPicture(app: OlcStreamApp, platform: Platform, modifier: Modifier, shape: RoundedCornerShape) {
@@ -198,10 +198,10 @@ private fun OpenLabel() = Row(
 @Composable
 private fun TallCover(item: MediaItem, modifier: Modifier, ground: Color, onOpen: () -> Unit) {
     Box(modifier.tap(RoundedCornerShape(0.dp), onClick = onOpen), Alignment.BottomCenter) {
-        Artwork(item.artwork, cleanName(item.name), Modifier.fillMaxSize())
+        Artwork(item.artwork, cleanName(item.shownName), Modifier.fillMaxSize())
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.45f to Color.Transparent, 1f to ground)))
         Column(Modifier.padding(start = 24.dp, end = 24.dp, bottom = 34.dp), Arrangement.spacedBy(14.dp), Alignment.CenterHorizontally) {
-            Text(cleanName(item.name), color = Color.White, fontSize = 28.sp, lineHeight = 33.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(cleanName(item.shownName), color = Color.White, fontSize = 28.sp, lineHeight = 33.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
             OpenLabel()
         }
     }
@@ -212,10 +212,10 @@ private fun TallCover(item: MediaItem, modifier: Modifier, ground: Color, onOpen
 private fun WideCover(item: MediaItem, modifier: Modifier, first: Boolean, onOpen: () -> Unit) {
     Row(modifier.padding(horizontal = 16.dp, vertical = 6.dp).tap(BoxShape, first = first, onClick = onOpen).padding(24.dp), Arrangement.spacedBy(28.dp), Alignment.CenterVertically) {
         Column(Modifier.weight(1f), Arrangement.spacedBy(18.dp)) {
-            Text(cleanName(item.name), color = Color.White, fontSize = 36.sp, lineHeight = 42.sp, fontWeight = FontWeight.Bold, maxLines = 3, overflow = TextOverflow.Ellipsis)
+            Text(cleanName(item.shownName), color = Color.White, fontSize = 36.sp, lineHeight = 42.sp, fontWeight = FontWeight.Bold, maxLines = 3, overflow = TextOverflow.Ellipsis)
             OpenLabel()
         }
-        Artwork(item.artwork, cleanName(item.name), Modifier.height(270.dp).aspectRatio(2 / 3f), shape = PosterShape)
+        Artwork(item.artwork, cleanName(item.shownName), Modifier.height(270.dp).aspectRatio(2 / 3f), shape = PosterShape)
     }
 }
 
@@ -337,7 +337,7 @@ private fun BigCard(item: MediaItem, modifier: Modifier, onOpen: () -> Unit) {
     Box(modifier.tap(BoxShape, onClick = onOpen), Alignment.BottomStart) {
         BlockPicture(item, Modifier.fillMaxSize(), BoxShape)
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.5f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.85f)), BoxShape))
-        Text(cleanName(item.name), Modifier.padding(12.dp), color = Color.White, fontSize = 16.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Text(cleanName(item.shownName), Modifier.padding(12.dp), color = Color.White, fontSize = 16.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
 

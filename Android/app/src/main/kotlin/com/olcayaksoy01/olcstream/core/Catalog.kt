@@ -27,6 +27,8 @@ class Catalog private constructor(
     class Section(val id: String, val title: String, val items: List<MediaItem>)
 
     val isEmpty get() = sections.isEmpty()
+    /** Her yapım bir kez. */
+    internal val everything get() = Picked(pool, listed)
 
     fun item(id: String): MediaItem? = pool.find(id).let { if (it >= 0) pool[it] else newest.firstOrNull { item -> item.id == id } }
 

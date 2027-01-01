@@ -73,6 +73,7 @@ import com.olcayaksoy01.olcstream.core.Programme
 import com.olcayaksoy01.olcstream.core.ProviderTitle
 import com.olcayaksoy01.olcstream.core.TitleInfo
 import com.olcayaksoy01.olcstream.core.quietly
+import com.olcayaksoy01.olcstream.data.shownName
 import com.olcayaksoy01.olcstream.player.Engine
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -165,7 +166,7 @@ private val LowerShape = RoundedCornerShape(bottomStart = 18.dp, bottomEnd = 18.
 private fun MixCard(app: OlcStreamApp, item: MediaItem, engine: Engine?, isPlaying: Boolean, modifier: Modifier = Modifier.fillMaxWidth(), first: Boolean = false, onClick: () -> Unit) {
     val titles by app.extras.titles.collectAsStateWithLifecycle()
     val info by produceState<TitleInfo?>(null, item.id, titles) { value = if (item.kind == MediaKind.Live) null else quietly { titles.info(item) } }
-    val name = remember(item.name) { ProviderTitle.of(item.name) }
+    val name = remember(item.shownName) { ProviderTitle.of(item.shownName) }
     val isTv = LocalIsTv.current
     // Televizyonda yalnızca oynayan kart kırpılır, kırpma ayrı bir katmandır.
     Box(modifier.widthIn(max = 720.dp).aspectRatio(16 / 9f).then(if (isTv && engine == null) Modifier else Modifier.clip(CardShape)).background(Color.Black, CardShape).tap(CardShape, first = first, onClick = onClick)) {
@@ -247,10 +248,10 @@ fun OnAirScreen(app: OlcStreamApp, navigator: Navigator) {
             if (films.isNotEmpty()) item("akis") { ListTitle("Yayın akışına göre") }
             items(films, key = { "film" + it.first.id }) { (channel, programme) ->
                 FramedCard(onClick = { navigator.open(channel) }, first = channel.id == films.first().first.id) {
-                    ChannelLogo(channel.artwork, channel.name)
+                    ChannelLogo(channel.artwork, channel.shownName)
                     Column(Modifier.weight(1f)) {
                         Text(programme.title, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        Text("${channel.name}  ·  ${hour(programme.start)} – ${hour(programme.end)}", fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("${channel.shownName}  ·  ${hour(programme.start)} – ${hour(programme.end)}", fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }

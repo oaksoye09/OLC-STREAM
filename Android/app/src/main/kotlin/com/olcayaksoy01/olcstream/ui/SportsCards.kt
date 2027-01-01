@@ -59,6 +59,7 @@ import com.olcayaksoy01.olcstream.core.SportsLeague
 import com.olcayaksoy01.olcstream.core.SportsMatch
 import com.olcayaksoy01.olcstream.core.SportsMatch.State
 import com.olcayaksoy01.olcstream.data.SportsState
+import com.olcayaksoy01.olcstream.data.shownName
 import kotlinx.coroutines.delay
 
 private val MatchShape = RoundedCornerShape(18.dp)
@@ -187,7 +188,7 @@ private fun Tile(app: OlcStreamApp, navigator: Navigator, state: SportsState, ma
         certain.isNotEmpty() && isLive -> {
             val accounts by app.library.accounts.collectAsStateWithLifecycle()
             Text("${certain.size} kanal mevcut", color = Found, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-            for (channel in certain.take(2)) ChannelLine(channel, listOfNotNull(channel.name, accounts.firstOrNull { it.id == channel.account }?.name).joinToString(" · "), true) { play(channel) }
+            for (channel in certain.take(2)) ChannelLine(channel, listOfNotNull(channel.shownName, accounts.firstOrNull { it.id == channel.account }?.name).joinToString(" · "), true) { play(channel) }
         }
         certain.isNotEmpty() -> ChannelLine(certain[0], if (certain.size > 1) "${certain[0].name}  +${certain.size - 1}" else certain[0].name, true) { play(certain[0]) }
         else -> {
@@ -205,7 +206,7 @@ private fun Tile(app: OlcStreamApp, navigator: Navigator, state: SportsState, ma
 @Composable
 private fun ChannelLine(channel: MediaItem?, text: String, plays: Boolean, onClick: () -> Unit) = Row(
     Modifier.fillMaxWidth().tap(LineShape, onClick = onClick).background(MaterialTheme.colorScheme.surfaceContainer, LineShape).height(38.dp).padding(horizontal = 8.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
-    if (channel != null) ChannelLogo(channel.artwork, channel.name, 24.dp) else Icon(Icons.Rounded.Tv, null, Modifier.size(20.dp), MaterialTheme.colorScheme.onSurfaceVariant)
+    if (channel != null) ChannelLogo(channel.artwork, channel.shownName, 24.dp) else Icon(Icons.Rounded.Tv, null, Modifier.size(20.dp), MaterialTheme.colorScheme.onSurfaceVariant)
     Text(text, Modifier.weight(1f), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
     Icon(if (plays) Icons.Rounded.PlayArrow else Icons.AutoMirrored.Rounded.KeyboardArrowRight, if (plays) "Kanalı aç" else "Olası kanallar", Modifier.size(20.dp), MaterialTheme.colorScheme.primary)
 }

@@ -53,6 +53,8 @@ import com.olcayaksoy01.olcstream.core.MediaKind
 import com.olcayaksoy01.olcstream.core.Platform
 import com.olcayaksoy01.olcstream.core.TitleShelf
 import com.olcayaksoy01.olcstream.data.Progress
+import com.olcayaksoy01.olcstream.data.shownName
+import com.olcayaksoy01.olcstream.data.shownTitle
 
 @Composable
 fun HomeScreen(app: OlcStreamApp, navigator: Navigator) {
@@ -122,7 +124,7 @@ fun HomeScreen(app: OlcStreamApp, navigator: Navigator) {
                 else -> {
                     val kind = MediaKind.entries.firstOrNull { it.name == row.substringBefore(':') }
                     val section = kind?.let { mapOf(MediaKind.Live to live, MediaKind.Movie to movies, MediaKind.Series to series).getValue(it) }?.sections?.firstOrNull { it.id == row.substringAfter(':') }
-                    listOfNotNull(if (kind == null || section == null) null else shelf(kind, ShelfKind.Category, section.id, section.title, section.items))
+                    listOfNotNull(if (kind == null || section == null) null else shelf(kind, ShelfKind.Category, section.id, section.shownTitle, section.items))
                 }
             }
         }.filter { it.items.isNotEmpty() || it.platforms.isNotEmpty() }
@@ -183,7 +185,7 @@ fun HomeScreen(app: OlcStreamApp, navigator: Navigator) {
                     var removed by remember { mutableStateOf<Progress?>(null) }
                     removed?.let { entry ->
                         AlertDialog(
-                            { removed = null }, title = { Text("Listeden çıkarılsın mı?") }, text = { Text("${entry.item.name} için kaldığın yer silinir.") },
+                            { removed = null }, title = { Text("Listeden çıkarılsın mı?") }, text = { Text("${entry.item.shownName} için kaldığın yer silinir.") },
                             confirmButton = { TextButton({ removed = null; library.forget(entry) }) { Text("Çıkar") } }, dismissButton = { TextButton({ removed = null }) { Text("Vazgeç") } })
                     }
                     Column {
@@ -213,8 +215,8 @@ fun HomeScreen(app: OlcStreamApp, navigator: Navigator) {
                 else -> {
                     val kind = MediaKind.entries.firstOrNull { it.name == row.substringBefore(':') }
                     val section = kind?.let { mapOf(MediaKind.Live to live, MediaKind.Movie to movies, MediaKind.Series to series).getValue(it) }?.sections?.firstOrNull { it.id == row.substringAfter(':') }
-                    if (kind == MediaKind.Live && section != null) item(row) { ChannelShelf(section.title, section.items.take(15), row == start, onOpen = navigator::open) }
-                    else if (kind != null && section != null) item(row) { PosterShelf(section.title, section.items, { navigator.open(Page.Shelf(kind, ShelfKind.Category, section.id, section.title)) }, row == start, navigator::open) }
+                    if (kind == MediaKind.Live && section != null) item(row) { ChannelShelf(section.shownTitle, section.items.take(15), row == start, onOpen = navigator::open) }
+                    else if (kind != null && section != null) item(row) { PosterShelf(section.shownTitle, section.items, { navigator.open(Page.Shelf(kind, ShelfKind.Category, section.id, section.shownTitle)) }, row == start, navigator::open) }
                 }
             }
         }
@@ -242,8 +244,8 @@ fun ChannelShelf(title: String, channels: List<MediaItem>, first: Boolean, onMor
         LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             itemsIndexed(channels, key = { _, channel -> channel.id }) { index, channel ->
                 Column(Modifier.width(104.dp).tap(first = first && index == 0) { onOpen(channel) }, horizontalAlignment = Alignment.CenterHorizontally) {
-                    Artwork(channel.artwork, channel.name, Modifier.width(104.dp).height(70.dp), ContentScale.Fit, shape = CardShape)
-                    Text(channel.name, Modifier.padding(4.dp), fontSize = 12.sp, lineHeight = 15.sp, maxLines = 2, minLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+                    Artwork(channel.artwork, channel.shownName, Modifier.width(104.dp).height(70.dp), ContentScale.Fit, shape = CardShape)
+                    Text(channel.shownName, Modifier.padding(4.dp), fontSize = 12.sp, lineHeight = 15.sp, maxLines = 2, minLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
                 }
             }
         }

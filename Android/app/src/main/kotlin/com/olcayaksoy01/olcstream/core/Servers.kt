@@ -65,8 +65,8 @@ private fun JsonElement?.texts(key: String? = null): List<String> = when (this) 
     is JsonArray -> mapNotNull { if (key == null) (it as? JsonPrimitive)?.contentOrNull else (it as? JsonObject)?.text(key) }
     else -> emptyList()
 }
-private fun Account.item(kind: MediaKind, id: String, name: String, artwork: String?, category: String, genre: String?, added: Long = 0, remoteId: Int = 0, direct: String? = id) =
-    MediaItem("${this.id}/${kind.name}-$id", this.id, kind, name, artwork, category, remoteId, genre = genre, addedAt = added, direct = direct)
+private fun Account.item(kind: MediaKind, id: String, name: String, artwork: String?, category: String, genre: String?, added: Long = 0, remoteId: Int = 0, direct: String? = id, rating: String? = null) =
+    MediaItem("${this.id}/${kind.name}-$id", this.id, kind, name, artwork, category, remoteId, genre = genre, addedAt = added, direct = direct, rating = rating?.toDoubleOrNull()?.takeIf { it > 0 })
 
 /** Jellyfin ile Emby aynı kökten gelir, kullanılan adresler ikisinde de aynıdır. Parola saklanmaz, alınan izin saklanır. */
 class Jellyfin(private val account: Account, private val fetcher: Fetcher = Http) : MediaServer {
@@ -457,7 +457,7 @@ class Addon(private val account: Account, private val fetcher: Fetcher = Http) :
             fresh.filter { !list.isMixed || it.text("type") == kind.addonType }.mapTo(items) { meta ->
                 val id = meta.text("id")!!
                 // Aynı film eklentinin birden fazla listesinde bulunabilir.
-                account.item(kind, "${list.category}/$id", meta.text("name") ?: "Adsız içerik", meta.web("poster"), list.category, meta["genres"].texts().ifEmpty { meta["genre"].texts() }.text(), direct = id)
+                account.item(kind, "${list.category}/$id", meta.text("name") ?: "Adsız içerik", meta.web("poster"), list.category, meta["genres"].texts().ifEmpty { meta["genre"].texts() }.text(), direct = id, rating = meta.text("imdbRating"))
             }
             if (fresh.isEmpty() || !list.supportsPaging) break
         }

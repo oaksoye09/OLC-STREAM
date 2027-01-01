@@ -61,7 +61,7 @@ class Xtream(private val account: Account, private val fetcher: Fetcher = Http) 
         return RawCatalog(categories, items)
     }
 
-    private companion object { val FIELDS = listOf("stream_id", "series_id", "category_id", "category_ids", "name", "stream_icon", "cover", "container_extension", "genre", "added", "last_modified") }
+    private companion object { val FIELDS = listOf("stream_id", "series_id", "category_id", "category_ids", "name", "stream_icon", "cover", "container_extension", "genre", "added", "last_modified", "rating") }
 
     /** Alışılmadık yazılmış listeler. */
     @OptIn(ExperimentalSerializationApi::class)
@@ -100,6 +100,7 @@ class Xtream(private val account: Account, private val fetcher: Fetcher = Http) 
             extension = record.text("container_extension"),
             genre = record.text("genre"),
             addedAt = record.integer("added") ?: record.integer("last_modified") ?: 0,
+            rating = record.text("rating")?.toDoubleOrNull()?.takeIf { it > 0 },
         )
     }
 

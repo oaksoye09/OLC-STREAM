@@ -62,6 +62,7 @@ fun SettingsScreen(app: OlcStreamApp, navigator: Navigator) {
         CountRow("Hava durumu", null, onClick = open(Page.WeatherSettings))
         CountRow("Altyazı", null, onClick = open(Page.Subtitles))
         CountRow("Film bilgisi", null, onClick = open(Page.TitleSettings))
+        CountRow("Silinecek kelimeler", null, onClick = open(Page.HiddenWords))
         CountRow("Trakt", null, onClick = open(Page.Trakt))
         CountRow("Spor", null, onClick = open(Page.SportsSettings))
         CountRow("Çoklu ekran", null, onClick = open(Page.Screens))

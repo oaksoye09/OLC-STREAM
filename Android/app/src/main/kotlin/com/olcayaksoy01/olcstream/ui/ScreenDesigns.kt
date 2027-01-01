@@ -1,5 +1,4 @@
 package com.olcayaksoy01.olcstream.ui
-
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
@@ -77,6 +76,8 @@ import com.olcayaksoy01.olcstream.core.Programme
 import com.olcayaksoy01.olcstream.core.ScreenDesign
 import com.olcayaksoy01.olcstream.core.TimeBlock
 import com.olcayaksoy01.olcstream.core.placeOf
+import com.olcayaksoy01.olcstream.data.shownName
+import com.olcayaksoy01.olcstream.data.shownTitle
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -157,7 +158,7 @@ fun FilmDesigned(app: OlcStreamApp, design: ScreenDesign, kind: MediaKind, catal
         buildList {
             if (catalog.newest.isNotEmpty()) add(ScreenChip("yeni", "Yeni eklenenler"))
             if (favorites.isNotEmpty()) add(ScreenChip("favoriler", "Favoriler"))
-            for (section in catalog.sections) if (section.items.isNotEmpty()) add(ScreenChip("k-" + section.id, section.title, section.items.size))
+            for (section in catalog.sections) if (section.items.isNotEmpty()) add(ScreenChip("k-" + section.id, section.shownTitle, section.items.size))
             if (showsGenres) for (genre in catalog.genres) add(ScreenChip("t-" + genre.id, genre.title, genre.items.size))
         }
     }
@@ -209,7 +210,7 @@ private fun StageChannels(page: ScreenPage) {
             Modifier.fillMaxWidth().background(Color.White.copy(alpha = if (isOpen) 1f else 0.1f), CircleShape).tap(CircleShape, { page.star(item) }, first = index == page.start) { page.onOpen(item) }
                 .semantics { selected = isOpen }.heightIn(min = 52.dp).padding(horizontal = 16.dp, vertical = 5.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
             TilePicture(item, Modifier.size(40.dp))
-            Text(item.name, Modifier.weight(1f), color = if (isOpen) Color.Black else Color.White, fontSize = 17.sp, fontWeight = if (isOpen) FontWeight.Bold else FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(item.shownName, Modifier.weight(1f), color = if (isOpen) Color.Black else Color.White, fontSize = 17.sp, fontWeight = if (isOpen) FontWeight.Bold else FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (item.id in page.stars) Icon(Icons.Rounded.Star, "Favori", Modifier.size(18.dp), if (isOpen) Color.Black else Color.White)
         }
     }
@@ -338,7 +339,7 @@ private fun TimeRow(app: OlcStreamApp, page: ScreenPage, index: Int, item: Media
     Column(Modifier.fillMaxWidth().tap(RoundedCornerShape(12.dp), { page.star(item) }, first = index == page.start) { page.onOpen(item) }.semantics { selected = isOpen }, Arrangement.spacedBy(5.dp)) {
         Row(Modifier.padding(horizontal = 4.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
             TilePicture(item, Modifier.size(30.dp))
-            Text(item.name, Modifier.weight(1f, fill = false), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(item.shownName, Modifier.weight(1f, fill = false), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (isOpen) Icon(Icons.Rounded.PlayCircle, "Şu an açık", Modifier.size(20.dp), Mint)
             Starred(page, item)
         }

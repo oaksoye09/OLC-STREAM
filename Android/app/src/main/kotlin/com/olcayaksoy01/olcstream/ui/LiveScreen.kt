@@ -1,5 +1,4 @@
 package com.olcayaksoy01.olcstream.ui
-
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -21,6 +20,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CalendarViewDay
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.LiveTv
 import androidx.compose.material.icons.rounded.Refresh
@@ -63,7 +63,10 @@ import com.olcayaksoy01.olcstream.core.Programme
 import com.olcayaksoy01.olcstream.core.ScreenDesign
 import com.olcayaksoy01.olcstream.core.has
 import com.olcayaksoy01.olcstream.core.placeOf
+import com.olcayaksoy01.olcstream.data.Names
 import com.olcayaksoy01.olcstream.data.OrderMode
+import com.olcayaksoy01.olcstream.data.shownName
+import com.olcayaksoy01.olcstream.data.shownTitle
 import com.olcayaksoy01.olcstream.player.Status
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -131,7 +134,7 @@ fun LiveScreen(app: OlcStreamApp, navigator: Navigator, isFull: Boolean, openWin
         if (!app.stills.watch(app.playback)) return@LaunchedEffect
         if (app.playback.skipSource()) return@LaunchedEffect
         if (!app.stills.found(channel.id)) return@LaunchedEffect
-        Toast.makeText(app, "${channel.name} duran bir görüntü gösteriyor, sıradakine geçildi. Kalmak için ona yeniden gir.", Toast.LENGTH_LONG).show()
+        Toast.makeText(app, "${channel.shownName} duran bir görüntü gösteriyor, sıradakine geçildi. Kalmak için ona yeniden gir.", Toast.LENGTH_LONG).show()
         step(direction[0])
     }
     val now = rememberSeconds()
@@ -183,8 +186,8 @@ fun LiveScreen(app: OlcStreamApp, navigator: Navigator, isFull: Boolean, openWin
             val header: (@Composable () -> Unit)? = if (section == null) null else if (isOwnSection) ({ OrderChips(app, navigator, section) }) else if (section.id == RECENTS) ({ HistoryButton(app, listOf(MediaKind.Live)) }) else null
             if (section != null && design != ScreenDesign.Standard) {
                 val stars = remember(own) { own.mapTo(HashSet()) { it.id } }
-                val buttons = remember(chips) { chips.map { ScreenChip(it.id, it.title, if (it.id == RECENTS) null else it.items.size) } }
-                ScreenDesigned(app, design, buttons, ScreenPage(section.id, section.title, arranged, playingId, stars, header, library::toggleFavorite, openChannel), Modifier.weight(1f)) { id -> chips.firstOrNull { it.id == id }?.let(::choose) }
+                val buttons = remember(chips) { chips.map { ScreenChip(it.id, it.shownTitle, if (it.id == RECENTS) null else it.items.size) } }
+                ScreenDesigned(app, design, buttons, ScreenPage(section.id, section.shownTitle, arranged, playingId, stars, header, library::toggleFavorite, openChannel), Modifier.weight(1f)) { id -> chips.firstOrNull { it.id == id }?.let(::choose) }
                 return@Column
             }
             LazyRow(contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -247,9 +250,9 @@ private fun ChannelList(
 @Composable
 fun ChannelRow(app: OlcStreamApp, channel: MediaItem, isPlaying: Boolean, isFavorite: Boolean, first: Boolean = false, onClick: () -> Unit) {
     FramedCard(isSelected = isPlaying, onLongClick = { app.library.toggleFavorite(channel) }, onClick = onClick, first = first) {
-        ChannelLogo(channel.artwork, channel.name)
+        ChannelLogo(channel.artwork, channel.shownName)
         Column(Modifier.weight(1f)) {
-            Text(channel.name, fontSize = 16.sp, fontWeight = if (isPlaying) FontWeight.Bold else FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(channel.shownName, fontSize = 16.sp, fontWeight = if (isPlaying) FontWeight.Bold else FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
             val count = remember(channel.id) { app.library.catalog(MediaKind.Live).value.variants(channel).size }
             val account = app.library.account(channel.account)?.name.orEmpty()
             Text(
@@ -273,7 +276,7 @@ private fun ProgrammeCard(app: OlcStreamApp, channel: MediaItem?, programmes: Li
     val isFavorite = favorites.any { it.id == channel.id }
     FramedCard(Modifier.padding(horizontal = 12.dp, vertical = 4.dp).heightIn(min = 104.dp)) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text(channel.name, fontWeight = FontWeight.Bold, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(channel.shownName, fontWeight = FontWeight.Bold, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(
                 current?.let { "${hour(it.start)} – ${hour(it.end)}  ${it.title}" } ?: "Yayın akışı yok", fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 color = if (current != null) guideColor ?: MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant)
@@ -282,6 +285,9 @@ private fun ProgrammeCard(app: OlcStreamApp, channel: MediaItem?, programmes: Li
             if (current != null || next != null) Text(
                 if (next == null) "" else "Sonra ${hour(next.start)}  ${next.title}", fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
+        var renames by remember { mutableStateOf(false) }
+        if (renames) RenameDialog(channel.shownName, { renames = false }) { Names.rename(app.library.catalog(MediaKind.Live).value.variants(channel), it) }
+        BarButton(Icons.Rounded.Edit, "Yeniden adlandır") { renames = true }
         BarButton(
             if (isFavorite) Icons.Rounded.Star else Icons.Rounded.StarBorder, if (isFavorite) "Favorilerden çıkar" else "Favorilere ekle",
             tint = MaterialTheme.colorScheme.primary) { app.library.toggleFavorite(channel) }

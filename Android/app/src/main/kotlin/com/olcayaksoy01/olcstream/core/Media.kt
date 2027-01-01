@@ -21,6 +21,8 @@ data class MediaItem(
     val genre: String? = null,
     val addedAt: Long = 0,
     val direct: String? = null,
+    /** Hesabın bildirdiği puan, 10 üzerinden. */
+    val rating: Double? = null,
 ) {
     val quality: StreamQuality? get() = StreamQuality.of(name)
 

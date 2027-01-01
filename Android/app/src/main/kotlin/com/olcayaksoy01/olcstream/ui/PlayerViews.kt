@@ -118,6 +118,7 @@ import com.olcayaksoy01.olcstream.core.quietly
 import com.olcayaksoy01.olcstream.data.PlayOptions
 import com.olcayaksoy01.olcstream.data.SubtitleStyle
 import com.olcayaksoy01.olcstream.data.TextEdge
+import com.olcayaksoy01.olcstream.data.shownName
 import com.olcayaksoy01.olcstream.player.PictureFit
 import com.olcayaksoy01.olcstream.player.PlayState
 import com.olcayaksoy01.olcstream.player.Playback
@@ -425,7 +426,7 @@ private fun PauseInfo(app: OlcStreamApp, state: PlayState, programme: String?, m
     val item = state.item ?: return
     val info by produceState<TitleInfo?>(null, item.id) { value = if (state.isLive || state.isFree) null else quietly { app.extras.titles.value.info(item) } }
     Column(modifier.fillMaxWidth(0.42f).padding(start = 32.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(info?.name ?: if (state.isLive) item.name else ProviderTitle.of(item.name).name, color = Color.White, fontSize = 24.sp, lineHeight = 28.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Text(info?.name ?: if (state.isLive) item.shownName else ProviderTitle.of(item.shownName).name, color = Color.White, fontSize = 24.sp, lineHeight = 28.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
         listOfNotNull(info?.year?.toString(), info?.rating?.let { "IMDb %.1f".format(it) }, info?.genres, state.subtitle, programme).joinToString("  ·  ").let { if (it.isNotEmpty()) Text(it, color = Color.White.copy(alpha = 0.85f), fontSize = 14.sp) }
         info?.plot?.let { Text(it, color = Color.White.copy(alpha = 0.85f), fontSize = 14.sp, lineHeight = 19.sp, maxLines = 5, overflow = TextOverflow.Ellipsis) }
     }

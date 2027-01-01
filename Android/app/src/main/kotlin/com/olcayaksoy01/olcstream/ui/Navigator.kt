@@ -19,6 +19,7 @@ import com.olcayaksoy01.olcstream.core.MediaKind
 import com.olcayaksoy01.olcstream.core.OfficialChannel
 import com.olcayaksoy01.olcstream.core.Platform
 import com.olcayaksoy01.olcstream.core.Profile
+import com.olcayaksoy01.olcstream.core.SmartList
 import com.olcayaksoy01.olcstream.core.SportsMatch
 import com.olcayaksoy01.olcstream.core.TitleInfo
 import com.olcayaksoy01.olcstream.core.TitleShelf
@@ -104,6 +105,10 @@ sealed interface Page {
     data object Accessibility : Page
     data object About : Page
     data object Profiles : Page
+    data object HiddenWords : Page
+    data class MatchFix(val item: MediaItem) : Page
+    data class Smart(val id: String) : Page
+    data class SmartEdit(val list: SmartList) : Page
     data class ProfileEdit(val profile: Profile) : Page
     data object Backup : Page
     data object Appearance : Page

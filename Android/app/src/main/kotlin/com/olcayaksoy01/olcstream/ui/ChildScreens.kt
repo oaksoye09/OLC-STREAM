@@ -45,6 +45,7 @@ import com.olcayaksoy01.olcstream.core.ChildTime
 import com.olcayaksoy01.olcstream.core.MediaKind
 import com.olcayaksoy01.olcstream.core.isAdultCategory
 import com.olcayaksoy01.olcstream.core.isChildCategory
+import com.olcayaksoy01.olcstream.data.shownTitle
 import kotlinx.coroutines.delay
 
 internal fun title(kind: MediaKind) = when (kind) { MediaKind.Live -> "Canlı"; MediaKind.Movie -> "Film"; MediaKind.Series -> "Dizi" }
@@ -82,7 +83,7 @@ fun ChildSettingsScreen(app: OlcStreamApp, navigator: Navigator) {
             item("sayi") { ListTitle(if (all.isEmpty()) "Bu bölümde kategori yok" else "${chosen.size} kategori seçili") }
             items(all, key = { it.id }) { section ->
                 FramedCard(onClick = { choose(if (section.id in chosen) chosen - section.id else chosen + section.id) }) {
-                    Text(section.title, Modifier.weight(1f))
+                    Text(section.shownTitle, Modifier.weight(1f))
                     Switch(section.id in chosen, null)
                 }
             }
@@ -136,9 +137,9 @@ fun ChildHome(app: OlcStreamApp, navigator: Navigator) {
         else LazyColumn(contentPadding = PaddingValues(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             items(sections, key = { (kind, section) -> kind.name + section.id }) { (kind, section) ->
                 val first = section === sections.first().second
-                val more = { navigator.open(Page.Shelf(kind, ShelfKind.Category, section.id, section.title)) }
-                if (kind == MediaKind.Live) ChannelShelf(section.title, section.items.take(20), first, more) { app.playback.playChannel(it) }
-                else PosterShelf(section.title, section.items, more, first, navigator::open)
+                val more = { navigator.open(Page.Shelf(kind, ShelfKind.Category, section.id, section.shownTitle)) }
+                if (kind == MediaKind.Live) ChannelShelf(section.shownTitle, section.items.take(20), first, more) { app.playback.playChannel(it) }
+                else PosterShelf(section.shownTitle, section.items, more, first, navigator::open)
             }
         }
     }

@@ -1,5 +1,4 @@
 package com.olcayaksoy01.olcstream.ui
-
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -38,6 +37,8 @@ import com.olcayaksoy01.olcstream.core.MediaItem
 import com.olcayaksoy01.olcstream.core.MediaKind
 import com.olcayaksoy01.olcstream.core.Programme
 import com.olcayaksoy01.olcstream.core.Reminder
+import com.olcayaksoy01.olcstream.data.shownName
+import com.olcayaksoy01.olcstream.data.shownTitle
 
 /** "TV rehberi": bir kategorinin kanalları ve yanlarında şimdiki ile sıradaki programlar. */
 @Composable
@@ -58,7 +59,7 @@ fun GuideScreen(app: OlcStreamApp, navigator: Navigator) {
         TopBar("TV rehberi", navigator::back)
         if (section == null) { EmptyLibrary(app, navigator, "kanal"); return@Column }
         LazyRow(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(sections, key = { it.id }) { FilterChip(it.id == section.id, { chosen = it.id }, { Text(it.title, maxLines = 1) }, Modifier.tvFocus(ChipShape)) }
+            items(sections, key = { it.id }) { FilterChip(it.id == section.id, { chosen = it.id }, { Text(it.shownTitle, maxLines = 1) }, Modifier.tvFocus(ChipShape)) }
         }
         val channels = remember(section, order) { order.arranged(section) }
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = 4.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -73,8 +74,8 @@ private fun GuideRow(app: OlcStreamApp, channel: MediaItem, now: Long, first: Bo
     val programmes by produceState<List<Programme>?>(null, channel.id) { value = app.library.programmes(channel).sortedBy { it.start } }
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         FramedCard(Modifier.padding(horizontal = 16.dp), onClick = onOpen, first = first) {
-            ChannelLogo(channel.artwork, channel.name, 36.dp)
-            Text(channel.name, Modifier.weight(1f), fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            ChannelLogo(channel.artwork, channel.shownName, 36.dp)
+            Text(channel.shownName, Modifier.weight(1f), fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         val left = programmes.orEmpty().filter { it.end > now }
         // Yayın akışı sonradan gelince liste kaymasın diye boyu sabittir.

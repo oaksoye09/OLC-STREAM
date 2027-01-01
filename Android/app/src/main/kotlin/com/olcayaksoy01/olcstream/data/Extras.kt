@@ -43,12 +43,12 @@ class Extras(context: Context, private val library: Library) {
     private val json = Json { ignoreUnknownKeys = true }
     private val scope = library.scope
 
-    private val mutableTitles = MutableStateFlow(TitleCatalog(preferences.getString("tmdb", null).orEmpty()))
+    private val mutableTitles = MutableStateFlow(TitleCatalog(preferences.getString("tmdb", null).orEmpty(), match = { Names.match(it)?.id }))
     val titles: StateFlow<TitleCatalog> = mutableTitles
     val tmdbKey get() = preferences.getString("tmdb", null).orEmpty()
     fun setTmdbKey(key: String) {
         preferences.edit().putString("tmdb", key.trim()).apply()
-        mutableTitles.value = TitleCatalog(key)
+        mutableTitles.value = TitleCatalog(key, match = { Names.match(it)?.id })
     }
 
     private val mutablePhotos = MutableStateFlow<Map<String, String?>>(emptyMap())

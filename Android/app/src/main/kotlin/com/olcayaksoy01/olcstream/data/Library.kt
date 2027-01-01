@@ -204,6 +204,7 @@ class Library private constructor(context: Context) {
     private val vault = Vault(File(folder, "hesaplar"))
     private val preferences: SharedPreferences = context.getSharedPreferences("ayarlar", Context.MODE_PRIVATE)
     private val json = Json { ignoreUnknownKeys = true }
+    init { Names.open(preferences) }
 
     private val mutableAccounts = MutableStateFlow<List<Account>>(emptyList())
     val accounts: StateFlow<List<Account>> = mutableAccounts
@@ -482,6 +483,7 @@ class Library private constructor(context: Context) {
             val own = MediaKind.entries.firstOrNull { it.name.equals(kind.toString(), ignoreCase = true) } ?: return@mapNotNull null
             own to (list as? List<*>).orEmpty().filterIsInstance<String>().map { ids[it.substringBefore('/')]?.let { _ -> id(PhoneBackup.localId(it)) } ?: it }.toSet()
         }.toMap()
+        Names.restore(backup.settings) { old -> if (ids[old.substringBefore('/')] != null) id(PhoneBackup.localId(old)) ?: old else old }
         // Kilit şifresi yedekte yoktur, kilitliler burada gizli gelir.
         val (hidden, locked) = rules("gizliKategoriler") to rules("kilitliKategoriler")
         if (hidden.isNotEmpty() || locked.isNotEmpty()) updateRules { old -> old.copy(hidden = MediaKind.entries.associateWith { old.hidden[it].orEmpty() + hidden[it].orEmpty() + locked[it].orEmpty() }) }

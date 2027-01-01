@@ -83,6 +83,8 @@ import coil3.compose.AsyncImage
 import coil3.compose.AsyncImagePainter
 import com.olcayaksoy01.olcstream.core.MediaItem
 import com.olcayaksoy01.olcstream.core.ProviderTitle
+import com.olcayaksoy01.olcstream.data.shownArtwork
+import com.olcayaksoy01.olcstream.data.shownName
 
 val CardShape = RoundedCornerShape(18.dp)
 val ChipShape = RoundedCornerShape(8.dp)
@@ -182,10 +184,10 @@ private val titles = object : android.util.LruCache<String, ProviderTitle>(1_000
 
 @Composable
 fun Poster(item: MediaItem, modifier: Modifier = Modifier, progress: Float? = null, subtitle: String? = null, onLongClick: (() -> Unit)? = null, first: Boolean = false, onClick: () -> Unit) {
-    val title = remember(item.name) { titles.get(item.name) }
+    val title = remember(item.shownName) { titles.get(item.shownName) }
     Column(modifier.tap(PosterShape, onLongClick, first, onClick)) {
         Box {
-            Artwork(item.artwork, title.name, Modifier.fillMaxWidth().aspectRatio(2 / 3f), showsName = true, shape = PosterShape)
+            Artwork(item.shownArtwork, title.name, Modifier.fillMaxWidth().aspectRatio(2 / 3f), showsName = true, shape = PosterShape)
             if (progress != null) LinearProgressIndicator(
                 progress = { progress }, Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(6.dp).height(4.dp), trackColor = Color.Black.copy(alpha = 0.5f), drawStopIndicator = {})
         }

@@ -187,7 +187,7 @@ data class TitleShelf(val emoji: String, val title: String, val kind: MediaKind,
 }
 
 /** Tanıtım sıraları ve bilgileri. TMDB anahtarı varsa Türkçe ad ve afişler oradan gelir. */
-class TitleCatalog(key: String, fetcher: Fetcher = Http) {
+class TitleCatalog(key: String, fetcher: Fetcher = Http, /** Kullanıcının elle seçtiği eşleşmenin kimliği. */ private val match: (MediaItem) -> String? = { null }) {
     val guide = TitleGuide(fetcher)
     private val tmdb = key.trim().ifEmpty { null }?.let { Tmdb(it, fetcher) }
     val hasKey get() = tmdb != null
@@ -199,6 +199,7 @@ class TitleCatalog(key: String, fetcher: Fetcher = Http) {
 
     /** Hesaptaki film veya dizinin tanıtım bilgisi. Bulunamazsa ya da bağlantı yoksa `null`. */
     suspend fun info(item: MediaItem): TitleInfo? {
+        match(item)?.let { id -> return found[id] ?: quietly { guide.info(id, item.kind) }?.also { found[id] = it } }
         found[item.name]?.let { return it }
         if (item.kind == MediaKind.Live || item.name in missing) return null
         val title = ProviderTitle.of(item.name)

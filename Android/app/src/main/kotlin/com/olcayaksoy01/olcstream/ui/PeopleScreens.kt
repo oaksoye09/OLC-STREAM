@@ -76,6 +76,7 @@ import com.olcayaksoy01.olcstream.core.WebVideo
 import com.olcayaksoy01.olcstream.core.WebVideoList
 import com.olcayaksoy01.olcstream.core.allItems
 import com.olcayaksoy01.olcstream.core.quietly
+import com.olcayaksoy01.olcstream.data.shownTitle
 import java.time.YearMonth
 import java.util.Locale
 import kotlinx.coroutines.Dispatchers
@@ -424,7 +425,7 @@ fun HomeRowsScreen(app: OlcStreamApp, navigator: Navigator) {
             LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 items(app.library.catalog(kind).value.sections, key = { it.id }) { section ->
                     val row = "${kind.name}:${section.id}"
-                    Option(section.title, row in rows) { app.extras.setRows(if (row in rows) rows - row else rows + row) }
+                    Option(section.shownTitle, row in rows) { app.extras.setRows(if (row in rows) rows - row else rows + row) }
                 }
             }
         })

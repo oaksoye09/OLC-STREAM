@@ -1,5 +1,4 @@
 package com.olcayaksoy01.olcstream.ui
-
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -32,6 +31,7 @@ import com.olcayaksoy01.olcstream.OlcStreamApp
 import com.olcayaksoy01.olcstream.core.MediaItem
 import com.olcayaksoy01.olcstream.core.MediaKind
 import com.olcayaksoy01.olcstream.core.searchKey
+import com.olcayaksoy01.olcstream.data.shownName
 
 /** "Kendi sıram": kategorinin başına gelecek kanallar. Kumandayla da kullanılsın diye sürüklemek yerine menüyle taşınır. */
 @Composable
@@ -68,7 +68,7 @@ fun ArrangeScreen(app: OlcStreamApp, navigator: Navigator, sectionId: String) {
         val index = chosen.indexOfFirst { it.id == channel.id }
         fun move(to: Int) { save(chosen.toMutableList().apply { add(to, removeAt(index)) }) }
         AlertDialog(
-            { moving = null }, title = { Text(channel.name) },
+            { moving = null }, title = { Text(channel.shownName) },
             text = {
                 Column {
                     // Pencere açık kalır, kanal istenen yere kadar üst üste basarak taşınır.
@@ -88,7 +88,7 @@ private fun Row(app: OlcStreamApp, channel: MediaItem, place: String?, first: Bo
     FramedCard(onClick = onClick, first = first) {
         if (place != null) Text(place, fontWeight = FontWeight.Bold)
         Column(Modifier.weight(1f)) {
-            Text(channel.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(channel.shownName, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(app.library.account(channel.account)?.name.orEmpty(), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
         }
         Icon(if (place == null) Icons.Rounded.AddCircle else Icons.Rounded.SwapVert, if (place == null) "Başa al" else "Taşı", tint = MaterialTheme.colorScheme.primary)

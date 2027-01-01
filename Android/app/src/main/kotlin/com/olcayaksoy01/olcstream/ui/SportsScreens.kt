@@ -63,6 +63,7 @@ import com.olcayaksoy01.olcstream.core.SportsTeam
 import com.olcayaksoy01.olcstream.core.now
 import com.olcayaksoy01.olcstream.core.quietly
 import com.olcayaksoy01.olcstream.core.whole
+import com.olcayaksoy01.olcstream.data.shownName
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -305,9 +306,9 @@ private fun MatchChannel(app: OlcStreamApp, channel: MediaItem, note: String?, o
     val accounts by app.library.accounts.collectAsStateWithLifecycle()
     val places = remember(live, channel.id, accounts) { val own = live.variants(channel).map { it.account }.distinct(); accounts.filter { it.id in own }.map { it.name } }
     FramedCard(onClick = onClick) {
-        ChannelLogo(channel.artwork, channel.name)
+        ChannelLogo(channel.artwork, channel.shownName)
         Column(Modifier.weight(1f)) {
-            Text(channel.name)
+            Text(channel.shownName)
             if (places.isNotEmpty()) Small(places.joinToString(" · "), color = MaterialTheme.colorScheme.primary)
             note?.let { Small(it) }
         }

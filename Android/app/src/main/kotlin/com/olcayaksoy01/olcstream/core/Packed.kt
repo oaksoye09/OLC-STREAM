@@ -7,6 +7,9 @@ import kotlin.random.Random
  * zayıf televizyonda ekran o sırada bir saniye durur. Kayıtlar birkaç büyük dizide baytlarıyla kalır, öğe istendikçe kurulur.
  */
 
+private const val TIME = 0xFFFFFFFFFFFFL
+private fun rating(stamp: Long): Double? = (stamp ushr 48).let { if (it in 1..100) it / 10.0 else null }
+
 /** Büyüyen sayı dizisi. */
 internal class Ints(capacity: Int = 16) {
     private var values = IntArray(maxOf(capacity, 4))
@@ -39,9 +42,12 @@ class Packer(private val account: String, capacity: Int = 1 shl 16) {
 
     fun add(item: MediaItem) {
         text(item.id.substringAfter('/')); byte(item.kind.ordinal); text(item.name); text(item.artwork)
-        text(item.category); int(item.remoteId); text(item.extension); text(item.genre); long(item.addedAt); text(item.direct)
+        text(item.category); int(item.remoteId); text(item.extension); text(item.genre); long(stamp(item)); text(item.direct)
         count++
     }
+
+    /** Puan, eklenme zamanının boş duran üst bitlerinde onda birler hâlinde durur. Önceki sürümlerin dosyalarında sıfırdır. */
+    private fun stamp(item: MediaItem) = (item.addedAt and TIME) or ((item.rating?.takeIf { it > 0 }?.let { Math.round(minOf(it, 10.0) * 10) } ?: 0L) shl 48)
 
     fun bytes(): ByteArray = data.copyOf(end)
     fun packed(): Packed = Packed(account, if (data.size - end > data.size / 8) bytes() else data, 0, count)
@@ -138,7 +144,9 @@ class Packed(val account: String, internal val data: ByteArray, internal val fro
     internal fun name(index: Int): String = data.textAt(nameAt(index)).orEmpty()
     internal fun name(index: Int, into: Letters) { val at = nameAt(index); into.fill(data, at + 4, maxOf(data.intAt(at), 0)) }
     internal fun nameHash(index: Int): Int { val at = nameAt(index); return data.hash(at + 4, maxOf(data.intAt(at), 0)) }
-    internal fun addedAt(index: Int): Long {
+    internal fun addedAt(index: Int): Long = stamp(index) and TIME
+    internal fun rating(index: Int): Double? = rating(stamp(index))
+    private fun stamp(index: Int): Long {
         val at = after(after(after(after(after(nameAt(index)))) + 4))
         return (data.intAt(at).toLong() shl 32) or (data.intAt(at + 4).toLong() and 0xFFFFFFFFL)
     }
@@ -162,10 +170,11 @@ class Packed(val account: String, internal val data: ByteArray, internal val fro
         val artwork = after(name)
         val remote = after(after(artwork))
         val added = after(after(remote + 4))
+        val stamp = (data.intAt(added).toLong() shl 32) or (data.intAt(added + 4).toLong() and 0xFFFFFFFFL)
         return MediaItem(
             id = "$account/${data.textAt(id)}", account = account, kind = MediaKind.entries[data[kind].toInt()], name = data.textAt(name).orEmpty(), artwork = data.textAt(artwork),
             category = category, remoteId = data.intAt(remote), extension = extensions.getOrNull(extensionCodes[index]), genre = genres.getOrNull(genreCodes[index]),
-            addedAt = (data.intAt(added).toLong() shl 32) or (data.intAt(added + 4).toLong() and 0xFFFFFFFFL), direct = data.textAt(added + 8),
+            addedAt = stamp and TIME, direct = data.textAt(added + 8), rating = rating(stamp),
         )
     }
 
@@ -221,6 +230,7 @@ internal class Pool private constructor(
     fun name(index: Int, into: Letters) = packs[pack(index)].name(places[index], into)
     fun nameHash(index: Int) = packs[pack(index)].nameHash(places[index])
     fun addedAt(index: Int) = packs[pack(index)].addedAt(places[index])
+    fun rating(index: Int) = packs[pack(index)].rating(places[index])
 
     /** Öğelerin türlerinin yazılışı. Aynı yazılış bir kez ayıklanır. */
     fun <T> genres(read: (String) -> T): (Int) -> T? {

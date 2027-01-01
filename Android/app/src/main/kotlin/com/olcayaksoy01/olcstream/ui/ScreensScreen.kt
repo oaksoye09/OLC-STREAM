@@ -64,6 +64,7 @@ import com.olcayaksoy01.olcstream.core.MediaKind
 import com.olcayaksoy01.olcstream.core.Season
 import com.olcayaksoy01.olcstream.core.SourceException
 import com.olcayaksoy01.olcstream.data.SavedVideo
+import com.olcayaksoy01.olcstream.data.shownName
 import com.olcayaksoy01.olcstream.player.Screens
 import com.olcayaksoy01.olcstream.player.Status
 import kotlinx.coroutines.delay
@@ -119,7 +120,7 @@ private fun ScreenCell(cell: Screens.Cell, isActive: Boolean, modifier: Modifier
         state.channel?.let { channel ->
             Row(Modifier.align(Alignment.TopStart).fillMaxWidth().background(Color.Black.copy(alpha = 0.45f)).padding(horizontal = 8.dp, vertical = 4.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
                 Icon(if (isActive) Icons.AutoMirrored.Rounded.VolumeUp else Icons.AutoMirrored.Rounded.VolumeOff, if (isActive) "Sesi açık" else "Sesi kapalı", Modifier.size(16.dp), tint = Color.White)
-                Text(channel.name, color = Color.White, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(channel.shownName, color = Color.White, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
         Box(Modifier.fillMaxSize().tap(shape, first = first) { onTap(isActive) })
@@ -141,7 +142,7 @@ private fun ChannelPicker(app: OlcStreamApp, onClose: () -> Unit, remove: (() ->
                 Field(query, { query = it }, "Kanal ara") { }
                 LazyColumn(contentPadding = PaddingValues(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     if (remove != null) item("kapat") { FramedCard(onClick = remove) { Text("Bu ekranı kapat") } }
-                    items(shown, key = { it.id }) { channel -> FramedCard(onClick = { pick(channel) }, first = channel.id == shown.first().id) { ChannelLogo(channel.artwork, channel.name); Text(channel.name, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis) } }
+                    items(shown, key = { it.id }) { channel -> FramedCard(onClick = { pick(channel) }, first = channel.id == shown.first().id) { ChannelLogo(channel.artwork, channel.shownName); Text(channel.shownName, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis) } }
                 }
             }
         }

@@ -80,6 +80,8 @@ import com.olcayaksoy01.olcstream.core.ProviderTitle
 import com.olcayaksoy01.olcstream.core.isAdultCategory
 import com.olcayaksoy01.olcstream.core.quietly
 import com.olcayaksoy01.olcstream.core.searchKey
+import com.olcayaksoy01.olcstream.data.Names
+import com.olcayaksoy01.olcstream.data.shownName
 import java.time.Instant
 import java.time.LocalDate
 import java.time.YearMonth
@@ -175,8 +177,8 @@ fun FollowedScreen(app: OlcStreamApp, navigator: Navigator) {
         ListTitle("Yaklaşan yayınlar")
         if (isScanning) Row(Modifier.padding(8.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) { CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp); Text("Yayın akışına bakılıyor") }
         for (found in upcoming) FramedCard(onClick = { navigator.open(found.channel) }) {
-            ChannelLogo(found.channel.artwork, found.channel.name)
-            Column(Modifier.weight(1f)) { Text(found.title, maxLines = 2); Hint("${dayName(found.start)} ${hour(found.start)} · ${found.channel.name}") }
+            ChannelLogo(found.channel.artwork, found.channel.shownName)
+            Column(Modifier.weight(1f)) { Text(found.title, maxLines = 2); Hint("${dayName(found.start)} ${hour(found.start)} · ${found.channel.shownName}") }
         }
         if (!isScanning && upcoming.isEmpty()) Hint(if (settings.followed.isEmpty()) "Henüz bir şey takip etmiyorsun." else "Yakında yayını görünmüyor.")
     }
@@ -274,6 +276,7 @@ fun CategoriesScreen(app: OlcStreamApp, navigator: Navigator) {
         return
     }
     val settings by library.settings.collectAsStateWithLifecycle()
+    var renaming by remember { mutableStateOf<String?>(null) }
     Column(Modifier.fillMaxSize()) {
         TopBar("Kategoriler", navigator::back)
         LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -300,7 +303,7 @@ fun CategoriesScreen(app: OlcStreamApp, navigator: Navigator) {
             }
             items(all.filter { query.isBlank() || query.searchKey in it.second.searchKey }, key = { it.first }) { (id, name) ->
                 FramedCard(onClick = { chosen = id }) {
-                    Text(name, Modifier.weight(1f).alpha(if (id in hidden && !isGroups) 0.45f else 1f))
+                    Text(Names.categories[id] ?: name, Modifier.weight(1f).alpha(if (id in hidden && !isGroups) 0.45f else 1f))
                     if (id in locked) Icon(Icons.Rounded.Lock, "Kilitli", tint = MaterialTheme.colorScheme.primary)
                     if (id in hidden && !isGroups) Icon(Icons.Rounded.VisibilityOff, "Gizli", tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
@@ -310,7 +313,7 @@ fun CategoriesScreen(app: OlcStreamApp, navigator: Navigator) {
     chosen?.let { id ->
         val place = all.indexOfFirst { it.first == id }
         if (place < 0) return@let
-        AlertDialog({ chosen = null }, title = { Text(all[place].second) }, text = {
+        AlertDialog({ chosen = null }, title = { Text(Names.categories[id] ?: all[place].second) }, text = {
             Column {
                 if (!isGroups) {
                     TextButton({ hide(if (id in hidden) hidden - id else hidden + id) }) { Text(if (id in hidden) "Göster" else "Gizle") }
@@ -319,12 +322,18 @@ fun CategoriesScreen(app: OlcStreamApp, navigator: Navigator) {
                         if (id in locked || rules.hasCode) { library.setUnlocked(true); library.updateRules { it.copy(locked = it.toggled(it.locked, kind, id)) } } else locking = id
                     }) { Text(if (id in locked) "Kilidi kaldır" else "Kilitle") }
                 }
+                // Ortak kategorilerin adı sabittir.
+                if (!isGroups || id.startsWith("kategori:")) TextButton({ chosen = null; renaming = id }) { Text("Yeniden adlandır") }
                 TextButton({ move(id) { it - 1 } }, enabled = place > 0) { Text("Yukarı taşı") }
                 TextButton({ move(id) { it + 1 } }, enabled = place < all.lastIndex) { Text("Aşağı taşı") }
                 TextButton({ move(id) { 0 } }, enabled = place > 0) { Text("En başa al") }
                 Hint("Şu an ${place + 1}. sırada")
             }
         }, confirmButton = { TextButton({ chosen = null }) { Text("Bitti") } })
+    }
+    renaming?.let { id ->
+        val own = all.firstOrNull { it.first == id }?.second ?: return@let
+        RenameDialog(Names.categories[id] ?: own, { renaming = null }) { Names.rename(id, own, it) }
     }
     locking?.let { id ->
         CodeDialog("Kategori şifresi belirle", "Kilitli kategoriler bu şifreyle açılır.", "En az 4 rakam", "Kaydet", { locking = null }) { code ->
