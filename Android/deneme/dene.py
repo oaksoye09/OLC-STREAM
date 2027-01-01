@@ -502,6 +502,7 @@ def settings_keep():
         go(DOWN, name, 25); press(OK); time.sleep(2); place = focused(); shot("tv-ayar")
         assert place and not re.search("^(Ana sayfa|Canlı|Film|Dizi|Radyo|Kamera|Spor)$", place), f"Ayar açılınca kumanda menüde: {name} {place!r}"
         print("✓ ayar sayfası:", name, "→", place); press(BACK); time.sleep(1.5); on(name)
+    go(DOWN, "(saat|gün) sonra", 25); time.sleep(1); shot("tv-son-kanallar"); print("✓ son izlenen kanallar ayarı:", focused())
 
 
 def new_arrives():

@@ -111,6 +111,7 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         app.playback.enterForeground()
+        app.library.expireRecents()
         app.library.refreshIfStale()
         app.extras.entered()
         if ((app.library.settings.value.isTv ?: isTelevision) && app.library.look.value.receives) app.receiver.start()

@@ -39,7 +39,7 @@ data class PlayOptions(
     /** Ses dili: "" yayının seçimi, "son" en son seçilen. */
     val audio: String = "tr", val liveAudio: String = "son", val lastAudio: String = "tr", /** Canlıda altyazı dili, boşsa kapalı. */ val liveText: String = "",
     val showsSkip: Boolean = true, val showsRecap: Boolean = true, val showsNext: Boolean = true, val pauseInfo: Boolean = true,
-    val guideShift: Int = 0, /** 0: her açılışta. */ val refreshHours: Int = 0, val guideHours: Int = 12,
+    val guideShift: Int = 0, /** 0: her açılışta. */ val refreshHours: Int = 0, val guideHours: Int = 12, /** Son izlenen kanallar bu kadar saat sonra silinir. */ val recentHours: Int = 48,
     /** Sunuculara bildirilen oynatıcı adı, boşsa uygulamanınki. `agents`: hesaba özel. */
     val agent: String = "", val agents: Map<String, String> = emptyMap(),
     val dns: String = "", val customDns: String = "", /** En iyi ölçülen hesap önce denenir. */ val picksBest: Boolean = true,

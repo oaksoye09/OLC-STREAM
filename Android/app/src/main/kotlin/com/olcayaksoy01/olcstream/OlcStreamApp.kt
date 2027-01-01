@@ -97,6 +97,7 @@ class OlcStreamApp : Application(), SingletonImageLoader.Factory {
         // Otomatik yedeğin yeri ilk çıkıştan önce okunmuş olsun.
         backup
         library.onRefreshed = { if (!isTelevision()) Widget.refreshSoon(this); library.scope.launch { notifier.check() } }
+        library.playingChannel = { playback.state.value.takeIf { it.isOn && it.isLive }?.item?.id }
         library.isWatching = { playback.state.value.isOn }
         // Televizyonda ana ekrana widget eklenemez.
         if (!isTelevision()) library.scope.launch { radio.state.map { Triple(it.station?.id, it.isPlaying, it.song) }.distinctUntilChanged().drop(1).collect { Widget.refresh(this@OlcStreamApp, RadioWidget(), PlayingWidget()) } }

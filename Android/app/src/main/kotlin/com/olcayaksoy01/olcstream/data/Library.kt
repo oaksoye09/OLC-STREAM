@@ -26,6 +26,7 @@ import com.olcayaksoy01.olcstream.core.Quiet
 import com.olcayaksoy01.olcstream.core.QuietKey
 import com.olcayaksoy01.olcstream.core.RadioStation
 import com.olcayaksoy01.olcstream.core.RawCatalog
+import com.olcayaksoy01.olcstream.core.Recents
 import com.olcayaksoy01.olcstream.core.SecureDns
 import com.olcayaksoy01.olcstream.core.SourceException
 import com.olcayaksoy01.olcstream.core.Xtream
@@ -200,6 +201,9 @@ class Library private constructor(context: Context) {
     val favorites: StateFlow<List<MediaItem>> = mutableFavorites
     private val mutableRecents = MutableStateFlow<List<MediaItem>>(emptyList())
     val recentChannels: StateFlow<List<MediaItem>> = mutableRecents
+    @Volatile private var recentTimes = emptyMap<String, Long>()
+    /** Şu an oynayan kanal, izlenirken listeden silinmez. */
+    var playingChannel: () -> String? = { null }
     private val mutableProgress = MutableStateFlow<List<Progress>>(emptyList())
     val progress: StateFlow<List<Progress>> = mutableProgress
     private val mutableMarks = MutableStateFlow<Map<String, Long>>(emptyMap())
@@ -277,6 +281,8 @@ class Library private constructor(context: Context) {
         if (isSmall) Pace.folder = context.cacheDir
         mutableFavorites.value = readList("favoriler", MediaItem.serializer())
         mutableRecents.value = readList("sonKanallar", MediaItem.serializer())
+        recentTimes = readList("sonKanalZamanlari", Mark.serializer()).associate { it.key to it.at }
+        scope.launch { while (true) { delay(1); expireRecents(); delay(5 * 60_000) } }
         mutableProgress.value = readList("ilerleme", Progress.serializer())
         mutableStations.value = readList("radyolar", RadioStation.serializer())
         mutableMarks.value = readList("izlenenler", Mark.serializer()).associate { it.key to it.at }
@@ -587,7 +593,17 @@ class Library private constructor(context: Context) {
     }
 
     fun watched(channel: MediaItem) {
+        recentTimes = recentTimes + (channel.id to System.currentTimeMillis())
         mutableRecents.update { list -> (listOf(channel) + list.filter { it.id != channel.id }).take(30) }
+        saveHistory()
+    }
+
+    /** Süresi dolan son izlenen kanalları siler. */
+    fun expireRecents() {
+        val (channels, times) = Recents.kept(mutableRecents.value, recentTimes, mutableOptions.value.recentHours, System.currentTimeMillis(), playingChannel())
+        if (times == recentTimes && channels.size == mutableRecents.value.size) return
+        recentTimes = times
+        mutableRecents.value = channels
         saveHistory()
     }
 
@@ -636,6 +652,7 @@ class Library private constructor(context: Context) {
             historyLock.withLock {
                 writeList("favoriler", MediaItem.serializer(), mutableFavorites.value)
                 writeList("sonKanallar", MediaItem.serializer(), mutableRecents.value)
+                writeList("sonKanalZamanlari", Mark.serializer(), recentTimes.map { Mark(it.key, it.value) })
                 writeList("ilerleme", Progress.serializer(), mutableProgress.value)
                 writeList("radyolar", RadioStation.serializer(), mutableStations.value)
                 writeList("izlenenler", Mark.serializer(), mutableMarks.value.map { Mark(it.key, it.value) })

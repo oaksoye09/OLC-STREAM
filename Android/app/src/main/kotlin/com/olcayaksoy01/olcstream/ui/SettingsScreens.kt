@@ -78,6 +78,7 @@ import com.olcayaksoy01.olcstream.core.Jellyfin
 import com.olcayaksoy01.olcstream.core.MediaKind
 import com.olcayaksoy01.olcstream.core.PhoneBackup
 import com.olcayaksoy01.olcstream.core.Plex
+import com.olcayaksoy01.olcstream.core.Recents
 import com.olcayaksoy01.olcstream.core.SourceException
 import com.olcayaksoy01.olcstream.core.Stalker
 import com.olcayaksoy01.olcstream.data.PhoneReceiver
@@ -173,6 +174,8 @@ fun SettingsScreen(app: OlcStreamApp, navigator: Navigator) {
 
         ListTitle("Gizlilik")
         var asks by remember { mutableStateOf(false) }
+        val options by app.library.options.collectAsStateWithLifecycle()
+        Choices("Son izlenen kanalları sil", Recents.hours, options.recentHours, Recents::title) { value -> app.library.updateOptions { it.copy(recentHours = value) }; app.library.expireRecents() }
         CountRow("İzleme geçmişini temizle", null) { asks = true }
         if (asks) AlertDialog(
             { asks = false }, title = { Text("Geçmiş temizlensin mi?") }, text = { Text("Kaldığın yerler, izlendi işaretleri ve son izlenen kanallar silinir. Favorilerin kalır.") },
