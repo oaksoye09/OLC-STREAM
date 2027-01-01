@@ -308,6 +308,41 @@ final class RadioPlayer {
         return true
     }
 
+    // MARK: - Uyku zamanlayıcısı
+
+    /// Seçilen süre, dakika. Kapalıyken sıfırdır.
+    private(set) var sleepMinutes = 0
+    /// Radyonun kapanacağı saat.
+    private(set) var sleepsAt: Date?
+    @ObservationIgnored private var sleeping: Task<Void, Never>?
+    /// Widget'taki son seçim.
+    @ObservationIgnored private var widgetSleep = 0
+    static let sleepChoices = [15, 30, 45, 60, 120, 180, 240, 300, 480]
+
+    /// Süre dolunca radyo kapanır. Sıfır zamanlayıcıyı kapatır.
+    func setSleep(minutes: Int) {
+        sleeping?.cancel()
+        sleepMinutes = max(0, minutes)
+        guard minutes > 0 else {
+            sleepsAt = nil
+            return
+        }
+        sleepsAt = .now.addingTimeInterval(Double(minutes) * 60)
+        sleeping = Task { [weak self] in
+            guard (try? await Task.sleep(for: .seconds(minutes * 60))) != nil, let self else { return }
+            sleepMinutes = 0
+            sleepsAt = nil
+            if !isVideoSound { close() }
+        }
+    }
+
+    /// Widget'tan başlatılan radyoda süre başlarken kurulur, çalarken basılan düğme süreyi uzatmaz.
+    func prepareSleep(_ minutes: Int?) {
+        guard !isOn || isVideoSound else { return }
+        widgetSleep = minutes ?? 0
+        if widgetSleep > 0 { setSleep(minutes: widgetSleep) }
+    }
+
     // MARK: - Kilit ekranında geçiş
 
     /// Uygulama arka plana geçince kartların sırası yalnızca sesle sürer.
@@ -503,6 +538,10 @@ final class RadioPlayer {
     /// Radyo çalarken "Widget'ı Düzenle"de başka liste veya geçiş seçildi: hemen yeni seçimle sürer.
     func widgetChoiceChanged(to tour: RadioTour) async {
         guard isOn, !isVideoSound else { return }
+        if (tour.sleep ?? 0) != widgetSleep {
+            widgetSleep = tour.sleep ?? 0
+            setSleep(minutes: widgetSleep)
+        }
         if tour.list == tourList, let station, tourStations.contains(where: { $0.id == station.id }), isScanning != tour.isFixed {
             if isScanning { update(tour) }
             return

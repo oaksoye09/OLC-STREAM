@@ -32,18 +32,23 @@ struct RadioChoice: WidgetConfigurationIntent {
     @Parameter(title: "Geçiş süresi", default: .halfMinute)
     var duration: RadioDuration
 
+    @Parameter(title: "Uyku zamanlayıcısı", default: .off)
+    var sleep: RadioSleep
+
     static var parameterSummary: some ParameterSummary {
         Switch(\RadioChoice.$order) {
             Case(RadioOrder.single) {
                 Summary {
                     \.$order
                     \.$station
+                    \.$sleep
                 }
             }
             Case(RadioOrder.fixed) {
                 Summary {
                     \.$order
                     \.$list
+                    \.$sleep
                 }
             }
             DefaultCase {
@@ -51,6 +56,7 @@ struct RadioChoice: WidgetConfigurationIntent {
                     \.$order
                     \.$list
                     \.$duration
+                    \.$sleep
                 }
             }
         }
@@ -61,7 +67,7 @@ struct RadioChoice: WidgetConfigurationIntent {
         guard order != .single else { return nil }
         return RadioTour(
             list: list?.id ?? RadioTour.turkey, isShuffled: order == .shuffled, seconds: duration.seconds,
-            stays: order == .fixed || duration == .off)
+            stays: order == .fixed || duration == .off, sleep: sleep.minutes)
     }
 }
 
@@ -76,6 +82,32 @@ enum RadioOrder: String, AppEnum {
         .ordered: "Sıralı geçiş",
         .shuffled: "Karışık geçiş",
     ]
+}
+
+/// Radyo widget'tan başlatıldıktan bu kadar sonra kapanır.
+enum RadioSleep: String, AppEnum {
+    case off, m15, m30, m45, h1, h2, h3, h4, h5, h8
+
+    static let typeDisplayRepresentation: TypeDisplayRepresentation = "Uyku zamanlayıcısı"
+    static let caseDisplayRepresentations: [RadioSleep: DisplayRepresentation] = [
+        .off: "Kapalı", .m15: "15 dakika", .m30: "30 dakika", .m45: "45 dakika",
+        .h1: "1 saat", .h2: "2 saat", .h3: "3 saat", .h4: "4 saat", .h5: "5 saat", .h8: "8 saat",
+    ]
+
+    var minutes: Int? {
+        switch self {
+        case .off: nil
+        case .m15: 15
+        case .m30: 30
+        case .m45: 45
+        case .h1: 60
+        case .h2: 120
+        case .h3: 180
+        case .h4: 240
+        case .h5: 300
+        case .h8: 480
+        }
+    }
 }
 
 /// Uygulamadaki geçiş süreleriyle aynı.
@@ -221,6 +253,8 @@ struct RadioEntry: TimelineEntry {
     var list: String?
     /// Ayarda seçilen radyo. İleri düğmesiyle başkasına geçilmiş olabilir.
     var chosen: RadioStation?
+    /// Uyku zamanlayıcısı, dakika.
+    var sleep: Int?
     /// Kendiliğinden geçerken sıradaki radyolar.
     var next: [WidgetFeed.Next] = []
 
@@ -347,6 +381,7 @@ private struct RadioProvider: AppIntentTimelineProvider {
             let playing = await WidgetFeed.playing().flatMap { $0.isOn ? $0 : nil }
             var entry = playing.map { RadioEntry($0) } ?? RadioEntry()
             entry.tour = tour
+            entry.sleep = tour.sleep
             return await entry.withLogo(within: playing == nil ? 8 : 1)
         }
         var station = choice.station.flatMap { RadioStation(code: $0.id) }
@@ -358,9 +393,12 @@ private struct RadioProvider: AppIntentTimelineProvider {
             var entry = RadioEntry(playing)
             // Uygulamada açılan radyoda düğme seçili radyoyu başlatmaz, çalanı durdurur.
             if playing.startedBy != nil { entry.chosen = station }
+            entry.sleep = choice.sleep.minutes
             return await entry.withLogo(within: 1)
         }
-        return await RadioEntry(station: station).withLogo()
+        var entry = RadioEntry(station: station)
+        entry.sleep = choice.sleep.minutes
+        return await entry.withLogo()
     }
 }
 
@@ -504,12 +542,12 @@ private struct RadioWidgetView: View {
         if let tour = entry.tour {
             Button(intent: ToggleRadioTour(tour)) { playSymbol }.accessibilityLabel(entry.isOn ? "Durdur" : "Çal")
         } else if let station = entry.chosen ?? entry.station {
-            Button(intent: ToggleRadio(station: station)) { playSymbol }.accessibilityLabel(entry.isOn ? "Durdur" : "Çal")
+            Button(intent: ToggleRadio(station: station, sleep: entry.sleep)) { playSymbol }.accessibilityLabel(entry.isOn ? "Durdur" : "Çal")
         }
     }
 
     private func skipButton(_ title: String, symbol name: String, step: Int) -> some View {
-        Button(intent: SkipRadio(step, tour: entry.tour, station: entry.chosen ?? entry.station)) { symbol(name) }.accessibilityLabel(title)
+        Button(intent: SkipRadio(step, tour: entry.tour, station: entry.chosen ?? entry.station, sleep: entry.sleep)) { symbol(name) }.accessibilityLabel(title)
     }
 
     private var playSymbol: some View { symbol(entry.isOn ? "pause.fill" : "play.fill") }

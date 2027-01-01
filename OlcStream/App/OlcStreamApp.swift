@@ -20,6 +20,7 @@ struct OlcStreamApp: App {
         CardDuration.splitOldChoice()
         MainTab.addSportsOnce()
         // Widget uygulamayı ekrana getirmeden başlatabilir, düğmenin durumu yine de okunabilsin.
+        RadioRemote.willStart = { RadioPlayer.shared.prepareSleep($0) }
         RadioRemote.toggle = {
             WidgetUpdates.shared.start()
             await RadioPlayer.shared.toggleFromWidget($0)

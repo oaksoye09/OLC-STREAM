@@ -10,14 +10,20 @@ struct ToggleRadio: AudioPlaybackIntent {
     @Parameter(title: "Radyo")
     var station: String
 
+    /// Radyo bu kadar dakika sonra kapanır.
+    @Parameter(title: "Uyku zamanlayıcısı")
+    var sleep: Int?
+
     init() {}
 
-    init(station: RadioStation) {
+    init(station: RadioStation, sleep: Int?) {
         self.station = station.code ?? ""
+        self.sleep = sleep
     }
 
     @MainActor
     func perform() async throws -> some IntentResult {
+        RadioRemote.willStart?(sleep)
         if let station = RadioStation(code: station) { await RadioRemote.toggle?(station) }
         return .result()
     }
@@ -40,6 +46,9 @@ struct ToggleRadioTour: AudioPlaybackIntent {
     @Parameter(title: "Kendiliğinden değişmez", default: true)
     var stays: Bool
 
+    @Parameter(title: "Uyku zamanlayıcısı")
+    var sleep: Int?
+
     init() {}
 
     init(_ tour: RadioTour) {
@@ -47,11 +56,13 @@ struct ToggleRadioTour: AudioPlaybackIntent {
         isShuffled = tour.isShuffled
         seconds = tour.seconds
         stays = tour.isFixed
+        sleep = tour.sleep
     }
 
     @MainActor
     func perform() async throws -> some IntentResult {
-        await RadioRemote.toggleTour?(RadioTour(list: list, isShuffled: isShuffled, seconds: seconds, stays: stays))
+        RadioRemote.willStart?(sleep)
+        await RadioRemote.toggleTour?(RadioTour(list: list, isShuffled: isShuffled, seconds: seconds, stays: stays, sleep: sleep))
         return .result()
     }
 }
@@ -68,15 +79,20 @@ struct SkipRadio: AudioPlaybackIntent {
     @Parameter(title: "Seçim")
     var choice: String?
 
+    @Parameter(title: "Uyku zamanlayıcısı")
+    var sleep: Int?
+
     init() {}
 
-    init(_ step: Int, tour: RadioTour?, station: RadioStation?) {
+    init(_ step: Int, tour: RadioTour?, station: RadioStation?, sleep: Int?) {
         self.step = step
+        self.sleep = sleep
         choice = tour?.code ?? station?.code
     }
 
     @MainActor
     func perform() async throws -> some IntentResult {
+        RadioRemote.willStart?(sleep)
         await RadioRemote.skip?(step, choice.flatMap(RadioTour.init(code:)), choice.flatMap(RadioStation.init(code:)))
         return .result()
     }
@@ -97,7 +113,9 @@ struct PinRadio: AudioPlaybackIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult {
-        await RadioRemote.pin?(choice.flatMap(RadioTour.init(code:)))
+        let tour = choice.flatMap(RadioTour.init(code:))
+        RadioRemote.willStart?(tour?.sleep)
+        await RadioRemote.pin?(tour)
         return .result()
     }
 }
@@ -127,20 +145,23 @@ struct RadioTour: Codable, Equatable, Sendable {
     var seconds: Int
     /// Radyo kendiliğinden değişmez, yalnızca ileri ve geri düğmesiyle geçilir. Eski kayıtlarda boştur.
     var stays: Bool?
+    /// Uyku zamanlayıcısı, dakika. Seçilmediyse boştur.
+    var sleep: Int?
 
     var isFixed: Bool { stays ?? true }
 
     /// Aynı seçim hep aynı metni verir, `code` vermeyebilir.
-    var signature: String { "\(list)|\(isShuffled)|\(seconds)|\(isFixed)" }
+    var signature: String { "\(list)|\(isShuffled)|\(seconds)|\(isFixed)|\(sleep ?? 0)" }
 
     /// Düğmelerde tek bir metin olarak taşınır.
     var code: String? { (try? JSONEncoder().encode(self))?.base64EncodedString() }
 
-    init(list: String, isShuffled: Bool, seconds: Int, stays: Bool) {
+    init(list: String, isShuffled: Bool, seconds: Int, stays: Bool, sleep: Int? = nil) {
         self.list = list
         self.isShuffled = isShuffled
         self.seconds = seconds
         self.stays = stays
+        self.sleep = sleep
     }
 
     init?(code: String) {
@@ -191,6 +212,8 @@ struct RadioTour: Codable, Equatable, Sendable {
 /// Uygulama açılırken oynatıcısını buraya bağlar. Widget'ın içinde boştur.
 @MainActor
 enum RadioRemote {
+    /// Düğmelerden önce, widget'ın uyku zamanlayıcısıyla çağrılır.
+    static var willStart: (@MainActor (Int?) -> Void)?
     static var toggle: (@MainActor (RadioStation) async -> Void)?
     static var toggleTour: (@MainActor (RadioTour) async -> Void)?
     static var pin: (@MainActor (RadioTour?) async -> Void)?
