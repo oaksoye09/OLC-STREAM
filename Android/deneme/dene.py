@@ -444,9 +444,9 @@ def press(*keys):
 def focused():
     """Kumandanın durduğu düğmenin bütün yazıları."""
     shell("rm", "-f", "/sdcard/ekran.xml")
-    shell("uiautomator", "dump", "/sdcard/ekran.xml")
+    told = shell("uiautomator", "dump", "/sdcard/ekran.xml")
     text = adb("exec-out", "cat", "/sdcard/ekran.xml").decode(errors="replace")
-    if not text.startswith("<?xml"): return ""
+    if not text.startswith("<?xml"): print("· ekran okunamadı:", told.strip()[:120]); return ""
     places = [node for node in ET.fromstring(text).iter("node") if node.get("focused") == "true"]
     return " | ".join(part for node in places[-1].iter("node") for part in (node.get("text"), node.get("content-desc")) if part) if places else ""
 
@@ -606,7 +606,7 @@ def tv_account():
         press(DOWN); hide_keyboard()
     go(DOWN, "Kaydet", 2); press(OK)
     find("Ne izlemeli", 40)
-    print("✓ kumandayla hesap eklendi, kumanda:", on("Film"))
+    print("✓ kumandayla hesap eklendi, kumanda:", on("Film", 60))
 
 
 def tv_steps():
