@@ -99,6 +99,16 @@ public struct WatchProgress: Codable, Equatable, Sendable {
         dismissed.insert(item.id)
     }
 
+    /// Son izlenmesinin üstünden bu kadar saat geçen film veya dizileri unutur. Dizinin bir bölümü yeni
+    /// izlendiyse eski bölümlerinin işaretleri de kalır.
+    public mutating func removeAll(_ kind: MediaKind, olderThan hours: Int, now: Date = .now) {
+        guard hours != RecentChannels.off else { return }
+        let old = Dictionary(grouping: entries.values.filter { $0.item.kind == kind }, by: \.item.id)
+            .filter { _, seen in seen.allSatisfy { now.timeIntervalSince($0.date) >= Double(hours) * 3600 } }
+        guard !old.isEmpty else { return }
+        entries = entries.filter { old[$0.value.item.id] == nil }
+    }
+
     public mutating func removeAll(from sourceID: UUID) {
         entries = entries.filter { $0.value.item.sourceID != sourceID }
     }

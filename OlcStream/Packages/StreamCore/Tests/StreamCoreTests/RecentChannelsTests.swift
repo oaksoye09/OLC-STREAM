@@ -11,3 +11,9 @@ import Testing
     #expect(kept["tarihsiz"] == now)
     #expect(kept["ileri"] == now)
 }
+
+@Test func kapaliykenKanalSilinmez() {
+    let now = Date(timeIntervalSince1970: 1_800_000_000)
+    let dates = ["eski": now.addingTimeInterval(-9_000_000)]
+    #expect(RecentChannels.remaining(["eski"], watchedAt: dates, hours: RecentChannels.off, now: now) == dates)
+}
