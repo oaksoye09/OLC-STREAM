@@ -2,7 +2,7 @@ import Foundation
 
 /// Uygulama simgesinin kendiliğinden değişme sıklığı.
 public enum IconPace {
-    public static let hourChoices = [1, 2, 3, 4, 5, 6, 8, 12, 24, 48]
+    public static let hourChoices = [1, 2, 3, 4, 6, 8, 12, 24, 48]
 
     /// Bir günden kısa sürelerde geçen saate, bir ve iki günde takvim gününe bakılır: simge her gün aynı saatte çıkmayı beklemez.
     public static func isDue(last: Date?, hours: Int, now: Date = .now, calendar: Calendar = .current) -> Bool {
