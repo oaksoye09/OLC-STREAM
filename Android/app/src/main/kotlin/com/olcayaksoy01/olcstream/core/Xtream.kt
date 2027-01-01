@@ -54,29 +54,25 @@ class Xtream(private val account: Account, private val fetcher: Fetcher = Http) 
             record.text("category_id")?.let { Category(it, record.text("category_name") ?: "Adsız kategori") }
         }
         val known = categories.mapTo(HashSet()) { it.id }
-        val items = fetcher.fetch(account.api(itemAction)) { stream -> records(stream) { item(it, kind, known) } }
+        val items = fetcher.fetch(account.api(itemAction)) { stream -> Packer(account.id).apply { records(stream) { record -> item(record, kind, known)?.let(::add) } }.packed() }
         return RawCatalog(categories, items)
     }
 
     /** Büyük listeler kayıt kayıt okunur, hepsi aynı anda belleğe alınmaz. */
     @OptIn(ExperimentalSerializationApi::class)
-    private fun <T : Any> records(stream: InputStream, convert: (JsonObject) -> T?): List<T> {
+    private fun records(stream: InputStream, use: (JsonObject) -> Unit) {
         val input = stream.buffered(1 shl 16)
         input.mark(64)
         var first = input.read()
         while (first >= 0 && (first.toChar().isWhitespace() || first == 0xEF || first == 0xBB || first == 0xBF)) { input.mark(64); first = input.read() }
         input.reset()
-        return try {
+        try {
             if (first == '['.code) {
-                val result = ArrayList<T>()
-                for (element in lenientJson.decodeToSequence<JsonElement>(input, DecodeSequenceMode.ARRAY_WRAPPED)) {
-                    (element as? JsonObject)?.let(convert)?.let(result::add)
-                    Pace.rest(result.size)
+                for ((index, element) in lenientJson.decodeToSequence<JsonElement>(input, DecodeSequenceMode.ARRAY_WRAPPED).withIndex()) {
+                    (element as? JsonObject)?.let(use)
+                    Pace.rest(index)
                 }
-                result
-            } else {
-                lenientJson.decodeFromStream<JsonElement>(input).objects().mapNotNull(convert)
-            }
+            } else lenientJson.decodeFromStream<JsonElement>(input).objects().forEach(use)
         } catch (_: SerializationException) {
             throw SourceException("Sunucunun yanıtı anlaşılamadı.")
         }

@@ -1,36 +1,38 @@
 package com.olcayaksoy01.olcstream.core
 
-import java.io.Closeable
-import java.io.DataOutputStream
 import java.io.EOFException
 import java.io.File
 import java.io.IOException
-import java.io.InputStream
 import java.util.zip.Deflater
 import java.util.zip.DeflaterOutputStream
 import java.util.zip.Inflater
 import java.util.zip.InflaterInputStream
 
-/** Listelerin telefonda saklanan hâli. Yüz bin kayıt JSON'la saniyeler sürer, bu düzen çok daha hızlı okunur. */
+/** Listelerin telefonda saklanan hâli. Kayıtlar bellekte de bu düzende durur, okurken öğe öğe kurulmaz. */
 object CatalogFile {
     private const val VERSION = 1
+    /** Dosyanın sonunda açılmış boyut yazar, okurken dizi bir kez ayrılır. Önceki sürümlerin dosyalarında yoktur. */
+    private const val MARK = 0x4F4C4342
 
     /** İçerik diskteki ile aynıysa dosyaya dokunmaz ve `false` verir. */
     fun write(file: File, catalog: RawCatalog): Boolean {
         val temporary = File(file.path + ".yeni")
+        val head = Packer("").apply {
+            int(VERSION); int(catalog.categories.size)
+            for (category in catalog.categories) { text(category.id); text(category.name) }
+            int(catalog.items.size)
+        }.bytes()
+        val items = catalog.packed
         temporary.outputStream().use { raw ->
-            DataOutputStream(DeflaterOutputStream(raw, Deflater(Deflater.BEST_SPEED), 1 shl 16).buffered(1 shl 16)).use { out ->
-                out.writeInt(VERSION)
-                out.writeInt(catalog.categories.size)
-                for (category in catalog.categories) { out.text(category.id); out.text(category.name) }
-                out.writeInt(catalog.items.size)
-                for ((index, item) in catalog.items.withIndex()) {
-                    Pace.rest(index)
-                    out.text(item.id.substringAfter('/')); out.writeByte(item.kind.ordinal); out.text(item.name); out.text(item.artwork)
-                    out.text(item.category); out.writeInt(item.remoteId); out.text(item.extension); out.text(item.genre)
-                    out.writeLong(item.addedAt); out.text(item.direct)
-                }
-            }
+            val deflater = Deflater(Deflater.BEST_SPEED)
+            try {
+                val out = DeflaterOutputStream(raw, deflater, 1 shl 16)
+                out.write(head)
+                var at = items.from
+                while (at < items.end) { Pace.rest(0); val size = minOf(1 shl 16, items.end - at); out.write(items.data, at, size); at += size }
+                out.finish()
+            } finally { deflater.end() }
+            raw.write(Packer("").apply { int(MARK); int(head.size + items.end - items.from) }.bytes())
         }
         if (isSame(temporary, file)) { temporary.delete(); return false }
         if (!temporary.renameTo(file)) throw IOException("Liste kaydedilemedi")
@@ -48,69 +50,32 @@ object CatalogFile {
     fun read(file: File, account: String): RawCatalog? {
         if (!file.exists()) return null
         return try {
-            Fields(InflaterInputStream(file.inputStream(), Inflater(), 1 shl 16)).use { input ->
-                if (input.int() != VERSION) return null
-                // Kategori, tür ve uzantı on binlerce kayıtta yinelenir, bellekte bir kez durur.
-                val shared = HashMap<String, String>()
-                fun once(text: String?) = text?.let { shared.getOrPut(it) { it } }
-                val categories = List(input.int()) { Category(input.text()!!, input.text()!!) }
-                val items = List(input.int()) { index ->
-                    Pace.rest(index)
-                    MediaItem(
-                        id = "$account/${input.text()}", account = account, kind = MediaKind.entries[input.byte().toInt()], name = input.text()!!,
-                        artwork = input.text(), category = once(input.text())!!, remoteId = input.int(), extension = once(input.text()),
-                        genre = once(input.text()), addedAt = input.long(), direct = input.text(),
-                    )
+            val data = inflate(file)
+            if (data.intAt(0) != VERSION) return null
+            var at = 8
+            fun text(): String { val size = data.intAt(at); return data.textAt(at)!!.also { at += 4 + size } }
+            val categories = List(data.intAt(4)) { Category(text(), text()) }
+            RawCatalog(categories, Packed(account, data, at + 4, data.intAt(at)))
+        } catch (_: IOException) { null } catch (_: RuntimeException) { null }
+    }
+
+    private fun inflate(file: File): ByteArray {
+        val known = java.io.RandomAccessFile(file, "r").use { if (it.length() < 8) throw EOFException(); it.seek(it.length() - 8); if (it.readInt() == MARK) it.readInt() else -1 }
+        var data = ByteArray(if (known >= 0) known else file.length().toInt() * 4)
+        var end = 0
+        val inflater = Inflater()
+        try {
+            InflaterInputStream(file.inputStream(), inflater, 1 shl 16).use { input ->
+                while (true) {
+                    Pace.rest(0)
+                    if (end == data.size) { if (known >= 0) break; data = data.copyOf(data.size + data.size / 2) }
+                    val read = input.read(data, end, minOf(1 shl 18, data.size - end))
+                    if (read < 0) break
+                    end += read
                 }
-                RawCatalog(categories, items)
             }
-        } catch (_: EOFException) { null } catch (_: IOException) { null }
-    }
-
-    private fun DataOutputStream.text(value: String?) {
-        if (value == null) { writeInt(-1); return }
-        val bytes = value.toByteArray()
-        writeInt(bytes.size)
-        write(bytes)
-    }
-
-    /** Alanları doğrudan tampondan okur. `DataInputStream` her baytta kilit alır, zayıf televizyonda açılışın yarısı orada geçerdi. */
-    private class Fields(private val stream: InputStream) : Closeable {
-        private var buffer = ByteArray(1 shl 16)
-        private var place = 0
-        private var end = 0
-
-        private fun need(count: Int) {
-            if (end - place >= count) return
-            val old = buffer
-            if (count > buffer.size) buffer = ByteArray(count)
-            System.arraycopy(old, place, buffer, 0, end - place)
-            end -= place; place = 0
-            while (end < count) { val read = stream.read(buffer, end, buffer.size - end); if (read < 0) throw EOFException(); end += read }
-        }
-
-        fun byte(): Byte { need(1); return buffer[place++] }
-
-        fun int(): Int {
-            need(4)
-            val at = place; place += 4
-            return (buffer[at].toInt() shl 24) or ((buffer[at + 1].toInt() and 255) shl 16) or ((buffer[at + 2].toInt() and 255) shl 8) or (buffer[at + 3].toInt() and 255)
-        }
-
-        fun long(): Long { val high = int().toLong() shl 32; return high or (int().toLong() and 0xFFFFFFFFL) }
-
-        @Suppress("DEPRECATION", "PLATFORM_CLASS_MAPPED_TO_KOTLIN")
-        fun text(): String? {
-            val size = int()
-            if (size < 0) return null
-            if (size > 1 shl 20) throw IOException("Bozuk liste")
-            need(size)
-            val at = place; place += size
-            for (index in at until at + size) if (buffer[index] < 0) return String(buffer, at, size, Charsets.UTF_8)
-            // Türkçe harfi olmayan metinde çözücüye gerek yoktur.
-            return java.lang.String(buffer, 0, at, size) as String
-        }
-
-        override fun close() = stream.close()
+        } finally { inflater.end() }
+        if (known >= 0 && end < known) throw EOFException()
+        return if (data.size - end > data.size / 8) data.copyOf(end) else data
     }
 }

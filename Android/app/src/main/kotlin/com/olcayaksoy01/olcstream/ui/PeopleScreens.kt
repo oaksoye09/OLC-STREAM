@@ -75,6 +75,7 @@ import com.olcayaksoy01.olcstream.core.TitleShelf
 import com.olcayaksoy01.olcstream.core.Trakt
 import com.olcayaksoy01.olcstream.core.WebVideo
 import com.olcayaksoy01.olcstream.core.WebVideoList
+import com.olcayaksoy01.olcstream.core.allItems
 import com.olcayaksoy01.olcstream.core.quietly
 import java.time.YearMonth
 import java.util.Locale
@@ -154,7 +155,7 @@ fun ActorScreen(app: OlcStreamApp, navigator: Navigator, name: String) {
             fun wide(key: String, content: @Composable () -> Unit) = item(key, { GridItemSpan(maxLineSpan) }) { content() }
             wide("resim") { Box(Modifier.fillMaxWidth(), Alignment.Center) { ActorPhoto(app, name, 130.dp) } }
             if (owned.isNotEmpty()) wide("hesap") { ListTitle("Hesaplarında") }
-            items(owned, key = { it.id }) { Poster(it, first = it === owned.first()) { navigator.open(it) } }
+            items(owned, key = { it.id }) { Poster(it, first = it.id == owned.first().id) { navigator.open(it) } }
             if (others.isNotEmpty()) wide("diger") { ListTitle(if (owned.isEmpty()) "Film ve dizileri" else "Diğer film ve dizileri") }
             items(others, key = { it.kind.name + it.id }) { InfoCard(it, first = owned.isEmpty() && it === others.first()) { navigator.open(Page.Info(it)) } }
             if (isLoading) wide("bekle") { Box(Modifier.fillMaxWidth().padding(24.dp), Alignment.Center) { CircularProgressIndicator() } }
@@ -205,7 +206,7 @@ fun InfoShelfScreen(app: OlcStreamApp, navigator: Navigator, shelf: TitleShelf) 
         TopBar(shelf.title, navigator::back)
         if (isDone && list.isEmpty()) Notice(Icons.Rounded.Movie, "Liste alınamadı", "Bağlantını denetleyip yeniden aç.")
         LazyVerticalGrid(GridCells.Adaptive(104.dp), state = grid, contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            items(list, key = { it.id }) { InfoCard(it, first = it === list.first()) { navigator.open(Page.Info(it)) } }
+            items(list, key = { it.id }) { InfoCard(it, first = it.id == list.first().id) { navigator.open(Page.Info(it)) } }
         }
     }
 }
@@ -248,7 +249,7 @@ fun InfoScreen(app: OlcStreamApp, navigator: Navigator, title: TitleInfo) {
                 }
             }
             else items(found.take(8), key = { it.id }) { item ->
-                Button({ navigator.open(item) }, Modifier.fillMaxWidth().tvFocus(round, first = item === found.first())) { Text((if (item.kind == MediaKind.Series) "Bölümler" else "İzle") + (app.library.account(item.account)?.let { ": ${it.name}" } ?: ""), maxLines = 1) }
+                Button({ navigator.open(item) }, Modifier.fillMaxWidth().tvFocus(round, first = item.id == found.first().id)) { Text((if (item.kind == MediaKind.Series) "Bölümler" else "İzle") + (app.library.account(item.account)?.let { ": ${it.name}" } ?: ""), maxLines = 1) }
             }
             info.trailer?.let { trailer -> item("fragman") { OutlinedButton({ val video = WebVideo(trailer, "Fragman: ${info.name}"); navigator.video = video to WebVideoList("Fragman", listOf(video)) }, Modifier.fillMaxWidth().tvFocus(round)) { Text("Fragman") } } }
             (plot ?: info.plot)?.let { item("konu") { Text(it, fontSize = 15.sp, lineHeight = 21.sp) } }
@@ -263,7 +264,7 @@ fun PlatformScreen(app: OlcStreamApp, navigator: Navigator, platform: Platform) 
     var kind by rememberSaveable { mutableStateOf(MediaKind.Series) }
     val movies by app.library.catalog(MediaKind.Movie).collectAsStateWithLifecycle()
     val series by app.library.catalog(MediaKind.Series).collectAsStateWithLifecycle()
-    val lists = remember(platform, movies, series) { mapOf(MediaKind.Series to series, MediaKind.Movie to movies).mapValues { (_, catalog) -> catalog.platforms[platform].orEmpty().flatMap { it.items }.distinctBy { it.id } } }
+    val lists = remember(platform, movies, series) { mapOf(MediaKind.Series to series, MediaKind.Movie to movies).mapValues { (_, catalog) -> catalog.platforms[platform].orEmpty().allItems() } }
     val shown = lists.getValue(kind).ifEmpty { lists.values.firstOrNull { it.isNotEmpty() }.orEmpty() }
     Column(Modifier.fillMaxSize()) {
         TopBar(platform.title, navigator::back)

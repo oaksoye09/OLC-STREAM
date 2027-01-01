@@ -33,7 +33,10 @@ import com.olcayaksoy01.olcstream.core.SecureDns
 import com.olcayaksoy01.olcstream.core.SourceException
 import com.olcayaksoy01.olcstream.core.Xtream
 import com.olcayaksoy01.olcstream.core.categoryKey
+import com.olcayaksoy01.olcstream.core.mixed
+import com.olcayaksoy01.olcstream.core.placeOf
 import com.olcayaksoy01.olcstream.core.unhurried
+import com.olcayaksoy01.olcstream.core.without
 import com.olcayaksoy01.olcstream.isSmall
 import java.io.File
 import java.io.IOException
@@ -137,15 +140,13 @@ data class ChannelOrder(val modes: Map<String, OrderMode> = emptyMap(), val firs
     /** Başa alınanlardan listede bulunanlar. Silinen hesabın kanalı atlanır. */
     fun chosen(channels: List<MediaItem>): List<MediaItem> {
         if (first.isEmpty()) return emptyList()
-        val wanted = first.toHashSet()
-        val found = channels.filter { it.id in wanted }.associateBy { it.id }
-        return first.mapNotNull(found::get)
+        return first.map(channels::placeOf).filter { it >= 0 }.map(channels::get)
     }
 
     fun arranged(section: Catalog.Section): List<MediaItem> = when (mode(section)) {
         OrderMode.Accounts -> section.items
-        OrderMode.Mixed -> section.items.shuffled(Random(seed))
-        OrderMode.Own -> chosen(section.items).let { chosen -> chosen + chosen.mapTo(HashSet()) { it.id }.let { ids -> section.items.filter { it.id !in ids } } }
+        OrderMode.Mixed -> section.items.mixed(Random(seed))
+        OrderMode.Own -> chosen(section.items).let { chosen -> if (chosen.isEmpty()) section.items else chosen + section.items.without(chosen.map { it.id }) }
     }
 
     /** Karışık her seçildiğinde yeni bir sıra gelir. Kullanıcının dizdiği sıra öteki seçimlerde de saklı kalır. */
@@ -281,6 +282,8 @@ class Library private constructor(context: Context) {
 
     init {
         if (isSmall) Pace.folder = context.cacheDir
+        // 1.0.21.17 ve öncesinin özetleri.
+        for (kind in MediaKind.entries) File(folder, "ozet-${kind.name}").delete()
         mutableFavorites.value = readList("favoriler", MediaItem.serializer())
         mutableRecents.value = readList("sonKanallar", MediaItem.serializer())
         recentTimes = readList("sonKanalZamanlari", Mark.serializer()).associate { it.key to it.at }
@@ -315,6 +318,7 @@ class Library private constructor(context: Context) {
                 }
             }
             Log.i("OlcStream", "Saklanan listeler hazır")
+            isOpening = false
             calm()
             refreshIfStale()
         }
@@ -446,6 +450,8 @@ class Library private constructor(context: Context) {
     // region Listeler
 
     fun refreshIfStale() {
+        // Açılış bitince yeniden sorulur.
+        if (isOpening) return
         // "Her açılışta": kısa süre çıkıp dönünce bütün listeler yeniden inmez, mobil veride daha seyrek bakılır.
         val hours = mutableOptions.value.refreshHours
         val age = if (hours > 0) hours * 3_600_000L else if (isMetered()) 3 * 3_600_000L else 15 * 60_000L
@@ -461,6 +467,8 @@ class Library private constructor(context: Context) {
     /** Kendiliğinden yenileme, zayıf televizyonda kumanda bu kadar bırakılınca başlar: açılıştaki ilk gezinme takılmasın. */
     private val idle = 45_000_000_000L
     private var isWaiting = false
+    /** Saklanan listeler okunuyor. Kendiliğinden yenileme onları bekler, ikisi birden zayıf televizyonu kilitler. */
+    private var isOpening = true
 
     fun refresh(isAutomatic: Boolean = false) {
         if (mutableAccounts.value.isEmpty()) return
@@ -567,7 +575,7 @@ class Library private constructor(context: Context) {
     }
 
     private fun front(kind: MediaKind) = File(folder, "vitrin-${kind.name}")
-    private fun notes(kind: MediaKind) = File(folder, "ozet-${kind.name}")
+    private fun notes(kind: MediaKind) = File(folder, "baglar-${kind.name}")
 
     private fun gather(kind: MediaKind) = gather(kind, mutableAccounts.value.filter { !it.isHidden }.asSequence().mapNotNull { account ->
         CatalogFile.read(file(account.id, kind), account.id)?.let { held[account.id to kind] = Held(it.categories, it.items.size); account.id to it }

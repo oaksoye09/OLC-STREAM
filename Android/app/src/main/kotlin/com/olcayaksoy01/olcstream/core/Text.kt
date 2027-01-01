@@ -31,8 +31,8 @@ val String.searchKey: String
 private val folded = CharArray(0x250) { code -> code.toChar().toString().let { if (code < 128) it.lowercase(Locale.ROOT) else Normalizer.normalize(it.replace('ı', 'i').replace('İ', 'I'), Normalizer.Form.NFD).lowercase(Locale.ROOT) }[0] }
 
 /** `searchKey` içinde `word` geçiyor mu. Yüz binlerce adda metin kurmadan bakar. `word` de bir `searchKey` olmalı. */
-fun String.hasKey(word: String): Boolean {
-    if (any { it.code >= folded.size }) return word in searchKey
+fun CharSequence.hasKey(word: String): Boolean {
+    if (any { it.code >= folded.size }) return word in toString().searchKey
     for (start in 0..length - word.length) {
         var index = 0
         while (index < word.length && folded[this[start + index].code] == word[index]) index++

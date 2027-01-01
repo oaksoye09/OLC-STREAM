@@ -229,7 +229,7 @@ fun OnAirScreen(app: OlcStreamApp, navigator: Navigator) {
         LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (films.isNotEmpty()) item("akis") { ListTitle("Yayın akışına göre") }
             items(films, key = { "film" + it.first.id }) { (channel, programme) ->
-                FramedCard(onClick = { navigator.open(channel) }, first = channel === films.first().first) {
+                FramedCard(onClick = { navigator.open(channel) }, first = channel.id == films.first().first.id) {
                     ChannelLogo(channel.artwork, channel.name)
                     Column(Modifier.weight(1f)) {
                         Text(programme.title, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -238,7 +238,7 @@ fun OnAirScreen(app: OlcStreamApp, navigator: Navigator) {
                 }
             }
             if (others.isNotEmpty()) item("hep") { ListTitle("Bütün gün film ve dizi") }
-            items(others, key = { it.id }) { channel -> ChannelRow(app, channel, false, channel.id in stars, first = films.isEmpty() && channel === others.first()) { navigator.open(channel) } }
+            items(others, key = { it.id }) { channel -> ChannelRow(app, channel, false, channel.id in stars, first = films.isEmpty() && channel.id == others.first().id) { navigator.open(channel) } }
         }
     }
 }

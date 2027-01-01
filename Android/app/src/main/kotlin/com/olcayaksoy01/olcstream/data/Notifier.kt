@@ -38,6 +38,7 @@ import com.olcayaksoy01.olcstream.core.Reminder
 import com.olcayaksoy01.olcstream.core.SportsMatch
 import com.olcayaksoy01.olcstream.core.TitleInfo
 import com.olcayaksoy01.olcstream.core.WeatherDetails
+import com.olcayaksoy01.olcstream.core.addedAfter
 import com.olcayaksoy01.olcstream.core.lenientJson
 import com.olcayaksoy01.olcstream.core.now
 import com.olcayaksoy01.olcstream.core.quietly
@@ -262,7 +263,7 @@ class Notifier(private val app: OlcStreamApp) {
         val new = catalog.newest.filter { it.addedAt > last }
         val liked = withContext(Dispatchers.Default) {
             val seen = HashSet<String>()
-            catalog.genres.filter { it.id in settings.genres.map(Genre::name) }.mapNotNull { genre -> genre.items.filter { it.addedAt > last && seen.add(it.id) }.sortedByDescending { it.addedAt }.ifEmpty { null }?.let { genre.title to it } }
+            catalog.genres.filter { it.id in settings.genres.map(Genre::name) }.mapNotNull { genre -> genre.items.addedAfter(last).filter { seen.add(it.id) }.sortedByDescending { it.addedAt }.ifEmpty { null }?.let { genre.title to it } }
         }
         fun names(list: List<MediaItem>) = list.take(3).joinToString { ProviderTitle.of(it.name).name }
         if (kind == MediaKind.Movie && settings.films) {

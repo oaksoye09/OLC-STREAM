@@ -63,7 +63,7 @@ fun GuideScreen(app: OlcStreamApp, navigator: Navigator) {
         }
         val channels = remember(section, order) { order.arranged(section) }
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = 4.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            items(channels, key = { it.id }) { channel -> GuideRow(app, channel, now, channel === channels.first(), reminders, gate) { navigator.open(channel) } }
+            items(channels, key = { it.id }) { channel -> GuideRow(app, channel, now, channel.id == channels.first().id, reminders, gate) { navigator.open(channel) } }
         }
     }
 }

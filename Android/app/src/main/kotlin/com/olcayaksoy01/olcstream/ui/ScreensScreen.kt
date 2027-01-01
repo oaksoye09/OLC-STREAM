@@ -134,7 +134,7 @@ private fun ChannelPicker(app: OlcStreamApp, onClose: () -> Unit, remove: (() ->
     val favorites by app.library.favorites.collectAsStateWithLifecycle()
     val recents by app.library.recentChannels.collectAsStateWithLifecycle()
     var query by remember { mutableStateOf("") }
-    val shown = remember(catalog, query, favorites, recents) { if (query.isBlank()) (favorites.filter { it.kind == MediaKind.Live } + recents + catalog.liveSections.flatMap { it.items }.take(200)).distinctBy { it.id } else catalog.search(query).take(200) }
+    val shown = remember(catalog, query, favorites, recents) { if (query.isBlank()) (favorites.filter { it.kind == MediaKind.Live } + recents + catalog.liveSections.asSequence().flatMap { it.items }.take(200)).distinctBy { it.id } else catalog.search(query).take(200) }
     ModalBottomSheet(onClose, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         val focus = remember { PageFocus() }
         CompositionLocalProvider(LocalPageFocus provides focus) {
@@ -142,7 +142,7 @@ private fun ChannelPicker(app: OlcStreamApp, onClose: () -> Unit, remove: (() ->
                 Field(query, { query = it }, "Kanal ara") { }
                 LazyColumn(contentPadding = PaddingValues(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     if (remove != null) item("kapat") { FramedCard(onClick = remove) { Text("Bu ekranı kapat") } }
-                    items(shown, key = { it.id }) { channel -> FramedCard(onClick = { pick(channel) }, first = channel === shown.first()) { ChannelLogo(channel.artwork, channel.name); Text(channel.name, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis) } }
+                    items(shown, key = { it.id }) { channel -> FramedCard(onClick = { pick(channel) }, first = channel.id == shown.first().id) { ChannelLogo(channel.artwork, channel.name); Text(channel.name, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis) } }
                 }
             }
         }

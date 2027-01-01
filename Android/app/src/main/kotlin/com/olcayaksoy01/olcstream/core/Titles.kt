@@ -247,14 +247,10 @@ class ActorWorks(private val fetcher: Fetcher = Http) {
     }
 }
 
-/** Hesaplardaki film veya dizilerin ada göre dizini. On binlerce adda sürebilir, ana iş parçacığında kurulmaz. */
+/** Hesaplardaki film veya dizilerde ada göre arar. Uzun sürebilir, ana iş parçacığında çağrılmaz. */
 class TitleIndex(private val catalog: Catalog) {
-    private val entries = catalog.sections.flatMap { it.items }.groupBy({ ProviderTitle.of(it.name).name.titleKey }, { ProviderTitle.of(it.name).year to it })
-
     /** Yapımın hesaplardaki karşılığı. */
-    fun item(title: TitleInfo): MediaItem? = listOfNotNull(title.name.titleKey, title.originalName?.titleKey).filter { it.isNotEmpty() }.firstNotNullOfOrNull { key ->
-        entries[key]?.firstOrNull { (year, _) -> year == null || title.year == null || abs(year - title.year) <= 1 }?.second
-    }?.let(catalog::listed)
+    fun item(title: TitleInfo): MediaItem? = listOfNotNull(title.name.titleKey, title.originalName?.titleKey).filter { it.isNotEmpty() }.firstNotNullOfOrNull { catalog.titled(it, title.year) }
 }
 
 /** Oyuncuların Vikipedi'deki portreleri. Anahtar istemez. */

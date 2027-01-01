@@ -400,7 +400,7 @@ fun NewContentSheet(app: OlcStreamApp, navigator: Navigator) {
                 Text("${found.films + found.series} yeni içerik eklendi", fontSize = 22.sp, fontWeight = FontWeight.Bold)
                 Hint(listOfNotNull("${found.films} film".takeIf { found.films > 0 }, "${found.series} dizi".takeIf { found.series > 0 }).joinToString())
                 LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    items(found.items, key = { it.id }) { item -> Poster(item, Modifier.width(128.dp), first = item === found.items.first()) { close(); navigator.open(item) } }
+                    items(found.items, key = { it.id }) { item -> Poster(item, Modifier.width(128.dp), first = item.id == found.items.first().id) { close(); navigator.open(item) } }
                 }
                 TextButton(close, Modifier.tvFocus(CircleShape)) { Text("Kapat") }
             }

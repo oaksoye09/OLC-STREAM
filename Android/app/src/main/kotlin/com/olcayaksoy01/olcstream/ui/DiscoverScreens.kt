@@ -65,10 +65,13 @@ import com.olcayaksoy01.olcstream.core.SourceException
 import com.olcayaksoy01.olcstream.core.TrafficCamera
 import com.olcayaksoy01.olcstream.core.WebVideo
 import com.olcayaksoy01.olcstream.core.WebVideoList
+import com.olcayaksoy01.olcstream.core.allItems
 import com.olcayaksoy01.olcstream.core.isAdultCategory
 import com.olcayaksoy01.olcstream.core.isOnAir
+import com.olcayaksoy01.olcstream.core.mixed
 import com.olcayaksoy01.olcstream.core.quietly
 import com.olcayaksoy01.olcstream.core.searchKey
+import com.olcayaksoy01.olcstream.core.without
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -151,7 +154,7 @@ fun DiscoverPageScreen(app: OlcStreamApp, navigator: Navigator, place: DiscoverP
             DiscoverPlace.Official -> free.official.forEachIndexed { index, it -> row(it.name, first = index == 0) { navigator.open(Page.Official(it)) } }
             DiscoverPlace.Cameras -> {
                 item("kartlar") {
-                    val cards = remember(own) { own.flatMap { it.items }.take(12) + free.provinces.flatMap { it.direct }.mapNotNull { camera -> camera.stream?.let { freeCard(camera.id, camera.name, it, camera.place, camera.picture) } } }
+                    val cards = remember(own) { own.asSequence().flatMap { it.items }.take(12).toList() + free.provinces.flatMap { it.direct }.mapNotNull { camera -> camera.stream?.let { freeCard(camera.id, camera.name, it, camera.place, camera.picture) } } }
                     FreeCards(app, CardSection.Camera, "Kameralarda ne var?", cards, navigator::open)
                 }
                 if (own.isNotEmpty()) title("IPTV kameraları")
@@ -354,8 +357,8 @@ private fun SuggestionsScreen(app: OlcStreamApp, navigator: Navigator) {
     val catalog by app.library.catalog(kind).collectAsStateWithLifecycle()
     val picks: List<MediaItem> = remember(kind, genre, round, catalog) {
         val watched = app.library.progress.value.mapTo(HashSet()) { it.item.id }
-        val all = catalog.genres.firstOrNull { it.id == genre }?.items ?: catalog.sections.filter { !it.title.isAdultCategory }.flatMap { it.items }
-        all.filter { it.id !in watched }.let { list -> list.filter { it.artwork != null }.ifEmpty { list } }.shuffled().distinctBy { it.id }.take(12)
+        val all = catalog.genres.firstOrNull { it.id == genre }?.items ?: catalog.sections.filter { !it.title.isAdultCategory }.allItems()
+        all.without(watched).mixed().let { list -> list.asSequence().filter { it.artwork != null }.take(12).toList().ifEmpty { list.take(12) } }
     }
     Column(Modifier.fillMaxSize()) {
         TopBar("Ne izlesem?", navigator::back)
@@ -374,7 +377,7 @@ private fun SuggestionsScreen(app: OlcStreamApp, navigator: Navigator) {
             horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             gridItems(picks, key = { it.id }) { item ->
                 val rating by androidx.compose.runtime.produceState<Double?>(null, item.id) { value = quietly { app.extras.titles.value.info(item)?.rating } }
-                Poster(item, subtitle = rating?.let { "IMDb %.1f".format(it) }, first = item === picks.first()) { navigator.open(item) }
+                Poster(item, subtitle = rating?.let { "IMDb %.1f".format(it) }, first = item.id == picks.first().id) { navigator.open(item) }
             }
         }
     }

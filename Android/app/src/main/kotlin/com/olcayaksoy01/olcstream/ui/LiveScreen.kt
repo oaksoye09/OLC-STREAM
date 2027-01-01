@@ -58,6 +58,8 @@ import com.olcayaksoy01.olcstream.core.LiveGroup
 import com.olcayaksoy01.olcstream.core.MediaItem
 import com.olcayaksoy01.olcstream.core.MediaKind
 import com.olcayaksoy01.olcstream.core.Programme
+import com.olcayaksoy01.olcstream.core.has
+import com.olcayaksoy01.olcstream.core.placeOf
 import com.olcayaksoy01.olcstream.data.OrderMode
 import com.olcayaksoy01.olcstream.player.Status
 import java.text.SimpleDateFormat
@@ -93,7 +95,7 @@ fun LiveScreen(app: OlcStreamApp, navigator: Navigator, isFull: Boolean, openWin
     // On binlerce kanal içinde arama, oynatıcının her haberinde yinelenmesin.
     val section = remember(chips, navigator.liveSection, playingId) {
         chips.firstOrNull { it.id == navigator.liveSection }
-            ?: playingId?.let { id -> catalog.liveSections.firstOrNull { section -> section.items.any { it.id == id } } }
+            ?: playingId?.let { id -> catalog.liveSections.firstOrNull { section -> section.items.has(id) } }
             ?: catalog.liveSections.firstOrNull() ?: chips.firstOrNull()
     }
     val order by library.order.collectAsStateWithLifecycle()
@@ -104,7 +106,7 @@ fun LiveScreen(app: OlcStreamApp, navigator: Navigator, isFull: Boolean, openWin
     fun step(by: Int) {
         val list = channels
         if (list.isEmpty()) return
-        val index = list.indexOfFirst { it.id == app.playback.state.value.item?.id }
+        val index = list.placeOf(app.playback.state.value.item?.id)
         app.playback.playChannel(list[if (index < 0) 0 else Math.floorMod(index + by, list.size)])
     }
 
@@ -155,7 +157,7 @@ fun LiveScreen(app: OlcStreamApp, navigator: Navigator, isFull: Boolean, openWin
                         if (chip.id != section?.id) {
                             navigator.liveSection = chip.id
                             library.updateOptions { it.copy(lastSection = chip.id) }
-                            if (settings.startsChannel && chip.id != LiveGroup.Radio.name && chip.items.none { it.id == playingId }) app.playback.playChannel((if (chip.id == FAVORITES || chip.id == RECENTS) chip.items else order.arranged(chip)).first())
+                            if (settings.startsChannel && chip.id != LiveGroup.Radio.name && !chip.items.has(playingId)) app.playback.playChannel((if (chip.id == FAVORITES || chip.id == RECENTS) chip.items else order.arranged(chip)).first())
                         }
                     }, { Text(chip.title + if (chip.id == RECENTS) "" else "  ${chip.items.size}", maxLines = 1) }, Modifier.tvFocus(ChipShape))
                 }
@@ -199,15 +201,15 @@ private fun OrderChips(app: OlcStreamApp, navigator: Navigator, section: Catalog
 private fun ChannelList(
     app: OlcStreamApp, id: String, channels: List<MediaItem>, playingId: String?, favorites: List<MediaItem>, header: (@Composable () -> Unit)?, onOpen: (MediaItem) -> Unit,
 ) {
-    val start = channels.firstOrNull { it.id == playingId } ?: channels.firstOrNull()
+    val start = channels.getOrNull(maxOf(channels.placeOf(playingId), 0))
     val stars = remember(favorites) { favorites.mapTo(HashSet()) { it.id } }
     // Başka kategoriye geçince liste baştan başlar, açık kanal o kategorideyse ondan.
-    val state = remember(id) { androidx.compose.foundation.lazy.LazyListState(channels.indexOfFirst { it.id == playingId }.let { if (it <= 0) 0 else it + if (header != null) 1 else 0 }) }
+    val state = remember(id) { androidx.compose.foundation.lazy.LazyListState(channels.placeOf(playingId).let { if (it <= 0) 0 else it + if (header != null) 1 else 0 }) }
     val shown = growing(channels.size, 2, isReturning = state.firstVisibleItemIndex > 0)
     LazyColumn(Modifier.fillMaxSize(), state, PaddingValues(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (header != null) item("sira") { header() }
         items(channels.subList(0, minOf(shown, channels.size)), key = { it.id }) { channel ->
-            ChannelRow(app, channel, channel.id == playingId, channel.id in stars, first = channel === start) { onOpen(channel) }
+            ChannelRow(app, channel, channel.id == playingId, channel.id in stars, first = channel.id == start?.id) { onOpen(channel) }
         }
     }
 }

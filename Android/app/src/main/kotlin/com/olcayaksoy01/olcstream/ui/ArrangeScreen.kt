@@ -60,7 +60,7 @@ fun ArrangeScreen(app: OlcStreamApp, navigator: Navigator, sectionId: String) {
             item("hepsi") { ListTitle("Bütün kanallar") }
             item("ara") { OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth().leavesWithArrows(), label = { Text("Kanal ara") }, singleLine = true, shape = CardShape) }
             items(others, key = { it.id }) { channel ->
-                Row(app, channel, null, chosen.isEmpty() && channel === others.first()) { save(chosen + channel) }
+                Row(app, channel, null, chosen.isEmpty() && channel.id == others.first().id) { save(chosen + channel) }
             }
         }
     }

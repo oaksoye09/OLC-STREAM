@@ -132,7 +132,7 @@ fun PosterGrid(list: List<MediaItem>, onOpen: (MediaItem) -> Unit) {
     LazyVerticalGrid(
         GridCells.Adaptive(104.dp), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        items(list, key = { it.id }) { Poster(it, first = it === list.first()) { onOpen(it) } }
+        items(list, key = { it.id }) { Poster(it, first = it.id == list.first().id) { onOpen(it) } }
     }
 }
 
