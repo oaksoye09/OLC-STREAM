@@ -209,6 +209,15 @@ def look_steps():
     time.sleep(3); alive("yeni simge")
 
 
+def weather_steps():
+    tap("^Keşfet$"); open_row("^Hava durumu"); open_row("^Yerini yaz"); write(0, "Ankara"); time.sleep(4); shot("hava-ara")
+    shell("input", "tap", *map(str, [center(n[2]) for n in nodes() if n[0] == "Ankara" and n[3] != "android.widget.EditText"][0])); time.sleep(6)
+    restart(); tap("^Keşfet$"); open_row("^Hava durumu"); time.sleep(6)
+    for part in range(4):
+        shot(f"hava-{part + 1}"); shell("input", "swipe", "500", "1700", "500", "400", "400"); time.sleep(2)
+    alive("hava"); print("✓ hava sayfası")
+
+
 def widget_steps():
     # Widget'lar uygulamanın içinden ana ekrana eklenir, her biri gerçekten çizilir.
     tap("^Ayarlar$"); open_row("^Widget'lar")
@@ -487,7 +496,7 @@ try:
         steps()
         # Bölümler birbirine bağlı değildir: biri kalsa da ötekiler denenir.
         failed = []
-        for part in (film_steps, series_steps, home_steps, window_steps, settings_steps, discover_steps, live_steps, look_steps, widget_steps, backup_steps, phone_backup_steps, opening_steps, wide_steps):
+        for part in (film_steps, series_steps, home_steps, window_steps, settings_steps, discover_steps, live_steps, look_steps, weather_steps, widget_steps, backup_steps, phone_backup_steps, opening_steps, wide_steps):
             restart()
             try: part()
             except (AssertionError, IndexError, OSError) as error:
