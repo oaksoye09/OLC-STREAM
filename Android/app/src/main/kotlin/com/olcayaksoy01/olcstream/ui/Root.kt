@@ -150,7 +150,7 @@ fun Root(app: OlcStreamApp, navigator: Navigator, isInWindow: Boolean, openWindo
     }
     BackHandler(navigator.isFull && isWatchingLive) { navigator.isFull = false }
     BackHandler(navigator.page != null) { navigator.back() }
-    BackHandler(!child.isOn && navigator.page == null && !navigator.isFull && navigator.tab != Tab.Home) { menu.holds = false; navigator.open(Tab.Home) }
+    BackHandler(!child.isOn && navigator.page == null && !navigator.isFull && navigator.tab != Tab.Home) { menu.holds = false; if (!navigator.returnToOrigin()) navigator.open(Tab.Home) }
 
     val radio by app.radio.state.collectAsStateWithLifecycle()
     val askNotifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}

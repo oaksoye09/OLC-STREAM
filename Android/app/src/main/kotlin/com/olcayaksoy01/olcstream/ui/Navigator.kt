@@ -147,7 +147,21 @@ class Navigator(private val playback: Playback) {
     fun back() { pages.removeLastOrNull() }
     private fun <T> MutableList<T>.removeLastOrNull() { if (isNotEmpty()) removeAt(lastIndex) }
 
+    /** Kanalın seçildiği yer. Geri tuşu oraya döner. */
+    private var origin by mutableStateOf<Pair<Tab, List<Page>>?>(null)
+
+    /** Kanal başka bir sayfadan açıldıysa o sayfaya döner. */
+    fun returnToOrigin(): Boolean {
+        val (from, old) = origin ?: return false
+        origin = null
+        if (tab != Tab.Live) return false
+        if (from != Tab.Live) open(from)
+        pages += old
+        return true
+    }
+
     fun open(tab: Tab) {
+        origin = null
         pages.clear()
         if (tab != Tab.Live && playback.state.value.isLive) playback.stop()
         this.tab = tab
@@ -158,6 +172,7 @@ class Navigator(private val playback: Playback) {
 
     fun open(item: MediaItem) {
         if (item.kind == MediaKind.Live) {
+            origin = if (tab != Tab.Live || pages.isNotEmpty()) tab to pages.toList() else null
             pages.clear()
             tab = Tab.Live
             playback.playChannel(item)

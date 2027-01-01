@@ -21,6 +21,8 @@ enum class Failure {
     Refused,
     /** Sunucuya ulaşılamıyor. Öteki hesaba geçilir. */
     Unreachable,
+    /** Görüntü cihazın video çipine büyük. İşlemciyle çözmek zayıf cihazın belleğini doldurur, başka oynatıcı denenmez. */
+    TooBig,
 }
 
 /** Gömülü oynatıcılar. Bütün çağrılar ana iş parçacığından yapılır. */
@@ -35,6 +37,8 @@ interface Engine {
     }
 
     val name: String
+    /** Açık yayının görüntüsü bu cihazın çözemeyeceği kadar büyük (4K). Yalnızca açılmadıysa sorulur. */
+    val isTooBig: Boolean get() = false
     /** Sıradaki açılışta geçerli olur. */
     var options: PlayOptions
     val position: Long

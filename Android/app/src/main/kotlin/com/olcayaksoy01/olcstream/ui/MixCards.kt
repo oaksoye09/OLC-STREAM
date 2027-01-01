@@ -28,6 +28,7 @@ import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.LiveTv
 import androidx.compose.material.icons.rounded.Videocam
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -115,7 +116,7 @@ fun MixCards(app: OlcStreamApp, section: CardSection, title: String, items: List
         }
         HorizontalPager(pager, contentPadding = PaddingValues(horizontal = 16.dp), pageSpacing = 12.dp, key = { cards[it].id }) { page ->
             val item = cards[page]
-            MixCard(app, item, state?.takeIf { it.id == item.id }?.engine, state?.id == item.id && state.isPlaying) { onOpen(item) }
+            MixCard(app, section, item, state?.takeIf { it.id == item.id }?.engine, state?.id == item.id && state.isPlaying) { onOpen(item) }
         }
     }
 }
@@ -154,7 +155,7 @@ fun WideCards(app: OlcStreamApp, section: CardSection, title: String, items: Lis
         LazyRow(state = row, contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             itemsIndexed(items, key = { _, item -> item.id }) { index, item ->
                 val own = state?.takeIf { it.id == item.id }
-                MixCard(app, item, own?.engine, own?.isPlaying == true, Modifier.width(400.dp).focusRequester(places.getValue(item.id)).onFocusChanged { if (it.hasFocus) { focused = item.id; turn = index } else if (focused == item.id) focused = null }, first && index == 0) { onOpen(item) }
+                MixCard(app, section, item, own?.engine, own?.isPlaying == true, Modifier.width(400.dp).focusRequester(places.getValue(item.id)).onFocusChanged { if (it.hasFocus) { focused = item.id; turn = index } else if (focused == item.id) focused = null }, first && index == 0) { onOpen(item) }
             }
         }
     }
@@ -163,7 +164,7 @@ fun WideCards(app: OlcStreamApp, section: CardSection, title: String, items: Lis
 private val LowerShape = RoundedCornerShape(bottomStart = 18.dp, bottomEnd = 18.dp)
 
 @Composable
-private fun MixCard(app: OlcStreamApp, item: MediaItem, engine: Engine?, isPlaying: Boolean, modifier: Modifier = Modifier.fillMaxWidth(), first: Boolean = false, onClick: () -> Unit) {
+private fun MixCard(app: OlcStreamApp, section: CardSection, item: MediaItem, engine: Engine?, isPlaying: Boolean, modifier: Modifier = Modifier.fillMaxWidth(), first: Boolean = false, onClick: () -> Unit) {
     val titles by app.extras.titles.collectAsStateWithLifecycle()
     val info by produceState<TitleInfo?>(null, item.id, titles) { value = if (item.kind == MediaKind.Live) null else quietly { titles.info(item) } }
     val name = remember(item.shownName) { ProviderTitle.of(item.shownName) }
@@ -174,7 +175,7 @@ private fun MixCard(app: OlcStreamApp, item: MediaItem, engine: Engine?, isPlayi
         if (item.kind == MediaKind.Live) {
             Box(Modifier.matchParentSize().background(Brush.verticalGradient(listOf(Color(0xFF2B3244), Color(0xFF12151D))), CardShape))
             Box(Modifier.align(Alignment.TopCenter).padding(top = 28.dp).fillMaxWidth(0.4f).fillMaxHeight(0.42f), Alignment.Center) {
-                Icon(Icons.Rounded.Videocam, null, Modifier.size(44.dp), tint = Color.White.copy(alpha = if (item.artwork == null) 0.6f else 0f))
+                Icon(if (section == CardSection.Camera) Icons.Rounded.Videocam else Icons.Rounded.LiveTv, null, Modifier.size(44.dp), tint = Color.White.copy(alpha = if (item.artwork == null) 0.6f else 0f))
                 if (item.artwork != null) AsyncImage(item.artwork, null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
             }
         } else Artwork(info?.background ?: item.artwork, name.name, Modifier.fillMaxSize(), showsName = true, shape = CardShape)

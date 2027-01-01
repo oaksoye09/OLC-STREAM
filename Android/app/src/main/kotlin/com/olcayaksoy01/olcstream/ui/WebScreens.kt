@@ -55,12 +55,27 @@ private fun android.content.Context.openOutside(address: String) {
     try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(address)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: ActivityNotFoundException) {}
 }
 
+/** Televizyonun eski WebView'ü (66) sesi çalar ama görüntüyü siyah bırakır, orada YouTube'un kendi uygulaması açılır. */
+private fun android.content.Context.openYouTube(video: WebVideo): Boolean {
+    val chrome = runCatching { Regex("Chrome/(\\d+)").find(android.webkit.WebSettings.getDefaultUserAgent(this))?.groupValues?.get(1)?.toInt() }.getOrNull() ?: return false
+    if (chrome >= 71) return false
+    return listOf("com.google.android.youtube.tv", "com.google.android.youtube").any { name ->
+        try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(video.page)).setPackage(name).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); true } catch (_: ActivityNotFoundException) { false }
+    }
+}
+
 /** Üstte video, altta aynı listenin öteki yayınları. Televizyonda ve yan tutulan telefonda video bütün ekranı kaplar. */
 @Composable
 fun WebPlayerScreen(navigator: Navigator, video: WebVideo, list: WebVideoList) {
     val context = LocalContext.current
     var hasFailed by remember(video.id) { mutableStateOf(false) }
-    LaunchedEffect(Unit) { context.app.radio.stop(); context.app.playback.stop() }
+    val isTv = LocalIsTv.current
+    var isOutside by remember { mutableStateOf(isTv) }
+    LaunchedEffect(Unit) {
+        context.app.radio.stop(); context.app.playback.stop()
+        if (isTv && FilmFeed.videoId.matches(video.id) && context.openYouTube(video)) navigator.video = null else isOutside = false
+    }
+    if (isOutside) { Box(Modifier.fillMaxSize().background(Color.Black)); return }
     val isFull = LocalIsTv.current || LocalConfiguration.current.let { it.screenWidthDp > it.screenHeightDp }
     val player: @Composable (Modifier) -> Unit = { modifier ->
         Box(modifier.background(Color.Black), Alignment.Center) {

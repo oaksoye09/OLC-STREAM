@@ -82,6 +82,12 @@ class ExoEngine(private val context: Context, private val listener: Engine.Liste
     override val duration get() = player.duration.takeIf { it != C.TIME_UNSET && !player.isCurrentMediaItemLive } ?: 0
     override val resolution get() = player.videoSize.let { if (it.width > 0) "${it.width}x${it.height}" else "" }
 
+    override val isTooBig: Boolean get() = context.isSmall && player.currentTracks.groups.filter { it.type == C.TRACK_TYPE_VIDEO }.let { groups ->
+        // Listede küçük bir karşılığı da varsa sorun boyuttan değildir.
+        val sizes = groups.flatMap { group -> (0 until group.length).map { group.getTrackFormat(it) } }.map { it.width * it.height }.filter { it > 0 }
+        sizes.isNotEmpty() && sizes.all { it > Plan.LARGEST }
+    }
+
     private var hasFrame = false
     /** Meşgul video çipi veya kısa süre yanıt vermeyen sunucu için bir kez yeniden denenir. */
     private var hasRetried = false

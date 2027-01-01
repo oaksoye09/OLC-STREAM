@@ -19,7 +19,7 @@ data class Attempt(val url: String, val tool: Tool) {
 data class Source(val id: String, val label: String, val urls: List<String>)
 
 /** Yayın açılmazsa sırayla nelerin deneneceği. */
-class Plan(sources: List<Source>, choice: PlayerChoice, /** VLC bozuk HLS listesinde bütün uygulamayı kapatır, o listeleri mpv açar. */ private val guardsHls: Boolean = false, startsWithVlc: (String) -> Boolean = { false }) {
+class Plan(sources: List<Source>, choice: PlayerChoice, /** VLC bozuk HLS listesinde bütün uygulamayı kapatır, o listeleri mpv açar. */ private val guardsHls: Boolean = false, /** Cihaza büyük geldiği bilinen yayınlar hiç denenmez. */ isTooBig: (String) -> Boolean = { false }, startsWithVlc: (String) -> Boolean = { false }) {
     private fun vlc(url: String) = Attempt(url, if (guardsHls && ".m3u8" in url) Tool.Mpv else Tool.Vlc)
 
     private val attempts: List<Pair<Int, Attempt>> = sources.flatMapIndexed { index, source ->
@@ -33,7 +33,7 @@ class Plan(sources: List<Source>, choice: PlayerChoice, /** VLC bozuk HLS listes
             PlayerChoice.Mpv -> source.urls.map { Attempt(it, Tool.Mpv) } + exo + vlc
             PlayerChoice.System -> source.urls.map { Attempt(it, Tool.System) } + exo + vlc
             PlayerChoice.Automatic -> if (startsWithVlc(source.id)) vlc + exo else exo + vlc
-        }.map { index to it }
+        }.filter { !isTooBig(source.id) }.map { index to it }
     }
     private var place = 0
 
@@ -48,12 +48,16 @@ class Plan(sources: List<Source>, choice: PlayerChoice, /** VLC bozuk HLS listes
             // Biçimi açamayan oynatıcıyla aynı yayının öteki adresi de açılmaz.
             Failure.Format -> rest.firstOrNull { attempts[it].first != source || attempts[it].second.tool != attempt.tool }
             Failure.Refused -> rest.firstOrNull()
+            Failure.TooBig -> rest.firstOrNull { attempts[it].first != source }
             Failure.Unreachable -> rest.firstOrNull { attempts[it].first != source } ?: rest.firstOrNull { attempts[it].second.tool != attempt.tool }
         } ?: attempts.size
         return place < attempts.size
     }
 
     companion object {
+        /** Full HD'nin biraz üstü. Bundan büyüğünü zayıf cihaz ancak video çipiyle açar. */
+        const val LARGEST = 2048 * 1152
+
         /** Bu sunucuların adresi açılırken sorulur. */
         fun pending(account: Account): List<String> = List(when (account.type) { AccountType.Stalker, null -> 1; AccountType.Addon -> 3; else -> 2 }) { MediaServer.PENDING + it }
 

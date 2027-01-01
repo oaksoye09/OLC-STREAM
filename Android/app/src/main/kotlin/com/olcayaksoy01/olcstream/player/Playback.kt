@@ -127,6 +127,8 @@ class Playback(private val context: Context, private val library: Library, find:
     /** Burada açılmayan film yüklü başka oynatıcıya verilir. */
     private var passesOn = false
     private val needsVlc = HashSet<String>()
+    /** Bu cihazın çözemediği 4K yayınlar. */
+    private val tooBig = HashSet<String>()
     private var resumesLive = false
     /** Sunucunun yayını neden vermediği. */
     private var problem: String? = null
@@ -216,7 +218,7 @@ class Playback(private val context: Context, private val library: Library, find:
         }
     }
 
-    private fun plan(sources: List<Source>) = Plan(sources, if (options.decoder == Decoder.Software || mutableTarget.value != null) PlayerChoice.Vlc else library.settings.value.player, guardsHls = MpvEngine.isAvailable && mutableTarget.value == null) { it in needsVlc || options.deinterlaces && (state.value.isLive || !context.isSmall) }
+    private fun plan(sources: List<Source>) = Plan(sources, if (options.decoder == Decoder.Software || mutableTarget.value != null) PlayerChoice.Vlc else library.settings.value.player, guardsHls = MpvEngine.isAvailable && mutableTarget.value == null, isTooBig = { mutableTarget.value == null && it in tooBig }) { it in needsVlc || options.deinterlaces && (state.value.isLive || !context.isSmall) }
 
     /** Yayın adresinin gittiği hesaba bildirilecek oynatıcı adı. */
     private fun agent(): String {
@@ -300,7 +302,7 @@ class Playback(private val context: Context, private val library: Library, find:
         mutableState.update {
             it.copy(
                 status = Status.Failed,
-                message = if (it.sources.isEmpty()) "Bu içeriğin hesabı artık ekli değil." else if (problem != null) problem else if (it.isLive) "Bu kanal şu an açılmıyor." else "Bu video açılmadı.")
+                message = if (it.sources.isEmpty()) "Bu içeriğin hesabı artık ekli değil." else if (problem != null) problem else if (mutableTarget.value == null && it.sources.all { source -> source.id in tooBig }) "Bu yayın 4K, bu cihaz onu açamıyor." else if (it.isLive) "Bu kanal şu an açılmıyor." else "Bu video açılmadı.")
         }
     }
 
@@ -316,10 +318,12 @@ class Playback(private val context: Context, private val library: Library, find:
         return outside.open(other, address, listOfNotNull(item.name, now.subtitle).joinToString(" · "), watching)
     }
 
-    private fun tryNext(failure: Failure) {
+    private fun tryNext(reason: Failure) {
         val attempt = plan?.current ?: return
+        val failure = if (reason == Failure.Format && attempt.tool == Tool.Exo && engine?.isTooBig == true) Failure.TooBig else reason
+        if (failure == Failure.TooBig) state.value.sources.getOrNull(plan?.source ?: 0)?.let { tooBig += it.id }
         android.util.Log.w("OlcStream", "${attempt.tool} bırakıldı: $failure")
-        if (state.value.isLive && !state.value.isFree && !state.value.hasStarted && failure != Failure.Format) record { it.failure() }
+        if (state.value.isLive && !state.value.isFree && !state.value.hasStarted && failure != Failure.Format && failure != Failure.TooBig) record { it.failure() }
         if (failure == Failure.Format && attempt.tool == Tool.Exo) state.value.sources.getOrNull(state.value.source)?.let { needsVlc += it.id }
         // Film ortasında kesilirse kaldığı yerden sürer.
         if (!state.value.isLive) startAt = maxOf(startAt, mutableTime.value.first)

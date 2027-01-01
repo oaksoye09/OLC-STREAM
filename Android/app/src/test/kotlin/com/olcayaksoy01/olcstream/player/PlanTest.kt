@@ -32,6 +32,13 @@ class PlanTest {
         assertEquals("a.ts system", steps(PlayerChoice.System, Failure.Format).first())
     }
 
+    @Test fun buyukGoruntuBaskaOynaticiyaVerilmez() {
+        assertEquals(listOf("a.ts", "b.ts"), steps(PlayerChoice.Automatic, Failure.TooBig))
+        val plan = Plan(sources, PlayerChoice.Vlc, isTooBig = { it == "a" })
+        assertEquals("b.ts", plan.current!!.url)
+        assertEquals(1, plan.source)
+    }
+
     @Test fun hlsListesiVlcyeVerilmez() {
         val plan = Plan(listOf(Source("a", "Ev", listOf("a.m3u8"))), PlayerChoice.Automatic, guardsHls = true)
         assertTrue(plan.advance(Failure.Format))

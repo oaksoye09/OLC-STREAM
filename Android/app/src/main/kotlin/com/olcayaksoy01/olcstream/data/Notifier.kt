@@ -292,7 +292,7 @@ class Notifier(private val app: OlcStreamApp) {
 
     suspend fun refreshInBackground() {
         // Zayıf televizyonda başka uygulamada izlenen filmi dondurmasın.
-        if (app.isSmall && (app.getSystemService(Context.AUDIO_SERVICE) as AudioManager).isMusicActive) return
+        if (app.isSmall && (app.playback.state.value.isOn || (app.getSystemService(Context.AUDIO_SERVICE) as AudioManager).isMusicActive)) return
         library.isReady.first { it }
         if (System.currentTimeMillis() - library.lastRefresh > 3_600_000L) library.refreshNow()
         app.tvHome.send()
