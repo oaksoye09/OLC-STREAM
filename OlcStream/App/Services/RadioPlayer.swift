@@ -413,9 +413,11 @@ final class RadioPlayer {
                     // Kilitlenirken çalan radyo kesilmez.
                     if station?.id != next.id || !isOn { tune(to: next, in: [next]) }
                     // Geçiş kapalıysa yalnızca ileri ve geri düğmesiyle değişir.
-                    let endsWithSong = lockSection == .radio && CardDuration.endsWithSong(in: lockCards)
+                    let waitsForEnd = CardDuration.waitsForEnd(in: lockCards)
+                    let endsWithSong = waitsForEnd && lockSection == .radio
+                    let endsWithFilm = waitsForEnd && track.startsInside
                     var watch = SongWatch()
-                    let wanted = endsWithSong || CardDuration.isOff(in: lockCards) ? 1_000_000 : Int(CardDuration.seconds(in: lockCards, or: lockSection == .radio ? 12 : 25) * 4)
+                    let wanted = endsWithSong || endsWithFilm || CardDuration.isOff(in: lockCards) ? 1_000_000 : Int(CardDuration.seconds(in: lockCards, or: lockSection == .radio ? 12 : 25) * 4)
                     for step in 0..<(wanted + 56) where heard < wanted {
                         guard (try? await Task.sleep(for: .milliseconds(250))) != nil else { return }
                         // Raptiye basılıyken süre işlemez.
@@ -426,6 +428,7 @@ final class RadioPlayer {
                             heard += 1
                             if heard == 1, track.startsInside { await seekInside() }
                             if endsWithSong, watch.isOver(song, heard: Double(heard) / 4) { break }
+                            if endsWithFilm, isAtEnd { break }
                         }
                         if skipsStation || phase == .failed || (heard == 0 && step >= 56) { break }
                     }
@@ -436,6 +439,13 @@ final class RadioPlayer {
             self?.isScanning = false
             self?.allowSleep()
         }
+    }
+
+    /// Çalan film veya bölüm bitmek üzere. Beklenirse yayın kesildi sanılıp baştan açılır.
+    private var isAtEnd: Bool {
+        if let vlc { return vlc.length > 0 && vlc.time >= vlc.length - 2 }
+        guard let item = player.currentItem, item.duration.seconds.isFinite, item.duration.seconds > 0 else { return false }
+        return item.currentTime().seconds >= item.duration.seconds - 2
     }
 
     private func seekInside() async {

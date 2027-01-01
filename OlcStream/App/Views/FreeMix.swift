@@ -107,7 +107,8 @@ struct FreeMix: View {
             MixCarousel(
                 section: isCamera ? .camera : .discover, title: title, items: shown, pause: .seconds(25), waitsForPlayback: plays, finished: { page += 1 },
                 stopInsets: EdgeInsets(top: 0, leading: 0, bottom: 12, trailing: 16 + StopButton.size + 8),
-                lockTour: lockTour(all), floatingTour: floatingTour(all), startsFresh: true
+                lockTour: lockTour(all), floatingTour: floatingTour(all), startsFresh: true,
+                endless: Set(shown.filter { isLive || $0.isEndless }.map(\.id))
             ) {
                 HStack(spacing: 8) {
                     if plays, shown.contains(where: { !$0.isSilent }) { PreviewSoundButton(isCamera: isCamera) }
@@ -127,6 +128,16 @@ struct FreeMix: View {
                 ordered = SeenCards.arranged(cards, after: ordered, isShuffled: isShuffled, in: isCamera ? .camera : .discover)
             }
             .fullScreenCover(item: $browser) { SafariView(url: $0.url).ignoresSafeArea() }
+        }
+    }
+}
+
+private extension FreeCard {
+    /// Canlı yayınların sonu yoktur.
+    var isEndless: Bool {
+        switch source {
+        case .youTube(let video, _): video.channel != nil
+        case .stream: true
         }
     }
 }
@@ -223,6 +234,7 @@ private struct FreePlayer: View {
                         video: video, isMuted: !hasSound, showsControls: false, startsAt: start,
                         onFailure: { NotificationCenter.default.post(name: .channelPreviewFailed, object: card.id) },
                         openPage: openPage,
+                        onEnd: { NotificationCenter.default.post(name: .channelPreviewFailed, object: card.id) },
                         onPlaying: { NotificationCenter.default.post(name: .previewStarted, object: card.id) })
                 } else {
                     Color.clear
