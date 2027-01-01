@@ -12,6 +12,7 @@ enum SportsPage: Hashable {
 
 /// Spor sekmesi: favori takımların maçları, son sonuçlar, ligler ve takvimdeki maçlar.
 struct SportsView: View {
+    @AppStorage(MatchCenterModel.keyName) private var scoreKey = ""
     @Environment(AppModel.self) private var model
     @Environment(Notifier.self) private var notifier
     @Environment(\.scenePhase) private var scenePhase
@@ -36,7 +37,7 @@ struct SportsView: View {
                     otherRow
                     leagueRow
                     calendarSection
-                    Text("Maçlar ve sonuçlar: TheSportsDB. Canlı skor için Spor ayarlarına Maç merkezi anahtarını ekle.")
+                    Text(scoreKey.isEmpty ? "Maçlar ve sonuçlar: TheSportsDB. Canlı skor için Spor ayarlarına Maç merkezi anahtarını ekle." : "Maçlar ve sonuçlar: TheSportsDB. Canlı skor: Highlightly.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                         .padding(.horizontal)
