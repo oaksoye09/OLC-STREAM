@@ -2,6 +2,7 @@ package com.olcayaksoy01.olcstream.data
 
 import android.content.Context
 import com.olcayaksoy01.olcstream.core.ActorPhotos
+import com.olcayaksoy01.olcstream.core.HomeRow
 import com.olcayaksoy01.olcstream.core.MediaItem
 import com.olcayaksoy01.olcstream.core.MediaKind
 import com.olcayaksoy01.olcstream.core.ProviderTitle
@@ -242,6 +243,10 @@ class Extras(context: Context, private val library: Library) {
     /** iPhone yedeğindeki ayarlar. */
     fun restore(settings: Map<String, Any?>) {
         (settings["sekmeler"] as? String)?.split(',')?.mapNotNull { mapOf("ana" to "Home", "canli" to "Live", "film" to "Movie", "dizi" to "Series", "radyo" to "Radio", "kamera" to "Cameras", "kesfet" to "Discover", "spor" to "Sports")[it] }?.ifEmpty { null }?.let(::setTabs)
+        fun rows(key: String) = (settings[key] as? String)?.split('\n')?.mapNotNull(HomeRow::fromPhone).orEmpty()
+        rows("anaSayfaSatirlari").ifEmpty { null }?.let(::setRows)
+        rows("anaSayfaGizli").forEach { if (it !in hiddenRows.value) toggleRow(it) }
+        (settings["yeniIcerikPenceresi"] as? Boolean)?.let { showsNews = it }
         (settings["tmdbAnahtari"] as? String)?.ifEmpty { null }?.let { if (tmdbKey.isEmpty()) setTmdbKey(it) }
         (settings["traktUygulamasi"] as? String)?.ifEmpty { null }?.let { if (trakt.clientId.isEmpty()) trakt.clientId = it }
         (settings["traktaBildir"] as? Boolean)?.let { trakt.sends = it }

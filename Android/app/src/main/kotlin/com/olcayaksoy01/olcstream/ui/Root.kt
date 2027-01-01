@@ -1,23 +1,21 @@
 package com.olcayaksoy01.olcstream.ui
-
-import androidx.compose.ui.unit.dp
-import androidx.compose.foundation.layout.padding
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.CompositionLocalProvider
 import android.Manifest
 import android.app.Activity
 import android.content.pm.ActivityInfo
 import android.content.res.Configuration
 import android.os.Build
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -27,30 +25,33 @@ import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.SaveableStateHolder
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Modifier
-import androidx.compose.foundation.focusGroup
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalView
-import androidx.activity.compose.LocalActivity
+import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.olcayaksoy01.olcstream.OlcStreamApp
 import com.olcayaksoy01.olcstream.core.MediaKind
+import com.olcayaksoy01.olcstream.data.LiveOpening
 import com.olcayaksoy01.olcstream.player.Status
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 
 @Composable
 fun Root(app: OlcStreamApp, navigator: Navigator, isInWindow: Boolean, openWindow: (() -> Unit)?) {
@@ -65,6 +66,9 @@ fun Root(app: OlcStreamApp, navigator: Navigator, isInWindow: Boolean, openWindo
     val tabs = Tab.shown(savedTabs)
     val openTab = remember { FocusRequester() }
     OpenLink(app, navigator)
+    OpenStart(app, navigator)
+    val look by app.library.look.collectAsStateWithLifecycle()
+    LaunchedEffect(navigator.tab, look.radioEverywhere) { if (!look.radioEverywhere && navigator.tab != Tab.Radio) app.radio.stop() }
     val isLandscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
     val child by app.library.child.collectAsStateWithLifecycle()
     val isWatchingLive = play.isOn && play.isLive && !play.isFree && !child.isOn && navigator.tab == Tab.Live && navigator.page == null
@@ -200,6 +204,11 @@ private fun Content(app: OlcStreamApp, navigator: Navigator, holder: SaveableSta
             is Page.AddAccount -> AddAccountScreen(app, navigator, page.editing)
             is Page.AccountInfo -> AccountScreen(app, navigator, page.id)
             Page.Import -> ImportScreen(app, navigator)
+            Page.Backup -> BackupScreen(app, navigator)
+            Page.Appearance -> AppearanceScreen(app, navigator)
+            Page.Icons -> IconsScreen(app, navigator)
+            Page.Widgets -> WidgetsScreen(app, navigator)
+            Page.OnAir -> OnAirScreen(app, navigator)
         } }
     }
 }
@@ -231,6 +240,28 @@ private fun FullScreen(isOn: Boolean, turns: Boolean) {
             activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_USER_PORTRAIT
             delay(3_000)
             activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+        }
+    }
+}
+
+/** Seçildiyse uygulama Canlı'da açılır. Bildirimden ya da widget'tan gelindiyse oraya dokunulmaz. */
+@Composable
+private fun OpenStart(app: OlcStreamApp, navigator: Navigator) {
+    LaunchedEffect(Unit) {
+        if (navigator.hasStarted) return@LaunchedEffect
+        navigator.hasStarted = true
+        val opening = app.library.options.value.opening
+        if (opening == LiveOpening.Home || navigator.link != null) return@LaunchedEffect
+        app.library.isReady.first { it }
+        val live = app.library.catalog(MediaKind.Live).value
+        if (live.isEmpty || app.library.child.value.isOn || navigator.page != null || navigator.tab != Tab.Home || navigator.link != null) return@LaunchedEffect
+        navigator.open(Tab.Live)
+        when (opening) {
+            LiveOpening.LastCategory -> navigator.liveSection = app.library.options.value.lastSection
+            LiveOpening.FirstCategory -> navigator.liveSection = live.liveSections.firstOrNull()?.id
+            LiveOpening.Favorites -> navigator.liveSection = LIVE_FAVORITES
+            LiveOpening.LastChannel -> app.library.recentChannels.value.firstOrNull { live.item(it.id) != null }?.let(app.playback::playChannel)
+            LiveOpening.Home -> Unit
         }
     }
 }

@@ -1,0 +1,180 @@
+package com.olcayaksoy01.olcstream.ui
+import android.appwidget.AppWidgetManager
+import android.content.ActivityNotFoundException
+import android.os.Build
+import android.provider.OpenableColumns
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.olcayaksoy01.olcstream.OlcStreamApp
+import com.olcayaksoy01.olcstream.data.AppIcon
+import com.olcayaksoy01.olcstream.data.Look
+import com.olcayaksoy01.olcstream.data.PosterSize
+import com.olcayaksoy01.olcstream.data.TextScale
+import com.olcayaksoy01.olcstream.data.TextStyle
+import com.olcayaksoy01.olcstream.data.ThemeMode
+import java.io.IOException
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun AppearanceScreen(app: OlcStreamApp, navigator: Navigator) {
+    val settings by app.library.settings.collectAsStateWithLifecycle()
+    val look by app.library.look.collectAsStateWithLifecycle()
+    fun set(change: Look.() -> Look) = app.library.updateLook(change)
+    SettingsPage("Görünüm", navigator) {
+        Choices("Gece modu", ThemeMode.entries, settings.theme, { it.title }) { mode -> app.library.update { it.copy(theme = mode) } }
+        Choices("Yazı stili", TextStyle.entries, look.text, { it.title }) { set { copy(text = it) } }
+        Choices("Yazı boyutu", TextScale.entries, look.scale, { it.title }) { set { copy(scale = it) } }
+        Choices("Afiş boyutu", PosterSize.entries, look.posters, { it.title }) { set { copy(posters = it) } }
+        Choices("Dizi bölümleri", listOf(false, true), look.episodesAcross, { if (it) "Yan yana" else "Alt alta" }) { set { copy(episodesAcross = it) } }
+        SwitchRow("Televizyon görünümü (kumandayla kullanım)", LocalIsTv.current) { on -> app.library.update { it.copy(isTv = on) } }
+        SwitchRow("Açılış animasyonu", look.opensWithFilm) { set { copy(opensWithFilm = it) } }
+        SwitchRow("Türler menüsünü göster", look.showsGenres) { set { copy(showsGenres = it) } }
+        CountRow("Sekmeler", null) { navigator.open(Page.Tabs) }
+        CountRow("Ana sayfa düzeni", null) { navigator.open(Page.HomeRows) }
+        CountRow("Uygulama simgesi", null) { navigator.open(Page.Icons) }
+        ListTitle("Menü rengi")
+        FilterChip(Tint.entries.none { it.id == settings.color }, { app.library.update { it.copy(color = "") } }, { Text("Simge rengiyle aynı") }, Modifier.tvFocus(ChipShape))
+        val isDark = settings.isDark()
+        FlowRow(Modifier.padding(vertical = 4.dp), Arrangement.spacedBy(12.dp), Arrangement.spacedBy(12.dp)) {
+            for (tint in Tint.entries) {
+                val color = Color(if (isDark) tint.dark else tint.light)
+                val isSelected = settings.color == tint.id
+                Box(
+                    Modifier.size(46.dp).clip(CircleShape).background(color).then(if (isSelected) Modifier.border(3.dp, MaterialTheme.colorScheme.onSurface, CircleShape) else Modifier)
+                        .tap(CircleShape) { app.library.update { it.copy(color = tint.id) } }, Alignment.Center) {
+                    if (isSelected) Icon(Icons.Rounded.Check, tint.title, tint = if (isDark) Color.Black else Color.White)
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun IconsScreen(app: OlcStreamApp, navigator: Navigator) {
+    val look by app.library.look.collectAsStateWithLifecycle()
+    fun set(change: Look.() -> Look) = app.library.updateLook(change)
+    SettingsPage("Uygulama simgesi", navigator) {
+        Hint("Simge, uygulamadan çıkınca ana ekranda değişir. Ana ekrana ayrıca koyduğun kısayolu yeniden eklemen gerekebilir.")
+        SwitchRow("Günlük karışık", look.shufflesIcon) { set { copy(shufflesIcon = it) } }
+        if (look.shufflesIcon) for (group in AppIcon.Group.entries) SwitchRow("    " + group.title, group.id !in look.skippedIcons) { set { copy(skippedIcons = if (it) skippedIcons - group.id else skippedIcons + group.id) } }
+        for (group in AppIcon.Group.entries) {
+            ListTitle(group.title)
+            if (group == AppIcon.Group.Colors) SwitchRow("Her zaman koyu", look.iconAlwaysDark) { set { copy(iconAlwaysDark = it) } }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                for ((id, name) in group.icons) {
+                    val picture = iconPictures[if (look.iconAlwaysDark && group == AppIcon.Group.Colors) id + "_koyu" else id] ?: continue
+                    Column(Modifier.width(84.dp).tap { set { copy(icon = id) } }.padding(4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Image(painterResource(picture), name, Modifier.size(64.dp).then(if (look.icon == id) Modifier.border(3.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(16.dp)) else Modifier).padding(4.dp))
+                        Text(name, fontSize = 12.sp, lineHeight = 14.sp, textAlign = TextAlign.Center, maxLines = 2, color = if (look.icon == id) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Ana ekran widget'ları. Android 8'den beri uygulama içinden eklenebilir. */
+@Composable
+fun WidgetsScreen(app: OlcStreamApp, navigator: Navigator) {
+    val manager = remember { AppWidgetManager.getInstance(app) }
+    val mine = remember { manager?.installedProviders.orEmpty().filter { it.provider.packageName == app.packageName } }
+    val canPin = Build.VERSION.SDK_INT >= 26 && manager?.isRequestPinAppWidgetSupported == true
+    SettingsPage("Widget'lar", navigator) {
+        Hint(if (canPin) "Dokununca ana ekranına eklenir, sonra basılı tutup boyunu değiştirebilirsin." else "Ana ekranda boş bir yere basılı tut, Widget'lar'dan Olc Stream'i seç.")
+        for (info in mine) {
+            val text = if (Build.VERSION.SDK_INT >= 31) info.loadDescription(app)?.toString() else null
+            FramedCard(onClick = { if (canPin && Build.VERSION.SDK_INT >= 26) manager.requestPinAppWidget(info.provider, null, null) }, first = info === mine.first()) {
+                Column(Modifier.weight(1f)) {
+                    Text(info.loadLabel(app.packageManager), fontWeight = FontWeight.Medium)
+                    if (text != null) Hint(text)
+                }
+                if (canPin) Icon(Icons.Rounded.Add, "Ekle", tint = MaterialTheme.colorScheme.primary)
+            }
+        }
+    }
+}
+
+@Composable
+fun BackupScreen(app: OlcStreamApp, navigator: Navigator) {
+    val state by app.backup.state.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    var password by remember { mutableStateOf("") }
+    var again by remember { mutableStateOf("") }
+    var updates by rememberSaveable { mutableStateOf(true) }
+    var isWorking by remember { mutableStateOf(false) }
+    var message by remember { mutableStateOf<String?>(null) }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        isWorking = true
+        app.library.scope.launch {
+            val name = withContext(Dispatchers.IO) { context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null } } ?: "Yedek dosyası"
+            message = try { app.backup.save(uri, name, password, updates); password = ""; again = ""; "Yedek kaydedildi: $name" } catch (_: IOException) { "Yedek buraya yazılamadı. Başka bir yer seç." }
+            isWorking = false
+        }
+    }
+    SettingsPage("Yedekle", navigator) {
+        Hint("Hesapların, favorilerin, kaldığın yerler ve ayarların tek bir şifreli dosyaya yazılır. Dosyayı başka bir Android telefonda veya televizyonda \"Yedeği yükle\" ile açabilirsin. iPhone bu dosyayı açamaz.")
+        state.file?.let { file ->
+            FramedCard {
+                Column(Modifier.weight(1f)) {
+                    Text("Otomatik yedek açık", fontWeight = FontWeight.Medium)
+                    Hint("$file  ·  " + if (state.hasFailed) "Son güncelleme yazılamadı" else SimpleDateFormat("d MMMM HH:mm", Locale.forLanguageTag("tr")).format(Date(state.savedAt)))
+                }
+                TextButton(app.backup::turnOff, Modifier.tvFocus(CircleShape)) { Text("Kapat") }
+            }
+        }
+        PasswordField(password, { password = it }, "Parola (en az 8 karakter)")
+        PasswordField(again, { again = it }, "Parola yeniden")
+        Hint("Parolayı unutursan yedek açılamaz.")
+        SwitchRow("Otomatik güncel tut", updates) { updates = it }
+        WorkButton("Yedek dosyası oluştur", isWorking, password.length >= 8 && password == again) {
+            try { picker.launch("Olc Stream ${java.time.LocalDate.now()}.olcyedek") } catch (_: ActivityNotFoundException) { message = "Bu cihazda dosya kaydetme ekranı yok." }
+        }
+        message?.let { Text(it) }
+    }
+}

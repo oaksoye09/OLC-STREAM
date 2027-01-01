@@ -43,6 +43,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -62,7 +64,8 @@ import java.util.Date
 import java.util.Locale
 import kotlinx.coroutines.delay
 
-private const val FAVORITES = "favoriler"
+internal const val LIVE_FAVORITES = "favoriler"
+private const val FAVORITES = LIVE_FAVORITES
 private const val RECENTS = "sonIzlenenler"
 
 /** Kategoriler üstte yana kayar, kanala dokununca görüntü listenin üstünde açılır. */
@@ -146,6 +149,7 @@ fun LiveScreen(app: OlcStreamApp, navigator: Navigator, isFull: Boolean, openWin
                     FilterChip(chip.id == section?.id, {
                         if (chip.id != section?.id) {
                             navigator.liveSection = chip.id
+                            library.updateOptions { it.copy(lastSection = chip.id) }
                             if (settings.startsChannel && chip.id != LiveGroup.Radio.name && chip.items.none { it.id == playingId }) app.playback.playChannel((if (chip.id == FAVORITES || chip.id == RECENTS) chip.items else order.arranged(chip)).first())
                         }
                     }, { Text(chip.title + if (chip.id == RECENTS) "" else "  ${chip.items.size}", maxLines = 1) }, Modifier.tvFocus(ChipShape))
@@ -225,6 +229,7 @@ fun ChannelRow(app: OlcStreamApp, channel: MediaItem, isPlaying: Boolean, isFavo
 @Composable
 private fun ProgrammeCard(app: OlcStreamApp, channel: MediaItem?, programmes: List<Programme>, now: Long, favorites: List<MediaItem>) {
     if (channel == null) return
+    val guideColor = Tint.entries.firstOrNull { it.id == app.library.options.collectAsStateWithLifecycle().value.guideColor }?.let { Color(if (MaterialTheme.colorScheme.surface.luminance() < 0.5f) it.dark else it.light) }
     val current = programmes.firstOrNull { now in it.start until it.end }
     val next = programmes.firstOrNull { it.start >= (current?.end ?: now) }
     val isFavorite = favorites.any { it.id == channel.id }
@@ -233,9 +238,9 @@ private fun ProgrammeCard(app: OlcStreamApp, channel: MediaItem?, programmes: Li
             Text(channel.name, fontWeight = FontWeight.Bold, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(
                 current?.let { "${hour(it.start)} – ${hour(it.end)}  ${it.title}" } ?: "Yayın akışı yok", fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                color = if (current != null) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant)
+                color = if (current != null) guideColor ?: MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant)
             if (current != null) LinearProgressIndicator(
-                { ((now - current.start).toFloat() / (current.end - current.start)).coerceIn(0f, 1f) }, Modifier.fillMaxWidth().height(3.dp), drawStopIndicator = {})
+                { ((now - current.start).toFloat() / (current.end - current.start)).coerceIn(0f, 1f) }, Modifier.fillMaxWidth().height(3.dp), color = guideColor ?: MaterialTheme.colorScheme.primary, drawStopIndicator = {})
             if (current != null || next != null) Text(
                 if (next == null) "" else "Sonra ${hour(next.start)}  ${next.title}", fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }

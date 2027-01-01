@@ -60,7 +60,7 @@ object PhoneBackup {
     }
 
     /** PBKDF2-HMAC-SHA256, tek blok (32 bayt). Android 7'de hazır sınıfı yoktur. */
-    private fun key(password: String, salt: ByteArray): ByteArray {
+    internal fun key(password: String, salt: ByteArray): ByteArray {
         val mac = Mac.getInstance("HmacSHA256").apply { init(SecretKeySpec(password.toByteArray().ifEmpty { ByteArray(1) }, "HmacSHA256")) }
         var block = mac.doFinal(salt + byteArrayOf(0, 0, 0, 1))
         val result = block.copyOf()

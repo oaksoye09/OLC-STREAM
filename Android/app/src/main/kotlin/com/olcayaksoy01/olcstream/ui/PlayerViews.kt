@@ -9,6 +9,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -25,6 +26,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -262,7 +264,19 @@ fun PlayerFrame(
                         level = (if (isVolume == true) Icons.AutoMirrored.Rounded.VolumeUp else Icons.Rounded.BrightnessMedium) to value
                     }
                 } else Modifier))
+        // Yeni kanalın ilk kareleri bozuk gelebilir, görüntü oturana kadar örtülür.
+        var isCovered by remember { mutableStateOf(false) }
+        LaunchedEffect(state.item?.id, state.hasStarted) { if (!state.hasStarted) isCovered = true else { delay(450); isCovered = false } }
+        if (options.cleanOpening && state.isLive && isCovered && state.status != Status.Failed) Box(Modifier.fillMaxSize().background(Color.Black))
         CaptionText(playback, options.subtitle, isFull)
+        state.recap?.takeIf { isFull }?.let { recap ->
+            LaunchedEffect(recap.id, state.hasStarted) { if (state.hasStarted) { delay(12_000); playback.closeRecap() } }
+            Column(Modifier.align(Alignment.TopStart).padding(start = 32.dp, top = 84.dp).widthIn(max = 420.dp).clip(CardShape).background(Color.Black.copy(alpha = 0.7f)).clickable(onClick = playback::closeRecap).padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("Önceki bölümlerde", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                Text(recap.title, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(recap.plot.orEmpty(), color = Color.White, fontSize = 13.sp, lineHeight = 17.sp, maxLines = 5, overflow = TextOverflow.Ellipsis)
+            }
+        }
         level?.let { (icon, value) ->
             Row(Modifier.align(Alignment.TopCenter).padding(top = 24.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.6f)).padding(horizontal = 16.dp, vertical = 10.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
                 Icon(icon, null, tint = Color.White)
@@ -293,6 +307,22 @@ private fun Controls(
     onResize: (() -> Unit)?, onStep: ((Int) -> Unit)?, pauseFocus: FocusRequester, openOptions: () -> Unit, touch: () -> Unit,
 ) {
     val shade = Color.Black.copy(alpha = 0.65f)
+    val app = LocalContext.current.app
+    val buttons: @Composable (Boolean) -> Unit = buttons@{ isLarge ->
+            if (state.status == Status.Failed) return@buttons
+            // Küçük hâlde alttaki liste yeter, kanal düğmeleri yalnızca tam ekranda durur.
+            if (isFull && onStep != null) PlayerButton(Icons.Rounded.SkipPrevious, "Önceki kanal", large = isLarge) { touch(); onStep(-1) }
+            if (!state.isLive) PlayerButton(when (skip) { 5 -> Icons.Rounded.Replay5; 10 -> Icons.Rounded.Replay10; 30 -> Icons.Rounded.Replay30; else -> Icons.Rounded.FastRewind }, "$skip saniye geri", large = isLarge) { touch(); playback.skip(skip * -1000L) }
+            // Yüklenirken simgesi görünmez ama yeri durur, yoksa kumanda boşta kalır.
+            val isLoading = state.status == Status.Loading
+            PlayerButton(
+                if (state.status == Status.Paused) Icons.Rounded.PlayArrow else Icons.Rounded.Pause,
+                if (state.status == Status.Paused) "Oynat" else "Duraklat", large = isLarge,
+                Modifier.focusRequester(pauseFocus).alpha(if (isLoading) 0f else 1f)) { touch(); if (!isLoading) playback.togglePause() }
+            if (!state.isLive) PlayerButton(when (skip) { 5 -> Icons.Rounded.Forward5; 10 -> Icons.Rounded.Forward10; 30 -> Icons.Rounded.Forward30; else -> Icons.Rounded.FastForward }, "$skip saniye ileri", large = isLarge) { touch(); playback.skip(skip * 1000L) }
+            if (isFull && onStep != null) PlayerButton(Icons.Rounded.SkipNext, "Sonraki kanal", large = isLarge) { touch(); onStep(1) }
+            if (!state.isLive && playback.nextEpisode != null) PlayerButton(Icons.Rounded.SkipNext, "Sonraki bölüm", large = isLarge, onClick = playback::playNextEpisode)
+    }
     Column(
         Modifier.fillMaxSize().background(Brush.verticalGradient(0f to shade, 0.35f to Color.Transparent, 0.65f to Color.Transparent, 1f to shade))
             .then(if (isFull) Modifier.windowInsetsPadding(WindowInsets.displayCutout).padding(horizontal = if (LocalIsTv.current) 32.dp else 12.dp, vertical = if (LocalIsTv.current) 20.dp else 8.dp) else Modifier.padding(4.dp)),
@@ -309,6 +339,7 @@ private fun Controls(
                     if (detail != null) Text(detail, color = Color.White.copy(alpha = 0.8f), fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
+            if (isFull) ClockWeather()
             if (openWindow != null && state.status != Status.Failed) PlayerButton(Icons.Rounded.PictureInPictureAlt, "Küçük pencere", openWindow)
             PlayerButton(Icons.Rounded.AspectRatio, "Görüntü oranı: ${state.fit.title}") {
                 touch()
@@ -316,21 +347,9 @@ private fun Controls(
             }
             PlayerButton(Icons.Rounded.Tune, "Seçenekler", openOptions)
         }
-        Row(Modifier.weight(1f).fillMaxWidth(), Arrangement.spacedBy(28.dp, Alignment.CenterHorizontally), Alignment.CenterVertically) {
-            if (state.status == Status.Failed) return@Row
-            // Küçük hâlde alttaki liste yeter, kanal düğmeleri yalnızca tam ekranda durur.
-            if (isFull && onStep != null) PlayerButton(Icons.Rounded.SkipPrevious, "Önceki kanal", large = true) { touch(); onStep(-1) }
-            if (!state.isLive) PlayerButton(when (skip) { 5 -> Icons.Rounded.Replay5; 10 -> Icons.Rounded.Replay10; 30 -> Icons.Rounded.Replay30; else -> Icons.Rounded.FastRewind }, "$skip saniye geri", large = true) { touch(); playback.skip(skip * -1000L) }
-            // Yüklenirken simgesi görünmez ama yeri durur, yoksa kumanda boşta kalır.
-            val isLoading = state.status == Status.Loading
-            PlayerButton(
-                if (state.status == Status.Paused) Icons.Rounded.PlayArrow else Icons.Rounded.Pause,
-                if (state.status == Status.Paused) "Oynat" else "Duraklat", large = true,
-                Modifier.focusRequester(pauseFocus).alpha(if (isLoading) 0f else 1f)) { touch(); if (!isLoading) playback.togglePause() }
-            if (!state.isLive) PlayerButton(when (skip) { 5 -> Icons.Rounded.Forward5; 10 -> Icons.Rounded.Forward10; 30 -> Icons.Rounded.Forward30; else -> Icons.Rounded.FastForward }, "$skip saniye ileri", large = true) { touch(); playback.skip(skip * 1000L) }
-            if (isFull && onStep != null) PlayerButton(Icons.Rounded.SkipNext, "Sonraki kanal", large = true) { touch(); onStep(1) }
-            if (!state.isLive && playback.nextEpisode != null) PlayerButton(Icons.Rounded.SkipNext, "Sonraki bölüm", large = true, onClick = playback::playNextEpisode)
-        }
+        val isInBar = app.library.options.collectAsStateWithLifecycle().value.barButtons && isFull
+        if (isInBar) Box(Modifier.weight(1f)) else Row(Modifier.weight(1f).fillMaxWidth(), Arrangement.spacedBy(28.dp, Alignment.CenterHorizontally), Alignment.CenterVertically) { buttons(true) }
+        if (isInBar) Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(14.dp, Alignment.CenterHorizontally), Alignment.CenterVertically) { buttons(false) }
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (state.isLive) {
                 val facts = listOfNotNull(
@@ -356,6 +375,17 @@ private fun SkipButton(playback: Playback, state: PlayState, options: PlayOption
     val span = state.skips.shown(options).firstOrNull { position in it.start until it.end - 1_000 }
     if (span != null) Button({ playback.seek(span.end) }, modifier.tvFocus(CircleShape)) { Text(span.title) }
     else if (options.showsNext && duration > 300_000 && duration - position < 30_000 && playback.nextEpisode != null) Button(playback::playNextEpisode, modifier.tvFocus(CircleShape)) { Text("Sonraki bölüm") }
+}
+
+/** Düğmeler açıkken sağ üstte saat ve derece. */
+@Composable
+private fun ClockWeather() {
+    val app = LocalContext.current.app
+    val look = LocalLook.current
+    val weather by app.weather.state.collectAsStateWithLifecycle()
+    val now = rememberSeconds()
+    val text = listOfNotNull(hour(now).takeIf { look.clock }, weather.temperatureText?.takeIf { look.playerWeather && weather.isOn }).joinToString("  ")
+    if (text.isNotEmpty()) Text(text, Modifier.padding(horizontal = 8.dp), color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
 }
 
 /** İnternetten veya dosyadan gelen altyazı. Videonun kendi altyazısını oynatıcı çizer. */

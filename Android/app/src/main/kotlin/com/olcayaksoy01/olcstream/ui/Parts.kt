@@ -148,7 +148,7 @@ fun PosterShelf(title: String, list: List<MediaItem>, onMore: (() -> Unit)? = nu
     Column {
         ShelfTitle(title, onMore)
         LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            itemsIndexed(list.take(30), key = { _, item -> item.id }) { index, item -> Poster(item, Modifier.width(112.dp), first = first && index == 0) { onOpen(item) } }
+            itemsIndexed(list.take(30), key = { _, item -> item.id }) { index, item -> Poster(item, Modifier.width(LocalLook.current.posters.width.dp), first = first && index == 0) { onOpen(item) } }
         }
     }
 }

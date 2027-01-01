@@ -21,4 +21,8 @@
     <string name="w_moon">Ayın bu geceki görünüşü</string>
     <string name="w_tide">En yakın denizin yüksekliği</string>
     <string name="w_storm">Dünyadaki en kuvvetli kasırga</string>
+    <string name="k_canli">Canlı TV</string>
+    <string name="k_film">Filmler</string>
+    <string name="k_radyo">Radyo</string>
+    <string name="k_hava">Hava durumu</string>
 </resources>

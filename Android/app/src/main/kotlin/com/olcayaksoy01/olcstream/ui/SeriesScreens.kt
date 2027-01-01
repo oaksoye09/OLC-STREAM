@@ -39,7 +39,7 @@ fun SeriesShelf(series: List<FilmSeries>, kind: MediaKind, navigator: Navigator,
     Column {
         ShelfTitle(seriesTitle(kind)) { navigator.open(Page.AllSeries(kind)) }
         LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            itemsIndexed(series.take(20), key = { _, it -> it.id }) { index, it -> SeriesCard(it, Modifier.width(112.dp), first && index == 0) { navigator.open(Page.Series(kind, it.id, it.title)) } }
+            itemsIndexed(series.take(20), key = { _, it -> it.id }) { index, it -> SeriesCard(it, Modifier.width(LocalLook.current.posters.width.dp), first && index == 0) { navigator.open(Page.Series(kind, it.id, it.title)) } }
         }
     }
 }

@@ -89,6 +89,11 @@ sealed interface Page {
     data class AddAccount(val editing: String? = null) : Page
     data class AccountInfo(val id: String) : Page
     data object Import : Page
+    data object Backup : Page
+    data object Appearance : Page
+    data object Icons : Page
+    data object Widgets : Page
+    data object OnAir : Page
 }
 
 enum class DiscoverPlace(val title: String) {
@@ -104,6 +109,8 @@ class Navigator(private val playback: Playback) {
     val pages = mutableStateListOf<Page>()
     /** Canlı yayın bütün ekranı kaplıyor. */
     var isFull by mutableStateOf(false)
+    /** Açılış seçimi bir kez uygulanır. */
+    var hasStarted = false
     /** Canlı'da seçilen kategori. */
     var liveSection by mutableStateOf<String?>(null)
     /** Açık YouTube videosu ve geldiği liste. */

@@ -32,6 +32,8 @@ interface Engine {
     val duration: Long
     /** "1920x1080", bilinmiyorsa boş. */
     val resolution: String
+    /** Görüntüsü olması gereken yayının ilk karesi çizildi. Yalnızca sesi olan yayında da doğrudur. */
+    val hasPicture: Boolean get() = true
     val audioTracks: List<Track>
     val textTracks: List<Track>
 

@@ -73,13 +73,16 @@ fun HomeScreen(app: OlcStreamApp, navigator: Navigator) {
             HomeRow.Continue.name -> unfinished.isNotEmpty()
             HomeRow.Recents.name -> recents.isNotEmpty()
             HomeRow.FavoriteChannels.name -> favorites.any { it.kind == MediaKind.Live }
-            HomeRow.Favorites.name -> favorites.any { it.kind != MediaKind.Live }
+            HomeRow.FavoriteMovies.name -> favorites.any { it.kind == MediaKind.Movie }
+            HomeRow.FavoriteSeries.name -> favorites.any { it.kind == MediaKind.Series }
             HomeRow.NewestMovies.name -> movies.newest.isNotEmpty()
             HomeRow.NewestSeries.name -> series.newest.isNotEmpty()
             else -> false
         }
     }
 
+    // Televizyonda kumandayla gezilen sade afişler durur, zayıf işlemciyi ön izleme yormaz.
+    val showsCards = !LocalIsTv.current
     Column(Modifier.fillMaxSize()) {
         TopBar("Ana sayfa") {
             if (isRefreshing) CircularProgressIndicator(Modifier.padding(12.dp).size(22.dp), strokeWidth = 2.dp)
@@ -102,7 +105,7 @@ fun HomeScreen(app: OlcStreamApp, navigator: Navigator) {
                 }
             }
             for (row in order) if (row !in hidden) when (row) {
-                HomeRow.Featured.name -> if (picks.isNotEmpty()) item(row) { PosterShelf(HomeRow.Featured.title, picks, { navigator.open(Page.Discover(DiscoverPlace.Suggestions)) }, row == start, navigator::open) }
+                HomeRow.Featured.name -> if (picks.isNotEmpty()) item(row) { if (showsCards) MixCards(app, HomeRow.Featured.title, picks, { navigator.open(Page.Discover(DiscoverPlace.Suggestions)) }, navigator::open) else PosterShelf(HomeRow.Featured.title, picks, { navigator.open(Page.Discover(DiscoverPlace.Suggestions)) }, row == start, navigator::open) }
                 HomeRow.Platforms.name -> if (platforms.isNotEmpty()) item(row) {
                     Column {
                         ShelfTitle(HomeRow.Platforms.title)
@@ -119,7 +122,7 @@ fun HomeScreen(app: OlcStreamApp, navigator: Navigator) {
                         LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             itemsIndexed(unfinished, key = { _, entry -> entry.item.id }) { index, entry ->
                                 Poster(
-                                    entry.item, Modifier.width(128.dp), entry.fraction, entry.episode?.let { "${entry.season}. sezon $it. bölüm" } ?: "${clock(entry.duration - entry.position)} kaldı",
+                                    entry.item, Modifier.width(LocalLook.current.posters.width.dp), entry.fraction, entry.episode?.let { "${entry.season}. sezon $it. bölüm" } ?: "${clock(entry.duration - entry.position)} kaldı",
                                     onLongClick = { library.forget(entry) }, first = row == start && index == 0) { navigator.open(entry.item) }
                             }
                         }
@@ -127,11 +130,14 @@ fun HomeScreen(app: OlcStreamApp, navigator: Navigator) {
                 }
                 HomeRow.Recents.name -> if (recents.isNotEmpty()) item("son") { ChannelShelf("Son izlenen kanallar", recents.take(15), row == start, onOpen = navigator::open) }
                 HomeRow.FavoriteChannels.name -> favorites.filter { it.kind == MediaKind.Live }.let { channels -> if (channels.isNotEmpty()) item("favoriKanal") { ChannelShelf("Favori kanallar", channels, row == start, onOpen = navigator::open) } }
-                HomeRow.Favorites.name -> favorites.filter { it.kind != MediaKind.Live }.let { titles ->
-                    if (titles.isNotEmpty()) item("favoriler") { PosterShelf("Favoriler", titles, { navigator.open(Page.Shelf(MediaKind.Movie, ShelfKind.Favorites, "", "Favoriler")) }, row == start, navigator::open) }
+                HomeRow.FavoriteMovies.name, HomeRow.FavoriteSeries.name -> {
+                    val (kind, title) = if (row == HomeRow.FavoriteMovies.name) MediaKind.Movie to HomeRow.FavoriteMovies.title else MediaKind.Series to HomeRow.FavoriteSeries.title
+                    val titles = favorites.filter { it.kind == kind }
+                    if (titles.isNotEmpty()) item(row) { PosterShelf(title, titles, { navigator.open(Page.Shelf(kind, ShelfKind.Favorites, "", title)) }, row == start, navigator::open) }
                 }
                 HomeRow.NewestMovies.name -> item("yeniFilm") { PosterShelf("Yeni eklenen filmler", movies.newest, { navigator.open(Page.Shelf(MediaKind.Movie, ShelfKind.Newest, "", "Yeni eklenen filmler")) }, row == start, navigator::open) }
                 HomeRow.NewestSeries.name -> item("yeniDizi") { PosterShelf("Yeni eklenen diziler", series.newest, { navigator.open(Page.Shelf(MediaKind.Series, ShelfKind.Newest, "", "Yeni eklenen diziler")) }, row == start, navigator::open) }
+                HomeRow.NewestEpisodes.name -> if (series.newest.isNotEmpty()) item("yeniBolum") { NewEpisodesShelf(app, navigator, series.newest) }
                 HomeRow.Genres.name -> for (genre in movies.genres.take(8)) item("tur${genre.id}") {
                     PosterShelf(genre.title, genre.items, { navigator.open(Page.Shelf(MediaKind.Movie, ShelfKind.Genre, genre.id, genre.title)) }, onOpen = navigator::open)
                 }

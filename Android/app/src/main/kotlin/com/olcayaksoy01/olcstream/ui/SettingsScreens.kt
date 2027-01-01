@@ -73,6 +73,7 @@ import com.olcayaksoy01.olcstream.core.Account
 import com.olcayaksoy01.olcstream.core.AccountStatus
 import com.olcayaksoy01.olcstream.core.AccountType
 import com.olcayaksoy01.olcstream.core.Addon
+import com.olcayaksoy01.olcstream.core.AppBackup
 import com.olcayaksoy01.olcstream.core.Jellyfin
 import com.olcayaksoy01.olcstream.core.MediaKind
 import com.olcayaksoy01.olcstream.core.PhoneBackup
@@ -131,7 +132,19 @@ fun SettingsScreen(app: OlcStreamApp, navigator: Navigator) {
             Icon(Icons.Rounded.Add, null, tint = MaterialTheme.colorScheme.primary)
             Text("Hesap ekle", Modifier.weight(1f))
         }
-        CountRow("iPhone yedeğini yükle", null) { navigator.open(Page.Import) }
+        CountRow("Yedeği yükle (iPhone veya Android)", null) { navigator.open(Page.Import) }
+
+        CountRow("Yedekle", null) { navigator.open(Page.Backup) }
+        if (accounts.isNotEmpty()) {
+            val isRefreshing by app.library.isRefreshing.collectAsStateWithLifecycle()
+            FramedCard(onClick = { app.library.refresh() }) {
+                Column(Modifier.weight(1f)) {
+                    Text(if (isRefreshing) "Listeler güncelleniyor" else "Şimdi güncelle")
+                    app.library.lastRefresh.let { if (it > 0) Hint("Son güncelleme: " + SimpleDateFormat("d MMMM HH:mm", Locale.forLanguageTag("tr")).format(Date(it))) }
+                }
+                if (isRefreshing) CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
+            }
+        }
 
         ListTitle("Oynatma")
         CountRow("Oynatıcı, altyazı, Olc Enhance", null) { navigator.open(Page.PlayerSettings) }
@@ -151,28 +164,19 @@ fun SettingsScreen(app: OlcStreamApp, navigator: Navigator) {
         CountRow("Hava durumu", null) { navigator.open(Page.WeatherSettings) }
         CountRow("Film bilgileri (TMDB)", null) { navigator.open(Page.TitleSettings) }
         CountRow("Trakt", null) { navigator.open(Page.Trakt) }
-        CountRow("Ana sayfa düzeni", null) { navigator.open(Page.HomeRows) }
-        CountRow("Sekmeler", null) { navigator.open(Page.Tabs) }
         CountRow("Çocuk modu", null) { navigator.open(Page.ChildSettings) }
 
         ListTitle("Görünüm")
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            for (mode in ThemeMode.entries) FilterChip(settings.theme == mode, { app.library.update { it.copy(theme = mode) } }, { Text(mode.title) }, Modifier.tvFocus(ChipShape))
-        }
-        val isTv = LocalIsTv.current
-        SwitchRow("Televizyon görünümü (kumandayla kullanım)", isTv) { on -> app.library.update { it.copy(isTv = on) } }
-        val isDark = settings.isDark()
-        FlowRow(Modifier.padding(vertical = 4.dp), Arrangement.spacedBy(12.dp), Arrangement.spacedBy(12.dp)) {
-            for (tint in Tint.entries) {
-                val color = Color(if (isDark) tint.dark else tint.light)
-                val isSelected = settings.color == tint.id
-                Box(
-                    Modifier.size(46.dp).clip(CircleShape).background(color).then(if (isSelected) Modifier.border(3.dp, MaterialTheme.colorScheme.onSurface, CircleShape) else Modifier)
-                        .tap(CircleShape) { app.library.update { it.copy(color = tint.id) } }, Alignment.Center) {
-                    if (isSelected) Icon(Icons.Rounded.Check, tint.title, tint = if (isDark) Color.Black else Color.White)
-                }
-            }
-        }
+        CountRow("Görünüm, yazı ve menü rengi", null) { navigator.open(Page.Appearance) }
+        CountRow("Uygulama simgesi", null) { navigator.open(Page.Icons) }
+        if (!LocalIsTv.current) CountRow("Widget'lar", null) { navigator.open(Page.Widgets) }
+
+        ListTitle("Gizlilik")
+        var asks by remember { mutableStateOf(false) }
+        CountRow("İzleme geçmişini temizle", null) { asks = true }
+        if (asks) AlertDialog(
+            { asks = false }, title = { Text("Geçmiş temizlensin mi?") }, text = { Text("Kaldığın yerler, izlendi işaretleri ve son izlenen kanallar silinir. Favorilerin kalır.") },
+            confirmButton = { TextButton({ asks = false; app.library.clearHistory() }) { Text("Temizle") } }, dismissButton = { TextButton({ asks = false }) { Text("Vazgeç") } })
 
         ListTitle("Hakkında")
         FramedCard {
@@ -198,7 +202,7 @@ private fun doneActions(onDone: (() -> Unit)?) =
     if (onDone == null) KeyboardActions.Default else KeyboardActions(onDone = { defaultKeyboardAction(ImeAction.Done); onDone() })
 
 @Composable
-private fun PasswordField(value: String, change: (String) -> Unit, label: String, onDone: (() -> Unit)? = null) {
+fun PasswordField(value: String, change: (String) -> Unit, label: String, onDone: (() -> Unit)? = null) {
     var isVisible by remember { mutableStateOf(false) }
     OutlinedTextField(
         value, change, Modifier.fillMaxWidth().leavesWithArrows(), label = { Text(label) }, singleLine = true, shape = CardShape,
@@ -209,7 +213,7 @@ private fun PasswordField(value: String, change: (String) -> Unit, label: String
 }
 
 @Composable
-private fun WorkButton(title: String, isWorking: Boolean, isEnabled: Boolean, onClick: () -> Unit) {
+fun WorkButton(title: String, isWorking: Boolean, isEnabled: Boolean, onClick: () -> Unit) {
     Button(onClick, Modifier.fillMaxWidth().height(52.dp).tvFocus(CircleShape), enabled = isEnabled && !isWorking) {
         if (isWorking) CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp) else Text(title, fontSize = 16.sp)
     }
@@ -359,6 +363,11 @@ fun AccountScreen(app: OlcStreamApp, navigator: Navigator, id: String) {
         var agent by remember { mutableStateOf(options.agents[id].orEmpty()) }
         Field(agent, { text -> agent = text.filter { it in ' '..'~' }; app.library.updateOptions { it.copy(agents = if (agent.isBlank()) it.agents - id else it.agents + (id to agent.trim())) } }, "Bu hesaba özel oynatıcı adı (User-Agent)", placeholder = "Boşsa ayarlardaki") { }
         SwitchRow("Listelerde göster", !account.isHidden) { app.library.setHidden(account, !it) }
+        if (accounts.size > 1) {
+            if (account !== accounts.first()) CountRow("Yukarı taşı", null) { app.library.move(account, -1) }
+            if (account !== accounts.last()) CountRow("Aşağı taşı", null) { app.library.move(account, 1) }
+            Hint("Aynı içerik birkaç hesapta varsa önce üstteki hesaptan açılır.")
+        }
         if (account.type == null || account.type == AccountType.Stalker) CountRow("Bilgilerini düzenle", null) { navigator.open(Page.AddAccount(id)) }
         OutlinedButton({ asks = true }, Modifier.fillMaxWidth().tvFocus(CircleShape)) { Text("Hesabı sil", color = MaterialTheme.colorScheme.error) }
     }
@@ -400,6 +409,11 @@ fun ImportScreen(app: OlcStreamApp, navigator: Navigator) {
         // Sayfadan çıkılsa da yarıda kalmaz.
         app.library.scope.launch {
             message = try {
+                if (AppBackup.isBackup(file)) {
+                    val own = withContext(Dispatchers.Default) { AppBackup.open(file, password) }
+                    app.backup.restore(own)
+                    app.backup.restart()
+                }
                 val backup = withContext(Dispatchers.Default) { PhoneBackup.open(file, password) }
                 val added = app.library.restore(backup).also { app.weather.restore(backup.settings); app.sports.restore(backup.settings); app.extras.restore(backup.settings); app.notifier.restore(backup.settings) }
                 password = ""
@@ -415,7 +429,8 @@ fun ImportScreen(app: OlcStreamApp, navigator: Navigator) {
             }
         }
     }
-    SettingsPage("iPhone yedeğini yükle", navigator) {
+    SettingsPage("Yedeği yükle", navigator) {
+        Hint("iPhone yedeği buradakilere eklenir. Android yedeği ise buradaki hesap ve ayarların yerine geçer, ardından uygulama yeniden açılır.")
         Hint("iPhone'daki Olc Stream'de Ayarlar'dan yedek dosyası oluştur. Hesapların, favorilerin, kaldığın yerler ve kanal sıran alınır.")
         val address = receiver?.address
         if (data == null && listens) FramedCard {

@@ -1,8 +1,4 @@
 package com.olcayaksoy01.olcstream
-
-import com.olcayaksoy01.olcstream.ui.isTelevision
-import com.olcayaksoy01.olcstream.ui.LocalIsTv
-import androidx.compose.runtime.CompositionLocalProvider
 import android.app.PictureInPictureParams
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -11,26 +7,32 @@ import android.os.Build
 import android.os.Bundle
 import android.util.Rational
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.activity.SystemBarStyle
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
+import com.olcayaksoy01.olcstream.data.AppIcon
 import com.olcayaksoy01.olcstream.data.Notifier
 import com.olcayaksoy01.olcstream.player.Status
+import com.olcayaksoy01.olcstream.ui.LocalIsTv
 import com.olcayaksoy01.olcstream.ui.Navigator
 import com.olcayaksoy01.olcstream.ui.OlcTheme
+import com.olcayaksoy01.olcstream.ui.OpeningScene
 import com.olcayaksoy01.olcstream.ui.Root
 import com.olcayaksoy01.olcstream.ui.isDark
+import com.olcayaksoy01.olcstream.ui.isTelevision
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     private val navigator by lazy { Navigator(app.playback) }
     private var isInWindow by mutableStateOf(false)
+    private var showsOpening by mutableStateOf(false)
     private val isTelevision by lazy { isTelevision() }
     // Televizyonda küçük pencere açılmaz, ana ekrana dönünce yayın kapanır.
     private val hasPictureInPicture by lazy {
@@ -45,18 +47,24 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (savedInstanceState == null) intent.getStringExtra(Notifier.LINK)?.let { navigator.link = it }
+        // Bildirimden gelen beklemez, cihazda animasyonlar kapalıysa da gösterilmez.
+        showsOpening = savedInstanceState == null && !wasOpened && navigator.link == null && app.library.look.value.opensWithFilm &&
+            android.provider.Settings.Global.getFloat(contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0
+        wasOpened = true
         app.notifier.arm()
         app.notifier.schedule()
         setContent {
             val settings by app.library.settings.collectAsStateWithLifecycle()
+            val look by app.library.look.collectAsStateWithLifecycle()
             val isDark = settings.isDark()
             SideEffect {
                 val bars = if (isDark) SystemBarStyle.dark(android.graphics.Color.TRANSPARENT) else SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT)
                 enableEdgeToEdge(bars, bars)
             }
-            OlcTheme(settings, isDark) {
+            OlcTheme(settings, look, isDark) {
                 CompositionLocalProvider(LocalIsTv provides (settings.isTv ?: isTelevision)) {
                     Root(app, navigator, isInWindow, if (hasPictureInPicture) ::enterWindow else null)
+                    if (showsOpening) OpeningScene(app) { showsOpening = false }
                 }
             }
         }
@@ -65,6 +73,8 @@ class MainActivity : ComponentActivity() {
             app.playback.state.collect { setPictureInPictureParams(windowParams(opensItself = it.status == Status.Playing && app.library.options.value.window)) }
         }
     }
+
+    private companion object { /** Animasyon uygulama bellekte durdukça bir kez oynar. */ var wasOpened = false }
 
     private fun windowParams(opensItself: Boolean = false): PictureInPictureParams {
         val size = app.playback.state.value.resolution.split('x').mapNotNull { it.toIntOrNull() }
@@ -95,7 +105,12 @@ class MainActivity : ComponentActivity() {
     override fun onStop() {
         super.onStop()
         // Küçük pencere kapatılınca da buraya gelinir, ses arkada kalmaz.
-        if (!isChangingConfigurations) app.playback.enterBackground()
+        if (!isChangingConfigurations) {
+            app.playback.enterBackground()
+            app.preview.stop()
+            AppIcon.leave(app)
+            app.backup.refreshIfOn()
+        }
     }
 
     override fun onDestroy() {

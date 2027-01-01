@@ -1,0 +1,97 @@
+package com.olcayaksoy01.olcstream.player
+
+import com.olcayaksoy01.olcstream.OlcStreamApp
+import com.olcayaksoy01.olcstream.core.Http
+import com.olcayaksoy01.olcstream.core.MediaItem
+import com.olcayaksoy01.olcstream.core.MediaKind
+import com.olcayaksoy01.olcstream.core.MediaServer
+import com.olcayaksoy01.olcstream.core.SourceException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
+
+/** Büyük kartlarda oynayan kısa ön izleme. Uygulamada tektir, asıl yayın açılırken bağlantıyı bırakır. */
+class Preview(private val app: OlcStreamApp) {
+    data class State(val id: String, val engine: Engine? = null, val isPlaying: Boolean = false, val hasFailed: Boolean = false)
+
+    private val mutableState = MutableStateFlow<State?>(null)
+    val state: StateFlow<State?> = mutableState
+    private var work: Job? = null
+    private var engine: Engine? = null
+    /** Aynı içerik her girişte baştan başlamasın diye gösterilenler sona kalır. */
+    private val preferences = app.getSharedPreferences("kartlar", android.content.Context.MODE_PRIVATE)
+    private val seen = preferences.getString("gosterilen", null).orEmpty().split('\n').filterTo(LinkedHashSet()) { it.isNotEmpty() }
+
+    fun fresh(items: List<MediaItem>) = seen.toList().let { old -> items.sortedBy { old.indexOf(it.id) } }
+
+    fun show(item: MediaItem, hasSound: Boolean) {
+        if (mutableState.value?.id == item.id) return
+        stop()
+        mutableState.value = State(item.id)
+        work = app.library.scope.launch {
+            // Hızla geçilen kart açılmaz.
+            delay(900)
+            if (app.playback.state.value.isOn) return@launch
+            val address = try { address(item) } catch (_: SourceException) { null }
+            if (address == null) { fail(item.id); return@launch }
+            val new = ExoEngine(app, object : Engine.Listener {
+                override fun onReady() {
+                    if (mutableState.value?.id != item.id) return
+                    mutableState.value = State(item.id, engine, isPlaying = true)
+                    seen.remove(item.id); seen.add(item.id)
+                    preferences.edit().putString("gosterilen", seen.toList().takeLast(200).joinToString("\n")).apply()
+                }
+                override fun onBuffering() = Unit
+                override fun onEnded() = fail(item.id)
+                override fun onFailed(failure: Failure) { app.library.scope.launch { fail(item.id) } }
+                override fun onTracksChanged() = Unit
+                override fun onPlayingChanged(isPlaying: Boolean) = Unit
+            }, app.library.options.value, holdsFocus = false)
+            engine = new
+            new.setFit(PictureFit.Crop)
+            setSound(hasSound)
+            mutableState.value = State(item.id, new)
+            // Filmin başındaki yazılar yerine ortasından bir yer gösterilir.
+            new.open(address, if (item.kind == MediaKind.Live) 0 else 8 * 60_000L, item.kind == MediaKind.Live, app.library.options.value.agents[item.account]?.ifEmpty { null } ?: Http.agent)
+        }
+    }
+
+    fun setSound(isOn: Boolean) { engine?.setVolume(if (isOn && !app.radio.state.value.isPlaying) 1f else 0f) }
+
+    private suspend fun address(item: MediaItem): String? {
+        val library = app.library
+        val server = library.server(item.account)
+        if (item.kind == MediaKind.Series) {
+            val episode = library.details(item).seasons.firstOrNull { it.number > 0 }?.episodes?.firstOrNull() ?: return null
+            return if (server != null) server.streams(item, episode).firstOrNull() else library.account(item.account)?.episode(episode.id, episode.extension)
+        }
+        val url = Plan.urls(item, library.account(item.account), library.options.value.hlsFirst).firstOrNull() ?: return null
+        return if (url.startsWith(MediaServer.PENDING)) server?.streams(item, null)?.firstOrNull() else url
+    }
+
+    private fun fail(id: String) {
+        if (mutableState.value?.id != id) return
+        stop()
+        mutableState.value = State(id, hasFailed = true)
+    }
+
+    fun stop() {
+        work?.cancel()
+        mutableState.value = null
+        val old = engine ?: return
+        engine = null
+        app.library.scope.launch { old.close(); old.release() }
+    }
+
+    /** Asıl yayın açılmadan önce: tek bağlantılık hesapta ikisi birden açık kalamaz. */
+    suspend fun close() {
+        work?.cancel()
+        mutableState.value = null
+        val old = engine ?: return
+        engine = null
+        old.close()
+        old.release()
+    }
+}

@@ -43,6 +43,10 @@ data class PlayOptions(
     /** Sunuculara bildirilen oynatıcı adı, boşsa uygulamanınki. `agents`: hesaba özel. */
     val agent: String = "", val agents: Map<String, String> = emptyMap(),
     val dns: String = "", val customDns: String = "", /** En iyi ölçülen hesap önce denenir. */ val picksBest: Boolean = true,
+    /** Kanal değişirken ilk bozuk kareler gösterilmez. */ val cleanOpening: Boolean = true, /** Ses sıfıra inince altyazı açılır. */ val mutedText: Boolean = false,
+    /** Oynatma düğmeleri ortada değil, alttaki çubukta durur. */ val barButtons: Boolean = false, /** Yayın akışının rengi, boşsa menü rengi. */ val guideColor: String = "",
+    val previews: Boolean = true, val previewSound: Boolean = false, val cardSeconds: Int = 12, val songs: Boolean = true,
+    /** Dizinin kimliği ve o dizide en son seçilen ses dili. */ val seriesAudio: Map<String, String> = emptyMap(),
     val screens: Int = 2, val enhance: Enhance = Enhance(), val subtitle: SubtitleStyle = SubtitleStyle(),
 ) {
     fun audioLanguage(isLive: Boolean) = (if (isLive) liveAudio else audio).let { if (it == "son") lastAudio else it }
@@ -61,6 +65,8 @@ data class PlayOptions(
             audio = text("sesDili") ?: audio, liveAudio = text("canliSesDili") ?: liveAudio, showsSkip = switch("jenerikDugmesi", showsSkip), showsRecap = switch("oncekiBolumlerde", showsRecap),
             showsNext = switch("sonrakiBolumDugmesi", showsNext), guideShift = number("yayinAkisiKaydirma")?.coerceIn(-12, 12) ?: guideShift,
             refreshHours = number("yenilemeSaati")?.takeIf { it >= 0 } ?: refreshHours, guideHours = number("yayinAkisiYenileme")?.takeIf { it >= 0 } ?: guideHours,
+            cleanOpening = switch("temizAcilis", cleanOpening), mutedText = switch("sessizdeAltyazi", mutedText), previews = switch("filmOnIzleme", previews), previewSound = switch("onIzlemeSesi", previewSound), songs = switch("radyoSarkilari", songs),
+            pauseInfo = switch("durduruncaBilgi", pauseInfo),
             agent = text("ozelUserAgent") ?: agent, dns = text("dns") ?: dns, customDns = text("dnsOzelAdres") ?: customDns,
             enhance = enhance.copy(color = pick("iyilestirmeRenk", PictureColor.entries, enhance.color), colorStrength = pick("canliIyilestirmeGucu", Strength.entries, enhance.colorStrength),
                 sharpens = switch("iyilestirmeKeskinlik", enhance.sharpens), sharpness = pick("iyilestirmeKeskinlikGucu", Strength.entries, enhance.sharpness)),

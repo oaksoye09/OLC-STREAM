@@ -293,9 +293,15 @@ class ActorPhotos(private val fetcher: Fetcher = Http) {
 
 /** Ana sayfadaki satırlar. Kullanıcının eklediği kategoriler "Movie:kimlik" biçiminde saklanır. */
 enum class HomeRow(val title: String) {
-    Featured("Ne izlemeli?"), Platforms("Platformlar"), Continue("İzlemeye devam et"), Recents("Son izlenen kanallar"), FavoriteChannels("Favori kanallar"), Favorites("Favori film ve diziler"),
-    NewestMovies("Yeni eklenen filmler"), NewestSeries("Yeni eklenen diziler"), Genres("Film türleri");
+    Featured("Ne izlemeli?"), Platforms("Platformlar"), Continue("İzlemeye devam et"), Recents("Son izlenen kanallar"), FavoriteChannels("Favori kanallar"), FavoriteMovies("Favori filmler"), FavoriteSeries("Favori diziler"),
+    NewestMovies("Yeni eklenen filmler"), NewestSeries("Yeni eklenen diziler"), NewestEpisodes("Yeni eklenen bölümler"), Genres("Film türleri");
     companion object {
+        private val phone = mapOf(
+            "gorsel" to Featured, "platformSirasi" to Platforms, "devam" to Continue, "yeniFilm" to NewestMovies, "yeniDizi" to NewestSeries, "yeniBolum" to NewestEpisodes,
+            "favoriKanal" to FavoriteChannels, "favoriFilm" to FavoriteMovies, "favoriDizi" to FavoriteSeries, "turler" to Genres)
+        /** iPhone'daki satır adının buradaki karşılığı: "gorsel" veya "kategori|movie|KATEGORİ". */
+        fun fromPhone(id: String): String? = phone[id]?.name ?: id.split('|', limit = 3).takeIf { it.size == 3 && it[0] == "kategori" }
+            ?.let { (_, kind, section) -> MediaKind.entries.firstOrNull { it.name.equals(kind, ignoreCase = true) }?.let { "${it.name}:${PhoneBackup.localId(section)}" } }
         /** Saklanan sıra, sonradan eklenen satırlar sonda. */
         fun all(saved: List<String>) = (saved.filter { ':' in it || entries.any { row -> row.name == it } } + entries.map { it.name }).distinct()
     }

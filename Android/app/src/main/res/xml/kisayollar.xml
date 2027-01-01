@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="canli" android:icon="@mipmap/ikon_tema_retrotv" android:shortcutShortLabel="@string/k_canli">
+        <intent android:action="ac:sekme:Live" android:targetPackage="com.olcayaksoy01.olcstream" android:targetClass="com.olcayaksoy01.olcstream.MainActivity"><extra android:name="ac" android:value="sekme:Live" /></intent>
+    </shortcut>
+    <shortcut android:shortcutId="film" android:icon="@mipmap/ikon_tema_misir" android:shortcutShortLabel="@string/k_film">
+        <intent android:action="ac:sekme:Movie" android:targetPackage="com.olcayaksoy01.olcstream" android:targetClass="com.olcayaksoy01.olcstream.MainActivity"><extra android:name="ac" android:value="sekme:Movie" /></intent>
+    </shortcut>
+    <shortcut android:shortcutId="radyo" android:icon="@mipmap/ikon_tema_plak" android:shortcutShortLabel="@string/k_radyo">
+        <intent android:action="ac:sekme:Radio" android:targetPackage="com.olcayaksoy01.olcstream" android:targetClass="com.olcayaksoy01.olcstream.MainActivity"><extra android:name="ac" android:value="sekme:Radio" /></intent>
+    </shortcut>
+    <shortcut android:shortcutId="hava" android:icon="@mipmap/ikon_tema_gunes" android:shortcutShortLabel="@string/k_hava">
+        <intent android:action="ac:hava" android:targetPackage="com.olcayaksoy01.olcstream" android:targetClass="com.olcayaksoy01.olcstream.MainActivity"><extra android:name="ac" android:value="hava" /></intent>
+    </shortcut>
+</shortcuts>

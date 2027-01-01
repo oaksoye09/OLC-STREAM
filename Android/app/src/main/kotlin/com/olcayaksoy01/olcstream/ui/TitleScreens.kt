@@ -64,17 +64,21 @@ import com.olcayaksoy01.olcstream.data.markKey
 @Composable
 fun LibraryScreen(app: OlcStreamApp, navigator: Navigator, kind: MediaKind) {
     val catalog by app.library.catalog(kind).collectAsStateWithLifecycle()
+    val isTv = LocalIsTv.current
+    val look = LocalLook.current
     Column(Modifier.fillMaxSize()) {
         TopBar(if (kind == MediaKind.Movie) "Filmler" else "Diziler") { BarButton(Icons.Rounded.Search, "Ara") { navigator.open(Page.Search) } }
         if (catalog.isEmpty) { EmptyLibrary(app, navigator, if (kind == MediaKind.Movie) "film" else "dizi"); return@Column }
         LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (catalog.series.isNotEmpty()) item("seriler") { Box(Modifier.bleed(16.dp)) { SeriesShelf(catalog.series, kind, navigator, first = catalog.genres.isEmpty()) } }
-            if (catalog.genres.isNotEmpty()) {
+            if (!isTv) item("kartlar") { Box(Modifier.bleed(16.dp)) { MixCards(app, if (kind == MediaKind.Movie) "Filmlerde ne var?" else "Dizilerde ne var?", catalog.newest, onOpen = navigator::open) } }
+            if (kind == MediaKind.Movie) item("oynayan") { CountRow("Kanallarda oynayan filmler", null) { navigator.open(Page.OnAir) } }
+            if (catalog.series.isNotEmpty()) item("seriler") { Box(Modifier.bleed(16.dp)) { SeriesShelf(catalog.series, kind, navigator, first = (catalog.genres.isEmpty() || !look.showsGenres)) } }
+            if (catalog.genres.isNotEmpty() && look.showsGenres) {
                 item("turler") { ListTitle("Türler") }
                 items(catalog.genres, key = { "tur" + it.id }) { CountRow(it.title, it.items.size, first = it === catalog.genres.first()) { navigator.open(Page.Shelf(kind, ShelfKind.Genre, it.id, it.title)) } }
             }
             item("kategoriler") { ListTitle("Kategoriler") }
-            items(catalog.sections, key = { "kategori" + it.id }) { CountRow(it.title, it.items.size, first = catalog.genres.isEmpty() && catalog.series.isEmpty() && it === catalog.sections.first()) { navigator.open(Page.Shelf(kind, ShelfKind.Category, it.id, it.title)) } }
+            items(catalog.sections, key = { "kategori" + it.id }) { CountRow(it.title, it.items.size, first = (catalog.genres.isEmpty() || !look.showsGenres) && catalog.series.isEmpty() && it === catalog.sections.first()) { navigator.open(Page.Shelf(kind, ShelfKind.Category, it.id, it.title)) } }
         }
     }
 }
@@ -98,7 +102,7 @@ fun ShelfScreen(app: OlcStreamApp, navigator: Navigator, page: Page.Shelf) {
             ShelfKind.Genre -> catalog.genres.firstOrNull { it.id == page.id }?.items
             ShelfKind.Category -> catalog.sections.firstOrNull { it.id == page.id }?.items
             ShelfKind.Newest -> catalog.newest
-            ShelfKind.Favorites -> favorites.filter { it.kind != MediaKind.Live }
+            ShelfKind.Favorites -> favorites.filter { it.kind == page.kind }
         }.orEmpty()
     }
     Column(Modifier.fillMaxSize()) {
@@ -133,6 +137,7 @@ fun TitleScreen(app: OlcStreamApp, navigator: Navigator, item: MediaItem) {
     LaunchedEffect(shown.id) {
         try { details = library.details(shown) } catch (error: SourceException) { problem = error.message; details = Details() }
     }
+    val look = LocalLook.current
     val marks by library.marks.collectAsStateWithLifecycle()
     val titles by app.extras.titles.collectAsStateWithLifecycle()
     var info by remember(item.name) { mutableStateOf<TitleInfo?>(null) }
@@ -226,7 +231,22 @@ fun TitleScreen(app: OlcStreamApp, navigator: Navigator, item: MediaItem) {
                         items(seasons, key = { it.number }) { FilterChip(it.number == shownSeason?.number, { season = it.number }, { Text(if (it.number == 0) "Özel" else "${it.number}. sezon") }, Modifier.tvFocus(ChipShape)) }
                     }
                 }
-                items(shownSeason?.episodes.orEmpty(), key = { "bolum" + it.id }) { episode ->
+                if (look.episodesAcross) item("yanyana") {
+                    LazyRow(Modifier.bleed(16.dp), contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        items(shownSeason?.episodes.orEmpty(), key = { it.id }) { episode ->
+                            val own = entry?.takeIf { it.season == episode.season && it.episode == episode.number }
+                            val isSeen = own?.isFinished == true || isWatched(episode)
+                            FramedCard(Modifier.width(230.dp).height(132.dp), isSelected = own != null, onLongClick = { toggle(episode) }, onClick = { details?.let { app.playback.playEpisode(shown, it, episode, startOf(episode)) } }) {
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                    Text("${episode.number}. bölüm" + if (isSeen) "  ✓" else "", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                                    Text(episode.title, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                    (episode.plot ?: episode.duration)?.let { Text(it, fontSize = 12.sp, lineHeight = 15.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                                    if (own != null && !own.isFinished) LinearProgressIndicator({ own.fraction }, Modifier.fillMaxWidth().height(3.dp), drawStopIndicator = {})
+                                }
+                            }
+                        }
+                    }
+                } else items(shownSeason?.episodes.orEmpty(), key = { "bolum" + it.id }) { episode ->
                     val own = entry?.takeIf { it.season == episode.season && it.episode == episode.number }
                     val isSeen = own?.isFinished == true || isWatched(episode)
                     FramedCard(isSelected = own != null, onLongClick = { toggle(episode) }, onClick = { details?.let { app.playback.playEpisode(shown, it, episode, startOf(episode)) } }) {

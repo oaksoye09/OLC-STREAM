@@ -180,7 +180,7 @@ fun InfoRow(app: OlcStreamApp, navigator: Navigator, shelf: TitleShelf) {
     Column {
         ShelfTitle("${shelf.emoji} ${shelf.title}") { navigator.open(Page.InfoShelf(shelf)) }
         LazyRow(Modifier.heightIn(min = 220.dp), contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            items(list.orEmpty(), key = { it.id }) { InfoCard(it, Modifier.width(112.dp)) { navigator.open(Page.Info(it)) } }
+            items(list.orEmpty(), key = { it.id }) { InfoCard(it, Modifier.width(LocalLook.current.posters.width.dp)) { navigator.open(Page.Info(it)) } }
         }
     }
 }

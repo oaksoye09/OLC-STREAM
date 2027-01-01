@@ -46,6 +46,10 @@ data class PlayState(
     val message: String? = null,
     /** Jenerik, özet ve bitiş yazıları. */
     val skips: List<SkipSpan> = emptyList(),
+    /** Uzun aradan sonra açılan bölümden öncekinin özeti gösterilir. */
+    val recap: Episode? = null,
+    /** Açık yayının adresi, başka oynatıcıya göndermek için. */
+    val address: String? = null,
 ) {
     val isLive get() = item?.kind == MediaKind.Live
     /** Hesaptan gelmeyen açık yayın: ücretsiz kanal veya kamera. Canlı da olsa doğrudan tam ekran açılır. */
@@ -64,6 +68,8 @@ class Playback(private val context: Context, private val library: Library, find:
 
     /** Görüntülü yayın başlarken radyo susar. */
     var onStart: () -> Unit = {}
+    /** Yeni bağlantıdan hemen önce. */
+    var beforeOpening: suspend () -> Unit = {}
     /** Oynarken on saniyede bir. */
     var onWatch: (PlayState, Long, Long) -> Unit = { _, _, _ -> }
     var onStop: () -> Unit = {}
@@ -144,9 +150,13 @@ class Playback(private val context: Context, private val library: Library, find:
 
     fun playEpisode(series: MediaItem, details: Details, episode: Episode, startAt: Long = 0) {
         val account = library.account(series.account) ?: return
+        val last = library.progress.value.firstOrNull { it.item.id == series.id }
+        val all = details.seasons.sortedBy { it.number }.filter { it.number > 0 }.flatMap { it.episodes }
+        val recap = all.getOrNull(all.indexOfFirst { it.id == episode.id } - 1)
+            ?.takeIf { options.showsRecap && startAt == 0L && last != null && System.currentTimeMillis() - last.watchedAt > RECAP_AFTER && !it.plot.isNullOrBlank() }
         start(
             PlayState(
-                item = series, subtitle = "${episode.season}. sezon ${episode.number}. bölüm", episode = episode,
+                item = series, recap = recap, subtitle = "${episode.season}. sezon ${episode.number}. bölüm", episode = episode,
                 sources = listOf(Source("${series.id}/${episode.id}", account.name, if (account.type != null) Plan.pending(account) else listOf(account.episode(episode.id, episode.extension))))),
             startAt)
         this.details = details
@@ -207,6 +217,7 @@ class Playback(private val context: Context, private val library: Library, find:
         opening = scope.launch {
             // Önceki bağlantı kapanmadan yenisi açılırsa tek bağlantılık hesap yayını vermez.
             engine?.close()
+            beforeOpening()
             val setup = setup()
             if (built != setup || builtTarget !== mutableTarget.value) {
                 engine?.detach()
@@ -231,8 +242,12 @@ class Playback(private val context: Context, private val library: Library, find:
             val url = try { address(attempt.url) } catch (error: SourceException) { problem = error.message; null }
             if (url == null) { scope.launch { tryNext(Failure.Unreachable) }; return@launch }
             waitingSince = now()
-            exo?.options = options
-            vlc?.options = options
+            val own = state.value.item?.takeIf { it.kind == MediaKind.Series }?.let { options.seriesAudio[it.id] }
+            val chosen = if (own == null) options else options.copy(audio = own)
+            exo?.options = chosen
+            vlc?.options = chosen
+            mutableState.update { it.copy(address = url) }
+            turnedOnText = false
             openedAt = now()
             next.open(url, startAt, state.value.isLive, agent())
             next.setSpeed(mutableSpeed.value)
@@ -430,7 +445,10 @@ class Playback(private val context: Context, private val library: Library, find:
     val textTracks get() = engine?.textTracks.orEmpty()
     fun selectAudio(id: String) {
         // Elle seçilen dil sonraki kanallarda da aranır.
-        engine?.audioTracks?.firstOrNull { it.id == id }?.label?.let(::languageCode)?.let { code -> library.updateOptions { it.copy(lastAudio = code) }; }
+        engine?.audioTracks?.firstOrNull { it.id == id }?.label?.let(::languageCode)?.let { code ->
+            val series = state.value.item?.takeIf { it.kind == MediaKind.Series }?.id
+            library.updateOptions { old -> old.copy(lastAudio = code, seriesAudio = if (series == null) old.seriesAudio else (old.seriesAudio - series + (series to code)).entries.toList().takeLast(200).associate { it.key to it.value }) }
+        }
         engine?.selectAudio(id); mutableState.update { it.copy(tracks = it.tracks + 1) } }
     fun selectText(id: String?) { engine?.selectText(id); mutableState.update { it.copy(tracks = it.tracks + 1) } }
 
@@ -490,6 +508,9 @@ class Playback(private val context: Context, private val library: Library, find:
                         if (state.value.isLive && !state.value.isFree) record { it.height(size.substringAfter('x').toIntOrNull() ?: 0) }
                     }
                 }
+                // Ses ilerleyip görüntü gelmiyorsa beklenmez, öteki oynatıcı denenir.
+                if (state.value.status == Status.Playing && playingSince > 0 && now() - playingSince in 2_500..6_000 && !engine.hasPicture && container != null) { tryNext(Failure.Format); continue }
+                if (options.mutedText) followVolume()
                 if (++ticks % 20 == 0) saveProgress()
                 if (ticks % 20 == 0 && state.value.status == Status.Playing) onWatch(state.value, mutableTime.value.first, mutableTime.value.second)
                 val limit = if (state.value.isLive) 12_000 else 30_000
@@ -500,6 +521,19 @@ class Playback(private val context: Context, private val library: Library, find:
             }
         }
     }
+
+    /** Ses kapalıyken yayının kendi altyazısı açılır, ses gelince kapanır. */
+    private var turnedOnText = false
+    private fun followVolume() {
+        val isMuted = (context.getSystemService(Context.AUDIO_SERVICE) as AudioManager).getStreamVolume(AudioManager.STREAM_MUSIC) == 0
+        if (isMuted && !turnedOnText && state.value.status == Status.Playing && !captions.state.value.isOn && textTracks.none { it.isSelected }) {
+            val track = textTracks.let { all -> all.firstOrNull { languageCode(it.label) == "tr" } ?: all.firstOrNull() } ?: return
+            turnedOnText = true
+            selectText(track.id)
+        } else if (!isMuted && turnedOnText) { turnedOnText = false; selectText(null) }
+    }
+
+    fun closeRecap() = mutableState.update { it.copy(recap = null) }
 
     private fun saveProgress(ended: Boolean = false) {
         val now = state.value
@@ -525,5 +559,5 @@ class Playback(private val context: Context, private val library: Library, find:
 
     private fun now() = android.os.SystemClock.elapsedRealtime()
 
-    companion object { const val END_OF_ITEM = -1L }
+    companion object { const val END_OF_ITEM = -1L; private const val RECAP_AFTER = 7 * 86_400_000L }
 }

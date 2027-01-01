@@ -5,17 +5,23 @@ import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.SingletonImageLoader
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
+import coil3.request.ImageRequest
 import coil3.request.crossfade
 import com.olcayaksoy01.olcstream.core.FreeContent
 import com.olcayaksoy01.olcstream.core.Http
+import com.olcayaksoy01.olcstream.core.MediaKind
 import com.olcayaksoy01.olcstream.core.Plex
+import com.olcayaksoy01.olcstream.core.ProviderTitle
+import com.olcayaksoy01.olcstream.data.BackupStore
 import com.olcayaksoy01.olcstream.data.Downloads
 import com.olcayaksoy01.olcstream.data.Extras
 import com.olcayaksoy01.olcstream.data.Library
 import com.olcayaksoy01.olcstream.data.Notifier
 import com.olcayaksoy01.olcstream.data.SportsStore
+import com.olcayaksoy01.olcstream.data.StationSongs
 import com.olcayaksoy01.olcstream.data.WeatherStore
 import com.olcayaksoy01.olcstream.player.Playback
+import com.olcayaksoy01.olcstream.player.Preview
 import com.olcayaksoy01.olcstream.player.Radio
 import com.olcayaksoy01.olcstream.widget.PlayingWidget
 import com.olcayaksoy01.olcstream.widget.RadioWidget
@@ -23,6 +29,7 @@ import com.olcayaksoy01.olcstream.widget.Widget
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
@@ -39,9 +46,13 @@ class OlcStreamApp : Application(), SingletonImageLoader.Factory {
     val extras by lazy { Extras(this, library) }
     val notifier by lazy { Notifier(this) }
     val downloads by lazy { Downloads(this, library) }
+    val backup by lazy { BackupStore(this) }
+    val preview by lazy { Preview(this) }
+    val songs by lazy { StationSongs() }
     val playback by lazy {
         Playback(this, library) { extras.titles.value.info(it) }.also { playback ->
             playback.onStart = { radio.stop() }
+            playback.beforeOpening = { preview.close() }
             playback.onWatch = extras::watching
             playback.onStop = extras::stopped
             playback.onSleep = { radio.stop() }
@@ -49,8 +60,19 @@ class OlcStreamApp : Application(), SingletonImageLoader.Factory {
         }
     }
 
+    /** Açılışta televizyonda görünen film: adı ve afişi. Listeler gelmeden hazır olsun diye bir önceki açılışta seçilir. */
+    val opening: Pair<String, String>? by lazy { getSharedPreferences("acilis", MODE_PRIVATE).let { saved -> saved.getString("ad", null)?.let { name -> saved.getString("afis", null)?.let { name to it } } } }
+    private suspend fun prepareOpening() {
+        opening
+        val newest = library.catalog(MediaKind.Movie).first { it.newest.isNotEmpty() }.newest.filter { it.artwork != null && it.name != opening?.first }.take(40).randomOrNull() ?: return
+        // Afiş önceden iner, açılışı bekletmez.
+        SingletonImageLoader.get(this).execute(ImageRequest.Builder(this).data(newest.artwork).build())
+        getSharedPreferences("acilis", MODE_PRIVATE).edit().putString("ad", ProviderTitle.of(newest.name).name).putString("afis", newest.artwork).apply()
+    }
+
     override fun onCreate() {
         super.onCreate()
+        library.scope.launch { prepareOpening() }
         library.onRefreshed = { Widget.refreshSoon(this); library.scope.launch { notifier.check() } }
         library.scope.launch { radio.state.map { Triple(it.station?.id, it.isPlaying, it.song) }.distinctUntilChanged().drop(1).collect { Widget.refresh(this@OlcStreamApp, RadioWidget(), PlayingWidget()) } }
         library.scope.launch { merge(library.favorites.drop(1), library.recentChannels.drop(1), library.progress.drop(1), library.favoriteStations.drop(1)).collect { Widget.refreshSoon(this@OlcStreamApp) } }

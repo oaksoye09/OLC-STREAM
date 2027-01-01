@@ -1,5 +1,4 @@
 package com.olcayaksoy01.olcstream.ui
-
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -65,6 +64,7 @@ import com.olcayaksoy01.olcstream.core.WebVideo
 import com.olcayaksoy01.olcstream.core.WebVideoList
 import com.olcayaksoy01.olcstream.core.isAdultCategory
 import com.olcayaksoy01.olcstream.core.isOnAir
+import com.olcayaksoy01.olcstream.core.quietly
 import com.olcayaksoy01.olcstream.core.searchKey
 import kotlinx.coroutines.delay
 
@@ -341,6 +341,13 @@ private fun SuggestionsScreen(app: OlcStreamApp, navigator: Navigator) {
             items(catalog.genres, key = { it.id }) { FilterChip(genre == it.id, { genre = it.id }, { Text(it.title) }, Modifier.tvFocus(ChipShape)) }
         }
         if (picks.isEmpty()) Notice(Icons.Rounded.Movie, "Öneri bulunamadı", "Bir IPTV hesabı ekle veya başka bir tür seç.", Modifier.fillMaxSize())
-        else PosterGrid(picks, navigator::open)
+        else LazyVerticalGrid(
+            GridCells.Adaptive(104.dp), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            gridItems(picks, key = { it.id }) { item ->
+                val rating by androidx.compose.runtime.produceState<Double?>(null, item.id) { value = quietly { app.extras.titles.value.info(item)?.rating } }
+                Poster(item, subtitle = rating?.let { "IMDb %.1f".format(it) }, first = item === picks.first()) { navigator.open(item) }
+            }
+        }
     }
 }

@@ -1,5 +1,6 @@
 package com.olcayaksoy01.olcstream.ui
 import android.content.ActivityNotFoundException
+import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -46,6 +47,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.olcayaksoy01.olcstream.OlcStreamApp
 import com.olcayaksoy01.olcstream.core.AccountRecord
@@ -132,6 +134,15 @@ private fun MainOptions(app: OlcStreamApp, state: PlayState, onClose: () -> Unit
         ListTitle("Ses")
         for (track in audio) Option(track.label, track.isSelected) { playback.selectAudio(track.id) }
     }
+    state.address?.let { address ->
+        val context = LocalContext.current
+        CountRow("Başka oynatıcıda aç", null) {
+            try {
+                context.startActivity(Intent.createChooser(Intent(Intent.ACTION_VIEW).setDataAndType(address.toUri(), "video/*").putExtra("title", state.item?.name), "Başka oynatıcıda aç"))
+                playback.stop()
+            } catch (_: ActivityNotFoundException) { }
+        }
+    }
     Choices("Görüntü oranı", PictureFit.entries, state.fit, { it.title }, playback::setFit)
     if (!state.isLive) Choices("Oynatma hızı", speeds, speed, ::speedName, playback::setSpeed)
     Choices("Uyku zamanlayıcısı", listOfNotNull(null, 15, 30, 45, 60, 90, 0.takeIf { !state.isLive }).let { listOf<Int?>(null) + it }, sleep?.let { end -> if (end == Playback.END_OF_ITEM) 0 else ((end - System.currentTimeMillis()) / 60_000).toInt().let { left -> listOf(15, 30, 45, 60, 90).firstOrNull { left < it } } },
@@ -216,6 +227,7 @@ fun PlayerSettingsScreen(app: OlcStreamApp, navigator: Navigator) {
     SettingsPage("Oynatıcı", navigator) {
         for (choice in PlayerChoice.entries) Option(choice.title, settings.player == choice, first = choice == settings.player) { app.library.update { it.copy(player = choice) } }
         Hint("Otomatik önce cihazın kendi oynatıcısını (ExoPlayer) dener, açamadığı yayını VLC ile açar.")
+        val look by app.library.look.collectAsStateWithLifecycle()
         ListTitle("Oynatma")
         Choices("Yayın kararlılığı", Stability.entries, options.stability, { it.title }) { set { copy(stability = it) } }
         Hint("Takılan yayında yükselt. Kanal daha geç açılır ama daha az donar.")
@@ -231,7 +243,23 @@ fun PlayerSettingsScreen(app: OlcStreamApp, navigator: Navigator) {
         }
         SwitchRow("Durdurunca içerik bilgisini göster", options.pauseInfo) { set { copy(pauseInfo = it) } }
 
+        SwitchRow("Oynatma düğmeleri alttaki çubukta dursun", options.barButtons) { set { copy(barButtons = it) } }
+        SwitchRow("İzlerken saati göster", look.clock) { on -> app.library.updateLook { it.copy(clock = on) } }
+        SwitchRow("İzlerken havayı göster", look.playerWeather) { on -> app.library.updateLook { it.copy(playerWeather = on) } }
+
+        ListTitle("Ön izleme ve radyo")
+        if (!LocalIsTv.current) {
+            SwitchRow("Film ve dizi kartlarında ön izleme", options.previews) { set { copy(previews = it) } }
+            SwitchRow("Ön izlemelerin sesi", options.previewSound) { set { copy(previewSound = it) } }
+            Choices("Kartların geçiş süresi", listOf(0, 8, 12, 20, 30, 60), options.cardSeconds, { if (it == 0) "Kapalı" else "$it sn" }) { set { copy(cardSeconds = it) } }
+        }
+        SwitchRow("Radyo listesinde çalan şarkılar", options.songs) { set { copy(songs = it) } }
+        SwitchRow("Radyo öteki sekmelerde de çalsın", look.radioEverywhere) { on -> app.library.updateLook { it.copy(radioEverywhere = on) } }
+
         ListTitle("Canlı TV")
+        SwitchRow("Temiz kanal açılışı", options.cleanOpening) { set { copy(cleanOpening = it) } }
+        SwitchRow("Sessizde otomatik altyazı", options.mutedText) { set { copy(mutedText = it) } }
+        Choices("Yayın akışı rengi", listOf<Tint?>(null) + Tint.entries, Tint.entries.firstOrNull { it.id == options.guideColor }, { it?.title ?: "Menü rengi" }) { set { copy(guideColor = it?.id.orEmpty()) } }
         SwitchRow("Kategoriye girince kanalı başlat", settings.startsChannel) { on -> app.library.update { it.copy(startsChannel = on) } }
         Choices("Uygulama açılınca", LiveOpening.entries, options.opening, { it.title }) { set { copy(opening = it) } }
         Choices("Yayın biçimi", listOf(false, true), options.hlsFirst, { if (it) "HLS (.m3u8)" else "MPEG-TS (.ts)" }) { set { copy(hlsFirst = it) } }

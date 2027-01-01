@@ -61,7 +61,7 @@ abstract class Widget : AppWidgetProvider() {
         val width = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH).takeIf { it > 0 } ?: 160
         val height = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT).takeIf { it > 0 } ?: 160
         val isDark = app.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
-        val tint = Tint.entries.firstOrNull { it.id == app.library.settings.value.color } ?: Tint.entries.first()
+        val tint = Tint.of(app.library.settings.value.color, app.library.look.value.icon)
         val pen = Pen(width.toFloat(), height.toFloat(), app.resources.displayMetrics.density, (if (isDark) tint.dark else tint.light).toInt(), isDark)
         val face = withContext(Dispatchers.Default) { draw(app, pen) }
         val views = RemoteViews(app.packageName, R.layout.widget)
@@ -105,7 +105,11 @@ abstract class Widget : AppWidgetProvider() {
         /** Art arda gelen değişiklikler tek çizimde toplanır. */
         fun refreshSoon(app: OlcStreamApp) {
             if (waiting?.isActive == true) return
-            waiting = app.library.scope.launch { delay(5_000); refresh(app) }
+            waiting = app.library.scope.launch {
+                // İzlerken konum on saniyede bir yazılır, widget'lar o sırada seyrek yenilenir.
+                delay(if (app.playback.state.value.isOn) 60_000 else 5_000)
+                refresh(app)
+            }
         }
 
         suspend fun images(app: OlcStreamApp, urls: List<String?>, size: Int = 320): List<Bitmap?> = coroutineScope {

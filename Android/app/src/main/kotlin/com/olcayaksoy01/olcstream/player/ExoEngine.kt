@@ -75,8 +75,13 @@ class ExoEngine(private val context: Context, private val listener: Engine.Liste
     override val duration get() = player.duration.takeIf { it != C.TIME_UNSET && !player.isCurrentMediaItemLive } ?: 0
     override val resolution get() = player.videoSize.let { if (it.width > 0) "${it.width}x${it.height}" else "" }
 
+    private var hasFrame = false
+    override val hasPicture get() = hasFrame || !player.currentTracks.containsType(C.TRACK_TYPE_VIDEO)
+    override fun onRenderedFirstFrame() { hasFrame = true }
+
     override fun open(url: String, startAt: Long, isLive: Boolean, agent: String) {
         source.setUserAgent(agent)
+        hasFrame = false
         val item = MediaItem.Builder().setUri(url)
         if (".m3u8" in url) item.setMimeType(MimeTypes.APPLICATION_M3U8)
         player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()

@@ -68,7 +68,32 @@ private data class Mark(val key: String, val at: Long)
 fun markKey(item: MediaItem, season: Int?, episode: Int?) = if (episode == null) item.id else "${item.id}#${season}x$episode"
 
 enum class PlayerChoice(val title: String) { Automatic("Otomatik"), Exo("ExoPlayer"), Vlc("VLC") }
-enum class ThemeMode(val title: String) { System("Cihazdaki gibi"), Light("Açık"), Dark("Koyu") }
+enum class ThemeMode(val title: String, val phone: String) { System("Cihazdaki gibi", "telefon"), Night("23:00-06:00 arası koyu", "gece"), Light("Açık", "acik"), Dark("Koyu", "koyu") }
+enum class TextStyle(val title: String, val phone: String) { Standard("Standart", "standart"), Rounded("Yuvarlak", "yuvarlak"), Serif("Klasik", "klasik"), Mono("Daktilo", "daktilo") }
+enum class TextScale(val title: String, val phone: String, val factor: Float) { Small("Küçük", "kucuk", 0.88f), Medium("Orta", "orta", 1f), Large("Büyük", "buyuk", 1.16f) }
+enum class PosterSize(val title: String, val phone: String, val width: Int) { Small("Küçük", "kucuk", 108), Medium("Normal", "orta", 136), Large("Büyük", "buyuk", 172) }
+
+/** Görünüm ayarlarının sonradan eklenenleri. Simge adları `iconPictures` içindekilerdir. */
+@Serializable
+data class Look(
+    val text: TextStyle = TextStyle.Standard, val scale: TextScale = TextScale.Medium, val posters: PosterSize = PosterSize.Medium, val episodesAcross: Boolean = false,
+    val icon: String = "mor", val iconAlwaysDark: Boolean = false, val shufflesIcon: Boolean = false, val skippedIcons: Set<String> = emptySet(), val iconDay: Long = 0,
+    val opensWithFilm: Boolean = true, val showsGenres: Boolean = true, val clock: Boolean = true, val playerWeather: Boolean = true, val radioEverywhere: Boolean = true,
+) {
+    /** Seçilen simgenin kendisi, "her zaman koyu" açıksa koyu hâli. */
+    val shownIcon get() = if (iconAlwaysDark && !icon.startsWith("tema_")) icon + "_koyu" else icon
+
+    fun restored(settings: Map<String, Any>): Look {
+        fun text(key: String) = (settings[key] as? String)?.ifEmpty { null }
+        fun switch(key: String, old: Boolean) = when (val value = settings[key]) { is Boolean -> value; is Number -> value.toInt() != 0; else -> old }
+        return copy(
+            text = TextStyle.entries.firstOrNull { it.phone == text("yaziStili") } ?: this.text, scale = TextScale.entries.firstOrNull { it.phone == text("yaziBoyutu") } ?: scale,
+            posters = PosterSize.entries.firstOrNull { it.phone == text("afisBoyutu") } ?: posters, episodesAcross = text("bolumDuzeni")?.let { it == "yatay" } ?: episodesAcross,
+            icon = text("simgeTemasi")?.let { "tema_$it" } ?: text("simgeRengi") ?: icon, iconAlwaysDark = switch("simgeHepKoyu", iconAlwaysDark), shufflesIcon = switch("simgeHerGun", shufflesIcon),
+            skippedIcons = text("simgeKarisikDisi")?.split(',')?.toSet() ?: skippedIcons, opensWithFilm = switch("acilisAnimasyonu", opensWithFilm),
+            clock = switch("yayindaSaat", clock), radioEverywhere = switch("radyoHerSekmede", radioEverywhere))
+    }
+}
 
 data class Settings(
     val player: PlayerChoice = PlayerChoice.Automatic, val theme: ThemeMode = ThemeMode.System, val color: String = "mor",
@@ -169,6 +194,12 @@ class Library private constructor(context: Context) {
 
     private val mutableOptions = MutableStateFlow((stored("oynatma", PlayOptions.serializer()) ?: PlayOptions()).also(::useConnection))
     val options: StateFlow<PlayOptions> = mutableOptions
+    private val mutableLook = MutableStateFlow(stored("gorunumEk", Look.serializer()) ?: Look())
+    val look: StateFlow<Look> = mutableLook
+    fun updateLook(change: (Look) -> Look) {
+        mutableLook.update(change)
+        preferences.edit().putString("gorunumEk", json.encodeToString(Look.serializer(), mutableLook.value)).apply()
+    }
     fun updateOptions(change: (PlayOptions) -> PlayOptions) {
         val old = mutableOptions.value
         val new = change(old).also { mutableOptions.value = it }
@@ -305,6 +336,12 @@ class Library private constructor(context: Context) {
         if (hidden.isNotEmpty() || locked.isNotEmpty()) updateRules { old -> old.copy(hidden = MediaKind.entries.associateWith { old.hidden[it].orEmpty() + hidden[it].orEmpty() + locked[it].orEmpty() }) }
 
         updateOptions { it.restored(backup.settings) }
+        updateLook { it.restored(backup.settings) }
+        update { old ->
+            old.copy(
+                theme = ThemeMode.entries.firstOrNull { it.phone == backup.settings["gorunumModu"] } ?: old.theme,
+                color = (backup.settings["menuRengi"] as? String) ?: if ("simgeRengi" in backup.settings || "simgeTemasi" in backup.settings) "" else old.color)
+        }
 
         val modes = (backup.settings["kanalSiralari"] as? Map<*, *>).orEmpty().entries.mapNotNull { (section, mode) ->
             val chosen = when (mode) { "own" -> OrderMode.Own; "accounts" -> OrderMode.Accounts; "mixed" -> OrderMode.Mixed; else -> return@mapNotNull null }
@@ -484,6 +521,26 @@ class Library private constructor(context: Context) {
         mutableMarks.update { if (isWatched) it + (key to at) else it - key }
         saveHistory()
     }
+
+    /** Yarım kalanlar, son izlenen kanallar ve izlendi işaretleri. Favoriler kalır. */
+    fun clearHistory() {
+        mutableRecents.value = emptyList()
+        mutableProgress.value = emptyList()
+        mutableMarks.value = emptyMap()
+        saveHistory()
+    }
+
+    /** Aynı içerik birkaç hesapta varsa önce üsttekinden açılır. */
+    fun move(account: Account, by: Int) = scope.launch {
+        mutableAccounts.update { list ->
+            val from = list.indexOfFirst { it.id == account.id }
+            val to = (from + by).coerceIn(list.indices)
+            if (from < 0 || from == to) list else list.toMutableList().apply { add(to, removeAt(from)) }
+        }
+        saveAccounts()
+        rebuild()
+    }
+    val lastRefresh get() = preferences.getLong("yenilendi", 0)
 
     fun forget(entry: Progress) {
         mutableProgress.update { list -> list.filter { it.item.id != entry.item.id } }

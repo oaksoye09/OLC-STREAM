@@ -44,12 +44,609 @@
             android:resizeableActivity="true"
             android:supportsPictureInPicture="true"
             android:windowSoftInputMode="adjustResize">
+        </activity>
+        <!-- simgeler -->
+        <activity-alias android:name=".simge.altin" android:enabled="false" android:exported="true" android:icon="@mipmap/ikon_altin" android:targetActivity=".MainActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
                 <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
             </intent-filter>
-        </activity>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/kisayollar" />
+        </activity-alias>
+        <activity-alias android:name=".simge.altin_koyu" android:enabled="false" android:exported="true" android:icon="@mipmap/ikon_altin_koyu" android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/kisayollar" />
+        </activity-alias>
+        <activity-alias android:name=".simge.bordo" android:enabled="false" android:exported="true" android:icon="@mipmap/ikon_bordo" android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/kisayollar" />
+        </activity-alias>
+        <activity-alias android:name=".simge.bordo_koyu" android:enabled="false" android:exported="true" android:icon="@mipmap/ikon_bordo_koyu" android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/kisayollar" />
+        </activity-alias>
+        <activity-alias android:name=".simge.gumus" android:enabled="false" android:exported="true" android:icon="@mipmap/ikon_gumus" android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/kisayollar" />
+        </activity-alias>
+        <activity-alias android:name=".simge.gumus_koyu" android:enabled="false" android:exported="true" android:icon="@mipmap/ikon_gumus_koyu" android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/kisayollar" />
+        </activity-alias>
+        <activity-alias android:name=".simge.kirmizi" android:enabled="false" android:exported="true" android:icon="@mipmap/ikon_kirmizi" android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/kisayollar" />
+        </activity-alias>
+        <activity-alias android:name=".simge.kirmizi_koyu" android:enabled="false" android:exported="true" android:icon="@mipmap/ikon_kirmizi_koyu" android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/kisayollar" />
+        </activity-alias>
+        <activity-alias android:name=".simge.lacivert" android:enabled="false" android:exported="true" android:icon="@mipmap/ikon_lacivert" android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/kisayollar" />
+        </activity-alias>
+        <activity-alias android:name=".simge.lacivert_koyu" android:enabled="false" android:exported="true" android:icon="@mipmap/ikon_lacivert_koyu" android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/kisayollar" />
+        </activity-alias>
+        <activity-alias android:name=".simge.lila" android:enabled="false" android:exported="true" android:icon="@mipmap/ikon_lila" android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/kisayollar" />
+        </activity-alias>
+        <activity-alias android:name=".simge.lila_koyu" android:enabled="false" android:exported="true" android:icon="@mipmap/ikon_lila_koyu" android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/kisayollar" />
+        </activity-alias>
+        <activity-alias android:name=".simge.mavi" android:enabled="false" android:exported="true" android:icon="@mipmap/ikon_mavi" android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/kisayollar" />
+        </activity-alias>
+        <activity-alias android:name=".simge.mavi_koyu" android:enabled="false" android:exported="true" android:icon="@mipmap/ikon_mavi_koyu" android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/kisayollar" />
+        </activity-alias>
+        <activity-alias android:name=".simge.mor_koyu" android:enabled="false" android:exported="true" android:icon="@mipmap/ikon_mor_koyu" android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/kisayollar" />
+        </activity-alias>
+        <activity-alias android:name=".simge.pembe" android:enabled="false" android:exported="true" android:icon="@mipmap/ikon_pembe" android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/kisayollar" />
+        </activity-alias>
+        <activity-alias android:name=".simge.pembe_koyu" android:enabled="false" android:exported="true" android:icon="@mipmap/ikon_pembe_koyu" android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/kisayollar" />
+        </activity-alias>
+        <activity-alias android:name=".simge.siyah" android:enabled="false" android:exported="true" android:icon="@mipmap/ikon_siyah" android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/kisayollar" />
+        </activity-alias>
+        <activity-alias android:name=".simge.siyah_koyu" android:enabled="false" android:exported="true" android:icon="@mipmap/ikon_siyah_koyu" android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/kisayollar" />
+        </activity-alias>
+        <activity-alias android:name=".simge.tema_alev" android:enabled="false" android:exported="true" android:icon="@mipmap/ikon_tema_alev" android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/kisayollar" />
+        </activity-alias>
+        <activity-alias android:name=".simge.tema_ataturk" android:enabled="false" android:exported="true" android:icon="@mipmap/ikon_tema_ataturk" android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/kisayollar" />
+        </activity-alias>
+        <activity-alias android:name=".simge.tema_ay" android:enabled="false" android:exported="true" android:icon="@mipmap/ikon_tema_ay" android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/kisayollar" />
+        </activity-alias>
+        <activity-alias android:name=".simge.tema_aycicek" android:enabled="false" android:exported="true" android:icon="@mipmap/ikon_tema_aycicek" android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/kisayollar" />
+        </activity-alias>
+        <activity-alias android:name=".simge.tema_aydinlik" android:enabled="false" android:exported="true" android:icon="@mipmap/ikon_tema_aydinlik" android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/kisayollar" />
+        </activity-alias>
+        <activity-alias android:name=".simge.tema_ayplay" android:enabled="false" android:exported="true" android:icon="@mipmap/ikon_tema_ayplay" android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/kisayollar" />
+        </activity-alias>
+        <activity-alias android:name=".simge.tema_ayplaymor" android:enabled="false" android:exported="true" android:icon="@mipmap/ikon_tema_ayplaymor" android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/kisayollar" />
+        </activity-alias>
+        <activity-alias android:name=".simge.tema_ayyildiz" android:enabled="false" android:exported="true" android:icon="@mipmap/ikon_tema_ayyildiz" android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/kisayollar" />
+        </activity-alias>
+        <activity-alias android:name=".simge.tema_ayyildizmor" android:enabled="false" android:exported="true" android:icon="@mipmap/ikon_tema_ayyildizmor" android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/kisayollar" />
+        </activity-alias>
+        <activity-alias android:name=".simge.tema_bahar" android:enabled="false" android:exported="true" android:icon="@mipmap/ikon_tema_bahar" android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/kisayollar" />
+        </activity-alias>
+        <activity-alias android:name=".simge.tema_bogaz" android:enabled="false" android:exported="true" android:icon="@mipmap/ikon_tema_bogaz" android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/kisayollar" />
+        </activity-alias>
+        <activity-alias android:name=".simge.tema_bulutgrisi" android:enabled="false" android:exported="true" android:icon="@mipmap/ikon_tema_bulutgrisi" android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/kisayollar" />
+        </activity-alias>
+        <activity-alias android:name=".simge.tema_bulutsu" android:enabled="false" android:exported="true" android:icon="@mipmap/ikon_tema_bulutsu" android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/kisayollar" />
+        </activity-alias>
+        <activity-alias android:name=".simge.tema_bulutsuisik" android:enabled="false" android:exported="true" android:icon="@mipmap/ikon_tema_bulutsuisik" android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/kisayollar" />
+        </activity-alias>
+        <activity-alias android:name=".simge.tema_ciglik" android:enabled="false" android:exported="true" android:icon="@mipmap/ikon_tema_ciglik" android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/kisayollar" />
+        </activity-alias>
+        <activity-alias android:name=".simge.tema_col" android:enabled="false" android:exported="true" android:icon="@mipmap/ikon_tema_col" android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/kisayollar" />
+        </activity-alias>
+        <activity-alias android:name=".simge.tema_dalga" android:enabled="false" android:exported="true" android:icon="@mipmap/ikon_tema_dalga" android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/kisayollar" />
+        </activity-alias>
+        <activity-alias android:name=".simge.tema_fatih" android:enabled="false" android:exported="true" android:icon="@mipmap/ikon_tema_fatih" android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/kisayollar" />
+        </activity-alias>
+        <activity-alias android:name=".simge.tema_fener" android:enabled="false" android:exported="true" android:icon="@mipmap/ikon_tema_fener" android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/kisayollar" />
+        </activity-alias>
+        <activity-alias android:name=".simge.tema_gecemoru" android:enabled="false" android:exported="true" android:icon="@mipmap/ikon_tema_gecemoru" android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/kisayollar" />
+        </activity-alias>
+        <activity-alias android:name=".simge.tema_gundogumu" android:enabled="false" android:exported="true" android:icon="@mipmap/ikon_tema_gundogumu" android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/kisayollar" />
+        </activity-alias>
+        <activity-alias android:name=".simge.tema_gunes" android:enabled="false" android:exported="true" android:icon="@mipmap/ikon_tema_gunes" android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/kisayollar" />
+        </activity-alias>
+        <activity-alias android:name=".simge.tema_gunisigi" android:enabled="false" android:exported="true" android:icon="@mipmap/ikon_tema_gunisigi" android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/kisayollar" />
+        </activity-alias>
+        <activity-alias android:name=".simge.tema_hilal" android:enabled="false" android:exported="true" android:icon="@mipmap/ikon_tema_hilal" android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/kisayollar" />
+        </activity-alias>
+        <activity-alias android:name=".simge.tema_inci" android:enabled="false" android:exported="true" android:icon="@mipmap/ikon_tema_inci" android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/kisayollar" />
+        </activity-alias>
+        <activity-alias android:name=".simge.tema_kapadokya" android:enabled="false" android:exported="true" android:icon="@mipmap/ikon_tema_kapadokya" android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/kisayollar" />
+        </activity-alias>
+        <activity-alias android:name=".simge.tema_kaplumbaga" android:enabled="false" android:exported="true" android:icon="@mipmap/ikon_tema_kaplumbaga" android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/kisayollar" />
+        </activity-alias>
+        <activity-alias android:name=".simge.tema_kargalar" android:enabled="false" android:exported="true" android:icon="@mipmap/ikon_tema_kargalar" android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/kisayollar" />
+        </activity-alias>
+        <activity-alias android:name=".simge.tema_karli" android:enabled="false" android:exported="true" android:icon="@mipmap/ikon_tema_karli" android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/kisayollar" />
+        </activity-alias>
+        <activity-alias android:name=".simge.tema_kizkulesi" android:enabled="false" android:exported="true" android:icon="@mipmap/ikon_tema_kizkulesi" android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/kisayollar" />
+        </activity-alias>
+        <activity-alias android:name=".simge.tema_kutup" android:enabled="false" android:exported="true" android:icon="@mipmap/ikon_tema_kutup" android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/kisayollar" />
+        </activity-alias>
+        <activity-alias android:name=".simge.tema_kuzeymavisi" android:enabled="false" android:exported="true" android:icon="@mipmap/ikon_tema_kuzeymavisi" android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/kisayollar" />
+        </activity-alias>
+        <activity-alias android:name=".simge.tema_misir" android:enabled="false" android:exported="true" android:icon="@mipmap/ikon_tema_misir" android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/kisayollar" />
+        </activity-alias>
+        <activity-alias android:name=".simge.tema_monalisa" android:enabled="false" android:exported="true" android:icon="@mipmap/ikon_tema_monalisa" android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/kisayollar" />
+        </activity-alias>
+        <activity-alias android:name=".simge.tema_neon" android:enabled="false" android:exported="true" android:icon="@mipmap/ikon_tema_neon" android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/kisayollar" />
+        </activity-alias>
+        <activity-alias android:name=".simge.tema_opucuk" android:enabled="false" android:exported="true" android:icon="@mipmap/ikon_tema_opucuk" android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/kisayollar" />
+        </activity-alias>
+        <activity-alias android:name=".simge.tema_orman" android:enabled="false" android:exported="true" android:icon="@mipmap/ikon_tema_orman" android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/kisayollar" />
+        </activity-alias>
+        <activity-alias android:name=".simge.tema_parlayangece" android:enabled="false" android:exported="true" android:icon="@mipmap/ikon_tema_parlayangece" android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/kisayollar" />
+        </activity-alias>
+        <activity-alias android:name=".simge.tema_perde" android:enabled="false" android:exported="true" android:icon="@mipmap/ikon_tema_perde" android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/kisayollar" />
+        </activity-alias>
+        <activity-alias android:name=".simge.tema_plak" android:enabled="false" android:exported="true" android:icon="@mipmap/ikon_tema_plak" android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/kisayollar" />
+        </activity-alias>
+        <activity-alias android:name=".simge.tema_retrotv" android:enabled="false" android:exported="true" android:icon="@mipmap/ikon_tema_retrotv" android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/kisayollar" />
+        </activity-alias>
+        <activity-alias android:name=".simge.tema_seftali" android:enabled="false" android:exported="true" android:icon="@mipmap/ikon_tema_seftali" android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/kisayollar" />
+        </activity-alias>
+        <activity-alias android:name=".simge.tema_semsiye" android:enabled="false" android:exported="true" android:icon="@mipmap/ikon_tema_semsiye" android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/kisayollar" />
+        </activity-alias>
+        <activity-alias android:name=".simge.tema_uzay" android:enabled="false" android:exported="true" android:icon="@mipmap/ikon_tema_uzay" android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/kisayollar" />
+        </activity-alias>
+        <activity-alias android:name=".simge.tema_vangogh" android:enabled="false" android:exported="true" android:icon="@mipmap/ikon_tema_vangogh" android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/kisayollar" />
+        </activity-alias>
+        <activity-alias android:name=".simge.tema_yagmurmavisi" android:enabled="false" android:exported="true" android:icon="@mipmap/ikon_tema_yagmurmavisi" android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/kisayollar" />
+        </activity-alias>
+        <activity-alias android:name=".simge.tema_yelkenli" android:enabled="false" android:exported="true" android:icon="@mipmap/ikon_tema_yelkenli" android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/kisayollar" />
+        </activity-alias>
+        <activity-alias android:name=".simge.tema_yildizlar" android:enabled="false" android:exported="true" android:icon="@mipmap/ikon_tema_yildizlar" android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/kisayollar" />
+        </activity-alias>
+        <activity-alias android:name=".simge.tema_yildizli" android:enabled="false" android:exported="true" android:icon="@mipmap/ikon_tema_yildizli" android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/kisayollar" />
+        </activity-alias>
+        <activity-alias android:name=".simge.turkuaz" android:enabled="false" android:exported="true" android:icon="@mipmap/ikon_turkuaz" android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/kisayollar" />
+        </activity-alias>
+        <activity-alias android:name=".simge.turkuaz_koyu" android:enabled="false" android:exported="true" android:icon="@mipmap/ikon_turkuaz_koyu" android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/kisayollar" />
+        </activity-alias>
+        <activity-alias android:name=".simge.turuncu" android:enabled="false" android:exported="true" android:icon="@mipmap/ikon_turuncu" android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/kisayollar" />
+        </activity-alias>
+        <activity-alias android:name=".simge.turuncu_koyu" android:enabled="false" android:exported="true" android:icon="@mipmap/ikon_turuncu_koyu" android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/kisayollar" />
+        </activity-alias>
+        <activity-alias android:name=".simge.yesil" android:enabled="false" android:exported="true" android:icon="@mipmap/ikon_yesil" android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/kisayollar" />
+        </activity-alias>
+        <activity-alias android:name=".simge.yesil_koyu" android:enabled="false" android:exported="true" android:icon="@mipmap/ikon_yesil_koyu" android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/kisayollar" />
+        </activity-alias>
+        <activity-alias android:name=".simge.mor" android:enabled="true" android:exported="true" android:icon="@mipmap/ikon_mor" android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/kisayollar" />
+        </activity-alias>
+        <!-- simgeler bitti -->
 
         <receiver android:name=".data.AlertReceiver" android:exported="false">
             <intent-filter>

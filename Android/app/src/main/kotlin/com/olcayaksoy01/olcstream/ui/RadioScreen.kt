@@ -64,6 +64,8 @@ fun RadioScreen(app: OlcStreamApp) {
     val playing by app.radio.state.collectAsStateWithLifecycle()
     var list by rememberSaveable { mutableStateOf(if (favorites.isEmpty()) RadioList.Turkey else RadioList.Favorites) }
     var query by rememberSaveable { mutableStateOf("") }
+    val songs by app.songs.songs.collectAsStateWithLifecycle()
+    val options by app.library.options.collectAsStateWithLifecycle()
     var attempts by remember { mutableIntStateOf(0) }
     var stations by remember { mutableStateOf<List<RadioStation>?>(null) }
     var problem by remember { mutableStateOf<String?>(null) }
@@ -95,12 +97,14 @@ fun RadioScreen(app: OlcStreamApp) {
             else -> LazyColumn(contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(shown, key = { it.id }) { station ->
                     val isFavorite = favorites.any { it.id == station.id }
+                    if (options.songs) LaunchedEffect(station.id) { app.songs.follow(station) }
                     FramedCard(isSelected = playing.station?.id == station.id, onLongClick = { app.library.toggleFavorite(station) }, onClick = { app.radio.play(station) }) {
                         ChannelLogo(station.logo, station.name)
                         Column(Modifier.weight(1f)) {
                             Text(station.name, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                             val country = Locale("", station.country).getDisplayCountry(Locale.forLanguageTag("tr"))
-                            Text(country, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                            val song = songs[station.id]?.takeIf { options.songs }
+                            Text(song ?: country, fontSize = 13.sp, color = if (song != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                         if (LocalIsTv.current) { if (isFavorite) Icon(Icons.Rounded.Star, "Favori", tint = MaterialTheme.colorScheme.primary) }
                         else BarButton(
