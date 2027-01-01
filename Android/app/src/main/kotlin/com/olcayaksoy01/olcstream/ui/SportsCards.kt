@@ -29,6 +29,7 @@ import androidx.compose.material.icons.rounded.SportsSoccer
 import androidx.compose.material.icons.rounded.SportsTennis
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.StarBorder
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Tv
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -105,7 +106,7 @@ fun SportsScreen(app: OlcStreamApp, navigator: Navigator) {
     Column(Modifier.fillMaxSize()) {
         TopBar("Spor radarı", navigator::back) {
             if (state.isLoading) Busy() else BarButton(Icons.Rounded.Refresh, "Yenile") { app.sports.refresh(isForced = true) }
-            BarButton(Icons.Rounded.Settings, "Takımlar ve ligler") { navigator.open(Page.SportsSettings) }
+            BarButton(Icons.Rounded.Tune, "Spor ayarları") { navigator.open(Page.SportsSettings) }
         }
         LazyColumn(state = list, contentPadding = PaddingValues(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             var count = 0
