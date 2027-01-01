@@ -173,7 +173,11 @@ fun PlayerFrame(
                         playback.skip(if (event.key == Key.DirectionLeft) -10_000 else 10_000)
                         showsControls = true
                     }
-                    Key.DirectionCenter, Key.Enter, Key.NumPadEnter -> if (current.status == Status.Failed) playback.retry() else enterControls()
+                    Key.DirectionCenter, Key.Enter, Key.NumPadEnter -> {
+                        // Jenerik sürerken orta tuş onu atlar.
+                        val span = playback.time.value.first.let { at -> current.skips.firstOrNull { at in it.start until it.end - 1_000 } }
+                        if (current.status == Status.Failed) playback.retry() else if (span != null) playback.seek(span.end) else enterControls()
+                    }
                     else -> return@onPreviewKeyEvent false
                 }
                 true
@@ -205,6 +209,7 @@ fun PlayerFrame(
             Text(state.message.orEmpty(), color = Color.White, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
             Button(playback::retry, Modifier.tvFocus(CircleShape)) { Text("Yeniden dene") }
         }
+        if (isFull && state.skips.isNotEmpty()) SkipButton(playback, state, Modifier.align(Alignment.BottomEnd).padding(end = 32.dp, bottom = 84.dp))
         // Televizyonda küçük görüntünün üstünde düğme durmaz, açık kanala bir daha basınca tam ekran olur.
         AnimatedVisibility((showsControls || state.status == Status.Failed) && (isFull || !isTv), Modifier.fillMaxSize(), enter = fadeIn(), exit = fadeOut()) {
             Controls(playback, state, isFull, programme, openWindow, onClose, onResize, onStep, pauseFocus, { showsOptions = true }) { touches++ }
@@ -271,6 +276,14 @@ private fun Controls(
             if (onResize != null) PlayerButton(if (isFull) Icons.Rounded.FullscreenExit else Icons.Rounded.Fullscreen, if (isFull) "Küçült" else "Tam ekran", onClick = onResize)
         }
     }
+}
+
+/** Jellyfin ve Plex'in bildirdiği jenerik ve özetin üstünde çıkar. */
+@Composable
+private fun SkipButton(playback: Playback, state: PlayState, modifier: Modifier) {
+    val time by playback.time.collectAsStateWithLifecycle()
+    val span = state.skips.firstOrNull { time.first in it.start until it.end - 1_000 } ?: return
+    Button({ playback.seek(span.end) }, modifier.tvFocus(CircleShape)) { Text(span.title) }
 }
 
 @Composable

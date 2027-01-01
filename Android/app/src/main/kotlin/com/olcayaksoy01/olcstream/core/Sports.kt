@@ -1,0 +1,272 @@
+package com.olcayaksoy01.olcstream.core
+
+import java.time.Instant
+import java.time.ZoneOffset
+import kotlin.math.abs
+import kotlin.math.max
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+
+/** `color`: "#A90432" biçiminde. `leagues`: oynadığı ligler, kendi ligi başta. */
+@Serializable
+data class SportsTeam(val id: String, val name: String, val badge: String? = null, val color: String? = null, val leagues: List<String> = emptyList())
+
+enum class SportsKind(val title: String) { Football("Futbol"), Basketball("Basketbol"), Motor("Motor sporları"), Tennis("Tenis") }
+
+data class SportsLeague(val id: String, val name: String, val group: String, val kind: SportsKind = SportsKind.Football) {
+    /** Yarış ve teniste favori olacak takım yoktur. */
+    val hasTeams get() = kind == SportsKind.Football || kind == SportsKind.Basketball
+
+    companion object {
+        private fun group(title: String, kind: SportsKind, vararg leagues: Pair<String, String>) = leagues.map { SportsLeague(it.first, it.second, title, kind) }
+
+        val all = group("Türkiye", SportsKind.Football, "4339" to "Süper Lig", "4960" to "Türkiye Kupası", "4676" to "1. Lig") +
+            group("Avrupa kupaları ve milli takımlar", SportsKind.Football, "4480" to "Şampiyonlar Ligi", "4481" to "Avrupa Ligi", "5071" to "Konferans Ligi", "4490" to "Uluslar Ligi", "4429" to "Dünya Kupası") +
+            group("Büyük ligler", SportsKind.Football, "4328" to "Premier Lig", "4335" to "La Liga", "4331" to "Bundesliga", "4332" to "Serie A", "4334" to "Ligue 1", "4482" to "İngiltere Federasyon Kupası", "4483" to "İspanya Kral Kupası") +
+            group("Diğer ligler", SportsKind.Football, "4337" to "Eredivisie", "4344" to "Portekiz Ligi", "4338" to "Belçika Ligi", "4330" to "İskoçya Ligi", "4336" to "Yunanistan Ligi", "4668" to "Suudi Arabistan Ligi",
+                "4351" to "Brezilya Ligi", "4406" to "Arjantin Ligi", "4346" to "MLS", "4329" to "Championship") +
+            group("Basketbol", SportsKind.Basketball, "4475" to "Basketbol Süper Ligi", "4546" to "EuroLeague", "4387" to "NBA") +
+            group("Motor sporları", SportsKind.Motor, "4370" to "Formula 1", "4407" to "MotoGP") +
+            group("Tenis", SportsKind.Tennis, "4464" to "ATP (erkekler)", "4517" to "WTA (kadınlar)")
+
+        val standard = listOf("4339", "4480", "4328", "4546")
+        /** Tek dokunuşla seçilenler. */
+        val presets = listOf(
+            "Hepsi" to all.map { it.id },
+            "Büyük ligler" to all.filter { it.group in setOf("Türkiye", "Avrupa kupaları ve milli takımlar", "Büyük ligler", "Basketbol") }.map { it.id },
+            "Yalnız Türkiye" to all.filter { it.group == "Türkiye" }.map { it.id } + "4475")
+        fun known(id: String) = all.firstOrNull { it.id == id }
+    }
+}
+
+@Serializable
+data class SportsMatch(
+    val id: String, val leagueId: String, val leagueName: String, val season: String, val round: Int, val start: Long, val home: Side, val away: Side,
+    val status: String, val isPostponed: Boolean, val isBasketball: Boolean,
+    /** Yarış gibi iki tarafı olmayan karşılaşmanın adı. */
+    val event: String? = null,
+) {
+    @Serializable
+    data class Side(val id: String, val name: String, val badge: String?, val score: Int?)
+    enum class State { Waiting, Playing, Finished, Postponed }
+
+    val league get() = SportsLeague.known(leagueId)?.name ?: leagueName
+    val kind get() = SportsLeague.known(leagueId)?.kind ?: if (isBasketball) SportsKind.Basketball else SportsKind.Football
+    val hasSides get() = event == null
+    val title get() = event ?: "${home.name} – ${away.name}"
+    /** Kaynak, saati belli olmayan yarışlara gece yarısını yazar. */
+    val hasClock get() = hasSides || start % 86_400 != 0L
+    val score get() = if (home.score == null || away.score == null) null else "${home.score} - ${away.score}"
+    fun hasTeam(id: String) = home.id == id || away.id == id
+
+    fun state(at: Long = now()): State = when {
+        isPostponed -> State.Postponed
+        status.uppercase(java.util.Locale.ROOT) in setOf("FT", "AET", "PEN", "AP", "AOT", "MATCH FINISHED") -> State.Finished
+        at < start -> State.Waiting
+        // Saati bilinmeyen yarış, günü bitene kadar beklenir.
+        !hasClock -> if (at < start + 86_400) State.Waiting else State.Finished
+        // Kaynak sonucu geç yazabilir, üç saatten sonra maç sürmüyordur.
+        else -> if (at < start + 3 * 3600) State.Playing else State.Finished
+    }
+
+    /** Yayın akışındaki program bu maç olabilir mi: iki takımdan biri adında geçer ve saatler örtüşür. */
+    fun isShownBy(programme: Programme): Boolean {
+        if (programme.start >= start + 30 * 60 || programme.end <= start + 15 * 60) return false
+        val title = programme.title.searchKey
+        if (!hasSides) {
+            // Yarış ve tenis yayın akışında takım adıyla değil dalın adıyla geçer.
+            val words = when (leagueId) { "4370" -> listOf("formula 1", "f1"); "4407" -> listOf("motogp", "moto gp"); else -> listOf("tenis", "atp", "wta") }
+            return hasClock && words.any { it in title }
+        }
+        return shortName(home.name) in title || shortName(away.name) in title
+    }
+
+    val broadcasters get() = Broadcaster.byLeague[leagueId].orEmpty()
+
+    companion object {
+        private val common = setOf("basketbol", "basketball", "istanbul", "united", "city", "athletic", "sporting", "real")
+        /** "Fenerbahçe Basketbol" ve "KK Partizan" için "fenerbahce" ve "partizan". */
+        fun shortName(name: String): String = name.words.filter { it !in common }.maxByOrNull { it.length } ?: name.searchKey
+
+        /** Aynı maç birden fazla listeden gelebilir. Tarih sırasıyla. */
+        fun unique(list: List<SportsMatch>) = list.distinctBy { it.id }.sortedWith(compareBy({ it.start }, { it.id }))
+    }
+}
+
+private val String.words get() = searchKey.split(Regex("[^\\p{L}\\p{N}]+")).filter { it.isNotEmpty() }
+
+/** Bir ligin Türkiye'deki yayıncısı ve kanallarının hesaplarda yazıldığı biçimler. */
+class Broadcaster(val name: String, vararg spellings: String) {
+    private val spellings = spellings.map { it.split(' ') }
+
+    /** "TR: beIN Sports 1 HD" gibi adlarda yayıncının sözcükleri yan yana geçer. */
+    private fun matches(words: List<String>) = "haber" !in words && spellings.any { spelling -> words.windowed(spelling.size).any { it == spelling } }
+
+    companion object {
+        private val bein = listOf(Broadcaster("beIN Sports", "bein sports", "bein sport", "beinsports", "beinsport"))
+        private val sSport = listOf(Broadcaster("S Sport", "s sport", "s sports", "ssport"))
+        private val trt = listOf(Broadcaster("TRT 1", "trt 1", "trt1"), Broadcaster("TRT Spor", "trt spor", "trtspor"), Broadcaster("tabii spor", "tabii spor", "tabii"))
+        private val atv = listOf(Broadcaster("ATV", "atv"), Broadcaster("A Spor", "a spor", "aspor"))
+
+        /** 2026-2027 sezonunun yayıncıları. */
+        val byLeague: Map<String, List<Broadcaster>> = listOf("4339", "4676", "4328", "4334", "4475").associateWith { bein } +
+            listOf("4335", "4331", "4332", "4546", "4387").associateWith { sSport } + listOf("4480", "4481", "5071").associateWith { trt } + ("4960" to atv)
+
+        /** Her ligin yayıncısına ait kanallar. Hesaptaki yazılış sırası korunur. */
+        fun likelyChannels(channels: List<MediaItem>): Map<String, List<MediaItem>> {
+            val named = channels.map { it to it.name.words }
+            return byLeague.mapValues { (_, list) -> list.flatMap { broadcaster -> named.filter { broadcaster.matches(it.second) }.map { it.first } } }
+        }
+    }
+}
+
+/** TheSportsDB'nin herkese açık, ücretsiz maç listesi. Ücretsiz kullanımda dakikada 30 istek hakkı vardır. */
+class SportsDirectory(private val fetcher: Fetcher = Http) {
+    /** Yalnızca futbol ve basketbol takımları. */
+    suspend fun teams(name: String): List<SportsTeam> = fetch("searchteams.php?t=${name.encoded}")["teams"].objects().filter { it.text("strSport") in setOf("Soccer", "Basketball") }.mapNotNull {
+        SportsTeam(it.text("idTeam") ?: return@mapNotNull null, it.text("strTeam") ?: return@mapNotNull null, it.web("strBadge"), it.text("strColour1"),
+            listOf("idLeague", "idLeague2", "idLeague3", "idLeague4", "idLeague5").mapNotNull(it::text))
+    }
+
+    /** Takımın sıradaki ve son maçı, hangi kupada olursa olsun. */
+    suspend fun nextAndLast(team: String): List<SportsMatch> = SportsMatch.unique(events("eventsnext.php?id=${team.encoded}") + quietly { events("eventslast.php?id=${team.encoded}") }.orEmpty())
+
+    /** Ligin son ve sıradaki haftaları. `isWide` bir önceki ve bir sonraki haftayı da alır. */
+    suspend fun matches(league: String, isWide: Boolean = false): List<SportsMatch> {
+        val next = events("eventsnextleague.php?id=$league").firstOrNull()
+        val last = events("eventspastleague.php?id=$league").firstOrNull()
+        val rounds = LinkedHashSet<Pair<String, Int>>()
+        fun add(match: SportsMatch?, step: Int) {
+            if (match == null || match.round <= 0) return
+            val round = match.round + step
+            // Eleme turlarının numarası 100'den büyüktür, birer birer ilerlemez.
+            if (round > 0 && (step == 0 || round < 60)) rounds += match.season to round
+        }
+        add(next, 0)
+        add(last, 0)
+        if (isWide) { add(next, 1); add(last, -1) }
+        val found = listOfNotNull(next, last).toMutableList()
+        // Bir hafta gelmezse ötekiler yine gösterilir.
+        for ((season, round) in rounds) found += quietly { events("eventsround.php?id=$league&r=$round&s=${season.encoded}") }.orEmpty()
+        // Haftası olmayan liglerde (NBA) günün maçları.
+        if (rounds.isEmpty() && next != null) found += quietly { events("eventsday.php?d=${day(next.start)}&l=$league") }.orEmpty()
+        return SportsMatch.unique(found)
+    }
+
+    private suspend fun events(path: String): List<SportsMatch> = fetch(path).let { (it["events"] as? JsonArray) ?: it["results"] }.objects().mapNotNull(::match)
+
+    private suspend fun fetch(path: String): JsonObject { wait(); return fetcher.jsonObject("https://www.thesportsdb.com/api/v1/json/123/$path") }
+
+    companion object {
+        private val lock = Mutex()
+        private val sent = ArrayDeque<Long>()
+
+        /** Ücretsiz hakkı aşmamak için dakikada en çok 25 istek geçirir, fazlası sırasını bekler. */
+        private suspend fun wait() = lock.withLock {
+            while (sent.isNotEmpty() && sent.first() < System.currentTimeMillis() - 60_000) sent.removeFirst()
+            if (sent.size >= 25) delay(max(200L, 60_000 + sent.removeFirst() - System.currentTimeMillis()))
+            sent.addLast(System.currentTimeMillis())
+        }
+
+        internal fun day(time: Long) = Instant.ofEpochSecond(time).atZone(ZoneOffset.UTC).toLocalDate().toString()
+
+        internal fun match(it: JsonObject): SportsMatch? {
+            val sides = listOfNotNull(it.text("strHomeTeam"), it.text("strAwayTeam"))
+            val event = if (sides.size == 2) null else it.text("strEvent") ?: return null
+            // Saat evrensel saattir, sonunda bölge yazmaz.
+            val start = it.text("strTimestamp")?.take(19)?.let { time -> "${time}Z".seconds() } ?: return null
+            fun side(place: String, name: String) = SportsMatch.Side(it.text("id${place}Team").orEmpty(), name, it.web("str${place}TeamBadge"), it.integer("int${place}Score")?.toInt())
+            return SportsMatch(
+                it.text("idEvent") ?: return null, it.text("idLeague").orEmpty(), it.text("strLeague").orEmpty(), it.text("strSeason").orEmpty(), it.integer("intRound")?.toInt() ?: 0, start,
+                side("Home", event ?: sides[0]), side("Away", if (event == null) sides[1] else ""), it.text("strStatus").orEmpty(), it.text("strPostponed") == "yes", it.text("strSport") == "Basketball", event)
+        }
+    }
+}
+
+/** Maçın canlı durumu: skor, dakika, olaylar ve istatistikler. */
+data class MatchCenter(
+    val id: Int, val league: Int, val season: Int, val homeId: Int, val awayId: Int, val state: String, val minute: Int?, val score: String?, val penalties: String?,
+    val events: List<Event>, val statistics: List<Statistic>,
+) {
+    /** `other`: golde asist, değişiklikte çıkan oyuncu. */
+    data class Event(val isHome: Boolean, val minute: String, val kind: String, val player: String?, val other: String?)
+    data class Statistic(val name: String, val home: Double, val away: Double) {
+        /** Oran olarak gelen değerler yüzdeyle yazılır. */
+        val isShare get() = name.lowercase().let { "possession" in it || "accuracy" in it } && max(home, away) <= 1
+    }
+    data class Row(val team: Int, val position: Int, val name: String, val played: Int, val difference: Int, val points: Int)
+    data class Lineup(val team: String, val formation: String, val starters: List<String>, val substitutes: List<String>)
+
+    val isOver get() = state in setOf("Finished", "Finished after penalties", "Finished after extra time", "Cancelled", "Abandoned", "Awarded", "Postponed")
+
+    /** Highlightly'nin futbol verisi. Kullanıcının kendi ücretsiz anahtarıyla çalışır, günde 100 istek hakkı vardır. */
+    class Client(private val key: String, private val fetcher: Fetcher = Http) {
+        private suspend fun get(path: String, vararg items: Pair<String, Any>): JsonElement =
+            fetcher.json("https://soccer.highlightly.net/$path".let { if (items.isEmpty()) it else address(it, *items) }, mapOf("x-rapidapi-key" to key, "Accept" to "application/json"))
+
+        // Belge tek öğe için hem nesne hem dizi gösteriyor, ikisi de okunur.
+        private fun JsonElement.one() = (this as? JsonArray)?.firstOrNull() as? JsonObject ?: this as? JsonObject
+
+        /** Takım adları kaynaklar arasında biraz değişebildiği için saate de bakılır. */
+        suspend fun find(match: SportsMatch): Int? {
+            if (match.kind != SportsKind.Football || !match.hasSides) return null
+            for ((field, name) in listOf("homeTeamName" to match.home.name, "awayTeamName" to match.away.name)) {
+                val found = (get("matches", "date" to SportsDirectory.day(match.start), field to name) as? JsonObject)?.get("data").objects().firstOrNull { isSame(it, match) }
+                if (found != null) return found.integer("id")?.toInt()
+            }
+            return null
+        }
+
+        suspend fun center(id: Int): MatchCenter = read(get("matches/$id").one() ?: throw SourceException("Maç bilgisi okunamadı.")) ?: throw SourceException("Maç bilgisi okunamadı.")
+
+        suspend fun standings(league: Int, season: Int): List<Pair<String, List<Row>>> = (get("standings", "leagueId" to league, "season" to season) as? JsonObject)?.get("groups").objects().map { group ->
+            group.text("name").orEmpty() to group["standings"].objects().mapNotNull { row ->
+                val team = row.child("team") ?: return@mapNotNull null
+                val total = row.child("total")
+                Row(team.integer("id")?.toInt() ?: 0, row.integer("position")?.toInt() ?: 0, team.text("name").orEmpty(), total?.integer("games")?.toInt() ?: 0,
+                    ((total?.integer("scoredGoals") ?: 0) - (total?.integer("receivedGoals") ?: 0)).toInt(), row.integer("points")?.toInt() ?: 0)
+            }
+        }
+
+        /** Maça yaklaşık bir saat kala açıklanır, öncesinde boştur. */
+        suspend fun lineups(id: Int): List<Lineup> = get("lineups/$id").one().let { root ->
+            listOfNotNull(root?.child("homeTeam"), root?.child("awayTeam")).mapNotNull { team ->
+                fun name(it: JsonObject) = listOfNotNull(it.text("number"), it.text("name")).joinToString(" ")
+                val starters = (team["initialLineup"] as? JsonArray)?.flatMap { it.objects() }.orEmpty().map(::name)
+                if (starters.isEmpty()) null else Lineup(team.text("name").orEmpty(), team.text("formation").orEmpty(), starters, team["substitutes"].objects().map(::name))
+            }
+        }
+    }
+
+    companion object {
+        private fun isSame(found: JsonObject, match: SportsMatch): Boolean {
+            fun alike(a: String, b: String) = SportsMatch.shortName(b) in a.searchKey || SportsMatch.shortName(a) in b.searchKey
+            val start = found.text("date")?.take(19)?.let { "${it}Z".seconds() } ?: return false
+            return abs(start - match.start) < 3 * 3600 && (alike(found.child("homeTeam")?.text("name").orEmpty(), match.home.name) || alike(found.child("awayTeam")?.text("name").orEmpty(), match.away.name))
+        }
+
+        internal fun read(it: JsonObject): MatchCenter? {
+            val home = it.child("homeTeam")?.integer("id")?.toInt() ?: return null
+            val away = it.child("awayTeam")?.integer("id")?.toInt() ?: return null
+            val state = it.child("state")
+            fun statistics(team: Int) = it["statistics"].objects().firstOrNull { side -> side.child("team")?.integer("id")?.toInt() == team }?.get("statistics").objects()
+                .mapNotNull { value -> (value.text("displayName") ?: return@mapNotNull null) to (value.number("value") ?: return@mapNotNull null) }.toMap()
+            val second = statistics(away)
+            return MatchCenter(
+                it.integer("id")?.toInt() ?: return null, it.child("league")?.integer("id")?.toInt() ?: 0, it.child("league")?.integer("season")?.toInt() ?: 0, home, away,
+                state?.text("description").orEmpty(), state?.integer("clock")?.toInt(), state?.child("score")?.text("current"), state?.child("score")?.text("penalties"),
+                it["events"].objects().map { event ->
+                    val kind = event.text("type").orEmpty()
+                    Event(event.child("team")?.integer("id")?.toInt() == home, event.text("time").orEmpty(), kind, event.text("player"), event.text(if (kind == "Substitution") "substituted" else "assist"))
+                },
+                statistics(home).mapNotNull { (name, value) -> second[name]?.let { Statistic(name, value, it) } })
+        }
+    }
+}

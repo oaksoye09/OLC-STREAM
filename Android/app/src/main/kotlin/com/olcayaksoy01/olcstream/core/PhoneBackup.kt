@@ -83,10 +83,17 @@ object PhoneBackup {
             val secret = entry["secret"] as? JsonObject
             val xtream = (secret?.get("xtream") as? JsonObject)?.get("_0") as? JsonObject
             val playlist = ((secret?.get("playlist") as? JsonObject)?.get("_0") as? JsonPrimitive)?.contentOrNull
+            fun secret(kind: String) = secret?.child(kind)?.child("_0")
+            val (stalker, media, plex) = listOf(secret("stalker"), secret("mediaServer"), secret("plex"))
+            val addon = secret?.child("addon")?.text("_0")
             val stored = if (secret == null) entry.text("playlist")?.let(::base64) else null
             when {
                 xtream != null -> Account(id, name, xtream.text("server") ?: return@mapNotNull null, xtream.text("username").orEmpty(), xtream.text("password").orEmpty())
                 playlist != null -> Account(id, name, playlist = playlist)
+                stalker != null -> Account(id, name, stalker.text("portal") ?: return@mapNotNull null, stalker.text("mac").orEmpty(), kind = AccountType.Stalker.id)
+                media != null -> Account(id, name, media.text("server") ?: return@mapNotNull null, media.text("userID").orEmpty(), media.text("token").orEmpty(), kind = AccountType.Media.id, extra = media.text("deviceID").orEmpty())
+                plex != null -> Account(id, name, "", plex.text("serverID").orEmpty(), plex.text("userToken").orEmpty(), kind = AccountType.Plex.id, extra = plex.child("device")?.text("clientID").orEmpty())
+                addon != null -> Account(id, name, addon, kind = AccountType.Addon.id)
                 stored != null -> { playlists[id] = stored; Account(id, name, playlist = LOCAL_PLAYLIST + id) }
                 else -> null
             }

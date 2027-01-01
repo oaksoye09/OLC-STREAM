@@ -6,7 +6,7 @@ enum class MediaKind { Live, Movie, Series }
 
 /**
  * Listede görünen tek bir kanal, film veya dizi. `id` hesabın kimliğiyle başlar, bütün hesaplarda tektir.
- * `direct` yalnızca M3U listelerinden gelen öğelerde doludur.
+ * `direct` M3U listelerinden gelen öğelerde yayının adresi, `MediaServer` hesaplarında öğenin oradaki kimliğidir.
  */
 @Serializable
 data class MediaItem(
@@ -34,7 +34,9 @@ data class Category(val id: String, val name: String)
 /** Tek bir hesabın sunucudan gelen listesi. */
 class RawCatalog(val categories: List<Category>, val items: List<MediaItem>)
 
-data class Episode(val id: Int, val season: Int, val number: Int, val title: String, val extension: String, val duration: String?, val plot: String?)
+data class Episode(val id: Int, val season: Int, val number: Int, val title: String, val extension: String, val duration: String?, val plot: String?,
+    /** Bölümün Jellyfin, Plex, Stalker veya eklentideki kimliği. */
+    val remote: String? = null)
 
 data class Season(val number: Int, val episodes: List<Episode>)
 

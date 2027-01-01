@@ -13,6 +13,7 @@ import com.olcayaksoy01.olcstream.core.LiveGroup
 import com.olcayaksoy01.olcstream.core.M3u
 import com.olcayaksoy01.olcstream.core.MediaItem
 import com.olcayaksoy01.olcstream.core.MediaKind
+import com.olcayaksoy01.olcstream.core.MediaServer
 import com.olcayaksoy01.olcstream.core.PhoneBackup
 import com.olcayaksoy01.olcstream.core.Programme
 import com.olcayaksoy01.olcstream.core.RadioStation
@@ -180,7 +181,7 @@ class Library private constructor(context: Context) {
             it.id != account.id && it.server == account.server && it.username == account.username && it.playlist == account.playlist
         }
         if (isKnown) throw SourceException("Bu hesap zaten ekli.")
-        if (account.isXtream) Xtream(account).authenticate()
+        if (account.isXtream) Xtream(account).authenticate() else MediaServer.open(account)?.check()
         download(account)
         mutableAccounts.update { list -> list.filter { it.id != account.id } + account }
         problems.update { it - account.id }
@@ -193,7 +194,7 @@ class Library private constructor(context: Context) {
         val known = mutableAccounts.value
         val ids = HashMap<String, String>()
         val new = backup.accounts.filter { candidate ->
-            val same = known.firstOrNull { it.id == candidate.id || (it.server == candidate.server && it.username == candidate.username && it.playlist == candidate.playlist) }
+            val same = known.firstOrNull { it.id == candidate.id || (it.server == candidate.server && it.username == candidate.username && it.playlist == candidate.playlist && it.kind == candidate.kind) }
             ids[candidate.id] = same?.id ?: candidate.id
             same == null
         }
@@ -251,6 +252,10 @@ class Library private constructor(context: Context) {
         rebuild()
     }
 
+    /** Jellyfin, Plex, Stalker ve eklentilerin açık oturumları. Hesap değişince yenisi kurulur. */
+    private val servers = java.util.concurrent.ConcurrentHashMap<Account, MediaServer>()
+    fun server(account: String): MediaServer? = account(account)?.takeIf { it.type != null }?.let { found -> servers.getOrPut(found.copy(isHidden = false, name = "")) { MediaServer.open(found)!! } }
+
     fun account(id: String): Account? = mutableAccounts.value.firstOrNull { it.id == id }
 
     fun count(account: Account, kind: MediaKind): Int = raw[account.id to kind]?.items?.size ?: 0
@@ -297,13 +302,14 @@ class Library private constructor(context: Context) {
             for (kind in MediaKind.entries) keep(account, kind, lists[kind] ?: RawCatalog(emptyList(), emptyList()))
             return@withContext
         }
-        val client = Xtream(account)
+        val client = if (account.type == null) Xtream(account) else null
+        val server = server(account.id)
         // Sunucular aynı hesaptan gelen eş zamanlı istekleri sınırlayabilir, listeler sırayla alınır.
         var failure: SourceException? = null
         var succeeded = 0
-        for (kind in MediaKind.entries) {
+        for (kind in server?.kinds ?: MediaKind.entries) {
             try {
-                keep(account, kind, client.catalog(kind))
+                keep(account, kind, client?.catalog(kind) ?: server?.catalog(kind) ?: return@withContext)
                 succeeded++
             } catch (error: SourceException) {
                 failure = error
@@ -337,6 +343,7 @@ class Library private constructor(context: Context) {
     private fun file(account: String, kind: MediaKind) = File(folder, "liste-$account-${kind.name}")
 
     suspend fun details(item: MediaItem): Details {
+        server(item.account)?.let { return it.details(item) }
         val account = account(item.account)?.takeIf { it.isXtream } ?: return Details()
         return if (item.kind == MediaKind.Series) Xtream(account).series(item.remoteId) else Xtream(account).movie(item.remoteId)
     }
@@ -344,8 +351,9 @@ class Library private constructor(context: Context) {
     /** Yayın akışı. İlk hesap vermiyorsa kanalın öteki hesaplardaki karşılıklarına sorulur. */
     suspend fun programmes(item: MediaItem): List<Programme> {
         for (variant in catalog(MediaKind.Live).value.variants(item).take(3)) {
-            val account = account(variant.account)?.takeIf { it.isXtream } ?: continue
-            val list = try { Xtream(account).programmes(variant.remoteId) } catch (_: SourceException) { emptyList() }
+            val server = server(variant.account)
+            val account = account(variant.account)?.takeIf { it.isXtream || server != null } ?: continue
+            val list = try { server?.programmes(variant) ?: Xtream(account).programmes(variant.remoteId) } catch (_: SourceException) { emptyList() }
             if (list.isNotEmpty()) return list
         }
         return emptyList()

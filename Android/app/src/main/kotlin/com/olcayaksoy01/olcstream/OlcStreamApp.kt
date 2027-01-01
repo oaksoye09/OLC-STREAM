@@ -9,7 +9,9 @@ import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import coil3.request.crossfade
 import com.olcayaksoy01.olcstream.core.FreeContent
 import com.olcayaksoy01.olcstream.core.Http
+import com.olcayaksoy01.olcstream.core.Plex
 import com.olcayaksoy01.olcstream.data.Library
+import com.olcayaksoy01.olcstream.data.SportsStore
 import com.olcayaksoy01.olcstream.data.WeatherStore
 import com.olcayaksoy01.olcstream.player.Playback
 import com.olcayaksoy01.olcstream.player.Radio
@@ -23,6 +25,7 @@ class OlcStreamApp : Application(), SingletonImageLoader.Factory {
         FreeContent(read("ucretsiz-filmler"), read("ucretsiz-canli"), read("resmi-kanallar"))
     }
     val weather by lazy { WeatherStore(this, MainScope()) }
+    val sports by lazy { SportsStore(this, library, MainScope()) }
     val playback by lazy {
         Playback(this, library).also { playback ->
             playback.onStart = { radio.stop() }
@@ -30,8 +33,17 @@ class OlcStreamApp : Application(), SingletonImageLoader.Factory {
         }
     }
 
+    /** Plex afişleri anahtar ister, anahtar yalnızca o sunucuya gider. */
+    private val images by lazy {
+        Http.client.newBuilder().addInterceptor { chain ->
+            val request = chain.request()
+            val token = Plex.artworkTokens["${request.url.host}:${request.url.port}"]
+            chain.proceed(if (token == null) request else request.newBuilder().header("X-Plex-Token", token).build())
+        }.build()
+    }
+
     override fun newImageLoader(context: PlatformContext) = ImageLoader.Builder(context)
-        .components { add(OkHttpNetworkFetcherFactory(callFactory = { Http.client })) }.crossfade(true).build()
+        .components { add(OkHttpNetworkFetcherFactory(callFactory = { images })) }.crossfade(true).build()
 }
 
 val Context.app get() = applicationContext as OlcStreamApp

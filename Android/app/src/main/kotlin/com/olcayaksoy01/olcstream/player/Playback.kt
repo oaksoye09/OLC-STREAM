@@ -7,6 +7,9 @@ import com.olcayaksoy01.olcstream.core.Details
 import com.olcayaksoy01.olcstream.core.Episode
 import com.olcayaksoy01.olcstream.core.MediaItem
 import com.olcayaksoy01.olcstream.core.MediaKind
+import com.olcayaksoy01.olcstream.core.MediaServer
+import com.olcayaksoy01.olcstream.core.SourceException
+import com.olcayaksoy01.olcstream.core.SkipSpan
 import com.olcayaksoy01.olcstream.data.Library
 import com.olcayaksoy01.olcstream.data.Progress
 import kotlinx.coroutines.Job
@@ -35,6 +38,8 @@ data class PlayState(
     /** Ses ve altyazı listesi değişince artar. */
     val tracks: Int = 0,
     val message: String? = null,
+    /** Jenerik, özet ve bitiş yazıları. */
+    val skips: List<SkipSpan> = emptyList(),
 ) {
     val isLive get() = item?.kind == MediaKind.Live
     /** Hesaptan gelmeyen açık yayın: ücretsiz kanal veya kamera. Canlı da olsa doğrudan tam ekran açılır. */
@@ -69,6 +74,8 @@ class Playback(private val context: Context, private val library: Library) {
     private var hasWaited = false
     private val needsVlc = HashSet<String>()
     private var resumesLive = false
+    /** Sunucunun yayını neden vermediği. */
+    private var problem: String? = null
 
     // region Açma
 
@@ -97,7 +104,7 @@ class Playback(private val context: Context, private val library: Library) {
         start(
             PlayState(
                 item = series, subtitle = "${episode.season}. sezon ${episode.number}. bölüm", episode = episode,
-                sources = listOf(Source("${series.id}/${episode.id}", account.name, listOf(account.episode(episode.id, episode.extension))))),
+                sources = listOf(Source("${series.id}/${episode.id}", account.name, if (account.type != null) Plan.pending(account) else listOf(account.episode(episode.id, episode.extension))))),
             startAt)
         this.details = details
     }
@@ -114,11 +121,17 @@ class Playback(private val context: Context, private val library: Library) {
         this.startAt = startAt
         restarts = 0
         hasWaited = false
+        problem = null
         plan = Plan(new.sources, library.settings.value.player) { it in needsVlc }
         mutableTime.value = startAt to 0L
         mutableState.value = new.copy(status = Status.Loading, fit = state.value.fit)
         open()
         tick()
+        val item = new.item?.takeIf { it.kind != MediaKind.Live } ?: return
+        scope.launch {
+            val skips = library.server(item.account)?.skips(item, new.episode).orEmpty()
+            mutableState.update { if (it.item?.id == item.id && it.episode == new.episode) it.copy(skips = skips) else it }
+        }
     }
 
     private fun open() {
@@ -144,8 +157,20 @@ class Playback(private val context: Context, private val library: Library) {
             if (attempt.usesVlc) requestFocus()
             mutableState.update { it.copy(engine = next.name) }
             waitingSince = now()
-            next.open(attempt.url, startAt, state.value.isLive)
+            val url = try { address(attempt.url) } catch (error: SourceException) { problem = error.message; null }
+            if (url == null) { scope.launch { tryNext(Failure.Unreachable) }; return@launch }
+            waitingSince = now()
+            next.open(url, startAt, state.value.isLive)
         }
+    }
+
+    /** Stalker, Jellyfin, Plex ve eklentiler adresi ancak açılırken verir. */
+    private suspend fun address(url: String): String? {
+        if (!url.startsWith(MediaServer.PENDING)) return url
+        val source = state.value.sources.getOrNull(plan?.source ?: 0) ?: return null
+        val now = state.value
+        val item = (if (now.episode != null) now.item else library.catalog(now.item?.kind ?: return null).value.item(source.id) ?: now.item) ?: return null
+        return library.server(item.account)?.streams(item, now.episode)?.getOrNull(url.removePrefix(MediaServer.PENDING).toInt())
     }
 
     private fun fail() {
@@ -154,7 +179,7 @@ class Playback(private val context: Context, private val library: Library) {
         mutableState.update {
             it.copy(
                 status = Status.Failed,
-                message = if (it.sources.isEmpty()) "Bu içeriğin hesabı artık ekli değil." else if (it.isLive) "Bu kanal şu an açılmıyor." else "Bu video açılmadı.")
+                message = if (it.sources.isEmpty()) "Bu içeriğin hesabı artık ekli değil." else if (problem != null) problem else if (it.isLive) "Bu kanal şu an açılmıyor." else "Bu video açılmadı.")
         }
     }
 

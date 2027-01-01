@@ -17,8 +17,14 @@ data class Account(
     val password: String = "",
     val playlist: String? = null,
     val isHidden: Boolean = false,
+    /** Boşsa Xtream veya M3U, doluysa `AccountType` kimliği. Alanların anlamı türe göre değişir, sunucuların kendi sınıfında yazar. */
+    val kind: String? = null,
+    /** Jellyfin ve Plex'in bu cihaza verdiği kimlik. */
+    val extra: String = "",
 ) {
-    val isXtream get() = playlist == null
+    val type get() = AccountType.of(kind)
+    val isXtream get() = playlist == null && kind == null
+    val typeTitle get() = type?.title ?: if (isXtream) "Xtream hesabı" else "M3U listesi"
 
     /** Parolanın günlüklere düşmesini önler. */
     override fun toString() = "Account(gizli)"

@@ -1,8 +1,10 @@
 package com.olcayaksoy01.olcstream.player
 
 import com.olcayaksoy01.olcstream.core.Account
+import com.olcayaksoy01.olcstream.core.AccountType
 import com.olcayaksoy01.olcstream.core.MediaItem
 import com.olcayaksoy01.olcstream.core.MediaKind
+import com.olcayaksoy01.olcstream.core.MediaServer
 import com.olcayaksoy01.olcstream.data.PlayerChoice
 
 /** Oynatılacak adres ve onu açacak oynatıcı. */
@@ -45,8 +47,12 @@ class Plan(sources: List<Source>, choice: PlayerChoice, startsWithVlc: (String) 
     }
 
     companion object {
+        /** Bu sunucuların adresi açılırken sorulur. */
+        fun pending(account: Account): List<String> = List(when (account.type) { AccountType.Stalker, null -> 1; AccountType.Addon -> 3; else -> 2 }) { MediaServer.PENDING + it }
+
         /** Yayının adresleri, açılma olasılığı yüksek olandan başlayarak. */
         fun urls(item: MediaItem, account: Account?): List<String> = when {
+            account?.type != null -> pending(account)
             item.direct != null -> listOf(item.direct)
             account == null -> emptyList()
             item.kind == MediaKind.Live -> listOf(account.live(item.remoteId, "ts"), account.live(item.remoteId, "m3u8"))

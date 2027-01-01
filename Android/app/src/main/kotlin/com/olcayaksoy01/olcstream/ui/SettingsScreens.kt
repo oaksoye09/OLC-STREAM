@@ -1,5 +1,4 @@
 package com.olcayaksoy01.olcstream.ui
-
 import android.content.ActivityNotFoundException
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -65,16 +64,21 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.google.zxing.BarcodeFormat
+import com.google.zxing.EncodeHintType
+import com.google.zxing.qrcode.QRCodeWriter
 import com.olcayaksoy01.olcstream.BuildConfig
 import com.olcayaksoy01.olcstream.OlcStreamApp
 import com.olcayaksoy01.olcstream.core.Account
 import com.olcayaksoy01.olcstream.core.AccountStatus
+import com.olcayaksoy01.olcstream.core.AccountType
+import com.olcayaksoy01.olcstream.core.Addon
+import com.olcayaksoy01.olcstream.core.Jellyfin
 import com.olcayaksoy01.olcstream.core.MediaKind
 import com.olcayaksoy01.olcstream.core.PhoneBackup
+import com.olcayaksoy01.olcstream.core.Plex
 import com.olcayaksoy01.olcstream.core.SourceException
-import com.google.zxing.BarcodeFormat
-import com.google.zxing.EncodeHintType
-import com.google.zxing.qrcode.QRCodeWriter
+import com.olcayaksoy01.olcstream.core.Stalker
 import com.olcayaksoy01.olcstream.data.PhoneReceiver
 import com.olcayaksoy01.olcstream.data.PlayerChoice
 import com.olcayaksoy01.olcstream.data.ThemeMode
@@ -83,6 +87,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -117,7 +122,7 @@ fun SettingsScreen(app: OlcStreamApp, navigator: Navigator) {
         for (account in accounts) FramedCard(onClick = { navigator.open(Page.AccountInfo(account.id)) }, first = account === accounts.first()) {
             Column(Modifier.weight(1f)) {
                 Text(account.name, fontWeight = FontWeight.Medium)
-                val note = problems[account.id] ?: if (account.isHidden) "Gizli" else if (account.isXtream) "Xtream" else "M3U listesi"
+                val note = problems[account.id] ?: if (account.isHidden) "Gizli" else account.typeTitle
                 Text(note, fontSize = 13.sp, color = if (account.id in problems) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -137,6 +142,7 @@ fun SettingsScreen(app: OlcStreamApp, navigator: Navigator) {
         ListTitle("Listeler")
         SwitchRow("Yetişkin kategorilerini gizle", settings.hidesAdult) { on -> app.library.update { it.copy(hidesAdult = on) } }
 
+        CountRow("Spor: takımlar ve ligler", null) { navigator.open(Page.SportsSettings) }
         CountRow("Hava durumu", null) { navigator.open(Page.WeatherSettings) }
         CountRow("Çocuk modu", null) { navigator.open(Page.ChildSettings) }
 
@@ -203,7 +209,9 @@ private fun WorkButton(title: String, isWorking: Boolean, isEnabled: Boolean, on
 @Composable
 fun AddAccountScreen(app: OlcStreamApp, navigator: Navigator, editing: String?) {
     val old = remember { editing?.let(app.library::account) }
-    var isPlaylist by rememberSaveable { mutableStateOf(old?.isXtream == false) }
+    var isPlaylist by rememberSaveable { mutableStateOf(old != null && old.playlist != null) }
+    var type by rememberSaveable { mutableStateOf(old?.type) }
+    var pin by remember { mutableStateOf<Plex.Companion.Pin?>(null) }
     var name by rememberSaveable { mutableStateOf(old?.name.orEmpty()) }
     var server by rememberSaveable { mutableStateOf(old?.server.orEmpty()) }
     var username by rememberSaveable { mutableStateOf(old?.username.orEmpty()) }
@@ -222,6 +230,20 @@ fun AddAccountScreen(app: OlcStreamApp, navigator: Navigator, editing: String?) 
                 val id = old?.id ?: app.library.newId()
                 val title = name.trim().ifEmpty { "Hesap ${app.library.accounts.value.size + 1}" }
                 // Sağlayıcının verdiği liste bağlantısında hesap da yazar, film ve diziler de gelsin diye Xtream olarak eklenir.
+                val typed = when (type) {
+                    AccountType.Stalker -> Stalker.account(id, title, server, username)
+                    AccountType.Media -> Jellyfin.signIn(id, title, server, username.trim(), password)
+                    AccountType.Addon -> Addon.account(id, name.trim(), server)
+                    AccountType.Plex, null -> null
+                }
+                if (typed != null) {
+                    try { app.library.add(typed) } catch (error: SourceException) {
+                        if (type != AccountType.Stalker || "://" in server) throw error
+                        app.library.add(typed.copy(server = typed.server.replaceFirst("https://", "http://")))
+                    }
+                    navigator.back()
+                    return@launch
+                }
                 val account = if (isPlaylist) {
                     Account.fromPlaylistLink(id, title, playlist) ?: Account(id, title, playlist = playlist.trim())
                 } else Account(id, title, Account.normalizedServer(server), username.trim(), password.trim())
@@ -241,19 +263,55 @@ fun AddAccountScreen(app: OlcStreamApp, navigator: Navigator, editing: String?) 
         }
     }
 
-    val isReady = if (isPlaylist) playlist.isNotBlank() else server.isNotBlank() && username.isNotBlank() && password.isNotBlank()
+    // Plex'e kendi sayfasında giriş yapılır, onaylanınca sunucular kendiliğinden eklenir.
+    LaunchedEffect(type == AccountType.Plex) {
+        if (type != AccountType.Plex) { pin = null; return@LaunchedEffect }
+        try {
+            val asked = Plex.pin()
+            pin = asked
+            while (true) {
+                delay(3_000)
+                val found = com.olcayaksoy01.olcstream.core.quietly { Plex.accounts(asked, app.library::newId) } ?: continue
+                if (found.isEmpty()) { problem = "Plex hesabında sunucu bulunamadı."; break }
+                isWorking = true
+                for (account in found) try { app.library.add(account) } catch (error: SourceException) { problem = "${account.name}: ${error.message}" }
+                isWorking = false
+                if (problem == null) navigator.back()
+                break
+            }
+        } catch (error: SourceException) { problem = error.message }
+    }
+    val isReady = if (type == AccountType.Plex) false else if (type == AccountType.Addon) server.isNotBlank() else if (type == AccountType.Stalker) server.isNotBlank() && username.isNotBlank()
+        else if (type == AccountType.Media) server.isNotBlank() && username.isNotBlank() else if (isPlaylist) playlist.isNotBlank() else server.isNotBlank() && username.isNotBlank() && password.isNotBlank()
     fun submit() { if (isReady && !isWorking) save() }
 
     SettingsPage(if (old == null) "Hesap ekle" else "Hesabı düzenle", navigator) {
-        if (old == null) androidx.compose.foundation.layout.Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(!isPlaylist, { isPlaylist = false }, { Text("Xtream") }, Modifier.tvFocus(ChipShape, first = true))
-            FilterChip(isPlaylist, { isPlaylist = true }, { Text("M3U bağlantısı") }, Modifier.tvFocus(ChipShape))
+        if (old == null) @OptIn(ExperimentalLayoutApi::class) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(!isPlaylist && type == null, { isPlaylist = false; type = null }, { Text("Xtream") }, Modifier.tvFocus(ChipShape, first = true))
+            FilterChip(isPlaylist, { isPlaylist = true; type = null }, { Text("M3U bağlantısı") }, Modifier.tvFocus(ChipShape))
+            for (each in AccountType.entries) FilterChip(type == each, { isPlaylist = false; type = each; problem = null }, { Text(each.title) }, Modifier.tvFocus(ChipShape))
+        }
+        if (type == AccountType.Plex) {
+            val address = pin?.page
+            val context = LocalContext.current
+            if (address != null) {
+                Hint("Plex'in kendi sayfasında giriş yapıp onayla. Parolanı uygulama görmez, sunucuların kendiliğinden eklenir." + if (LocalIsTv.current) " Kodu telefonunun kamerasıyla okut." else "")
+                if (LocalIsTv.current) QrCode(address, Modifier.size(190.dp)) else OutlinedButton({ context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(address))) }, Modifier.fillMaxWidth()) { Text("Plex sayfasını aç") }
+            } else if (problem == null) Hint("Plex'e bağlanılıyor")
+            if (isWorking) Hint("Kitaplıkların alınıyor")
+            problem?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+            return@SettingsPage
         }
         Field(name, { name = it }, "Hesaba vereceğin ad", placeholder = "Örneğin: Ev")
         if (isPlaylist) {
             Field(playlist, { playlist = it }, "Liste bağlantısı", KeyboardType.Uri, "http://sunucu.com/liste.m3u", ::submit)
+        } else if (type == AccountType.Addon) {
+            Field(server, { server = it }, "Eklenti adresi", KeyboardType.Uri, "https://ornek.com/manifest.json", ::submit)
+        } else if (type == AccountType.Stalker) {
+            Field(server, { server = it }, "Portal adresi", KeyboardType.Uri, "http://sunucu.com:8080/c")
+            Field(username, { username = it }, "MAC adresi", placeholder = "00:1A:79:12:34:56", onDone = ::submit)
         } else {
-            Field(server, { server = it }, "Sunucu adresi", KeyboardType.Uri, "http://sunucu.com:8080")
+            Field(server, { server = it }, "Sunucu adresi", KeyboardType.Uri, if (type == AccountType.Media) "192.168.1.10:8096" else "http://sunucu.com:8080")
             Field(username, { username = it }, "Kullanıcı adı")
             PasswordField(password, { password = it }, "Parola", ::submit)
         }
@@ -278,7 +336,7 @@ fun AccountScreen(app: OlcStreamApp, navigator: Navigator, id: String) {
     SettingsPage(account.name, navigator) {
         FramedCard {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(if (account.isXtream) "Xtream hesabı" else "M3U listesi", fontWeight = FontWeight.Medium)
+                Text(account.typeTitle, fontWeight = FontWeight.Medium)
                 status?.let { found ->
                     Text("Bitiş: " + (found.expiresAt?.let { SimpleDateFormat("d MMMM yyyy", Locale.forLanguageTag("tr")).format(Date(it * 1000)) } ?: "bildirilmemiş"))
                     found.maxConnections?.let { Text("Aynı anda $it cihaz, şu an ${found.activeConnections ?: 0} açık") }
@@ -289,7 +347,7 @@ fun AccountScreen(app: OlcStreamApp, navigator: Navigator, id: String) {
             }
         }
         SwitchRow("Listelerde göster", !account.isHidden) { app.library.setHidden(account, !it) }
-        CountRow("Bilgilerini düzenle", null) { navigator.open(Page.AddAccount(id)) }
+        if (account.type == null || account.type == AccountType.Stalker) CountRow("Bilgilerini düzenle", null) { navigator.open(Page.AddAccount(id)) }
         OutlinedButton({ asks = true }, Modifier.fillMaxWidth().tvFocus(CircleShape)) { Text("Hesabı sil", color = MaterialTheme.colorScheme.error) }
     }
     if (asks) AlertDialog(
@@ -331,7 +389,7 @@ fun ImportScreen(app: OlcStreamApp, navigator: Navigator) {
         app.library.scope.launch {
             message = try {
                 val backup = withContext(Dispatchers.Default) { PhoneBackup.open(file, password) }
-                val added = app.library.restore(backup).also { app.weather.restore(backup.settings) }
+                val added = app.library.restore(backup).also { app.weather.restore(backup.settings); app.sports.restore(backup.settings) }
                 password = ""
                 listOfNotNull(
                     "Yedek yüklendi.", if (added > 0) "$added hesap eklendi." else "Hesapların zaten ekliydi.",

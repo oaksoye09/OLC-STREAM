@@ -16,6 +16,7 @@ import com.olcayaksoy01.olcstream.core.CameraRegion
 import com.olcayaksoy01.olcstream.core.MediaItem
 import com.olcayaksoy01.olcstream.core.MediaKind
 import com.olcayaksoy01.olcstream.core.OfficialChannel
+import com.olcayaksoy01.olcstream.core.SportsMatch
 import com.olcayaksoy01.olcstream.core.TrafficCamera
 import com.olcayaksoy01.olcstream.core.WebVideo
 import com.olcayaksoy01.olcstream.core.WebVideoList
@@ -44,6 +45,9 @@ sealed interface Page {
     data object Climate : Page
     data object Moon : Page
     data object Radar : Page
+    data object Sports : Page
+    data object SportsSettings : Page
+    data class Match(val match: SportsMatch) : Page
     data class AllSeries(val kind: MediaKind) : Page
     data class Series(val kind: MediaKind, val id: String, val title: String) : Page
     data class Arrange(val section: String) : Page

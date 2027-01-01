@@ -97,6 +97,7 @@ fun DiscoverScreen(app: OlcStreamApp, navigator: Navigator) {
         if (newFilms.isNotEmpty()) item("yeni") { Box(Modifier.bleed(16.dp)) { VideoShelf(WebVideoList("Yeni eklenenler", newFilms.map { WebVideo(it.id, it.title) }), navigator) } }
         title("Sana özel")
         row(DiscoverPlace.Suggestions.title) { open(DiscoverPlace.Suggestions) }
+        row("Spor radarı") { navigator.open(Page.Sports) }
         row("Hava durumu") { navigator.open(Page.Weather) }
         row("TV rehberi") { navigator.open(Page.Guide) }
         title("İzle")
