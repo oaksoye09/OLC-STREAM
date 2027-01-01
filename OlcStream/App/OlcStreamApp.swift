@@ -59,6 +59,7 @@ struct OlcStreamApp: App {
             notifier.planRefresh()
         }
         .backgroundTask(.appRefresh(Notifier.refreshTask)) {
+            await AppColor.shuffleIconInBackground()
             await notifier.refreshInBackground(model)
         }
     }

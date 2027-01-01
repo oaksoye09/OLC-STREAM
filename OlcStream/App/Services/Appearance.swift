@@ -1,3 +1,4 @@
+import StreamCore
 import SwiftUI
 
 /// Simge ve menü renkleri.
@@ -20,7 +21,7 @@ enum AppColor: String, CaseIterable, Identifiable {
     static let alwaysDarkKey = "simgeHepKoyu"
     static let dailyKey = "simgeHerGun"
     static let menuKey = "menuRengi"
-    private static let dayKey = "simgeGunu"
+    private static let changedKey = "simgeGunu"
 
     var id: String { rawValue }
 
@@ -75,36 +76,92 @@ enum AppColor: String, CaseIterable, Identifiable {
         UserDefaults.standard.string(forKey: iconKey).flatMap(AppColor.init) ?? .purple
     }
 
+    private static var chosenIconName: String? {
+        IconTheme.chosen?.iconName ?? icon.iconName(alwaysDark: UserDefaults.standard.bool(forKey: alwaysDarkKey))
+    }
+
     /// Seçilen simgeyi telefona uygular. Simge zaten oysa iPhone uyarısı çıkmaz.
     @MainActor
     static func applyIcon() async {
-        let name = IconTheme.chosen?.iconName ?? icon.iconName(alwaysDark: UserDefaults.standard.bool(forKey: alwaysDarkKey))
+        let name = chosenIconName
         let app = UIApplication.shared
         guard app.supportsAlternateIcons, app.alternateIconName != name else { return }
         try? await app.setAlternateIconName(name)
     }
 
-    /// Uygulamadan çıkınca çağrılır: "Günlük karışık" açıksa günde bir kez başka simge seçer.
+    /// Uygulamadan çıkınca çağrılır, süresi geldiyse başka simgeye geçer.
     /// iPhone arka planda değişikliğe izin vermezse seçim saklı kalır, uygulama açılınca uygulanır.
     @MainActor
-    static func shuffleIcon(now: Date = .now) {
-        let defaults = UserDefaults.standard
-        let today = Calendar.current.startOfDay(for: now)
-        guard defaults.bool(forKey: dailyKey), defaults.object(forKey: dayKey) as? Date ?? .distantPast < today else { return }
-        defaults.set(today, forKey: dayKey)
-        let theme = IconTheme.chosen
-        // Açık grupların simgeleri aynı torbadan çekilir, bugünkü simge torbaya girmez.
-        let groups = IconGroup.shuffled
-        let themes = groups.flatMap(\.themes).filter { $0 != theme }.map { (theme: IconTheme?.some($0), color: icon) }
-        let colors = groups.contains(.colors)
-            ? allCases.filter { theme != nil || $0 != icon }.map { (theme: IconTheme?.none, color: $0) } : []
-        guard let next = (themes + colors).randomElement() else { return }
-        defaults.set(next.theme?.rawValue ?? "", forKey: IconTheme.storageKey)
-        defaults.set(next.color.rawValue, forKey: iconKey)
+    static func shuffleIcon() {
+        guard takeNext() else { return }
         let task = UIApplication.shared.beginBackgroundTask()
         Task {
             await applyIcon()
             UIApplication.shared.endBackgroundTask(task)
+        }
+    }
+
+    /// iPhone uygulamayı arka planda uyandırınca denenir. Olmazsa eski simge kalır, açılışta uyarı çıkmaz.
+    @MainActor
+    static func shuffleIconInBackground() async {
+        let defaults = UserDefaults.standard
+        let keys = [IconTheme.storageKey, iconKey, changedKey]
+        let old = keys.map { defaults.object(forKey: $0) }
+        guard takeNext() else { return }
+        await applyIcon()
+        guard UIApplication.shared.alternateIconName != chosenIconName else { return }
+        for (key, value) in zip(keys, old) { defaults.set(value, forKey: key) }
+    }
+
+    /// Süresi geldiyse sıradaki ya da rastgele bir simgeyi seçer.
+    private static func takeNext() -> Bool {
+        let defaults = UserDefaults.standard
+        let change = IconChange.saved
+        guard change != .off, IconPace.isDue(last: defaults.object(forKey: changedKey) as? Date, hours: IconChange.savedHours) else { return false }
+        // Açık grupların simgeleri sayfadaki sırayla dizilir.
+        let groups = IconGroup.shuffled
+        var names = groups.flatMap { $0.themes.map(\.rawValue) }
+        if groups.contains(.colors) { names += allCases.map { colorMark + $0.rawValue } }
+        let current = IconTheme.chosen?.rawValue ?? colorMark + icon.rawValue
+        let next = change == .inOrder ? IconPace.next(after: current, in: names) : names.filter { $0 != current }.randomElement()
+        guard let next else { return false }
+        defaults.set(Date.now, forKey: changedKey)
+        if next.hasPrefix(colorMark) {
+            defaults.set("", forKey: IconTheme.storageKey)
+            defaults.set(String(next.dropFirst(colorMark.count)), forKey: iconKey)
+        } else {
+            defaults.set(next, forKey: IconTheme.storageKey)
+        }
+        return true
+    }
+
+    private static let colorMark = "renk:"
+}
+
+/// Uygulama simgesi kendiliğinden nasıl değişir.
+enum IconChange: String, CaseIterable, Identifiable {
+    case off = "kapali"
+    case inOrder = "sirayla"
+    case random = "rastgele"
+
+    static let storageKey = "simgeDegisimi"
+    static let hoursKey = "simgeSuresi"
+    static let defaultHours = 24
+
+    /// Eskiden yalnızca "Günlük karışık" vardı, açık bırakan için rastgele sürer.
+    static var initial: IconChange { UserDefaults.standard.bool(forKey: AppColor.dailyKey) ? .random : .off }
+    static var saved: IconChange { UserDefaults.standard.string(forKey: storageKey).flatMap(IconChange.init) ?? initial }
+    static var savedHours: Int { UserDefaults.standard.object(forKey: hoursKey) as? Int ?? defaultHours }
+
+    static func title(hours: Int) -> String { hours < 24 ? "\(hours) saat" : "\(hours) saat (\(hours / 24) gün)" }
+
+    var id: String { rawValue }
+
+    var name: String {
+        switch self {
+        case .off: "Kapalı"
+        case .inOrder: "Otomatik (sırayla)"
+        case .random: "Otomatik (rastgele)"
         }
     }
 }
@@ -242,14 +299,14 @@ enum IconTheme: String, CaseIterable, Identifiable {
     }
 }
 
-/// Simge sayfasının başlıkları. "Günlük karışık" yalnızca açık bırakılan gruplardan seçer.
+/// Simge sayfasının başlıkları. Kendiliğinden değişen simge yalnızca açık bırakılan gruplardan seçilir.
 enum IconGroup: String, CaseIterable, Identifiable {
     case art = "sanat"
     case classic = "klasik"
     case moons = "ay"
     case views = "manzara"
-    case screen = "ekran"
     case sky = "gokyuzu"
+    case screen = "ekran"
     case colors = "renk"
 
     /// Karışığa girmeyen gruplar, virgülle ayrılır.
