@@ -64,7 +64,6 @@ data class SportsMatch(
     /** Kaynak, saati belli olmayan yarışlara gece yarısını yazar. */
     val hasClock get() = hasSides || start % 86_400 != 0L
     val score get() = if (home.score == null || away.score == null) null else "${home.score} - ${away.score}"
-    val isToday get() = Instant.ofEpochSecond(start).atZone(java.time.ZoneId.systemDefault()).toLocalDate() == java.time.LocalDate.now()
     fun hasTeam(id: String) = home.id == id || away.id == id
 
     fun state(at: Long = now()): State = when {
@@ -140,6 +139,28 @@ class Broadcaster(val name: String, vararg spellings: String, /** beIN Sports 1,
     }
 }
 
+/** Kaynağın maçı verdiğini yazdığı kanal, "BeIn Sports 1 Turkey" gibi. */
+data class ListedChannel(val name: String, val country: String) {
+    val isTurkish get() = country == "Turkey"
+
+    /** Numara birebir tutmalıdır, 1 ile 10 karışmaz. Yabancı kanalda hesaptaki adda ülkenin kodu da aranır ("UK: Sky Sports 1"). */
+    fun matches(channel: MediaItem): Boolean {
+        val own = channel.name.words
+        val code = name.words.last().takeIf { it in places }
+        val wanted = (if (code == null) name.words else name.words.dropLast(1)).filter { it !in looks }
+        if (wanted.size < 2 || own.filter { it !in looks }.windowed(wanted.size).none { it == wanted }) return false
+        if (isTurkish) return own.none { it in places && it !in turkey }
+        return own.any { it == code || it in codes[country].orEmpty() }
+    }
+
+    private companion object {
+        val looks = setOf("hd", "fhd", "uhd", "4k", "sd", "hevc", "raw")
+        val turkey = setOf("turkey", "turkiye", "tr")
+        val codes = mapOf("United Kingdom" to setOf("uk", "gb"), "England" to setOf("uk", "gb"), "Germany" to setOf("de", "ger"), "France" to setOf("fr"), "Italy" to setOf("it"), "Spain" to setOf("es"), "Netherlands" to setOf("nl"), "United States" to setOf("us", "usa"), "Bulgaria" to setOf("bg"), "New Zealand" to setOf("nz"), "Australia" to setOf("au"), "Azerbaijan" to setOf("az"), "Greece" to setOf("gr"), "Poland" to setOf("pl"), "Portugal" to setOf("pt"), "Romania" to setOf("ro"))
+        val places = turkey + codes.values.flatten() + setOf("ca", "se", "dk", "no", "be", "ch", "hr", "rs", "ba", "hu", "cz", "mena")
+    }
+}
+
 /** TheSportsDB'nin herkese açık, ücretsiz maç listesi. Ücretsiz kullanımda dakikada 30 istek hakkı vardır. */
 class SportsDirectory(private val fetcher: Fetcher = Http) {
     /** Yalnızca futbol ve basketbol takımları. */
@@ -147,6 +168,9 @@ class SportsDirectory(private val fetcher: Fetcher = Http) {
         SportsTeam(it.text("idTeam") ?: return@mapNotNull null, it.text("strTeam") ?: return@mapNotNull null, it.web("strBadge"), it.text("strColour1"),
             listOf("idLeague", "idLeague2", "idLeague3", "idLeague4", "idLeague5").mapNotNull(it::text))
     }
+
+    /** Maçı veren kanallar. Ücretsiz hakla maç başına birkaçı gelir, Türkiye'dekiler başta. */
+    suspend fun channels(match: String): List<ListedChannel> = fetch("lookuptv.php?id=$match")["tvevent"].objects().mapNotNull { ListedChannel(it.text("strChannel") ?: return@mapNotNull null, it.text("strCountry").orEmpty()) }.distinct().sortedBy { !it.isTurkish }
 
     /** Takımın sıradaki ve son maçı, hangi kupada olursa olsun. */
     suspend fun nextAndLast(team: String): List<SportsMatch> = SportsMatch.unique(events("eventsnext.php?id=${team.encoded}") + quietly { events("eventslast.php?id=${team.encoded}") }.orEmpty())

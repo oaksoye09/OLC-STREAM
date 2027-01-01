@@ -90,16 +90,17 @@ fun SportsScreen(app: OlcStreamApp, navigator: Navigator) {
     val live by app.library.catalog(MediaKind.Live).collectAsStateWithLifecycle()
     var kind by rememberSaveable { mutableStateOf<SportsKind?>(null) }
     LaunchedEffect(Unit) { while (true) { app.sports.refresh(); delay(5 * 60_000) } }
-    LaunchedEffect(live, state.matches.size) { app.sports.findChannels() }
+    LaunchedEffect(live, state.matches.size) { app.sports.findChannels(); app.sports.askChannels() }
     // Listeler yalnızca maçlar veya seçim değişince yeniden süzülür.
     val lists = remember(state.matches, state.teams, state.leagues, kind) {
         fun List<SportsMatch>.chosen() = filter { kind == null || it.kind == kind }
-        Lists(state.own.take(8), state.today.chosen().take(20), state.results, state.later.chosen().take(12), state.others.size)
+        val (playing, today) = state.today.chosen().partition { it.state() == State.Playing }
+        Lists(state.own.take(8), playing.take(12), today.take(20), state.results, state.later.chosen().take(12), state.others.size)
     }
     val kinds = remember(state.leagues) { SportsKind.entries.filter { kind -> state.leagues.any { SportsLeague.known(it)?.kind == kind } } }
     val list = rememberLazyListState()
     // Kartlar ağırdır, televizyonda bölümler birer birer kurulur.
-    val shown = growing(9, 2, isReturning = list.firstVisibleItemIndex > 0)
+    val shown = growing(10, 2, isReturning = list.firstVisibleItemIndex > 0)
     Column(Modifier.fillMaxSize()) {
         TopBar("Spor radarı", navigator::back) {
             if (state.isLoading) Busy() else BarButton(Icons.Rounded.Refresh, "Yenile") { app.sports.refresh(isForced = true) }
@@ -124,6 +125,7 @@ fun SportsScreen(app: OlcStreamApp, navigator: Navigator) {
                     Column { Text("Favori takımını seç", fontWeight = FontWeight.Bold); Small("Sıradaki maçları ve son sonuçları burada görünür.") }
                 }
             }
+            row("simdi", "Şu an canlı", lists.playing) { match -> Tile(app, navigator, state, match, 250.dp, isLive = true) { BigCard(state, match) } }
             row("bugun", "Bugün canlıda", lists.today) { match -> Tile(app, navigator, state, match, 230.dp) { TodayCard(match) } }
             part("takimlar") {
                 Column {
@@ -141,11 +143,16 @@ fun SportsScreen(app: OlcStreamApp, navigator: Navigator) {
                     LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         item { FilterChip(false, { navigator.open(Page.SportsSettings) }, { Text("Sporlar ve ligler") }, Modifier.tvFocus(ChipShape)) }
                         item { FilterChip(kind == null, { kind = null }, { Text("Hepsi") }, Modifier.tvFocus(ChipShape)) }
-                        items(kinds) { FilterChip(kind == it, { kind = it }, { Text(it.title) }, Modifier.tvFocus(ChipShape)) }
+                        items(kinds) { chip ->
+                            Row(Modifier.tap(ChipShape) { kind = chip }.background(chip.color.copy(alpha = if (kind == chip) 1f else 0.45f), ChipShape).height(34.dp).padding(horizontal = 12.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
+                                Icon(chip.icon, null, Modifier.size(16.dp), Color.White)
+                                Text(chip.title, color = Color.White, fontSize = 14.sp)
+                            }
+                        }
                     }
                 }
             }
-            row("sonra", "Yaklaşan maçlar", lists.later) { match -> Tile(app, navigator, state, match, 176.dp) { SmallCard(state, match) } }
+            row("sonra", "Kaçırma", lists.later) { match -> Tile(app, navigator, state, match, 176.dp) { SmallCard(state, match) } }
             if (lists.count > 0) part("hepsi") { CountRow("Bütün maçlar", lists.count, Modifier.padding(horizontal = 16.dp)) { navigator.open(Page.Matches()) } }
             else if (state.matches.isEmpty()) part("bos") { Small(state.problem ?: if (state.isLoading) "Maçlar alınıyor" else "Seçtiğin liglerde yakında maç yok.", Modifier.padding(horizontal = 16.dp)) }
             part("lig") {
@@ -166,22 +173,31 @@ fun SportsScreen(app: OlcStreamApp, navigator: Navigator) {
     }
 }
 
-private class Lists(val own: List<SportsMatch>, val today: List<SportsMatch>, val results: List<SportsMatch>, val later: List<SportsMatch>, val count: Int)
+private class Lists(val own: List<SportsMatch>, val playing: List<SportsMatch>, val today: List<SportsMatch>, val results: List<SportsMatch>, val later: List<SportsMatch>, val count: Int)
 
 /** Maç kartı ve altında onu veren ya da verebilecek kanallar. */
 @Composable
-private fun Tile(app: OlcStreamApp, navigator: Navigator, state: SportsState, match: SportsMatch, width: Dp, card: @Composable () -> Unit) = Column(Modifier.width(width), Arrangement.spacedBy(5.dp)) {
+private fun Tile(app: OlcStreamApp, navigator: Navigator, state: SportsState, match: SportsMatch, width: Dp, isLive: Boolean = false, card: @Composable () -> Unit) = Column(Modifier.width(width), Arrangement.spacedBy(5.dp)) {
     val open = { navigator.open(Page.Match(match)) }
     fun play(channel: MediaItem) { app.playback.playChannel(channel); navigator.isFull = true }
     Box(Modifier.tap(MatchShape, onClick = open)) { card() }
     val certain = state.certain(match)
     when {
         match.state() == State.Finished || match.state() == State.Postponed -> if (match.broadcasters.isNotEmpty()) Small("Yayıncı: ${match.broadcasters.joinToString { it.name }}")
+        certain.isNotEmpty() && isLive -> {
+            val accounts by app.library.accounts.collectAsStateWithLifecycle()
+            Text("${certain.size} kanal mevcut", color = Found, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            for (channel in certain.take(2)) ChannelLine(channel, listOfNotNull(channel.name, accounts.firstOrNull { it.id == channel.account }?.name).joinToString(" · "), true) { play(channel) }
+        }
         certain.isNotEmpty() -> ChannelLine(certain[0], if (certain.size > 1) "${certain[0].name}  +${certain.size - 1}" else certain[0].name, true) { play(certain[0]) }
-        else -> for (broadcaster in match.broadcasters) {
+        else -> {
+            val likely = state.likely[match.leagueId].orEmpty().size
+            if (likely > 0) Text("$likely olası kanal", color = Maybe, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            for (broadcaster in match.broadcasters) {
             val channel = state.first[broadcaster.name]
             val isDirect = channel != null && !broadcaster.hasManyChannels
             ChannelLine(channel, "Olası: ${broadcaster.name}", isDirect) { if (isDirect) play(channel!!) else open() }
+            }
         }
     }
 }
@@ -221,6 +237,8 @@ private fun BigCard(state: SportsState, match: SportsMatch) = Column(Modifier.fi
 }
 
 private val Live = Color(0xFFD9382E)
+private val Found = Color(0xFF34A853)
+private val Maybe = Color(0xFFE8862E)
 
 /** Bugünün maçları: dalın simgesi, saati ya da CANLI, adı ve ligi. */
 @Composable

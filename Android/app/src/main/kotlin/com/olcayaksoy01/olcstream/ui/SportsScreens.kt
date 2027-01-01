@@ -198,7 +198,7 @@ fun MatchScreen(app: OlcStreamApp, navigator: Navigator, match: SportsMatch) {
     val offered by produceState(emptyList<MediaItem>(), adds, wanted) {
         value = if (!adds || wanted.trim().length < 2) emptyList() else { delay(300); withContext(Dispatchers.Default) { app.library.catalog(MediaKind.Live).value.search(wanted, 30).filter { it.kind == MediaKind.Live } } }
     }
-    LaunchedEffect(match.id) { app.sports.findChannels(match) }
+    LaunchedEffect(match.id) { app.sports.askChannels(match); app.sports.findChannels(match) }
     LaunchedEffect(key) {
         if (key.isEmpty()) return@LaunchedEffect
         val client = MatchCenter.Client(key)
@@ -230,13 +230,15 @@ fun MatchScreen(app: OlcStreamApp, navigator: Navigator, match: SportsMatch) {
             fun play(channel: MediaItem) { app.playback.playChannel(channel); navigator.isFull = true }
             val programmes = state.channels[match.id].orEmpty().associate { it.first.id to it.second.title }
             val certain = state.certain(match)
+            val named = (state.listed[match.id]?.first.orEmpty().map { it.name } + match.broadcasters.map { it.name }).distinct()
+            if (named.isNotEmpty()) item("yayincilar") { Column { ListTitle("Eşleşen yayıncılar"); Small(named.joinToString(" · "), Modifier.padding(horizontal = 4.dp)) } }
             if (certain.isNotEmpty()) item("kesin") { ListTitle("Maçı gösteren kanallar: ${certain.size}") }
             items(certain, { "k${it.id}" }) { channel ->
                 val isAdded = state.added[match.id].orEmpty().any { it.id == channel.id }
                 MatchChannel(app, channel, programmes[channel.id] ?: if (isAdded) "Sen ekledin" else null, if (isAdded) ({ app.sports.toggle(channel, match) }) else null) { play(channel) }
             }
             val likely = state.likely[match.leagueId].orEmpty().filter { channel -> certain.none { it.id == channel.id } }.take(30)
-            if (match.broadcasters.isNotEmpty()) item("olasi") { ListTitle("Olası kanallar: ${match.broadcasters.joinToString { it.name }}") }
+            if (match.broadcasters.isNotEmpty()) item("olasi") { ListTitle(if (likely.isEmpty()) "Olası kanal hesabında yok" else "Olası kanallar: ${likely.size}") }
             items(likely, { "o${it.id}" }) { channel -> MatchChannel(app, channel, null, null) { play(channel) } }
             if (certain.isEmpty() && likely.isEmpty()) item("yok") { Small("Hesaplarında bu maçı gösteren kanal bulunamadı. Yayın akışı maça az kala dolar.") }
             if (match.state() != State.Finished) {

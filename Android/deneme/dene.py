@@ -588,6 +588,15 @@ def screens_open():
         go(LEFT, "^Canlı", 8); go(DOWN, "^Film"); time.sleep(1); press(OK); time.sleep(3); print("  film:", on(".")); shot("tv-ekran-film-" + name); press(DOWN, DOWN); time.sleep(1); shot("tv-ekran-film2-" + name); alive("film " + name)
 
 
+def sports_open():
+    """Televizyonda Spor sayfasında kumanda kartlarda gezer ve maç sayfası açılır."""
+    restart(); on("."); go(LEFT, "^Ana sayfa", 8); go(DOWN, "^Spor", 10); press(OK); time.sleep(20); shot("tv-spor-1")
+    for turn in range(2, 6): press(DOWN, DOWN); time.sleep(1.5); print("  spor:", focused()[:80]); shot(f"tv-spor-{turn}")
+    alive("spor")
+    go(UP, "VS|CANLI|hafta|[0-9]{2}:[0-9]{2}", 14); press(OK); time.sleep(6); find("Kanallar", 10); shot("tv-mac"); press(DOWN, DOWN, DOWN); shot("tv-mac-2"); alive("maç")
+    print("✓ spor sayfası")
+
+
 def new_arrives():
     """Açılınca yeni eklenen film beklenmeden görünür, kart ve radyo kendiliğinden oynar."""
     import urllib.request
@@ -722,6 +731,7 @@ def tv_steps():
     settings_keep()
     paces_open()
     designs_open()
+    sports_open()
     screens_open()
     new_arrives()
     idle_shows()

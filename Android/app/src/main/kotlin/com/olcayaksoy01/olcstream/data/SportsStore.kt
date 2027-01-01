@@ -1,7 +1,7 @@
 package com.olcayaksoy01.olcstream.data
-
 import android.content.Context
 import com.olcayaksoy01.olcstream.core.Broadcaster
+import com.olcayaksoy01.olcstream.core.ListedChannel
 import com.olcayaksoy01.olcstream.core.LiveGroup
 import com.olcayaksoy01.olcstream.core.MediaItem
 import com.olcayaksoy01.olcstream.core.MediaKind
@@ -41,6 +41,7 @@ data class SportsState(
     /** Yayın akışında maçı gösteren kanallar, maç numarasına göre. */
     val channels: Map<String, List<Pair<MediaItem, Programme>>> = emptyMap(), /** Yayıncısına göre olası kanallar, lig numarasına göre. */ val likely: Map<String, List<MediaItem>> = emptyMap(),
     /** Yayıncının hesaptaki ilk kanalı, yayıncının adına göre. */ val first: Map<String, MediaItem> = emptyMap(),
+    /** Maç kaynağının yazdığı kanallar ve hesaptaki karşılıkları, maç numarasına göre. */ val listed: Map<String, Pair<List<ListedChannel>, List<MediaItem>>> = emptyMap(),
     /** Kullanıcının maça eklediği kanallar, maç numarasına göre. */ val added: Map<String, List<MediaItem>> = emptyMap(),
 ) {
     fun isFavorite(team: String) = teams.any { it.id == team }
@@ -50,11 +51,11 @@ data class SportsState(
     val own get() = matches.filter { isOwn(it) && isAhead(it) }
     val others get() = matches.filter { it.leagueId in leagues && !isOwn(it) && isAhead(it) }
     /** Maçı verdiği bilinen kanallar, kullanıcının ekledikleri başta. */
-    fun certain(match: SportsMatch): List<MediaItem> = (added[match.id].orEmpty() + channels[match.id].orEmpty().map { it.first }).distinctBy { it.id }
-    /** Bugün süren ve başlayacak maçlar, sürenler başta. Takımlarınki de buradadır. */
-    val today get() = matches.filter { (it.leagueId in leagues || isOwn(it)) && isAhead(it) && (it.state() == State.Playing || it.isToday) }.sortedBy { if (it.state() == State.Playing) 0 else 1 }
-    /** Bugünden sonrakiler. */
-    val later get() = others.filter { it.state() == State.Waiting && !it.isToday }
+    fun certain(match: SportsMatch): List<MediaItem> = (added[match.id].orEmpty() + channels[match.id].orEmpty().map { it.first } + listed[match.id]?.second.orEmpty()).distinctBy { it.id }
+    /** Süren ve 24 saat içinde başlayacak maçlar, sürenler başta. Takımlarınki de buradadır. */
+    val today get() = matches.filter { (it.leagueId in leagues || isOwn(it)) && isAhead(it) && (it.state() == State.Playing || it.start < now() + 86_400) }.sortedBy { if (it.state() == State.Playing) 0 else 1 }
+    /** 24 saatten sonrakiler. */
+    val later get() = others.filter { it.state() == State.Waiting && it.start >= now() + 86_400 }
     /** Favori takım yoksa seçili liglerin son sonuçları. */
     val results get() = matches.filter { it.state() == State.Finished && it.score != null }.reversed().let { done -> done.filter(::isOwn).ifEmpty { done.filter { it.leagueId in leagues } } }.take(12)
 }
@@ -185,6 +186,20 @@ class SportsStore(context: Context, private val library: Library, private val sc
                 for (match in near) programmes.firstOrNull(match::isShownBy)?.let { found[match.id] = found[match.id].orEmpty() + (channel to it) }
         }
         mutableState.update { it.copy(channels = it.channels - near.map { match -> match.id }.toSet() + near.associate { match -> match.id to found[match.id].orEmpty() }) }
+    }
+
+    /** Yakın maçların kanallarını maç kaynağına sorar. Maç başına tek istek gider, cevap uygulama açık kaldıkça saklanır. */
+    suspend fun askChannels(also: SportsMatch? = null) = withContext(Dispatchers.Default) {
+        val asked = if (also != null) listOf(also) else state.value.let { it.own.take(3) + it.today.take(10) }
+        for (match in asked.distinctBy { it.id }) {
+            if (match.id in state.value.listed) continue
+            val names = quietly { directory.channels(match.id) } ?: continue
+            val live = library.catalog(MediaKind.Live).value
+            if (live.isEmpty) return@withContext
+            val sport = live.liveSections.filter { it.id == LiveGroup.Sport.name || it.id == LiveGroup.National.name }.flatMap { it.items }
+            val found = names.flatMap { name -> sport.filter(name::matches) }.distinctBy { it.id }.take(12)
+            mutableState.update { it.copy(listed = it.listed + (match.id to (names to found))) }
+        }
     }
 
     /** iPhone yedeğindeki takımlar, ligler ve anahtar. */

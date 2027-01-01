@@ -25,4 +25,14 @@ class SportsTest {
         assertTrue(Broadcaster.byLeague.getValue("4339").single().hasManyChannels)
         assertFalse(Broadcaster.byLeague.getValue("4490").any { it.hasManyChannels })
     }
+
+    @Test fun matchesListedChannelByExactNumber() {
+        val bein = ListedChannel("BeIn Sports 1 Turkey", "Turkey")
+        assertTrue(bein.matches(channel("TR: beIN Sports 1 HD")))
+        assertFalse(bein.matches(channel("TR: beIN Sports 10 HD")))
+        assertFalse(bein.matches(channel("FR: beIN Sports 1")))
+        val sky = ListedChannel("Sky Sports Main Event HD", "United Kingdom")
+        assertTrue(sky.matches(channel("UK: Sky Sports Main Event FHD")))
+        assertFalse(sky.matches(channel("DE: Sky Sports Main Event")))
+    }
 }
