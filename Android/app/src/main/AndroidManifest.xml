@@ -2,7 +2,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
     <!-- mpv Android 8 ister, eskisinde hiç yüklenmez (MpvEngine.isAvailable). -->
     <uses-sdk tools:overrideLibrary="dev.jdtech.mpv" />
-    <queries><intent><action android:name="android.intent.action.VIEW" /><data android:mimeType="video/*" android:scheme="http" /></intent></queries>
+    <queries><intent><action android:name="android.intent.action.VIEW" /><data android:mimeType="video/*" android:scheme="http" /></intent><intent><action android:name="android.settings.DREAM_SETTINGS" /></intent></queries>
 
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-feature android:name="android.hardware.location" android:required="false" />

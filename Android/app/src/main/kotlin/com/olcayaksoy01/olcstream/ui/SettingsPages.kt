@@ -79,7 +79,7 @@ fun SettingsScreen(app: OlcStreamApp, navigator: Navigator) {
 
         ListTitle("Uygulama")
         CountRow("Yedekle ve geri yükle", null, onClick = open(Page.Backup))
-        HistoryChoices(app, MediaKind.entries)
+        HistoryRows(app)
         var asks by remember { mutableStateOf(false) }
         CountRow("İzleme geçmişini temizle", null) { asks = true }
         CountRow("Hakkında", null, onClick = open(Page.About))

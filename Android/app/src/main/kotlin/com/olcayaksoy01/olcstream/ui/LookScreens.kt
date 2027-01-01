@@ -132,22 +132,15 @@ fun TelevisionScreen(app: OlcStreamApp, navigator: Navigator) {
         val sources by app.scenery.sources.collectAsStateWithLifecycle()
         val context = LocalContext.current
         val activity = LocalActivity.current as? MainActivity
-        val lifecycle = LocalLifecycleOwner.current.lifecycle
-        val scope = rememberCoroutineScope()
         ListTitle("Ekran koruyucu")
         if (activity != null) CountRow("Ekran koruyucuyu şimdi aç", null) { activity.rest() }
         SwitchRow("Uygulama açıkken 5 dakika boşta kalınca çıksın", look.rests) { on -> app.library.updateLook { it.copy(rests = on) } }
         ListTitle("Ekran koruyucunun resimleri")
         for (source in ScenerySource.entries) SwitchRow(source.title, source in sources) { app.scenery.set(source, it) }
         CountRow("Resim anahtarları", null) { navigator.open(Page.SceneryKeys) }
-        CountRow("Televizyonun ekran koruyucusunu seç", null) {
-            fun tell() = Toast.makeText(context, "Bu televizyon o ayarı açmıyor. Yukarıdaki \"Ekran koruyucuyu şimdi aç\" çalışır.", Toast.LENGTH_LONG).show()
-            try {
-                context.startActivity(Intent(Settings.ACTION_DREAM_SETTINGS))
-                // Bazı televizyonlarda ayar sayfası var görünür ama açılmaz, tuş çalışmıyor sanılır.
-                scope.launch { delay(2_000); if (lifecycle.currentState == Lifecycle.State.RESUMED) tell() }
-            } catch (_: ActivityNotFoundException) { tell() } catch (_: SecurityException) { tell() }
-        }
+        // Televizyonların bir kısmında bu ayar sayfası hiç yoktur, satır boşa basılmasın diye gizlenir.
+        val settings = remember { Intent(Settings.ACTION_DREAM_SETTINGS).takeIf { it.resolveActivity(context.packageManager) != null } }
+        if (settings != null) CountRow("Televizyonun ekran koruyucusunu seç", null) { try { context.startActivity(settings) } catch (_: ActivityNotFoundException) { } catch (_: SecurityException) { } }
     }
 }
 

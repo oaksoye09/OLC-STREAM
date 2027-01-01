@@ -92,6 +92,22 @@ fun HistoryChoices(app: OlcStreamApp, kinds: List<MediaKind>) {
     }
 }
 
+/** Silme süreleri Ayarlar'da birer satırdır, seçenekler pencerede açılır. */
+@Composable
+fun HistoryRows(app: OlcStreamApp) {
+    val options by app.library.options.collectAsStateWithLifecycle()
+    var open by remember { mutableStateOf<MediaKind?>(null) }
+    fun title(kind: MediaKind) = when (kind) { MediaKind.Live -> "Son izlenen kanalları sil"; MediaKind.Movie -> "Son izlenen filmleri sil"; MediaKind.Series -> "Son izlenen dizileri sil" }
+    fun hours(kind: MediaKind) = when (kind) { MediaKind.Live -> options.recentHours; MediaKind.Movie -> options.filmHours; MediaKind.Series -> options.seriesHours }
+    for (kind in MediaKind.entries) CountRow("${title(kind)}: ${Recents.title(hours(kind))}", null) { open = kind }
+    open?.let { kind ->
+        PickDialog(title(kind), Recents.hours, hours(kind), Recents::title, { open = null }) { value ->
+            app.library.updateOptions { when (kind) { MediaKind.Live -> it.copy(recentHours = value); MediaKind.Movie -> it.copy(filmHours = value); MediaKind.Series -> it.copy(seriesHours = value) } }
+            app.library.expireRecents()
+        }
+    }
+}
+
 /** Silme süresini izlenenlerin yanından açar. */
 @Composable
 fun HistoryButton(app: OlcStreamApp, kinds: List<MediaKind>) {
