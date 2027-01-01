@@ -397,7 +397,7 @@ def home_steps():
     tap("^Ara$"); write(0, "deneme"); find("^Filmler$"); shot("arama"); scroll_to("^Kanallar$"); scroll_to("^Deneme Spor")
     time.sleep(0.5)
     if not [n for n in nodes() if "Ana sayfa" in n[0]]: shell("input", "keyevent", "4")
-    tap("^Keşfet$"); open_row("^Radyo$")
+    tap("^Ana sayfa$"); tap("^Keşfet$"); open_row("^Radyo$")
     time.sleep(6)
     shot("radyo")
     print("· radyo listesi:", [n[0] for n in nodes() if n[0]][:14])
