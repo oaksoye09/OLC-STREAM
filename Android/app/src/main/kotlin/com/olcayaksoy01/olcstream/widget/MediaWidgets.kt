@@ -125,21 +125,32 @@ class RadioWidget : Widget() {
     }
 }
 
+/** Çalan radyo. Alt yarısında önceki, çal/durdur ve sonraki düğmeleri durur. */
 class PlayingWidget : Widget() {
     override suspend fun draw(app: OlcStreamApp, pen: Pen): Face {
         val state = app.radio.state.value
-        val station = state.station ?: app.library.favoriteStations.value.firstOrNull() ?: return pen.empty("Şimdi çalan", "Radyo açınca çalan şarkı burada görünür.", "sekme:Radio")
+        val favorites = app.library.favoriteStations.value
+        val station = state.station ?: favorites.firstOrNull() ?: return pen.empty("Şimdi çalan", "Radyo açınca çalan şarkı burada görünür.", "sekme:Radio")
         val image = images(app, listOf(station.logo)).first()
+        val canSkip = favorites.any { it.id != station.id }
         with(pen) {
             ground(); line("Şimdi çalan", 14f, 10f, 13f, true, accent)
-            val size = minOf(height - 50, width * 0.34f, 90f)
-            box(14f, 34f, size, size, alpha(accent, 0.25f)); image?.let { picture(it, 14f, 34f, size, size, fits = true) }
-            val x = if (isSmall) 14f else 26 + size
-            val y = if (isSmall) 40 + size else 38f
-            block(state.song ?: station.name, x, y, 15f, width - x - 14, 2, true)
-            line(if (state.isPlaying) "${station.name}  ·  durdur" else "${station.name}  ·  çal", x, height - 26, 12f, color = faint)
+            val bottom = height - 42
+            val size = minOf(bottom - 36, width * 0.34f, 90f).coerceAtLeast(24f).let { if (isSmall) minOf(it, 40f) else it }
+            box(14f, 32f, size, size, alpha(accent, 0.25f)); image?.let { picture(it, 14f, 32f, size, size, fits = true) }
+            val x = 24 + size
+            val lines = if (bottom - 32 > 54) 2 else 1
+            val y = block(state.song ?: station.name, x, 32f, 14f, width - x - 12, lines, true)
+            if (state.song != null && y + 15 < bottom) line(station.name, x, y, 12f, color = faint)
+            fun sign(text: String, place: Int) { dot(width * (place * 2 + 1) / 6, bottom + 18, 16f, alpha(accent, 0.18f)); line(text, width * (place * 2 + 1) / 6, bottom + 9, 15f, true, align = Paint.Align.CENTER, width = 34f) }
+            if (canSkip) sign("«", 0)
+            // Resim yazıya dönüşmesin diye düz işaretler çizilir.
+            sign(if (state.isPlaying) "❚❚" else "▶\uFE0E", 1)
+            if (canSkip) sign("»", 2)
         }
-        return Face(pen, if (state.station == null) Press.Station(station.id) else Press.Toggle)
+        val open = Press.Open("sekme:Radio")
+        val play = if (state.station == null) Press.Station(station.id) else Press.Toggle
+        return Face(pen, open, listOf(open, open, open, if (canSkip) Press.Skip(-1) else play, play, if (canSkip) Press.Skip(1) else play), 3)
     }
 }
 
@@ -227,7 +238,12 @@ class WidgetActions : BroadcastReceiver() {
             try {
                 app.library.isReady.first { it }
                 val state = app.radio.state.value
-                if (id == null && state.station != null) app.radio.toggle()
+                val step = intent.getIntExtra("adim", 0)
+                val favorites = app.library.favoriteStations.value
+                if (step != 0 && favorites.isNotEmpty()) {
+                    val place = favorites.indexOfFirst { it.id == state.station?.id }
+                    app.radio.play(favorites[if (place < 0) 0 else (place + step).mod(favorites.size)])
+                } else if (id == null && state.station != null) app.radio.toggle()
                 else (app.library.favoriteStations.value.firstOrNull { it.id == id } ?: app.library.favoriteStations.value.firstOrNull())?.let(app.radio::play)
             } finally { waiting.finish() }
         }

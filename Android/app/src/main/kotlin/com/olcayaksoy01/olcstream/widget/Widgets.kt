@@ -36,6 +36,8 @@ sealed interface Press {
     data class Open(val place: String) : Press
     data class Station(val id: String) : Press
     data object Toggle : Press
+    /** Favorilerde önceki veya sonraki radyo. */
+    data class Skip(val step: Int) : Press
 }
 
 /** Çizilen resim ve basılabilen gözleri. Gözler `columns` sütunlu ızgaradır, üstte başlık varsa ızgara onun altında başlar. */
@@ -82,11 +84,12 @@ abstract class Widget : AppWidgetProvider() {
 
     private fun intent(context: Context, press: Press): PendingIntent {
         val flags = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
-        fun action(name: String, station: String? = null) = PendingIntent.getBroadcast(context, name.hashCode(), Intent(context, WidgetActions::class.java).setAction(name).putExtra("radyo", station), flags)
+        fun action(name: String, station: String? = null, step: Int = 0) = PendingIntent.getBroadcast(context, name.hashCode(), Intent(context, WidgetActions::class.java).setAction(name).putExtra("radyo", station).putExtra("adim", step), flags)
         return when (press) {
             is Press.Open -> PendingIntent.getActivity(context, press.place.hashCode(), Notifier.link(context, press.place), flags)
             is Press.Station -> action("radyo:${press.id}", press.id)
             Press.Toggle -> action("radyo")
+            is Press.Skip -> action("radyo-adim:${press.step}", step = press.step)
         }
     }
 
