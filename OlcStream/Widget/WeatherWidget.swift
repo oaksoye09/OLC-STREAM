@@ -417,16 +417,23 @@ struct WeatherWidgetView: View {
         case .accessoryRectangular where entry.lockForecast != nil && entry.details != nil:
             lockForecast
         case .accessoryRectangular:
-            HStack {
-                Image(systemName: lockFact?.symbol ?? "cloud.sun").font(.title2)
-                VStack(alignment: .leading) {
-                    Text(lockFact?.text ?? "–").font(.headline).minimumScaleFactor(0.8)
-                    if let title = lockFact?.title, !title.isEmpty { Text(title) }
-                    Text([entry.place ?? "Yerini seç", rainText].compactMap { $0 }.joined(separator: " · ")).foregroundStyle(.secondary)
+            // Simge ilk satırdadır, yanda durunca alttaki yazılara yer kalmıyordu.
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(spacing: 5) {
+                    Image(systemName: lockFact?.symbol ?? "cloud.sun")
+                    Text(lockFact?.text ?? "–")
                 }
-                Spacer(minLength: 0)
+                .font(.headline)
+                if let title = lockFact?.title, !title.isEmpty { Text(title) }
+                ViewThatFits(in: .horizontal) {
+                    Text([entry.place ?? "Yerini seç", rainText].compactMap { $0 }.joined(separator: " · "))
+                    Text(entry.place ?? "Yerini seç")
+                }
+                .foregroundStyle(.secondary)
             }
             .lineLimit(1)
+            .minimumScaleFactor(0.7)
+            .frame(maxWidth: .infinity, alignment: .leading)
         case .systemMedium, .systemLarge: wide
         default: if entry.small == .forecast, entry.details != nil { wide } else { small }
         }
