@@ -191,14 +191,22 @@ struct MixCarousel<Item: Identifiable, Accessory: View, Card: View>: View where 
 
     private func waitForTurn(from current: String?, in ids: [String]) async {
         guard isActive, !rests, !isStaying, ids.count > 1 else { return }
-        if chosenSeconds > 0, waitsForPlayback {
+        if chosenSeconds != CardDuration.automatic, waitsForPlayback {
             // Açılmayan yayının önünde 8 saniyeden çok beklenmez.
             for _ in 0..<80 {
                 if started == current { break }
                 guard (try? await Task.sleep(for: .milliseconds(100))) != nil else { return }
             }
         }
-        let wait: Duration = chosenSeconds > 0 ? .seconds(chosenSeconds) : pause
+        if chosenSeconds == CardDuration.untilSongEnds, waitsForPlayback {
+            guard await RadioPlayer.shared.waitForSongEnd() else { return }
+            return advance(from: current, in: ids)
+        }
+        let wait: Duration = switch chosenSeconds {
+        case CardDuration.random: .seconds(RadioTour.randomSeconds())
+        case 1...: .seconds(chosenSeconds)
+        default: pause
+        }
         guard (try? await Task.sleep(for: wait)) != nil else { return }
         advance(from: current, in: ids)
     }
@@ -364,12 +372,23 @@ enum CardDuration {
     static let automatic = 0
     /// Kartlar bu bölümde kendiliğinden değişmez.
     static let off = -1
+    /// Yalnızca radyoda, widget'takiyle aynı: her radyoya listedeki sürelerden rastgele biri.
+    static let random = -2
+    /// Yalnızca radyoda: çalan şarkı bitince geçilir.
+    static let untilSongEnds = -3
     static let choices = [5, 10, 20, 30, 45, 60, 120, 180, 300, 600, 1800, 2700, 3600, 7200, 10800, 14400, 18000]
 
-    static func title(_ seconds: Int) -> String {
+    static func options(in section: CardSection) -> [Int] {
+        [off, automatic] + (section == .radio ? [random, untilSongEnds] : []) + choices
+    }
+
+    static func title(_ seconds: Int, in section: CardSection) -> String {
         switch seconds {
         case off: "Kapalı"
-        case automatic: "Otomatik"
+        // Radyoda iki otomatik daha var, karışmasın.
+        case automatic: section == .radio ? "Standart" : "Otomatik"
+        case random: "Otomatik (rastgele)"
+        case untilSongEnds: "Otomatik (şarkı bitince)"
         case 3600...: "\(seconds / 3600) saat"
         case 60...: "\(seconds / 60) dakika"
         default: "\(seconds) saniye"
@@ -394,10 +413,12 @@ enum CardDuration {
     }
 
     static func isOff(in section: CardSection) -> Bool { chosen(in: section) == off }
+    static func endsWithSong(in section: CardSection) -> Bool { chosen(in: section) == untilSongEnds }
 
     /// Kullanıcı bu bölüme süre seçmediyse `standard`.
     static func seconds(in section: CardSection, or standard: Double) -> Double {
         let chosen = chosen(in: section)
+        if chosen == random { return RadioTour.randomSeconds() }
         return chosen > 0 ? Double(chosen) : standard
     }
 }
@@ -452,9 +473,9 @@ struct DurationMenu: View {
     var body: some View {
         Menu {
             // Süre listesi uzun, ayrı menüde durur.
-            Menu("Geçiş süresi: \(CardDuration.title(durations[cards]))", systemImage: "timer") {
+            Menu("Geçiş süresi: \(CardDuration.title(durations[cards], in: cards))", systemImage: "timer") {
                 Picker("Geçiş süresi", selection: $durations[cards]) {
-                    ForEach([CardDuration.off, CardDuration.automatic] + CardDuration.choices, id: \.self) { Text(CardDuration.title($0)).tag($0) }
+                    ForEach(CardDuration.options(in: cards), id: \.self) { Text(CardDuration.title($0, in: cards)).tag($0) }
                 }
                 .pickerStyle(.inline)
                 .labelsHidden()
@@ -472,7 +493,7 @@ struct DurationMenu: View {
         // Menüdeki seçim listeleri de içeride anahtardır.
         .toggleStyle(.automatic)
         .glassButton(isLit: durations[cards] != CardDuration.automatic)
-        .accessibilityValue(CardDuration.title(durations[cards]))
+        .accessibilityValue(CardDuration.title(durations[cards], in: cards))
     }
 }
 
