@@ -288,7 +288,7 @@ def screen_steps():
         if name == "Sahne": shot("ekran-secim")
         back(); back(); back()
         tap("^Canlı$"); find("^Deneme (Spor|1)", 10); time.sleep(3); shot("ekran-canli-" + name); alive("canlı " + name)
-        tap("^Film$"); find("^Film \\d|^Deneme Filmi|^Bugün eklendi", 10); time.sleep(3); shot("ekran-film-" + name); alive("film " + name); print("✓ ekran tasarımı:", name)
+        tap("^Film$"); find("^Film \\d|^Deneme Filmi|^Bugün eklendi|^Film serileri", 10); time.sleep(3); shot("ekran-film-" + name); alive("film " + name); print("✓ ekran tasarımı:", name)
 
 
 def weather_steps():
@@ -622,8 +622,11 @@ def screens_open():
         go(DOWN, "^Görünüm", 40); press(OK); time.sleep(1.5); go(DOWN, "Ekran tasarımı", 30); press(OK); time.sleep(1.5)
         for _ in range(3):
             if re.search(f"(^|\\W){name}", focused()): break
-            try: go(RIGHT, f"(^|\\W){name}", 5); break
+            try: go(RIGHT, f"(^|\\W){name}", 3); break
+            except AssertionError: pass
+            try: go(LEFT, f"(^|\\W){name}", 3); break
             except AssertionError: press(DOWN)
+        assert re.search(f"(^|\\W){name}", focused()), f"tasarım seçilemedi: {name}, kumanda: {focused()}"
         press(OK); restart(); on("."); go(LEFT, "^Ana sayfa", 8); go(DOWN, "^Canlı"); press(OK); time.sleep(4)
         print("✓ ekran tasarımı:", name, "→", on(".")); shot("tv-ekran-canli-" + name); press(DOWN, DOWN); shot("tv-ekran-canli2-" + name); alive("canlı " + name)
         go(LEFT, "^Canlı", 8); go(DOWN, "^Film"); time.sleep(1); press(OK); time.sleep(3); print("  film:", on(".")); shot("tv-ekran-film-" + name); press(DOWN, DOWN); time.sleep(1); shot("tv-ekran-film2-" + name); alive("film " + name)
