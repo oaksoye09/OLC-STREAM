@@ -16,6 +16,9 @@ import com.olcayaksoy01.olcstream.core.CameraRegion
 import com.olcayaksoy01.olcstream.core.MediaItem
 import com.olcayaksoy01.olcstream.core.MediaKind
 import com.olcayaksoy01.olcstream.core.OfficialChannel
+import com.olcayaksoy01.olcstream.core.Platform
+import com.olcayaksoy01.olcstream.core.TitleInfo
+import com.olcayaksoy01.olcstream.core.TitleShelf
 import com.olcayaksoy01.olcstream.core.SportsMatch
 import com.olcayaksoy01.olcstream.core.TrafficCamera
 import com.olcayaksoy01.olcstream.core.WebVideo
@@ -52,6 +55,14 @@ sealed interface Page {
     data class Series(val kind: MediaKind, val id: String, val title: String) : Page
     data class Arrange(val section: String) : Page
     data object Guide : Page
+    data class Actor(val name: String) : Page
+    data class Info(val title: TitleInfo) : Page
+    data class InfoShelf(val shelf: TitleShelf) : Page
+    data class PlatformPage(val platform: Platform) : Page
+    data object Stats : Page
+    data object Trakt : Page
+    data object TitleSettings : Page
+    data object HomeRows : Page
     data object ChildSettings : Page
     data object Search : Page
     data object Settings : Page

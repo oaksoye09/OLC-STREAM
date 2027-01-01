@@ -58,6 +58,10 @@ data class Progress(
     val isFinished get() = duration > 0 && position > duration * 0.95
 }
 
+@Serializable
+private data class Mark(val key: String, val at: Long)
+fun markKey(item: MediaItem, season: Int?, episode: Int?) = if (episode == null) item.id else "${item.id}#${season}x$episode"
+
 enum class PlayerChoice(val title: String) { Automatic("Otomatik"), Exo("ExoPlayer"), Vlc("VLC") }
 enum class ThemeMode(val title: String) { System("Cihazdaki gibi"), Light("Açık"), Dark("Koyu") }
 
@@ -136,6 +140,9 @@ class Library private constructor(context: Context) {
     val recentChannels: StateFlow<List<MediaItem>> = mutableRecents
     private val mutableProgress = MutableStateFlow<List<Progress>>(emptyList())
     val progress: StateFlow<List<Progress>> = mutableProgress
+    private val mutableMarks = MutableStateFlow<Map<String, Long>>(emptyMap())
+    /** İzlenmiş film ve bölümler, zamanlarıyla. Anahtar `markKey`. */
+    val marks: StateFlow<Map<String, Long>> = mutableMarks
     private val mutableStations = MutableStateFlow<List<RadioStation>>(emptyList())
     val favoriteStations: StateFlow<List<RadioStation>> = mutableStations
     private val mutableSettings = MutableStateFlow(readSettings())
@@ -155,6 +162,7 @@ class Library private constructor(context: Context) {
         mutableRecents.value = readList("sonKanallar", MediaItem.serializer())
         mutableProgress.value = readList("ilerleme", Progress.serializer())
         mutableStations.value = readList("radyolar", RadioStation.serializer())
+        mutableMarks.value = readList("izlenenler", Mark.serializer()).associate { it.key to it.at }
         scope.launch {
             withContext(Dispatchers.IO) {
                 val stored = vault.read()?.let { decode(it, ListSerializer(Account.serializer())) }.orEmpty()
@@ -224,6 +232,9 @@ class Library private constructor(context: Context) {
             ?.let { radios -> mutableStations.update { old -> (old + radios).distinctBy { it.id } } }
         saveHistory()
 
+        mutableMarks.update { old -> backup.marks.filter { it.duration > 0 && it.position >= it.duration * 0.93 }.mapNotNull { mark -> here(mark.item)?.let { markKey(it, mark.season, mark.episode) to mark.watchedAt } }.toMap() + old }
+        saveHistory()
+
         val modes = (backup.settings["kanalSiralari"] as? Map<*, *>).orEmpty().entries.mapNotNull { (section, mode) ->
             val chosen = when (mode) { "own" -> OrderMode.Own; "accounts" -> OrderMode.Accounts; "mixed" -> OrderMode.Mixed; else -> return@mapNotNull null }
             // Ortak kategorilerin kimliği iPhone'da Türkçe adıdır.
@@ -254,7 +265,8 @@ class Library private constructor(context: Context) {
 
     /** Jellyfin, Plex, Stalker ve eklentilerin açık oturumları. Hesap değişince yenisi kurulur. */
     private val servers = java.util.concurrent.ConcurrentHashMap<Account, MediaServer>()
-    fun server(account: String): MediaServer? = account(account)?.takeIf { it.type != null }?.let { found -> servers.getOrPut(found.copy(isHidden = false, name = "")) { MediaServer.open(found)!! } }
+    fun server(account: String): MediaServer? = account(account)?.let(::server)
+    private fun server(account: Account): MediaServer? = if (account.type == null) null else servers.getOrPut(account.copy(isHidden = false, name = "")) { MediaServer.open(account)!! }
 
     fun account(id: String): Account? = mutableAccounts.value.firstOrNull { it.id == id }
 
@@ -303,7 +315,7 @@ class Library private constructor(context: Context) {
             return@withContext
         }
         val client = if (account.type == null) Xtream(account) else null
-        val server = server(account.id)
+        val server = server(account)
         // Sunucular aynı hesaptan gelen eş zamanlı istekleri sınırlayabilir, listeler sırayla alınır.
         var failure: SourceException? = null
         var succeeded = 0
@@ -381,6 +393,14 @@ class Library private constructor(context: Context) {
 
     fun watched(entry: Progress) {
         mutableProgress.update { list -> (listOf(entry) + list.filter { it.item.id != entry.item.id }).take(200) }
+        if (entry.isFinished) mutableMarks.update { it + (markKey(entry.item, entry.season, entry.episode) to entry.watchedAt) }
+        saveHistory()
+    }
+
+    fun mark(item: MediaItem, season: Int?, episode: Int?, isWatched: Boolean, at: Long = System.currentTimeMillis()) {
+        val key = markKey(item, season, episode)
+        if ((key in mutableMarks.value) == isWatched) return
+        mutableMarks.update { if (isWatched) it + (key to at) else it - key }
         saveHistory()
     }
 
@@ -398,6 +418,7 @@ class Library private constructor(context: Context) {
                 writeList("sonKanallar", MediaItem.serializer(), mutableRecents.value)
                 writeList("ilerleme", Progress.serializer(), mutableProgress.value)
                 writeList("radyolar", RadioStation.serializer(), mutableStations.value)
+                writeList("izlenenler", Mark.serializer(), mutableMarks.value.map { Mark(it.key, it.value) })
             }
         }
     }

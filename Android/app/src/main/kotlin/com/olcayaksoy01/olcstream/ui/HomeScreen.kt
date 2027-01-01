@@ -1,5 +1,5 @@
 package com.olcayaksoy01.olcstream.ui
-
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,14 +26,19 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.olcayaksoy01.olcstream.OlcStreamApp
+import com.olcayaksoy01.olcstream.core.AccountType
+import com.olcayaksoy01.olcstream.core.HomeRow
 import com.olcayaksoy01.olcstream.core.MediaItem
 import com.olcayaksoy01.olcstream.core.MediaKind
+import com.olcayaksoy01.olcstream.core.Platform
+import com.olcayaksoy01.olcstream.core.TitleShelf
 
 @Composable
 fun HomeScreen(app: OlcStreamApp, navigator: Navigator) {
@@ -49,6 +54,31 @@ fun HomeScreen(app: OlcStreamApp, navigator: Navigator) {
     val recents by library.recentChannels.collectAsStateWithLifecycle()
     val progress by library.progress.collectAsStateWithLifecycle()
     val unfinished = remember(progress) { progress.filter { !it.isFinished || it.episode != null }.take(20) }
+    val rows by app.extras.rows.collectAsStateWithLifecycle()
+    val hidden by app.extras.hiddenRows.collectAsStateWithLifecycle()
+    val titles by app.extras.titles.collectAsStateWithLifecycle()
+    val order = remember(rows) { HomeRow.all(rows) }
+    val platforms = remember(movies, series) { (movies.sections + series.sections).flatMap { Platform.all(it.title) }.distinct().sortedBy { it.ordinal } }
+    // Her gün listenin başka bir yerinden başlar.
+    val picks = remember(movies, series) {
+        val day = java.time.LocalDate.now().toEpochDay().toInt()
+        fun turned(list: List<MediaItem>) = list.filter { it.artwork != null }.let { found -> if (found.isEmpty()) found else (day * 4 % found.size).let { found.drop(it) + found.take(it) } }.take(12)
+        val (films, shows) = turned(movies.newest) to turned(series.newest)
+        (0 until 12).flatMap { listOfNotNull(films.getOrNull(it), shows.getOrNull(it)) }
+    }
+    /** Kumandanın başladığı satır. */
+    val start = order.firstOrNull { row ->
+        row !in hidden && when (row) {
+            HomeRow.Featured.name -> picks.isNotEmpty()
+            HomeRow.Continue.name -> unfinished.isNotEmpty()
+            HomeRow.Recents.name -> recents.isNotEmpty()
+            HomeRow.FavoriteChannels.name -> favorites.any { it.kind == MediaKind.Live }
+            HomeRow.Favorites.name -> favorites.any { it.kind != MediaKind.Live }
+            HomeRow.NewestMovies.name -> movies.newest.isNotEmpty()
+            HomeRow.NewestSeries.name -> series.newest.isNotEmpty()
+            else -> false
+        }
+    }
 
     Column(Modifier.fillMaxSize()) {
         TopBar("Ana sayfa") {
@@ -71,30 +101,49 @@ fun HomeScreen(app: OlcStreamApp, navigator: Navigator) {
                     }
                 }
             }
-            if (unfinished.isNotEmpty()) item("devam") {
-                Column {
-                    ShelfTitle("İzlemeye devam et")
-                    LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        itemsIndexed(unfinished, key = { _, entry -> entry.item.id }) { index, entry ->
-                            Poster(
-                                entry.item, Modifier.width(128.dp), entry.fraction, entry.episode?.let { "${entry.season}. sezon $it. bölüm" } ?: "${clock(entry.duration - entry.position)} kaldı",
-                                onLongClick = { library.forget(entry) }, first = index == 0) { navigator.open(entry.item) }
+            for (row in order) if (row !in hidden) when (row) {
+                HomeRow.Featured.name -> if (picks.isNotEmpty()) item(row) { PosterShelf(HomeRow.Featured.title, picks, { navigator.open(Page.Discover(DiscoverPlace.Suggestions)) }, row == start, navigator::open) }
+                HomeRow.Platforms.name -> if (platforms.isNotEmpty()) item(row) {
+                    Column {
+                        ShelfTitle(HomeRow.Platforms.title)
+                        LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            itemsIndexed(platforms, key = { _, it -> it.name }) { _, platform ->
+                                Box(Modifier.width(132.dp).height(74.dp).clip(CardShape).background(MaterialTheme.colorScheme.surfaceContainerHigh).tap { navigator.open(Page.PlatformPage(platform)) }, Alignment.Center) { Text(platform.title, fontSize = 17.sp, fontWeight = FontWeight.Bold) }
+                            }
                         }
                     }
                 }
+                HomeRow.Continue.name -> if (unfinished.isNotEmpty()) item("devam") {
+                    Column {
+                        ShelfTitle("İzlemeye devam et")
+                        LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            itemsIndexed(unfinished, key = { _, entry -> entry.item.id }) { index, entry ->
+                                Poster(
+                                    entry.item, Modifier.width(128.dp), entry.fraction, entry.episode?.let { "${entry.season}. sezon $it. bölüm" } ?: "${clock(entry.duration - entry.position)} kaldı",
+                                    onLongClick = { library.forget(entry) }, first = row == start && index == 0) { navigator.open(entry.item) }
+                            }
+                        }
+                    }
+                }
+                HomeRow.Recents.name -> if (recents.isNotEmpty()) item("son") { ChannelShelf("Son izlenen kanallar", recents.take(15), row == start, onOpen = navigator::open) }
+                HomeRow.FavoriteChannels.name -> favorites.filter { it.kind == MediaKind.Live }.let { channels -> if (channels.isNotEmpty()) item("favoriKanal") { ChannelShelf("Favori kanallar", channels, row == start, onOpen = navigator::open) } }
+                HomeRow.Favorites.name -> favorites.filter { it.kind != MediaKind.Live }.let { titles ->
+                    if (titles.isNotEmpty()) item("favoriler") { PosterShelf("Favoriler", titles, { navigator.open(Page.Shelf(MediaKind.Movie, ShelfKind.Favorites, "", "Favoriler")) }, row == start, navigator::open) }
+                }
+                HomeRow.NewestMovies.name -> item("yeniFilm") { PosterShelf("Yeni eklenen filmler", movies.newest, { navigator.open(Page.Shelf(MediaKind.Movie, ShelfKind.Newest, "", "Yeni eklenen filmler")) }, row == start, navigator::open) }
+                HomeRow.NewestSeries.name -> item("yeniDizi") { PosterShelf("Yeni eklenen diziler", series.newest, { navigator.open(Page.Shelf(MediaKind.Series, ShelfKind.Newest, "", "Yeni eklenen diziler")) }, row == start, navigator::open) }
+                HomeRow.Genres.name -> for (genre in movies.genres.take(8)) item("tur${genre.id}") {
+                    PosterShelf(genre.title, genre.items, { navigator.open(Page.Shelf(MediaKind.Movie, ShelfKind.Genre, genre.id, genre.title)) }, onOpen = navigator::open)
+                }
+                else -> {
+                    val kind = MediaKind.entries.firstOrNull { it.name == row.substringBefore(':') }
+                    val section = kind?.let { mapOf(MediaKind.Live to live, MediaKind.Movie to movies, MediaKind.Series to series).getValue(it) }?.sections?.firstOrNull { it.id == row.substringAfter(':') }
+                    if (kind == MediaKind.Live && section != null) item(row) { ChannelShelf(section.title, section.items.take(15), row == start, onOpen = navigator::open) }
+                    else if (kind != null && section != null) item(row) { PosterShelf(section.title, section.items, { navigator.open(Page.Shelf(kind, ShelfKind.Category, section.id, section.title)) }, row == start, navigator::open) }
+                }
             }
-            if (recents.isNotEmpty()) item("son") { ChannelShelf("Son izlenen kanallar", recents.take(15), unfinished.isEmpty(), onOpen = navigator::open) }
-            val channels = favorites.filter { it.kind == MediaKind.Live }
-            if (channels.isNotEmpty()) item("favoriKanal") { ChannelShelf("Favori kanallar", channels, false, onOpen = navigator::open) }
-            val titles = favorites.filter { it.kind != MediaKind.Live }
-            if (titles.isNotEmpty()) item("favoriler") {
-                PosterShelf("Favoriler", titles, { navigator.open(Page.Shelf(MediaKind.Movie, ShelfKind.Favorites, "", "Favoriler")) }, onOpen = navigator::open)
-            }
-            item("yeniFilm") { PosterShelf("Yeni eklenen filmler", movies.newest, { navigator.open(Page.Shelf(MediaKind.Movie, ShelfKind.Newest, "", "Yeni eklenen filmler")) }, unfinished.isEmpty() && recents.isEmpty(), navigator::open) }
-            item("yeniDizi") { PosterShelf("Yeni eklenen diziler", series.newest, { navigator.open(Page.Shelf(MediaKind.Series, ShelfKind.Newest, "", "Yeni eklenen diziler")) }, onOpen = navigator::open) }
-            for (genre in movies.genres.take(8)) item("tur${genre.id}") {
-                PosterShelf(genre.title, genre.items, { navigator.open(Page.Shelf(MediaKind.Movie, ShelfKind.Genre, genre.id, genre.title)) }, onOpen = navigator::open)
-            }
+            // Tanıtım sıraları yalnızca açık bir eklenti veya TMDB anahtarı varken eklenir, içerik yoksa karşılıksız kalırlar.
+            if (titles.hasKey || accounts.any { it.type == AccountType.Addon && !it.isHidden }) for (shelf in TitleShelf.all(titles.hasKey, java.time.LocalDate.now().year)) item("tanitim" + shelf.id) { InfoRow(app, navigator, shelf) }
         }
     }
 }

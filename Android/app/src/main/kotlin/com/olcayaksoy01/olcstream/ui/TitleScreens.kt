@@ -1,6 +1,4 @@
 package com.olcayaksoy01.olcstream.ui
-
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,6 +16,7 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -42,8 +41,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.layout
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -56,6 +55,10 @@ import com.olcayaksoy01.olcstream.core.MediaItem
 import com.olcayaksoy01.olcstream.core.MediaKind
 import com.olcayaksoy01.olcstream.core.ProviderTitle
 import com.olcayaksoy01.olcstream.core.SourceException
+import com.olcayaksoy01.olcstream.core.TitleInfo
+import com.olcayaksoy01.olcstream.core.WebVideo
+import com.olcayaksoy01.olcstream.core.WebVideoList
+import com.olcayaksoy01.olcstream.data.markKey
 
 /** Film ve dizi sekmeleri: türler, ardından hesapların kategorileri, sağda sayılarıyla sade satırlar. */
 @Composable
@@ -130,6 +133,18 @@ fun TitleScreen(app: OlcStreamApp, navigator: Navigator, item: MediaItem) {
     LaunchedEffect(shown.id) {
         try { details = library.details(shown) } catch (error: SourceException) { problem = error.message; details = Details() }
     }
+    val marks by library.marks.collectAsStateWithLifecycle()
+    val titles by app.extras.titles.collectAsStateWithLifecycle()
+    var info by remember(item.name) { mutableStateOf<TitleInfo?>(null) }
+    var turkishPlot by remember(item.name) { mutableStateOf<String?>(null) }
+    LaunchedEffect(item.name, titles) { info = titles.info(item); info?.let { turkishPlot = titles.turkishPlot(it) } }
+    LaunchedEffect(shown.id) { app.extras.readTrakt(shown) }
+    fun isWatched(episode: Episode?) = variants.any { markKey(it, episode?.season, episode?.number) in marks }
+    fun toggle(episode: Episode?) {
+        val watched = isWatched(episode)
+        if (watched) for (variant in variants) app.library.mark(variant, episode?.season, episode?.number, false)
+        app.extras.mark(shown, episode?.season, episode?.number, !watched)
+    }
     val entry = progress.firstOrNull { entry -> variants.any { it.id == entry.item.id } }
     val isFavorite = favorites.any { favorite -> variants.any { it.id == favorite.id } }
     val seasons = details?.seasons.orEmpty()
@@ -166,7 +181,8 @@ fun TitleScreen(app: OlcStreamApp, navigator: Navigator, item: MediaItem) {
                             title.year?.toString() ?: details?.releaseDate?.take(4), details?.duration?.takeIf { it != "00:00:00" && !isSeries },
                             seasons.size.takeIf { it > 0 }?.let { "$it sezon" }, shown.quality?.label)
                         if (facts.isNotEmpty()) Text(facts.joinToString("  ·  "), fontSize = 14.sp)
-                        (details?.genre ?: item.genre)?.let { Text(it, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                        info?.rating?.let { Rating(it) }
+                        (details?.genre ?: item.genre ?: info?.genres)?.let { Text(it, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                         Text(variants.mapNotNull { library.account(it.account)?.name }.distinct().joinToString(", "), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
@@ -182,12 +198,20 @@ fun TitleScreen(app: OlcStreamApp, navigator: Navigator, item: MediaItem) {
                         val start = entry?.takeIf { !it.isFinished }?.position ?: 0
                         PlayButton(if (start > 0) "Devam et (${clock(start)})" else "Oynat") { app.playback.playMovie(item, start) }
                         if (start > 0) OutlinedButton({ app.playback.playMovie(item) }, Modifier.fillMaxWidth().tvFocus(RoundedCornerShape(50))) { Text("Baştan başlat") }
+                        val isSeen = isWatched(null)
+                        OutlinedButton({ toggle(null) }, Modifier.fillMaxWidth().tvFocus(RoundedCornerShape(50))) { Text(if (isSeen) "İzlendi işaretini kaldır" else "İzlendi olarak işaretle") }
+                    }
+                    info?.trailer?.let { trailer ->
+                        OutlinedButton({ val video = WebVideo(trailer, "Fragman: ${title.name}"); navigator.video = video to WebVideoList("Fragman", listOf(video)) }, Modifier.fillMaxWidth().tvFocus(RoundedCornerShape(50))) { Text("Fragman") }
                     }
                 }
             }
-            details?.plot?.let { item("konu") { Text(it, fontSize = 15.sp, lineHeight = 21.sp) } }
-            val people = listOfNotNull(details?.director?.let { "Yönetmen: $it" }, details?.cast?.let { "Oyuncular: $it" })
-            if (people.isNotEmpty()) item("kisiler") { Text(people.joinToString("\n"), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            (details?.plot ?: turkishPlot ?: info?.plot)?.let { item("konu") { Text(it, fontSize = 15.sp, lineHeight = 21.sp) } }
+            (info?.directors?.joinToString()?.ifEmpty { null } ?: details?.director)?.let { item("yonetmen") { Text("Yönetmen: $it", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) } }
+            // Hesabın listesi genellikle daha uzundur.
+            val own = details?.cast.orEmpty().split(',', '/', '|').map { it.trim() }.filter { it.isNotEmpty() }
+            val cast = (if (own.size >= info?.cast.orEmpty().size) own else info!!.cast).distinct().take(15)
+            if (cast.isNotEmpty() && !isSeries) item("oyuncular") { Box(Modifier.bleed(16.dp)) { CastRow(app, navigator, cast) } }
             problem?.let { item("sorun") { Text(it, color = MaterialTheme.colorScheme.error) } }
             if (details == null) item("bekle") { Box(Modifier.fillMaxWidth().padding(24.dp), Alignment.Center) { CircularProgressIndicator() } }
             if (isSeries) {
@@ -203,16 +227,19 @@ fun TitleScreen(app: OlcStreamApp, navigator: Navigator, item: MediaItem) {
                 }
                 items(shownSeason?.episodes.orEmpty(), key = { "bolum" + it.id }) { episode ->
                     val own = entry?.takeIf { it.season == episode.season && it.episode == episode.number }
-                    FramedCard(isSelected = own != null, onClick = { details?.let { app.playback.playEpisode(shown, it, episode, startOf(episode)) } }) {
+                    val isSeen = own?.isFinished == true || isWatched(episode)
+                    FramedCard(isSelected = own != null, onLongClick = { toggle(episode) }, onClick = { details?.let { app.playback.playEpisode(shown, it, episode, startOf(episode)) } }) {
                         Text("${episode.number}", Modifier.width(28.dp), fontSize = 17.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                             Text(episode.title, maxLines = 2, overflow = TextOverflow.Ellipsis)
                             (episode.plot ?: episode.duration)?.let { Text(it, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                             if (own != null && !own.isFinished) LinearProgressIndicator({ own.fraction }, Modifier.fillMaxWidth().height(3.dp), drawStopIndicator = {})
                         }
-                        Icon(if (own?.isFinished == true) Icons.Rounded.CheckCircle else Icons.Rounded.PlayArrow, null, tint = MaterialTheme.colorScheme.primary)
+                        Icon(if (isSeen) Icons.Rounded.CheckCircle else Icons.Rounded.PlayArrow, null, tint = MaterialTheme.colorScheme.primary)
                     }
                 }
+                if (shownSeason != null) item("isaret") { Hint("Bölüme basılı tutunca izlendi işareti konur ya da kalkar.") }
+                if (cast.isNotEmpty()) item("oyuncular") { Box(Modifier.bleed(16.dp)) { CastRow(app, navigator, cast) } }
             }
         }
     }

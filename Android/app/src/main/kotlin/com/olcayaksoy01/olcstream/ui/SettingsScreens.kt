@@ -92,7 +92,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 @Composable
-private fun SettingsPage(title: String, navigator: Navigator, content: @Composable ColumnScope.() -> Unit) {
+fun SettingsPage(title: String, navigator: Navigator, content: @Composable ColumnScope.() -> Unit) {
     Column(Modifier.fillMaxSize().imePadding()) {
         TopBar(title, navigator::back)
         Column(
@@ -144,6 +144,9 @@ fun SettingsScreen(app: OlcStreamApp, navigator: Navigator) {
 
         CountRow("Spor: takımlar ve ligler", null) { navigator.open(Page.SportsSettings) }
         CountRow("Hava durumu", null) { navigator.open(Page.WeatherSettings) }
+        CountRow("Film bilgileri (TMDB)", null) { navigator.open(Page.TitleSettings) }
+        CountRow("Trakt", null) { navigator.open(Page.Trakt) }
+        CountRow("Ana sayfa düzeni", null) { navigator.open(Page.HomeRows) }
         CountRow("Çocuk modu", null) { navigator.open(Page.ChildSettings) }
 
         ListTitle("Görünüm")
@@ -177,7 +180,7 @@ fun SettingsScreen(app: OlcStreamApp, navigator: Navigator) {
 }
 
 @Composable
-private fun Field(value: String, change: (String) -> Unit, label: String, type: KeyboardType = KeyboardType.Text, placeholder: String? = null, onDone: (() -> Unit)? = null) {
+fun Field(value: String, change: (String) -> Unit, label: String, type: KeyboardType = KeyboardType.Text, placeholder: String? = null, onDone: (() -> Unit)? = null) {
     OutlinedTextField(
         value, change, Modifier.fillMaxWidth().leavesWithArrows(), label = { Text(label) }, placeholder = placeholder?.let { { Text(it) } }, singleLine = true, shape = CardShape,
         keyboardOptions = KeyboardOptions(KeyboardCapitalization.None, false, type, if (onDone == null) ImeAction.Next else ImeAction.Done),
@@ -389,7 +392,7 @@ fun ImportScreen(app: OlcStreamApp, navigator: Navigator) {
         app.library.scope.launch {
             message = try {
                 val backup = withContext(Dispatchers.Default) { PhoneBackup.open(file, password) }
-                val added = app.library.restore(backup).also { app.weather.restore(backup.settings); app.sports.restore(backup.settings) }
+                val added = app.library.restore(backup).also { app.weather.restore(backup.settings); app.sports.restore(backup.settings); app.extras.restore(backup.settings) }
                 password = ""
                 listOfNotNull(
                     "Yedek yüklendi.", if (added > 0) "$added hesap eklendi." else "Hesapların zaten ekliydi.",
@@ -432,7 +435,7 @@ fun ImportScreen(app: OlcStreamApp, navigator: Navigator) {
 }
 
 @Composable
-private fun QrCode(text: String, modifier: Modifier) {
+fun QrCode(text: String, modifier: Modifier) {
     val matrix = remember(text) { QRCodeWriter().encode(text, BarcodeFormat.QR_CODE, 0, 0, mapOf(EncodeHintType.MARGIN to 2)) }
     Canvas(modifier.background(Color.White)) {
         val cell = size.width / matrix.width

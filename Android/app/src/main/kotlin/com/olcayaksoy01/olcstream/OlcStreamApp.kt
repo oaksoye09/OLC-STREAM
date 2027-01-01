@@ -10,6 +10,7 @@ import coil3.request.crossfade
 import com.olcayaksoy01.olcstream.core.FreeContent
 import com.olcayaksoy01.olcstream.core.Http
 import com.olcayaksoy01.olcstream.core.Plex
+import com.olcayaksoy01.olcstream.data.Extras
 import com.olcayaksoy01.olcstream.data.Library
 import com.olcayaksoy01.olcstream.data.SportsStore
 import com.olcayaksoy01.olcstream.data.WeatherStore
@@ -26,9 +27,12 @@ class OlcStreamApp : Application(), SingletonImageLoader.Factory {
     }
     val weather by lazy { WeatherStore(this, MainScope()) }
     val sports by lazy { SportsStore(this, library, MainScope()) }
+    val extras by lazy { Extras(this, library) }
     val playback by lazy {
         Playback(this, library).also { playback ->
             playback.onStart = { radio.stop() }
+            playback.onWatch = extras::watching
+            playback.onStop = extras::stopped
             radio.onStart = { playback.stop() }
         }
     }

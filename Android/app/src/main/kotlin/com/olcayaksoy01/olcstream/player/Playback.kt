@@ -58,6 +58,9 @@ class Playback(private val context: Context, private val library: Library) {
 
     /** Görüntülü yayın başlarken radyo susar. */
     var onStart: () -> Unit = {}
+    /** Oynarken on saniyede bir. */
+    var onWatch: (PlayState, Long, Long) -> Unit = { _, _, _ -> }
+    var onStop: () -> Unit = {}
 
     private var exo: ExoEngine? = null
     private var vlc: VlcEngine? = null
@@ -325,6 +328,7 @@ class Playback(private val context: Context, private val library: Library) {
 
     fun stop() {
         saveProgress()
+        onStop()
         ticking?.cancel()
         opening?.cancel()
         val closing = engine
@@ -394,6 +398,7 @@ class Playback(private val context: Context, private val library: Library) {
                     if (size.isNotEmpty()) mutableState.update { it.copy(resolution = size) }
                 }
                 if (++ticks % 20 == 0) saveProgress()
+                if (ticks % 20 == 0 && state.value.status == Status.Playing) onWatch(state.value, mutableTime.value.first, mutableTime.value.second)
                 val limit = if (state.value.isLive) 12_000 else 30_000
                 if (waitingSince > 0 && now() - waitingSince > limit) {
                     waitingSince = now()
