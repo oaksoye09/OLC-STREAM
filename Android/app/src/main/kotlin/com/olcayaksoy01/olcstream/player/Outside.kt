@@ -24,6 +24,8 @@ class Outside(private val context: Context, private val library: Library) {
         return packages.queryIntentActivities(Intent(Intent.ACTION_VIEW).setDataAndType(Uri.parse(address), "video/*"), 0)
             .filter { it.activityInfo.packageName != context.packageName && it.activityInfo.exported }.distinctBy { it.activityInfo.packageName }
             .map { Player(it.activityInfo.packageName, it.activityInfo.name, "${it.loadLabel(packages)}") }
+            // Sıra telefondan telefona değişmesin: VLC, Just Player, sonra ötekiler.
+            .sortedWith(compareBy({ order.indexOf(it.app).let { place -> if (place < 0) order.size else place } }, { it.name }))
     }
 
     /** `watching`: film veya bölüm, kaldığı yerle. Canlı yayında boştur. */
@@ -50,6 +52,7 @@ class Outside(private val context: Context, private val library: Library) {
 
     companion object {
         private const val VLC = "org.videolan.vlc"
+        private val order = listOf(VLC, "com.brouken.player")
         /** Önce bu uygulama, açamazsa yüklü oynatıcı. */
         const val AUTOMATIC = "otomatik"
 
