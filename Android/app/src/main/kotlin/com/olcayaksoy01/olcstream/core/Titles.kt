@@ -133,6 +133,8 @@ class Tmdb(private val key: String, private val fetcher: Fetcher = Http) {
             .sortedByDescending { it.integer("vote_count") ?: 0 }.mapNotNull { read(it, if (it.text("media_type") == "tv") MediaKind.Series else MediaKind.Movie) }.distinctBy { it.kind to it.id }
     }
 
+    suspend fun scenes(id: Int, kind: MediaKind): List<String> = get("${type(kind)}/$id/images", "include_image_language" to "null")["backdrops"].objects().mapNotNull { it.text("file_path") }.map { "https://image.tmdb.org/t/p/w780$it" }
+
     suspend fun imdbId(id: Int, kind: MediaKind) = get("${type(kind)}/$id/external_ids").text("imdb_id")?.takeIf { it.startsWith("tt") }
     suspend fun plot(id: Int, kind: MediaKind) = get("${type(kind)}/$id", "language" to "tr-TR").text("overview")
 }
@@ -207,6 +209,9 @@ class TitleCatalog(key: String, fetcher: Fetcher = Http, /** Kullanıcının ell
             (tmdb?.find(title.name, title.year, item.kind)?.let { complete(it) } ?: guide.find(title.name, title.year, item.kind)).also { if (it == null) missing += item.name else found[item.name] = it }
         } catch (_: SourceException) { null }
     }
+
+    /** Filmden sahneler. TMDB anahtarı yoksa yalnızca bilinen arka plan resmi döner. */
+    suspend fun scenes(info: TitleInfo): List<String> = info.tmdbId?.let { id -> tmdb?.let { quietly { it.scenes(id, info.kind) } } }.orEmpty().ifEmpty { listOfNotNull(info.background) }
 
     /** Listedeki özet bilgiyi oyuncular, IMDb puanı ve fragmanla tamamlar. */
     suspend fun complete(title: TitleInfo): TitleInfo {

@@ -1,111 +1,177 @@
 package com.olcayaksoy01.olcstream.ui
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.LinearGradient
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.RadialGradient
+import android.graphics.RectF
+import android.graphics.Shader
+import android.graphics.Typeface
+import android.graphics.drawable.Drawable
+import android.provider.Settings
+import android.text.Layout
+import android.text.StaticLayout
+import android.text.TextPaint
+import android.text.TextUtils
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.clipRect
-import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
+import androidx.core.graphics.ColorUtils
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import coil3.compose.AsyncImagePainter
-import coil3.compose.rememberAsyncImagePainter
 import com.olcayaksoy01.olcstream.OlcStreamApp
+import com.olcayaksoy01.olcstream.data.OpeningFilm
 import com.olcayaksoy01.olcstream.isSmall
+import java.util.Calendar
+import kotlin.math.roundToInt
 
-private const val LENGTH = 2_800
-
-/** Uygulama açılırken bir kez: televizyonda yeni eklenen filmin afişi, başında aile. Dokununca ya da bir tuşa basınca kapanır. */
+/** Uygulama açılırken bir kez: televizyonun başındaki aile, pencerede o anki hava. Dokununca ya da bir tuşa basınca kapanır. */
 @Composable
 fun OpeningScene(app: OlcStreamApp, onEnd: () -> Unit) {
-    val film = remember { app.opening }
     val look by app.library.look.collectAsStateWithLifecycle()
-    val picture = painterResource(iconPictures[look.shownIcon] ?: iconPictures.getValue("mor"))
-    val poster = film?.let { rememberAsyncImagePainter(it.second) }
-    val time = remember { Animatable(0f) }
+    val weather = app.weather.state.collectAsStateWithLifecycle().value.weather
+    val isStill = remember { Settings.Global.getFloat(app.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f }
+    val film: OpeningFilm? = remember { if (isStill) null else app.opening }
     val focus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { runCatching { focus.requestFocus() }; time.animateTo(1f, tween(if (app.isSmall) 1_800 else LENGTH, easing = LinearEasing)); onEnd() }
-    val tint = MaterialTheme.colorScheme.primary
-    val isReady = poster?.state?.collectAsStateWithLifecycle()?.value is AsyncImagePainter.State.Success
-    BoxWithConstraints(
-        Modifier.fillMaxSize().background(Color(0xFF12141C)).focusRequester(focus).onPreviewKeyEvent { onEnd(); true }.focusable().pointerInput(Unit) { detectTapGestures { onEnd() } }
-            .alpha(((1f - time.value) * 9).coerceIn(0f, 1f))) {
-        Canvas(Modifier.fillMaxSize()) {
-            // Televizyondan geriye çekilir: başta ekranı kaplar, sonra odanın içinde kalır.
-            val back = FastOutSlowInEasing.transform((time.value / 0.55f).coerceIn(0f, 1f))
-            val unit = minOf(size.width / 400f, size.height / 420f) * (2.4f - 1.4f * back)
-            val middle = Offset(size.width / 2, size.height / 2 - 60f * unit * back)
-            val screen = Rect(middle - Offset(120f * unit, 68f * unit), Size(240f * unit, 136f * unit))
-            drawCircle(Brush.radialGradient(listOf(tint.copy(alpha = 0.35f), Color.Transparent), middle, 260f * unit), 260f * unit, middle)
-            drawRoundRect(Color(0xFF05060A), screen.topLeft - Offset(5f * unit, 5f * unit), Size(screen.width + 10f * unit, screen.height + 10f * unit), CornerRadius(8f * unit))
-            drawRect(Color(0xFF1B1F2C), Offset(middle.x - 24f * unit, screen.bottom + 5f * unit), Size(48f * unit, 9f * unit))
-            drawRoundRect(Color(0xFF262B3B), Offset(middle.x - 150f * unit, screen.bottom + 14f * unit), Size(300f * unit, 20f * unit), CornerRadius(5f * unit))
-            clipRect(screen.left, screen.top, screen.right, screen.bottom) {
-                drawRect(Brush.verticalGradient(listOf(tint, Color.Black), screen.top, screen.bottom), screen.topLeft, screen.size)
-                val shows = time.value > 0.3f && isReady
-                if (shows) {
-                    // Afiş ekranda yavaşça yukarı kayar.
-                    val height = screen.width * 1.5f
-                    translate(screen.left, screen.top - (height - screen.height) * (0.15f + 0.3f * time.value)) { with(poster!!) { draw(Size(screen.width, height)) } }
-                } else {
-                    val side = 92f * unit
-                    translate(middle.x - side / 2, middle.y - side / 2) { with(picture) { draw(Size(side, side)) } }
-                }
-            }
-            // Koltukta oturan üç kişi, arkadan.
-            val seat = screen.bottom + 108f * unit
-            fun person(x: Float, scale: Float, color: Color) {
-                val lift = if (time.value > 0.62f) kotlin.math.abs(kotlin.math.sin((time.value - 0.62f) * 22f)) * 7f * unit else 0f
-                val head = Offset(middle.x + x * unit, seat - 46f * unit * scale - lift)
-                drawCircle(color, 15f * unit * scale, head)
-                drawRoundRect(color, Offset(head.x - 24f * unit * scale, head.y + 13f * unit * scale), Size(48f * unit * scale, 90f * unit), CornerRadius(20f * unit * scale))
-            }
-            person(-62f, 1f, Color(0xFF3A2F2A)); person(62f, 1.08f, Color(0xFF232838)); person(0f, 0.72f, Color(0xFF4A3A55))
-            drawRoundRect(Color(0xFF6B2D3C), Offset(middle.x - 128f * unit, seat - 12f * unit), Size(256f * unit, 90f * unit), CornerRadius(18f * unit))
+    var time by remember { mutableFloatStateOf(0f) }
+    LaunchedEffect(Unit) {
+        runCatching { focus.requestFocus() }
+        if (isStill) { onEnd(); return@LaunchedEffect }
+        var last = withFrameNanos { it }
+        val start = last
+        var passed = 0f
+        var turn = 0
+        // Açılışta bir kare uzun sürerse sahne atlamasın, ama toplamda da çok uzamasın.
+        while (passed < FamilyScene.SECONDS && last - start < 5_000_000_000L) {
+            val now = withFrameNanos { it }
+            passed += ((now - last) / 1e9f).coerceAtMost(0.1f)
+            last = now
+            // Zayıf televizyonda saniyede 30 kare yeter.
+            if (!app.isSmall || turn++ % 2 == 0) time = passed
         }
-        // Ad, geriye çekilmiş televizyonun hemen üstünde durur. Aşağıda koltuğun üstüne düşüyordu.
-        film?.first?.let { name ->
-            val unit = minOf(maxWidth / 400, maxHeight / 420)
-            Box(Modifier.fillMaxWidth().height(maxHeight / 2 - unit * 133), Alignment.BottomCenter) {
-                Text(name, Modifier.padding(horizontal = 24.dp, vertical = 12.dp).alpha(if (isReady && time.value > 0.5f) 1f else 0f), color = Color.White.copy(alpha = 0.9f), fontSize = 22.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            }
+        onEnd()
+    }
+    if (isStill) return
+    val icon = iconPictures[look.shownIcon] ?: iconPictures.getValue("mor")
+    val pen = remember(icon) { ScreenPen(ContextCompat.getDrawable(app, icon), film?.let { listOf(it.poster) + it.scenes }.orEmpty()) }
+    val scene = remember(weather, icon) {
+        val now = Calendar.getInstance()
+        val shows = Show.entries.drop(1)
+        FamilyScene(
+            weather?.let { Sky.of(it.code) } ?: Sky.ofMonth(now.get(Calendar.MONTH) + 1), weather?.isDay ?: (now.get(Calendar.HOUR_OF_DAY) in 7..17), weather != null && weather.code in 95..99,
+            if (film != null) Show.NewFilm else shows[app.openingTurn.mod(shows.size)],
+            film?.let { OpeningPictures(it.name, it.poster.ratio, it.scenes.map { scene -> scene.ratio }) }, pen.tint, app.isSmall)
+    }
+    Box(
+        Modifier.fillMaxSize().graphicsLayer { alpha = ((FamilyScene.SECONDS.toFloat() - time) / 0.3f).coerceIn(0f, 1f) }.background(Color(0xFF171A24)).focusRequester(focus)
+            .onPreviewKeyEvent { onEnd(); true }.focusable().pointerInput(Unit) { detectTapGestures { onEnd() } }
+            .drawBehind { drawIntoCanvas { pen.canvas = it.nativeCanvas; scene.draw(pen, size.width.toDouble(), size.height.toDouble(), time.toDouble()) } },
+        Alignment.BottomEnd) {
+        Text("Atla", Modifier.safeDrawingPadding().padding(20.dp).background(Color.White.copy(alpha = 0.14f), CircleShape).padding(horizontal = 16.dp, vertical = 8.dp), color = Color.White.copy(alpha = 0.85f), fontSize = 15.sp)
+    }
+}
+
+private val Bitmap.ratio get() = width.toDouble() / height
+
+/** Sahneyi ekrana çizer. Her karede yeni nesne kurulmasın diye boyalar ve renk geçişleri saklanır. */
+private class ScreenPen(private val icon: Drawable?, private val pictures: List<Bitmap>) : Pen() {
+    lateinit var canvas: Canvas
+    private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND }
+    private val shade = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val photo = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
+    // Harfler büyütülen tuvalde bozulmasın diye büyük ölçülüp küçültülür.
+    private val letters = TextPaint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply { typeface = Typeface.create("sans-serif-medium", Typeface.BOLD) }
+    private val path = Path()
+    private val area = RectF()
+    private val fades = HashMap<List<Any>, Shader>()
+    private val paragraphs = HashMap<String, StaticLayout>()
+
+    /** Simgenin köşesine yakın rengi, televizyonun ilk zemini. */
+    val tint: Int = icon?.let {
+        val small = Bitmap.createBitmap(16, 16, Bitmap.Config.ARGB_8888)
+        it.setBounds(0, 0, 16, 16); it.draw(Canvas(small))
+        small.getPixel(3, 8).let { color -> if (color ushr 24 < 128) 0x7A2BE0 else ColorUtils.setAlphaComponent(color, 0) }
+    } ?: 0x7A2BE0
+
+    private fun color(color: Int, a: Double) = color and 0xFFFFFF or ((a * alpha).coerceIn(0.0, 1.0) * 255).roundToInt().shl(24)
+    private fun at(x: Double, y: Double, width: Double, height: Double) = area.apply { set(x.toFloat(), y.toFloat(), (x + width).toFloat(), (y + height).toFloat()) }
+    private fun trace(points: DoubleArray) { path.rewind(); path.moveTo(points[0].toFloat(), points[1].toFloat()); for (index in 2 until points.size step 2) path.lineTo(points[index].toFloat(), points[index + 1].toFloat()) }
+
+    override fun save() { canvas.save() }
+    override fun restore() = canvas.restore()
+    override fun move(x: Double, y: Double) = canvas.translate(x.toFloat(), y.toFloat())
+    override fun turn(radians: Double) = canvas.rotate(Math.toDegrees(radians).toFloat())
+    override fun scale(by: Double) = canvas.scale(by.toFloat(), by.toFloat())
+    // Yuvarlak kesim zayıf ekran kartında pahalı, köşeler zaten çerçevenin içinde kalır.
+    override fun clip(x: Double, y: Double, width: Double, height: Double, radius: Double) { canvas.clipRect(at(x, y, width, height)) }
+    override fun box(x: Double, y: Double, width: Double, height: Double, radius: Double, color: Int, a: Double) {
+        fill.color = color(color, a)
+        if (radius == 0.0) canvas.drawRect(at(x, y, width, height), fill) else minOf(radius, width / 2, height / 2).toFloat().let { canvas.drawRoundRect(at(x, y, width, height), it, it, fill) }
+    }
+    override fun oval(x: Double, y: Double, radiusX: Double, radiusY: Double, color: Int, a: Double) { fill.color = color(color, a); canvas.drawOval(at(x - radiusX, y - radiusY, radiusX * 2, radiusY * 2), fill) }
+    private fun pencil(width: Double, color: Int, a: Double) = stroke.apply { strokeWidth = width.toFloat(); this.color = color(color, a) }
+    override fun ring(x: Double, y: Double, radiusX: Double, radiusY: Double, width: Double, color: Int) = canvas.drawOval(at(x - radiusX, y - radiusY, radiusX * 2, radiusY * 2), pencil(width, color, 1.0))
+    override fun line(width: Double, color: Int, a: Double, vararg points: Double) {
+        if (points.size == 4) canvas.drawLine(points[0].toFloat(), points[1].toFloat(), points[2].toFloat(), points[3].toFloat(), pencil(width, color, a)) else { trace(points); canvas.drawPath(path, pencil(width, color, a)) }
+    }
+    override fun curve(width: Double, color: Int, x0: Double, y0: Double, cx: Double, cy: Double, x: Double, y: Double) {
+        path.rewind(); path.moveTo(x0.toFloat(), y0.toFloat()); path.quadTo(cx.toFloat(), cy.toFloat(), x.toFloat(), y.toFloat()); canvas.drawPath(path, pencil(width, color, 1.0))
+    }
+    override fun shape(color: Int, a: Double, vararg points: Double) { trace(points); path.close(); fill.color = color(color, a); canvas.drawPath(path, fill) }
+    override fun fade(x: Double, y: Double, width: Double, height: Double, top: Double, bottom: Double, colors: IntArray, alphas: DoubleArray) {
+        shade.shader = fades.getOrPut(listOf(top, bottom, colors.toList(), alphas.toList())) {
+            LinearGradient(0f, top.toFloat(), 0f, bottom.toFloat(), IntArray(colors.size) { colors[it] and 0xFFFFFF or (alphas[it] * 255).roundToInt().shl(24) }, null, Shader.TileMode.CLAMP)
         }
+        shade.alpha = (alpha * 255).roundToInt(); canvas.drawRect(at(x, y, width, height), shade)
+    }
+    override fun glow(x: Double, y: Double, radius: Double, color: Int, a: Double) {
+        shade.shader = fades.getOrPut(listOf(x, y, radius, color)) { RadialGradient(x.toFloat(), y.toFloat(), radius.toFloat(), color or 0xFF000000.toInt(), color and 0xFFFFFF, Shader.TileMode.CLAMP) }
+        shade.alpha = (a * alpha * 255).roundToInt(); canvas.drawCircle(x.toFloat(), y.toFloat(), radius.toFloat(), shade)
+    }
+    override fun image(picture: Int, x: Double, y: Double, width: Double, height: Double) {
+        if (picture >= 0) { photo.alpha = (alpha * 255).roundToInt(); pictures.getOrNull(picture)?.let { canvas.drawBitmap(it, null, at(x, y, width, height), photo) }; return }
+        // Simge tam sayı ölçü ister, kaymasın diye büyük çizilip küçültülür.
+        icon?.run { canvas.save(); canvas.translate(x.toFloat(), y.toFloat()); canvas.scale((width / 432).toFloat(), (height / 432).toFloat()); setBounds(0, 0, 432, 432); alpha = (this@ScreenPen.alpha * 255).roundToInt(); draw(canvas); canvas.restore() }
+    }
+    override fun width(text: String, size: Double): Double { letters.textSize = size.toFloat(); return letters.measureText(text).toDouble() }
+    override fun text(text: String, size: Double, color: Int, x: Double, y: Double, isCentered: Boolean) {
+        letters.textSize = size.toFloat(); letters.color = color(color, 1.0)
+        canvas.drawText(text, (if (isCentered) x - letters.measureText(text) / 2 else x).toFloat(), (y + size * 0.355).toFloat(), letters)
+    }
+    override fun paragraph(text: String, size: Double, x: Double, y: Double, width: Double, lines: Int) {
+        val layout = paragraphs.getOrPut(text) {
+            val paint = TextPaint(letters).apply { textSize = size.toFloat() * 8 }
+            StaticLayout.Builder.obtain(text, 0, text.length, paint, (width * 8).toInt().coerceAtLeast(1)).setAlignment(Layout.Alignment.ALIGN_NORMAL).setIncludePad(false).setMaxLines(lines).setEllipsize(TextUtils.TruncateAt.END).build()
+        }
+        layout.paint.color = color(0xFFFFFF, 1.0)
+        canvas.save(); canvas.translate(x.toFloat(), y.toFloat()); canvas.scale(0.125f, 0.125f); layout.draw(canvas); canvas.restore()
     }
 }

@@ -361,7 +361,7 @@ def phone_backup_steps():
 def opening_steps():
     # Açılış sahnesi yalnızca animasyonlar açıkken görünür.
     shell("settings", "put", "global", "animator_duration_scale", "1")
-    shell("am", "force-stop", PACKAGE); start(); shot("acilis"); time.sleep(0.5); shot("acilis-2"); time.sleep(4)
+    shell("am", "force-stop", PACKAGE); start(); [shot(f"acilis-{n}") for n in range(1, 6)]; time.sleep(4)
     shell("settings", "put", "global", "animator_duration_scale", "0")
     alive("açılış sahnesi"); find("Ana sayfa", 20)
     print("✓ açılış sahnesi bitti")
@@ -561,6 +561,22 @@ def refresh_keeps():
     print("✓ liste yenilenince kumanda sayfada kaldı:", place)
 
 
+def discover_stays():
+    """Üst çubuktan açılan Keşfet kendiliğinden Ana sayfa'ya dönmez."""
+    bar = "Listeleri yenile|Ne izlesem|Keşfet|Takvim|Kitaplık|^Ara$|^Ayarlar"
+    for turn in range(2):
+        restart(); on("."); go(UP, bar, 5)
+        for key in (LEFT, RIGHT):
+            for _ in range(7):
+                if "Keşfet" in focused(): break
+                press(key)
+        on("Keşfet", 2); press(OK); time.sleep(6)
+        assert any("ücretsiz filmleri" in n[0] for n in nodes()), "Keşfet açık kalmadı"
+        place = focused()
+        assert not re.search("^(Ana sayfa|Canlı|Film|Dizi|Radyo|Kamera|Spor)$", place), f"Keşfet'te kumanda menüde: {place!r}"
+    shot("tv-kesfet"); print("✓ Keşfet açık kaldı:", place)
+
+
 def settings_keep():
     """Ayarların alt sayfaları açılınca kumanda menüde değil sayfada başlar."""
     restart(); on("."); go(UP, "Listeleri yenile|Ne izlesem|Keşfet|Takvim|Kitaplık|^Ara$|^Ayarlar", 5); go(RIGHT, "^Ayarlar", 7); press(OK); time.sleep(2)
@@ -750,6 +766,7 @@ def tv_steps():
     for part in range(4): shot(f"tv-acilis-{part + 1}"); time.sleep(0.3)
     shell("settings", "put", "global", "animator_duration_scale", "0")
     find("Ne izlemeli", 10); shot("tv-yeniden"); alive("yeniden açılış"); print("✓ yeniden açıldı")
+    discover_stays()
     settings_keep()
     paces_open()
     designs_open()

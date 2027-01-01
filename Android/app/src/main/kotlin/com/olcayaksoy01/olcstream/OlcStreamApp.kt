@@ -21,6 +21,7 @@ import com.olcayaksoy01.olcstream.data.Downloads
 import com.olcayaksoy01.olcstream.data.Extras
 import com.olcayaksoy01.olcstream.data.Library
 import com.olcayaksoy01.olcstream.data.Notifier
+import com.olcayaksoy01.olcstream.data.OpeningFilm
 import com.olcayaksoy01.olcstream.data.PlatformIcons
 import com.olcayaksoy01.olcstream.data.SceneryStore
 import com.olcayaksoy01.olcstream.data.SportsStore
@@ -78,15 +79,10 @@ class OlcStreamApp : Application(), SingletonImageLoader.Factory {
         }
     }
 
-    /** Açılışta televizyonda görünen film: adı ve afişi. Listeler gelmeden hazır olsun diye bir önceki açılışta seçilir. */
-    val opening: Pair<String, String>? by lazy { getSharedPreferences("acilis", MODE_PRIVATE).let { saved -> saved.getString("ad", null)?.let { name -> saved.getString("afis", null)?.let { name to it } } } }
-    private suspend fun prepareOpening() {
-        opening
-        val newest = library.catalog(MediaKind.Movie).first { it.newest.isNotEmpty() }.newest.filter { it.artwork != null && it.name != opening?.first }.take(40).randomOrNull() ?: return
-        // Afiş önceden iner, açılışı bekletmez.
-        SingletonImageLoader.get(this).execute(ImageRequest.Builder(this).data(newest.artwork).build())
-        getSharedPreferences("acilis", MODE_PRIVATE).edit().putString("ad", ProviderTitle.of(newest.name).name).putString("afis", newest.artwork).apply()
-    }
+    /** Açılış sahnesindeki televizyonda görünen yeni film. */
+    val opening by lazy { OpeningFilm.takeNext(this) }
+    /** Yeni film hazır değilse her açılışta sıradaki yayın. */
+    val openingTurn by lazy { getSharedPreferences("acilis", MODE_PRIVATE).let { saved -> saved.getInt("acilisYayini", -1).plus(1).also { saved.edit().putInt("acilisYayini", it).apply() } } }
 
     /** Android 9 ve öncesinde ekran koruyucu ayrı işlemde çalışır, orada listeler okunmaz. */
     val isScreensaver by lazy { (getSystemService(ACTIVITY_SERVICE) as android.app.ActivityManager).runningAppProcesses.orEmpty().any { it.pid == android.os.Process.myPid() && it.processName.endsWith(Screensaver.PROCESS) } }
@@ -95,7 +91,7 @@ class OlcStreamApp : Application(), SingletonImageLoader.Factory {
     override fun onCreate() {
         super.onCreate()
         if (isScreensaver) return
-        library.scope.launch { prepareOpening() }
+        library.scope.launch { OpeningFilm.prepareNext(this@OlcStreamApp) }
         // Otomatik yedeğin yeri ilk çıkıştan önce okunmuş olsun.
         backup
         library.onRefreshed = { if (!isTelevision()) Widget.refreshSoon(this); library.scope.launch { notifier.check() } }
