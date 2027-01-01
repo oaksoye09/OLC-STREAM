@@ -5,7 +5,11 @@ import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.os.Build
 import android.os.Bundle
+import android.os.SystemClock
+import android.provider.Settings
+import android.util.Log
 import android.util.Rational
+import android.view.KeyEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -15,11 +19,15 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
+import com.olcayaksoy01.olcstream.core.Pace
 import com.olcayaksoy01.olcstream.data.AppIcon
 import com.olcayaksoy01.olcstream.data.Notifier
 import com.olcayaksoy01.olcstream.player.Status
+import com.olcayaksoy01.olcstream.ui.IdleScreen
 import com.olcayaksoy01.olcstream.ui.LocalIsTv
 import com.olcayaksoy01.olcstream.ui.Navigator
 import com.olcayaksoy01.olcstream.ui.OlcTheme
@@ -28,6 +36,7 @@ import com.olcayaksoy01.olcstream.ui.Root
 import com.olcayaksoy01.olcstream.ui.isDark
 import com.olcayaksoy01.olcstream.ui.isTelevision
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -53,6 +62,7 @@ class MainActivity : ComponentActivity() {
         showsOpening = savedInstanceState == null && !wasOpened && navigator.link == null && app.library.look.value.opensWithFilm &&
             android.provider.Settings.Global.getFloat(contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0
         wasOpened = true
+        if (app.library.settings.value.isTv ?: isTelevision) lifecycleScope.launch { repeatOnLifecycle(Lifecycle.State.RESUMED) { watchIdle() } }
         app.notifier.arm()
         app.notifier.schedule()
         setContent {
@@ -120,6 +130,39 @@ class MainActivity : ComponentActivity() {
             AppIcon.leave(app)
             app.backup.refreshIfOn()
         }
+    }
+
+    private var touchedAt = 0L
+    private var idle: IdleScreen? = null
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        touchedAt = SystemClock.elapsedRealtime()
+        if (isSmall) Pace.touchedAt = System.nanoTime()
+        return super.dispatchKeyEvent(event)
+    }
+
+    override fun onUserInteraction() {
+        super.onUserInteraction()
+        touchedAt = SystemClock.elapsedRealtime()
+    }
+
+    /** Ekranda yayın yokken boşta kalınırsa ekran koruyucuyu açar, telefondan yayın gönderilirse kapatır. */
+    private suspend fun watchIdle() {
+        touchedAt = SystemClock.elapsedRealtime()
+        // Denemede beş dakika beklenmesin diye adb ile kısaltılabilir.
+        val limit = try { Settings.Global.getInt(contentResolver, "olcstream_bosta", 300) } catch (_: SecurityException) { 300 } * 1000L
+        try {
+            while (true) {
+                delay(2_000)
+                val isOn = app.playback.state.value.isOn
+                if (isOn) { touchedAt = SystemClock.elapsedRealtime(); idle?.dismiss() }
+                else if (idle == null && app.library.look.value.rests && SystemClock.elapsedRealtime() - touchedAt > limit) {
+                    app.isResting.value = true
+                    idle = IdleScreen(this, app) { idle = null; app.isResting.value = false; touchedAt = SystemClock.elapsedRealtime() }.also { it.show() }
+                    Log.i("OlcStream", "Boşta ekran koruyucusu açıldı")
+                }
+            }
+        } finally { idle?.dismiss() }
     }
 
     override fun onDestroy() {

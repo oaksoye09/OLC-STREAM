@@ -27,6 +27,21 @@ inline fun <T> unhurried(isQuiet: Boolean, work: () -> T): T {
     try { return work() } finally { android.os.Process.setThreadPriority(before) }
 }
 
+/** Kumandaya basılırken düşük öncelikli liste işleri kısa kısa durur: bellek temizliği ve işlemci gezinmeye kalır. */
+object Pace {
+    /** Son tuşun zamanı, yalnızca zayıf televizyonda tutulur. */
+    @Volatile var touchedAt = 0L
+    private const val LULL = 1_500_000_000L
+
+    fun isBusy() = touchedAt != 0L && System.nanoTime() - touchedAt < LULL
+
+    /** Uzun döngülerde `index` ile çağrılır. Tuşlara aralıksız basılsa da iş ilerler. */
+    fun rest(index: Int) {
+        if (index and 127 != 0 || !isBusy()) return
+        if (android.os.Process.getThreadPriority(android.os.Process.myTid()) >= android.os.Process.THREAD_PRIORITY_BACKGROUND) Thread.sleep(25)
+    }
+}
+
 interface Fetcher {
     /** Yanıtı akış olarak verir: listeler onlarca megabayt olabilir, belleğe metin olarak alınmaz. */
     suspend fun <T> fetch(url: String, read: (InputStream) -> T): T

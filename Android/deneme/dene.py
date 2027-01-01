@@ -534,6 +534,18 @@ def saver_shows():
     press("4")
 
 
+def idle_shows():
+    """Uygulama açıkken boşta kalınınca resimler çıkar, tuş yalnızca onu kapatır."""
+    shell("settings", "put", "global", "olcstream_bosta", "15"); adb("logcat", "-b", "main", "-c"); restart(); on("."); press(OK); find("Oynat|Devam et", 15); press(BACK); place = on(".")
+    time.sleep(32); shot("tv-bosta")
+    shell("settings", "delete", "global", "olcstream_bosta")
+    log = adb("logcat", "-d", "-s", "OlcStream").decode(errors="replace")
+    assert "Boşta ekran koruyucusu açıldı" in log, "Boşta ekran koruyucu açılmadı"
+    press(OK); time.sleep(3); shot("tv-bosta-sonrasi")
+    assert focused() == place or re.search("^(Film|.*Dizi)", focused() or ""), f"Tuş sayfaya geçti: {focused()!r}"
+    print("✓ boşta kalınca ekran koruyucu çıktı, tuşla kapandı:", focused())
+
+
 def phone_sends():
     """iPhone'daki "Televizyona gönder"in yaptığını yapar: duyurulan alıcıya bağlanıp yayın açtırır."""
     import json, socket, ssl, struct
@@ -624,6 +636,7 @@ def tv_steps():
     find("Ne izlemeli", 10); shot("tv-yeniden"); alive("yeniden açılış"); print("✓ yeniden açıldı")
     settings_keep()
     new_arrives()
+    idle_shows()
     phone_sends()
     home_fills()
     saver_shows()
@@ -639,7 +652,7 @@ try:
         if os.environ.get("YALNIZ_GONDERME"):
             # Biri kalsa da ötekiler denenir.
             tv_account(); failed = []
-            for part in (refresh_keeps, settings_keep, new_arrives, phone_sends, home_fills, saver_shows):
+            for part in (refresh_keeps, settings_keep, new_arrives, idle_shows, phone_sends, home_fills, saver_shows):
                 try: part()
                 except (AssertionError, IndexError, OSError) as error:
                     failed.append(part.__name__); shot("HATA-" + part.__name__); print("HATA:", part.__name__, repr(error)[:1500])

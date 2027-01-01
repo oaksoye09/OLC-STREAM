@@ -24,7 +24,8 @@ object CatalogFile {
                 out.writeInt(catalog.categories.size)
                 for (category in catalog.categories) { out.text(category.id); out.text(category.name) }
                 out.writeInt(catalog.items.size)
-                for (item in catalog.items) {
+                for ((index, item) in catalog.items.withIndex()) {
+                    Pace.rest(index)
                     out.text(item.id.substringAfter('/')); out.writeByte(item.kind.ordinal); out.text(item.name); out.text(item.artwork)
                     out.text(item.category); out.writeInt(item.remoteId); out.text(item.extension); out.text(item.genre)
                     out.writeLong(item.addedAt); out.text(item.direct)
@@ -53,7 +54,8 @@ object CatalogFile {
                 val shared = HashMap<String, String>()
                 fun once(text: String?) = text?.let { shared.getOrPut(it) { it } }
                 val categories = List(input.int()) { Category(input.text()!!, input.text()!!) }
-                val items = List(input.int()) {
+                val items = List(input.int()) { index ->
+                    Pace.rest(index)
                     MediaItem(
                         id = "$account/${input.text()}", account = account, kind = MediaKind.entries[input.byte().toInt()], name = input.text()!!,
                         artwork = input.text(), category = once(input.text())!!, remoteId = input.int(), extension = once(input.text()),

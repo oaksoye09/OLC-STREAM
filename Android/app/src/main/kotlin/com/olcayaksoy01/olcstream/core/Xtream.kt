@@ -71,6 +71,7 @@ class Xtream(private val account: Account, private val fetcher: Fetcher = Http) 
                 val result = ArrayList<T>()
                 for (element in lenientJson.decodeToSequence<JsonElement>(input, DecodeSequenceMode.ARRAY_WRAPPED)) {
                     (element as? JsonObject)?.let(convert)?.let(result::add)
+                    Pace.rest(result.size)
                 }
                 result
             } else {

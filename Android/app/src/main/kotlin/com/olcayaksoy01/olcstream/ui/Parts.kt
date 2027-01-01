@@ -47,6 +47,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -161,10 +162,12 @@ fun PosterShelf(title: String, list: List<MediaItem>, onMore: (() -> Unit)? = nu
     val row = rememberLazyListState()
     // Başa eklenen yeniler solda gizli kalmasın.
     val top = remember { arrayOf(list.first().id) }
-    if (top[0] != list.first().id) { top[0] = list.first().id; if (row.firstVisibleItemIndex == 0) SideEffect { row.requestScrollToItem(0) } }
+    // Kumandanın üstünde durduğu afiş ekrandan çıkarılmaz.
+    val hasFocus = remember { booleanArrayOf(false) }
+    if (top[0] != list.first().id) { top[0] = list.first().id; if (row.firstVisibleItemIndex == 0 && !hasFocus[0]) SideEffect { row.requestScrollToItem(0) } }
     Column {
         ShelfTitle(title, onMore)
-        LazyRow(state = row, contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        LazyRow(Modifier.onFocusChanged { hasFocus[0] = it.hasFocus }, state = row, contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             itemsIndexed(list.take(30), key = { _, item -> item.id }) { index, item -> Poster(item, Modifier.width(LocalLook.current.posters.width.dp), first = first && index == 0) { onOpen(item) } }
         }
     }

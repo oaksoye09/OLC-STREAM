@@ -223,7 +223,8 @@ class Gathered private constructor(private val kind: MediaKind, private val name
                 // Sunucu aynı içeriği birkaç kategoride verebilir, listede aynı kimlik iki kez olamaz. Kimlik hesapla başlar, hesaplar arasında yinelenmez.
                 val known = HashSet<String>()
                 items.ensureCapacity(items.size + raw.items.size)
-                for (item in raw.items) {
+                for ((index, item) in raw.items.withIndex()) {
+                    Pace.rest(index)
                     if (item.category in skipped || (only != null && item.category !in merged) || !known.add(item.id)) continue
                     val category = merged[item.category] ?: UNCATEGORIZED
                     items += if (category == item.category) item else item.copy(category = category)

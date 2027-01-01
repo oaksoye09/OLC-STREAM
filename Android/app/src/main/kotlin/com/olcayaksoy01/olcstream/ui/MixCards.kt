@@ -120,8 +120,9 @@ fun WideCards(app: OlcStreamApp, title: String, items: List<MediaItem>, onMore: 
     var turn by remember { mutableIntStateOf(0) }
     val isResumed by LocalLifecycleOwner.current.lifecycle.currentStateFlow.map { it.isAtLeast(Lifecycle.State.RESUMED) }.collectAsStateWithLifecycle(true)
     val current = items.firstOrNull { it.id == focused } ?: if (menu.isInMenu) items[turn % items.size] else null
-    LaunchedEffect(current?.id, options.previews, options.previewSound, isResumed) {
-        if (current != null && options.previews && isResumed) { app.preview.show(current, options.previewSound); app.preview.setSound(options.previewSound) } else app.preview.stop()
+    val isResting by app.isResting.collectAsStateWithLifecycle()
+    LaunchedEffect(current?.id, options.previews, options.previewSound, isResumed, isResting) {
+        if (current != null && options.previews && isResumed && !isResting) { app.preview.show(current, options.previewSound); app.preview.setSound(options.previewSound) } else app.preview.stop()
     }
     DisposableEffect(Unit) { onDispose { app.preview.stop() } }
     val state = preview?.takeIf { it.id == current?.id }

@@ -19,6 +19,7 @@ import com.olcayaksoy01.olcstream.core.M3u
 import com.olcayaksoy01.olcstream.core.MediaItem
 import com.olcayaksoy01.olcstream.core.MediaKind
 import com.olcayaksoy01.olcstream.core.MediaServer
+import com.olcayaksoy01.olcstream.core.Pace
 import com.olcayaksoy01.olcstream.core.PhoneBackup
 import com.olcayaksoy01.olcstream.core.Programme
 import com.olcayaksoy01.olcstream.core.Quiet
@@ -55,6 +56,7 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
@@ -93,6 +95,7 @@ data class Look(
     val icon: String = "mor", val iconAlwaysDark: Boolean = false, val shufflesIcon: Boolean = false, val skippedIcons: Set<String> = emptySet(), val iconDay: Long = 0,
     /** Televizyonda: iPhone'daki "Televizyona gönder" listesinde görünür. */ val receives: Boolean = true,
     /** Televizyonun ana ekranına içerik gönderilir. */ val fillsHome: Boolean = true,
+    /** Televizyonda uygulama açıkken beş dakika tuşa basılmazsa ekran koruyucu çıkar. */ val rests: Boolean = true,
     val opensWithFilm: Boolean = true, val showsGenres: Boolean = true, val clock: Boolean = true, val playerWeather: Boolean = true, val radioEverywhere: Boolean = true,
 ) {
     /** Seçilen simgenin kendisi, "her zaman koyu" açıksa koyu hâli. */
@@ -454,6 +457,8 @@ class Library private constructor(context: Context) {
                 problems.value = failures.mapNotNull { (id, message) -> message?.let { id to it } }.toMap()
                 if (failures.any { it.second == null }) preferences.edit().putLong("yenilendi", System.currentTimeMillis()).apply()
                 calm()
+                // Zayıf televizyonda listeler kumanda bir an durunca kurulur, en çok yarım dakika beklenir.
+                if (isSmall) withTimeoutOrNull(30_000) { while (Pace.isBusy()) delay(500) }
                 rebuild(MediaKind.entries.filter(news::contains))
             } finally {
                 isRefreshing.value = false
@@ -481,7 +486,8 @@ class Library private constructor(context: Context) {
         for (kind in (server?.kinds ?: MediaKind.entries).sortedBy { it == MediaKind.Live }) {
             calm()
             try {
-                keep(account, kind, client?.catalog(kind) ?: server?.catalog(kind) ?: return@withContext)
+                val list = client?.catalog(kind) ?: server?.catalog(kind) ?: return@withContext
+                unhurried(currentCoroutineContext()[QuietKey] != null) { keep(account, kind, list) }
                 succeeded++
             } catch (error: SourceException) {
                 failure = error

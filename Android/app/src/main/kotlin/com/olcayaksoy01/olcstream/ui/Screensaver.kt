@@ -1,10 +1,16 @@
 package com.olcayaksoy01.olcstream.ui
+import android.annotation.SuppressLint
+import android.app.Activity
+import android.app.Dialog
+import android.content.Context
 import android.graphics.Color
 import android.graphics.Typeface
 import android.os.Process
 import android.service.dreams.DreamService
 import android.util.Log
 import android.view.Gravity
+import android.view.KeyEvent
+import android.view.MotionEvent
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.widget.FrameLayout
@@ -14,6 +20,7 @@ import android.widget.TextView
 import coil3.SingletonImageLoader
 import coil3.asDrawable
 import coil3.request.ImageRequest
+import com.olcayaksoy01.olcstream.OlcStreamApp
 import com.olcayaksoy01.olcstream.app
 import com.olcayaksoy01.olcstream.core.Scene
 import com.olcayaksoy01.olcstream.data.SceneryStore
@@ -28,38 +35,28 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/**
- * Televizyonun ekran koruyucusu: internetten her gün yenilenen resimler, saat ve hava.
- */
-open class Screensaver : DreamService() {
+/** Ekran koruyucunun görüntüsü: internetten her gün yenilenen resimler, saat ve hava. */
+@SuppressLint("ViewConstructor")
+class SceneryView(private val app: OlcStreamApp, context: Context) : FrameLayout(context) {
     private val scope = MainScope()
-    private lateinit var pictures: List<ImageView>
-    private lateinit var box: LinearLayout
-    private lateinit var clock: TextView
-    private lateinit var date: TextView
-    private lateinit var credit: TextView
+    private val unit = resources.displayMetrics.density
+    private fun label(size: Float, face: Typeface = Typeface.DEFAULT) = TextView(context).apply { setTextColor(Color.WHITE); textSize = size; typeface = face; setShadowLayer(8 * unit, 0f, unit, Color.BLACK) }
+    private val pictures = List(2) { ImageView(context).apply { scaleType = ImageView.ScaleType.CENTER_CROP; alpha = 0f } }
+    private val clock = label(64f, Typeface.create("sans-serif-light", Typeface.NORMAL))
+    private val date = label(20f)
+    private val credit = label(12f).apply { alpha = 0.8f }
+    private val box = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; addView(clock); addView(date) }
     private var front = 0
 
-    override fun onAttachedToWindow() {
-        super.onAttachedToWindow()
-        isInteractive = false
-        isFullscreen = true
-        val unit = resources.displayMetrics.density
-        fun label(size: Float, face: Typeface = Typeface.DEFAULT) = TextView(this).apply { setTextColor(Color.WHITE); textSize = size; typeface = face; setShadowLayer(8 * unit, 0f, unit, Color.BLACK) }
-        pictures = List(2) { ImageView(this).apply { scaleType = ImageView.ScaleType.CENTER_CROP; alpha = 0f } }
-        clock = label(64f, Typeface.create("sans-serif-light", Typeface.NORMAL)); date = label(20f); credit = label(12f).apply { alpha = 0.8f }
-        box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; addView(clock); addView(date) }
-        setContentView(FrameLayout(this).apply {
-            setBackgroundColor(Color.BLACK)
-            pictures.forEach { addView(it, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT)) }
-            val edge = (40 * unit).toInt()
-            addView(box, FrameLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT, Gravity.BOTTOM or Gravity.START).apply { setMargins(edge, edge, edge, edge) })
-            addView(credit, FrameLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT, Gravity.BOTTOM or Gravity.END).apply { setMargins(edge, edge, edge, edge) })
-        })
+    init {
+        setBackgroundColor(Color.BLACK)
+        pictures.forEach { addView(it, LayoutParams(MATCH_PARENT, MATCH_PARENT)) }
+        val edge = (40 * unit).toInt()
+        addView(box, LayoutParams(WRAP_CONTENT, WRAP_CONTENT, Gravity.BOTTOM or Gravity.START).apply { setMargins(edge, edge, edge, edge) })
+        addView(credit, LayoutParams(WRAP_CONTENT, WRAP_CONTENT, Gravity.BOTTOM or Gravity.END).apply { setMargins(edge, edge, edge, edge) })
     }
 
-    override fun onDreamingStarted() {
-        super.onDreamingStarted()
+    fun start() {
         scope.launch { while (true) { app.weather.refresh(); tell(); delay(15_000) } }
         scope.launch { show() }
     }
@@ -74,8 +71,8 @@ open class Screensaver : DreamService() {
     }
 
     private suspend fun show() {
-        val store = SceneryStore(this)
-        withContext(Dispatchers.IO) { store.takeKeys(getExternalFilesDir(null)) }
+        val store = SceneryStore(context)
+        withContext(Dispatchers.IO) { store.takeKeys(context.getExternalFilesDir(null)) }
         var shown = 0
         while (true) {
             val scenes = store.scenes()
@@ -91,8 +88,8 @@ open class Screensaver : DreamService() {
 
     private suspend fun open(scene: Scene): Boolean {
         // 1 GB bellekli televizyonda resim ekranın yarı boyuyla açılır.
-        val (width, height) = if (isSmall) 1280 to 720 else 1920 to 1080
-        val image = SingletonImageLoader.get(this).execute(ImageRequest.Builder(this).data(scene.address).size(width, height).build()).image ?: return false
+        val (width, height) = if (context.isSmall) 1280 to 720 else 1920 to 1080
+        val image = SingletonImageLoader.get(context).execute(ImageRequest.Builder(context).data(scene.address).size(width, height).build()).image ?: return false
         val (old, new) = pictures[front] to pictures[1 - front]
         front = 1 - front
         new.setImageDrawable(image.asDrawable(resources))
@@ -104,13 +101,52 @@ open class Screensaver : DreamService() {
         return true
     }
 
+    fun close() = scope.cancel()
+
+    private companion object { const val FADE = 1_500L }
+}
+
+/** Televizyonun ekran koruyucusu. */
+open class Screensaver : DreamService() {
+    private var view: SceneryView? = null
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        isInteractive = false
+        isFullscreen = true
+        view = SceneryView(app, this).also(::setContentView)
+    }
+
+    override fun onDreamingStarted() {
+        super.onDreamingStarted()
+        view?.start()
+    }
+
     override fun onDestroy() {
-        scope.cancel()
+        view?.close()
         super.onDestroy()
         if (app.isScreensaver) Process.killProcess(Process.myPid())
     }
 
-    companion object { private const val FADE = 1_500L; const val PROCESS = ":koruyucu" }
+    companion object { const val PROCESS = ":koruyucu" }
+}
+
+/** Uygulama açıkken boşta kalınınca çıkan ekran koruyucu. Bazı televizyonlar kendininkini hiç başlatmaz. Her tuş kapatır ve başka iş yapmaz. */
+class IdleScreen(activity: Activity, app: OlcStreamApp, onClose: () -> Unit) : Dialog(activity, android.R.style.Theme_Black_NoTitleBar_Fullscreen) {
+    private val view = SceneryView(app, activity)
+
+    init {
+        setContentView(view)
+        setOnDismissListener { view.close(); onClose() }
+        view.start()
+    }
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        // Tuş bırakılınca kapanır, yoksa bırakılması alttaki sayfaya düşer.
+        if (event.action == KeyEvent.ACTION_UP) dismiss()
+        return true
+    }
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean { if (event.action == MotionEvent.ACTION_UP) dismiss(); return true }
 }
 
 /**

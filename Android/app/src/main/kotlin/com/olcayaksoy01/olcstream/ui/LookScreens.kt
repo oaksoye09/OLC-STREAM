@@ -86,6 +86,9 @@ fun AppearanceScreen(app: OlcStreamApp, navigator: Navigator) {
         if (LocalIsTv.current) {
             val sources by app.scenery.sources.collectAsStateWithLifecycle()
             val context = LocalContext.current
+            val look by app.library.look.collectAsStateWithLifecycle()
+            ListTitle("Ekran koruyucu")
+            SwitchRow("Uygulama açıkken 5 dakika boşta kalınca çıksın", look.rests) { on -> app.library.updateLook { it.copy(rests = on) } }
             ListTitle("Ekran koruyucunun resimleri")
             for (source in ScenerySource.entries) SwitchRow(source.title, source in sources) { app.scenery.set(source, it) }
             CountRow("Resim anahtarları", null) { navigator.open(Page.SceneryKeys) }
