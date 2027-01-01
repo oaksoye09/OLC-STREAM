@@ -23,6 +23,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.olcayaksoy01.olcstream.OlcStreamApp
@@ -31,15 +32,17 @@ import com.olcayaksoy01.olcstream.core.CardSection
 import com.olcayaksoy01.olcstream.core.MediaKind
 import com.olcayaksoy01.olcstream.core.Recents
 import com.olcayaksoy01.olcstream.data.PlayOptions
+import com.olcayaksoy01.olcstream.ui.isTelevision
 
 /** Uzun bir listeden tek seçim. Kumanda seçili satırda başlar. */
 @Composable
-fun <T> PickDialog(title: String, all: List<T>, selected: T, name: (T) -> String, onClose: () -> Unit, pick: (T) -> Unit) {
+fun <T> PickDialog(title: String, all: List<T>, selected: T, name: (T) -> String, onClose: () -> Unit, extra: (@Composable () -> Unit)? = null, pick: (T) -> Unit) {
     val list = rememberLazyListState(maxOf(all.indexOf(selected) - 1, 0))
     AlertDialog(onClose, title = { Text(title) }, text = {
         // Pencere arkadaki sayfanın ve menünün kumanda yerini değiştirmez.
         CompositionLocalProvider(LocalPageFocus provides remember { PageFocus() }, LocalMenuFocus provides remember { MenuFocus() }) {
             LazyColumn(Modifier.heightIn(max = 420.dp), list, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                extra?.let { item { it() } }
                 items(all) { Option(name(it), it == selected, first = it == selected) { pick(it); onClose() } }
             }
         }
@@ -53,7 +56,15 @@ fun PaceButton(app: OlcStreamApp, section: CardSection) {
     var isOpen by remember { mutableStateOf(false) }
     val pace = options.pace(section)
     BarButton(Icons.Rounded.Timer, "Geçiş süresi: ${section.title(pace)}", tint = if (pace == CardPace.RANDOM) LocalContentColor.current else MaterialTheme.colorScheme.primary) { isOpen = true }
-    if (isOpen) PickDialog("Geçiş süresi", section.choices, pace, section::title, { isOpen = false }) { value -> app.library.updateOptions { it.copy(cardPaces = it.cardPaces + (section.id to value)) } }
+    if (isOpen) PickDialog("Geçiş süresi", section.choices, pace, section::title, { isOpen = false }, extra = {
+        // Televizyonda küçük pencere ve kilit ekranı yoktur.
+        if (!LocalContext.current.isTelevision()) Column {
+            ListTitle("Uygulamadan çıkınca")
+            SwitchRow("Ses sürsün", options.playsLocked) { on -> app.library.updateOptions { it.copy(playsLocked = on) } }
+            if (section != CardSection.Radio) SwitchRow("Küçük pencere açılsın", options.window) { on -> app.library.updateOptions { it.copy(window = on) } }
+            ListTitle("Geçiş süresi")
+        }
+    }) { value -> app.library.updateOptions { it.copy(cardPaces = it.cardPaces + (section.id to value)) } }
 }
 
 /** Seçilen süre dolunca radyo ve açık yayın kapanır. */

@@ -94,6 +94,8 @@ fun ClockChoices(app: OlcStreamApp) {
     val look by app.library.look.collectAsStateWithLifecycle()
     SwitchRow("Saati göster", look.clock) { on -> app.library.updateLook { it.copy(clock = on) } }
     SwitchRow("Tarihi göster", look.date) { on -> app.library.updateLook { it.copy(date = on) } }
+    val weather by app.weather.state.collectAsStateWithLifecycle()
+    SwitchRow("Hava durumunu göster", weather.isOn) { on -> app.weather.update { it.copy(isOn = on) } }
     SwitchRow("İzlerken havayı göster", look.playerWeather) { on -> app.library.updateLook { it.copy(playerWeather = on) } }
     Choices("Sayfalardaki yeri", PageSpot.entries, look.pageSpot, { it.title }) { spot -> app.library.updateLook { it.copy(pageSpot = spot) } }
     Choices("İzlerken yeri", PlayerSpot.entries, look.playerSpot, { it.title }) { spot -> app.library.updateLook { it.copy(playerSpot = spot) } }

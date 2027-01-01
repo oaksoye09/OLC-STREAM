@@ -103,7 +103,7 @@ sealed interface Page {
     data object Addons : Page
     data object Players : Page
     data object Subtitles : Page
-    data object HomeSettings : Page
+    data object Television : Page
     data object Accessibility : Page
     data object About : Page
     data object Profiles : Page

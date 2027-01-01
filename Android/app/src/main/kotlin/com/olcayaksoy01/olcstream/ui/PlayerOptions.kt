@@ -210,14 +210,17 @@ fun SubtitleStyleOptions(app: OlcStreamApp) {
         Text("Altyazı böyle görünür", Modifier.background(Color.Black.copy(alpha = style.ground.alpha), CardShape).padding(horizontal = 8.dp, vertical = 2.dp), color = Color(style.color.color), fontSize = (20 * style.factor).sp,
             fontFamily = remember(style) { FontFamily(style.typeface()) }, fontWeight = FontWeight(style.weight.value))
     }
-    Choices("Kendiliğinden gelen dil", SubtitleStyle.languages.map { it.first }, style.language, { code -> SubtitleStyle.languages.first { it.first == code }.second }) { set { copy(language = it) } }
-    Choices("Renk", TextTint.entries, style.color, { it.title }) { set { copy(color = it) } }
-    Choices("Zemin", TextGround.entries, style.ground, { it.title }) { set { copy(ground = it) } }
+    ListTitle("Görünüm")
+    Choices("Yazı rengi", TextTint.entries, style.color, { it.title }) { set { copy(color = it) } }
+    Choices("Arka plan", TextGround.entries, style.ground, { it.title }) { set { copy(ground = it) } }
     StepRow("Yazı boyutu", if (style.sizes == 0) "0 (normal)" else "${style.sizes}", style.sizes, SubtitleStyle.sizeSteps) { set { copy(sizeStep = it) } }
-    Choices("Kalınlık", TextWeight.entries, style.weight, { it.title }) { set { copy(weight = it) } }
     Choices("Yazı tipi", TextFamily.entries, style.family, { it.title }) { set { copy(family = it) } }
-    Choices("Kenar", TextEdge.entries, style.edge, { it.title }) { set { copy(edge = it) } }
+    Choices("Kalınlık", TextWeight.entries, style.weight, { it.title }) { set { copy(weight = it) } }
+    Choices("Harf kenarı", TextEdge.entries, style.edge, { it.title }) { set { copy(edge = it) } }
     StepRow("Konum", style.heights.let { if (it == 0) "0 (normal)" else if (it > 0) "$it (yukarı)" else "$it (aşağı)" }, style.heights, SubtitleStyle.heightSteps) { set { copy(heightStep = it) } }
+    CountRow("Görünümü sıfırla", null) { set { SubtitleStyle(language = language, readsAloud = readsAloud) } }
+    ListTitle("Dil ve ses")
+    Choices("Kendiliğinden aç", SubtitleStyle.languages.map { it.first }, style.language, { code -> SubtitleStyle.languages.first { it.first == code }.second }) { set { copy(language = it) } }
     SwitchRow("Altyazıyı sesli oku", style.readsAloud) { set { copy(readsAloud = it) } }
 }
 
@@ -265,6 +268,7 @@ fun PlayerSettingsScreen(app: OlcStreamApp, navigator: Navigator) {
         val look by app.library.look.collectAsStateWithLifecycle()
         var showsNews by remember { mutableStateOf(app.extras.showsNews) }
         SwitchRow("Yeni içerik penceresi", showsNews) { showsNews = it; app.extras.showsNews = it }
+        SwitchRow("Açılış animasyonu", look.opensWithFilm) { on -> app.library.updateLook { it.copy(opensWithFilm = on) } }
 
         ListTitle("Oynatıcı")
         SwitchRow("Oynatıcı düğmeleri alttaki çubukta dursun", options.barButtons) { set { copy(barButtons = it) } }
@@ -289,34 +293,39 @@ fun PlayerSettingsScreen(app: OlcStreamApp, navigator: Navigator) {
             SwitchRow("Oynatıcıyı yatay başlat", options.landscape) { set { copy(landscape = it) } }
             SwitchRow("Kaydırarak ses ve parlaklık", options.levels) { set { copy(levels = it) } }
         }
-        ListTitle("Saat ve hava")
-        ClockChoices(app)
 
         ListTitle("Ses ve altyazı dili")
         Choices("Film ve dizi ses dili", languages, languages.firstOrNull { it.first == options.audio }, { it!!.second }) { set { copy(audio = it!!.first) } }
         Choices("Canlı TV ses dili", listOf("son" to "Son seçtiğim") + languages, (listOf("son" to "Son seçtiğim") + languages).firstOrNull { it.first == options.liveAudio }, { it!!.second }) { set { copy(liveAudio = it!!.first) } }
         Choices("Canlı TV altyazı", listOf("" to "Kapalı") + languages.drop(1), (listOf("" to "Kapalı") + languages.drop(1)).firstOrNull { it.first == options.liveText }, { it!!.second }) { set { copy(liveText = it!!.first) } }
 
+        ListTitle("Türler")
+        SwitchRow("Türler menüsünü göster", look.showsGenres) { on -> app.library.updateLook { it.copy(showsGenres = on) } }
+
         ListTitle("Bilgi barı")
         SwitchRow("Film bilgi barını göster", options.pauseInfo) { set { copy(pauseInfo = it) } }
-        CountRow("Canlı TV bilgi barı: ${options.infoBar.title}", null) { navigator.open(Page.InfoBars) }
-        Choices("EPG vurgu rengi", listOf<Tint?>(null) + Tint.entries, Tint.entries.firstOrNull { it.id == options.guideColor }, { it?.title ?: "Menü rengi" }) { set { copy(guideColor = it?.id.orEmpty()) } }
+
+        ListTitle("Yayın akışı")
+        Choices("Yayın akışı saati", (-12..12).toList(), options.guideShift, { if (it == 0) "Olduğu gibi" else "%+d saat".format(it) }) { set { copy(guideShift = it) } }
+        CountRow("Kendi yayın akışı adreslerim (EPG)", null) { navigator.open(Page.OwnGuide) }
+
+        ListTitle("User-Agent")
+        var agent by remember { mutableStateOf(options.agent) }
+        Field(agent, { text -> agent = text.filter { it in ' '..'~' }; app.library.updateOptions { it.copy(agent = agent.trim()) } }, "User-Agent (isteğe bağlı)", placeholder = "OlcStream") { }
+        Hint("Hesabını verenler özel bir User-Agent istediyse buraya yaz. Yalnızca bir hesap için gerekiyorsa hesabın kendi sayfasına yaz.")
 
         ListTitle("Canlı TV")
-        Choices("Yayın akışı saati", (-12..12).toList(), options.guideShift, { if (it == 0) "Olduğu gibi" else "%+d saat".format(it) }) { set { copy(guideShift = it) } }
         Choices("Canlı TV açılışı", LiveOpening.entries, options.opening, { it.title }) { set { copy(opening = it) } }
         SwitchRow("Kanalı kendiliğinden başlat", settings.startsChannel) { on -> app.library.update { it.copy(startsChannel = on) } }
         SwitchRow("En iyi hesabı kendisi seçsin", options.picksBest) { set { copy(picksBest = it) } }
-        CountRow("IPTV karşılaştırması", null) { navigator.open(Page.Compare) }
 
         ListTitle("Ön izleme")
         SwitchRow("Film ve Dizi'de ön izleme", options.previews) { set { copy(previews = it) } }
+        SwitchRow("Radyoda çalan şarkılar", options.songs) { set { copy(songs = it) } }
         SwitchRow("Ön izlemelerin sesi", options.previewSound) { set { copy(previewSound = it) } }
         SwitchRow("Kamera kartlarının sesi", options.cameraSound) { set { copy(cameraSound = it) } }
-        SwitchRow("Radyoda çalan şarkılar", options.songs) { set { copy(songs = it) } }
         SwitchRow("Radyo sekmesine gelince çalsın", options.radioStarts) { set { copy(radioStarts = it) } }
-        for ((section, title) in listOf(CardSection.Home to "Ana sayfa", CardSection.Movie to "Film", CardSection.Series to "Dizi", CardSection.Discover to "Keşfet", CardSection.Radio to "Radyo", CardSection.Camera to "Kamera"))
-            Choices("Geçiş süresi: $title", section.choices, options.pace(section), section::title) { set { copy(cardPaces = cardPaces + (section.id to it)) } }
+        Hint("Kartların geçiş süresi her sayfanın kendi saat düğmesindedir.")
 
         ListTitle("Tampon")
         Choices("Oynatma kararlılığı", Stability.entries, options.stability, { it.title }) { set { with(it) } }
@@ -328,27 +337,23 @@ fun PlayerSettingsScreen(app: OlcStreamApp, navigator: Navigator) {
         Choices("Canlı yayın akış formatı", listOf(false, true), options.hlsFirst, { if (it) "HLS (.m3u8)" else "MPEG-TS (.ts)" }) { set { copy(hlsFirst = it) } }
         Choices("Video kod çözücü", Decoder.entries, options.decoder, { it.title }) { set { copy(decoder = it) } }
         SwitchRow("Deinterlace filtresi (VLC ile, çok işlem gücü ister)", options.deinterlaces) { set { copy(deinterlaces = it) } }
+
+        ListTitle("Arayüz")
+        CountRow("Canlı TV bilgi barı: ${options.infoBar.title}", null) { navigator.open(Page.InfoBars) }
+        Choices("EPG vurgu rengi", listOf<Tint?>(null) + Tint.entries, Tint.entries.firstOrNull { it.id == options.guideColor }, { it?.title ?: "Menü rengi" }) { set { copy(guideColor = it?.id.orEmpty()) } }
     }
 }
 
-/** DNS, oynatıcı adı ve yenileme sıklıkları. */
+/** DNS sunucusu. */
 @Composable
 fun ConnectionScreen(app: OlcStreamApp, navigator: Navigator) {
     val options by app.library.options.collectAsStateWithLifecycle()
-    var agent by remember { mutableStateOf(options.agent) }
     var address by remember { mutableStateOf(options.customDns) }
-    SettingsPage("Bağlantı ve yenileme", navigator) {
-        Choices("Listeleri yenile", listOf(0, 1, 3, 6, 12, 24), options.refreshHours, { if (it == 0) "Her açılışta" else "$it saatte bir" }) { value -> app.library.updateOptions { it.copy(refreshHours = value) } }
-        Choices("Yayın akışı adreslerini yenile", listOf(0, 3, 6, 12, 24), options.guideHours, { if (it == 0) "Günde bir" else "$it saatte bir" }) { value -> app.library.updateOptions { it.copy(guideHours = value) } }
-        CountRow("Kendi yayın akışı adreslerim (EPG)", null) { navigator.open(Page.OwnGuide) }
-        ListTitle("DNS")
+    SettingsPage("DNS sunucusu", navigator) {
         val dns = SecureDns.of(options.dns)
         for (choice in SecureDns.entries) Option(choice.title, dns == choice, first = dns == choice) { app.library.updateOptions { it.copy(dns = choice.id) } }
         if (dns == SecureDns.Custom) Field(address, { address = it; if (SecureDns.address(it) != null) app.library.updateOptions { old -> old.copy(customDns = it) } }, "DoH adresi", KeyboardType.Uri, "https://ornek.com/dns-query") { }
         Hint("Sunucu adı bulunamayan hesaplarda başka bir DNS dene. VLC ile açılan yayınlar cihazın DNS'ini kullanır.")
-        ListTitle("Oynatıcı adı (User-Agent)")
-        Field(agent, { text -> agent = text.filter { it in ' '..'~' }; app.library.updateOptions { it.copy(agent = agent.trim()) } }, "Boşsa OlcStream", placeholder = "OlcStream") { }
-        Hint("Bazı sağlayıcılar yalnızca belirli bir oynatıcı adını kabul eder. Hesaba özel ad, hesabın kendi sayfasında yazılır.")
     }
 }
 

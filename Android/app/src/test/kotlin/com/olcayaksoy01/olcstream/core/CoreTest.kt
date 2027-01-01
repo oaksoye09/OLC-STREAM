@@ -85,7 +85,7 @@ class TextTest {
 class XtreamTest {
     @Test fun giris() = runBlocking {
         val good = Xtream(account, FakeServer("login" to """{"user_info":{"auth":"1","status":"Active","exp_date":"1900000000","max_connections":"2","active_cons":0}}"""))
-        assertEquals(AccountStatus(1900000000, 2, 0), good.authenticate())
+        assertEquals(AccountStatus(1900000000, 2, 0), good.authenticate().copy(delay = null))
         for (body in listOf("""{"user_info":{"auth":0}}""", """{"user_info":{"auth":1,"status":"Expired"}}""", """{"x":1}""", "<html>", "")) {
             assertThrows(body, SourceException::class.java) { runBlocking { Xtream(account, FakeServer("login" to body)).authenticate() } }
         }

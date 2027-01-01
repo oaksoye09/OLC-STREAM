@@ -6,27 +6,31 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoFixHigh
+import androidx.compose.material.icons.rounded.Bookmarks
 import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.Group
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material.icons.rounded.Bookmarks
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -141,6 +145,7 @@ fun HomeScreen(app: OlcStreamApp, navigator: Navigator) {
             if (Tab.Discover !in Tab.shown(tabs)) BarButton(Tab.Discover.icon, Tab.Discover.title) { navigator.open(Tab.Discover) }
             BarButton(Icons.Rounded.CalendarMonth, "Takvim") { navigator.open(Page.Calendar) }
             BarButton(Icons.Rounded.Bookmarks, "Kitaplık") { navigator.open(Page.Saved) }
+            AccountsButton(app, navigator)
             BarButton(Icons.Rounded.Search, "Ara") { navigator.open(Page.Search) }
             BarButton(Icons.Rounded.Settings, "Ayarlar") { navigator.open(Page.Settings) }
         }
@@ -253,4 +258,23 @@ fun ChannelShelf(title: String, channels: List<MediaItem>, first: Boolean, onMor
             }
         }
     }
+}
+
+/** Hesapları ana sayfadan açıp kapatır. Tek hesap varken görünmez. */
+@Composable
+private fun AccountsButton(app: OlcStreamApp, navigator: Navigator) {
+    val all by app.library.accounts.collectAsStateWithLifecycle()
+    val accounts = all.filter { !it.isAddon }
+    if (accounts.size < 2) return
+    var isOpen by remember { mutableStateOf(false) }
+    BarButton(Icons.Rounded.Group, "Hesaplar") { isOpen = true }
+    if (isOpen) AlertDialog({ isOpen = false }, title = { Text("Listelerde göster") }, text = {
+        // Pencere arkadaki sayfanın ve menünün kumanda yerini değiştirmez.
+        CompositionLocalProvider(LocalPageFocus provides remember { PageFocus() }, LocalMenuFocus provides remember { MenuFocus() }) {
+            LazyColumn(Modifier.heightIn(max = 420.dp)) {
+                // Son görünen hesap gizlenemez, yoksa bütün listeler boşalır.
+                items(accounts, key = { it.id }) { account -> SwitchRow(account.name, !account.isHidden) { on -> if (on || accounts.count { !it.isHidden } > 1) app.library.setHidden(account, !on) } }
+            }
+        }
+    }, confirmButton = { TextButton({ isOpen = false }) { Text("Kapat") } }, dismissButton = { TextButton({ isOpen = false; navigator.open(Page.Accounts) }) { Text("Hesapları yönet") } })
 }

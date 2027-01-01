@@ -427,13 +427,13 @@ fun HomeRowsScreen(app: OlcStreamApp, navigator: Navigator) {
     var adding by remember { mutableStateOf<MediaKind?>(null) }
     fun name(row: String) = HomeRow.entries.firstOrNull { it.name == row }?.title
         ?: MediaKind.entries.firstOrNull { it.name == row.substringBefore(':') }?.let { kind -> app.library.catalog(kind).value.sections.firstOrNull { it.id == row.substringAfter(':') }?.title } ?: "Bulunamayan kategori"
-    SettingsPage("Ana sayfa düzeni", navigator) {
+    SettingsPage("Ana sayfa", navigator) {
         Hint("Satıra dokunup yerini değiştir veya gizle. İçeriği olmayan satır ana sayfada görünmez.")
         for (row in rows) FramedCard(onClick = { open = row }, first = row == rows.first()) {
             Text(name(row), Modifier.weight(1f))
             Text(if (row in hidden) "Gizli" else "Görünür", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        ListTitle("Kategori ekle")
+        ListTitle("Ana sayfaya kategori ekle")
         for ((kind, title) in listOf(MediaKind.Live to "Canlı", MediaKind.Movie to "Film", MediaKind.Series to "Dizi")) CountRow(title, null) { adding = kind }
         OutlinedButton(app.extras::resetRows, Modifier.fillMaxWidth().tvFocus(round)) { Text("İlk haline dön") }
     }

@@ -88,42 +88,21 @@ fun AppearanceScreen(app: OlcStreamApp, navigator: Navigator) {
     val look by app.library.look.collectAsStateWithLifecycle()
     fun set(change: Look.() -> Look) = app.library.updateLook(change)
     SettingsPage("Görünüm", navigator) {
-        Choices("Gece modu", ThemeMode.entries, settings.theme, { it.title }) { mode -> app.library.update { it.copy(theme = mode) } }
         Choices("Tema", Palette.themes, Palette.find(look.palette), { it.title }) { app.choose(it) }
         Hint("Carbon gece moduna uyar. Açık dışındakiler hep koyudur.")
         CountRow("Arka plan rengi" + (Palette.backgrounds.firstOrNull { it.id == look.palette }?.let { ": ${it.title}" } ?: ""), null) { navigator.open(Page.Backgrounds) }
+
+        ListTitle("Ekran")
+        CountRow("Ana sayfa tasarımı: ${look.home.title}", null) { navigator.open(Page.HomeDesigns) }
+        CountRow("Ekran tasarımı: ${look.screen.title}", null) { navigator.open(Page.ScreenDesigns) }
+        CountRow("Sekme çubuğu", null) { navigator.open(Page.Tabs) }
+        Choices("Gece modu", ThemeMode.entries, settings.theme, { it.title }) { mode -> app.library.update { it.copy(theme = mode) } }
         Choices("Yazı stili", TextStyle.entries, look.text, { it.title }) { set { copy(text = it) } }
         Choices("Yazı boyutu", TextScale.entries, look.scale, { it.title }) { set { copy(scale = it) } }
         Choices("Afiş boyutu", PosterSize.entries, look.posters, { it.title }) { set { copy(posters = it) } }
         Choices("Dizi bölümleri", listOf(false, true), look.episodesAcross, { if (it) "Yan yana" else "Alt alta" }) { set { copy(episodesAcross = it) } }
-        SwitchRow("Televizyon görünümü (kumandayla kullanım)", LocalIsTv.current) { on -> app.library.update { it.copy(isTv = on) } }
-        if (LocalIsTv.current) SwitchRow("iPhone'dan yayın al (Televizyona gönder)", look.receives) { on -> set { copy(receives = on) }; if (on) app.receiver.start() else app.receiver.close() }
-        SwitchRow("Açılış animasyonu", look.opensWithFilm) { set { copy(opensWithFilm = it) } }
-        SwitchRow("Türler menüsünü göster", look.showsGenres) { set { copy(showsGenres = it) } }
-        CountRow("Sekmeler", null) { navigator.open(Page.Tabs) }
-        CountRow("Ekran tasarımı: ${look.screen.title}", null) { navigator.open(Page.ScreenDesigns) }
-        if (LocalIsTv.current) {
-            val sources by app.scenery.sources.collectAsStateWithLifecycle()
-            val context = LocalContext.current
-            val look by app.library.look.collectAsStateWithLifecycle()
-            val activity = LocalActivity.current as? MainActivity
-            val lifecycle = LocalLifecycleOwner.current.lifecycle
-            val scope = rememberCoroutineScope()
-            ListTitle("Ekran koruyucu")
-            if (activity != null) CountRow("Ekran koruyucuyu şimdi aç", null) { activity.rest() }
-            SwitchRow("Uygulama açıkken 5 dakika boşta kalınca çıksın", look.rests) { on -> app.library.updateLook { it.copy(rests = on) } }
-            ListTitle("Ekran koruyucunun resimleri")
-            for (source in ScenerySource.entries) SwitchRow(source.title, source in sources) { app.scenery.set(source, it) }
-            CountRow("Resim anahtarları", null) { navigator.open(Page.SceneryKeys) }
-            CountRow("Televizyonun ekran koruyucusunu seç", null) {
-                fun tell() = Toast.makeText(context, "Bu televizyon o ayarı açmıyor. Yukarıdaki \"Ekran koruyucuyu şimdi aç\" çalışır.", Toast.LENGTH_LONG).show()
-                try {
-                    context.startActivity(Intent(Settings.ACTION_DREAM_SETTINGS))
-                    // Bazı televizyonlarda ayar sayfası var görünür ama açılmaz, tuş çalışmıyor sanılır.
-                    scope.launch { delay(2_000); if (lifecycle.currentState == Lifecycle.State.RESUMED) tell() }
-                } catch (_: ActivityNotFoundException) { tell() } catch (_: SecurityException) { tell() }
-            }
-        }
+
+        CountRow("Uygulama simgesi", null) { navigator.open(Page.Icons) }
         ListTitle("Menü rengi")
         FilterChip(Tint.entries.none { it.id == settings.color }, { app.library.update { it.copy(color = "") } }, { Text(if (Palette.find(look.palette).accent == null) "Simge rengiyle aynı" else "Temayla aynı") }, Modifier.tvFocus(ChipShape))
         val isDark = settings.isDark(look)
@@ -137,6 +116,37 @@ fun AppearanceScreen(app: OlcStreamApp, navigator: Navigator) {
                     if (isSelected) Icon(Icons.Rounded.Check, tint.title, tint = if (isDark) Color.Black else Color.White)
                 }
             }
+        }
+        if (!LocalIsTv.current) SwitchRow("Televizyon görünümü (kumandayla kullanım)", false) { on -> app.library.update { it.copy(isTv = on) } }
+    }
+}
+
+/** Yalnızca televizyonda olan ayarlar: ana ekran, iPhone'dan yayın ve ekran koruyucu. */
+@Composable
+fun TelevisionScreen(app: OlcStreamApp, navigator: Navigator) {
+    val look by app.library.look.collectAsStateWithLifecycle()
+    SettingsPage("Televizyon ve ekran koruyucu", navigator) {
+        SwitchRow("Televizyonun ana ekranına içerik gönder", look.fillsHome) { on -> app.library.updateLook { it.copy(fillsHome = on) }; app.tvHome.send() }
+        SwitchRow("iPhone'dan yayın al (Televizyona gönder)", look.receives) { on -> app.library.updateLook { it.copy(receives = on) }; if (on) app.receiver.start() else app.receiver.close() }
+        SwitchRow("Televizyon görünümü (kumandayla kullanım)", LocalIsTv.current) { on -> app.library.update { it.copy(isTv = on) } }
+        val sources by app.scenery.sources.collectAsStateWithLifecycle()
+        val context = LocalContext.current
+        val activity = LocalActivity.current as? MainActivity
+        val lifecycle = LocalLifecycleOwner.current.lifecycle
+        val scope = rememberCoroutineScope()
+        ListTitle("Ekran koruyucu")
+        if (activity != null) CountRow("Ekran koruyucuyu şimdi aç", null) { activity.rest() }
+        SwitchRow("Uygulama açıkken 5 dakika boşta kalınca çıksın", look.rests) { on -> app.library.updateLook { it.copy(rests = on) } }
+        ListTitle("Ekran koruyucunun resimleri")
+        for (source in ScenerySource.entries) SwitchRow(source.title, source in sources) { app.scenery.set(source, it) }
+        CountRow("Resim anahtarları", null) { navigator.open(Page.SceneryKeys) }
+        CountRow("Televizyonun ekran koruyucusunu seç", null) {
+            fun tell() = Toast.makeText(context, "Bu televizyon o ayarı açmıyor. Yukarıdaki \"Ekran koruyucuyu şimdi aç\" çalışır.", Toast.LENGTH_LONG).show()
+            try {
+                context.startActivity(Intent(Settings.ACTION_DREAM_SETTINGS))
+                // Bazı televizyonlarda ayar sayfası var görünür ama açılmaz, tuş çalışmıyor sanılır.
+                scope.launch { delay(2_000); if (lifecycle.currentState == Lifecycle.State.RESUMED) tell() }
+            } catch (_: ActivityNotFoundException) { tell() } catch (_: SecurityException) { tell() }
         }
     }
 }
@@ -208,8 +218,7 @@ fun BackupScreen(app: OlcStreamApp, navigator: Navigator) {
         }
     }
     SettingsPage("Yedekle ve geri yükle", navigator) {
-        CountRow("Yedeği yükle (iPhone veya Android)", null, first = true) { navigator.open(Page.Import) }
-        ListTitle("Yedekle")
+        ListTitle("Yedek al")
         Hint("Hesapların, favorilerin, kaldığın yerler ve ayarların tek bir şifreli dosyaya yazılır. Dosyayı başka bir Android telefonda veya televizyonda \"Yedeği yükle\" ile açabilirsin. iPhone bu dosyayı açamaz.")
         state.file?.let { file ->
             FramedCard {
@@ -228,6 +237,8 @@ fun BackupScreen(app: OlcStreamApp, navigator: Navigator) {
             try { picker.launch("Olc Stream ${java.time.LocalDate.now()}.olcyedek") } catch (_: ActivityNotFoundException) { message = "Bu cihazda dosya kaydetme ekranı yok." }
         }
         message?.let { Text(it) }
+        ListTitle("Geri yükle")
+        CountRow("Yedeği yükle (iPhone veya Android)", null) { navigator.open(Page.Import) }
     }
 }
 

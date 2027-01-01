@@ -17,6 +17,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -30,9 +31,11 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.olcayaksoy01.olcstream.BuildConfig
 import com.olcayaksoy01.olcstream.OlcStreamApp
+import com.olcayaksoy01.olcstream.core.AccountStatus
 import com.olcayaksoy01.olcstream.core.Addon
 import com.olcayaksoy01.olcstream.core.MediaKind
 import com.olcayaksoy01.olcstream.core.SourceException
+import com.olcayaksoy01.olcstream.core.quietly
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -44,7 +47,6 @@ fun SettingsScreen(app: OlcStreamApp, navigator: Navigator) {
     val accounts by app.library.accounts.collectAsStateWithLifecycle()
     val settings by app.library.settings.collectAsStateWithLifecycle()
     val profile by app.library.profile.collectAsStateWithLifecycle()
-    val look by app.library.look.collectAsStateWithLifecycle()
     val isTv = LocalIsTv.current
     val context = LocalContext.current
     fun open(page: Page): () -> Unit = { navigator.open(page) }
@@ -59,23 +61,21 @@ fun SettingsScreen(app: OlcStreamApp, navigator: Navigator) {
         ListTitle("İzleme")
         CountRow("Oynatıcı: ${settings.player.title}", null, onClick = open(Page.Players))
         CountRow("Oynatma ve Canlı TV", null, onClick = open(Page.PlayerSettings))
-        CountRow("Hava durumu", null, onClick = open(Page.WeatherSettings))
+        CountRow("Saat ve hava durumu", null, onClick = open(Page.WeatherSettings))
         CountRow("Altyazı", null, onClick = open(Page.Subtitles))
         CountRow("Film bilgisi", null, onClick = open(Page.TitleSettings))
         CountRow("Silinecek kelimeler", null, onClick = open(Page.HiddenWords))
         CountRow("Trakt", null, onClick = open(Page.Trakt))
-        CountRow("Spor", null, onClick = open(Page.SportsSettings))
-        CountRow("Çoklu ekran", null, onClick = open(Page.Screens))
-        CountRow("Videolarım", null, onClick = open(Page.Saved))
 
         ListTitle("Kişiselleştirme")
         CountRow("Görünüm", null, onClick = open(Page.Appearance))
-        CountRow("Ana sayfa: ${look.home.title}", null, onClick = open(Page.HomeSettings))
-        CountRow("Uygulama simgesi", null, onClick = open(Page.Icons))
-        if (!LocalIsTv.current) CountRow("Simge menüsü", null, onClick = open(Page.IconMenuPage))
-        if (!isTv) CountRow("Widget'lar", null, onClick = open(Page.Widgets))
+        CountRow("Ana sayfa", null, onClick = open(Page.HomeRows))
+        if (!isTv) CountRow("Simge menüsü", null, onClick = open(Page.IconMenuPage))
         CountRow("Bildirimler", null, onClick = open(Page.Alerts))
         CountRow("Erişilebilirlik", null, onClick = open(Page.Accessibility))
+        // iPhone'da olmayanlar bölümün sonunda durur.
+        if (isTv) CountRow("Televizyon ve ekran koruyucu", null, onClick = open(Page.Television))
+        else CountRow("Widget'lar", null, onClick = open(Page.Widgets))
 
         ListTitle("Uygulama")
         CountRow("Yedekle ve geri yükle", null, onClick = open(Page.Backup))
@@ -109,6 +109,11 @@ fun AccountsScreen(app: OlcStreamApp, navigator: Navigator) {
                 Text(account.name, fontSize = 16.sp, fontWeight = FontWeight.Medium)
                 val note = problems[account.id] ?: if (account.isHidden) "Gizli" else account.typeTitle
                 Text(note, fontSize = 13.sp, color = if (account.id in problems) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
+                val status by produceState<AccountStatus?>(null, account.id) { if (account.isXtream) value = quietly { app.library.status(account) } }
+                status?.let { found ->
+                    val end = found.expiresAt?.let { SimpleDateFormat("dd.MM.yyyy", Locale.forLanguageTag("tr")).format(Date(it * 1000)) }
+                    Hint(listOfNotNull("Aktif", end?.let { "Bitiş $it" }, found.devices?.let { "Cihaz $it" }, found.delay?.let { "$it ms" }).joinToString(" · "))
+                }
             }
             Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
@@ -119,6 +124,8 @@ fun AccountsScreen(app: OlcStreamApp, navigator: Navigator) {
         if (accounts.size > 1) CountRow("IPTV karşılaştırması", null) { navigator.open(Page.Compare) }
         SwitchRow("Hesap girişinde kategori sor", options.asksCategories) { on -> app.library.updateOptions { it.copy(asksCategories = on) } }
         ListTitle("Yenileme")
+        Choices("Listeleri yenile", listOf(0, 1, 3, 6, 12, 24), options.refreshHours, { if (it == 0) "Her açılışta" else "$it saatte bir" }) { value -> app.library.updateOptions { it.copy(refreshHours = value) } }
+        Choices("Yayın akışını (EPG) yenile", listOf(0, 3, 6, 12, 24), options.guideHours, { if (it == 0) "Günde bir" else "$it saatte bir" }) { value -> app.library.updateOptions { it.copy(guideHours = value) } }
         if (all.isNotEmpty()) {
             val isRefreshing by app.library.isRefreshing.collectAsStateWithLifecycle()
             FramedCard(onClick = { app.library.refresh() }) {
@@ -129,7 +136,7 @@ fun AccountsScreen(app: OlcStreamApp, navigator: Navigator) {
                 if (isRefreshing) CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
             }
         }
-        CountRow("Bağlantı ve yenileme (DNS, EPG)", null) { navigator.open(Page.Connection) }
+        CountRow("DNS sunucusu", null) { navigator.open(Page.Connection) }
     }
 }
 
@@ -191,17 +198,6 @@ fun AccessibilityScreen(app: OlcStreamApp, navigator: Navigator) {
     SettingsPage("Erişilebilirlik", navigator) {
         SwitchRow("Ekran okuyucu (TalkBack) açıkken oynatıcı düğmelerini hep göster", options.spokenControls) { on -> app.library.updateOptions { it.copy(spokenControls = on) } }
         Hint("Kapalıyken düğmeler ekran okuyucuda da birkaç saniye sonra gizlenir.")
-    }
-}
-
-@Composable
-fun HomeSettingsScreen(app: OlcStreamApp, navigator: Navigator) {
-    val look by app.library.look.collectAsStateWithLifecycle()
-    SettingsPage("Ana sayfa", navigator) {
-        CountRow("Ana sayfa tasarımı: ${look.home.title}", null, first = true) { navigator.open(Page.HomeDesigns) }
-        CountRow("Ana sayfa düzeni", null) { navigator.open(Page.HomeRows) }
-        CountRow("Platformlar", null) { navigator.open(Page.Platforms) }
-        if (LocalIsTv.current) SwitchRow("Televizyonun ana ekranına içerik gönder", look.fillsHome) { on -> app.library.updateLook { it.copy(fillsHome = on) }; app.tvHome.send() }
     }
 }
 

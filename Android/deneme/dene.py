@@ -171,8 +171,8 @@ def send_backup(data):
 
 SETTINGS = [
     ("^Hesaplar", "hesaplar"), ("^Kategoriler", "kategoriler"), ("^Profiller", "profiller"), ("^Çocuk modu", "cocuk"), ("^Eklentiler", "eklentiler"),
-    ("^Oynatıcı: ", "oynatici"), ("^Oynatma ve Canlı", "oynatma"), ("^Hava durumu", "hava-ayar"), ("^Altyazı", "altyazi"), ("^Film bilgisi", "film-bilgileri"), ("^Trakt", "trakt"), ("^Videolarım", "videolarim"),
-    ("^Görünüm$", "gorunum"), ("^Ana sayfa: ", "ana-sayfa"), ("^Uygulama simgesi", "simgeler"), ("^Widget'lar", "widgetlar"), ("^Bildirimler", "bildirimler"), ("^Erişilebilirlik", "erisilebilirlik"),
+    ("^Oynatıcı: ", "oynatici"), ("^Oynatma ve Canlı", "oynatma"), ("^Saat ve hava", "hava-ayar"), ("^Altyazı", "altyazi"), ("^Film bilgisi", "film-bilgileri"), ("^Trakt", "trakt"), ("^Silinecek", "silinecek"),
+    ("^Görünüm$", "gorunum"), ("^Simge menüsü", "simge-menusu"), ("^Widget'lar", "widgetlar"), ("^Bildirimler", "bildirimler"), ("^Erişilebilirlik", "erisilebilirlik"),
     ("^Yedekle ve geri", "yedekle"), ("^Hakkında", "hakkinda")]
 DISCOVER = [
     ("^Ne izlesem", "ne-izlesem"), ("^İzleme istatistik", "istatistik"), ("^Takip ettiklerim", "takip"), ("^Takvim", "takvim"), ("^Spor radarı", "spor"), ("^Hava durumu", "hava"), ("^TV rehberi", "rehber"),
@@ -239,8 +239,8 @@ def player_steps():
 
 def look_steps():
     tap("^Ana sayfa$"); tap("^Ayarlar$"); open_row("^Görünüm$")
-    tap("^Yuvarlak$"); tap("^Büyük$"); shot("gorunum-degisti")
-    back(); open_row("^Uygulama simgesi"); open_row("^Hilal$"); shot("simge-secildi")
+    open_row("^Yuvarlak$"); open_row("^Büyük$"); shot("gorunum-degisti")
+    open_row("^Uygulama simgesi"); open_row("^Hilal$"); shot("simge-secildi")
     shell("input", "keyevent", "3"); time.sleep(6)
     found = shell("cmd", "package", "resolve-activity", "--brief", "-c", "android.intent.category.LAUNCHER", PACKAGE)
     assert "tema_hilal" in found, "Simge değişmedi: " + found
@@ -248,7 +248,7 @@ def look_steps():
     print("✓ simge değişti:", found.split()[-1])
     shell("monkey", "-p", PACKAGE, "-c", "android.intent.category.LAUNCHER", "1")
     time.sleep(3); alive("yeni simge")
-    tap("^Ana sayfa$"); tap("^Ayarlar$"); open_row("^Uygulama simgesi"); tap("^Simge kendiliğinden değişsin$"); tap(r"^Otomatik \(sırayla\)$"); find("^3 saat$", 5); shot("simge-suresi")
+    tap("^Ana sayfa$"); tap("^Ayarlar$"); open_row("^Görünüm$"); open_row("^Uygulama simgesi"); tap("^Simge kendiliğinden değişsin$"); tap(r"^Otomatik \(sırayla\)$"); find("^3 saat$", 5); shot("simge-suresi")
     shell("input", "keyevent", "3"); time.sleep(6)
     found = shell("cmd", "package", "resolve-activity", "--brief", "-c", "android.intent.category.LAUNCHER", PACKAGE)
     assert "tema_kapadokya" in found, "Simge sıradakine geçmedi: " + found
@@ -259,12 +259,12 @@ def look_steps():
 
 def design_steps():
     """Her ana sayfa tasarımı ve birkaç tema açılır, resimleri çekilir."""
-    def appearance(): tap("^Ana sayfa$"); tap("^Ayarlar$"); open_row("^Ana sayfa: ")
+    def appearance(): tap("^Ana sayfa$"); tap("^Ayarlar$"); open_row("^Görünüm$")
     for name in ("Kapak", "Pano", "Sayfa", "Şerit"):
         appearance(); open_row("^Ana sayfa tasarımı"); open_row(f"^{name}$"); time.sleep(0.5); shot("tasarim-secim"); back(); back(); back(); time.sleep(4); shot("tasarim-" + name); alive("tasarım " + name)
         if name == "Şerit": tap("^Yeni eklenen filmler$"); find("^Tümü$", 5); shot("tasarim-serit-acik")
         print("✓ tasarım:", name)
-    appearance(); open_row("^Ana sayfa tasarımı"); open_row("^Standart$"); back(); back(); open_row("^Görünüm$"); open_row("^Arka plan rengi"); open_row("^Mürdüm$"); shot("arka-plan"); back(); back(); back(); time.sleep(3); shot("tema-murdum")
+    appearance(); open_row("^Ana sayfa tasarımı"); open_row("^Standart$"); back(); open_row("^Arka plan rengi"); open_row("^Mürdüm$"); shot("arka-plan"); back(); back(); back(); time.sleep(3); shot("tema-murdum")
     appearance(); tap("^Açık$"); time.sleep(0.5); shot("tema-acik"); tap("^Carbon"); alive("temalar"); print("✓ temalar")
 
 
@@ -554,7 +554,7 @@ def home_fills():
 
 def refresh_keeps():
     # Basılan düğme ve kartlar yenilenirken kaybolur, kumanda menüye düşmemeli.
-    restart(); on("."); go(UP, "Listeleri yenile|Ne izlesem|Keşfet|Takvim|Kitaplık|^Ara$|^Ayarlar", 5); go(LEFT, "Listeleri yenile", 7); press(OK); time.sleep(6); shot("tv-yenilendi")
+    restart(); on("."); go(UP, "Listeleri yenile|Ne izlesem|Keşfet|Takvim|Kitaplık|^Hesaplar$|^Ara$|^Ayarlar", 5); go(LEFT, "Listeleri yenile", 7); press(OK); time.sleep(6); shot("tv-yenilendi")
     if any("yeni içerik eklendi" in n[0] for n in nodes()): press(BACK); time.sleep(2); shot("tv-yenilendi-2")
     place = focused()
     assert place and not re.search("^(Ana sayfa|Canlı|Film|Dizi|Radyo|Kamera|Spor)$", place), f"Yenilenince kumanda menüye düştü: {place!r}"
@@ -563,10 +563,11 @@ def refresh_keeps():
 
 def discover_stays():
     """Üst çubuktan açılan Keşfet kendiliğinden Ana sayfa'ya dönmez."""
-    bar = "Listeleri yenile|Ne izlesem|Keşfet|Takvim|Kitaplık|^Ara$|^Ayarlar"
+    bar = "Listeleri yenile|Ne izlesem|Keşfet|Takvim|Kitaplık|^Hesaplar$|^Ara$|^Ayarlar"
     for turn in range(2):
         restart(); on("."); go(UP, bar, 5)
-        for key in (LEFT, RIGHT):
+        # En soldaki düğmeden sola basınca menüye geçilir, bu yüzden önce sağa bakılır.
+        for key in (RIGHT, LEFT):
             for _ in range(7):
                 if "Keşfet" in focused(): break
                 press(key)
@@ -579,7 +580,7 @@ def discover_stays():
 
 def settings_keep():
     """Ayarların alt sayfaları açılınca kumanda menüde değil sayfada başlar."""
-    restart(); on("."); go(UP, "Listeleri yenile|Ne izlesem|Keşfet|Takvim|Kitaplık|^Ara$|^Ayarlar", 5); go(RIGHT, "^Ayarlar", 7); press(OK); time.sleep(2)
+    restart(); on("."); go(UP, "Listeleri yenile|Ne izlesem|Keşfet|Takvim|Kitaplık|^Hesaplar$|^Ara$|^Ayarlar", 5); go(RIGHT, "^Ayarlar", 7); press(OK); time.sleep(2)
     for name in ("^Hesaplar", "^Oynatma ve Canlı", "^Görünüm", "^Bildirimler"):
         go(DOWN, name, 25); press(OK); time.sleep(2); place = focused(); shot("tv-ayar")
         assert place and not re.search("^(Ana sayfa|Canlı|Film|Dizi|Radyo|Kamera|Spor)$", place), f"Ayar açılınca kumanda menüde: {name} {place!r}"
@@ -602,8 +603,8 @@ def paces_open():
 def designs_open():
     """Televizyonda her tasarım kumandayla seçilir ve ana sayfada kumanda bir karta gelir."""
     for name in ("Kapak", "Pano", "Sayfa", "Şerit", "Standart"):
-        restart(); on("."); time.sleep(1); go(UP, "Listeleri yenile|Ne izlesem|Keşfet|Takvim|Kitaplık|^Ara$|^Ayarlar", 25); go(RIGHT, "^Ayarlar", 7); press(OK); time.sleep(2)
-        go(DOWN, "^Ana sayfa: ", 40); press(OK); time.sleep(1.5); go(DOWN, "Ana sayfa tasarımı", 5); press(OK); time.sleep(1.5)
+        restart(); on("."); time.sleep(1); go(UP, "Listeleri yenile|Ne izlesem|Keşfet|Takvim|Kitaplık|^Hesaplar$|^Ara$|^Ayarlar", 25); go(RIGHT, "^Ayarlar", 7); press(OK); time.sleep(2)
+        go(DOWN, "^Görünüm", 40); press(OK); time.sleep(1.5); go(DOWN, "Ana sayfa tasarımı", 30); press(OK); time.sleep(1.5)
         for _ in range(3):
             if re.search(f"(^|\\W){name}", focused()): break
             try: go(RIGHT, f"(^|\\W){name}", 5); break
@@ -617,7 +618,7 @@ def designs_open():
 def screens_open():
     """Televizyonda her ekran tasarımında kumanda listeye girer ve kanal açılır."""
     for name in ("Sahne", "Dergi", "Zaman", "Masa", "Mozaik", "Standart"):
-        restart(); on("."); time.sleep(1); go(UP, "Listeleri yenile|Ne izlesem|Keşfet|Takvim|Kitaplık|^Ara$|^Ayarlar", 25); go(RIGHT, "^Ayarlar", 7); press(OK); time.sleep(2)
+        restart(); on("."); time.sleep(1); go(UP, "Listeleri yenile|Ne izlesem|Keşfet|Takvim|Kitaplık|^Hesaplar$|^Ara$|^Ayarlar", 25); go(RIGHT, "^Ayarlar", 7); press(OK); time.sleep(2)
         go(DOWN, "^Görünüm", 40); press(OK); time.sleep(1.5); go(DOWN, "Ekran tasarımı", 30); press(OK); time.sleep(1.5)
         for _ in range(3):
             if re.search(f"(^|\\W){name}", focused()): break
@@ -642,7 +643,7 @@ def new_arrives():
     import urllib.request
     urllib.request.urlopen("http://localhost:8080/yeni").read()
     # Yeni açılışta liste 15 dakikadan eskiyse kendiliğinden yenilenir, burada beklememek için düğmeye basılır.
-    restart(); on("."); go(UP, "Listeleri yenile|Ne izlesem|Keşfet|Takvim|Kitaplık|^Ara$|^Ayarlar", 5); go(LEFT, "Listeleri yenile", 7); press(OK)
+    restart(); on("."); go(UP, "Listeleri yenile|Ne izlesem|Keşfet|Takvim|Kitaplık|^Hesaplar$|^Ara$|^Ayarlar", 5); go(LEFT, "Listeleri yenile", 7); press(OK)
     began = time.time(); find("yeni içerik eklendi", 40); find("Yepyeni Film", 5)
     print(f"✓ yeni film yenilemeden {time.time() - began:.0f} sn sonra ekranda"); shot("tv-yeni-film")
     place = focused(); press(DOWN); assert focused() != place, "Bildirim tuşu yuttu"; print("✓ bildirim kumandayı almadı")

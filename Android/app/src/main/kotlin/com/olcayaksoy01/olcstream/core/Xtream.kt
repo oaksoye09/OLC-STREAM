@@ -30,18 +30,23 @@ internal fun JsonElement?.objects(): List<JsonObject> = when (this) {
     else -> emptyList()
 }
 
-data class AccountStatus(val expiresAt: Long?, val maxConnections: Int?, val activeConnections: Int?)
+data class AccountStatus(val expiresAt: Long?, val maxConnections: Int?, val activeConnections: Int?, /** Sunucunun yanıt süresi, milisaniye. */ val delay: Long? = null) {
+    /** "0 / 1": şu an izleyen ve izin verilen cihaz sayısı. */
+    val devices get() = maxConnections?.let { "${activeConnections ?: 0} / $it" }
+}
 
 class Xtream(private val account: Account, private val fetcher: Fetcher = Http) {
     /** Hesabın geçerli ve etkin olduğunu doğrular. */
     suspend fun authenticate(): AccountStatus {
+        val start = System.nanoTime()
         val root = fetch(account.api()) as? JsonObject
+        val delay = (System.nanoTime() - start) / 1_000_000
         if (root == null || "user_info" !in root) throw SourceException("Bu adreste Xtream sunucusu bulunamadı.")
         val user = root["user_info"] as? JsonObject
         if (user == null || user.integer("auth") != 1L) throw SourceException("Kullanıcı adı veya parola yanlış.")
         val status = user.text("status")
         if (status != null && status.lowercase() !in setOf("active", "trial")) throw SourceException("Hesap etkin değil ($status).")
-        return AccountStatus(user.integer("exp_date"), user.integer("max_connections")?.toInt(), user.integer("active_cons")?.toInt())
+        return AccountStatus(user.integer("exp_date"), user.integer("max_connections")?.toInt(), user.integer("active_cons")?.toInt(), delay)
     }
 
     suspend fun catalog(kind: MediaKind): RawCatalog {

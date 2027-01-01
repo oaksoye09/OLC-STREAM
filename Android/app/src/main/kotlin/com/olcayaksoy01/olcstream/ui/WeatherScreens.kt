@@ -502,19 +502,9 @@ fun WeatherPlacesScreen(app: OlcStreamApp, navigator: Navigator) {
 @Composable
 fun WeatherSettingsScreen(app: OlcStreamApp, navigator: Navigator) {
     val state by app.weather.state.collectAsStateWithLifecycle()
-    WeatherPage("Hava ayarları", navigator::back) {
-        item("acik") { SwitchRow("Hava durumunu göster", state.isOn) { on -> app.weather.update { it.copy(isOn = on) } } }
+    WeatherPage("Saat ve hava durumu", navigator::back) {
+        item("sayfa") { CountRow("Hava durumu sayfasını aç", null, first = true) { navigator.open(Page.Weather) } }
         item("yer") { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { ClockChoices(app) } }
-        item("uyari") { SwitchRow("Uyarıları göster", state.showsWarnings) { on -> app.weather.update { it.copy(showsWarnings = on) } } }
-        item("his") { SwitchRow("Hissedilen sıcaklığı göster", state.feels) { on -> app.weather.update { it.copy(feels = on) } } }
-        item("ek") {
-            Column {
-                ListTitle("Saatlik ek bilgi")
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    for (extra in HourExtra.entries) FilterChip(state.extra == extra, { app.weather.update { it.copy(extra = extra) } }, { Text(extra.title) }, Modifier.tvFocus(ChipShape))
-                }
-            }
-        }
         item("kaynak") {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 ListTitle("Kaynak")
@@ -531,6 +521,16 @@ fun WeatherSettingsScreen(app: OlcStreamApp, navigator: Navigator) {
                     LaunchedEffect(key) { delay(1_200); if (key.trim() != app.weather.state.value.keys[provider]) app.weather.update { it.copy(keys = it.keys + (provider to key.trim())) } }
                     OutlinedTextField(key, { key = it }, Modifier.fillMaxWidth().leavesWithArrows(), label = { Text("${provider.title} anahtarı") }, singleLine = true, shape = CardShape,
                         supportingText = if (key.isBlank()) null else ({ Text(if (provider in state.providers) "Çalışıyor" else if (state.isLoading) "Deneniyor" else "Yanıt vermedi") }))
+                }
+            }
+        }
+        item("uyari") { SwitchRow("Uyarıları göster", state.showsWarnings) { on -> app.weather.update { it.copy(showsWarnings = on) } } }
+        item("his") { SwitchRow("Hissedilen sıcaklığı göster", state.feels) { on -> app.weather.update { it.copy(feels = on) } } }
+        item("ek") {
+            Column {
+                ListTitle("Saatlik ek bilgi")
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    for (extra in HourExtra.entries) FilterChip(state.extra == extra, { app.weather.update { it.copy(extra = extra) } }, { Text(extra.title) }, Modifier.tvFocus(ChipShape))
                 }
             }
         }

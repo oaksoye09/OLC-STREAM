@@ -280,6 +280,7 @@ fun AccountScreen(app: OlcStreamApp, navigator: Navigator, id: String) {
                 status?.let { found ->
                     Text("Bitiş: " + (found.expiresAt?.let { SimpleDateFormat("d MMMM yyyy", Locale.forLanguageTag("tr")).format(Date(it * 1000)) } ?: "bildirilmemiş"))
                     found.maxConnections?.let { Text("Aynı anda $it cihaz, şu an ${found.activeConnections ?: 0} açık") }
+                    found.delay?.let { Text("Yanıt süresi: $it ms") }
                 }
                 val counts = MediaKind.entries.associateWith { kind -> app.library.count(account, kind) }
                 Hint("${counts[MediaKind.Live]} kanal, ${counts[MediaKind.Movie]} film, ${counts[MediaKind.Series]} dizi")

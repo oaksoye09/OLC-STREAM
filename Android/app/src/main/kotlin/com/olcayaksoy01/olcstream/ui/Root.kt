@@ -284,7 +284,7 @@ private fun Content(app: OlcStreamApp, navigator: Navigator, holder: SaveableSta
             Page.Addons -> AddonsScreen(app, navigator)
             Page.Players -> PlayersScreen(app, navigator)
             Page.Subtitles -> SubtitlesScreen(app, navigator)
-            Page.HomeSettings -> HomeSettingsScreen(app, navigator)
+            Page.Television -> TelevisionScreen(app, navigator)
             Page.Accessibility -> AccessibilityScreen(app, navigator)
             Page.About -> AboutScreen(navigator)
             Page.InfoBars -> InfoBarScreen(app, navigator)
