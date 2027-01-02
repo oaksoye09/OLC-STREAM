@@ -43,6 +43,10 @@ struct RadarProvider: AppIntentTimelineProvider {
     }
 
     private func entry(for choice: RadarChoice, size: CGSize) async -> RadarEntry {
+        await inTime(or: RadarEntry(date: .now)) { await load(choice, size: size) }
+    }
+
+    private func load(_ choice: RadarChoice, size: CGSize) async -> RadarEntry {
         var entry = RadarEntry(date: .now)
         let place = choice.location ?? .current
         guard let location = await place.location() else {

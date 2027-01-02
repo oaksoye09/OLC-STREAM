@@ -224,4 +224,40 @@ final class MenuTestleri: XCTestCase {
         engine.tap()
         save("menu-oynatici", app)
     }
+
+    /// Hava widget'ı ana ekrana eklenir. Gri kalıp kalmadığı görüntüden anlaşılır.
+    @MainActor
+    func testWidget() {
+        let app = open("ana")
+        sleep(8)
+        app.terminate()
+        let home = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        defer { try? home.debugDescription.write(toFile: folder + "/widget-agac.txt", atomically: true, encoding: .utf8) }
+        XCUIDevice.shared.press(.home)
+        sleep(2)
+        home.swipeLeft()
+        sleep(1)
+        home.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.65)).press(forDuration: 2.5)
+        save("widget-1-duzen", home)
+        let edit = home.buttons["Edit"].firstMatch
+        XCTAssert(edit.waitForExistence(timeout: 10))
+        edit.tap()
+        home.buttons["Add Widget"].firstMatch.tap()
+        let search = home.searchFields.firstMatch
+        XCTAssert(search.waitForExistence(timeout: 20))
+        search.tap()
+        search.typeText("Olc Stream")
+        sleep(3)
+        save("widget-2-arama", home)
+        let found = home.cells.matching(NSPredicate(format: "label CONTAINS 'Olc Stream'")).firstMatch
+        (found.waitForExistence(timeout: 5) ? found : home.staticTexts["Olc Stream"].firstMatch).tap()
+        sleep(5)
+        save("widget-3-galeri", home)
+        home.buttons.matching(NSPredicate(format: "label CONTAINS 'Add Widget'")).firstMatch.tap()
+        sleep(3)
+        XCUIDevice.shared.press(.home)
+        // Widget'a tanınan süre 18 saniyedir.
+        sleep(25)
+        save("widget-4-ana-ekran", home)
+    }
 }

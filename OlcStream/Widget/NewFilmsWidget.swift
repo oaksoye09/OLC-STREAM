@@ -143,11 +143,23 @@ struct FilmProvider: AppIntentTimelineProvider {
     }
 
     private static func films(_ origin: FilmOrigin, limit: Int) async -> [WidgetFeed.Title] {
+        // Yavaş ağda resimlerin hepsi beklenmez, o ana kadar gelenler gösterilir.
+        let end = Date.now.addingTimeInterval(12)
+        let found = Array(await (origin == .turkish ? turkishFilms() : foreignFilms()).prefix(limit))
         var films: [WidgetFeed.Title] = []
-        for (film, picture) in await (origin == .turkish ? turkishFilms() : foreignFilms()).prefix(limit) {
-            var film = film
-            if let picture { film.picture = await WidgetPicture.load(picture) }
-            films.append(film)
+        for start in stride(from: 0, to: found.count, by: 4) where films.isEmpty || Date.now < end {
+            films += await withTaskGroup(of: (Int, WidgetFeed.Title).self) { group in
+                for (index, (film, picture)) in found[start..<min(start + 4, found.count)].enumerated() {
+                    group.addTask {
+                        var film = film
+                        if let picture { film.picture = await WidgetPicture.load(picture, timeout: 4) }
+                        return (index, film)
+                    }
+                }
+                var loaded: [(Int, WidgetFeed.Title)] = []
+                for await one in group { loaded.append(one) }
+                return loaded.sorted { $0.0 < $1.0 }.map { $0.1 }
+            }
         }
         return films
     }
@@ -186,7 +198,8 @@ struct FilmProvider: AppIntentTimelineProvider {
 
 struct WidgetFetcher: HTTPFetching {
     func data(for request: HTTPRequest) async throws -> Data {
-        var call = URLRequest(url: request.url)
+        // Yanıt vermeyen sunucu bir dakika beklenirse iPhone widget'ı kapatır.
+        var call = URLRequest(url: request.url, timeoutInterval: 10)
         for (name, value) in request.headers { call.setValue(value, forHTTPHeaderField: name) }
         let (data, response) = try await URLSession.shared.data(for: call)
         guard let status = (response as? HTTPURLResponse)?.statusCode, status == 200 else {

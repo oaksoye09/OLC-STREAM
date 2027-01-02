@@ -368,7 +368,7 @@ private struct RadioProvider: AppIntentTimelineProvider {
     func snapshot(for choice: RadioChoice, in context: Context) async -> RadioEntry { await entry(for: choice) }
 
     func timeline(for choice: RadioChoice, in context: Context) async -> Timeline<RadioEntry> {
-        if await RadioEdits.isNew(choice), let tour = choice.tour, await WidgetFeed.report(tour) {
+        if await inTime(3, or: false, { await RadioEdits.isNew(choice) }), let tour = choice.tour, await WidgetFeed.report(tour) {
             // Uygulama yeni listenin ilk radyosuna geçsin.
             try? await Task.sleep(for: .seconds(1.5))
         }
@@ -377,6 +377,10 @@ private struct RadioProvider: AppIntentTimelineProvider {
 
     /// Radyo seçilmediyse Türkiye'de en çok dinlenen.
     private func entry(for choice: RadioChoice) async -> RadioEntry {
+        await inTime(or: RadioEntry(station: choice.station.flatMap { RadioStation(code: $0.id) })) { await load(choice) }
+    }
+
+    private func load(_ choice: RadioChoice) async -> RadioEntry {
         if let tour = choice.tour {
             // Çalmıyorken son dinlenen değil, seçilen liste yazar.
             let playing = await WidgetFeed.playing().flatMap { $0.isOn ? $0 : nil }

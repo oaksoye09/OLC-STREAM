@@ -48,6 +48,10 @@ struct TideProvider: AppIntentTimelineProvider {
     }
 
     private func entry(for choice: PlaceChoice) async -> TideEntry {
+        await inTime(or: TideEntry(date: .now, emptyText: tr("Deniz yüksekliği alınamadı"))) { await load(choice) }
+    }
+
+    private func load(_ choice: PlaceChoice) async -> TideEntry {
         let place = await SkySpot.find(choice.location ?? .current)
         var entry = TideEntry(date: .now, place: place, emptyText: place.emptyText)
         guard let spot = place.spot else { return entry }
@@ -214,6 +218,10 @@ struct StormProvider: TimelineProvider {
     }
 
     private func entry(_ size: CGSize) async -> StormEntry {
+        await inTime(or: StormEntry(date: .now)) { await load(size) }
+    }
+
+    private func load(_ size: CGSize) async -> StormEntry {
         var entry = StormEntry(date: .now)
         guard let storms = try? await Storm.latest(http: WidgetFetcher()) else { return entry }
         guard let storm = storms.first else {
