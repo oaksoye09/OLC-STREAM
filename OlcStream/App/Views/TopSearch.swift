@@ -24,7 +24,9 @@ private struct TopSearchField: View {
         HStack(spacing: 10) {
             HStack(spacing: 8) {
                 Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
-                TextField(prompt, text: $text)
+                // Rengi açıkça verilir: cam, soluk yazıyı açık temada beyaza çevirip okunmaz yapıyordu.
+                TextField(prompt, text: $text, prompt: Text(prompt).foregroundStyle(Color(uiColor: .secondaryLabel)))
+                    .foregroundStyle(Color(uiColor: .label))
                     .focused($isFocused)
                     .submitLabel(.search)
                     .autocorrectionDisabled()
