@@ -122,8 +122,7 @@ fun MixCards(app: OlcStreamApp, section: CardSection, title: String, items: List
         pager.animateScrollToPage((pager.settledPage + 1) % cards.size)
     }
     Column {
-        Row(Modifier.padding(end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.weight(1f)) { ShelfTitle(title, onMore) }
+        TitleBar(Modifier.fillMaxWidth().padding(end = 8.dp), { ShelfTitle(title, onMore) }) {
             if (options.previews) BarButton(if (options.hasSound(section)) Icons.AutoMirrored.Rounded.VolumeUp else Icons.AutoMirrored.Rounded.VolumeOff, if (options.hasSound(section)) tr("Ön izlemenin sesini kapat") else tr("Ön izlemenin sesini aç")) { app.library.updateOptions { it.withSound(section, !it.hasSound(section)) } }
             ShuffleButton(app, section)
             PaceButton(app, section)

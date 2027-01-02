@@ -1,6 +1,4 @@
 package com.olcayaksoy01.olcstream.ui
-
-import com.olcayaksoy01.olcstream.core.tr
 import android.Manifest
 import android.app.Activity
 import android.content.pm.ActivityInfo
@@ -26,6 +24,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -73,6 +72,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.olcayaksoy01.olcstream.OlcStreamApp
 import com.olcayaksoy01.olcstream.core.MediaKind
 import com.olcayaksoy01.olcstream.core.PageSpot
+import com.olcayaksoy01.olcstream.core.tr
 import com.olcayaksoy01.olcstream.data.LiveOpening
 import com.olcayaksoy01.olcstream.player.Status
 import kotlinx.coroutines.delay
@@ -204,7 +204,9 @@ fun Root(app: OlcStreamApp, navigator: Navigator, isInWindow: Boolean, openWindo
                 if (!isFull && !child.isOn && radio.station != null) RadioBar(app, radio, endsAtBottom = isWide)
                 if (!isWide && !isFull && !child.isOn && !isSimple) NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainerLow) {
                     for (tab in tabs) NavigationBarItem(
-                        navigator.tab == tab || (tab == Tab.Discover && navigator.tab !in tabs), { if (look.isClassic && tab == Tab.Live && navigator.tab == tab && navigator.page == null) navigator.openFolders() else navigator.open(tab) }, { Icon(tab.icon, null) }, label = { Text(tab.title, maxLines = 1, softWrap = false, fontSize = if (tabs.size > 5) 10.sp else 12.sp) })
+                        navigator.tab == tab || (tab == Tab.Discover && navigator.tab !in tabs), { if (look.isClassic && tab == Tab.Live && navigator.tab == tab && navigator.page == null) navigator.openFolders() else navigator.open(tab) }, { Icon(tab.icon, null) }, label = { (if (tabs.size > 5) 10.sp else 12.sp).let { most ->
+                            Text(tab.title, maxLines = 1, softWrap = false, fontSize = most, letterSpacing = 0.sp, autoSize = TextAutoSize.StepBased(6.sp, most, 0.5.sp))
+                        } })
                 }
             }
         } }

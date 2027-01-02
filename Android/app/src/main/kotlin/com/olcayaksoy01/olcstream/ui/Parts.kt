@@ -1,6 +1,4 @@
 package com.olcayaksoy01.olcstream.ui
-
-import com.olcayaksoy01.olcstream.core.tr
 import android.graphics.Bitmap
 import android.graphics.BitmapShader
 import android.graphics.Matrix
@@ -42,6 +40,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -70,6 +69,7 @@ import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
@@ -77,6 +77,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -85,6 +86,7 @@ import coil3.compose.AsyncImage
 import coil3.compose.AsyncImagePainter
 import com.olcayaksoy01.olcstream.core.MediaItem
 import com.olcayaksoy01.olcstream.core.ProviderTitle
+import com.olcayaksoy01.olcstream.core.tr
 import com.olcayaksoy01.olcstream.data.shownArtwork
 import com.olcayaksoy01.olcstream.data.shownName
 
@@ -202,7 +204,7 @@ fun Poster(item: MediaItem, modifier: Modifier = Modifier, progress: Float? = nu
 
 @Composable
 fun ShelfHeader(title: String, onMore: (() -> Unit)? = null, action: @Composable () -> Unit) =
-    Row(Modifier.padding(end = 8.dp), verticalAlignment = Alignment.CenterVertically) { Box(Modifier.weight(1f)) { ShelfTitle(title, onMore) }; action() }
+    TitleBar(Modifier.fillMaxWidth().padding(end = 8.dp), { ShelfTitle(title, onMore) }, action)
 
 @Composable
 fun ShelfTitle(title: String, onMore: (() -> Unit)? = null) {
@@ -210,7 +212,7 @@ fun ShelfTitle(title: String, onMore: (() -> Unit)? = null) {
         Modifier.fillMaxWidth().padding(horizontal = 16.dp).then(if (onMore != null) Modifier.tap(RoundedCornerShape(8.dp), onClick = onMore) else Modifier).padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically) {
         // Hazır listelerin adı ("Kameralar") Türkçe saklanır, burada çevrilir.
-        Text(tr(title), fontSize = 19.sp, fontWeight = FontWeight.Bold)
+        Text(tr(title), Modifier.weight(1f, fill = false), fontSize = 19.sp, fontWeight = FontWeight.Bold, maxLines = if (LocalDensity.current.fontScale > 1.15f) 2 else 1, overflow = TextOverflow.Ellipsis)
         if (onMore != null) Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
@@ -261,15 +263,40 @@ fun PosterShelf(title: String, list: List<MediaItem>, onMore: (() -> Unit)? = nu
 
 /** Sayfa başlığı. Alt sayfalarda solda geri düğmesi bulunur. */
 @Composable
-fun TopBar(title: String, onBack: (() -> Unit)? = null, actions: @Composable RowScope.() -> Unit = {}) {
+fun TopBar(title: String, onBack: (() -> Unit)? = null, actions: @Composable () -> Unit = {}) {
     Row(
         Modifier.fillMaxWidth().statusBarsPadding().heightIn(min = 56.dp).padding(start = if (onBack == null) 16.dp else 4.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically) {
         if (onBack != null) BarButton(Icons.AutoMirrored.Rounded.ArrowBack, tr("Geri"), onClick = onBack)
-        Text(tr(title), Modifier.weight(1f).padding(vertical = 8.dp), fontSize = if (onBack == null) 26.sp else 19.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        actions()
+        TitleBar(Modifier.weight(1f), { Text(tr(title), Modifier.padding(vertical = 8.dp), fontSize = if (onBack == null) 26.sp else 19.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis) }, actions)
     }
     if (onBack == null) LocalUnderBar.current?.invoke()
+}
+
+/**
+ * Solda başlık, sağda düğmeler. Küçük telefonda ya da büyük yazıda düğmeler sıkışır, hiçbiri ekranın dışında kalmaz.
+ * Başlık bölünmez, önce düğmeler 34'e kadar daralır, sonra başlığın sonu kısalır.
+ */
+@Composable
+fun TitleBar(modifier: Modifier, title: @Composable () -> Unit, buttons: @Composable () -> Unit) {
+    Layout(listOf({ Box { title() } }, { CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified, content = buttons) }), modifier) { (titles, actions), limits ->
+        val full = 48.dp.roundToPx()
+        // Açık olmayan menünün yeri yoktur.
+        val wishes = actions.map { it.maxIntrinsicWidth(limits.maxHeight).let { wish -> if (wish in 1 until full) full else wish } }
+        val small = wishes.count { it == full }
+        val others = wishes.sum() - small * full
+        val room = limits.maxWidth - titles.first().maxIntrinsicWidth(limits.maxHeight) - others
+        val slot = if (small == 0) full else minOf(maxOf(room / small, 34.dp.roundToPx()), (limits.maxWidth - others) / small).coerceIn(0, full)
+        val widths = wishes.map { if (it == full) slot else it }
+        val placed = actions.mapIndexed { index, action -> action.measure(Constraints(maxWidth = widths[index], maxHeight = limits.maxHeight)) }
+        val name = titles.first().measure(Constraints(maxWidth = (limits.maxWidth - widths.sum()).coerceAtLeast(0), maxHeight = limits.maxHeight))
+        val height = maxOf(name.height, placed.maxOfOrNull { it.height } ?: 0, limits.minHeight)
+        layout(limits.maxWidth, height) {
+            name.placeRelative(0, (height - name.height) / 2)
+            var x = limits.maxWidth - widths.sum()
+            placed.forEachIndexed { index, action -> action.placeRelative(x + (widths[index] - action.width) / 2, (height - action.height) / 2); x += widths[index] }
+        }
+    }
 }
 
 @Composable

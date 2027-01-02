@@ -680,13 +680,17 @@ def size_steps():
     """Temel sayfalar bütün telefon ve tablet ekranı boylarında açılır, düğmeleri ekrana sığar."""
     start(); tap("^Hesap ekle$", 40); add_account("Ev", "ali"); find("Yeni eklenen filmler", 60)
     failed = []
+    shell("pm", "grant", PACKAGE, "android.permission.POST_NOTIFICATIONS")
     try:
         for name, size, density, font in SIZES:
             shell("am", "force-stop", PACKAGE)
             shell("wm", "size", size); shell("wm", "density", str(density)); shell("settings", "put", "system", "font_scale", str(font)); time.sleep(4)
             try:
                 start(); find("^Ne izlemeli", 40); time.sleep(2); shot(f"{name}-ana")
-                for button in ("^Ne izlesem", "^Takvim$", "^Kitaplık$", "^Ara$", "^Ayarlar$"): find(button, 3)
+                for button in ("^Ne izlesem", "^Takvim$", "^Kitaplık$", "^Ara$", "^Ayarlar$"):
+                    find(button, 3)
+                    left, _, right, _ = map(int, re.findall(r"\d+", next(bounds for text, label, bounds, _ in nodes() if re.search(button, text) or re.search(button, label))))
+                    assert right - left >= 22 * density / 160, f"{button} ekrana sığmadı: {right - left} piksel"
                 for tab in ("Dizi", "Radyo", "Kamera", "Spor"): tap(f"^{tab}$", 5); time.sleep(1.5); shot(f"{name}-{tab.lower()}")
                 tap("^Film$", 5); time.sleep(1.5); shot(f"{name}-film"); open_row("^Film \\d+"); find("^(Oynat|Devam et)", 10); shot(f"{name}-film-sayfasi"); back()
                 tap("^Ana sayfa$", 5); tap("^Ayarlar$"); time.sleep(1); shot(f"{name}-ayarlar"); open_row("^Görünüm$"); shot(f"{name}-gorunum"); back(); back()
