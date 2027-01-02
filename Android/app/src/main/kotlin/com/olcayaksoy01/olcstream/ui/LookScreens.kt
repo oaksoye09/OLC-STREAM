@@ -238,6 +238,21 @@ fun BackupScreen(app: OlcStreamApp, navigator: Navigator) {
         PasswordField(again, { again = it }, tr("Parola yeniden"))
         Hint(tr("Parolayı unutursan yedek açılamaz."))
         SwitchRow(tr("Otomatik güncel tut"), updates) { updates = it }
+        if (cloud.isConnected) {
+            WorkButton(tr("pCloud'a yedekle"), isWorking, password.length >= 8 && password == again || cloud.isAutomatic && password.isEmpty()) {
+                val new = password
+                isWorking = true
+                app.library.scope.launch {
+                    message = try {
+                        if (new.isEmpty()) app.cloud.backUpNow() else app.cloud.turnOn(new)
+                        password = ""; again = ""
+                        tr("Yedek kaydedildi, bundan sonra kendiliğinden yenilenecek.")
+                    } catch (error: com.olcayaksoy01.olcstream.core.PCloudException) { error.text } catch (_: IOException) { com.olcayaksoy01.olcstream.data.CloudBackup.OFFLINE }
+                    isWorking = false
+                }
+            }
+            Hint(tr("pCloud'a yedeklersen yedek bundan sonra orada kendiliğinden yenilenir. Yer seçmen gerekmez."))
+        }
         WorkButton(tr("Yedek dosyası oluştur"), isWorking, password.length >= 8 && password == again) {
             try { picker.launch("Olc Stream ${java.time.LocalDate.now()}.olcyedek") } catch (_: ActivityNotFoundException) { message = tr("Bu cihazda dosya kaydetme ekranı yok.") }
         }
