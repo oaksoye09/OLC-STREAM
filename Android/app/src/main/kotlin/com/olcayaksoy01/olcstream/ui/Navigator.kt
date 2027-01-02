@@ -123,6 +123,7 @@ sealed interface Page {
     data class SmartEdit(val list: SmartList) : Page
     data class ProfileEdit(val profile: Profile) : Page
     data object Backup : Page
+    data object Cloud : Page
     data object Appearance : Page
     data object Language : Page
     data object Icons : Page

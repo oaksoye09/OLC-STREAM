@@ -75,6 +75,7 @@ class OlcStreamApp : Application(), SingletonImageLoader.Factory {
     val stills by lazy { com.olcayaksoy01.olcstream.player.Stills(this) }
     val downloads by lazy { Downloads(this, library) }
     val backup by lazy { BackupStore(this) }
+    val cloud by lazy { com.olcayaksoy01.olcstream.data.CloudBackup(this) }
     val tvHome by lazy { com.olcayaksoy01.olcstream.data.TvHome(this) }
     val receiver by lazy { com.olcayaksoy01.olcstream.data.TvReceiver(this) }
     val preview by lazy { Preview(this) }

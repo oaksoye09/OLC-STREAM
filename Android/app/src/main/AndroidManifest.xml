@@ -52,6 +52,13 @@
             android:resizeableActivity="true"
             android:supportsPictureInPicture="true"
             android:windowSoftInputMode="adjustResize">
+            <!-- pCloud'un giriş sayfası buraya döner. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="olcstream" android:host="pcloud" />
+            </intent-filter>
         </activity>
         <!-- simgeler -->
         <activity-alias android:name=".simge.altin" android:enabled="false" android:exported="true" android:icon="@mipmap/ikon_altin" android:banner="@drawable/afis_altin" android:targetActivity=".MainActivity">

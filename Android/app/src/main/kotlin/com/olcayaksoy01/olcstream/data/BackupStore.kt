@@ -39,7 +39,7 @@ class BackupStore(private val app: OlcStreamApp) {
         }
     }
 
-    private fun collect() = AppBackup(
+    fun collect() = AppBackup(
         secrets = SECRETS.mapNotNull { name -> Vault(File(folder, name)).read()?.let { name to it } }.toMap(),
         files = folder.listFiles().orEmpty().filter { it.name.endsWith(".json") || it.name.endsWith(".m3u") }.associate { it.name to it.readBytes().toByteString().base64() },
         settings = SETTINGS.associateWith { name ->

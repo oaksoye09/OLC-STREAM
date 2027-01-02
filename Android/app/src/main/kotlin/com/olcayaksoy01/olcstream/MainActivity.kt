@@ -69,6 +69,7 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         intent.getStringExtra(Notifier.LINK)?.let { navigator.link = it }
+        intent.dataString?.let(app.cloud::answer)
     }
 
     private val outside = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { app.playback.outside.returned(it.resultCode, it.data) }
@@ -76,6 +77,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         app.playback.outside.launcher = { outside.launch(it) }
+        intent.dataString?.let(app.cloud::answer)
         if (isTelevision()) lifecycleScope.launch(Dispatchers.IO) { (application as OlcStreamApp).scenery.takeKeys(getExternalFilesDir(null)) }
         // Ekran dönünce yerinde duran bellekteki sayfa bozulmaz.
         if (savedInstanceState != null && !wasOpened) navigator.restore(savedInstanceState.getString(TAB))
@@ -210,6 +212,7 @@ class MainActivity : ComponentActivity() {
             AppIcon.settle(app)
             IconMenu.publish(app)
             app.backup.refreshIfOn()
+            app.cloud.refreshIfOn()
         }
     }
 

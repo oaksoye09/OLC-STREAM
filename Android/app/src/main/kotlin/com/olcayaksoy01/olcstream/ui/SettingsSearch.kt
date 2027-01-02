@@ -37,7 +37,7 @@ private val settingsEntries = listOf(
     SettingsEntry(tr("Erişilebilirlik"), Page.Accessibility, null, "TalkBack", tr("Oynatıcı düğmeleri kalsın")),
     SettingsEntry(tr("Televizyon ve ekran koruyucu"), Page.Television, true, tr("Ekran koruyucuyu şimdi aç"), tr("Ekran koruyucunun resimleri")),
     SettingsEntry(tr("Widget'lar"), Page.Widgets, false, tr("Widget ekle")),
-    SettingsEntry(tr("Yedekle ve geri yükle"), Page.Backup, null, tr("Yedek al"), tr("Otomatik yedek"), tr("Yedekten dön")),
+    SettingsEntry(tr("Yedekle ve geri yükle"), Page.Backup, null, tr("Yedek al"), tr("Otomatik yedek"), tr("Yedekten dön"), "pCloud"),
     SettingsEntry(tr("Hakkında"), Page.About, null, tr("Sürüm")))
 
 /** Yazılan sözlerin hepsini adında ya da bir ayarında taşıyan sayfalar, uyan ayarlarıyla. */

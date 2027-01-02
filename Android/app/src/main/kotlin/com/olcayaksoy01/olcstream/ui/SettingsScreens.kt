@@ -314,6 +314,26 @@ fun AccountScreen(app: OlcStreamApp, navigator: Navigator, id: String) {
 }
 
 /** iPhone'daki yedek dosyasını alır. Dosya bu cihazdan seçilir ya da telefonun tarayıcısından Wi-Fi ile gönderilir. */
+/** Yedeği açıp yerine koyar, kullanıcıya yazılacak sonucu verir. Android yedeğinde uygulama yeniden başlar. */
+suspend fun OlcStreamApp.restoreBackup(file: ByteArray, password: String): String? {
+    return try {
+        if (AppBackup.isBackup(file)) {
+            val own = withContext(Dispatchers.Default) { AppBackup.open(file, password) }
+            backup.restore(own)
+            backup.restart()
+        }
+        val backup = withContext(Dispatchers.Default) { PhoneBackup.open(file, password) }
+        val added = library.restore(backup).also { weather.restore(backup.settings); sports.restore(backup.settings); extras.restore(backup.settings); radio.restore(backup.settings); notifier.restore(backup.settings) }
+                        listOfNotNull(
+            tr("Yedek yüklendi."), if (added > 0) tr("{1} hesap eklendi.", added) else tr("Hesapların zaten ekliydi."),
+            if (backup.skipped > 0) tr("{1} hesabın türü burada henüz açılmıyor.", backup.skipped) else null).joinToString(" ")
+            } catch (error: SourceException) {
+        error.message
+            } catch (_: IOException) {
+        tr("Yedek cihaza yazılamadı.")
+    }
+}
+
 @Composable
 fun ImportScreen(app: OlcStreamApp, navigator: Navigator) {
     val context = LocalContext.current
@@ -344,22 +364,9 @@ fun ImportScreen(app: OlcStreamApp, navigator: Navigator) {
         message = null
         // Sayfadan çıkılsa da yarıda kalmaz.
         app.library.scope.launch {
-            message = try {
-                if (AppBackup.isBackup(file)) {
-                    val own = withContext(Dispatchers.Default) { AppBackup.open(file, password) }
-                    app.backup.restore(own)
-                    app.backup.restart()
-                }
-                val backup = withContext(Dispatchers.Default) { PhoneBackup.open(file, password) }
-                val added = app.library.restore(backup).also { app.weather.restore(backup.settings); app.sports.restore(backup.settings); app.extras.restore(backup.settings); app.radio.restore(backup.settings); app.notifier.restore(backup.settings) }
+            try {
+                message = app.restoreBackup(file, password)
                 password = ""
-                listOfNotNull(
-                    tr("Yedek yüklendi."), if (added > 0) tr("{1} hesap eklendi.", added) else tr("Hesapların zaten ekliydi."),
-                    if (backup.skipped > 0) tr("{1} hesabın türü burada henüz açılmıyor.", backup.skipped) else null).joinToString(" ")
-            } catch (error: SourceException) {
-                error.message
-            } catch (_: IOException) {
-                tr("Yedek cihaza yazılamadı.")
             } finally {
                 isWorking = false
             }

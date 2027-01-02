@@ -365,7 +365,7 @@ def widget_steps():
 
 def backup_steps():
     # Yedek dosyası oluşturulur, hesap silinir, dosya Wi-Fi adresinden geri yüklenir.
-    tap("^Ayarlar$"); open_row("^Yedekle ve geri")
+    tap("^Ayarlar$"); open_row("^Yedekle ve geri"); open_row("^pCloud"); find("^pCloud'a bağlan$", 10); shot("pcloud"); back()
     write(0, "parola123"); write(1, "parola123")
     open_row("^Yedek dosyası oluştur$"); time.sleep(3); shot("yedek-kaydet")
     tap("^(SAVE|Save|KAYDET|Kaydet)$", 20)
@@ -664,6 +664,12 @@ def settings_keep():
     go(DOWN, "(saat|gün) sonra", 40); time.sleep(1); shot("tv-son-kanallar"); print("✓ son izlenen kanallar ayarı:", focused())
 
 
+def cloud_code():
+    """Televizyonda pCloud girişi telefona okutulan kodla yapılır."""
+    restart(); on("."); go(UP, "Listeleri yenile|Ne izlesem|Keşfet|Takvim|Kitaplık|^Hesaplar$|^Ara$|^Ayarlar", 5); go(RIGHT, "^Ayarlar", 7); press(OK); time.sleep(2)
+    go(DOWN, "^Yedekle ve geri", 40); press(OK); time.sleep(2); go(DOWN, "^pCloud", 4); press(OK); find("kamerasını koda tut", 10); time.sleep(1); shot("tv-pcloud"); alive("pCloud"); print("✓ pCloud kodu göründü")
+
+
 def paces_open():
     """Geçiş süresi, uyku zamanlayıcısı ve silme süresi kumandayla seçilir, pencere kapanınca kumanda düğmede kalır."""
     restart(); on("."); press(LEFT); go(DOWN, "^Film"); find("Filmlerde ne var", 15); time.sleep(2); press(RIGHT); time.sleep(1); shot("tv-film-kartlari")
@@ -894,7 +900,7 @@ def tv_steps():
     for part in range(4): shot(f"tv-acilis-{part + 1}"); time.sleep(0.3)
     shell("settings", "put", "global", "animator_duration_scale", "0")
     find("Ne izlemeli", 10); shot("tv-yeniden"); alive("yeniden açılış"); print("✓ yeniden açıldı")
-    tv_parts(discover_stays, settings_keep, simple_on_tv, paces_open, designs_open, sports_open, screens_open, new_arrives, idle_shows, phone_sends, home_fills, tv_speaks, saver_shows)
+    tv_parts(discover_stays, settings_keep, cloud_code, simple_on_tv, paces_open, designs_open, sports_open, screens_open, new_arrives, idle_shows, phone_sends, home_fills, tv_speaks, saver_shows)
 
 
 adb("install", "-r", sys.argv[1])

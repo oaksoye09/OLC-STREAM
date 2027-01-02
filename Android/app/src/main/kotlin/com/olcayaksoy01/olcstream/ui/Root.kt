@@ -303,6 +303,7 @@ private fun Content(app: OlcStreamApp, navigator: Navigator, holder: SaveableSta
             is Page.AccountInfo -> AccountScreen(app, navigator, page.id)
             Page.Import -> ImportScreen(app, navigator)
             Page.Backup -> BackupScreen(app, navigator)
+            Page.Cloud -> CloudScreen(app, navigator)
             Page.Accounts -> AccountsScreen(app, navigator)
             Page.Addons -> AddonsScreen(app, navigator)
             Page.Players -> PlayersScreen(app, navigator)

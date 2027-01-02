@@ -23,6 +23,16 @@ data class AppBackup(
     @Serializable
     class Key(val salt: ByteArray, val bytes: ByteArray)
 
+    /** İçerik değişti mi diye bakmak için. Sıralar ve son yenileme zamanı sonucu değiştirmez. */
+    fun digest(): String {
+        val hash = java.security.MessageDigest.getInstance("SHA-256")
+        fun add(text: String) { hash.update(text.toByteArray()); hash.update(0) }
+        for ((name, text) in secrets.toSortedMap()) { add(name); add(text) }
+        for ((name, text) in files.toSortedMap()) { add(name); add(text) }
+        for ((name, values) in settings.toSortedMap()) for ((key, value) in values.toSortedMap()) if (key != "yenilendi") { add("$name/$key"); add(value.copy(set = value.set?.toSortedSet()).toString()) }
+        return hash.digest().joinToString("") { "%02x".format(it) }
+    }
+
     fun seal(key: Key): ByteArray {
         val nonce = ByteArray(12).also(SecureRandom()::nextBytes)
         val sealed = Cipher.getInstance("AES/GCM/NoPadding").run {

@@ -219,7 +219,10 @@ fun BackupScreen(app: OlcStreamApp, navigator: Navigator) {
             isWorking = false
         }
     }
+    val cloud by app.cloud.state.collectAsStateWithLifecycle()
     SettingsPage(tr("Yedekle ve geri yükle"), navigator) {
+        CountRow("pCloud: " + if (!cloud.isConnected) tr("Bağlı değil") else if (cloud.isAutomatic) tr("Otomatik") else tr("Bağlı"), null, first = true) { navigator.open(Page.Cloud) }
+        Hint(tr("Yedeğin kendi pCloud hesabına gider, başka telefonda da oradan geri yüklenir."))
         ListTitle(tr("Yedek al"))
         Hint(tr("Hesapların, favorilerin, kaldığın yerler ve ayarların tek bir şifreli dosyaya yazılır. Dosyayı başka bir Android telefonda veya televizyonda \"Yedeği yükle\" ile açabilirsin. iPhone bu dosyayı açamaz."))
         state.file?.let { file ->
