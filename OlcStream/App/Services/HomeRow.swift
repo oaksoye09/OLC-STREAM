@@ -43,9 +43,14 @@ enum HomeRow: Hashable, Identifiable {
     /// Kapalı gelen satırlardan açılanlar.
     static let openedKey = "anaSayfaAcilan"
     static let simpleKey = "anaSayfaSade"
+    static let simpleFavoritesKey = "anaSayfaSadeFavori"
     static let accountLimitKey = "anaSayfaHesapSayisi"
     /// Sade ana sayfada görünenler.
-    static let simpleRows: [HomeRow] = [.recentChannels, .continuing, .favoriteChannels, .favoriteMovies, .favoriteSeries].map { .standard($0) }
+    static func simpleRows(hasFavorites: Bool) -> [HomeRow] {
+        let rows: [Standard] = [.recentChannels, .continuing]
+        let favorites: [Standard] = [.favoriteChannels, .favoriteMovies, .favoriteSeries]
+        return (hasFavorites ? rows + favorites : rows).map { .standard($0) }
+    }
     private static let categoryPrefix = "kategori"
 
     /// Kayıtta kullanılan ad.

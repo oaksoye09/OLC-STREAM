@@ -9,6 +9,8 @@ extension EnvironmentValues {
 struct WideTabView<Page: View>: View {
     @Binding var selection: MainTab
     let tabs: [MainTab]
+    /// Çubuk yerine yalnızca ana sayfaya dönüş düğmesi.
+    var isSimple = false
     /// Üstünde ayrı pencere açıkken yanlıştır, sekmedeki ön izleme susar.
     @Environment(\.isTabVisible) private var isUncovered
     @ViewBuilder let page: (MainTab) -> Page
@@ -23,7 +25,7 @@ struct WideTabView<Page: View>: View {
         ZStack {
             ForEach(tabs.filter { opened.contains($0) || $0 == selection }) { tab in
                 let isSelected = tab == selection
-                BarInset(height: Self.barHeight, isSelected: isSelected, returns: returns[tab, default: 0], page: page(tab))
+                BarInset(height: isSimple && tab == .home ? 0 : Self.barHeight, isSelected: isSelected, returns: returns[tab, default: 0], page: page(tab))
                     .ignoresSafeArea()
                     .environment(\.isTabVisible, isSelected && isUncovered)
                     .opacity(isSelected ? 1 : 0)
@@ -33,11 +35,25 @@ struct WideTabView<Page: View>: View {
             }
         }
         .overlay(alignment: .bottom) {
-            UnlessPlaying { bar.ignoresSafeArea(.keyboard) }
+            UnlessPlaying { Group { if isSimple { homeButton } else { bar } }.ignoresSafeArea(.keyboard) }
         }
         .onChange(of: selection, initial: true) { _, tab in opened.insert(tab) }
         .sensoryFeedback(.selection, trigger: selection)
         .sensoryFeedback(.selection, trigger: returns)
+    }
+
+    @ViewBuilder
+    private var homeButton: some View {
+        if selection != .home {
+            Button { selection = .home } label: {
+                Image(systemName: "house.fill").font(.system(size: 20)).frame(width: 52, height: 52).contentShape(.circle)
+            }
+            .buttonStyle(.plain)
+            .glass(in: .circle, isInteractive: true)
+            .padding(.leading, 16)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityLabel("Ana sayfa")
+        }
     }
 
     private var bar: some View {
@@ -91,7 +107,8 @@ private struct BarInset<Page: View>: UIViewControllerRepresentable {
     final class Coordinator {
         var returns: Int
         var isSelected = false
-        private let height: CGFloat
+        /// Sade ana sayfa açılıp kapanınca değişir.
+        var height: CGFloat
         private var showsBar = true
         private weak var controller: UIViewController?
 
@@ -138,6 +155,7 @@ private struct BarInset<Page: View>: UIViewControllerRepresentable {
         // Bu arada değişen görünüm ayarları, sekmeye geçilince gelir.
         if isSelected || context.coordinator.isSelected { controller.rootView = content(context) }
         context.coordinator.isSelected = isSelected
+        context.coordinator.height = height
         context.coordinator.fit()
         guard context.coordinator.returns != returns else { return }
         context.coordinator.returns = returns

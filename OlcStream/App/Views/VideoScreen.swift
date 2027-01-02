@@ -203,6 +203,7 @@ private struct PlayerSurface: View {
     @AppStorage(LiveSettings.controlSeconds) private var controlSeconds = LiveSettings.defaultControlSeconds
     @State private var screen = ScreenShape.shared
     @Environment(WeatherModel.self) private var weather
+    @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @State private var playback = Playback()
     @State private var showsSettings = false
@@ -334,6 +335,7 @@ private struct PlayerSurface: View {
             if let camera = about.camera, !playback.hasPlayed { CameraPoster(camera: camera) }
             // Oynatıcının kendi düğmeleri köşelerdedir. Bu katman uygulamanın ortamını almaz, hava elden verilir.
             PlacedClockWeather(usual: .top, bottomSpace: 70).environment(weather)
+            ConnectionBadge(sourceID: about.item?.sourceID, model: model, bottomSpace: 70)
             if playback.showsPauseInfo { PauseInfo(about: about).transition(.opacity) }
             if let subtitles {
                 CaptionView(

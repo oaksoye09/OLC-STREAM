@@ -18,6 +18,9 @@ struct RootView: View {
         return (opening ?? .home) == .home ? .home : .live
     }
 
+    /// Sade ana sayfada alt çubuk yoktur.
+    @AppStorage(HomeRow.simpleKey) private var isSimple = false
+
     private func silenceRadio() {
         guard RadioPlayer.shared.isOn, !UserDefaults.standard.bool(forKey: RadioPlayer.everywhereKey) else { return }
         RadioPlayer.shared.stop()
@@ -26,8 +29,8 @@ struct RootView: View {
     var body: some View {
         let tabs = MainTab.visible(from: savedTabs, selected: tab)
         Group {
-            if tabs.count > MainTab.systemLimit {
-                WideTabView(selection: $tab, tabs: tabs) { page($0) }
+            if tabs.count > MainTab.systemLimit || isSimple {
+                WideTabView(selection: $tab, tabs: tabs, isSimple: isSimple) { page($0) }
             } else {
                 TabView(selection: $tab) {
                     ForEach(tabs) { tab in

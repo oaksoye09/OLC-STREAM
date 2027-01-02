@@ -43,6 +43,7 @@ struct HomeView: View {
     @AppStorage(HomeRow.hiddenKey) private var savedHidden = ""
     @AppStorage(HomeRow.openedKey) private var savedOpened = ""
     @AppStorage(HomeRow.simpleKey) private var isSimple = false
+    @AppStorage(HomeRow.simpleFavoritesKey) private var simpleFavorites = true
     @AppStorage(AppModel.tmdbKey) private var tmdbKey = ""
     @AppStorage(HomeDesign.storageKey) private var design = HomeDesign.standard
     @Environment(\.colorScheme) private var scheme
@@ -222,7 +223,7 @@ struct HomeView: View {
     }
 
     private var shownRows: [HomeRow] {
-        if isSimple { return HomeRow.simpleRows }
+        if isSimple { return HomeRow.simpleRows(hasFavorites: simpleFavorites) }
         let hidden = HomeRow.hidden(from: savedHidden)
         let opened = HomeRow.hidden(from: savedOpened)
         return HomeRow.rows(from: savedRows).filter { $0.isShown(hidden: hidden, opened: opened) }
