@@ -14,6 +14,24 @@ struct OpeningFilm {
     let ratio: Double
     /// Filmden durağan kareler. Bulunamadıysa boştur.
     var scenes: [Scene] = []
+    /// Afiş ve sahnelerin diskteki halleri, aynı sırayla.
+    private var files: [UIImage] = []
+
+    init(name: String, poster: Image, ratio: Double, scenes: [Scene] = []) {
+        self.name = name
+        self.poster = poster
+        self.ratio = ratio
+        self.scenes = scenes
+    }
+
+    /// Resimleri arkada açılmış hali. Açılmamış resim ilk çizildiği karede sahneyi durdurur.
+    func prepared() async -> OpeningFilm {
+        var opened: [UIImage] = []
+        for file in files { opened.append(await file.byPreparingForDisplay() ?? file) }
+        guard let first = opened.first, opened.count == scenes.count + 1 else { return self }
+        let pictures = zip(opened.dropFirst(), scenes).map { Scene(picture: Image(uiImage: $0), ratio: $1.ratio) }
+        return OpeningFilm(name: name, poster: Image(uiImage: first), ratio: ratio, scenes: pictures)
+    }
 
     /// Resimleri inmiş, açılışta gösterilmeye hazır film.
     private struct Ready: Codable {
@@ -56,14 +74,21 @@ struct OpeningFilm {
         let shown = (defaults.stringArray(forKey: shownKey) ?? []).filter { $0 != film.name } + [film.name]
         defaults.set(Array(shown.suffix(200)), forKey: shownKey)
         let scenes = (0..<film.sceneCount).compactMap { picture(film.scene($0)) }
-        return OpeningFilm(name: film.name, poster: poster.picture, ratio: poster.ratio, scenes: scenes)
+        var next = OpeningFilm(name: film.name, poster: poster.scene.picture, ratio: poster.scene.ratio, scenes: scenes.map(\.scene))
+        next.files = [poster.file] + scenes.map(\.file)
+        return next
     }
 
-    private static func picture(_ file: URL) -> Scene? {
+    private struct Picture {
+        let scene: Scene
+        let file: UIImage
+    }
+
+    private static func picture(_ file: URL) -> Picture? {
         guard let image = UIImage(contentsOfFile: file.path(percentEncoded: false)), image.size.height > 0 else {
             return nil
         }
-        return Scene(picture: Image(uiImage: image), ratio: image.size.width / image.size.height)
+        return Picture(scene: Scene(picture: Image(uiImage: image), ratio: image.size.width / image.size.height), file: image)
     }
 
     /// Sonraki açılışlar için, henüz görünmemiş en yeni filmleri saklar. Hepsi göründüyse en eski görünenden yeniden başlar. Gizli, kilitli ve yetişkin kategorileri katılmaz.
