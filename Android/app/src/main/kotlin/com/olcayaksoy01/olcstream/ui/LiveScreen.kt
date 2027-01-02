@@ -190,6 +190,18 @@ fun LiveScreen(app: OlcStreamApp, navigator: Navigator, isFull: Boolean, openWin
             app.playback.playChannel(list.asSequence().take(20).firstOrNull { !app.stills.isKnown(it.id) } ?: list.first())
         }
     }
+    val isClassic = LocalLook.current.isClassic
+    LaunchedEffect(Unit) {
+        val isFolder = navigator.startsFolder
+        navigator.startsFolder = false
+        // Çalan radyo, sekmeye uğrayınca kesilmez.
+        if (!settings.startsChannel || app.playback.state.value.isOn || app.radio.state.value.station != null) return@LaunchedEffect
+        if (isFolder) chips.firstOrNull { it.id == navigator.liveSection }?.let(::choose)
+        // En son izlenen kanal, yoksa listenin ilki. Televizyonda menüde gezerken uğranan sayfa yayın başlatmaz.
+        else if (!isTv && !isClassic) (recents.firstOrNull { catalog.item(it.id) != null }
+            ?: catalog.liveSections.firstOrNull { it.id != LiveGroup.Radio.name }?.let(order::arranged)?.let { list -> list.asSequence().take(20).firstOrNull { !app.stills.isKnown(it.id) } ?: list.firstOrNull() })
+            ?.let(app.playback::playChannel)
+    }
     val chipCount = growing(chips.size, 3, isReturning = false)
     val list: @Composable (Modifier, Boolean) -> Unit = { modifier, showsPlayer ->
         Column(modifier) {

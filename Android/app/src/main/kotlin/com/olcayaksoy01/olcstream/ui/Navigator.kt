@@ -152,7 +152,9 @@ class Navigator(private val playback: Playback) {
     var liveSection by mutableStateOf<String?>(null)
     /** Klasik arayüzde Canlı'da bir klasöre girildi. */
     var inFolder by mutableStateOf(false)
-    fun openFolder(section: String) { liveSection = section; inFolder = true }
+    /** Klasörün ilk kanalı sayfa açılınca başlar. */
+    var startsFolder = false
+    fun openFolder(section: String) { liveSection = section; inFolder = true; startsFolder = true }
     fun openFolders() { inFolder = false; if (playback.state.value.isLive) playback.stop() }
     /** Açık YouTube videosu ve geldiği liste. */
     var video by mutableStateOf<Pair<WebVideo, WebVideoList>?>(null)

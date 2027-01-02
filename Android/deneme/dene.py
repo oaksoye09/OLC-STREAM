@@ -231,9 +231,9 @@ def player_steps():
     for choice, name in (("^mpv$", "mpv"), ("^Android'in oynatıcısı$", "Android"), ("^VLC$", "VLC")):
         restart(); tap("^Ana sayfa$"); tap("^Ayarlar$"); open_row("^Oynatıcı: "); open_row(choice); back(); back()
         tap("^Canlı$"); tap("^Deneme 1")
-        print("✓ oynatıcı:", player_says(rf"^Ev.*  {name}$", 30)); time.sleep(3); shot("oynatici-" + name); time.sleep(12); shot("oynatici-sonra-" + name)
+        print("✓ oynatıcı:", player_says(rf"^(Ev|Yazlik).*  {name}$", 30)); time.sleep(3); shot("oynatici-" + name); time.sleep(12); shot("oynatici-sonra-" + name)
         # Cihazın kendi oynatıcısı bitmeyen TS yayınını sanal telefonda açamıyor. O zaman yedeğinin açtığına bakılır.
-        print("  sonra:", player_says(r"(Android|ExoPlayer)$" if name == "Android" else rf"^Ev.*  {name}$", 15)); alive(name)
+        print("  sonra:", player_says(r"(Android|ExoPlayer)$" if name == "Android" else rf"^(Ev|Yazlik).*  {name}$", 15)); alive(name)
     restart(); tap("^Ana sayfa$"); tap("^Ayarlar$"); open_row("^Oynatıcı: "); open_row("^Otomatik$")
 
 
@@ -793,7 +793,10 @@ def tv_parts(*parts):
 
 def simple_on_tv():
     """Sade ana sayfada menü durmaz, kutudan girilen bölümden geri tuşuyla dönülür."""
-    def switch(): tap("^Ayarlar$"); open_row("^Ana sayfa$"); tap("^Sade ana sayfa$"); back(); back(); time.sleep(2)
+    # Dokunulmaz: dokununca cihaz kumanda odağını kaldırır, sonraki bölümler de odaksız kalır.
+    def switch():
+        go(UP, "Listeleri yenile|Ne izlesem|Keşfet|Takvim|Kitaplık|^Hesaplar$|^Ara$|^Ayarlar", 25); go(RIGHT, "^Ayarlar", 8); press(OK); time.sleep(2)
+        go(DOWN, "^Ana sayfa", 40); press(OK); time.sleep(1.5); go(DOWN, "^Sade ana sayfa", 30); press(OK); time.sleep(1); press(BACK); time.sleep(1); press(BACK); time.sleep(2)
     restart(); on("."); switch(); shot("tv-sade")
     try:
         restart(); on("."); shot("tv-sade-acilis"); go(DOWN, "^(Canlı|Film|Dizi|Spor|Radyo|Keşfet)$", 6); go(UP, "^(Canlı|Film|Dizi)$", 3); go(RIGHT, "^Film$", 3); press(OK); time.sleep(4); shot("tv-sade-film")
