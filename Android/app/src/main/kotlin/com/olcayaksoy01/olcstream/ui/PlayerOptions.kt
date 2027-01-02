@@ -368,6 +368,8 @@ fun OwnGuideScreen(app: OlcStreamApp, navigator: Navigator) {
     var problem by remember { mutableStateOf<String?>(null) }
     fun add() {
         val address = text.trim()
+        // Klavyede "Bitti" boş alanda da gelir.
+        if (address.isEmpty()) { problem = null; return }
         problem = if (address.toHttpUrlOrNull() == null) tr("Adres http veya https ile başlamalı.") else if (address in addresses) tr("Bu adres zaten ekli.") else null
         if (problem == null) { app.library.guide.set(addresses + address); text = "" }
     }
@@ -385,7 +387,7 @@ fun OwnGuideScreen(app: OlcStreamApp, navigator: Navigator) {
                 OutlinedButton({ app.library.guide.set(addresses - address) }, Modifier.tvFocus(CircleShape)) { Text(tr("Kaldır")) }
             }
         }
-        Field(text, { text = it }, tr("Yayın akışı adresi"), KeyboardType.Uri, "https://ornek.com/epg.xml.gz", ::add)
+        Field(text, { text = it; problem = null }, tr("Yayın akışı adresi"), KeyboardType.Uri, "https://ornek.com/epg.xml.gz", ::add)
         problem?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         Button(::add, Modifier.fillMaxWidth().tvFocus(CircleShape), enabled = text.isNotBlank()) { Text(tr("Ekle")) }
         if (addresses.isNotEmpty()) OutlinedButton({ app.library.guide.refreshIfStale(force = true) }, Modifier.fillMaxWidth().tvFocus(CircleShape)) { Text(tr("Şimdi yenile")) }
