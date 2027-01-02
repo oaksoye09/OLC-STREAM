@@ -14,11 +14,10 @@ struct HomeSettingsView: View {
     @AppStorage(HomeRow.detailLimitKey) private var detailLimit = 0
 
     var body: some View {
-        let rows = HomeRow.rows(from: savedRows)
-        let opened = HomeRow.hidden(from: savedOpened)
+        let choices = HomeChoice.all(from: HomeRow.rows(from: savedRows))
         List {
             Section {
-                Toggle(tr("Sade ana sayfa"), isOn: $isSimple)
+                Toggle(tr("Sade ana sayfa modu"), isOn: $isSimple)
                 if isSimple { Toggle(tr("Sade ana sayfada favorileri göster"), isOn: $simpleFavorites) }
                 Toggle(tr("Hesap kapsülleri"), isOn: $showsCapsules)
             } footer: {
@@ -28,43 +27,44 @@ struct HomeSettingsView: View {
                 }
             }
             Section {
-                ForEach(rows) { row in
-                    Toggle(isOn: Binding(get: { row.isShown(hidden: hidden, opened: opened) }, set: { show(row, $0) })) { label(of: row) }
-                        .deleteDisabled(!isCategory(row))
+                ForEach(choices) { choice in
+                    Toggle(isOn: shown(choice.rows)) { label(of: choice) }
+                        .deleteDisabled(!isCategory(choice.rows[0]))
                 }
                 .onMove { from, to in
-                    var moved = rows
+                    var moved = choices
                     moved.move(fromOffsets: from, toOffset: to)
-                    savedRows = HomeRow.save(moved.map(\.id))
+                    save(moved)
                 }
                 .onDelete { offsets in
-                    var left = rows
+                    var left = choices
                     left.remove(atOffsets: offsets)
-                    savedRows = HomeRow.save(left.map(\.id))
+                    save(left)
                 }
             } header: {
                 Text(tr("Kutular ve sıra"))
             } footer: {
-                Text(tr("Sağdaki çizgilerden tutup sırala. İçeriği olmayan satır ana sayfada görünmez."))
+                Text(tr("Sağdaki çizgilerden tutup sırala, anahtarla göster ya da gizle. İçeriği olmayan satır ana sayfada görünmez."))
             }
             .disabled(isSimple)
-            let limited = [HomeRow.Standard.accounts, .accountDetails].filter { opened.contains(HomeRow.standard($0).id) }
-            if !isSimple, !limited.isEmpty {
-                Section(tr("Gösterilecek hesap sayısı")) {
-                    ForEach(limited, id: \.self) { row in
-                        Picker(row.title, selection: row == .accounts ? $accountLimit : $detailLimit) {
-                            ForEach(1...6, id: \.self) { Text(tr("\($0) hesap")).tag($0) }
-                            Text(tr("Hepsi")).tag(0)
-                        }
-                    }
+            Section(tr("Favoriler")) {
+                ForEach(HomeGroup.favorites.members, id: \.self) { row in
+                    Toggle(isOn: shown([.standard(row)])) { Label(row.title, systemImage: favoriteSymbol(row)) }
                 }
             }
+            .disabled(isSimple)
+            Section(tr("Gösterilecek hesap sayısı")) {
+                limitPicker(.accounts, $accountLimit)
+                limitPicker(.accountDetails, $detailLimit)
+            }
+            .disabled(isSimple)
             Section(tr("Ana sayfaya kategori ekle")) {
                 ForEach(MediaKind.allCases, id: \.self) { kind in
                     NavigationLink { HomeCategoryPicker(kind: kind) } label: { Label(kind.title, systemImage: kind.symbol) }
                 }
             }
             Section {
+                Button(tr("Sırayı sıfırla")) { resetOrder() }.disabled(savedRows.isEmpty)
                 Button(tr("İlk haline dön")) {
                     savedRows = ""
                     savedHidden = ""
@@ -82,16 +82,58 @@ struct HomeSettingsView: View {
 
     private var hidden: Set<String> { HomeRow.hidden(from: savedHidden) }
 
-    private func label(of row: HomeRow) -> some View {
-        HStack(spacing: 12) {
-            Image(systemName: symbol(of: row)).foregroundStyle(.tint).frame(width: 26)
+    /// Gruptan biri açıksa grup açık görünür, anahtar hepsini birlikte değiştirir.
+    private func shown(_ rows: [HomeRow]) -> Binding<Bool> {
+        Binding(
+            get: {
+                let opened = HomeRow.hidden(from: savedOpened)
+                return rows.contains { $0.isShown(hidden: hidden, opened: opened) }
+            },
+            set: { isShown in rows.forEach { show($0, isShown) } }
+        )
+    }
+
+    private func save(_ choices: [HomeChoice]) {
+        savedRows = HomeRow.save(choices.flatMap(\.rows).map(\.id))
+    }
+
+    /// Eklenen kategoriler silinmez, sona geçer.
+    private func resetOrder() {
+        let categories = HomeRow.rows(from: savedRows).filter(isCategory)
+        let standard = HomeRow.Standard.allCases.map { HomeRow.standard($0) }
+        savedRows = categories.isEmpty ? "" : HomeRow.save((standard + categories).map(\.id))
+    }
+
+    private func favoriteSymbol(_ row: HomeRow.Standard) -> String {
+        switch row {
+        case .favoriteChannels: "tv"
+        case .favoriteMovies: "film"
+        default: "play.rectangle.on.rectangle"
+        }
+    }
+
+    private func limitPicker(_ row: HomeRow.Standard, _ limit: Binding<Int>) -> some View {
+        Picker(row.title, selection: limit) {
+            ForEach(1...6, id: \.self) { Text(tr("\($0) hesap")).tag($0) }
+            Text(tr("Hepsi")).tag(0)
+        }
+    }
+
+    private func label(of choice: HomeChoice) -> some View {
+        let note = note(of: choice)
+        return HStack(spacing: 12) {
+            Image(systemName: choice.group?.symbol ?? symbol(of: choice.rows[0])).foregroundStyle(.tint).frame(width: 26)
             VStack(alignment: .leading, spacing: 2) {
-                Text(title(of: row))
-                if case .standard(let row) = row, let note = row.note {
-                    Text(note).font(.caption).foregroundStyle(.secondary)
-                }
+                Text(choice.group?.title ?? title(of: choice.rows[0]))
+                if let note { Text(note).font(.caption).foregroundStyle(.secondary) }
             }
         }
+    }
+
+    private func note(of choice: HomeChoice) -> String? {
+        if let group = choice.group { return group.note }
+        if case .standard(let row) = choice.rows[0] { return row.note }
+        return nil
     }
 
     private func symbol(of row: HomeRow) -> String {

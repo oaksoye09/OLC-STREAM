@@ -311,3 +311,28 @@ private struct AccountCard: View {
         }
     }
 }
+
+/// Ana sayfadaki maç satırları, kapalı gelir. Maç yoksa hiçbir şey görünmez.
+struct MatchShelf: View {
+    enum Kind { case favoriteTeams, today, popular }
+
+    let kind: Kind
+    private let sports = SportsModel.shared
+
+    var body: some View {
+        switch kind {
+        case .favoriteTeams:
+            let matches = sports.homeFavorites
+            shelf(tr("Favori takımım"), matches.next, isFeatured: true)
+            shelf(tr("Son sonuçlar"), matches.results, isFeatured: false)
+        case .today: shelf(tr("Bugün canlıda"), Array(sports.homeToday.prefix(20)), isFeatured: false)
+        case .popular: shelf(tr("Günün popüler maçları"), sports.homePopular, isFeatured: true)
+        }
+    }
+
+    @ViewBuilder private func shelf(_ title: String, _ matches: [SportsMatch], isFeatured: Bool) -> some View {
+        if !matches.isEmpty {
+            Shelf(title: title) { ForEach(matches) { MatchTile(match: $0, isFeatured: isFeatured) } }
+        }
+    }
+}

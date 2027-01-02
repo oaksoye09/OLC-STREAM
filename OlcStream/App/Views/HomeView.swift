@@ -6,14 +6,18 @@ import SwiftUI
 private struct MatchRefresh: ViewModifier {
     @Environment(AppModel.self) private var model
     @Environment(\.isTabVisible) private var isTabVisible
+    /// Ana sayfada maç satırı açık.
+    let hasMatchRow: Bool
 
     func body(content: Content) -> some View {
-        content.task(id: isTabVisible) {
-            guard isTabVisible, !SportsModel.shared.teams.isEmpty else { return }
-            try? await Task.sleep(for: .seconds(4))
+        content.task(id: "\(isTabVisible)-\(hasMatchRow)") {
+            guard isTabVisible, hasMatchRow || !SportsModel.shared.teams.isEmpty else { return }
+            try? await Task.sleep(for: .seconds(hasMatchRow ? 1 : 4))
             guard !Task.isCancelled else { return }
             await SportsModel.shared.refresh()
             await SportsModel.shared.findChannels(in: model)
+            guard hasMatchRow, !Task.isCancelled else { return }
+            await SportsModel.shared.followScores()
         }
     }
 }
@@ -212,7 +216,7 @@ struct HomeView: View {
         .task {
             await model.loadAllIfNeeded()
         }
-        .modifier(MatchRefresh())
+        .modifier(MatchRefresh(hasMatchRow: hasMatchRow))
     }
 
     private var designScheme: ColorScheme? { isSimple || shownBlocks.isEmpty ? nil : design.scheme }
@@ -269,6 +273,11 @@ struct HomeView: View {
         let hidden = HomeRow.hidden(from: savedHidden)
         let opened = HomeRow.hidden(from: savedOpened)
         return HomeRow.rows(from: savedRows).filter { $0.isShown(hidden: hidden, opened: opened) }
+    }
+
+    private var hasMatchRow: Bool {
+        let rows: [HomeRow] = [.standard(.favoriteTeams), .standard(.liveToday), .standard(.popularMatches)]
+        return shownRows.contains { rows.contains($0) }
     }
 
     private var looseRows: [HomeRow] {
@@ -336,7 +345,8 @@ struct HomeView: View {
         case .standard(.recentMovies): [recent(.movie, id: row.id)]
         case .standard(.recentSeries): [recent(.series, id: row.id)]
         case .standard(.accountDetails): []
-        case .standard(.smartLists), .standard(.wishes), .standard(.reminders), .standard(.recentRadios), .standard(.favoriteRadios): []
+        case .standard(.smartLists), .standard(.wishes), .standard(.reminders), .standard(.recentRadios), .standard(.favoriteRadios),
+             .standard(.favoriteTeams), .standard(.liveToday), .standard(.popularMatches): []
         case .standard(.genres):
             (model.catalog(of: .movie)?.genres ?? []).arranged(by: model.order(of: .groups, in: .movie), id: \.genre.rawValue).map {
                 HomeBlock(id: HomeBlock.genrePrefix + $0.genre.rawValue, title: $0.genre.shownValue, items: firstItems($0.items), page: .genre($0.genre))
@@ -413,6 +423,9 @@ struct HomeView: View {
         case .standard(.reminders): ReminderShelf()
         case .standard(.recentRadios): RadioShelf(title: tr("Son dinlenen radyolar"), isFavorites: false)
         case .standard(.favoriteRadios): RadioShelf(title: tr("Favori radyoların"), isFavorites: true)
+        case .standard(.favoriteTeams): MatchShelf(kind: .favoriteTeams)
+        case .standard(.liveToday): MatchShelf(kind: .today)
+        case .standard(.popularMatches): MatchShelf(kind: .popular)
         case .standard(.accounts): AccountShelf(refreshes: refreshes) { showsAccounts = true }
         case .standard(.accountDetails): AccountShelf(refreshes: refreshes, isLarge: true) { showsAccounts = true }
         case .category(let kind, let id): categoryShelf(kind, id)

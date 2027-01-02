@@ -148,6 +148,31 @@ final class SportsModel {
     var playing: [SportsMatch] { others.filter { $0.state() == .playing } }
     var upcoming: [SportsMatch] { others.filter { $0.state() == .waiting } }
 
+    /// Ana sayfadaki maçlar Spor sayfasında seçilen spora bağlı değildir ve favori takımları da içerir.
+    var homeToday: [SportsMatch] {
+        all.filter { match in
+            guard leagues.contains(match.leagueID) || isOfFavorite(match) else { return false }
+            return match.state() == .playing || (match.state() == .waiting && Calendar.current.isDateInToday(match.start))
+        }
+    }
+
+    /// Önce favori takımlar, sonra kanalı ya da yayıncısı bilinen maçlar, sonra liglerin seçilme sırası.
+    var homePopular: [SportsMatch] {
+        func rank(_ match: SportsMatch) -> Int {
+            let league = leagues.firstIndex(of: match.leagueID) ?? leagues.count
+            let isShown = !match.broadcasters.isEmpty || !certainChannels(for: match).isEmpty
+            return (isOfFavorite(match) ? 0 : 10_000) + (isShown ? 0 : 1_000) + league
+        }
+        let ranked = homeToday.map { (match: $0, rank: rank($0)) }
+        return ranked.sorted { ($0.rank, $0.match.start) < ($1.rank, $1.match.start) }.prefix(8).map { $0.match }
+    }
+
+    /// Favori takımların sıradaki maçları ve son sonuçları.
+    var homeFavorites: (next: [SportsMatch], results: [SportsMatch]) {
+        let finished = all.filter { isOfFavorite($0) && $0.state() == .finished && $0.score != nil }.reversed()
+        return (Array(nextMatches.prefix(8)), Array(finished.prefix(8)))
+    }
+
     /// Maç merkezinin "Bugün" bölümü: o günün bilinen bütün maçları.
     func matches(onDayOf date: Date) -> [SportsMatch] { all.filter { Calendar.current.isDate($0.start, inSameDayAs: date) } }
 

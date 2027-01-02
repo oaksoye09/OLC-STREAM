@@ -200,12 +200,33 @@ struct TitleCard: View {
                                 .padding(.top, 4)
                         }
                     }
+                    .overlay(alignment: .topTrailing) {
+                        if number != nil, let rating = title.listRating ?? title.rating { PosterRating(rating: rating) }
+                    }
                     .cardShape()
                 Text(title.name).font(.subheadline).lineLimit(1).padding(.top, 4)
                 Text(title.year.map(String.init) ?? " ").font(.caption).foregroundStyle(.secondary)
             }
         }
         .buttonStyle(.card)
+    }
+}
+
+/// Trend sıralarında afişin köşesindeki puan.
+private struct PosterRating: View {
+    let rating: Double
+
+    var body: some View {
+        HStack(spacing: 4) {
+            Image(systemName: "star.fill").imageScale(.small).accessibilityHidden(true)
+            Text(rating, format: .number.precision(.fractionLength(1)).locale(AppLanguage.locale))
+        }
+        .font(.caption.weight(.semibold))
+        .foregroundStyle(.white)
+        .padding(.horizontal, 8)
+        .padding(.vertical, 5)
+        .background(.black.opacity(0.7), in: .rect(cornerRadius: 8))
+        .padding(6)
     }
 }
 
