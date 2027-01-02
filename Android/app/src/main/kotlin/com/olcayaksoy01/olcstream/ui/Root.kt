@@ -291,6 +291,7 @@ private fun Content(app: OlcStreamApp, navigator: Navigator, holder: SaveableSta
             Page.PlayerSettings -> PlayerSettingsScreen(app, navigator)
             Page.Connection -> ConnectionScreen(app, navigator)
             Page.OwnGuide -> OwnGuideScreen(app, navigator)
+            Page.GuideCountries -> GuideCountriesScreen(app, navigator)
             Page.Compare -> CompareScreen(app, navigator)
             Page.Screens -> ScreensScreen(app, navigator)
             Page.Saved -> SavedScreen(app, navigator)

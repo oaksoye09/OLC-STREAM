@@ -95,6 +95,7 @@ sealed interface Page {
     data object PlayerSettings : Page
     data object Connection : Page
     data object OwnGuide : Page
+    data object GuideCountries : Page
     data object Compare : Page
     data object Screens : Page
     data object Saved : Page

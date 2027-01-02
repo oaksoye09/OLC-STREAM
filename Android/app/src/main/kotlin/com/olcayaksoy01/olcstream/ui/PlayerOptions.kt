@@ -1,7 +1,4 @@
 package com.olcayaksoy01.olcstream.ui
-
-import com.olcayaksoy01.olcstream.core.AppLanguage
-import com.olcayaksoy01.olcstream.core.tr
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
@@ -13,6 +10,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -30,6 +28,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -53,12 +52,16 @@ import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.olcayaksoy01.olcstream.OlcStreamApp
 import com.olcayaksoy01.olcstream.core.AccountRecord
+import com.olcayaksoy01.olcstream.core.AppLanguage
 import com.olcayaksoy01.olcstream.core.CardSection
+import com.olcayaksoy01.olcstream.core.GuideCountry
 import com.olcayaksoy01.olcstream.core.MediaKind
 import com.olcayaksoy01.olcstream.core.SecureDns
+import com.olcayaksoy01.olcstream.core.tr
 import com.olcayaksoy01.olcstream.data.Decoder
 import com.olcayaksoy01.olcstream.data.Enhance
 import com.olcayaksoy01.olcstream.data.LiveOpening
+import com.olcayaksoy01.olcstream.data.OwnGuide
 import com.olcayaksoy01.olcstream.data.PictureColor
 import com.olcayaksoy01.olcstream.data.PlayOptions
 import com.olcayaksoy01.olcstream.data.PlayerChoice
@@ -374,12 +377,15 @@ fun OwnGuideScreen(app: OlcStreamApp, navigator: Navigator) {
         if (problem == null) { app.library.guide.set(addresses + address); text = "" }
     }
     SettingsPage(tr("Yayın akışı adresleri"), navigator) {
+        CountRow(tr("Ülke seç"), null) { navigator.open(Page.GuideCountries) }
         Hint(tr("Hesabın yayın akışı vermediği kanallarda bu adreslere (XMLTV) sırayla bakılır."))
         addresses.forEachIndexed { index, address ->
             FramedCard {
                 Column(Modifier.weight(1f)) {
-                    Text(address.toHttpUrlOrNull()?.host ?: tr("Adres"), fontWeight = FontWeight.Medium)
-                    Hint(notes[address] ?: tr("Alınıyor"))
+                    val url = address.toHttpUrlOrNull()
+                    Text(GuideCountry.of(address)?.let { "${it.symbol} ${it.name}" } ?: url?.host ?: tr("Adres"), fontWeight = FontWeight.Medium)
+                    url?.pathSegments?.lastOrNull()?.takeIf { it.isNotEmpty() }?.let { Hint(it) }
+                    GuideNote(notes[address])
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -391,6 +397,37 @@ fun OwnGuideScreen(app: OlcStreamApp, navigator: Navigator) {
         problem?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         Button(::add, Modifier.fillMaxWidth().tvFocus(CircleShape), enabled = text.isNotBlank()) { Text(tr("Ekle")) }
         if (addresses.isNotEmpty()) OutlinedButton({ app.library.guide.refreshIfStale(force = true) }, Modifier.fillMaxWidth().tvFocus(CircleShape)) { Text(tr("Şimdi yenile")) }
+    }
+}
+
+@Composable
+private fun GuideNote(note: OwnGuide.Note?) =
+    if (note?.isProblem == true) Text(note.text, fontSize = 13.sp, lineHeight = 18.sp, color = MaterialTheme.colorScheme.error) else Hint(note?.text ?: tr("İndiriliyor"))
+
+/** Hazır yayın akışları: ülkenin anahtarı açılınca adresi kendiliğinden eklenir. */
+@Composable
+fun GuideCountriesScreen(app: OlcStreamApp, navigator: Navigator) {
+    val guide = app.library.guide
+    val addresses by guide.addresses.collectAsStateWithLifecycle()
+    val notes by guide.notes.collectAsStateWithLifecycle()
+    val others = remember(AppLanguage.current) { GuideCountry.sortedOthers() }
+    SettingsPage(tr("Ülke seç"), navigator) {
+        @Composable
+        fun row(country: GuideCountry, first: Boolean = false) {
+            val isOn = country.isIn(addresses)
+            FramedCard(onClick = { guide.set(country, !isOn) }, first = first) {
+                Text(country.symbol, fontSize = 20.sp)
+                Column(Modifier.weight(1f)) {
+                    Text(country.name, fontSize = 16.sp)
+                    if (isOn) country.addresses.mapNotNull { notes[it] }.let { known -> GuideNote(known.firstOrNull { !it.isProblem } ?: known.firstOrNull()) }
+                }
+                Switch(isOn, null)
+            }
+        }
+        GuideCountry.turkish.forEachIndexed { index, country -> row(country, first = index == 0) }
+        Spacer(Modifier.height(8.dp))
+        others.forEach { row(it) }
+        Hint(tr("Yalnızca izlediğin ülkeleri aç, her ülke yenilemeyi biraz uzatır. Akışlar herkese açık epgshare01.online sitesinden gelir."))
     }
 }
 

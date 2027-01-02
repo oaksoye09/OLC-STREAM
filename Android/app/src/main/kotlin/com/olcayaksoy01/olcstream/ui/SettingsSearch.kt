@@ -20,7 +20,7 @@ private val settingsEntries = listOf(
     SettingsEntry(tr("Oynatıcı"), Page.Players, null, "ExoPlayer", "VLC", "mpv", tr("Film ve dizileri şununla aç"), "Just Player"),
     SettingsEntry(
         tr("Oynatma ve Canlı TV"), Page.PlayerSettings, null, tr("Olc Enhance görüntü iyileştirme"), tr("Küçük pencere (PiP)"), tr("Ekran kilitliyken ses"), tr("Oynatıcı düğmeleri"), tr("Jeneriği / özeti atla düğmesi"), tr("Sonraki bölüm"),
-        tr("Atlama süresi"), tr("Oynatıcıyı yatay başlat"), tr("Ses dili"), tr("Sessizde otomatik altyazı"), tr("Türler menüsü"), tr("Film bilgi barı"), tr("Yayın akışı adresleri"), "User-Agent", tr("Canlı TV açılışı"), tr("Kanalı kendiliğinden başlat"),
+        tr("Atlama süresi"), tr("Oynatıcıyı yatay başlat"), tr("Ses dili"), tr("Sessizde otomatik altyazı"), tr("Türler menüsü"), tr("Film bilgi barı"), tr("Yayın akışı adresleri"), tr("Ülke seç"), "User-Agent", tr("Canlı TV açılışı"), tr("Kanalı kendiliğinden başlat"),
         tr("Ön izleme"), tr("Ön izlemelerin sesi"), tr("Başlangıç tamponu (buffer)"), tr("Temiz kanal açılışı"), tr("Canlı yayın akış formatı"), tr("Açılış animasyonu")),
     SettingsEntry(tr("Saat ve hava durumu"), Page.WeatherSettings, null, tr("Saati göster"), tr("Tarihi göster"), tr("Hava durumunu göster"), tr("İzlerken yeri"), tr("Hava kaynağı"), tr("Hava anahtarları"), tr("Bağlantı bilgisini göster"), tr("Bağlantı bilgisi konumu")),
     SettingsEntry(tr("Altyazı"), Page.Subtitles, null, tr("Yazı boyutu"), tr("Yazı rengi"), tr("Yazı tipi"), tr("Harf kenarı"), tr("Konum"), tr("Altyazıyı sesli oku"), tr("Arama dili")),

@@ -2,6 +2,7 @@ package com.olcayaksoy01.olcstream.core
 
 import java.io.BufferedInputStream
 import java.io.InputStream
+import java.io.OutputStream
 import java.time.LocalDate
 import java.util.zip.GZIPInputStream
 import javax.xml.parsers.SAXParserFactory
@@ -11,7 +12,7 @@ import org.xml.sax.SAXException
 import org.xml.sax.helpers.DefaultHandler
 
 /** XMLTV yayın akışı. Kanallar adlarıyla bulunur, yalnızca yakın günler bellekte tutulur. */
-class GuideFile(val programmes: Map<String, List<Programme>>) {
+class GuideFile(val programmes: Map<String, List<Programme>>, val channels: Int) {
     fun of(channel: MediaItem): List<Programme> = programmes[key(channel.name)].orEmpty()
 
     companion object {
@@ -23,6 +24,8 @@ class GuideFile(val programmes: Map<String, List<Programme>>) {
             input.reset()
             val names = HashMap<String, MutableList<String>>()
             val found = HashMap<String, MutableList<Programme>>()
+            // Aynı program günde birkaç kez yayınlanır, adı bellekte bir kez durur.
+            val titles = HashMap<String, String>()
             val handler = object : DefaultHandler() {
                 private val text = StringBuilder()
                 private var channel = ""
@@ -50,7 +53,7 @@ class GuideFile(val programmes: Map<String, List<Programme>>) {
                 override fun endElement(uri: String?, local: String?, name: String) {
                     when (name) {
                         "display-name" -> names.getOrPut(channel) { ArrayList() } += text.trim().toString()
-                        "title" -> if (title == null) title = text.trim().toString()
+                        "title" -> if (title == null) title = text.trim().toString().let { titles.getOrPut(it) { it } }
                         "programme" -> times?.let { (start, end) -> found.getOrPut(channel) { ArrayList() } += Programme(title.orEmpty().ifEmpty { "Program" }, start, end) }
                     }
                 }
@@ -60,7 +63,22 @@ class GuideFile(val programmes: Map<String, List<Programme>>) {
             }
             val result = HashMap<String, List<Programme>>()
             for ((id, list) in found) { val sorted = list.sortedBy { it.start }; for (name in names[id].orEmpty() + id) result.getOrPut(key(name)) { sorted } }
-            return GuideFile(result)
+            return GuideFile(result, found.size)
+        }
+
+        /** Bütün dünyanın akışını taşıyan tek dosya birkaç GB'a açılır, yarıda bırakılır. */
+        fun copy(from: InputStream, to: OutputStream) {
+            val buffer = ByteArray(1 shl 16)
+            var size = 0L
+            var limit = 0L
+            while (true) {
+                val count = from.read(buffer)
+                if (count < 0) return
+                if (limit == 0L && count > 0) limit = if (buffer[0] == 0x1f.toByte()) 30_000_000 else 250_000_000
+                size += count
+                if (size > limit) throw SourceException(tr("Bu dosya telefon için çok büyük. Ülke seç'ten ülkeleri tek tek aç."))
+                to.write(buffer, 0, count)
+            }
         }
 
         /** "20261231203000 +0300" */
