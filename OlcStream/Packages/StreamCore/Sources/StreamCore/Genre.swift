@@ -21,6 +21,11 @@ public enum Genre: String, Codable, CaseIterable, Sendable {
     case documentary = "Belgesel"
     case music = "Müzik"
 
+    /// "Tarih" ekranda takvim günü için de geçer, öteki dillerde ikisi ayrı sözcüktür.
+    public var shownValue: String {
+        self == .history && AppLanguage.current != .turkish ? tr("Tarih filmi") : translated(rawValue)
+    }
+
     /// Aksansız ve küçük harfli kelime başlangıçları. "korku", "korkunc" gibi ekli halleri de yakalar.
     private var stems: [String] {
         switch self {
