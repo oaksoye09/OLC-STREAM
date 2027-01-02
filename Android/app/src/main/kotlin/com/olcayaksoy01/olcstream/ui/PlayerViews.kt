@@ -163,6 +163,7 @@ fun PlayerFrame(
     playback: Playback, modifier: Modifier, isFull: Boolean, openWindow: (() -> Unit)?, onClose: () -> Unit,
     onResize: (() -> Unit)? = null, onStep: ((Int) -> Unit)? = null, programme: String? = null, programmes: List<Programme> = emptyList(),
     /** Görüntünün, başka parçaların kapladığı kenarları. Düğmeler ve yazılar kalan yerde durur. */ inset: PaddingValues = PaddingValues(0.dp),
+    /** Küçük görüntüde düğmeler gizliyken alt kenarda durur. */ foot: (@Composable BoxScope.() -> Unit)? = null,
 ) {
     val state by playback.state.collectAsStateWithLifecycle()
     val app = LocalContext.current.app
@@ -313,6 +314,7 @@ fun PlayerFrame(
         }
         if (isFull && !state.isLive) SkipButton(playback, state, options, Modifier.align(Alignment.BottomEnd).padding(end = 32.dp, bottom = 84.dp))
         if (isFull && !showsControls && state.status != Status.Failed) { PlacedClock(); ConnectionBadge(state) }
+        if (!isFull && foot != null && (isTv || !showsControls) && state.status != Status.Failed) foot()
         // Televizyonda küçük görüntünün üstünde düğme durmaz, açık kanala bir daha basınca tam ekran olur.
         AnimatedVisibility((showsControls || state.status == Status.Failed) && (isFull || !isTv), Modifier.fillMaxSize(), enter = fadeIn(), exit = fadeOut()) {
             Controls(playback, state, options.skip, isFull, programme, programmes, openWindow, onClose, onResize, onStep, pauseFocus, { showsOptions = true }, inset) { touches++ }

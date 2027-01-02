@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -154,16 +155,19 @@ fun LiveScreen(app: OlcStreamApp, navigator: Navigator, isFull: Boolean, openWin
     val isOn = playingId != null
     // Radyolar her tasarımda kendi listesiyle görünür.
     val design = LocalLook.current.shownScreen.takeIf { section != null && section.id != LiveGroup.Radio.name } ?: ScreenDesign.Standard
-    /** Sahnede görüntü bütün sayfayı kaplar, liste sağda üstünde durur. */
-    val isStage = design == ScreenDesign.Stage && isOn && !isFull
+    /** Geniş ekranda Sahne'nin görüntüsü bütün sayfayı kaplar, liste sağda üstünde durur. */
+    val isWide = LocalConfiguration.current.screenWidthDp >= 700
+    val isStage = design == ScreenDesign.Stage && isOn && !isFull && isWide
     SideEffect { app.playback.fillsPage = isStage }
     DisposableEffect(Unit) { onDispose { app.playback.fillsPage = false } }
     val stageInset = if (isStage) PaddingValues(top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 48.dp, bottom = 116.dp, end = stagePanel() + 10.dp) else PaddingValues(0.dp)
     val inset by rememberUpdatedState(stageInset)
 
     // Küçük hâlden tam ekrana geçerken görüntü yeniden açılmasın diye aynı oynatıcı taşınır.
+    val foot: @Composable BoxScope.() -> Unit = { if (!isStage) DesignedFoot(design, play.item, programmes, now) { currentResize() } }
+    val currentFoot by rememberUpdatedState(foot)
     val frame: @Composable (Modifier, Boolean) -> Unit = { modifier, full ->
-        PlayerFrame(app.playback, modifier, full, openWindow, onClose = app.playback::stop, onResize = { currentResize() }, onStep = ::step, programme = programmeText, programmes = programmes, inset = inset)
+        PlayerFrame(app.playback, modifier, full, openWindow, onClose = app.playback::stop, onResize = { currentResize() }, onStep = ::step, programme = programmeText, programmes = programmes, inset = inset) { currentFoot() }
     }
     val moving = remember { movableContentOf(frame) }
     // Televizyonda tam ekrana geçince bütün sayfa yeniden kurulur (Root), taşınacak görünüm kalmaz.
@@ -196,13 +200,14 @@ fun LiveScreen(app: OlcStreamApp, navigator: Navigator, isFull: Boolean, openWin
                 BarButton(Icons.Rounded.CalendarViewDay, "TV rehberi") { navigator.open(Page.Guide) }
                 BarButton(Icons.Rounded.Search, "Ara") { navigator.open(Page.Search) }
             }
+            if (showsPlayer && isWide && !isStage) LiveTitle(design, now)
             // Televizyonda açık kanala bir daha basınca tam ekran olur.
             val openChannel = { channel: MediaItem -> direction[0] = 1; if (isTv && channel.id == playingId && play.status != Status.Failed) navigator.isFull = true else app.playback.playChannel(channel) }
             val header: (@Composable () -> Unit)? = if (section == null) null else if (isOwnSection) ({ OrderChips(app, navigator, section) }) else if (section.id == RECENTS) ({ HistoryButton(app, listOf(MediaKind.Live)) }) else null
             if (section != null && design != ScreenDesign.Standard) {
                 val stars = remember(own) { own.mapTo(HashSet()) { it.id } }
                 val buttons = remember(chips) { chips.map { ScreenChip(it.id, it.shownTitle, if (it.id == RECENTS) null else it.items.size) } }
-                ScreenDesigned(app, design, buttons, ScreenPage(section.id, section.shownTitle, arranged, playingId, stars, header, library::toggleFavorite, openChannel), Modifier.weight(1f), isStage) { id -> chips.firstOrNull { it.id == id }?.let(::choose) }
+                ScreenDesigned(app, design, buttons, ScreenPage(section.id, section.shownTitle, arranged, playingId, stars, header, library::toggleFavorite, openChannel), Modifier.weight(1f), isStage, { navigator.open(Page.Search) }.takeIf { showsPlayer }) { id -> chips.firstOrNull { it.id == id }?.let(::choose) }
                 return@Column
             }
             LazyRow(contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -214,24 +219,33 @@ fun LiveScreen(app: OlcStreamApp, navigator: Navigator, isFull: Boolean, openWin
         }
     }
 
+    /** Açık kanalın bilgisi, tasarımın kendi biçiminde. */
+    val about: @Composable () -> Unit = {
+        val item = play.item
+        if (design == ScreenDesign.Standard || isStage) ProgrammeCard(app, item, programmes, now, own)
+        else if (item != null) DesignedNow(design, item, programmes, now, own.any { it.id == item.id }, { library.toggleFavorite(item) }) { navigator.isFull = true }
+    }
     FixedTheme(design.isDark, settings, LocalLook.current) {
     val page = if (design == ScreenDesign.Standard) Modifier.fillMaxSize() else Modifier.fillMaxSize().background(screenGround(design))
     if (isStage) Box(page) {
         player(Modifier.fillMaxSize(), false)
         Column(Modifier.fillMaxSize().statusBarsPadding()) {
             list(Modifier.weight(1f), true)
-            Box(Modifier.widthIn(max = 620.dp).padding(top = 4.dp)) { ProgrammeCard(app, play.item, programmes, now, own) }
+            Box(Modifier.widthIn(max = 620.dp).padding(top = 4.dp)) { about() }
         }
-    } else if (LocalConfiguration.current.screenWidthDp >= 700) Row(page) {
+    } else if (isWide) Row(page) {
         list(Modifier.weight(0.42f).fillMaxHeight().then(if (isOn) Modifier.statusBarsPadding() else Modifier), isOn)
         if (isOn) Column(Modifier.weight(0.58f).statusBarsPadding().padding(end = 12.dp, top = 8.dp)) {
             player(Modifier.fillMaxWidth().aspectRatio(16 / 9f).clip(CardShape), false)
-            ProgrammeCard(app, play.item, programmes, now, own)
+            about()
         }
     } else Column(page) {
         if (isOn) Column(Modifier.statusBarsPadding()) {
-            player(Modifier.padding(horizontal = 12.dp, vertical = 6.dp).fillMaxWidth().aspectRatio(16 / 9f).clip(CardShape), false)
-            ProgrammeCard(app, play.item, programmes, now, own)
+            LiveTitle(design, now)
+            // Standart ve Mozaik'te görüntü çerçevelidir, ötekilerde kenardan kenara uzanır.
+            val isFramed = design == ScreenDesign.Standard || design == ScreenDesign.Mosaic
+            player((if (isFramed) Modifier.padding(horizontal = 12.dp, vertical = 6.dp) else Modifier).fillMaxWidth().aspectRatio(16 / 9f).then(if (isFramed) Modifier.clip(CardShape) else Modifier), false)
+            about()
         }
         list(Modifier.weight(1f), isOn)
     }

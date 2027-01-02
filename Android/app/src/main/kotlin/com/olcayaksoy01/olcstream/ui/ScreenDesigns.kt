@@ -36,6 +36,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.PlayCircle
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
@@ -90,14 +91,10 @@ import kotlinx.coroutines.withContext
 private val Paper = Color(0xFFF7F2E8)
 private val Night = Color(0xFF08211C)
 private val Mint = Color(0xFF66F2B3)
-private val MagazineRed = Color(0xFFC71F1F)
+internal val MagazineRed = Color(0xFFC71F1F)
 private val MosaicColors = listOf(0xFF6B33B8, 0xFF1A804D, 0xFFC72E33, 0xFF5C57D6, 0xFF731424, 0xFF087380).map(::Color)
 private val TileShape = RoundedCornerShape(20.dp)
 private val RowShape = RoundedCornerShape(8.dp)
-
-/** Zaman'da ekrana sığan süre ve bunun geçmişte kalan bölümü, saniye. */
-private const val SPAN = 150 * 60L
-private const val PAST = 30 * 60L
 
 @Composable
 fun screenGround(design: ScreenDesign): Color = when (design) {
@@ -118,34 +115,38 @@ class ScreenPage(val id: String, val title: String, val items: List<MediaItem>, 
 
 /** Seçilen tasarımla bir bölüm: kategoriler ve seçilenin içindekiler. */
 @Composable
-fun ScreenDesigned(app: OlcStreamApp, design: ScreenDesign, chips: List<ScreenChip>, page: ScreenPage, modifier: Modifier, isOverVideo: Boolean = false, choose: (String) -> Unit) {
-    if (design == ScreenDesign.Desk) { Row(modifier) {
+fun ScreenDesigned(app: OlcStreamApp, design: ScreenDesign, chips: List<ScreenChip>, page: ScreenPage, modifier: Modifier, isOverVideo: Boolean = false, /** Doluysa kategorilerin yanında arama düğmesi durur. */ onSearch: (() -> Unit)? = null, choose: (String) -> Unit) {
+    // Dikey telefonda kanallar bütün eni kullanır.
+    if (design == ScreenDesign.Desk && (!page.isLive || LocalConfiguration.current.screenWidthDp >= 700)) { Row(modifier) {
         DeskCategories(chips, page.id, choose)
         Spacer(Modifier.width(1.dp).fillMaxHeight().background(MaterialTheme.colorScheme.outlineVariant))
-        key(page.id) { Desk(page) }
+        key(page.id) { if (page.isLive) DeskChannels(app, page) else Desk(page) }
     }; return }
     Column(modifier) {
-        ScreenChips(chips, page.id, choose)
+        if (onSearch == null) ScreenChips(chips, page.id, choose = choose) else Row(verticalAlignment = Alignment.CenterVertically) {
+            ScreenChips(chips, page.id, Modifier.weight(1f), choose)
+            BarButton(Icons.Rounded.Search, "Ara", onClick = onSearch)
+        }
         // Başka kategoriye geçince liste baştan başlar.
         key(page.id) {
             when (design) {
                 ScreenDesign.Stage -> if (isOverVideo) Box(Modifier.weight(1f).fillMaxWidth()) {
                     // Boş kalan yerde dokunuş görüntüye gider.
-                    Box(Modifier.align(Alignment.TopEnd).padding(top = STAGE_CONTROLS, end = 10.dp).width(stagePanel()).fillMaxHeight().clip(RoundedCornerShape(24.dp)).background(Color.Black.copy(alpha = 0.45f))) { StageChannels(page, isNarrow = true) }
-                } else if (page.isLive) StageChannels(page) else StageFilms(page)
-                ScreenDesign.Magazine -> Magazine(page)
+                    Box(Modifier.align(Alignment.TopEnd).padding(top = STAGE_CONTROLS, end = 10.dp).width(stagePanel()).fillMaxHeight().clip(RoundedCornerShape(24.dp)).background(Color.Black.copy(alpha = 0.45f))) { StageChannels(app, page) }
+                } else if (page.isLive) StageChannels(app, page) else StageFilms(page)
+                ScreenDesign.Magazine -> if (page.isLive) MagazineChannels(app, page) else Magazine(page)
                 ScreenDesign.Time -> if (page.isLive) TimeChannels(app, page) else TimeFilms(page)
-                ScreenDesign.Mosaic -> Mosaic(page)
-                else -> Desk(page)
+                ScreenDesign.Mosaic -> Mosaic(app, page)
+                else -> if (page.isLive) DeskChannels(app, page) else Desk(page)
             }
         }
     }
 }
 
 @Composable
-private fun ScreenChips(chips: List<ScreenChip>, chosen: String, choose: (String) -> Unit) {
+private fun ScreenChips(chips: List<ScreenChip>, chosen: String, modifier: Modifier = Modifier, choose: (String) -> Unit) {
     val count = growing(chips.size, 3, isReturning = false)
-    LazyRow(contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    LazyRow(modifier, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         items(chips.take(count), key = { it.id }) { chip ->
             FilterChip(chip.id == chosen, { if (chip.id != chosen) choose(chip.id) }, { Text(chip.title + (chip.count?.let { "  $it" } ?: ""), maxLines = 1) }, Modifier.tvFocus(ChipShape))
         }
@@ -187,7 +188,7 @@ private fun shownName(item: MediaItem) = if (item.kind == MediaKind.Live) item.n
 
 /** Liste açık kanaldan başlar, televizyonda satırlar birkaç karede kurulur. */
 @Composable
-private fun PageList(page: ScreenPage, modifier: Modifier = Modifier, padding: PaddingValues = PaddingValues(12.dp), gap: Int = 0, skips: Int = 0, top: LazyListScope.() -> Unit = {}, row: @Composable (Int, MediaItem) -> Unit) {
+internal fun PageList(page: ScreenPage, modifier: Modifier = Modifier, padding: PaddingValues = PaddingValues(12.dp), gap: Int = 0, skips: Int = 0, top: LazyListScope.() -> Unit = {}, row: @Composable (Int, MediaItem) -> Unit) {
     val extra = (if (page.header != null) 1 else 0) + skips
     val state = remember { LazyListState(if (page.start == 0) 0 else page.start + extra) }
     val shown = growing(page.items.size, 3, isReturning = state.firstVisibleItemIndex > 0)
@@ -199,9 +200,9 @@ private fun PageList(page: ScreenPage, modifier: Modifier = Modifier, padding: P
 }
 
 @Composable
-private fun Starred(page: ScreenPage, item: MediaItem) { if (item.id in page.stars) Icon(Icons.Rounded.Star, "Favori", Modifier.size(18.dp), LocalContentColor.current) }
+internal fun Starred(page: ScreenPage, item: MediaItem) { if (item.id in page.stars) Icon(Icons.Rounded.Star, "Favori", Modifier.size(18.dp), LocalContentColor.current) }
 
-// Sahne: kanalda liste açık kanalın renginin üstünde durur, filmde her afiş bütün ekranı kaplar.
+// Sahne: her afiş bütün ekranı kaplar. Kanallar LiveDesigns.kt'tedir.
 
 /** Sahnede listenin üstünde görüntünün düğmelerine kalan yer. */
 internal val STAGE_CONTROLS = 56.dp
@@ -209,24 +210,6 @@ internal val STAGE_CONTROLS = 56.dp
 /** Görüntünün sağında duran listenin eni. */
 @Composable
 internal fun stagePanel() = minOf(300.dp, LocalConfiguration.current.screenWidthDp.dp * 0.56f)
-
-@Composable
-private fun StageChannels(page: ScreenPage, isNarrow: Boolean = false) {
-    val context = LocalContext.current
-    val picture = page.items.getOrNull(page.items.placeOf(page.open))?.artwork
-    val tint by produceState<Color?>(null, picture) { value = picture?.let { posterColor(context, it) } }
-    val ground = tint?.takeIf { !isNarrow }?.let { Modifier.background(Brush.verticalGradient(listOf(it, Color.Black))) } ?: Modifier
-    PageList(page, ground, PaddingValues(if (isNarrow) 8.dp else 12.dp), gap = 2) { index, item ->
-        val isOpen = item.id == page.open
-        Row(
-            Modifier.fillMaxWidth().background(Color.White.copy(alpha = if (isOpen) 1f else 0.1f), CircleShape).tap(CircleShape, { page.star(item) }, first = index == page.start) { page.onOpen(item) }
-                .semantics { selected = isOpen }.heightIn(min = 52.dp).padding(horizontal = if (isNarrow) 10.dp else 16.dp, vertical = 5.dp), Arrangement.spacedBy(if (isNarrow) 8.dp else 12.dp), Alignment.CenterVertically) {
-            TilePicture(item, Modifier.size(if (isNarrow) 34.dp else 40.dp))
-            Text(item.shownName, Modifier.weight(1f), color = if (isOpen) Color.Black else Color.White, fontSize = if (isNarrow) 15.sp else 17.sp, lineHeight = if (isNarrow) 18.sp else 22.sp, fontWeight = if (isOpen) FontWeight.Bold else FontWeight.Medium, maxLines = if (isNarrow) 2 else 1, overflow = TextOverflow.Ellipsis)
-            if (item.id in page.stars) Icon(Icons.Rounded.Star, "Favori", Modifier.size(18.dp), if (isOpen) Color.Black else Color.White)
-        }
-    }
-}
 
 @Composable
 private fun StageFilms(page: ScreenPage) {
@@ -278,7 +261,7 @@ private fun Magazine(page: ScreenPage) {
 }
 
 @Composable
-private fun MagazineLabel(text: String) = Text(text, Modifier.background(MagazineRed).padding(horizontal = 8.dp, vertical = 3.dp), color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+internal fun MagazineLabel(text: String) = Text(text, Modifier.background(MagazineRed).padding(horizontal = 8.dp, vertical = 3.dp), color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
 
 @Composable
 private fun MagazineCover(page: ScreenPage, item: MediaItem) {
@@ -316,60 +299,6 @@ private fun MagazineRow(page: ScreenPage, index: Int, item: MediaItem) {
 }
 
 // Zaman: kanallar saat çizgisinde, filmler eklendikleri günde.
-
-@Composable
-private fun TimeChannels(app: OlcStreamApp, page: ScreenPage) {
-    val now = rememberSeconds()
-    val start = (now - PAST) / 60 * 60
-    Column(Modifier.fillMaxSize()) {
-        // Yarım saat başları. İlk parça çizginin başından ilk yarım saate kadardır.
-        Row(Modifier.padding(horizontal = 12.dp).height(22.dp)) {
-            val first = (start / 1800 + 1) * 1800
-            if (first > start) Spacer(Modifier.weight((first - start).toFloat()))
-            for (mark in first until start + SPAN step 1800) {
-                val length = minOf(1800L, start + SPAN - mark)
-                Text(if (length >= 900) hour(mark) else "", Modifier.weight(length.toFloat()), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp, maxLines = 1, softWrap = false)
-            }
-        }
-        PageList(
-            page, Modifier.weight(1f).drawWithContent {
-                drawContent()
-                val edge = 12.dp.toPx()
-                val x = edge + (now - start).toFloat() / SPAN * (size.width - 2 * edge)
-                drawLine(Color.Red, Offset(x, 0f), Offset(x, size.height), 2.dp.toPx())
-            }, gap = 10) { index, item -> TimeRow(app, page, index, item, start, now) }
-    }
-}
-
-@Composable
-private fun TimeRow(app: OlcStreamApp, page: ScreenPage, index: Int, item: MediaItem, start: Long, now: Long) {
-    val isOpen = item.id == page.open
-    var programmes by remember(item.id) { mutableStateOf<List<Programme>>(emptyList()) }
-    // Hızlı kaydırırken geçilen her kanalın akışı sorulmaz.
-    LaunchedEffect(item.id) { delay(400); programmes = app.library.programmes(item) }
-    val blocks = remember(programmes, start) { TimeBlock.of(programmes, start, start + SPAN) }
-    Column(Modifier.fillMaxWidth().tap(RoundedCornerShape(12.dp), { page.star(item) }, first = index == page.start) { page.onOpen(item) }.semantics { selected = isOpen }, Arrangement.spacedBy(5.dp)) {
-        Row(Modifier.padding(horizontal = 4.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
-            TilePicture(item, Modifier.size(30.dp))
-            Text(item.shownName, Modifier.weight(1f, fill = false), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (isOpen) Icon(Icons.Rounded.PlayCircle, "Şu an açık", Modifier.size(20.dp), Mint)
-            Starred(page, item)
-        }
-        if (programmes.isEmpty()) TimeBar("Yayın akışı yok", if (isOpen) 0.2f else 0.06f, Modifier.fillMaxWidth())
-        else Row(Modifier.fillMaxWidth()) {
-            for (block in blocks) {
-                val programme = block.programme
-                if (programme == null) Spacer(Modifier.weight(block.seconds.toFloat()))
-                else TimeBar(programme.title, if (now in programme.start until programme.end) { if (isOpen) 0.42f else 0.26f } else 0.1f, Modifier.weight(block.seconds.toFloat()).padding(end = 2.dp))
-            }
-        }
-    }
-}
-
-@Composable
-private fun TimeBar(title: String, alpha: Float, modifier: Modifier) = Box(modifier.height(40.dp).background(Mint.copy(alpha = alpha), RoundedCornerShape(9.dp)).padding(horizontal = 6.dp), Alignment.CenterStart) {
-    Text(title, fontSize = 12.sp, lineHeight = 15.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-}
 
 @Composable
 private fun TimeFilms(page: ScreenPage) {
@@ -436,7 +365,8 @@ private fun Desk(page: ScreenPage) {
 // Mozaik: renkli büyük karolar.
 
 @Composable
-private fun Mosaic(page: ScreenPage) {
+private fun Mosaic(app: OlcStreamApp, page: ScreenPage) {
+    val now = rememberSeconds()
     val big = page.items.firstOrNull()?.takeIf { it.kind != MediaKind.Live && !LocalIsTv.current }
     val state = remember { LazyGridState(if (page.start == 0) 0 else page.start + if (page.header != null) 1 else 0) }
     val shown = growing(page.items.size, 4, isReturning = state.firstVisibleItemIndex > 0, enough = 16, step = 2)
@@ -448,7 +378,7 @@ private fun Mosaic(page: ScreenPage) {
                 TilePicture(item, Modifier.fillMaxSize(), TileShape)
                 Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.5f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.8f)), TileShape))
                 Text(cleanName(item.name), Modifier.padding(16.dp), color = Color.White, fontSize = 23.sp, lineHeight = 28.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            } else MosaicTile(page, index, item)
+            } else if (page.isLive) MosaicChannel(app, page, index, item, MosaicColors[index % MosaicColors.size], now) else MosaicTile(page, index, item)
         }
     }
 }
