@@ -40,15 +40,30 @@ struct WhatToWatchWidget: Widget {
     }
 }
 
+/// Ayarsız olanlar, nedeni PlainWidgets.swift'te yazar.
+struct PlainFilmsWidget: Widget {
+    var body: some WidgetConfiguration {
+        AccountTitles.configuration(kind: "sonFilmlerAyarsiz", title: tr("Son eklenen filmler"), name: tr("Son eklenen filmler (ayarsız)")) { $0.movies }
+            .description(tr("Öteki widget'lar gri kalıyorsa bunu kullan."))
+    }
+}
+
+struct PlainSeriesWidget: Widget {
+    var body: some WidgetConfiguration {
+        AccountTitles.configuration(kind: "sonDizilerAyarsiz", title: tr("Son eklenen diziler"), name: tr("Son eklenen diziler (ayarsız)")) { $0.series }
+            .description(tr("Öteki widget'lar gri kalıyorsa bunu kullan."))
+    }
+}
+
 private enum AccountTitles {
     @MainActor
     static func configuration(
-        kind: String, title: String, titles: @escaping @Sendable (WidgetFeed) -> [WidgetFeed.Title]
+        kind: String, title: String, name: String? = nil, titles: @escaping @Sendable (WidgetFeed) -> [WidgetFeed.Title]
     ) -> some WidgetConfiguration {
         StaticConfiguration(kind: kind, provider: AccountProvider(kind: kind, title: title, titles: titles)) { entry in
             FilmsView(entry: entry).containerBackground(Color(.secondarySystemBackground), for: .widget)
         }
-        .configurationDisplayName(title)
+        .configurationDisplayName(name ?? title)
         .supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .accessoryRectangular, .accessoryInline])
     }
 }
