@@ -270,7 +270,7 @@ class Playback(private val context: Context, private val library: Library, find:
                 engine = next
                 container?.let(next::attach)
             }
-            next.setFit(state.value.fit)
+            next.setFit(shownFit)
             if (attempt.tool != Tool.Exo) requestFocus()
             mutableState.update { it.copy(engine = next.name) }
             waitingSince = now()
@@ -502,10 +502,15 @@ class Playback(private val context: Context, private val library: Library, find:
         scope.launch { closing?.close() }
     }
 
+    /** Sahne tasarımında görüntü bütün sayfaya yayılır, başka oran seçilmediyse boşluk kalmaz. */
+    var fillsPage = false
+        set(value) { if (field != value) { field = value; engine?.setFit(shownFit) } }
+    private val shownFit get() = state.value.fit.let { if (fillsPage && it == PictureFit.Fit) PictureFit.Crop else it }
+
     fun setFit(fit: PictureFit) {
         mutableState.update { it.copy(fit = fit) }
         picture.edit().putString("oran", fit.name).apply()
-        engine?.setFit(fit)
+        engine?.setFit(shownFit)
     }
 
     val audioTracks get() = engine?.audioTracks.orEmpty()

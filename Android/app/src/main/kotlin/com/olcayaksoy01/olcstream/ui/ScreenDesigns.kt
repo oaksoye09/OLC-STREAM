@@ -52,12 +52,14 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -116,7 +118,7 @@ class ScreenPage(val id: String, val title: String, val items: List<MediaItem>, 
 
 /** Seçilen tasarımla bir bölüm: kategoriler ve seçilenin içindekiler. */
 @Composable
-fun ScreenDesigned(app: OlcStreamApp, design: ScreenDesign, chips: List<ScreenChip>, page: ScreenPage, modifier: Modifier, choose: (String) -> Unit) {
+fun ScreenDesigned(app: OlcStreamApp, design: ScreenDesign, chips: List<ScreenChip>, page: ScreenPage, modifier: Modifier, isOverVideo: Boolean = false, choose: (String) -> Unit) {
     if (design == ScreenDesign.Desk) { Row(modifier) {
         DeskCategories(chips, page.id, choose)
         Spacer(Modifier.width(1.dp).fillMaxHeight().background(MaterialTheme.colorScheme.outlineVariant))
@@ -127,7 +129,10 @@ fun ScreenDesigned(app: OlcStreamApp, design: ScreenDesign, chips: List<ScreenCh
         // Başka kategoriye geçince liste baştan başlar.
         key(page.id) {
             when (design) {
-                ScreenDesign.Stage -> if (page.isLive) StageChannels(page) else StageFilms(page)
+                ScreenDesign.Stage -> if (isOverVideo) Box(Modifier.weight(1f).fillMaxWidth()) {
+                    // Boş kalan yerde dokunuş görüntüye gider.
+                    Box(Modifier.align(Alignment.TopEnd).padding(top = STAGE_CONTROLS, end = 10.dp).width(stagePanel()).fillMaxHeight().clip(RoundedCornerShape(24.dp)).background(Color.Black.copy(alpha = 0.45f))) { StageChannels(page, isNarrow = true) }
+                } else if (page.isLive) StageChannels(page) else StageFilms(page)
                 ScreenDesign.Magazine -> Magazine(page)
                 ScreenDesign.Time -> if (page.isLive) TimeChannels(app, page) else TimeFilms(page)
                 ScreenDesign.Mosaic -> Mosaic(page)
@@ -198,19 +203,26 @@ private fun Starred(page: ScreenPage, item: MediaItem) { if (item.id in page.sta
 
 // Sahne: kanalda liste açık kanalın renginin üstünde durur, filmde her afiş bütün ekranı kaplar.
 
+/** Sahnede listenin üstünde görüntünün düğmelerine kalan yer. */
+internal val STAGE_CONTROLS = 56.dp
+
+/** Görüntünün sağında duran listenin eni. */
 @Composable
-private fun StageChannels(page: ScreenPage) {
+internal fun stagePanel() = minOf(300.dp, LocalConfiguration.current.screenWidthDp.dp * 0.56f)
+
+@Composable
+private fun StageChannels(page: ScreenPage, isNarrow: Boolean = false) {
     val context = LocalContext.current
     val picture = page.items.getOrNull(page.items.placeOf(page.open))?.artwork
     val tint by produceState<Color?>(null, picture) { value = picture?.let { posterColor(context, it) } }
-    val ground = tint?.let { Modifier.background(Brush.verticalGradient(listOf(it, Color.Black))) } ?: Modifier
-    PageList(page, ground, gap = 2) { index, item ->
+    val ground = tint?.takeIf { !isNarrow }?.let { Modifier.background(Brush.verticalGradient(listOf(it, Color.Black))) } ?: Modifier
+    PageList(page, ground, PaddingValues(if (isNarrow) 8.dp else 12.dp), gap = 2) { index, item ->
         val isOpen = item.id == page.open
         Row(
             Modifier.fillMaxWidth().background(Color.White.copy(alpha = if (isOpen) 1f else 0.1f), CircleShape).tap(CircleShape, { page.star(item) }, first = index == page.start) { page.onOpen(item) }
-                .semantics { selected = isOpen }.heightIn(min = 52.dp).padding(horizontal = 16.dp, vertical = 5.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
-            TilePicture(item, Modifier.size(40.dp))
-            Text(item.shownName, Modifier.weight(1f), color = if (isOpen) Color.Black else Color.White, fontSize = 17.sp, fontWeight = if (isOpen) FontWeight.Bold else FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                .semantics { selected = isOpen }.heightIn(min = 52.dp).padding(horizontal = if (isNarrow) 10.dp else 16.dp, vertical = 5.dp), Arrangement.spacedBy(if (isNarrow) 8.dp else 12.dp), Alignment.CenterVertically) {
+            TilePicture(item, Modifier.size(if (isNarrow) 34.dp else 40.dp))
+            Text(item.shownName, Modifier.weight(1f), color = if (isOpen) Color.Black else Color.White, fontSize = if (isNarrow) 15.sp else 17.sp, lineHeight = if (isNarrow) 18.sp else 22.sp, fontWeight = if (isOpen) FontWeight.Bold else FontWeight.Medium, maxLines = if (isNarrow) 2 else 1, overflow = TextOverflow.Ellipsis)
             if (item.id in page.stars) Icon(Icons.Rounded.Star, "Favori", Modifier.size(18.dp), if (isOpen) Color.Black else Color.White)
         }
     }

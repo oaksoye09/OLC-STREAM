@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.displayCutout
@@ -161,6 +162,7 @@ fun FullPlayer(app: OlcStreamApp, openWindow: (() -> Unit)?, onClose: () -> Unit
 fun PlayerFrame(
     playback: Playback, modifier: Modifier, isFull: Boolean, openWindow: (() -> Unit)?, onClose: () -> Unit,
     onResize: (() -> Unit)? = null, onStep: ((Int) -> Unit)? = null, programme: String? = null, programmes: List<Programme> = emptyList(),
+    /** Görüntünün, başka parçaların kapladığı kenarları. Düğmeler ve yazılar kalan yerde durur. */ inset: PaddingValues = PaddingValues(0.dp),
 ) {
     val state by playback.state.collectAsStateWithLifecycle()
     val app = LocalContext.current.app
@@ -301,11 +303,11 @@ fun PlayerFrame(
         val target by playback.target.collectAsStateWithLifecycle()
         target?.let { Text("${it.displayName ?: it.name} üzerinde oynuyor", Modifier.padding(top = 120.dp), color = Color.White) }
         if (state.status == Status.Loading) {
-            CircularProgressIndicator(color = Color.White)
+            CircularProgressIndicator(Modifier.padding(inset), color = Color.White)
             state.slow?.let { Text(if (state.sources.size > 1) "$it\nSeçeneklerden başka sürümünü deneyebilirsin." else it, Modifier.padding(top = 110.dp), color = Color.White, fontSize = 14.sp, textAlign = TextAlign.Center) }
         }
         if (state.status == Status.Failed) Column(
-            Modifier.padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Modifier.padding(inset).padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(state.message.orEmpty(), color = Color.White, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
             Button(playback::retry, Modifier.tvFocus(CircleShape)) { Text("Yeniden dene") }
         }
@@ -313,7 +315,7 @@ fun PlayerFrame(
         if (isFull && !showsControls && state.status != Status.Failed) PlacedClock()
         // Televizyonda küçük görüntünün üstünde düğme durmaz, açık kanala bir daha basınca tam ekran olur.
         AnimatedVisibility((showsControls || state.status == Status.Failed) && (isFull || !isTv), Modifier.fillMaxSize(), enter = fadeIn(), exit = fadeOut()) {
-            Controls(playback, state, options.skip, isFull, programme, programmes, openWindow, onClose, onResize, onStep, pauseFocus, { showsOptions = true }) { touches++ }
+            Controls(playback, state, options.skip, isFull, programme, programmes, openWindow, onClose, onResize, onStep, pauseFocus, { showsOptions = true }, inset) { touches++ }
         }
     }
     if (showsOptions) OptionsSheet(app, state) { showsOptions = false; playback.applyOptions() }
@@ -322,7 +324,7 @@ fun PlayerFrame(
 @Composable
 private fun Controls(
     playback: Playback, state: PlayState, skip: Int, isFull: Boolean, programme: String?, programmes: List<Programme>, openWindow: (() -> Unit)?, onClose: () -> Unit,
-    onResize: (() -> Unit)?, onStep: ((Int) -> Unit)?, pauseFocus: FocusRequester, openOptions: () -> Unit, touch: () -> Unit,
+    onResize: (() -> Unit)?, onStep: ((Int) -> Unit)?, pauseFocus: FocusRequester, openOptions: () -> Unit, inset: PaddingValues, touch: () -> Unit,
 ) {
     val shade = Color.Black.copy(alpha = 0.65f)
     val app = LocalContext.current.app
@@ -343,7 +345,7 @@ private fun Controls(
     }
     Column(
         Modifier.fillMaxSize().background(Brush.verticalGradient(0f to shade, 0.35f to Color.Transparent, 0.65f to Color.Transparent, 1f to shade))
-            .then(if (isFull) Modifier.windowInsetsPadding(WindowInsets.displayCutout).padding(horizontal = if (LocalIsTv.current) 32.dp else 12.dp, vertical = if (LocalIsTv.current) 20.dp else 8.dp) else Modifier.padding(4.dp)),
+            .then(if (isFull) Modifier.windowInsetsPadding(WindowInsets.displayCutout).padding(horizontal = if (LocalIsTv.current) 32.dp else 12.dp, vertical = if (LocalIsTv.current) 20.dp else 8.dp) else Modifier.padding(inset).padding(4.dp)),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (isFull) PlayerButton(Icons.AutoMirrored.Rounded.ArrowBack, "Kapat") { if (onResize != null) onResize() else onClose() }

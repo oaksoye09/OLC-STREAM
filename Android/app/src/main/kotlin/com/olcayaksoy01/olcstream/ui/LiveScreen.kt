@@ -1,11 +1,14 @@
 package com.olcayaksoy01.olcstream.ui
 import android.widget.Toast
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -13,11 +16,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CalendarViewDay
 import androidx.compose.material.icons.rounded.Edit
@@ -35,6 +41,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.movableContentOf
@@ -143,14 +150,23 @@ fun LiveScreen(app: OlcStreamApp, navigator: Navigator, isFull: Boolean, openWin
     val resize = { if (isFull) navigator.leaveFull() else navigator.isFull = true }
     val currentResize by rememberUpdatedState(resize)
 
+    val isOn = playingId != null
+    // Radyolar her tasarımda kendi listesiyle görünür.
+    val design = LocalLook.current.screen.takeIf { section != null && section.id != LiveGroup.Radio.name } ?: ScreenDesign.Standard
+    /** Sahnede görüntü bütün sayfayı kaplar, liste sağda üstünde durur. */
+    val isStage = design == ScreenDesign.Stage && isOn && !isFull
+    SideEffect { app.playback.fillsPage = isStage }
+    DisposableEffect(Unit) { onDispose { app.playback.fillsPage = false } }
+    val stageInset = if (isStage) PaddingValues(top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 48.dp, bottom = 116.dp, end = stagePanel() + 10.dp) else PaddingValues(0.dp)
+    val inset by rememberUpdatedState(stageInset)
+
     // Küçük hâlden tam ekrana geçerken görüntü yeniden açılmasın diye aynı oynatıcı taşınır.
     val frame: @Composable (Modifier, Boolean) -> Unit = { modifier, full ->
-        PlayerFrame(app.playback, modifier, full, openWindow, onClose = app.playback::stop, onResize = { currentResize() }, onStep = ::step, programme = programmeText, programmes = programmes)
+        PlayerFrame(app.playback, modifier, full, openWindow, onClose = app.playback::stop, onResize = { currentResize() }, onStep = ::step, programme = programmeText, programmes = programmes, inset = inset)
     }
     val moving = remember { movableContentOf(frame) }
     // Televizyonda tam ekrana geçince bütün sayfa yeniden kurulur (Root), taşınacak görünüm kalmaz.
     val player = if (LocalIsTv.current) frame else moving
-    val isOn = playingId != null
     val isTv = LocalIsTv.current
     val focus = LocalPageFocus.current
     if (isFull && isOn) {
@@ -170,8 +186,6 @@ fun LiveScreen(app: OlcStreamApp, navigator: Navigator, isFull: Boolean, openWin
         }
     }
     val chipCount = growing(chips.size, 3, isReturning = false)
-    // Radyolar her tasarımda kendi listesiyle görünür.
-    val design = LocalLook.current.screen.takeIf { section != null && section.id != LiveGroup.Radio.name } ?: ScreenDesign.Standard
     val list: @Composable (Modifier, Boolean) -> Unit = { modifier, showsPlayer ->
         Column(modifier) {
             if (!showsPlayer) TopBar("Canlı") {
@@ -187,7 +201,7 @@ fun LiveScreen(app: OlcStreamApp, navigator: Navigator, isFull: Boolean, openWin
             if (section != null && design != ScreenDesign.Standard) {
                 val stars = remember(own) { own.mapTo(HashSet()) { it.id } }
                 val buttons = remember(chips) { chips.map { ScreenChip(it.id, it.shownTitle, if (it.id == RECENTS) null else it.items.size) } }
-                ScreenDesigned(app, design, buttons, ScreenPage(section.id, section.shownTitle, arranged, playingId, stars, header, library::toggleFavorite, openChannel), Modifier.weight(1f)) { id -> chips.firstOrNull { it.id == id }?.let(::choose) }
+                ScreenDesigned(app, design, buttons, ScreenPage(section.id, section.shownTitle, arranged, playingId, stars, header, library::toggleFavorite, openChannel), Modifier.weight(1f), isStage) { id -> chips.firstOrNull { it.id == id }?.let(::choose) }
                 return@Column
             }
             LazyRow(contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -201,7 +215,13 @@ fun LiveScreen(app: OlcStreamApp, navigator: Navigator, isFull: Boolean, openWin
 
     FixedTheme(design.isDark, settings, LocalLook.current) {
     val page = if (design == ScreenDesign.Standard) Modifier.fillMaxSize() else Modifier.fillMaxSize().background(screenGround(design))
-    if (LocalConfiguration.current.screenWidthDp >= 700) Row(page) {
+    if (isStage) Box(page) {
+        player(Modifier.fillMaxSize(), false)
+        Column(Modifier.fillMaxSize().statusBarsPadding()) {
+            list(Modifier.weight(1f), true)
+            Box(Modifier.widthIn(max = 620.dp).padding(top = 4.dp)) { ProgrammeCard(app, play.item, programmes, now, own) }
+        }
+    } else if (LocalConfiguration.current.screenWidthDp >= 700) Row(page) {
         list(Modifier.weight(0.42f).fillMaxHeight().then(if (isOn) Modifier.statusBarsPadding() else Modifier), isOn)
         if (isOn) Column(Modifier.weight(0.58f).statusBarsPadding().padding(end = 12.dp, top = 8.dp)) {
             player(Modifier.fillMaxWidth().aspectRatio(16 / 9f).clip(CardShape), false)
@@ -221,7 +241,7 @@ fun LiveScreen(app: OlcStreamApp, navigator: Navigator, isFull: Boolean, openWin
 private fun OrderChips(app: OlcStreamApp, navigator: Navigator, section: Catalog.Section) {
     val order by app.library.order.collectAsStateWithLifecycle()
     val mode = order.mode(section)
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         for (choice in OrderMode.entries) FilterChip(mode == choice, {
             // Seçiliyken yeniden basınca dizme sayfası açılır.
             if (choice == OrderMode.Own && (mode == choice || order.chosen(section.items).isEmpty())) navigator.open(Page.Arrange(section.id))

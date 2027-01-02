@@ -34,7 +34,7 @@ enum class Tab(val title: String, val icon: ImageVector) {
     Cameras("Kamera", Icons.Outlined.Videocam), Sports("Spor", Icons.Outlined.SportsSoccer);
 
     companion object {
-        const val MOST = 7
+        const val MOST = 8
         /** iPhone'daki sıra. Keşfet orada olduğu gibi ana sayfanın üstünden açılır. */
         private val standard = listOf(Home, Live, Movie, Series, Radio, Cameras, Sports)
         fun shown(saved: List<String>?): List<Tab> = saved?.mapNotNull { name -> entries.firstOrNull { it.name == name } }?.distinct()?.take(MOST)?.ifEmpty { null }?.let { if (Home in it) it else listOf(Home) + it } ?: standard

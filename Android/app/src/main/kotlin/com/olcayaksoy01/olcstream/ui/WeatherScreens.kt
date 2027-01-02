@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -31,9 +32,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.CloudOff
 import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.LocationOn
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.Place
@@ -92,10 +94,12 @@ import com.olcayaksoy01.olcstream.core.MoonPhase
 import com.olcayaksoy01.olcstream.core.MoonSky
 import com.olcayaksoy01.olcstream.core.PlaceWeather
 import com.olcayaksoy01.olcstream.core.RadarFrame
+import com.olcayaksoy01.olcstream.core.RadarNote
 import com.olcayaksoy01.olcstream.core.RainForecast
 import com.olcayaksoy01.olcstream.core.SourceException
 import com.olcayaksoy01.olcstream.core.Storm
 import com.olcayaksoy01.olcstream.core.Tide
+import com.olcayaksoy01.olcstream.core.Weather
 import com.olcayaksoy01.olcstream.core.WeatherDetails
 import com.olcayaksoy01.olcstream.core.WeatherPlace
 import com.olcayaksoy01.olcstream.core.WeatherProvider
@@ -724,12 +728,38 @@ fun ClimateScreen(app: OlcStreamApp, navigator: Navigator) {
     }
 }
 
-/** Son karede yakında tek bir renkli nokta bile yoksa doğru. Karelerden biri inmezse yağış yok denmez. */
-private suspend fun RadarFrame.isDry(context: android.content.Context, latitude: Double, longitude: Double): Boolean {
+/** Son karede yakında tek bir renkli nokta bile yoksa doğru. Kare alınamazsa boştur. */
+private suspend fun RadarFrame.isDry(context: android.content.Context, latitude: Double, longitude: Double): Boolean? {
     val tiles = RadarFrame.around(latitude, longitude)
-    return tiles.isNotEmpty() && tiles.all { (x, y) ->
-        val picture = context.imageLoader.execute(ImageRequest.Builder(context).data(tile(RadarFrame.DEEPEST, x, y)).allowHardware(false).build()).image?.toBitmap() ?: return false
-        withContext(Dispatchers.Default) { IntArray(picture.width * picture.height).also { picture.getPixels(it, 0, picture.width, 0, 0, picture.width, picture.height) }.none { it ushr 24 >= 24 } }
+    for ((x, y) in tiles) {
+        val picture = context.imageLoader.execute(ImageRequest.Builder(context).data(tile(RadarFrame.DEEPEST, x, y)).allowHardware(false).build()).image?.toBitmap() ?: return null
+        val isEmpty = withContext(Dispatchers.Default) { IntArray(picture.width * picture.height).also { picture.getPixels(it, 0, picture.width, 0, 0, picture.width, picture.height) }.none { it ushr 24 >= 24 } }
+        if (!isEmpty) return false
+    }
+    return true.takeIf { tiles.isNotEmpty() }
+}
+
+/** Haritanın üstünde şu anki durum ve uyarılar. Basınca yalnızca ilk satır kalır, harita açılır. */
+@Composable
+private fun RadarNotes(weather: Weather?, details: WeatherDetails?, isDry: Boolean?, modifier: Modifier) {
+    val zone = details?.zone ?: ZoneId.systemDefault()
+    val notes = remember(weather, details, isDry) {
+        val now = System.currentTimeMillis() / 1000
+        RadarNote.list(weather, details, isDry, now) { (if (it.at(zone).toLocalDate() == now.at(zone).toLocalDate()) "" else "yarın ") + it.clock(zone) }
+    }
+    if (notes.isEmpty()) return
+    var isOpen by remember { mutableStateOf(true) }
+    val shape = RoundedCornerShape(20.dp)
+    Row(
+        modifier.padding(horizontal = 12.dp, vertical = 10.dp).widthIn(max = 520.dp).fillMaxWidth().background(MaterialTheme.colorScheme.surface.copy(alpha = 0.92f), shape).tap(shape) { isOpen = !isOpen }
+            .padding(horizontal = 14.dp, vertical = 11.dp), Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.weight(1f), Arrangement.spacedBy(7.dp)) {
+            for (note in if (isOpen) notes else notes.take(1)) Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(note.symbol, Modifier.width(24.dp), fontSize = 16.sp)
+                Text(note.text, fontSize = 15.sp, fontWeight = if (note.isWarning) FontWeight.Bold else FontWeight.Medium)
+            }
+        }
+        Icon(if (isOpen) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, if (isOpen) "Kısalt" else "Hepsini göster", Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -743,7 +773,7 @@ fun RadarScreen(app: OlcStreamApp, navigator: Navigator) {
     val frames by produceState(emptyList<RadarFrame>(), attempt) { problem = null; try { value = RadarFrame.load() } catch (error: SourceException) { problem = error.message } }
     var index by remember(frames) { mutableIntStateOf(max(0, frames.size - 1)) }
     val context = LocalContext.current
-    val isDry by produceState(false, frames, spot) { value = false; value = frames.lastOrNull()?.isDry(context, spot.first, spot.second) == true }
+    val isDry by produceState<Boolean?>(null, frames, spot) { value = null; value = frames.lastOrNull()?.isDry(context, spot.first, spot.second) }
     var isPlaying by remember { mutableStateOf(false) }
     LaunchedEffect(isPlaying, frames) { while (isPlaying && frames.isNotEmpty()) { delay(if (index == frames.size - 1) 1_600 else 600); index = (index + 1) % frames.size } }
     var zoom by remember { mutableIntStateOf(6) }
@@ -776,12 +806,7 @@ fun RadarScreen(app: OlcStreamApp, navigator: Navigator) {
             val pinX = side * (tileX(spot.second, zoom) - left).toFloat()
             val pinY = side * (tileY(spot.first, zoom) - top).toFloat()
             Box(Modifier.offset(pinX - 7.dp, pinY - 7.dp).size(14.dp).clip(CircleShape).background(Color.White).padding(3.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary))
-            // Boş harita bozuk sanılmasın.
-            if (isDry) Row(Modifier.align(Alignment.TopCenter).padding(top = 12.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surface.copy(alpha = 0.92f)).padding(horizontal = 14.dp, vertical = 9.dp),
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Icon(Icons.Rounded.CheckCircle, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
-                Text("Şu an yakınında yağış yok", fontWeight = FontWeight.SemiBold)
-            }
+            RadarNotes(state.weather, state.details, isDry, Modifier.align(Alignment.TopCenter))
         }
         Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             BarButton(if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, if (isPlaying) "Durdur" else "Oynat") { isPlaying = !isPlaying }
