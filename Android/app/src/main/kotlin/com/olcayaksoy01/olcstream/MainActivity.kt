@@ -161,9 +161,15 @@ class MainActivity : ComponentActivity() {
 
     private fun enterWindow(tour: CardWindow.Tour) {
         app.cardWindow.active = tour
-        if (runCatching { enterPictureInPictureMode(windowParams()) }.getOrDefault(false)) return
-        app.cardWindow.active = null
-        android.widget.Toast.makeText(this, tr("Küçük pencere açılamadı"), android.widget.Toast.LENGTH_LONG).show()
+        lifecycleScope.launch {
+            // Yavaş telefon ilk isteği geri çevirebilir.
+            repeat(3) { turn ->
+                if (turn > 0) kotlinx.coroutines.delay(500)
+                if (isInPictureInPictureMode || runCatching { enterPictureInPictureMode(windowParams()) }.getOrDefault(false)) return@launch
+            }
+            app.cardWindow.active = null
+            android.widget.Toast.makeText(this@MainActivity, tr("Küçük pencere açılamadı"), android.widget.Toast.LENGTH_LONG).show()
+        }
     }
 
 

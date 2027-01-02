@@ -864,7 +864,8 @@ def tv_speaks():
 def tv_steps():
     tv_account()
     shot("tv-ana-sayfa")
-    press(LEFT); go(DOWN, "^Canlı"); press(OK)
+    # Kartlar kendiliğinden ilerlemiş olabilir, menüye varana kadar sola gidilir.
+    go(LEFT, "^(Ana sayfa|Canlı)", 4); go(DOWN, "^Canlı"); press(OK)
     on("Deneme 1"); press(OK); time.sleep(6)
     shot("tv-canli")
     press(OK); time.sleep(3); shot("tv-tam-ekran")
