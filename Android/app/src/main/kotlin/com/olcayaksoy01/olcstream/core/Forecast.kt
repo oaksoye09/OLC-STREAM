@@ -324,6 +324,16 @@ data class RadarFrame(val time: Long, private val base: String) {
     companion object {
         /** Radar bundan yakını vermez. */
         const val DEEPEST = 7
+
+        /** Bir yere en yakın dört kare, en yakın büyütmede. */
+        fun around(latitude: Double, longitude: Double): List<Pair<Int, Int>> {
+            val count = 1 shl DEEPEST
+            val angle = latitude * Math.PI / 180
+            val left = Math.floor((longitude + 180) / 360 * count - 0.5).toInt()
+            val top = Math.floor((1 - kotlin.math.asinh(Math.tan(angle)) / Math.PI) / 2 * count - 0.5).toInt()
+            return listOf(0, 1).flatMap { y -> listOf(0, 1).map { x -> (left + x).mod(count) to top + y } }.filter { it.second in 0 until count }
+        }
+
         suspend fun load(fetcher: Fetcher = Http): List<RadarFrame> = read(fetcher.jsonObject("https://api.rainviewer.com/public/weather-maps.json"))
         internal fun read(root: JsonObject): List<RadarFrame> {
             val host = root.text("host")?.takeIf { it.startsWith("https://") } ?: throw SourceException("Radar okunamadı.")
