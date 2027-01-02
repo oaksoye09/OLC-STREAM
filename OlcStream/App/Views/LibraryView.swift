@@ -84,17 +84,32 @@ struct LibraryView: View {
                     .mainButton()
             }
         case .loaded(let catalog):
-            catalogPage(catalog)
-                .onAppear { openLive(catalog) }
-                // Tasarımlarda görüntü en üstte durur, arama kategorilerin yanındaki düğmeyle açılır.
-                .environment(\.opensSearch, liveDesign == .standard ? nil : { showsSearch = true })
-                .safeAreaInset(edge: .top, spacing: 0) {
-                    if liveDesign == .magazine { UnlessFull(hides: true) { MagazineTitle() } }
-                }
-                .topSearch(
-                    text: $query, prompt: "\(kind.title) ara", hidesWhenFull: showsPlayer,
-                    isOpened: liveDesign == .standard ? nil : $showsSearch)
+            designedPage(catalog)
+                .topSearch(text: $query, prompt: "\(kind.title) ara", hidesWhenFull: showsPlayer, isOpened: searchState)
                 .sheet(isPresented: $showsArrange) { ArrangeView(kind: kind, catalog: catalog, model: model) }
+        }
+    }
+
+    /// Tasarımlarda görüntü en üstte durur, arama kategorilerin yanındaki düğmeyle açılır.
+    private var searchState: Binding<Bool>? { liveDesign == .standard ? nil : $showsSearch }
+
+    private var searchOpener: (@MainActor @Sendable () -> Void)? {
+        guard liveDesign != .standard else { return nil }
+        let isOpened = $showsSearch
+        return { isOpened.wrappedValue = true }
+    }
+
+    private func designedPage(_ catalog: Catalog) -> some View {
+        catalogPage(catalog)
+            .onAppear { openLive(catalog) }
+            .environment(\.opensSearch, searchOpener)
+            .safeAreaInset(edge: .top, spacing: 0) { magazineTitle }
+    }
+
+    @ViewBuilder
+    private var magazineTitle: some View {
+        if liveDesign == .magazine {
+            UnlessFull(hides: true) { MagazineTitle() }
         }
     }
 

@@ -282,9 +282,9 @@ struct HomeView: View {
 
     /// Boş olmayan raflar, seçilen sırayla.
     private var shownBlocks: [HomeBlock] {
-        let blocks = shownRows.flatMap { blocks(of: $0) }.filter { $0.count > 0 }
+        let filled = shownRows.flatMap { self.blocks(of: $0) }.filter { $0.count > 0 }
         // Listeler gelmeden yalnızca hesap kutusu görünmesin.
-        return blocks.contains { !$0.items.isEmpty || !$0.platforms.isEmpty } ? blocks : []
+        return filled.contains { !$0.items.isEmpty || !$0.platforms.isEmpty } ? filled : []
     }
 
     private func today(_ shelf: TitleShelf, id: String) -> [HomeBlock] {
