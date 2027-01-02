@@ -649,7 +649,7 @@ def settings_keep():
 def paces_open():
     """Geçiş süresi, uyku zamanlayıcısı ve silme süresi kumandayla seçilir, pencere kapanınca kumanda düğmede kalır."""
     restart(); on("."); press(LEFT); go(DOWN, "^Film"); find("Filmlerde ne var", 15); time.sleep(2); press(RIGHT); time.sleep(1); shot("tv-film-kartlari")
-    go(UP, "Geçiş süresi", 4); print("· film geçişi:", focused()); press(OK); on(re.escape("Otomatik (rastgele)")); shot("tv-gecis-suresi"); go(DOWN, "^5 saniye"); press(OK)
+    go(UP, "^(Karışık|Geçiş süresi)", 4); go(RIGHT, "^Geçiş süresi", 2); print("· film geçişi:", focused()); press(OK); on(re.escape("Otomatik (rastgele)")); shot("tv-gecis-suresi"); go(DOWN, "^5 saniye"); press(OK)
     print("✓ geçiş süresi seçildi:", on("Geçiş süresi: 5 saniye"))
     press(DOWN); first = on("."); time.sleep(25); second = focused(); shot("tv-gecis-sonrasi")
     assert first != second, f"Kart kendiliğinden geçmedi: {first!r}"

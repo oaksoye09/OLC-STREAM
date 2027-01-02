@@ -10,7 +10,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoDelete
 import androidx.compose.material.icons.rounded.Bedtime
-import androidx.compose.material.icons.rounded.DarkMode
+import androidx.compose.material.icons.rounded.BrightnessLow
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material3.AlertDialog
@@ -112,7 +112,7 @@ fun SleepButton(app: OlcStreamApp) {
 fun DarkButton(app: OlcStreamApp) {
     val radio by app.radio.state.collectAsStateWithLifecycle()
     val activity = LocalContext.current as? MainActivity ?: return
-    if (radio.station != null) BarButton(Icons.Rounded.DarkMode, tr("Ekranı karart")) { activity.rest(isDark = true) }
+    if (radio.station != null) BarButton(Icons.Rounded.BrightnessLow, tr("Ekranı karart")) { activity.rest(isDark = true) }
 }
 
 /** İzlenenlerin ne kadar sonra silineceği, `kinds` için birer satır. */
