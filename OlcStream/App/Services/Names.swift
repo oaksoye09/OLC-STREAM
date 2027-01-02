@@ -12,6 +12,7 @@ final class Names {
     static let wordsKey = "silinecekKelimeler"
     static let matchesKey = "eslesmeler"
     static let listsKey = "akilliListeler"
+    static let plainKey = "sadeBasliklar"
 
     struct Match: Codable, Equatable {
         let id: String
@@ -21,6 +22,8 @@ final class Names {
     private(set) var channels: [String: String] = [:]
     private(set) var categories: [String: String] = [:]
     private(set) var words: [String] = []
+    /// "TR:", "4K" gibi etiketler adlarda yazmaz.
+    private(set) var isPlain = false
     private(set) var matches: [String: Match] = [:]
     private(set) var lists: [SmartList] = []
     @ObservationIgnored private var cleaned: [String: String] = [:]
@@ -33,6 +36,7 @@ final class Names {
         channels = defaults.dictionary(forKey: Self.channelsKey) as? [String: String] ?? [:]
         categories = defaults.dictionary(forKey: Self.categoriesKey) as? [String: String] ?? [:]
         words = defaults.stringArray(forKey: Self.wordsKey) ?? []
+        isPlain = defaults.bool(forKey: Self.plainKey)
         matches = Self.read([String: Match].self, Self.matchesKey) ?? [:]
         lists = Self.read([SmartList].self, Self.listsKey) ?? []
         cleaned = [:]
@@ -49,11 +53,14 @@ final class Names {
     // MARK: - Adlar
 
     func name(of item: MediaItem) -> String {
-        if item.kind == .live { return channels[item.name] ?? item.name }
-        guard !words.isEmpty else { return item.name }
-        if let known = cleaned[item.name] { return known }
-        let name = item.name.removingWords(words)
-        cleaned[item.name] = name
+        let isLive = item.kind == .live
+        if isLive, let own = channels[item.name] { return own }
+        let words = isLive ? [] : self.words
+        guard isPlain || !words.isEmpty else { return item.name }
+        let key = isLive ? "k|\(item.name)" : item.name
+        if let known = cleaned[key] { return known }
+        let name = (isPlain ? item.name.withoutTags() : item.name).removingWords(words)
+        cleaned[key] = name
         return name
     }
 
@@ -68,6 +75,12 @@ final class Names {
     func rename(_ category: MediaCategory, to name: String) {
         categories[category.id] = name.isEmpty || name == category.name ? nil : name
         UserDefaults.standard.set(categories, forKey: Self.categoriesKey)
+    }
+
+    func setPlain(_ isOn: Bool) {
+        isPlain = isOn
+        cleaned = [:]
+        UserDefaults.standard.set(isOn, forKey: Self.plainKey)
     }
 
     func setWords(_ new: [String]) {

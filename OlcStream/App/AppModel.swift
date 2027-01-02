@@ -1596,6 +1596,20 @@ final class AppModel {
         save()
     }
 
+    /// Görünen favorileri yeni sıraya koyar. Gizli veya kilitli olanlar yerinde kalır.
+    func arrangeFavorites(_ items: [MediaItem]) {
+        let moved = Set(items.map(\.id))
+        var next = items.makeIterator()
+        allFavorites = allFavorites.map { moved.contains($0.id) ? next.next() ?? $0 : $0 }
+        save()
+    }
+
+    func removeRecent(_ channel: MediaItem) {
+        allRecents.removeAll { $0.id == channel.id }
+        recentDates[channel.id] = nil
+        save()
+    }
+
     func markWatched(_ channel: MediaItem) {
         recentDates[channel.id] = .now
         allRecents = Array(([channel] + allRecents.filter { $0.id != channel.id }).prefix(30))

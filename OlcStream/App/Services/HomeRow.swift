@@ -13,6 +13,25 @@ enum HomeRow: Hashable, Identifiable {
         case favoriteMovies = "favoriFilm"
         case favoriteSeries = "favoriDizi"
         case genres = "turler"
+        // Aşağıdakiler kapalı gelir, isteyen açar.
+        case recentChannels = "sonKanal"
+        case popular = "populer"
+        case smartLists = "akilliListe"
+        case wishes = "beklenen"
+        case reminders = "hatirlatici"
+        case recentRadios = "sonRadyo"
+        case favoriteRadios = "favoriRadyo"
+        case accounts = "hesapDurumu"
+
+        var isOptional: Bool {
+            switch self {
+            case .recentChannels, .popular, .smartLists, .wishes, .reminders, .recentRadios, .favoriteRadios, .accounts: true
+            default: false
+            }
+        }
+
+        /// Seçilen tasarım kutusuna sığmaz, öteki tasarımlarda en altta durur.
+        var isLoose: Bool { isOptional && self != .recentChannels }
     }
 
     case standard(Standard)
@@ -21,6 +40,12 @@ enum HomeRow: Hashable, Identifiable {
 
     static let storageKey = "anaSayfaSatirlari"
     static let hiddenKey = "anaSayfaGizli"
+    /// Kapalı gelen satırlardan açılanlar.
+    static let openedKey = "anaSayfaAcilan"
+    static let simpleKey = "anaSayfaSade"
+    static let accountLimitKey = "anaSayfaHesapSayisi"
+    /// Sade ana sayfada görünenler.
+    static let simpleRows: [HomeRow] = [.recentChannels, .continuing, .favoriteChannels, .favoriteMovies, .favoriteSeries].map { .standard($0) }
     private static let categoryPrefix = "kategori"
 
     /// Kayıtta kullanılan ad.
@@ -53,6 +78,11 @@ enum HomeRow: Hashable, Identifiable {
         return rows + Standard.allCases.map(HomeRow.standard).filter { !rows.contains($0) }
     }
 
+    func isShown(hidden: Set<String>, opened: Set<String>) -> Bool {
+        if case .standard(let row) = self, row.isOptional { return opened.contains(id) }
+        return !hidden.contains(id)
+    }
+
     static func hidden(from saved: String) -> Set<String> { Set(list(saved)) }
 
     static func save(_ ids: some Sequence<String>) -> String { ids.joined(separator: "\n") }
@@ -73,6 +103,47 @@ extension HomeRow.Standard {
         case .newestSeries: "Yeni eklenen diziler"
         case .newestEpisodes: "Yeni eklenen bölümler"
         case .genres: "Film türleri"
+        case .recentChannels: "Son izlenen kanallar"
+        case .popular: "Kütüphanede popüler"
+        case .smartLists: "Akıllı listeler"
+        case .wishes: "Beklediklerin"
+        case .reminders: "Hatırlatıcılar"
+        case .recentRadios: "Son dinlenen radyolar"
+        case .favoriteRadios: "Favori radyolar"
+        case .accounts: "Hesap durumu"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .featured: "sparkles.tv"
+        case .platforms: "square.grid.2x2.fill"
+        case .continuing: "play.circle"
+        case .favoriteChannels, .favoriteMovies, .favoriteSeries: "star.fill"
+        case .newestMovies, .newestSeries, .newestEpisodes: "sparkles"
+        case .genres: "film"
+        case .recentChannels: "tv"
+        case .popular: "flame.fill"
+        case .smartLists: "wand.and.stars"
+        case .wishes: "bell.badge.fill"
+        case .reminders: "bell.fill"
+        case .recentRadios: "dot.radiowaves.left.and.right"
+        case .favoriteRadios: "star.circle.fill"
+        case .accounts: "checkmark.seal.fill"
+        }
+    }
+
+    var note: String? {
+        switch self {
+        case .continuing: "Yarım kalan filmler ve dizilerin sıradaki bölümü"
+        case .recentChannels: "Son 10 kanal, üstündeki çarpıyla silinir"
+        case .popular: "Şu an çok izlenenlerden hesabında bulunanlar"
+        case .smartLists: "Film ve Dizi'de kurduğun listeler"
+        case .wishes: "Gelince haber verilmesini istediğin film ve diziler"
+        case .reminders: "Kurduğun program hatırlatmaları"
+        case .recentRadios, .favoriteRadios: "Dokununca çalmaya başlar. Hesabındaki radyolar burada görünmez."
+        case .accounts: "Bitiş tarihi, kalan gün ve izleyen cihaz sayısı"
+        default: nil
         }
     }
 }

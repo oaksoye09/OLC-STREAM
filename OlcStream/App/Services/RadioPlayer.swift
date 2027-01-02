@@ -38,6 +38,7 @@ final class RadioPlayer {
     }
 
     static let favoritesKey = "favoriRadyolar"
+    private static let recentsKey = "sonRadyolar"
     /// Seçilen radyo, Radyo sekmesinden çıkınca da çalsın.
     static let everywhereKey = "radyoHerSekmede"
     /// Widget'taki düğme de aynı oynatıcıyı kullanır.
@@ -50,6 +51,8 @@ final class RadioPlayer {
     /// Radyo gönderiyorsa o an çalan şarkı.
     private(set) var song: RadioSong?
     private(set) var favorites: [RadioStation]
+    /// Seçerek dinlenen son radyolar. Hesaptaki radyolar saklanmaz, adreslerinde hesabın parolası vardır.
+    private(set) var recents: [RadioStation] = RadioPlayer.saved(RadioPlayer.recentsKey)
     /// Radyolar sırayla kısa kısa çalınıyor.
     private(set) var isScanning = false
     /// Radyo sekmesinin başındaki kartlar değiştikçe radyo da değişiyor.
@@ -174,6 +177,7 @@ final class RadioPlayer {
         }
         stay()
         tune(to: station, in: list)
+        remember(station)
         if !station.isFromAccount { Task { await directory.reportListening(to: station) } }
     }
 
@@ -732,8 +736,16 @@ final class RadioPlayer {
         favorites = Self.savedFavorites
     }
 
-    private static var savedFavorites: [RadioStation] {
-        UserDefaults.standard.data(forKey: favoritesKey)
+    private func remember(_ station: RadioStation) {
+        guard !station.isFromAccount else { return }
+        recents = Array(([station] + recents.filter { $0.id != station.id }).prefix(10))
+        UserDefaults.standard.set(try? JSONEncoder().encode(recents), forKey: Self.recentsKey)
+    }
+
+    private static var savedFavorites: [RadioStation] { saved(favoritesKey) }
+
+    private static func saved(_ key: String) -> [RadioStation] {
+        UserDefaults.standard.data(forKey: key)
             .flatMap { try? JSONDecoder().decode([RadioStation].self, from: $0) } ?? []
     }
 

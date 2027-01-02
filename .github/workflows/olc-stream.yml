@@ -108,6 +108,11 @@ jobs:
             sleep 12
             limit 30 xcrun simctl io "$device" screenshot "deneme/ana-$design.png" || true
           done
+          limit 60 xcrun simctl launch --terminate-running-process "$device" com.olcayaksoy01.OlcStream -ekran ana -anaSayfaSade YES && sleep 8 && limit 30 xcrun simctl io "$device" screenshot deneme/ana-sade.png || true
+          limit 60 xcrun simctl launch --terminate-running-process "$device" com.olcayaksoy01.OlcStream -ekran ana -anaSayfaSatirlari "hesapDurumu" -anaSayfaGizli $'gorsel\nplatformSirasi' -anaSayfaAcilan $'hesapDurumu\nsonKanal' && sleep 10 && limit 30 xcrun simctl io "$device" screenshot deneme/ana-hesap.png || true
+          limit 60 xcrun simctl launch --terminate-running-process "$device" com.olcayaksoy01.OlcStream -ekran film -arayuz klasik -sekmeler "ana,canli,film,dizi,radyo,kamera,kesfet,spor" && sleep 8 && limit 30 xcrun simctl io "$device" screenshot deneme/film-klasik.png || true
+          limit 60 xcrun simctl launch --terminate-running-process "$device" com.olcayaksoy01.OlcStream -ekran ana-ayar && sleep 6 && limit 30 xcrun simctl io "$device" screenshot deneme/ana-ayar.png || true
+          limit 60 xcrun simctl launch --terminate-running-process "$device" com.olcayaksoy01.OlcStream -ekran hava-radar && sleep 15 && limit 30 xcrun simctl io "$device" screenshot deneme/hava-radar.png || true
           for design in sahne dergi zaman masa mozaik; do
             for screen in canli film; do
               limit 60 xcrun simctl launch --terminate-running-process "$device" com.olcayaksoy01.OlcStream -ekran "$screen" -ekranTasarimi "$design" || continue
@@ -122,7 +127,7 @@ jobs:
               limit 30 xcrun simctl io "$device" screenshot "deneme/tema-$theme-$screen.png" || true
             done
           done
-          for screen in altyazi cocuk-ayar profiller profil-sec akilli-liste kelimeler spor spor-mac spor-merkez; do
+          for screen in altyazi cocuk-ayar profiller profil-sec akilli-liste kelimeler listeler ligler spor spor-mac spor-merkez; do
             limit 60 xcrun simctl launch --terminate-running-process "$device" com.olcayaksoy01.OlcStream -ekran "$screen" || continue
             case "$screen" in spor*) sleep 15 ;; *) sleep 6 ;; esac
             limit 30 xcrun simctl io "$device" screenshot "deneme/$screen.png" || true

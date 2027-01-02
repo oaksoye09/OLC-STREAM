@@ -11,6 +11,7 @@ struct WideTabView<Page: View>: View {
     let tabs: [MainTab]
     /// Üstünde ayrı pencere açıkken yanlıştır, sekmedeki ön izleme susar.
     @Environment(\.isTabVisible) private var isUncovered
+    @AppStorage(Interface.storageKey) private var interface = Interface.modern
     @ViewBuilder let page: (MainTab) -> Page
     /// Bir kez açılan sekme, dönünce kaldığı yerde olsun diye açık tutulur.
     @State private var opened: Set<MainTab> = []
@@ -33,11 +34,24 @@ struct WideTabView<Page: View>: View {
             }
         }
         .overlay(alignment: .bottom) {
-            UnlessPlaying { bar.ignoresSafeArea(.keyboard) }
+            UnlessPlaying { shapedBar.ignoresSafeArea(.keyboard) }
         }
         .onChange(of: selection, initial: true) { _, tab in opened.insert(tab) }
         .sensoryFeedback(.selection, trigger: selection)
         .sensoryFeedback(.selection, trigger: returns)
+    }
+
+    @ViewBuilder
+    private var shapedBar: some View {
+        if interface == .classic {
+            bar
+                .padding(.vertical, 4)
+                .padding(.horizontal, 4)
+                .background { Rectangle().fill(.bar).ignoresSafeArea(edges: .bottom) }
+                .overlay(alignment: .top) { Divider() }
+        } else {
+            bar.padding(4).glass(in: .capsule).padding(.horizontal, 12)
+        }
     }
 
     private var bar: some View {
@@ -54,7 +68,7 @@ struct WideTabView<Page: View>: View {
                     }
                     .foregroundStyle(isSelected ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary))
                     .frame(maxWidth: .infinity, minHeight: 50)
-                    .background { if isSelected { Capsule().fill(.primary.opacity(0.1)) } }
+                    .background { if isSelected, interface == .modern { Capsule().fill(.primary.opacity(0.1)) } }
                     .contentShape(.rect)
                 }
                 .buttonStyle(.plain)
@@ -63,9 +77,6 @@ struct WideTabView<Page: View>: View {
                 .accessibilityAddTraits(isSelected ? .isSelected : [])
             }
         }
-        .padding(4)
-        .glass(in: .capsule)
-        .padding(.horizontal, 12)
     }
 }
 

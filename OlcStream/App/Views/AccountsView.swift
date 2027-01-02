@@ -64,8 +64,8 @@ struct AccountsView: View {
                     NavigationLink { TitleSettingsView() } label: {
                         Label("Film bilgisi", systemImage: "film")
                     }
-                    NavigationLink { HiddenWordsView() } label: {
-                        Label("Silinecek kelimeler", systemImage: "text.badge.minus")
+                    NavigationLink { ListSettingsView() } label: {
+                        Label("Listeler", systemImage: "list.bullet.rectangle")
                     }
                     NavigationLink { TraktView() } label: {
                         Label("Trakt", systemImage: "checkmark.rectangle.stack")

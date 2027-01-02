@@ -74,7 +74,7 @@ struct SmartListPage: View {
 
     /// On binlerce yapım ekranı bekletmeden taranır.
     @concurrent
-    private nonisolated static func items(_ list: SmartList, _ catalog: Catalog) async -> [MediaItem] { list.items(in: catalog) }
+    nonisolated static func items(_ list: SmartList, _ catalog: Catalog) async -> [MediaItem] { list.items(in: catalog) }
 }
 
 struct SmartListEditor: View {

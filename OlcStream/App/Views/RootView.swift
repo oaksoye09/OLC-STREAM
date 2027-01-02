@@ -18,6 +18,8 @@ struct RootView: View {
         return (opening ?? .home) == .home ? .home : .live
     }
 
+    @AppStorage(Interface.storageKey) private var interface = Interface.modern
+
     private func silenceRadio() {
         guard RadioPlayer.shared.isOn, !UserDefaults.standard.bool(forKey: RadioPlayer.everywhereKey) else { return }
         RadioPlayer.shared.stop()
@@ -26,7 +28,7 @@ struct RootView: View {
     var body: some View {
         let tabs = MainTab.visible(from: savedTabs, selected: tab)
         Group {
-            if tabs.count > MainTab.systemLimit {
+            if tabs.count > MainTab.systemLimit || interface == .classic {
                 WideTabView(selection: $tab, tabs: tabs) { page($0) }
             } else {
                 TabView(selection: $tab) {

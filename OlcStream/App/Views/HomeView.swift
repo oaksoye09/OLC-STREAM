@@ -33,12 +33,15 @@ struct HomeView: View {
         case featured
         case continuing
         case platforms
+        case recentChannels
     }
 
     @Environment(AppModel.self) private var model
     @AppStorage(MainTab.storageKey) private var savedTabs = ""
     @AppStorage(HomeRow.storageKey) private var savedRows = ""
     @AppStorage(HomeRow.hiddenKey) private var savedHidden = ""
+    @AppStorage(HomeRow.openedKey) private var savedOpened = ""
+    @AppStorage(HomeRow.simpleKey) private var isSimple = false
     @AppStorage(AppModel.tmdbKey) private var tmdbKey = ""
     @AppStorage(HomeDesign.storageKey) private var design = HomeDesign.standard
     @Environment(\.colorScheme) private var scheme
@@ -84,6 +87,7 @@ struct HomeView: View {
             .mediaDestinations()
             .sportsDestinations()
             .navigationDestination(for: TitleShelf.self) { ShelfView(shelf: $0) }
+            .navigationDestination(for: SmartList.self) { SmartListPage(id: $0.id) }
             .navigationDestination(for: Page.self) { page in
                 switch page {
                 case .library: CollectionView()
@@ -91,6 +95,7 @@ struct HomeView: View {
                     CategoryView(title: favoritesTitle(kind), items: model.favorites.filter { $0.kind == kind })
                 case .featured: CategoryView(title: "Ne izlemeli?", items: suggestions)
                 case .continuing: CategoryView(title: "İzlemeye devam et", items: continuingItems)
+                case .recentChannels: CategoryView(title: "Son izlenen kanallar", items: recentChannels)
                 case .platforms: PlatformGrid(platforms: shownPlatforms)
                 case .calendar: CalendarView()
                 case .suggestions: SuggestionsView()
@@ -127,35 +132,46 @@ struct HomeView: View {
         .modifier(MatchRefresh())
     }
 
-    private var isDark: Bool { design.isDark && !shownBlocks.isEmpty }
+    private var isDark: Bool { design.isDark && !isSimple && !shownBlocks.isEmpty }
 
     /// Hesap yokken veya listeler gelirken Standart görünüm durumu yazar.
     @ViewBuilder
     private var page: some View {
-        let blocks: [HomeBlock] = design == .standard ? [] : shownBlocks
+        let blocks: [HomeBlock] = design == .standard || isSimple ? [] : shownBlocks
         if blocks.isEmpty {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 28) {
                     accountState
+                    if isSimple { HomeShortcuts() }
                     ForEach(shownRows) { row(for: $0) }
-                    if hasAddons { addonRows }
+                    if hasAddons, !isSimple { addonRows }
                 }
                 .padding(.vertical)
             }
             .refreshable { await refresh() }
         } else {
-            HomeDesigned(design: design, blocks: blocks, hasExtra: hasAddons, refresh: { await refresh() }) {
+            HomeDesigned(design: design, blocks: blocks, hasExtra: hasAddons || !looseRows.isEmpty, refresh: { await refresh() }) {
                 ForEach(shownRows.filter { $0 != .standard(.featured) }) { row(for: $0) }
             } extra: {
+                // Kapak'ta bütün satırlar zaten afişin altındadır.
+                if design != .cover { ForEach(looseRows) { row(for: $0) } }
                 if hasAddons { addonRows }
             }
         }
     }
 
     private var shownRows: [HomeRow] {
+        if isSimple { return HomeRow.simpleRows }
         let hidden = HomeRow.hidden(from: savedHidden)
-        return HomeRow.rows(from: savedRows).filter { !hidden.contains($0.id) }
+        let opened = HomeRow.hidden(from: savedOpened)
+        return HomeRow.rows(from: savedRows).filter { $0.isShown(hidden: hidden, opened: opened) }
     }
+
+    private var looseRows: [HomeRow] {
+        shownRows.filter { if case .standard(let row) = $0 { row.isLoose } else { false } }
+    }
+
+    private var recentChannels: [MediaItem] { Array(model.recents.prefix(10)) }
 
     @ViewBuilder
     private var addonRows: some View {
@@ -189,6 +205,10 @@ struct HomeView: View {
         case .standard(.newestSeries): [newest(.series, id: row.id, title: "Yeni eklenen diziler")]
         // Bölüm adı yalnızca Standart'ta ve Kapak'ta yazar, burada aynı diziler ikinci kez çıkardı.
         case .standard(.newestEpisodes): []
+        case .standard(.recentChannels):
+            [HomeBlock(id: row.id, title: "Son izlenen kanallar", items: recentChannels, page: .recentChannels)]
+        case .standard(.popular), .standard(.smartLists), .standard(.wishes), .standard(.reminders), .standard(.recentRadios),
+            .standard(.favoriteRadios), .standard(.accounts): []
         case .standard(.genres):
             (model.catalog(of: .movie)?.genres ?? []).arranged(by: model.order(of: .groups, in: .movie), id: \.genre.rawValue).map {
                 HomeBlock(id: "tur-\($0.genre.rawValue)", title: $0.genre.rawValue, items: firstItems($0.items), page: .genre($0.genre))
@@ -241,6 +261,14 @@ struct HomeView: View {
             let series = firstItems(model.catalog(of: .series)?.newest ?? [])
             if !series.isEmpty { NewEpisodesShelf(series: series) }
         case .standard(.genres): genreShelves
+        case .standard(.recentChannels): RecentChannelShelf(channels: recentChannels)
+        case .standard(.popular): PopularHere(shelves: shelves.filter { $0.content == .popular }, refreshes: refreshes)
+        case .standard(.smartLists): SmartListShelves()
+        case .standard(.wishes): WishShelf()
+        case .standard(.reminders): ReminderShelf()
+        case .standard(.recentRadios): RadioShelf(title: "Son dinlenen radyolar", isFavorites: false)
+        case .standard(.favoriteRadios): RadioShelf(title: "Favori radyoların", isFavorites: true)
+        case .standard(.accounts): AccountShelf(refreshes: refreshes) { showsAccounts = true }
         case .category(let kind, let id): categoryShelf(kind, id)
         }
     }
