@@ -5,7 +5,7 @@ import SwiftUI
 struct EnhancementRows: View {
     @Binding var plan: EnhancementPlan
     var limits = EnhancementLimits()
-    /// Oynatıcının küçük penceresinde yazılar ufaktır, ayar sayfasında öteki satırlarla aynı boydadır.
+    /// Oynatıcının küçük penceresinde yazılar ufaktır, ayar sayfasında satırlar öteki satırlarla aynıdır, simge de yoktur.
     var isPanel = false
 
     var body: some View {
@@ -13,29 +13,29 @@ struct EnhancementRows: View {
             Toggle(PictureEnhancement.name, isOn: $plan.isEnabled).labelsHidden()
         }
         Group {
-            row(tr("Kare Hızı Artırma"), symbol: "gauge.with.dots.needle.67percent", limit: limits.frames, note: plan.addsFrames ? limits.framesNote : nil) {
+            row(tr("Kare hızı artırma"), symbol: "gauge.with.dots.needle.67percent", limit: limits.frames, note: plan.addsFrames ? limits.framesNote : nil) {
                 if limits.frames == nil, !plan.addsFrames || limits.framesNote == nil, let change = limits.frameChange {
                     Text(change).font(.caption).monospacedDigit().foregroundStyle(.secondary)
                 }
-                toggle(tr("Kare Hızı Artırma"), $plan.addsFrames, limit: limits.frames)
+                toggle(tr("Kare hızı artırma"), $plan.addsFrames, limit: limits.frames)
             }
-            row(tr("Çözünürlük Yükseltme"), symbol: "arrow.up.left.and.arrow.down.right", limit: limits.size) {
-                toggle(tr("Çözünürlük Yükseltme"), $plan.enlarges, limit: limits.size)
+            row(tr("Çözünürlük yükseltme"), symbol: "arrow.up.left.and.arrow.down.right", limit: limits.size) {
+                toggle(tr("Çözünürlük yükseltme"), $plan.enlarges, limit: limits.size)
             }
-            row(tr("Renk İyileştirme"), symbol: "circle.lefthalf.filled", limit: limits.color, note: limits.colorNote) {
+            row(tr("Renk iyileştirme"), symbol: "circle.lefthalf.filled", limit: limits.color, note: limits.colorNote) {
                 ChoiceStepper(title: "renk", choices: EnhancementColor.allCases, choice: $plan.color, name: \.name, isPanel: isPanel)
             }
             if plan.color != .off {
-                row(tr("Renk Gücü"), symbol: "slider.horizontal.3", limit: limits.color) {
+                row(tr("Renk gücü"), symbol: "slider.horizontal.3", limit: limits.color) {
                     ChoiceStepper(title: tr("renk gücü"), choices: EnhancementStrength.allCases, choice: $plan.colorStrength, name: \.name, isPanel: isPanel)
                 }
             }
-            row(tr("Keskinlik Artırma"), symbol: "triangle.lefthalf.filled", limit: limits.sharpness) {
-                toggle(tr("Keskinlik Artırma"), $plan.sharpens, limit: limits.sharpness)
+            row(tr("Keskinlik artırma"), symbol: "triangle.lefthalf.filled", limit: limits.sharpness) {
+                toggle(tr("Keskinlik artırma"), $plan.sharpens, limit: limits.sharpness)
             }
             // MDK'nın süzgecinin gücü değişmez.
             if plan.sharpens, limits.hasSharpnessStrength {
-                row(tr("Keskinlik Gücü"), symbol: "slider.horizontal.3", limit: limits.sharpness) {
+                row(tr("Keskinlik gücü"), symbol: "slider.horizontal.3", limit: limits.sharpness) {
                     ChoiceStepper(title: tr("keskinlik gücü"), choices: EnhancementStrength.allCases, choice: $plan.sharpness, name: \.name, isPanel: isPanel)
                 }
             }
@@ -53,7 +53,7 @@ struct EnhancementRows: View {
         _ title: String, symbol: String, limit: String? = nil, note: String? = nil, @ViewBuilder control: () -> some View
     ) -> some View {
         HStack(spacing: 10) {
-            Image(systemName: symbol).frame(width: 24).accessibilityHidden(true)
+            if isPanel { Image(systemName: symbol).frame(width: 24).accessibilityHidden(true) }
             VStack(alignment: .leading, spacing: 1) {
                 Text(title).font(isPanel ? .subheadline.weight(.medium) : .body)
                 if let text = limit ?? note { Text(text).font(.caption2).foregroundStyle(.secondary) }
@@ -82,6 +82,8 @@ private struct ChoiceStepper<Choice: Equatable>: View {
             Text(name(choice)).font(isPanel ? .subheadline.weight(.semibold) : .body).lineLimit(1).minimumScaleFactor(0.7).frame(width: isPanel ? 78 : 88)
             step(tr("Sonraki \(title)"), "chevron.right", by: 1)
         }
+        // Ayar sayfasında satır, anahtarlı satırlarla aynı yükseklikte kalır.
+        .padding(.vertical, isPanel ? 0 : -4)
     }
 
     private func step(_ label: String, _ symbol: String, by offset: Int) -> some View {
