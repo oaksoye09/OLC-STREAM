@@ -1,5 +1,4 @@
 package com.olcayaksoy01.olcstream.ui
-
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxScope
@@ -12,6 +11,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -24,9 +24,12 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.olcayaksoy01.olcstream.OlcStreamApp
 import com.olcayaksoy01.olcstream.app
+import com.olcayaksoy01.olcstream.core.ConnectionSpot
 import com.olcayaksoy01.olcstream.core.PageSpot
 import com.olcayaksoy01.olcstream.core.PlayerSpot
+import com.olcayaksoy01.olcstream.core.quietly
 import com.olcayaksoy01.olcstream.data.Look
+import com.olcayaksoy01.olcstream.player.PlayState
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -88,6 +91,27 @@ fun ClockBadge(modifier: Modifier = Modifier) {
     Text(text, modifier, Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, style = androidx.compose.ui.text.TextStyle(shadow = androidx.compose.ui.graphics.Shadow(Color.Black.copy(alpha = 0.8f), blurRadius = 6f)))
 }
 
+/** Çalan hesabın kullanılan ve izin verilen bağlantısı. Yarım dakikada bir sorulur, sunucu bildirmezse çıkmaz. */
+@Composable
+fun BoxScope.ConnectionBadge(state: PlayState) {
+    val look = LocalLook.current
+    if (!look.connections) return
+    val app = LocalContext.current.app
+    val accounts by app.library.accounts.collectAsStateWithLifecycle()
+    val playing = state.sources.getOrNull(state.source)?.id
+    val account = accounts.firstOrNull { playing != null && playing.startsWith(it.id) } ?: accounts.firstOrNull { it.id == state.item?.account }
+    val text by produceState<String?>(null, account?.id) {
+        value = null
+        if (account?.isXtream == true) while (true) { quietly { app.library.status(account) }?.let { value = it.devices }; delay(30_000) }
+    }
+    val place = when (look.connectionSpot) { ConnectionSpot.TopStart -> Alignment.TopStart; ConnectionSpot.TopEnd -> Alignment.TopEnd; ConnectionSpot.BottomStart -> Alignment.BottomStart; ConnectionSpot.BottomEnd -> Alignment.BottomEnd }
+    // Saat aynı köşedeyse onun yanında, bir satır içeride durur.
+    val isShared = look.playerSpot.name == look.connectionSpot.name || (look.playerSpot == PlayerSpot.Automatic && look.connectionSpot == ConnectionSpot.TopEnd)
+    text?.let { Text(
+        "\u21C4 $it", Modifier.align(place).padding(horizontal = if (LocalIsTv.current) 32.dp else 14.dp, vertical = (if (LocalIsTv.current) 20.dp else 10.dp) + if (isShared) 26.dp else 0.dp), Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
+        maxLines = 1, style = androidx.compose.ui.text.TextStyle(shadow = androidx.compose.ui.graphics.Shadow(Color.Black.copy(alpha = 0.8f), blurRadius = 6f))) }
+}
+
 /** Saat, tarih ve havanın görünmesi ve yeri. */
 @Composable
 fun ClockChoices(app: OlcStreamApp) {
@@ -100,4 +124,7 @@ fun ClockChoices(app: OlcStreamApp) {
     Choices("Sayfalardaki yeri", PageSpot.entries, look.pageSpot, { it.title }) { spot -> app.library.updateLook { it.copy(pageSpot = spot) } }
     Choices("İzlerken yeri", PlayerSpot.entries, look.playerSpot, { it.title }) { spot -> app.library.updateLook { it.copy(playerSpot = spot) } }
     Hint("İzlerken düğmeler görününce yazı onlara yer açar.")
+    SwitchRow("Bağlantı bilgisini göster", look.connections) { on -> app.library.updateLook { it.copy(connections = on) } }
+    if (look.connections) Choices("Bağlantı bilgisi konumu", ConnectionSpot.entries, look.connectionSpot, { it.title }) { spot -> app.library.updateLook { it.copy(connectionSpot = spot) } }
+    Hint("İzlerken hesabın kullanılan ve izin verilen bağlantı sayısı seçtiğin köşede durur, yarım dakikada bir yenilenir. Sunucu bildirmiyorsa görünmez.")
 }

@@ -12,6 +12,7 @@ import com.olcayaksoy01.olcstream.core.CatalogFile
 import com.olcayaksoy01.olcstream.core.Category
 import com.olcayaksoy01.olcstream.core.ChildTime
 import com.olcayaksoy01.olcstream.core.ChosenDns
+import com.olcayaksoy01.olcstream.core.ConnectionSpot
 import com.olcayaksoy01.olcstream.core.Details
 import com.olcayaksoy01.olcstream.core.FilmFeed
 import com.olcayaksoy01.olcstream.core.Front
@@ -117,6 +118,7 @@ data class Look(
     val home: HomeDesign = HomeDesign.Standard, /** Tema ya da arka plan renginin kimliği, boşsa uygulamanın kendi renkleri. */ val palette: String = "",
     /** Canlı, Film ve Dizi ekranları. */ val screen: ScreenDesign = ScreenDesign.Standard,
     /** Arayüz: Canlı, Film ve Dizi iki sütun klasör, ana sayfanın menüsü sol üstte. */ val isClassic: Boolean = false,
+    /** İzlerken hesabın "1 / 2" bağlantı bilgisi. */ val connections: Boolean = false, val connectionSpot: ConnectionSpot = ConnectionSpot.TopStart,
 ) {
     /** Seçilen simgenin kendisi, "her zaman koyu" açıksa koyu hâli. */
     val shownIcon get() = if (iconAlwaysDark && !icon.startsWith("tema_")) icon + "_koyu" else icon
@@ -134,6 +136,7 @@ data class Look(
             posters = PosterSize.entries.firstOrNull { it.phone == text("afisBoyutu") } ?: posters, episodesAcross = text("bolumDuzeni")?.let { it == "yatay" } ?: episodesAcross,
             icon = text("simgeTemasi")?.let { "tema_$it" } ?: text("simgeRengi") ?: icon, iconAlwaysDark = switch("simgeHepKoyu", iconAlwaysDark), shufflesIcon = switch("simgeHerGun", shufflesIcon),
             skippedIcons = text("simgeKarisikDisi")?.split(',')?.toSet() ?: skippedIcons, opensWithFilm = switch("acilisAnimasyonu", opensWithFilm),
+            connections = switch("baglantiBilgisi", connections), connectionSpot = ConnectionSpot.entries.firstOrNull { it.phone == text("baglantiYeri") } ?: connectionSpot,
             isClassic = text("arayuz")?.let { it == "klasik" } ?: isClassic,
             clock = switch("yayindaSaat", clock), date = switch("saatYanindaTarih", date),
             pageSpot = PageSpot.entries.firstOrNull { it.phone == text("havaSayfaYeri") } ?: pageSpot, playerSpot = PlayerSpot.entries.firstOrNull { it.phone == text("havaYayinYeri") } ?: playerSpot, radioEverywhere = switch("radyoHerSekmede", radioEverywhere),

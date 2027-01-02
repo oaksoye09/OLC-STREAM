@@ -405,6 +405,8 @@ def classic_steps():
     open_row("^Ana sayfa$"); open_row("^Hesap durumu"); tap("^Göster$"); tap("^Bitti$"); shot("ana-satirlar"); back(); open_row("^Görünüm$"); open_row("^Yeni$"); back(); back()
     scroll_to("^Hesap durumu$"); time.sleep(2); shot("hesap-durumu")
     restart(); tap("^Ana sayfa$"); tap("^Ayarlar$"); open_row("^Ana sayfa$"); tap("^Sade ana sayfa$"); back(); back(); time.sleep(2); shot("sade"); find("^Keşfet$", 5)
+    tap("^Film$"); time.sleep(3); shot("sade-film"); tap("^Ana sayfa$"); find("^Keşfet$", 10); print("✓ sade ana sayfaya ev düğmesiyle dönüldü")
+    tap("^Ayarlar$"); write(0, "baglanti"); find("^Saat ve hava durumu$", 5); shot("ayar-arama"); tap("^Saat ve hava durumu$"); open_row("^Bağlantı bilgisini göster$"); shot("baglanti-ayari"); back(); back()
     tap("^Ayarlar$"); open_row("^Ana sayfa$"); tap("^Sade ana sayfa$"); open_row("^İlk haline dön$"); back(); back(); alive("sade"); print("✓ klasik ve sade")
 
 
@@ -678,7 +680,7 @@ def sports_open():
     for turn in range(2, 6): press(DOWN, DOWN); time.sleep(1.5); print("  spor:", focused()[:80]); shot(f"tv-spor-{turn}")
     alive("spor")
     go(UP, "VS|CANLI|hafta|[0-9]{2}:[0-9]{2}", 14); press(OK); time.sleep(6); find("Kanallar", 10); shot("tv-mac")
-    channel = "^(beIN Sports 1|A Spor|S Sport|TRT Spor)"
+    channel = "(beIN Sports 1|A Spor|S Sport|TRT Spor)"
     go(DOWN, channel, 12); print("  maçın kanalı:", focused()[:60]); press(OK); print("✓ maçtan kanal açıldı:", find("1280x720", 40)[0]); shot("tv-mac-kanal")
     back(); find("Eşleşen yayıncılar|Olası kanallar|Maçı gösteren", 10); print("✓ geri tuşu maça döndü:", focused()[:60]); shot("tv-mac-2"); alive("maç")
     print("✓ spor sayfası")
@@ -776,6 +778,27 @@ def tv_account():
     print("✓ kumandayla hesap eklendi, kumanda:", on("Film", 60))
 
 
+def tv_parts(*parts):
+    """Biri kalsa da ötekiler denenir."""
+    failed = []
+    for part in parts:
+        try: part()
+        except (AssertionError, IndexError, OSError) as error:
+            failed.append(part.__name__); shot("HATA-" + part.__name__); print("HATA:", part.__name__, repr(error)[:1500])
+    assert not failed, f"Geçmeyen bölümler: {failed}"
+
+
+def simple_on_tv():
+    """Sade ana sayfada menü durmaz, kutudan girilen bölümden geri tuşuyla dönülür."""
+    def switch(): tap("^Ayarlar$"); open_row("^Ana sayfa$"); tap("^Sade ana sayfa$"); back(); back(); time.sleep(2)
+    restart(); on("."); switch(); shot("tv-sade")
+    try:
+        restart(); on("."); shot("tv-sade-acilis"); go(DOWN, "^(Canlı|Film|Dizi|Spor|Radyo|Keşfet)$", 6); go(UP, "^(Canlı|Film|Dizi)$", 3); go(RIGHT, "^Film$", 3); press(OK); time.sleep(4); shot("tv-sade-film")
+        on("."); print("  sade filmde kumanda:", focused()[:60]); press(BACK); find("^Keşfet$", 10); on("."); print("✓ sade ana sayfaya geri tuşuyla dönüldü:", focused()[:60])
+    finally: restart(); on("."); switch()
+    alive("sade")
+
+
 def tv_steps():
     tv_account()
     shot("tv-ana-sayfa")
@@ -815,17 +838,7 @@ def tv_steps():
     for part in range(4): shot(f"tv-acilis-{part + 1}"); time.sleep(0.3)
     shell("settings", "put", "global", "animator_duration_scale", "0")
     find("Ne izlemeli", 10); shot("tv-yeniden"); alive("yeniden açılış"); print("✓ yeniden açıldı")
-    discover_stays()
-    settings_keep()
-    paces_open()
-    designs_open()
-    sports_open()
-    screens_open()
-    new_arrives()
-    idle_shows()
-    phone_sends()
-    home_fills()
-    saver_shows()
+    tv_parts(discover_stays, settings_keep, simple_on_tv, paces_open, designs_open, sports_open, screens_open, new_arrives, idle_shows, phone_sends, home_fills, saver_shows)
 
 
 adb("install", "-r", sys.argv[1])
@@ -836,13 +849,8 @@ shell("settings", "put", "global", "hide_error_dialogs", "1")
 try:
     if "tv" in sys.argv[3:]:
         if os.environ.get("YALNIZ_GONDERME"):
-            # Biri kalsa da ötekiler denenir.
-            tv_account(); failed = []
-            for part in (screens_open, designs_open, paces_open, refresh_keeps, settings_keep, new_arrives, idle_shows, phone_sends, home_fills, saver_shows):
-                try: part()
-                except (AssertionError, IndexError, OSError) as error:
-                    failed.append(part.__name__); shot("HATA-" + part.__name__); print("HATA:", part.__name__, repr(error)[:1500])
-            assert not failed, f"Geçmeyen bölümler: {failed}"
+            tv_account()
+            tv_parts(screens_open, designs_open, paces_open, refresh_keeps, settings_keep, new_arrives, idle_shows, phone_sends, home_fills, saver_shows)
         else: tv_steps()
     else:
         steps()

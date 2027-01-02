@@ -3,6 +3,7 @@ import android.app.ActivityManager
 import android.content.Context
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
@@ -11,6 +12,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -20,6 +22,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -51,7 +54,21 @@ fun SettingsScreen(app: OlcStreamApp, navigator: Navigator) {
     val isTv = LocalIsTv.current
     val context = LocalContext.current
     fun open(page: Page): () -> Unit = { navigator.open(page) }
+    var query by rememberSaveable { mutableStateOf("") }
     SettingsPage("Ayarlar", navigator) {
+        OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth().leavesWithArrows(), label = { Text("Ayarlarda ara") }, singleLine = true, shape = CardShape)
+        if (query.isNotBlank()) {
+            val found = remember(query) { foundSettings(query, isTv) }
+            if (found.isEmpty()) Hint("\"${query.trim()}\" için ayar bulunamadı.")
+            for ((entry, topics) in found) FramedCard(onClick = open(entry.page)) {
+                Column(Modifier.weight(1f)) {
+                    Text(entry.title, fontSize = 16.sp)
+                    if (topics.isNotEmpty()) Hint(topics.take(3).joinToString(", "))
+                }
+                Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            return@SettingsPage
+        }
         ListTitle("Kaynaklar")
         CountRow("Hesaplar", accounts.count { !it.isAddon }, first = true, onClick = open(Page.Accounts))
         CountRow("Kategoriler", null, onClick = open(Page.Categories))

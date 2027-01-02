@@ -75,6 +75,9 @@ class Extras(context: Context, private val library: Library) {
     /** Ana sayfada yalnızca bölüm düğmeleri, son izlenenler ve favoriler durur. */
     val isSimple: StateFlow<Boolean> = mutableSimple
     fun setSimple(isOn: Boolean) { mutableSimple.value = isOn; preferences.edit().putBoolean("sadeAnaSayfa", isOn).apply() }
+    private val mutableSimpleFavorites = MutableStateFlow(preferences.getBoolean("sadeFavoriler", true))
+    val simpleFavorites: StateFlow<Boolean> = mutableSimpleFavorites
+    fun setSimpleFavorites(isOn: Boolean) { mutableSimpleFavorites.value = isOn; preferences.edit().putBoolean("sadeFavoriler", isOn).apply() }
     private val mutableAccountLimit = MutableStateFlow(preferences.getInt("hesapSayisi", 0))
     /** "Hesap durumu" satırındaki hesap sayısı, 0 hepsi. */
     val accountLimit: StateFlow<Int> = mutableAccountLimit
@@ -282,6 +285,7 @@ class Extras(context: Context, private val library: Library) {
         rows("anaSayfaGizli").forEach { if (it !in hiddenRows.value) toggleRow(it) }
         rows("anaSayfaAcilan").forEach { if (it in HomeRow.optional && it in hiddenRows.value) toggleRow(it) }
         (settings["anaSayfaSade"] as? Boolean)?.let(::setSimple)
+        (settings["anaSayfaSadeFavori"] as? Boolean)?.let(::setSimpleFavorites)
         (settings["anaSayfaHesapSayisi"] as? Number)?.let { setAccountLimit(it.toInt().coerceIn(0, 6)) }
         (settings["yeniIcerikPenceresi"] as? Boolean)?.let { showsNews = it }
         (settings["tmdbAnahtari"] as? String)?.ifEmpty { null }?.let { if (tmdbKey.isEmpty()) setTmdbKey(it) }

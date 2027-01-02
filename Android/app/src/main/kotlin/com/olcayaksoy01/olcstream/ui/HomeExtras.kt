@@ -79,7 +79,7 @@ private fun Shelf(title: String, onMore: (() -> Unit)? = null, content: LazyList
 }
 
 private val sections = listOf(
-    Tab.Live to 0xFF3B6FD6, Tab.Movie to 0xFFB98A2F, Tab.Series to 0xFF8A3FC0, Tab.Sports to 0xFF4F9A4A, Tab.Radio to 0xFFB5454F, Tab.Discover to 0xFF3C93A3)
+    Tab.Live to 0xFF0A6FC2, Tab.Movie to 0xFFC0762B, Tab.Series to 0xFF8E2FB0, Tab.Sports to 0xFF2E9B45, Tab.Radio to 0xFFB8324F, Tab.Discover to 0xFF10909B)
 
 /** Sade ana sayfadaki bölüm kutuları. */
 @Composable
@@ -89,7 +89,7 @@ fun SectionButtons(navigator: Navigator) = Column(Modifier.padding(horizontal = 
             val color = Color(tint)
             Column(
                 Modifier.weight(1f).height(100.dp).background(Brush.linearGradient(listOf(color, lerp(color, Color.Black, 0.3f))), CardShape).tap(CardShape) { navigator.open(tab) }.padding(14.dp),
-                Arrangement.SpaceBetween) {
+                Arrangement.spacedBy(8.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
                 Icon(tab.icon, null, Modifier.size(28.dp), Color.White)
                 Text(tab.title, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
             }

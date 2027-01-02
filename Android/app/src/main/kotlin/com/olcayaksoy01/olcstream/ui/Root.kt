@@ -18,9 +18,12 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -43,6 +46,7 @@ import androidx.compose.runtime.saveable.SaveableStateHolder
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
@@ -166,10 +170,12 @@ fun Root(app: OlcStreamApp, navigator: Navigator, isInWindow: Boolean, openWindo
 
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         val isWide = configuration.screenWidthDp >= 700 && !(isPhone && !isLandscape)
+        // Sade ana sayfada çubuk durmaz, bölümlere kutulardan girilir.
+        val isSimple by app.extras.isSimple.collectAsStateWithLifecycle()
         // Televizyonların bir kısmı görüntünün kenarlarını keser. Boşluk sonradan kaldırılınca Android 11'de görüntü eski boşluk
         // kadar kayık çiziliyor, bu yüzden tam ekrana geçerken sayfa baştan kurulur. Oynatıcı ayrı durduğu için yayın kesilmez.
         key(isTv && isFull) { Row(if (isTv && !isFull) Modifier.padding(horizontal = 28.dp, vertical = 18.dp) else Modifier) {
-            if (isWide && !isFull && !child.isOn) NavigationRail(
+            if (isWide && !isFull && !child.isOn && !isSimple) NavigationRail(
                 // Kumandayla menüye geçince hizadaki değil, açık sekme seçilir.
                 Modifier.focusProperties { onEnter = { runCatching { tabPlaces[navigator.tab]?.requestFocus() } } }.onFocusChanged { if (!it.hasFocus) { menu.holds = false; focusedTab = null; browses = false } else if (isTv && menu.place != null) menuEntered() }
                     .onPreviewKeyEvent { if (it.type == KeyEventType.KeyDown && (it.key == Key.DirectionUp || it.key == Key.DirectionDown)) browses = true; (isTv && it.key == Key.DirectionRight).also { isRight -> if (isRight && it.type == KeyEventType.KeyDown) enterPage() } }.focusGroup(), containerColor = MaterialTheme.colorScheme.background) {
@@ -177,7 +183,7 @@ fun Root(app: OlcStreamApp, navigator: Navigator, isInWindow: Boolean, openWindo
                     navigator.tab == tab, { if (isTv && navigator.tab == tab && navigator.page == null) enterPage() else { menu.holds = false; navigator.open(tab) } }, { Icon(tab.icon, null) },
                     Modifier.focusRequester(tabPlaces.getValue(tab)).onFocusChanged { if (it.isFocused) focusedTab = tab }.tvFocus(CardShape), label = { Text(tab.title, maxLines = 1) })
             }
-            Column {
+            Column(if (isSimple && !isFull && !child.isOn) Modifier.navigationBarsPadding() else Modifier) {
                 Box(Modifier.weight(1f).fillMaxWidth().onPreviewKeyEvent { if (it.key == Key.DirectionLeft) leftAt = SystemClock.uptimeMillis(); false }.onFocusChanged { if (it.hasFocus) menu.place = navigator.tab to navigator.page }) { 
                     val spot = if (isFull || child.isOn) PageSpot.Hidden else look.pageSpot
                     val row: @Composable () -> Unit = { ClockRow(app, navigator) }
@@ -188,9 +194,13 @@ fun Root(app: OlcStreamApp, navigator: Navigator, isInWindow: Boolean, openWindo
                             if (spot == PageSpot.Bottom && navigator.page == null) row()
                         }
                     }
+                    if (isSimple && !isTv && !isFull && !child.isOn && navigator.tab != Tab.Home && navigator.page == null) Box(
+                        Modifier.align(Alignment.BottomStart).padding(16.dp).size(52.dp).background(MaterialTheme.colorScheme.primary, CircleShape).tap(CircleShape) { navigator.open(Tab.Home) }, Alignment.Center) {
+                        Icon(Tab.Home.icon, "Ana sayfa", tint = MaterialTheme.colorScheme.onPrimary)
+                    }
                 }
                 if (!isFull && !child.isOn && radio.station != null) RadioBar(app, radio, endsAtBottom = isWide)
-                if (!isWide && !isFull && !child.isOn) NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainerLow) {
+                if (!isWide && !isFull && !child.isOn && !isSimple) NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainerLow) {
                     for (tab in tabs) NavigationBarItem(
                         navigator.tab == tab || (tab == Tab.Discover && navigator.tab !in tabs), { if (look.isClassic && tab == Tab.Live && navigator.tab == tab && navigator.page == null) navigator.openFolders() else navigator.open(tab) }, { Icon(tab.icon, null) }, label = { Text(tab.title, maxLines = 1, softWrap = false, fontSize = if (tabs.size > 5) 10.sp else 12.sp) })
                 }

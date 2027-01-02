@@ -343,7 +343,7 @@ fun ImportScreen(app: OlcStreamApp, navigator: Navigator) {
                     app.backup.restart()
                 }
                 val backup = withContext(Dispatchers.Default) { PhoneBackup.open(file, password) }
-                val added = app.library.restore(backup).also { app.weather.restore(backup.settings); app.sports.restore(backup.settings); app.extras.restore(backup.settings); app.notifier.restore(backup.settings) }
+                val added = app.library.restore(backup).also { app.weather.restore(backup.settings); app.sports.restore(backup.settings); app.extras.restore(backup.settings); app.radio.restore(backup.settings); app.notifier.restore(backup.settings) }
                 password = ""
                 listOfNotNull(
                     "Yedek yüklendi.", if (added > 0) "$added hesap eklendi." else "Hesapların zaten ekliydi.",

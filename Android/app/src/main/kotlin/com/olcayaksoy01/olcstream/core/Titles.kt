@@ -310,7 +310,7 @@ enum class HomeRow(val title: String, /** Doluysa satır başlangıçta kapalıd
             "favoriRadyo" to FavoriteRadio, "hesapDurumu" to AccountState)
         val optional = entries.filter { it.note != null }.map { it.name }.toSet()
         /** Sade ana sayfada kalanlar. */
-        val simple = listOf(Recents, Continue, FavoriteChannels, FavoriteMovies, FavoriteSeries).map { it.name }
+        fun simple(favorites: Boolean) = (listOf(Recents, Continue) + if (favorites) listOf(FavoriteChannels, FavoriteMovies, FavoriteSeries) else emptyList()).map { it.name }
         /** Görünmeyen satırlar. Kapalı başlayanlar ancak açılmışsa görünür. */
         fun closed(hidden: Set<String>, opened: Set<String>) = hidden - optional + (optional - opened)
         /** iPhone'daki satır adının buradaki karşılığı: "gorsel" veya "kategori|movie|KATEGORİ". */

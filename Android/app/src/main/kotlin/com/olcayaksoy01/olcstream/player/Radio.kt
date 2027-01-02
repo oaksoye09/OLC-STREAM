@@ -105,6 +105,11 @@ class Radio(private val context: Context, private val scope: () -> CoroutineScop
     /** Kullanıcının seçtiği son radyolar. */
     val recents: StateFlow<List<RadioStation>> = mutableRecents
     private fun keep(list: List<RadioStation>) { mutableRecents.value = list; preferences.edit().putString("sonlar", Json.encodeToString(ListSerializer(RadioStation.serializer()), list)).apply() }
+    /** iPhone yedeğindeki son dinlenen radyolar. */
+    fun restore(settings: Map<String, Any>) {
+        val data = (settings["sonRadyolar"] as? ByteArray)?.toString(Charsets.UTF_8) ?: return
+        runCatching { Json { ignoreUnknownKeys = true; coerceInputValues = true }.decodeFromString(ListSerializer(RadioStation.serializer()), data) }.onSuccess(::restore)
+    }
     fun restore(list: List<RadioStation>) = keep((recents.value + list.filter { it.accountItem == null }).distinctBy { it.id }.take(10))
     val last: RadioStation? get() = preferences.getString("son", null)?.let { try { Json.decodeFromString(RadioStation.serializer(), it) } catch (_: SerializationException) { null } }
     /** Sekmeye gelince kendiliğinden başladı, sekmeden çıkınca susar. */

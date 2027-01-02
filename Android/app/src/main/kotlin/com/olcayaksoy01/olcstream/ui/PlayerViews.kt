@@ -312,7 +312,7 @@ fun PlayerFrame(
             Button(playback::retry, Modifier.tvFocus(CircleShape)) { Text("Yeniden dene") }
         }
         if (isFull && !state.isLive) SkipButton(playback, state, options, Modifier.align(Alignment.BottomEnd).padding(end = 32.dp, bottom = 84.dp))
-        if (isFull && !showsControls && state.status != Status.Failed) PlacedClock()
+        if (isFull && !showsControls && state.status != Status.Failed) { PlacedClock(); ConnectionBadge(state) }
         // Televizyonda küçük görüntünün üstünde düğme durmaz, açık kanala bir daha basınca tam ekran olur.
         AnimatedVisibility((showsControls || state.status == Status.Failed) && (isFull || !isTv), Modifier.fillMaxSize(), enter = fadeIn(), exit = fadeOut()) {
             Controls(playback, state, options.skip, isFull, programme, programmes, openWindow, onClose, onResize, onStep, pauseFocus, { showsOptions = true }, inset) { touches++ }

@@ -85,7 +85,8 @@ fun HomeScreen(app: OlcStreamApp, navigator: Navigator) {
     val titles by app.extras.titles.collectAsStateWithLifecycle()
     val tabs by app.extras.tabs.collectAsStateWithLifecycle()
     val simple by app.extras.isSimple.collectAsStateWithLifecycle()
-    val order = remember(rows, simple) { if (simple) HomeRow.simple else HomeRow.all(rows) }
+    val keepsFavorites by app.extras.simpleFavorites.collectAsStateWithLifecycle()
+    val order = remember(rows, simple, keepsFavorites) { if (simple) HomeRow.simple(keepsFavorites) else HomeRow.all(rows) }
     val hidden = if (simple) emptySet() else closed
     val platforms = remember(movies, series) { (movies.platforms.keys + series.platforms.keys).sortedBy { it.ordinal } }
     // Her gün listenin başka bir yerinden başlar.

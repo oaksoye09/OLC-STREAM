@@ -431,7 +431,12 @@ fun HomeRowsScreen(app: OlcStreamApp, navigator: Navigator) {
         val isSimple by app.extras.isSimple.collectAsStateWithLifecycle()
         val limit by app.extras.accountLimit.collectAsStateWithLifecycle()
         SwitchRow("Sade ana sayfa", isSimple, app.extras::setSimple)
-        Hint("Yalnızca bölüm düğmeleri, son izlediklerin ve favorilerin görünür.")
+        if (isSimple) {
+            val keepsFavorites by app.extras.simpleFavorites.collectAsStateWithLifecycle()
+            SwitchRow("Sade ana sayfada favorileri göster", keepsFavorites, app.extras::setSimpleFavorites)
+        }
+        Hint("Yalnızca bölüm kutuları, son izlediklerin ve açıksa favorilerin görünür. " + if (LocalIsTv.current) "Menü kalkar, bölümlere kutulardan girilir, Geri tuşu geri getirir."
+            else "Alt çubuk kalkar, bölümlere kutulardan girilir, sol alttaki ev düğmesi geri getirir.")
         if (isSimple) return@SettingsPage
         Hint("Satıra dokunup yerini değiştir veya gizle. İçeriği olmayan satır ana sayfada görünmez.")
         for (row in rows) FramedCard(onClick = { open = row }, first = row == rows.first()) {
