@@ -227,12 +227,12 @@ final class MenuTestleri: XCTestCase {
 
     /// Hava widget'ı ana ekrana eklenir. Gri kalıp kalmadığı görüntüden anlaşılır.
     @MainActor
-    func testWidget() {
+    /// Uygulamanın widget ekleme sayfasını açar.
+    private func openGallery() -> XCUIApplication {
         let app = open("ana")
         sleep(8)
         app.terminate()
         let home = XCUIApplication(bundleIdentifier: "com.apple.springboard")
-        defer { try? home.debugDescription.write(toFile: folder + "/widget-agac.txt", atomically: true, encoding: .utf8) }
         XCUIDevice.shared.press(.home)
         sleep(2)
         home.swipeLeft()
@@ -251,13 +251,39 @@ final class MenuTestleri: XCTestCase {
         save("widget-2-arama", home)
         let found = home.cells.matching(NSPredicate(format: "label CONTAINS 'Olc Stream'")).firstMatch
         (found.waitForExistence(timeout: 5) ? found : home.staticTexts["Olc Stream"].firstMatch).tap()
-        sleep(5)
-        save("widget-3-galeri", home)
+        return home
+    }
+
+    /// Açık sayfadaki widget'ı ana ekrana ekler ve dolması için bekler.
+    private func add(_ name: String, in home: XCUIApplication) {
         home.buttons.matching(NSPredicate(format: "label CONTAINS 'Add Widget'")).firstMatch.tap()
         sleep(3)
         XCUIDevice.shared.press(.home)
+        // Konum sorusu açıkken widget beklemede kalabilir.
+        let allow = home.alerts.buttons["Allow"].firstMatch
+        if allow.waitForExistence(timeout: 6) { allow.tap() }
         // Widget'a tanınan süre 18 saniyedir.
-        sleep(25)
-        save("widget-4-ana-ekran", home)
+        sleep(40)
+        save(name, home)
+    }
+
+    func testWidget() {
+        let home = openGallery()
+        sleep(20)
+        save("widget-3-galeri", home)
+        add("widget-4-ana-ekran", in: home)
+    }
+
+    /// Ekleme sayfasındaki bütün widget'lar sırayla; sonda ayarsız olan eklenir.
+    func testWidgetGallery() {
+        let home = openGallery()
+        sleep(20)
+        for page in 0..<60 {
+            sleep(2)
+            save(String(format: "galeri-%02d", page), home)
+            home.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.6))
+                .press(forDuration: 0.05, thenDragTo: home.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.6)))
+        }
+        add("galeri-son-ana-ekran", in: home)
     }
 }
