@@ -17,11 +17,16 @@ struct LibraryView: View {
     @State private var showsPlayer = false
     @Environment(RadioPlayer.self) private var radio
     @AppStorage(Interface.storageKey) private var interface = Interface.modern
+    @AppStorage(ScreenDesign.storageKey) private var screenDesign = ScreenDesign.standard
+    @State private var showsSearch = false
+
+    /// Canlı'da kanal açıkken geçerli olan tasarım.
+    private var liveDesign: ScreenDesign { kind == .live && interface == .modern && showsPlayer ? screenDesign : .standard }
 
     var body: some View {
         NavigationStack(path: $path) {
             content
-                .weatherOnTop(above: kind.title, hidesTitle: showsPlayer, hidesWhenFull: showsPlayer)
+                .weatherOnTop(above: kind.title, hidesTitle: showsPlayer && liveDesign != .mosaic, hidesWhenFull: showsPlayer)
                 .modifier(DesignedHeader())
                 .mediaDestinations()
                 .navigationDestination(for: MultiScreen.self) { _ in MultiScreenView() }
@@ -81,7 +86,14 @@ struct LibraryView: View {
         case .loaded(let catalog):
             catalogPage(catalog)
                 .onAppear { openLive(catalog) }
-                .topSearch(text: $query, prompt: "\(kind.title) ara", hidesWhenFull: showsPlayer)
+                // Tasarımlarda görüntü en üstte durur, arama kategorilerin yanındaki düğmeyle açılır.
+                .environment(\.opensSearch, liveDesign == .standard ? nil : { showsSearch = true })
+                .safeAreaInset(edge: .top, spacing: 0) {
+                    if liveDesign == .magazine { UnlessFull(hides: true) { MagazineTitle() } }
+                }
+                .topSearch(
+                    text: $query, prompt: "\(kind.title) ara", hidesWhenFull: showsPlayer,
+                    isOpened: liveDesign == .standard ? nil : $showsSearch)
                 .sheet(isPresented: $showsArrange) { ArrangeView(kind: kind, catalog: catalog, model: model) }
         }
     }
@@ -186,7 +198,6 @@ private struct CatalogList: View {
     let arrange: () -> Void
     let openMultiScreen: () -> Void
     @AppStorage(LiveSettings.lastCategory) private var lastCategory = ""
-    @Environment(\.isOverVideo) private var isOverVideo
 
     private var sections: [Catalog.Section] {
         arranged(catalog.sections)
@@ -224,7 +235,6 @@ private struct CatalogList: View {
                     }
                 }
                 .refreshable { await model.load(kind) }
-                .background { if isOverVideo { Color.black.opacity(0.85).ignoresSafeArea() } }
             }
         } else if catalog.isEmpty {
             ContentUnavailableView("Hesabında bu bölümde içerik yok", systemImage: "tray")
@@ -376,7 +386,6 @@ private struct ChannelsHere: ViewModifier {
     @Environment(\.isTabVisible) private var isTabVisible
     @State private var playing: MediaItem?
     @AppStorage(ScreenDesign.storageKey) private var design = ScreenDesign.standard
-    @State private var space = StageSpace()
     /// Radyo açılınca kapandı. Radyo durunca kanal kendiliğinden geri gelmez, sekmeye dönünce gelir.
     @State private var isClosedForRadio = false
 
@@ -399,10 +408,9 @@ private struct ChannelsHere: ViewModifier {
 
     func body(content: Content) -> some View {
         let shown = isActive == false ? nil : playing
-        let isStage = root != nil && design == .stage && shown != nil
-        PlayerOverList(hasPlayer: shown != nil, isStage: isStage) {
+        PlayerOverList(hasPlayer: shown != nil) {
             if let shown {
-                LivePlayerView(item: shown, follows: $playing, isRoot: root != nil, stage: isStage ? space : nil)
+                LivePlayerView(item: shown, follows: $playing, isRoot: root != nil, design: root == nil ? .standard : design)
                     .transition(root == nil ? .move(edge: .top).combined(with: .opacity) : .identity)
             }
         } list: {
@@ -416,16 +424,9 @@ private struct ChannelsHere: ViewModifier {
                     playing = nil
                 })
                 .environment(\.channelHere, shown?.id)
-                .environment(\.isOverVideo, isStage)
+                .environment(\.playingHere, shown)
                 // Üstte kanal açıkken kartların ön izlemesi hesabın ikinci bağlantısını almaz.
                 .transformEnvironment(\.isTabVisible) { if root != nil, shown != nil { $0 = false } }
-        }
-        .background {
-            if isStage {
-                Color.clear.onGeometryChange(for: [CGFloat].self) { [$0.safeAreaInsets.top, $0.safeAreaInsets.bottom] } action: {
-                    space = StageSpace(top: $0[0], bottom: $0[1])
-                }
-            }
         }
         .measuresScreen()
         .navigationTitle(root == nil ? shown?.shownName ?? title : title)
@@ -445,14 +446,12 @@ private struct ChannelsHere: ViewModifier {
 /// Tam ekrana yalnızca burada bakılır: liste yeniden kurulmaz, geçiş basıldığı an olur.
 private struct PlayerOverList<Player: View, Items: View>: View {
     let hasPlayer: Bool
-    /// Görüntü listenin üstünde değil arkasındadır.
-    let isStage: Bool
     @ViewBuilder let player: Player
     @ViewBuilder let list: Items
 
     var body: some View {
         let coversList = hasPlayer && ScreenShape.shared.isFull
-        PlayerOverListLayout(coversList: coversList, isStage: isStage) {
+        PlayerOverListLayout(coversList: coversList) {
             player
             list
                 .opacity(coversList ? 0 : 1)
@@ -472,7 +471,6 @@ private struct IsList: LayoutValueKey {
 /// boyu sıfıra inip geri gelseydi bütün satırları her geçişte baştan kurulurdu.
 private struct PlayerOverListLayout: Layout {
     let coversList: Bool
-    let isStage: Bool
 
     struct Cache { var list: CGRect? }
 
@@ -486,7 +484,7 @@ private struct PlayerOverListLayout: Layout {
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout Cache) {
         var top: CGFloat = 0
         for player in subviews where !player[IsList.self] {
-            if coversList || isStage {
+            if coversList {
                 player.place(at: bounds.origin, proposal: ProposedViewSize(bounds.size))
             } else {
                 let height = player.sizeThatFits(ProposedViewSize(bounds.size)).height

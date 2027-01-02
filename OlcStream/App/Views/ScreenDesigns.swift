@@ -12,14 +12,14 @@ struct ScreenDesigned: View {
     let openMultiScreen: (() -> Void)?
     let refresh: @MainActor () async -> Void
     @Environment(\.colorScheme) private var scheme
-    @Environment(\.isOverVideo) private var isOverVideo
 
     private var isLive: Bool { items.first?.kind == .live }
     private var title: String { chips.first { $0.id == selected }?.title ?? "" }
 
     var body: some View {
         VStack(spacing: 0) {
-            if design == .desk {
+            // Kanallarda satır programı da taşır, kategoriler üstte durur.
+            if design == .desk, !isLive {
                 desk
             } else {
                 ChipStrip(chips: chips, selected: selected, choose: choose, arrange: arrange, openMultiScreen: openMultiScreen)
@@ -27,7 +27,7 @@ struct ScreenDesigned: View {
                 page.id(selected)
             }
         }
-        .background { if !isOverVideo { design.backdrop.ignoresSafeArea() } }
+        .background { design.backdrop.ignoresSafeArea() }
         .environment(\.colorScheme, design.scheme ?? scheme)
         .foregroundStyle(Color.primary)
     }
@@ -56,6 +56,8 @@ struct ScreenDesigned: View {
 }
 
 extension ScreenDesign {
+    static var magazineRed: Color { Color(red: 0.78, green: 0.12, blue: 0.12) }
+
     var backdrop: Color {
         switch self {
         case .stage: .black
@@ -131,98 +133,6 @@ private struct Numbered: Identifiable {
 
 // MARK: - Sahne
 
-/// Sayfayı kaplayan görüntünün sağında duran liste. Boş kalan yerde dokunuş görüntüye gider.
-struct StagePanel<Content: View>: View {
-    @ViewBuilder let content: Content
-
-    var body: some View {
-        GeometryReader { space in
-            content
-                .background(.black.opacity(0.45))
-                .clipShape(.rect(cornerRadius: 24))
-                .frame(width: min(300, space.size.width * 0.56), height: max(120, space.size.height - StageSpace.controls - StageSpace.info))
-                .padding(.trailing, 10)
-                .frame(maxWidth: .infinity, alignment: .trailing)
-                .padding(.top, StageSpace.controls)
-        }
-    }
-}
-
-/// Açık kanalın resmi bulanık olarak arkayı kaplar, liste onun üstünde durur.
-private struct StageChannels: View {
-    @Environment(\.channelHere) private var channelHere
-    let items: [MediaItem]
-    let refresh: @MainActor () async -> Void
-
-    @Environment(\.isOverVideo) private var isOverVideo
-
-    var body: some View {
-        if isOverVideo {
-            StagePanel {
-                ScrollViewReader { proxy in
-                    ScrollView { rows.padding(8) }
-                        .refreshable { await refresh() }
-                        .onAppear { channelHere.map { proxy.scrollTo($0, anchor: .center) } }
-                }
-            }
-        } else {
-            page
-        }
-    }
-
-    private var rows: some View {
-        LazyVStack(alignment: .leading, spacing: 2) {
-            ForEach(items) { item in StageRow(item: item, isOpen: item.id == channelHere, isNarrow: isOverVideo) }
-        }
-    }
-
-    private var page: some View {
-        ScrollView {
-            rows
-            .padding(10)
-            .background(.ultraThinMaterial, in: .rect(cornerRadius: 26))
-            .padding(.horizontal, 12)
-            .padding(.vertical, 8)
-        }
-        .refreshable { await refresh() }
-        .background {
-            if let open = items.first(where: { $0.id == channelHere }) {
-                Color.clear
-                    .overlay { Artwork(item: open).scaleEffect(2).blur(radius: 50).opacity(0.5) }
-                    .clipped()
-                    .ignoresSafeArea()
-                    .accessibilityHidden(true)
-            }
-        }
-    }
-}
-
-private struct StageRow: View {
-    let item: MediaItem
-    let isOpen: Bool
-    let isNarrow: Bool
-
-    var body: some View {
-        MediaLink(item: item) {
-            HStack(spacing: isNarrow ? 8 : 12) {
-                TilePicture(item: item).frame(width: isNarrow ? 34 : 40, height: 40)
-                Text(item.shownName)
-                    .font((isNarrow ? Font.subheadline : .body).weight(isOpen ? .bold : .medium))
-                    .lineLimit(isNarrow ? 2 : 1)
-                    .multilineTextAlignment(.leading)
-                Spacer(minLength: 0)
-            }
-            .foregroundStyle(isOpen ? Color.black : Color.white)
-            .padding(.horizontal, isNarrow ? 8 : 12)
-            .frame(minHeight: 50)
-            .background(.white.opacity(isOpen ? 1 : 0), in: .capsule)
-        }
-        .buttonStyle(.plain)
-        .modifier(RowMenu(item: item))
-        .accessibilityAddTraits(isOpen ? .isSelected : [])
-    }
-}
-
 /// Her afiş bütün ekranı kaplar, yukarı kaydırınca sıradaki gelir.
 private struct StageFilms: View {
     let items: [MediaItem]
@@ -277,21 +187,24 @@ private struct MagazinePage: View {
     let items: [MediaItem]
     let refresh: @MainActor () async -> Void
 
+    private var isLive: Bool { items.first?.kind == .live }
     /// Filmde ilk sıradaki kapak olur. Canlı'da üstte zaten görüntü var.
     private var cover: MediaItem? { items.first.flatMap { $0.kind == .live ? nil : $0 } }
 
     var body: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 0) {
-                Text(title)
-                    .font(.system(.largeTitle, design: .serif, weight: .black))
-                    .lineLimit(2)
-                    .minimumScaleFactor(0.6)
-                    .accessibilityAddTraits(.isHeader)
-                Rectangle().fill(.black).frame(height: 3).padding(.vertical, 10)
+                if !isLive {
+                    Text(title)
+                        .font(.system(.largeTitle, design: .serif, weight: .black))
+                        .lineLimit(2)
+                        .minimumScaleFactor(0.6)
+                        .accessibilityAddTraits(.isHeader)
+                    Rectangle().fill(.black).frame(height: 3).padding(.vertical, 10)
+                }
                 if let cover { front(cover) }
                 ForEach(Numbered.list(items)) { entry in
-                    if entry.item.id != cover?.id { row(entry) }
+                    if isLive { MagazineRow(item: entry.item) } else if entry.item.id != cover?.id { row(entry) }
                 }
             }
             .padding()
@@ -345,120 +258,6 @@ private struct MagazinePage: View {
 }
 
 // MARK: - Zaman
-
-/// Kanalların yayını saat çizgisinde. Kırmızı çizgi şu andır.
-private struct TimeChannels: View {
-    /// Ekrana sığan süre ve bunun geçmişte kalan bölümü, saniye.
-    fileprivate static var span: Double { 150 * 60 }
-    fileprivate static var past: Double { 30 * 60 }
-
-    let items: [MediaItem]
-    let refresh: @MainActor () async -> Void
-
-    var body: some View {
-        TimelineView(.everyMinute) { context in
-            let start = context.date.addingTimeInterval(-Self.past)
-            VStack(spacing: 0) {
-                hours(from: start)
-                ScrollView {
-                    LazyVStack(spacing: 10) {
-                        ForEach(items) { TimeRow(item: $0, start: start) }
-                    }
-                    .padding(.vertical, 8)
-                }
-                .refreshable { await refresh() }
-            }
-            .overlay { nowLine }
-        }
-        .padding(.horizontal, 12)
-    }
-
-    /// Yarım saat başları.
-    private func hours(from start: Date) -> some View {
-        let half = 30.0 * 60
-        let first = (start.timeIntervalSinceReferenceDate / half).rounded(.up) * half
-        let marks = (0..<5).map { Date(timeIntervalSinceReferenceDate: first + Double($0) * half) }
-        return GeometryReader { space in
-            ForEach(marks, id: \.self) { mark in
-                let x = mark.timeIntervalSince(start) / Self.span * space.size.width
-                if x < space.size.width - 36 {
-                    Text(mark, format: .dateTime.hour().minute())
-                        .font(.caption.monospacedDigit())
-                        .foregroundStyle(.secondary)
-                        .offset(x: x)
-                }
-            }
-        }
-        .frame(height: 22)
-        .accessibilityHidden(true)
-    }
-
-    private var nowLine: some View {
-        GeometryReader { space in
-            Rectangle().fill(.red).frame(width: 2).offset(x: Self.past / Self.span * space.size.width)
-        }
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
-    }
-}
-
-private struct TimeRow: View {
-    @Environment(AppModel.self) private var model
-    @Environment(\.channelHere) private var channelHere
-    let item: MediaItem
-    let start: Date
-    @State private var programmes: [Programme] = []
-
-    private var end: Date { start.addingTimeInterval(TimeChannels.span) }
-
-    var body: some View {
-        let isOpen = item.id == channelHere
-        let shown = programmes.filter { $0.end > start && $0.start < end }
-        MediaLink(item: item) {
-            VStack(alignment: .leading, spacing: 5) {
-                HStack(spacing: 8) {
-                    TilePicture(item: item).frame(width: 30, height: 30)
-                    Text(item.shownName).font(.subheadline.weight(.semibold)).lineLimit(1)
-                    if isOpen { Image(systemName: "play.circle.fill").accessibilityLabel("Şu an açık") }
-                }
-                bars(shown, isOpen: isOpen)
-            }
-        }
-        .buttonStyle(.plain)
-        .modifier(RowMenu(item: item))
-        .task(id: item.id) {
-            let found = await model.programmes(for: item)
-            if !Task.isCancelled { programmes = found }
-        }
-    }
-
-    private func bars(_ shown: [Programme], isOpen: Bool) -> some View {
-        GeometryReader { space in
-            if shown.isEmpty {
-                bar("Yayın akışı yok", width: space.size.width, opacity: isOpen ? 0.2 : 0.06)
-            } else {
-                ForEach(shown, id: \.self) { programme in
-                    let from = max(0, programme.start.timeIntervalSince(start)) / TimeChannels.span * space.size.width
-                    let to = min(TimeChannels.span, programme.end.timeIntervalSince(start)) / TimeChannels.span * space.size.width
-                    let isNow = programme.start <= .now && programme.end > .now
-                    bar(programme.title, width: max(2, to - from - 3), opacity: isNow ? (isOpen ? 0.42 : 0.26) : 0.1).offset(x: from)
-                }
-            }
-        }
-        .frame(height: 40)
-    }
-
-    private func bar(_ title: String, width: CGFloat, opacity: Double) -> some View {
-        Text(title)
-            .font(.caption)
-            .lineLimit(2)
-            .multilineTextAlignment(.leading)
-            .padding(.horizontal, 6)
-            .frame(width: width, height: 40, alignment: .leading)
-            .background(Color(red: 0.4, green: 0.95, blue: 0.7).opacity(opacity), in: .rect(cornerRadius: 9))
-            .clipped()
-    }
-}
 
 /// Film ve diziler eklendikleri güne göre, yeniden eskiye.
 private struct TimeFilms: View {
@@ -583,7 +382,9 @@ private struct DeskList: View {
 
     var body: some View {
         ScrollView {
-            LazyVStack(spacing: 0) { ForEach(items) { DeskRow(item: $0) } }
+            LazyVStack(spacing: 0) { ForEach(items) { item in
+                if item.kind == .live { DeskChannelRow(item: item) } else { DeskRow(item: item) }
+            } }
         }
         .refreshable { await refresh() }
     }
@@ -636,7 +437,12 @@ private struct MosaicPage: View {
                 if let big { front(big) }
                 LazyVGrid(columns: columns, spacing: 10) {
                     ForEach(Numbered.list(items)) { entry in
-                        if entry.item.id != big?.id { MosaicTile(item: entry.item, color: MosaicColor.all[entry.number % MosaicColor.all.count]) }
+                        let color = MosaicColor.all[entry.number % MosaicColor.all.count]
+                        if entry.item.kind == .live {
+                            MosaicChannelTile(item: entry.item, color: color)
+                        } else if entry.item.id != big?.id {
+                            MosaicTile(item: entry.item, color: color)
+                        }
                     }
                 }
             }

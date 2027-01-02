@@ -3,14 +3,20 @@ import SwiftUI
 extension View {
     /// Sekmelerdeki arama alanı. iOS 27 sistemin alanını ekranın altına, kendi alt çubuğumuzun arkasına koyduğu için
     /// alan sayfanın üstünde bizim tarafımızdan çizilir.
-    func topSearch(text: Binding<String>, prompt: String, hidesWhenFull: Bool = false) -> some View {
-        safeAreaInset(edge: .top, spacing: 0) { UnlessFull(hides: hidesWhenFull) { TopSearchField(text: text, prompt: prompt) } }
+    /// `isOpened` verilirse alan yalnızca açılınca görünür, vazgeçince yeniden gizlenir.
+    func topSearch(text: Binding<String>, prompt: String, hidesWhenFull: Bool = false, isOpened: Binding<Bool>? = nil) -> some View {
+        safeAreaInset(edge: .top, spacing: 0) {
+            if isOpened?.wrappedValue != false || !text.wrappedValue.isEmpty {
+                UnlessFull(hides: hidesWhenFull) { TopSearchField(text: text, prompt: prompt, isOpened: isOpened) }
+            }
+        }
     }
 }
 
 private struct TopSearchField: View {
     @Binding var text: String
     let prompt: String
+    let isOpened: Binding<Bool>?
     @FocusState private var isFocused: Bool
 
     var body: some View {
@@ -34,15 +40,17 @@ private struct TopSearchField: View {
             .glass(in: .capsule)
             .contentShape(.capsule)
             .onTapGesture { isFocused = true }
-            if isFocused {
+            if isFocused || isOpened != nil {
                 Button("Vazgeç") {
                     text = ""
                     isFocused = false
+                    isOpened?.wrappedValue = false
                 }
             }
         }
         .padding(.horizontal)
         .padding(.vertical, 6)
         .animation(.snappy, value: isFocused)
+        .onAppear { if isOpened != nil { isFocused = true } }
     }
 }

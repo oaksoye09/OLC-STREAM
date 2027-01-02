@@ -56,13 +56,6 @@ public enum PictureRatio: String, CaseIterable, Identifiable, Sendable {
         }
     }
 
-    /// Oranı bozmadan ekranı dolduran büyütme, taşan kenarlar kesilir.
-    public static func filling(video: CGSize, screen: CGSize) -> CGSize {
-        let gaps = PictureRatio.stretch.scale(video: video, screen: screen)
-        let scale = max(gaps.width, gaps.height)
-        return CGSize(width: scale, height: scale)
-    }
-
     private static func fitted(_ shape: Double, in screen: CGSize) -> CGSize {
         let (width, height) = (Double(screen.width), Double(screen.height))
         return width / height > shape

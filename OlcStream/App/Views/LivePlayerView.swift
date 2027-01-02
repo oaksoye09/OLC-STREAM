@@ -62,11 +62,11 @@ struct LivePlayerView: View {
     private let follows: Binding<MediaItem?>?
     /// Canlı sekmesinin ilk sayfasında. Sayfanın üst tuşları ve alttaki sekmeler yerinde kalır.
     private let isRoot: Bool
-    /// Sahne tasarımında görüntü bütün sayfanın arkasındadır. Üstte ve altta başka parçaların kapladığı yer.
-    private let stage: StageSpace?
+    /// Canlı'nın ilk sayfasında seçilen ekran tasarımı.
+    private let design: ScreenDesign
 
-    init(item: MediaItem, follows: Binding<MediaItem?>? = nil, isRoot: Bool = false, stage: StageSpace? = nil) {
-        self.stage = stage
+    init(item: MediaItem, follows: Binding<MediaItem?>? = nil, isRoot: Bool = false, design: ScreenDesign = .standard) {
+        self.design = design
         self.follows = follows
         self.isRoot = isRoot
         _channel = State(initialValue: item)
@@ -77,11 +77,8 @@ struct LivePlayerView: View {
     /// Telefon yatayken ya da tam ekran düğmesiyle dikken görüntü bütün ekranı kaplar.
     private var isFullscreen: Bool { screen.isFull }
     private var isUpright: Bool { !screen.isLandscape }
-    private var isStage: Bool { stage != nil && !isFullscreen }
-    private var fillsSpace: Bool { isFullscreen || isStage }
-    /// Sahnede üstteki kategorilerin ve alttaki sekmelerin altında kalmasın.
-    private var stageTop: CGFloat { isStage ? (stage?.top ?? 0) + StageSpace.chips : 0 }
-    private var stageBottom: CGFloat { isStage ? stage?.bottom ?? 0 : 0 }
+    /// Standart ve Mozaik'te görüntü çerçevelidir, ötekilerde kenardan kenara uzanır.
+    private var isFramed: Bool { !isFullscreen && (design == .standard || design == .mosaic) }
 
     private struct HeldWatch: Equatable {
         let picture: UUID?
@@ -102,14 +99,14 @@ struct LivePlayerView: View {
     // Zincir dört parça: tek parça olunca derleyici çözemiyor.
     private var page: some View {
         VStack(spacing: 0) {
-            VideoBox(fillsSpace: fillsSpace) { video }.framedVideo(!fillsSpace)
+            VideoBox(fillsSpace: isFullscreen) { video }.framedVideo(isFramed)
             if !isFullscreen {
                 // Listenin üstünde açıldıysa altında zaten o liste durur.
                 if follows == nil { ChannelList(channels: channels, current: channel, select: play).padding(.top, 8) }
             }
         }
         .background { if isFullscreen { Color.black.ignoresSafeArea() } }
-        .ignoresSafeArea(edges: fillsSpace ? .all : [])
+        .ignoresSafeArea(edges: isFullscreen ? .all : [])
         .navigationTitle(isRoot ? MediaKind.live.title : channel.shownName)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -699,19 +696,19 @@ struct LivePlayerView: View {
     private var video: some View {
         ZStack {
             Color.black
-            PictureFrame(fills: isStage) { playback.player.currentItem?.presentationSize ?? .zero } content: {
+            PictureFrame { playback.player.currentItem?.presentationSize ?? .zero } content: {
                 VideoLayer(player: playback.player, pictureInPicture: pictureInPicture)
                     .overlay { if enhancement.isOn, playback.embedded == nil { EnhancedVideo(player: playback.player, plan: enhancement) } }
             }
             if let embedded = playback.embedded {
-                PictureFrame(fills: isStage) { embedded.videoSize } content: { EmbeddedSurface(playback: embedded, plan: enhancement) }
+                PictureFrame { embedded.videoSize } content: { EmbeddedSurface(playback: embedded, plan: enhancement) }
                     .overlay { if isCovered { Color.black } }
                     .overlay(alignment: .top) { TVOutputNotice().padding(.top, 60) }
             } else {
                 TVOutputNotice().padding(.top, 60).frame(maxHeight: .infinity, alignment: .top)
             }
             if let held {
-                PictureFrame(fills: isStage) { held.videoSize } content: { HeldPictureView(picture: held) }
+                PictureFrame { held.videoSize } content: { HeldPictureView(picture: held) }
                     .id(held.id)
                     .transition(.opacity)
                     .allowsHitTesting(false)
@@ -723,21 +720,17 @@ struct LivePlayerView: View {
             } else {
                 PlacedClockWeather(usual: .topTrailing, sideSpace: isUpright ? 12 : 60)
                     .padding(.vertical, isFullscreen && isUpright ? 56 : 0)
-                    .padding(.top, stageTop)
-                    .padding(.bottom, stageBottom)
                 ConnectionBadge(sourceID: stream.sourceID, model: model, sideSpace: isUpright ? 12 : 60)
                     .padding(.vertical, isFullscreen && isUpright ? 56 : 0)
-                    .padding(.top, stageTop)
-                    .padding(.bottom, stageBottom)
             }
         }
-        .overlay(alignment: isStage ? .bottom : .center) {
+        .overlay(alignment: .bottom) { if !isFullscreen, !showsControls { designedFoot } }
+        .overlay {
             if isOffAir {
                 VStack(spacing: 8) {
                     Text(canSkip ? "Yayın yok, sonraki kanala geçiliyor" : "Hiçbir hesapta yayın yok").font(.subheadline).foregroundStyle(.white).shadow(radius: 4)
                     nextChannelButton
                 }
-                .padding(.bottom, isStage ? stageBottom + 64 : 0)
             }
         }
         .contentShape(.rect)
@@ -772,7 +765,7 @@ struct LivePlayerView: View {
     @ViewBuilder
     private var status: some View {
         if isMissing {
-            placed(message("Kanal bulunamadı. Listeden kaldırılmış olabilir."))
+            message("Kanal bulunamadı. Listeden kaldırılmış olabilir.")
         } else {
             switch playback.phase {
             // Dikeyde orta bilgi çubuğunundur, dönen simge üst köşeye geçer.
@@ -787,18 +780,37 @@ struct LivePlayerView: View {
                 }
                 .allowsHitTesting(false)
             case .failed(let reason):
-                if !isOffAir { placed(message(reason)) }
+                if !isOffAir { message(reason) }
             case .playing, .paused:
                 EmptyView()
             }
         }
     }
 
-    /// Sahnede ortada liste durur, yazı altına iner.
-    private func placed(_ text: some View) -> some View {
-        text
-            .frame(maxHeight: isStage ? .infinity : nil, alignment: .bottom)
-            .padding(.bottom, isStage ? stageBottom + 40 : 0)
+    /// Sahne'de görüntü alttaki siyaha karışır, Mozaik'te programın adı görüntünün üstünde yazar.
+    @ViewBuilder
+    private var designedFoot: some View {
+        if design == .stage {
+            LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom).frame(height: 64).allowsHitTesting(false)
+        } else if design == .mosaic {
+            HStack(alignment: .bottom) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(programme?.title ?? channel.shownName).font(.headline)
+                    if let programme { Text("\(channel.shownName), \(programme.minutesLeft) dk kaldı").font(.caption) }
+                }
+                .lineLimit(1)
+                .shadow(color: .black, radius: 4)
+                Spacer()
+                FullScreenButton()
+                    .labelStyle(.iconOnly)
+                    .foregroundStyle(.black)
+                    .buttonStyle(.plain)
+                    .background(.white, in: .rect(cornerRadius: 12))
+            }
+            .foregroundStyle(.white)
+            .padding(12)
+            .background { LinearGradient(colors: [.clear, .black.opacity(0.7)], startPoint: .top, endPoint: .bottom).allowsHitTesting(false) }
+        }
     }
 
     private func message(_ text: String) -> some View {
@@ -812,7 +824,6 @@ struct LivePlayerView: View {
 
     /// Hata yazısı ortada durur, bilgi çubuğu üstüne binmez.
     private var showsInfo: Bool {
-        if isStage, isOffAir { return false }
         if case .failed = playback.phase { return isFullscreen }
         return isFullscreen || !isMissing
     }
@@ -939,13 +950,11 @@ struct LivePlayerView: View {
         }
         .foregroundStyle(.white)
         .padding(.vertical, !isFullscreen ? 8 : isUpright ? 56 : 12)
-        .padding(.top, stageTop)
-        .padding(.bottom, stageBottom)
         .padding(.horizontal, isUpright ? 14 : 60)
         .background {
             LinearGradient(
                 // Dikeyde bilgi çubuğu görüntünün yarısını tutar, yazılar okunsun diye zemini daha koyudur.
-                colors: fillsSpace
+                colors: isFullscreen
                     ? [.black.opacity(0.7), .clear, .clear, .black.opacity(0.7)] : [.black.opacity(0.6), .black.opacity(0.45), .black.opacity(0.8)],
                 startPoint: .top, endPoint: .bottom
             )
@@ -992,23 +1001,6 @@ struct LivePlayerView: View {
         let scene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first
         scene?.requestGeometryUpdate(.iOS(interfaceOrientations: orientations))
     }
-}
-
-/// Sahne tasarımında görüntünün üstüne binen parçaların yeri.
-struct StageSpace: Equatable {
-    var top: CGFloat = 0
-    var bottom: CGFloat = 0
-
-    /// Kategori düğmelerinin boyu.
-    static let chips: CGFloat = 48
-    /// Listenin üstünde ve altında görüntünün düğmelerine kalan yer.
-    static let controls: CGFloat = 56
-    static let info: CGFloat = 176
-}
-
-extension EnvironmentValues {
-    /// Liste, bütün sayfayı kaplayan görüntünün üstünde duruyor.
-    @Entry var isOverVideo = false
 }
 
 /// Yayını olmayan kanaldan birkaç saniye sonra sıradakine geçer.
