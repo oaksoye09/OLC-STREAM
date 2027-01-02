@@ -35,8 +35,7 @@ enum HomeRow: Hashable, Identifiable {
         /// Seçilen tasarım kutusuna sığmaz, öteki tasarımlarda en altta durur.
         var isLoose: Bool {
             switch self {
-            case .recentChannels: false
-            case .popular, .moviesOfToday, .seriesOfToday: true
+            case .recentChannels, .accounts: false
             default: isOptional
             }
         }

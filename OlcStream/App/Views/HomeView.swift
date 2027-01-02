@@ -36,6 +36,7 @@ struct HomeView: View {
         case recentChannels
         case search
         case popular([MediaItem])
+        case today(TitleShelf)
     }
 
     @Environment(AppModel.self) private var model
@@ -51,6 +52,9 @@ struct HomeView: View {
     @State private var rows: [TitleShelf.ID: [TitleInfo]] = [:]
     /// Aşağı çekilince artar ve bütün sıraları yeniden ister.
     @State private var refreshes = 0
+    /// Standart dışındaki tasarımlarda Popüler rafı.
+    @State private var popular: [MediaItem] = []
+    @AppStorage(HomeRow.accountLimitKey) private var accountLimit = 0
     @State private var showsSettings = false
     @State private var showsAccounts = false
     @State private var showsAddAccount = false
@@ -138,8 +142,8 @@ struct HomeView: View {
         NavigationStack(path: $path) {
             page
             .weatherOnTop()
-            .environment(\.colorScheme, isDark ? .dark : scheme)
-            .toolbarColorScheme(isDark ? .dark : nil, for: .navigationBar)
+            .environment(\.colorScheme, designScheme ?? scheme)
+            .toolbarColorScheme(designScheme, for: .navigationBar)
             .navigationTitle("Ana sayfa")
             .navigationBarTitleDisplayMode(.inline)
             // Düğmelerden yer kalmayınca "Ana..." diye kesiliyordu, adı alt çubukta da yazıyor.
@@ -153,6 +157,7 @@ struct HomeView: View {
                 switch page {
                 case .search: SearchEverywhere()
                 case .popular(let items): CategoryView(title: "Popüler", items: items)
+                case .today(let shelf): ShelfView(shelf: shelf)
                 case .library: CollectionView()
                 case .favorites(let kind):
                     CategoryView(title: favoritesTitle(kind), items: model.favorites.filter { $0.kind == kind })
@@ -196,7 +201,7 @@ struct HomeView: View {
         .modifier(MatchRefresh())
     }
 
-    private var isDark: Bool { design.isDark && !isSimple && !shownBlocks.isEmpty }
+    private var designScheme: ColorScheme? { isSimple || shownBlocks.isEmpty ? nil : design.scheme }
 
     /// Hesap yokken veya listeler gelirken Standart görünüm durumu yazar.
     @ViewBuilder
@@ -221,7 +226,28 @@ struct HomeView: View {
                 if design != .cover { ForEach(looseRows) { row(for: $0) } }
                 if hasAddons { addonRows }
             }
+            // Kapak'ta satırlar kendi içeriğini kendisi ister.
+            .task(id: BlockRequest(id: loadID, design: design, rows: shownRows, refresh: model.lastRefresh)) {
+                if design != .cover { await loadBlocks() }
+            }
         }
+    }
+
+    private struct BlockRequest: Equatable {
+        let id: String
+        let design: HomeDesign
+        let rows: [HomeRow]
+        let refresh: Date?
+    }
+
+    private func loadBlocks() async {
+        let shown = shownRows
+        if !model.isChildMode {
+            if shown.contains(.standard(.moviesOfToday)) { await load(.moviesOfToday) }
+            if shown.contains(.standard(.seriesOfToday)) { await load(.seriesOfToday) }
+        }
+        guard shown.contains(.standard(.popular)), !Task.isCancelled else { return }
+        if let found = await PopularHere.find(shelves.filter { $0.content == .popular }, model) { popular = found }
     }
 
     private var shownRows: [HomeRow] {
@@ -255,7 +281,23 @@ struct HomeView: View {
     }
 
     /// Boş olmayan raflar, seçilen sırayla.
-    private var shownBlocks: [HomeBlock] { shownRows.flatMap { blocks(of: $0) }.filter { !$0.items.isEmpty || !$0.platforms.isEmpty } }
+    private var shownBlocks: [HomeBlock] {
+        let blocks = shownRows.flatMap { blocks(of: $0) }.filter { $0.count > 0 }
+        // Listeler gelmeden yalnızca hesap kutusu görünmesin.
+        return blocks.contains { !$0.items.isEmpty || !$0.platforms.isEmpty } ? blocks : []
+    }
+
+    private func today(_ shelf: TitleShelf, id: String) -> [HomeBlock] {
+        guard !model.isChildMode else { return [] }
+        return [HomeBlock(id: id, title: shelf.title, titles: Array((rows[shelf.id] ?? []).prefix(10)), page: .today(shelf))]
+    }
+
+    private var accountBlock: HomeBlock {
+        let all = model.sources.filter { $0.kind == .xtream }
+        return HomeBlock(
+            id: HomeRow.standard(.accounts).id, title: "Hesap durumu",
+            accounts: accountLimit > 0 ? Array(all.prefix(accountLimit)) : all, refreshes: refreshes, open: { showsAccounts = true })
+    }
 
     private func blocks(of row: HomeRow) -> [HomeBlock] {
         switch row {
@@ -268,14 +310,17 @@ struct HomeView: View {
         case .standard(.newestMovies): [newest(.movie, id: row.id, title: "Yeni eklenen filmler")]
         case .standard(.newestSeries): [newest(.series, id: row.id, title: "Yeni eklenen diziler")]
         // Bölüm adı yalnızca Standart'ta ve Kapak'ta yazar, burada aynı diziler ikinci kez çıkardı.
-        case .standard(.newestEpisodes), .standard(.moviesOfToday), .standard(.seriesOfToday): []
+        case .standard(.newestEpisodes): []
+        case .standard(.moviesOfToday): today(.moviesOfToday, id: row.id)
+        case .standard(.seriesOfToday): today(.seriesOfToday, id: row.id)
+        case .standard(.popular): [HomeBlock(id: row.id, title: "Popüler", items: Array(popular.prefix(20)), page: .popular(popular))]
+        case .standard(.accounts): [accountBlock]
         case .standard(.recentChannels):
             [HomeBlock(id: row.id, title: "Son izlenen kanallar", items: recentChannels, page: .recentChannels)]
-        case .standard(.popular), .standard(.smartLists), .standard(.wishes), .standard(.reminders), .standard(.recentRadios),
-            .standard(.favoriteRadios), .standard(.accounts): []
+        case .standard(.smartLists), .standard(.wishes), .standard(.reminders), .standard(.recentRadios), .standard(.favoriteRadios): []
         case .standard(.genres):
             (model.catalog(of: .movie)?.genres ?? []).arranged(by: model.order(of: .groups, in: .movie), id: \.genre.rawValue).map {
-                HomeBlock(id: "tur-\($0.genre.rawValue)", title: $0.genre.rawValue, items: firstItems($0.items), page: .genre($0.genre))
+                HomeBlock(id: HomeBlock.genrePrefix + $0.genre.rawValue, title: $0.genre.rawValue, items: firstItems($0.items), page: .genre($0.genre))
             }
         case .category(let kind, let id):
             (model.catalog(of: kind)?.sections.first { $0.id == id }).map {

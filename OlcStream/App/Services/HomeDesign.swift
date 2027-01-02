@@ -37,6 +37,9 @@ enum HomeDesign: String, CaseIterable, Identifiable {
 
     /// Zemini hep koyu olan tasarımlarda yazılar açık renk kalır.
     var isDark: Bool { self == .cover || self == .page || self == .strip }
+
+    /// Pano açık renklidir, telefonun gece moduna uymaz.
+    var scheme: ColorScheme? { isDark ? .dark : self == .board ? .light : nil }
 }
 
 /// Ana sayfanın bir rafı, hangi tasarımla çizileceğinden bağımsız.
@@ -45,8 +48,22 @@ struct HomeBlock: Identifiable {
     let title: String
     var items: [MediaItem] = []
     var platforms: [Platform] = []
-    /// Rafın tamamı.
-    let page: HomeView.Page
+    /// Hesaplarda olmayabilir, sıra numarasıyla görünür.
+    var titles: [TitleInfo] = []
+    var accounts: [Source] = []
+    /// Aşağı çekilince artar, hesaplar yeniden sorulur.
+    var refreshes = 0
+    /// Rafın tamamı. Yoksa `open` çağrılır.
+    var page: HomeView.Page?
+    var open: (@MainActor () -> Void)?
+
+    var isGenre: Bool { id.hasPrefix(Self.genrePrefix) }
+    var count: Int { items.count + platforms.count + titles.count + accounts.count }
+    var isPosters: Bool { !titles.isEmpty || items.contains { $0.kind != .live } }
+    /// Pano'da boydan boya duran afişli raf.
+    var isWide: Bool { !isGenre && items.contains { $0.kind != .live } }
+
+    static let genrePrefix = "tur-"
 }
 
 /// Afişin genel rengi. Üstüne beyaz yazı gelebilsin diye koyultulur.
