@@ -27,14 +27,18 @@ struct OpeningScene: ViewModifier {
     @AppStorage(AppColor.alwaysDarkKey) private var alwaysDark = false
     @Environment(\.colorScheme) private var scheme
     @State private var isFinished = false
-    @State private var start = Date.now
+    @State private var clock = SceneClock()
+    /// Resimleri açılmış film, hazır olunca diskteki halinin yerine geçer.
+    @State private var film: OpeningFilm?
+    /// Ana sayfaya geçilirken sahne son karesinde durur, geçiş takılmaz.
+    @State private var isLeaving = false
 
     func body(content: Content) -> some View {
         content.overlay {
             if isEnabled, !isFinished, !reduceMotion {
-                TimelineView(.animation) { timeline in
-                    FamilyScene(sky: sky, isDay: isDay, icon: icon, time: timeline.date.timeIntervalSince(start),
-                        programme: Self.programme, newFilm: Self.newFilm, isStormy: weather.recentCode.map { (95...99).contains($0) } ?? false)
+                TimelineView(.animation(paused: isLeaving)) { timeline in
+                    FamilyScene(sky: sky, isDay: isDay, icon: icon, time: clock.time(at: timeline.date),
+                        programme: Self.programme, newFilm: film ?? Self.newFilm, isStormy: weather.recentCode.map { (95...99).contains($0) } ?? false)
                 }
                 .environment(\.colorScheme, alwaysDark ? .dark : scheme)
                 .ignoresSafeArea()
@@ -54,11 +58,11 @@ struct OpeningScene: ViewModifier {
                 }
                 .transition(.opacity)
                 .task {
-                    start = .now
                     weather.refreshIfAllowed()
-                    try? await Task.sleep(for: .seconds(Self.duration))
-                    finish()
+                    await play()
+                    if !Task.isCancelled { finish() }
                 }
+                .task { film = await Self.newFilm?.prepared() }
             }
         }
         .onAppear { if !isEnabled || reduceMotion { Self.isOver = true } }
@@ -83,9 +87,38 @@ struct OpeningScene: ViewModifier {
         weather.weather?.isDay ?? (7..<18).contains(Calendar.current.component(.hour, from: .now))
     }
 
+    /// Sahne bitene, sonra da alttaki sayfa kurulup telefon boşalana kadar bekler.
+    private func play() async {
+        let opening = ContinuousClock.now
+        while clock.elapsed < Self.duration, opening.duration(to: .now) < .seconds(5) {
+            guard (try? await Task.sleep(for: .seconds(0.03))) != nil else { return }
+        }
+        let end = ContinuousClock.now
+        var calm = 0
+        while calm < 3, end.duration(to: .now) < .seconds(0.7) {
+            let before = ContinuousClock.now
+            guard (try? await Task.sleep(for: .seconds(0.016))) != nil else { return }
+            calm = before.duration(to: .now) < .seconds(0.03) ? calm + 1 : 0
+        }
+    }
+
     private func finish() {
         Self.isOver = true
+        isLeaving = true
         withAnimation(.easeOut(duration: 0.35)) { isFinished = true }
+    }
+}
+
+/// Sahnenin saati. Telefon bir an meşgul olursa sahne ileri atlamaz, kaldığı yerden sürer.
+@MainActor
+private final class SceneClock {
+    private(set) var elapsed = 0.0
+    private var last: Date?
+
+    func time(at date: Date) -> Double {
+        if let last { elapsed += min(max(0, date.timeIntervalSince(last)), 1 / 30) }
+        last = date
+        return elapsed
     }
 }
 
