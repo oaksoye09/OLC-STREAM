@@ -12,6 +12,7 @@ struct ScreenDesigned: View {
     let openMultiScreen: (() -> Void)?
     let refresh: @MainActor () async -> Void
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.isOverVideo) private var isOverVideo
 
     private var isLive: Bool { items.first?.kind == .live }
     private var title: String { chips.first { $0.id == selected }?.title ?? "" }
@@ -26,7 +27,7 @@ struct ScreenDesigned: View {
                 page.id(selected)
             }
         }
-        .background { design.backdrop.ignoresSafeArea() }
+        .background { if !isOverVideo { design.backdrop.ignoresSafeArea() } }
         .environment(\.colorScheme, design.scheme ?? scheme)
         .foregroundStyle(Color.primary)
     }
@@ -130,17 +131,54 @@ private struct Numbered: Identifiable {
 
 // MARK: - Sahne
 
+/// Sayfayı kaplayan görüntünün sağında duran liste. Boş kalan yerde dokunuş görüntüye gider.
+struct StagePanel<Content: View>: View {
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        GeometryReader { space in
+            content
+                .background(.black.opacity(0.45))
+                .clipShape(.rect(cornerRadius: 24))
+                .frame(width: min(300, space.size.width * 0.56), height: max(120, space.size.height - StageSpace.controls - StageSpace.info))
+                .padding(.trailing, 10)
+                .frame(maxWidth: .infinity, alignment: .trailing)
+                .padding(.top, StageSpace.controls)
+        }
+    }
+}
+
 /// Açık kanalın resmi bulanık olarak arkayı kaplar, liste onun üstünde durur.
 private struct StageChannels: View {
     @Environment(\.channelHere) private var channelHere
     let items: [MediaItem]
     let refresh: @MainActor () async -> Void
 
+    @Environment(\.isOverVideo) private var isOverVideo
+
     var body: some View {
-        ScrollView {
-            LazyVStack(alignment: .leading, spacing: 2) {
-                ForEach(items) { item in StageRow(item: item, isOpen: item.id == channelHere) }
+        if isOverVideo {
+            StagePanel {
+                ScrollViewReader { proxy in
+                    ScrollView { rows.padding(8) }
+                        .refreshable { await refresh() }
+                        .onAppear { channelHere.map { proxy.scrollTo($0, anchor: .center) } }
+                }
             }
+        } else {
+            page
+        }
+    }
+
+    private var rows: some View {
+        LazyVStack(alignment: .leading, spacing: 2) {
+            ForEach(items) { item in StageRow(item: item, isOpen: item.id == channelHere, isNarrow: isOverVideo) }
+        }
+    }
+
+    private var page: some View {
+        ScrollView {
+            rows
             .padding(10)
             .background(.ultraThinMaterial, in: .rect(cornerRadius: 26))
             .padding(.horizontal, 12)
@@ -162,16 +200,20 @@ private struct StageChannels: View {
 private struct StageRow: View {
     let item: MediaItem
     let isOpen: Bool
+    let isNarrow: Bool
 
     var body: some View {
         MediaLink(item: item) {
-            HStack(spacing: 12) {
-                TilePicture(item: item).frame(width: 40, height: 40)
-                Text(item.shownName).font(.body.weight(isOpen ? .bold : .medium)).lineLimit(1)
+            HStack(spacing: isNarrow ? 8 : 12) {
+                TilePicture(item: item).frame(width: isNarrow ? 34 : 40, height: 40)
+                Text(item.shownName)
+                    .font((isNarrow ? Font.subheadline : .body).weight(isOpen ? .bold : .medium))
+                    .lineLimit(isNarrow ? 2 : 1)
+                    .multilineTextAlignment(.leading)
                 Spacer(minLength: 0)
             }
             .foregroundStyle(isOpen ? Color.black : Color.white)
-            .padding(.horizontal, 12)
+            .padding(.horizontal, isNarrow ? 8 : 12)
             .frame(minHeight: 50)
             .background(.white.opacity(isOpen ? 1 : 0), in: .capsule)
         }

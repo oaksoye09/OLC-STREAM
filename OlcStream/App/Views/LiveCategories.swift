@@ -16,6 +16,7 @@ struct LiveCategories: View {
     let arrange: () -> Void
     let openMultiScreen: () -> Void
     @AppStorage(ScreenDesign.storageKey) private var design = ScreenDesign.standard
+    @Environment(\.isOverVideo) private var isOverVideo
     @State private var chosen: String?
 
     private static var featuredID: String { "one-cikanlar" }
@@ -55,7 +56,8 @@ struct LiveCategories: View {
                 VStack(spacing: 0) {
                     ChipStrip(chips: chips, selected: selected, choose: { choose($0) }, arrange: arrange, openMultiScreen: openMultiScreen)
                     // Yenileme yalnızca listeye verilir, yoksa kategori sırası da aşağı çekilip yenileniyor.
-                    page(selected, group).refreshable { await model.load(.live) }
+                    let list = page(selected, group).refreshable { await model.load(.live) }
+                    if isOverVideo { StagePanel { list } } else { list }
                 }
             }
         }

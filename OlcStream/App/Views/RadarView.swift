@@ -10,8 +10,10 @@ struct RadarView: View {
     @State private var index = 0
     @State private var isPlaying = false
     @State private var failed = false
-    /// Son karede yakında yağış yok. Boş harita bozuk sanılmasın diye yazılır.
-    @State private var isDry = false
+    /// Son karede yakında yağış yok. Boş harita bozuk sanılmasın diye yazılır. Kare alınamadıysa boştur.
+    @State private var isDry: Bool?
+    @State private var showsNotes = true
+    @Environment(WeatherModel.self) private var model
 
     var body: some View {
         RadarMap(latitude: latitude, longitude: longitude, frames: frames, index: index)
@@ -27,15 +29,7 @@ struct RadarView: View {
                 }
             }
             .overlay(alignment: .top) {
-                if isDry {
-                    Label("Şu an yakınında yağış yok", systemImage: "checkmark.circle.fill")
-                        .font(.subheadline.weight(.semibold))
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 9)
-                        .background(.regularMaterial, in: .capsule)
-                        .padding(.top, 12)
-                        .allowsHitTesting(false)
-                }
+                if !failed { notes }
             }
             .safeAreaInset(edge: .bottom) { if !frames.isEmpty { controls } }
             .navigationTitle("Hava radarı")
@@ -48,6 +42,46 @@ struct RadarView: View {
                     index = isLast ? 0 : index + 1
                 }
             }
+    }
+
+    /// Dokununca yalnızca ilk satır kalır, harita açılır.
+    @ViewBuilder
+    private var notes: some View {
+        let all = RadarNote.list(weather: model.weather, details: model.details, isDry: isDry, time: { time($0) })
+        if !all.isEmpty {
+            Button { withAnimation(.snappy) { showsNotes.toggle() } } label: {
+                HStack(alignment: .top, spacing: 8) {
+                    VStack(alignment: .leading, spacing: 7) {
+                        ForEach(showsNotes ? all : Array(all.prefix(1))) { note in
+                            HStack(spacing: 8) {
+                                Image(systemName: note.symbol).foregroundStyle(note.isWarning ? Color.orange : .secondary).frame(width: 24)
+                                Text(note.text).multilineTextAlignment(.leading)
+                            }
+                        }
+                    }
+                    Spacer(minLength: 0)
+                    Image(systemName: showsNotes ? "chevron.up" : "chevron.down").font(.caption.bold()).foregroundStyle(.secondary).padding(.top, 3)
+                }
+                .font(.subheadline.weight(.medium))
+                .padding(.horizontal, 14)
+                .padding(.vertical, 11)
+                .background(.regularMaterial, in: .rect(cornerRadius: 20))
+                .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .padding(.horizontal, 12)
+            .padding(.top, 10)
+            .accessibilityHint(showsNotes ? "Kısaltır" : "Hepsini gösterir")
+        }
+    }
+
+    private func time(_ date: Date) -> String {
+        var calendar = Calendar.current
+        calendar.timeZone = model.details?.timeZone ?? .current
+        var style = Date.FormatStyle(date: .omitted, time: .shortened)
+        style.timeZone = calendar.timeZone
+        let isToday = calendar.isDate(date, inSameDayAs: .now)
+        return (isToday ? "" : "yarın ") + date.formatted(style)
     }
 
     private var controls: some View {
@@ -189,17 +223,18 @@ private actor RadarTiles {
     }()
 
     /// Kareler alınamazsa yağış yok denmez.
-    static func isDry(_ frame: WeatherRadar.Frame, latitude: Double, longitude: Double) async -> Bool {
+    static func isDry(_ frame: WeatherRadar.Frame, latitude: Double, longitude: Double) async -> Bool? {
         let tiles = WeatherRadar.Tile.around(latitude: latitude, longitude: longitude)
         for tile in tiles {
-            guard let url = frame.url(tile), let data = try? await shared.data(from: url), isEmpty(data) else { return false }
+            guard let url = frame.url(tile), let data = try? await shared.data(from: url), let isEmpty = isEmpty(data) else { return nil }
+            if !isEmpty { return false }
         }
-        return !tiles.isEmpty
+        return tiles.isEmpty ? nil : true
     }
 
     /// Küçültülmüş karede tek bir renkli nokta bile yağıştır.
-    private static func isEmpty(_ data: Data) -> Bool {
-        guard let picture = UIImage(data: data)?.cgImage else { return false }
+    private static func isEmpty(_ data: Data) -> Bool? {
+        guard let picture = UIImage(data: data)?.cgImage else { return nil }
         let side = 128
         var alpha = [UInt8](repeating: 0, count: side * side)
         let isDrawn = alpha.withUnsafeMutableBytes { space in
@@ -210,7 +245,7 @@ private actor RadarTiles {
             context.draw(picture, in: CGRect(x: 0, y: 0, width: side, height: side))
             return true
         }
-        return isDrawn && alpha.allSatisfy { $0 < 24 }
+        return isDrawn ? alpha.allSatisfy { $0 < 24 } : nil
     }
 
     func data(from url: URL) async throws -> Data {
