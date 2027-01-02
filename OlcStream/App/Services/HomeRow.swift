@@ -12,10 +12,12 @@ enum HomeRow: Hashable, Identifiable {
         case favoriteChannels = "favoriKanal"
         case favoriteMovies = "favoriFilm"
         case favoriteSeries = "favoriDizi"
+        case popular = "populer"
+        case moviesOfToday = "gununFilmleri"
+        case seriesOfToday = "gununDizileri"
         case genres = "turler"
         // Aşağıdakiler kapalı gelir, isteyen açar.
         case recentChannels = "sonKanal"
-        case popular = "populer"
         case smartLists = "akilliListe"
         case wishes = "beklenen"
         case reminders = "hatirlatici"
@@ -25,13 +27,19 @@ enum HomeRow: Hashable, Identifiable {
 
         var isOptional: Bool {
             switch self {
-            case .recentChannels, .popular, .smartLists, .wishes, .reminders, .recentRadios, .favoriteRadios, .accounts: true
+            case .recentChannels, .smartLists, .wishes, .reminders, .recentRadios, .favoriteRadios, .accounts: true
             default: false
             }
         }
 
         /// Seçilen tasarım kutusuna sığmaz, öteki tasarımlarda en altta durur.
-        var isLoose: Bool { isOptional && self != .recentChannels }
+        var isLoose: Bool {
+            switch self {
+            case .recentChannels: false
+            case .popular, .moviesOfToday, .seriesOfToday: true
+            default: isOptional
+            }
+        }
     }
 
     case standard(Standard)
@@ -109,7 +117,9 @@ extension HomeRow.Standard {
         case .newestEpisodes: "Yeni eklenen bölümler"
         case .genres: "Film türleri"
         case .recentChannels: "Son izlenen kanallar"
-        case .popular: "Kütüphanede popüler"
+        case .popular: "Popüler"
+        case .moviesOfToday: "Bugünün popüler filmleri"
+        case .seriesOfToday: "Bugünün popüler dizileri"
         case .smartLists: "Akıllı listeler"
         case .wishes: "Beklediklerin"
         case .reminders: "Hatırlatıcılar"
@@ -129,6 +139,7 @@ extension HomeRow.Standard {
         case .genres: "film"
         case .recentChannels: "tv"
         case .popular: "flame.fill"
+        case .moviesOfToday, .seriesOfToday: "list.number"
         case .smartLists: "wand.and.stars"
         case .wishes: "bell.badge.fill"
         case .reminders: "bell.fill"
@@ -143,6 +154,7 @@ extension HomeRow.Standard {
         case .continuing: "Yarım kalan filmler ve dizilerin sıradaki bölümü"
         case .recentChannels: "Son 10 kanal, üstündeki çarpıyla silinir"
         case .popular: "Şu an çok izlenenlerden hesabında bulunanlar"
+        case .moviesOfToday, .seriesOfToday: "Hesabında olmayanlar da görünür, olan oradan açılır"
         case .smartLists: "Film ve Dizi'de kurduğun listeler"
         case .wishes: "Gelince haber verilmesini istediğin film ve diziler"
         case .reminders: "Kurduğun program hatırlatmaları"

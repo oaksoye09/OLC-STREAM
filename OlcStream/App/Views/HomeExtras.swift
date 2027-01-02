@@ -78,7 +78,11 @@ struct PopularHere: View {
                 // `task` bağlanacak bir görünüm ister.
                 Color.clear.frame(height: 0)
             } else {
-                Shelf(title: "Kütüphanende popüler") { ForEach(items) { PosterCell(item: $0).posterWidth() } }
+                Shelf(title: "Popüler") {
+                    NavigationLink("Tümünü gör", value: HomeView.Page.popular(items))
+                } content: {
+                    ForEach(items.prefix(20)) { PosterCell(item: $0).posterWidth() }
+                }
             }
         }
         .task(id: Request(refreshes: refreshes, refresh: model.lastRefresh, hasLists: model.catalog(of: .movie) != nil)) { await load() }

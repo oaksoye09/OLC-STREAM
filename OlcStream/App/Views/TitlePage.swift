@@ -183,12 +183,23 @@ extension TitleInfo {
 /// Tanıtım sıralarındaki afiş.
 struct TitleCard: View {
     let title: TitleInfo
+    var number: Int?
 
     var body: some View {
         NavigationLink(value: title) {
             VStack(alignment: .leading, spacing: 4) {
                 TitlePoster(title: title)
                     .aspectRatio(2 / 3, contentMode: .fit)
+                    .overlay(alignment: .topLeading) {
+                        if let number {
+                            Text(number, format: .number)
+                                .font(.system(size: 46, weight: .black, design: .rounded))
+                                .foregroundStyle(.white)
+                                .shadow(color: .black.opacity(0.6), radius: 5)
+                                .padding(.leading, 10)
+                                .padding(.top, 4)
+                        }
+                    }
                     .cardShape()
                 Text(title.name).font(.subheadline).lineLimit(1).padding(.top, 4)
                 Text(title.year.map(String.init) ?? " ").font(.caption).foregroundStyle(.secondary)

@@ -17,6 +17,7 @@ struct TMDBClient: Sendable {
         var path = "discover/\(type)"
         switch content {
         case .popular: path = "\(type)/popular"
+        case .today: path = "trending/\(type)/day"
         case .topRated: path = "\(type)/top_rated"
         case .new(let year):
             query[kind == .series ? "first_air_date_year" : "primary_release_year"] = String(year)
