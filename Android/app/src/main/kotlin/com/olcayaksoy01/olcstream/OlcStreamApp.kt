@@ -110,6 +110,7 @@ class OlcStreamApp : Application(), SingletonImageLoader.Factory {
     /** Dil, adları sabit duran hiçbir tür okunmadan önce belli olmalıdır. */
     override fun attachBaseContext(base: Context) {
         super.attachBaseContext(base)
+        com.olcayaksoy01.olcstream.data.Preload.start()
         com.olcayaksoy01.olcstream.data.LanguageStore.start(this)
     }
 

@@ -1,5 +1,6 @@
 package com.olcayaksoy01.olcstream.player
 
+import com.olcayaksoy01.olcstream.R
 import com.olcayaksoy01.olcstream.core.AppLanguage
 
 import com.olcayaksoy01.olcstream.core.tr
@@ -7,6 +8,7 @@ import android.content.Context
 import com.olcayaksoy01.olcstream.isSmall
 import android.graphics.Typeface
 import android.os.Build
+import android.view.LayoutInflater
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import androidx.annotation.OptIn
@@ -133,8 +135,7 @@ class ExoEngine(private val context: Context, private val listener: Engine.Liste
 
     override fun attach(container: FrameLayout) {
         detach()
-        view = PlayerView(context).apply {
-            useController = false
+        view = (LayoutInflater.from(context).inflate(R.layout.player_bare, container, false) as PlayerView).apply {
             setShutterBackgroundColor(android.graphics.Color.BLACK)
             player = this@ExoEngine.player
             options.subtitle.let { style ->
