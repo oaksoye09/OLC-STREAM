@@ -8,6 +8,9 @@ import Testing
         #expect(OffAir.isNotice(["Bu kanalda yayın yapılmıyor"]))
         #expect(OffAir.isNotice(["Your subscription has expired"]))
         #expect(OffAir.isNotice(["Too many connections"]))
+        #expect(OffAir.isNotice([
+            "E-752", "Yayın şu anda kapalı", "Bu kanalda şu anda yayın yok. Birkaç dakika sonra tekrar deneyin ya da başka bir", "kanal seçin.", "WEB Sitemiz",
+        ]))
         #expect(!OffAir.isNotice(["Canlı yayın", "Bağlantı: Ankara"]))
     }
 
