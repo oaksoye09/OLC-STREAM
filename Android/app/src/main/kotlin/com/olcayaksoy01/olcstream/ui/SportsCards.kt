@@ -1,8 +1,4 @@
 package com.olcayaksoy01.olcstream.ui
-
-import com.olcayaksoy01.olcstream.core.AppLanguage
-
-import com.olcayaksoy01.olcstream.core.tr
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
@@ -14,6 +10,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -66,6 +63,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.olcayaksoy01.olcstream.OlcStreamApp
+import com.olcayaksoy01.olcstream.core.AppLanguage
 import com.olcayaksoy01.olcstream.core.MediaItem
 import com.olcayaksoy01.olcstream.core.MediaKind
 import com.olcayaksoy01.olcstream.core.SportsKind
@@ -73,6 +71,7 @@ import com.olcayaksoy01.olcstream.core.SportsLeague
 import com.olcayaksoy01.olcstream.core.SportsMatch
 import com.olcayaksoy01.olcstream.core.SportsMatch.State
 import com.olcayaksoy01.olcstream.core.SportsTeam
+import com.olcayaksoy01.olcstream.core.tr
 import com.olcayaksoy01.olcstream.data.PhoneCalendar
 import com.olcayaksoy01.olcstream.data.SportsState
 import com.olcayaksoy01.olcstream.data.shownName
@@ -138,8 +137,10 @@ fun SportsScreen(app: OlcStreamApp, navigator: Navigator) {
                     }
                 }
             }
-            if (lists.own.isNotEmpty()) row("benim", null, lists.own) { match -> Tile(app, navigator, state, match, 250.dp) { BigCard(state, match) } }
-            else if (state.teams.isEmpty()) part("sec") {
+            // Üstteki satır boşken de durur: sonradan eklenirse liste eskisine tutunur, sayfa aşağı kaymış görünür.
+            if (lists.own.isEmpty() && state.teams.isNotEmpty()) part("ust") { Spacer(Modifier.height(1.dp)) }
+            if (lists.own.isNotEmpty()) row("ust", null, lists.own) { match -> Tile(app, navigator, state, match, 250.dp) { BigCard(state, match) } }
+            else if (state.teams.isEmpty()) part("ust") {
                 FramedCard(Modifier.padding(horizontal = 16.dp), onClick = { navigator.open(Page.SportsSettings) }, first = true) {
                     Icon(Icons.Rounded.SportsSoccer, null, Modifier.size(36.dp), MaterialTheme.colorScheme.primary)
                     Column { Text(tr("Favori takımını seç"), fontWeight = FontWeight.Bold); Small(tr("Sıradaki maçları ve son sonuçları burada görünür.")) }

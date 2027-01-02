@@ -200,7 +200,7 @@ fun HomeScreen(app: OlcStreamApp, navigator: Navigator) {
             for ((id, message) in problems) item("sorun$id") {
                 FramedCard(Modifier.padding(horizontal = 16.dp), onClick = { navigator.open(Page.AccountInfo(id)) }) {
                     Column {
-                        Text("${library.account(id)?.name ?: tr("Hesap")} yenilenemedi", fontSize = 15.sp)
+                        Text(tr("{1} yenilenemedi", library.account(id)?.name ?: tr("Hesap")), fontSize = 15.sp)
                         Text(message, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }

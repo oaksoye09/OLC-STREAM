@@ -450,7 +450,7 @@ fun NewContentSheet(app: OlcStreamApp, navigator: Navigator) {
         CompositionLocalProvider(LocalPageFocus provides focus) {
             Column(Modifier.fillMaxWidth().padding(bottom = 24.dp), Arrangement.spacedBy(12.dp), Alignment.CenterHorizontally) {
                 Text(tr("{1} yeni içerik eklendi", found.films + found.series), fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                Hint(listOfNotNull("${found.films} film".takeIf { found.films > 0 }, "${found.series} dizi".takeIf { found.series > 0 }).joinToString())
+                Hint(listOfNotNull(tr("{1} film", found.films).takeIf { found.films > 0 }, tr("{1} dizi", found.series).takeIf { found.series > 0 }).joinToString())
                 LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     items(found.items, key = { it.id }) { item -> Poster(item, Modifier.width(128.dp), first = item.id == found.items.first().id) { close(); navigator.open(item) } }
                 }

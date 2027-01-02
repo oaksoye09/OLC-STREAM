@@ -554,5 +554,8 @@
 "şarkı": "song",
 "“{1}” hesaplarında bulunamadı.": "“{1}” was not found in your accounts.",
 "− 1 saat": "− 1 hour",
-"− 6 saat": "− 6 hours"
+"− 6 saat": "− 6 hours",
+"{1} yenilenemedi": "{1} could not be refreshed",
+"{1} film": "{1} films",
+"{1} dizi": "{1} series"
 }
