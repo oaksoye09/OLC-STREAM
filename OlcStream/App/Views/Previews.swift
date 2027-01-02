@@ -86,6 +86,9 @@ struct SilentChannel: View {
     var onFailure: () -> Void = {}
     @State private var player = AVPlayer()
     @State private var embedded: VLCPlayback?
+    @State private var embeddedURL: URL?
+    @State private var sound: Bool?
+    @State private var reopening: Task<Void, Never>?
     /// iPhone'un oynatıcısının açamadığı sunucular. Sonraki kanalları beklemeden VLC ile başlar.
     @MainActor private static var embeddedHosts: Set<String> = []
 
@@ -102,7 +105,7 @@ struct SilentChannel: View {
                 guard (try? await Task.sleep(for: .seconds(3))) != nil else { return }
             }
             if skipsOffAir, OffAirScreen.isKnown(item.id) { return fail() }
-            if hasSound { await PreviewSound.activateQuietly() }
+            if isAudible { await PreviewSound.activateQuietly() }
             if Task.isCancelled { return }
             for attempt in 0..<2 {
                 // Sunucunun eski bağlantıyı bırakması beklenir, çoğu hesap tek bağlantıya izin verir.
@@ -111,6 +114,7 @@ struct SilentChannel: View {
                     FloatingTour.shared.offer(embedded == nil ? player : nil, id: item.id)
                     NotificationCenter.default.post(name: .previewStarted, object: item.id)
                     onReady()
+                    if isAudible { await reopenWithSound() }
                     if skipsOffAir { await watchOffAir() }
                     return
                 }
@@ -119,7 +123,11 @@ struct SilentChannel: View {
             }
             fail()
         }
-        .onDisappear(perform: close)
+        .onChange(of: hasSound) { _, isOn in soundChanged(to: isOn) }
+        .onDisappear {
+            reopening?.cancel()
+            close()
+        }
     }
 
     private func fail() {
@@ -169,8 +177,8 @@ struct SilentChannel: View {
             let stream = StreamIdentity.item(url: url)
             stream.preferredForwardBufferDuration = 1
             // Küçük görüntü için en düşük kalite yeter, mobil internet harcanmaz.
-            stream.preferredPeakBitRate = hasSound ? 4_000_000 : 1_500_000
-            player.isMuted = !hasSound
+            stream.preferredPeakBitRate = isAudible ? 4_000_000 : 1_500_000
+            player.isMuted = !isAudible
             player.replaceCurrentItem(with: stream)
             // Tampon dolmadan ilk kareyle başlar.
             player.playImmediately(atRate: 1)
@@ -179,13 +187,52 @@ struct SilentChannel: View {
             player.replaceCurrentItem(with: nil)
             guard (try? await Task.sleep(for: .milliseconds(400))) != nil else { return false }
         }
-        let playback = VLCPlayback(url: model.rawLiveURL(for: item) ?? url, opensFast: true, buffer: 0, isSilent: !hasSound, caching: 300)
+        let playback = VLCPlayback(url: model.rawLiveURL(for: item) ?? url, opensFast: true, buffer: 0, isSilent: !isAudible, caching: 300)
         embedded = playback
+        embeddedURL = model.rawLiveURL(for: item) ?? url
         playback.play()
         guard await waits(8, for: { playback.time > 0 }, orUntil: { playback.phase == .failed || playback.phase == .ended })
         else { return false }
         if triesSystem { Self.embeddedHosts.insert(host) }
         return true
+    }
+
+    /// Yayın açılırken düğmeye basıldıysa son istenen geçerlidir.
+    private var isAudible: Bool { sound ?? hasSound }
+
+    /// Yayın sürerken yalnızca sesi değişir. Yeniden bağlanmak, tek bağlantılı hesapta görüntüyü düşürüyordu.
+    private func soundChanged(to isOn: Bool) {
+        sound = isOn
+        player.isMuted = !isOn
+        player.currentItem?.preferredPeakBitRate = isOn ? 4_000_000 : 1_500_000
+        embedded?.isMuted = !isOn
+        // Yeniden açılma sürüyorsa yarıda kesilmez, son istenen ses ona da uygulanır.
+        guard isOn, reopening == nil else { return }
+        reopening = Task {
+            await PreviewSound.activateQuietly()
+            await reopenWithSound()
+            reopening = nil
+        }
+    }
+
+    /// VLC sessiz açıldıysa sesi sonradan gelmez: eski bağlantı bırakılır, aynı yayın sesiyle açılır.
+    private func reopenWithSound() async {
+        guard !Task.isCancelled, let old = embedded, old.isSilent, old.time > 0, let url = embeddedURL else { return }
+        old.stop()
+        embedded = nil
+        guard (try? await Task.sleep(for: .seconds(1))) != nil else { return }
+        let playback = VLCPlayback(url: url, opensFast: true, buffer: 0, isSilent: false, caching: 400)
+        playback.isMuted = !isAudible
+        embedded = playback
+        playback.play()
+        let hasFailed = { playback.phase == .failed || playback.phase == .ended }
+        let isOpen = await waits(10, for: { playback.time > 0 }, orUntil: hasFailed)
+        guard !Task.isCancelled else { return }
+        if isOpen {
+            NotificationCenter.default.post(name: .previewStarted, object: item.id)
+        } else {
+            NotificationCenter.default.post(name: .channelPreviewFailed, object: item.id)
+        }
     }
 
     private func waits(_ seconds: Int, for isReady: () -> Bool, orUntil hasFailed: () -> Bool) async -> Bool {

@@ -648,7 +648,7 @@ private struct TitleMixCard: View {
             .aspectRatio(16 / 9, contentMode: .fit)
             .overlay { Artwork(item: item).blur(radius: 24).opacity(0.6) }
             .overlay { Artwork(item: item).aspectRatio(2 / 3, contentMode: .fit).padding(.vertical, 10) }
-            .overlay { if isPlaying { TitlePreview(item: item, hasSound: hasSound).id("\(item.id)-\(hasSound)").allowsHitTesting(false).accessibilityHidden(true) } }
+            .overlay { if isPlaying { TitlePreview(item: item, hasSound: hasSound).id(item.id).allowsHitTesting(false).accessibilityHidden(true) } }
             .overlay { LinearGradient(colors: [.clear, .black.opacity(0.85)], startPoint: .center, endPoint: .bottom) }
             .overlay(alignment: .bottomLeading) {
                 HStack {
@@ -682,6 +682,9 @@ struct TitlePreview: View {
     var onFailure: () -> Void = {}
     @State private var player = AVPlayer()
     @State private var embedded: VLCPlayback?
+    @State private var embeddedURL: URL?
+    @State private var sound: Bool?
+    @State private var reopening: Task<Void, Never>?
     /// iPhone'un oynatıcısının açamadığı sunucular, dosya türüne göre. Sonraki filmler beklemeden VLC ile başlar.
     @MainActor private static var embeddedHosts: Set<String> = []
     /// Başlıkların kalınan saniyesi. Başka sekmeden dönünce aynı bölüm baştan oynamasın diye uygulama açıkken tutulur.
@@ -699,7 +702,7 @@ struct TitlePreview: View {
                 guard (try? await Task.sleep(for: PreviewSound.settling)) != nil else { return }
                 if await PreviewSound.isOtherPlaying() { return }
             }
-            if hasSound { await PreviewSound.activateQuietly() }
+            if isAudible { await PreviewSound.activateQuietly() }
             if Task.isCancelled { return }
             let start = ContinuousClock.now
             for copy in copies {
@@ -709,7 +712,9 @@ struct TitlePreview: View {
                     hasStarted = true
                     FloatingTour.shared.offer(embedded == nil ? player : nil, id: item.id)
                     NotificationCenter.default.post(name: .previewStarted, object: item.id)
-                    return onReady()
+                    onReady()
+                    if isAudible { await reopenWithSound() }
+                    return
                 }
                 close()
                 if Task.isCancelled { return }
@@ -726,7 +731,11 @@ struct TitlePreview: View {
         .onChange(of: embedded?.phase == .ended) { _, hasEnded in
             if hasEnded { NotificationCenter.default.post(name: .channelPreviewFailed, object: item.id) }
         }
-        .onDisappear(perform: close)
+        .onChange(of: hasSound) { _, isOn in soundChanged(to: isOn) }
+        .onDisappear {
+            reopening?.cancel()
+            close()
+        }
     }
 
     /// Kalınan yer, yoksa jeneriği geçen bir yer.
@@ -766,8 +775,8 @@ struct TitlePreview: View {
         let triesSystem = !PlaybackSupport.needsEmbeddedPlayer(url) && !Self.embeddedHosts.contains(host)
         if triesSystem {
             let stream = StreamIdentity.item(url: url)
-            stream.preferredPeakBitRate = hasSound ? 4_000_000 : 1_500_000
-            player.isMuted = !hasSound
+            stream.preferredPeakBitRate = isAudible ? 4_000_000 : 1_500_000
+            player.isMuted = !isAudible
             player.replaceCurrentItem(with: stream)
             player.playImmediately(atRate: 1)
             if await waits(5, for: { stream.presentationSize != .zero }, orUntil: { stream.status == .failed }) {
@@ -781,8 +790,9 @@ struct TitlePreview: View {
             player.replaceCurrentItem(with: nil)
             guard (try? await Task.sleep(for: .milliseconds(400))) != nil else { return false }
         }
-        let playback = VLCPlayback(url: url, opensFast: true, buffer: 0, isSilent: !hasSound, caching: 400)
+        let playback = VLCPlayback(url: url, opensFast: true, buffer: 0, isSilent: !isAudible, caching: 400)
         embedded = playback
+        embeddedURL = url
         playback.play()
         let hasFailed = { playback.phase == .failed || playback.phase == .ended }
         guard await waits(8, for: { playback.time > 0 && playback.length > 0 }, orUntil: hasFailed) else {
@@ -791,6 +801,45 @@ struct TitlePreview: View {
         if triesSystem { Self.embeddedHosts.insert(host) }
         playback.seek(to: start(in: playback.length))
         return true
+    }
+
+    /// Yayın açılırken düğmeye basıldıysa son istenen geçerlidir.
+    private var isAudible: Bool { sound ?? hasSound }
+
+    /// Yayın sürerken yalnızca sesi değişir. Yeniden bağlanmak, tek bağlantılı hesapta görüntüyü düşürüyordu.
+    private func soundChanged(to isOn: Bool) {
+        sound = isOn
+        player.isMuted = !isOn
+        player.currentItem?.preferredPeakBitRate = isOn ? 4_000_000 : 1_500_000
+        embedded?.isMuted = !isOn
+        // Yeniden açılma sürüyorsa yarıda kesilmez, son istenen ses ona da uygulanır.
+        guard isOn, reopening == nil else { return }
+        reopening = Task {
+            await PreviewSound.activateQuietly()
+            await reopenWithSound()
+            reopening = nil
+        }
+    }
+
+    /// VLC sessiz açıldıysa sesi sonradan gelmez: eski bağlantı bırakılır, aynı yayın sesiyle açılır.
+    private func reopenWithSound() async {
+        guard !Task.isCancelled, let old = embedded, old.isSilent, old.time > 0, let url = embeddedURL else { return }
+        let place = old.time
+        old.stop()
+        embedded = nil
+        guard (try? await Task.sleep(for: .seconds(1))) != nil else { return }
+        let playback = VLCPlayback(url: url, opensFast: true, buffer: 0, isSilent: false, caching: 400)
+        playback.isMuted = !isAudible
+        embedded = playback
+        playback.play()
+        let hasFailed = { playback.phase == .failed || playback.phase == .ended }
+        let isOpen = await waits(10, for: { playback.time > 0 && playback.length > 0 }, orUntil: hasFailed)
+        guard !Task.isCancelled else { return }
+        if isOpen {
+            playback.seek(to: place)
+        } else {
+            NotificationCenter.default.post(name: .channelPreviewFailed, object: item.id)
+        }
     }
 
     private func waits(_ seconds: Int, for isReady: () -> Bool, orUntil hasFailed: () -> Bool) async -> Bool {
