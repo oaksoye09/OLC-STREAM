@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 import Observation
 import StreamCore
@@ -50,8 +51,23 @@ final class CustomGuide {
         guard !addresses.contains(text) else { return tr("Bu adres zaten ekli.") }
         addresses.append(text)
         let isSaved = save()
-        await refresh()
+        await fetchNew()
         return isSaved ? nil : tr("Adres kaydedilemedi, uygulama kapanınca silinir.")
+    }
+
+    func contains(_ country: GuideCountry) -> Bool { country.addresses.allSatisfy(addresses.contains) }
+
+    /// Ülkenin hazır akışını ekler veya çıkarır.
+    func set(_ country: GuideCountry, isOn: Bool) async {
+        let known = country.addresses
+        if isOn {
+            let new = known.filter { !addresses.contains($0) }
+            addresses.insert(contentsOf: new, at: country.isTurkish ? 0 : addresses.count)
+            save()
+            await fetchNew()
+        } else {
+            remove(at: IndexSet(addresses.indices.filter { known.contains(addresses[$0]) }))
+        }
     }
 
     func remove(at offsets: IndexSet) {
@@ -83,10 +99,22 @@ final class CustomGuide {
 
     func refresh() async {
         // Süren indirme yeni eklenen adresi bilmeyebilir, bitince bir kez daha bakılır.
-        if let loading { await loading.value }
-        guard !addresses.isEmpty, loading == nil else { return }
+        while let loading { await loading.value }
+        await load(addresses, isFull: true)
+    }
+
+    /// Yalnızca yeni eklenenleri indirir, ötekiler baştan inmez.
+    private func fetchNew() async {
+        while let loading { await loading.value }
+        if !hasRead, lastUpdate != nil { await readSaved() }
+        while let loading { await loading.value }
+        await load(addresses.filter { guides[$0] == nil }, isFull: false)
+    }
+
+    private func load(_ wanted: [String], isFull: Bool) async {
+        guard !wanted.isEmpty else { return }
         let task = Task {
-            await downloadAll()
+            await download(wanted, isFull: isFull)
             loading = nil
         }
         loading = task
@@ -120,21 +148,27 @@ final class CustomGuide {
             UserDefaults.standard.removeObject(forKey: Self.dateKey)
             return
         }
-        // Dosyada adresin kendisi değil sırası yazar.
-        for (index, address) in addresses.enumerated() {
-            guard let guide = saved[String(index)] else { continue }
+        for address in addresses {
+            guard let guide = saved[Self.mark(of: address)] else { continue }
             guides[address] = guide
             channelCounts[address] = guide.channelCount
         }
+        // Eski sürümün dosyası veya yarım kalmış bir liste: eksikler yeniden indirilir.
+        if guides.count < addresses.count { UserDefaults.standard.removeObject(forKey: Self.dateKey) }
     }
 
-    private func downloadAll() async {
+    /// Dosyada adresin kendisi değil özeti yazar, adreste parola olabilir.
+    private static func mark(of address: String) -> String {
+        SHA256.hash(data: Data(address.utf8)).map { String(format: "%02x", $0) }.joined()
+    }
+
+    private func download(_ wanted: [String], isFull: Bool) async {
         isLoading = true
         defer { isLoading = false }
         hasRead = true
         var isAnyLoaded = false
-        for address in addresses {
-            guard let url = URL(string: address) else { continue }
+        for address in wanted {
+            guard addresses.contains(address), let url = URL(string: address) else { continue }
             do {
                 let guide = try await Self.download(url, http: http)
                 // İndirilirken silinmiş olabilir.
@@ -143,6 +177,8 @@ final class CustomGuide {
                 channelCounts[address] = guide.channelCount
                 failures[address] = nil
                 isAnyLoaded = true
+            } catch is TooLarge {
+                failures[address] = tr("Bu dosya telefon için çok büyük. Ülke seç'ten ülkeleri tek tek aç.")
             } catch {
                 failures[address] = tr("Yayın akışı alınamadı. \(error.userMessage)")
             }
@@ -152,15 +188,19 @@ final class CustomGuide {
             return
         }
         lastFailure = nil
-        UserDefaults.standard.set(Date.now, forKey: Self.dateKey)
+        if isFull || lastUpdate == nil { UserDefaults.standard.set(Date.now, forKey: Self.dateKey) }
         var saved: [String: ProgrammeGuide] = [:]
-        for (index, address) in addresses.enumerated() { saved[String(index)] = guides[address] }
+        for address in addresses { saved[Self.mark(of: address)] = guides[address] }
         await Self.write(saved, to: Self.file)
     }
+
+    /// Bütün dünyanın akışı tek dosyada birkaç GB'a açılır, bellek dolunca telefon uygulamayı kapatır.
+    private struct TooLarge: Error {}
 
     @concurrent
     private nonisolated static func download(_ url: URL, http: URLSessionFetcher) async throws -> ProgrammeGuide {
         var xml = try await http.data(for: HTTPRequest(url: url))
+        guard xml.count < (xml.gzipBody == nil ? 250_000_000 : 30_000_000) else { throw TooLarge() }
         if let body = xml.gzipBody { xml = try (body as NSData).decompressed(using: .zlib) as Data }
         return try ProgrammeGuide(xmltv: xml, window: DateInterval(start: .now - 2 * 60 * 60, duration: 50 * 60 * 60))
     }
