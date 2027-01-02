@@ -1,19 +1,23 @@
 package com.olcayaksoy01.olcstream.ui
-
 import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.olcayaksoy01.olcstream.core.AppLanguage
-import com.olcayaksoy01.olcstream.core.tr
 import com.olcayaksoy01.olcstream.core.MediaItem
 import com.olcayaksoy01.olcstream.core.MediaKind
+import com.olcayaksoy01.olcstream.core.tr
 
 /** Tek bir içeriğin türü. Sekmenin adı Türkçede aynı, öteki dillerde çoğuldur. */
 fun kindOf(item: MediaItem) = if (AppLanguage.current == AppLanguage.Turkish) { if (item.kind == MediaKind.Movie) "Film" else "Dizi" }
@@ -29,6 +33,16 @@ fun ReturnsToTop(navigator: Navigator, list: LazyListState) {
         navigator.isAtTop = own
         onDispose { if (navigator.isAtTop === own) navigator.isAtTop = { true } }
     }
+}
+
+/** Yana kayan satır. Sayfa başa dönünce o da başa döner, o sırada ekranda olmayan satır görünürken döner. */
+@Composable
+fun returningRow(navigator: Navigator): LazyListState {
+    val row = rememberLazyListState()
+    val taps = navigator.topTaps
+    var seen by rememberSaveable { mutableIntStateOf(taps) }
+    LaunchedEffect(taps) { if (seen != taps) { seen = taps; row.scrollToItem(0) } }
+    return row
 }
 
 /** Satırların arası. Listenin kendi aralığından farkı: içi boş çıkan satırın altında boşluk kalmaz. */

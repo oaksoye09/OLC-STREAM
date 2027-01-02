@@ -134,7 +134,7 @@ fun SportsScreen(app: OlcStreamApp, navigator: Navigator) {
                 part(key) {
                     Column {
                         if (title != null) ShelfTitle(title)
-                        LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) { items(matches, { it.id }) { tile(it) } }
+                        LazyRow(state = returningRow(navigator), contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) { items(matches, { it.id }) { tile(it) } }
                     }
                 }
             }
@@ -150,7 +150,7 @@ fun SportsScreen(app: OlcStreamApp, navigator: Navigator) {
             part("takimlar") {
                 Column {
                     ShelfTitle(tr("Favori takımlar"))
-                    LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    LazyRow(state = returningRow(navigator), contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         item { TeamCircle(tr("Takım ekle"), { navigator.open(Page.SportsSettings) }, first = lists.own.isEmpty() && state.teams.isNotEmpty()) { Icon(Icons.Rounded.Add, null, tint = MaterialTheme.colorScheme.primary) } }
                         items(state.teams, { it.id }) { team -> TeamCircle(team.name, { navigator.open(Page.Matches(team = team)) }) { Badge(team.badge, 46) } }
                     }
@@ -160,7 +160,7 @@ fun SportsScreen(app: OlcStreamApp, navigator: Navigator) {
             part("dal") {
                 Column {
                     ShelfTitle(tr("Spora göre göz at"))
-                    LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    LazyRow(state = returningRow(navigator), contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         item { FilterChip(false, { navigator.open(Page.Leagues) }, { Text(tr("Sporlar ve ligler")) }, Modifier.tvFocus(ChipShape)) }
                         item { FilterChip(kind == null, { kind = null }, { Text(tr("Hepsi")) }, Modifier.tvFocus(ChipShape)) }
                         items(kinds) { chip ->
@@ -180,7 +180,7 @@ fun SportsScreen(app: OlcStreamApp, navigator: Navigator) {
             part("lig") {
                 Column {
                     ShelfTitle(tr("Lige göre göz at"))
-                    LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    LazyRow(state = returningRow(navigator), contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         items(state.leagues.mapNotNull(SportsLeague::known), { it.id }) { league ->
                             Row(Modifier.tap(CircleShape) { navigator.open(Page.Matches(league)) }.background(league.kind.color, CircleShape).height(40.dp).padding(horizontal = 14.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
                                 Icon(league.kind.icon, null, Modifier.size(18.dp), Color.White)
