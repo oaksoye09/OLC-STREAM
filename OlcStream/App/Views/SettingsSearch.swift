@@ -123,7 +123,7 @@ private enum SettingsPage: CaseIterable {
                 tr("Oynatıcı"), tr("Oynatıcı düğmeleri"), tr("Jeneriği / özeti atla düğmesi"), tr("Sonraki bölüm"), tr("Sessizde otomatik altyazı"), tr("Küçük pencere (PiP)"),
                 tr("Ekran kilitliyken ses"), tr("Atlama süresi"), tr("Oynatıcıyı yatay başlat"), tr("Ses dili"), tr("Türler menüsü"), tr("Film bilgi barı"), tr("Canlı TV açılışı"),
                 tr("Kanalı kendiliğinden başlat"), tr("Ön izleme"), tr("Ön izlemelerin sesi"), tr("Başlangıç tamponu (buffer)"), tr("Oynatma kararlılığı"), tr("Temiz kanal açılışı"),
-                tr("Canlı yayın akış formatı"), tr("Video kod çözücü"), tr("Deinterlace filtresi"), tr("EPG vurgu rengi"), tr("Açılış animasyonu"), tr("Olc Enhance görüntü iyileştirme"),
+                tr("Canlı yayın akış formatı"), tr("Video kod çözücü"), tr("Deinterlace filtresi"), tr("EPG vurgu rengi"), tr("Ülke seç"), tr("Kendi yayın akışların"), tr("Açılış animasyonu"), tr("Olc Enhance görüntü iyileştirme"),
             ]
         case .clock: [tr("Saati göster"), tr("Tarihi göster"), tr("Hava durumunu göster"), tr("İzlerken yeri"), tr("Hava kaynağı"), tr("Bağlantı bilgisini göster"), tr("Bağlantı bilgisi konumu")]
         case .subtitles: [tr("Yazı boyutu"), tr("Yazı rengi"), tr("Yazı tipi"), tr("Harf kenarı"), tr("Konum"), tr("Altyazıyı sesli oku"), tr("Altyazı")]

@@ -120,6 +120,7 @@ jobs:
             done
           done
           limit 60 xcrun simctl launch --terminate-running-process "$device" com.olcayaksoy01.OlcStream -uygulamaDili tr -AppleLanguages "(tr)" -ekran ana-ayar && sleep 6 && limit 30 xcrun simctl io "$device" screenshot deneme/ana-ayar.png || true
+          limit 60 xcrun simctl launch --terminate-running-process "$device" com.olcayaksoy01.OlcStream -uygulamaDili tr -AppleLanguages "(tr)" -ekran akis-ulke && sleep 6 && limit 30 xcrun simctl io "$device" screenshot deneme/akis-ulke.png || true
           limit 60 xcrun simctl launch --terminate-running-process "$device" com.olcayaksoy01.OlcStream -uygulamaDili tr -AppleLanguages "(tr)" -ekran hava-radar && sleep 15 && limit 30 xcrun simctl io "$device" screenshot deneme/hava-radar.png || true
           for design in sahne dergi zaman masa mozaik; do
             for screen in canli film; do

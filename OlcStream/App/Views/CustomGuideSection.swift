@@ -10,6 +10,7 @@ struct CustomGuideSection: View {
 
     var body: some View {
         Section {
+            NavigationLink { GuideCountryPage() } label: { Text(tr("Ülke seç")) }
             ForEach(guide.addresses, id: \.self) { address in
                 row(address)
                     .swipeActions(edge: .leading) {
@@ -52,7 +53,7 @@ struct CustomGuideSection: View {
     private func row(_ address: String) -> some View {
         let url = URL(string: address)
         return VStack(alignment: .leading, spacing: 3) {
-            Text(url?.host ?? tr("Adres")).lineLimit(1)
+            Text(GuideCountry.of(address).map { "\($0.symbol) \($0.name)" } ?? url?.host ?? tr("Adres")).lineLimit(1)
             if let file = url?.lastPathComponent, file.count > 1 { Text(file).font(.caption).foregroundStyle(.secondary).lineLimit(1) }
             if let failure = guide.failures[address] {
                 Text(failure).font(.caption).foregroundStyle(.red)
