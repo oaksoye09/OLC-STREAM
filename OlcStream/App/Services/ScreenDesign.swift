@@ -44,3 +44,13 @@ enum ScreenDesign: String, CaseIterable, Identifiable {
         }
     }
 }
+
+/// Canlı, Film ve Dizi'nin ilk sayfası: seçilen ekran tasarımı ya da sade klasör kutuları.
+enum Interface: String, CaseIterable, Identifiable {
+    case modern = "yeni"
+    case classic = "klasik"
+
+    static let storageKey = "arayuz"
+    var id: String { rawValue }
+    var name: String { self == .modern ? "Yeni" : "Klasik" }
+}

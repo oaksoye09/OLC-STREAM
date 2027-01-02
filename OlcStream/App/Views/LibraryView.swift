@@ -16,6 +16,7 @@ struct LibraryView: View {
     /// Canlı'nın ilk sayfasında, listenin üstünde kanal açık mı.
     @State private var showsPlayer = false
     @Environment(RadioPlayer.self) private var radio
+    @AppStorage(Interface.storageKey) private var interface = Interface.modern
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -91,7 +92,8 @@ struct LibraryView: View {
         let list = CatalogList(
             kind: kind, catalog: catalog, query: query, start: kind == .live ? firstChannel(catalog) : nil,
             arrange: { showsArrange = true }, openMultiScreen: { path.append(MultiScreen()) })
-        if kind == .live, !catalog.isEmpty {
+        // Klasik'te ilk sayfada yalnızca klasörler vardır, kanal klasörün içinde açılır.
+        if kind == .live, interface == .modern, !catalog.isEmpty {
             list.modifier(
                 ChannelsHere(
                     title: kind.title, first: startsByItself ? firstChannel(catalog) : nil,
@@ -124,6 +126,10 @@ struct LibraryView: View {
         case .home:
             return
         case .lastCategory:
+            if interface == .classic, catalog.liveSections.contains(where: { $0.id == lastCategory }) {
+                path.append(Folder.group(lastCategory))
+                return
+            }
             guard let section = catalog.section(id: lastCategory) else { return }
             path.append(section.category)
             channels = section.items
@@ -154,10 +160,12 @@ struct LibraryView: View {
 
 /// Üstteki başlık ve arama da seçilen tasarımın rengindedir, koyu zeminde siyah yazı kalmaz.
 private struct DesignedHeader: ViewModifier {
-    @AppStorage(ScreenDesign.storageKey) private var design = ScreenDesign.standard
+    @AppStorage(ScreenDesign.storageKey) private var chosen = ScreenDesign.standard
+    @AppStorage(Interface.storageKey) private var interface = Interface.modern
     @Environment(\.colorScheme) private var scheme
 
     func body(content: Content) -> some View {
+        let design = interface == .classic ? .standard : chosen
         content
             .background { if design != .standard { design.backdrop.ignoresSafeArea() } }
             .environment(\.colorScheme, design.scheme ?? scheme)
@@ -249,7 +257,14 @@ private struct CatalogList: View {
 
     @ViewBuilder
     private var lists: some View {
-        if kind == .live {
+        if interface == .classic {
+            VStack(spacing: 0) {
+                failures
+                ClassicFolders(
+                    kind: kind, catalog: catalog, groups: kind == .live ? liveGroups : [], genres: showsGenres ? shownGenres : [],
+                    sections: sections, arrange: arrange, openMultiScreen: openMultiScreen)
+            }
+        } else if kind == .live {
             VStack(spacing: 0) {
                 failures
                 LiveCategories(groups: liveGroups, start: start, arrange: arrange, openMultiScreen: openMultiScreen)
@@ -288,6 +303,7 @@ private struct CatalogList: View {
     }
 
     @AppStorage(LiveSettings.genres) private var showsGenres = true
+    @AppStorage(Interface.storageKey) private var interface = Interface.modern
     @AppStorage(ScreenDesign.storageKey) private var design = ScreenDesign.standard
 
     private var shownGenres: [Catalog.GenreGroup] {
@@ -515,6 +531,8 @@ struct CategoryView: View {
                     }
                 }
                 .cardList()
+            } else if items.isEmpty {
+                ContentUnavailableView("Burada henüz bir şey yok", systemImage: "tray")
             } else {
                 ScrollView {
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 104), spacing: 12, alignment: .top)], spacing: 16) {

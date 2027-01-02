@@ -34,6 +34,7 @@ struct HomeView: View {
         case continuing
         case platforms
         case recentChannels
+        case search
     }
 
     @Environment(AppModel.self) private var model
@@ -50,6 +51,80 @@ struct HomeView: View {
     @State private var refreshes = 0
     @State private var showsSettings = false
     @State private var showsAccounts = false
+    @State private var showsAddAccount = false
+    @AppStorage(Interface.storageKey) private var interface = Interface.modern
+    @State private var path = NavigationPath()
+    @State private var refreshNote: String?
+
+    private var showsDiscover: Bool { !MainTab.tabs(from: savedTabs).contains(.discover) }
+
+    @ToolbarContentBuilder
+    private var buttons: some ToolbarContent {
+        ToolbarItem(placement: .principal) { Text(verbatim: "").accessibilityHidden(true) }
+        ToolbarItem(placement: .topBarLeading) {
+            NavigationLink(value: Page.suggestions) { Label("Ne izlesem?", systemImage: "wand.and.stars") }
+        }
+        // Keşfet sekme çubuğunda değilse buradan açılır.
+        if showsDiscover {
+            ToolbarItem(placement: .topBarLeading) {
+                Button("Keşfet", systemImage: MainTab.discover.symbol) { AppLinks.shared.requestsDiscover = true }
+            }
+        }
+        ToolbarItemGroup(placement: .topBarTrailing) {
+            NavigationLink(value: Page.calendar) { Label("Takvim", systemImage: "calendar") }
+            NavigationLink(value: Page.library) { Label("Kitaplık", systemImage: "books.vertical") }
+            accountMenu
+            Button("Ayarlar", systemImage: "gearshape") { showsSettings = true }
+        }
+    }
+
+    /// Klasik'te üstte iki düğme vardır: solda menü, sağda hesaplar.
+    @ToolbarContentBuilder
+    private var classicButtons: some ToolbarContent {
+        ToolbarItem(placement: .principal) { Text(verbatim: "").accessibilityHidden(true) }
+        ToolbarItem(placement: .topBarLeading) {
+            Menu("Menü", systemImage: "ellipsis") {
+                Button("Ayarlar", systemImage: "gearshape") { showsSettings = true }
+                Button("Yenile", systemImage: "arrow.clockwise") { refreshLists() }
+                Button("Ara", systemImage: "magnifyingglass") { path.append(Page.search) }
+                Divider()
+                Button("Ne izlesem?", systemImage: "wand.and.stars") { path.append(Page.suggestions) }
+                Button("Takvim", systemImage: "calendar") { path.append(Page.calendar) }
+                Button("Kitaplık", systemImage: "books.vertical") { path.append(Page.library) }
+                if showsDiscover {
+                    Button("Keşfet", systemImage: MainTab.discover.symbol) { AppLinks.shared.requestsDiscover = true }
+                }
+            }
+        }
+        ToolbarItem(placement: .topBarTrailing) { accountMenu }
+    }
+
+    private var accountMenu: some View {
+        AccountMenu(add: { showsAddAccount = true }, manage: { showsAccounts = true })
+    }
+
+    private func refreshLists() {
+        guard refreshNote == nil else { return }
+        refreshNote = "Yenileniyor"
+        Task {
+            await model.refreshAll()
+            refreshNote = "İçerik yenilendi"
+            try? await Task.sleep(for: .seconds(2))
+            refreshNote = nil
+        }
+    }
+
+    @ViewBuilder
+    private var refreshLabel: some View {
+        if let refreshNote {
+            Text(refreshNote)
+                .font(.subheadline.weight(.medium))
+                .padding(.horizontal, 16)
+                .padding(.vertical, 10)
+                .glass(in: .capsule)
+                .transition(.opacity)
+        }
+    }
 
     private var shelves: [TitleShelf] {
         TitleShelf.all(hasTMDBKey: model.titles.hasTMDBKey, year: Calendar.current.component(.year, from: .now))
@@ -58,7 +133,7 @@ struct HomeView: View {
     private var hasAddons: Bool { !model.shownAddons.isEmpty }
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $path) {
             page
             .weatherOnTop()
             .environment(\.colorScheme, isDark ? .dark : scheme)
@@ -66,30 +141,15 @@ struct HomeView: View {
             .navigationTitle("Ana sayfa")
             .navigationBarTitleDisplayMode(.inline)
             // Düğmelerden yer kalmayınca "Ana..." diye kesiliyordu, adı alt çubukta da yazıyor.
-            .toolbar {
-                ToolbarItem(placement: .principal) { Text(verbatim: "").accessibilityHidden(true) }
-                ToolbarItem(placement: .topBarLeading) {
-                    NavigationLink(value: Page.suggestions) { Label("Ne izlesem?", systemImage: "wand.and.stars") }
-                }
-                // Keşfet sekme çubuğunda değilse buradan açılır.
-                if !MainTab.tabs(from: savedTabs).contains(.discover) {
-                    ToolbarItem(placement: .topBarLeading) {
-                        Button("Keşfet", systemImage: MainTab.discover.symbol) { AppLinks.shared.requestsDiscover = true }
-                    }
-                }
-                ToolbarItemGroup(placement: .topBarTrailing) {
-                    NavigationLink(value: Page.calendar) { Label("Takvim", systemImage: "calendar") }
-                    NavigationLink(value: Page.library) { Label("Kitaplık", systemImage: "books.vertical") }
-                    AccountMenu { showsAccounts = true }
-                    Button("Ayarlar", systemImage: "gearshape") { showsSettings = true }
-                }
-            }
+            .toolbar { if interface == .classic { classicButtons } else { buttons } }
+            .overlay(alignment: .top) { refreshLabel }
             .mediaDestinations()
             .sportsDestinations()
             .navigationDestination(for: TitleShelf.self) { ShelfView(shelf: $0) }
             .navigationDestination(for: SmartList.self) { SmartListPage(id: $0.id) }
             .navigationDestination(for: Page.self) { page in
                 switch page {
+                case .search: SearchEverywhere()
                 case .library: CollectionView()
                 case .favorites(let kind):
                     CategoryView(title: favoritesTitle(kind), items: model.favorites.filter { $0.kind == kind })
@@ -116,8 +176,9 @@ struct HomeView: View {
                 }
             }
         }
-        .transformEnvironment(\.isTabVisible) { if showsSettings || showsAccounts { $0 = false } }
+        .transformEnvironment(\.isTabVisible) { if showsSettings || showsAccounts || showsAddAccount { $0 = false } }
         .sheet(isPresented: $showsSettings) { AccountsView() }
+        .sheet(isPresented: $showsAddAccount) { AddSourceView() }
         .sheet(isPresented: $showsAccounts) {
             NavigationStack {
                 AccountListView().toolbar { Button("Bitti") { showsAccounts = false } }
@@ -725,26 +786,41 @@ struct ShelfView: View {
     }
 }
 
-/// Hesapları ana sayfadan açıp kapatır. Tek hesap varken görünmez.
+/// Hesapları ana sayfadan açıp kapatır, profil değiştirir. Hesap yokken görünmez.
 private struct AccountMenu: View {
     @Environment(AppModel.self) private var model
+    @State private var profiles = Profiles.shared
+    let add: () -> Void
     let manage: () -> Void
 
     var body: some View {
         let accounts = model.sources.filter { $0.kind != .addon && $0.kind != .site }
-        if accounts.count > 1 {
+        if !accounts.isEmpty {
             Menu("Hesaplar", systemImage: "person.2") {
                 Section("Listelerde göster") {
                     ForEach(accounts) { source in
                         let isShown = model.isShown(source)
                         Toggle(source.name, isOn: Binding(get: { isShown }, set: { model.setShown($0, source) }))
                             .disabled(isShown && !model.canHideMore)
+                            .menuActionDismissBehavior(.disabled)
                     }
                 }
+                if profiles.all.count > 1 { profileMenu }
                 Button("Hesapları yönet", systemImage: "slider.horizontal.3", action: manage)
+                Button("Hesap ekle", systemImage: "plus", action: add)
             }
             .toggleStyle(.automatic)
-            .menuActionDismissBehavior(.disabled)
+        }
+    }
+
+    private var profileMenu: some View {
+        Menu("Profil: \(profiles.active.name)", systemImage: "person.crop.circle") {
+            ForEach(profiles.all) { profile in
+                let isOpen = profile.id == profiles.activeID
+                Toggle("\(profile.emoji) \(profile.name)", isOn: Binding(get: { isOpen }, set: { _ in
+                    if !isOpen { model.openProfile(profile.id) }
+                }))
+            }
         }
     }
 }
