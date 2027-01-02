@@ -555,7 +555,8 @@ def window_steps():
 def card_window_steps():
     """Kartlar küçük pencerede sırayla oynar, pencere büyütülünce sayfa yerinde durur."""
     tap("^Ana sayfa$"); scroll_to("^Küçük pencerede gezsin$"); time.sleep(6); shot("kart-penceresi-once"); tap("^Küçük pencerede gezsin$"); time.sleep(6); shot("kart-penceresi")
-    assert "pinned" in shell("dumpsys", "activity", "activities").lower(), "Kartların küçük penceresi açılmadı"
+    # Android 8 pencerenin adını yazmaz, yalnızca yığın numarasını yazar.
+    assert re.search(r"pinned|Stack #4\b", shell("dumpsys", "activity", "activities"), re.I), "Kartların küçük penceresi açılmadı"
     time.sleep(30); shot("kart-penceresi-sonra"); alive("kart penceresi")
     shell("am", "start", "-n", f"{PACKAGE}/.MainActivity"); time.sleep(4); shot("kart-penceresinden-donus"); find("^Küçük pencerede gezsin$", 20); print("✓ kartlar küçük pencerede gezdi")
 
