@@ -9,7 +9,7 @@ extension EnvironmentValues {
 }
 
 /// Kanalın şimdiki ve sıradaki programını verir. Hızla kaydırılırken geçilen satırlar için sorulmaz.
-struct GuideRow<Content: View>: View {
+struct ProgrammeRow<Content: View>: View {
     @Environment(AppModel.self) private var model
     let item: MediaItem
     @ViewBuilder let content: (Programme?, Programme?) -> Content
@@ -76,7 +76,7 @@ struct DesignedNow: View {
         // Mozaik'te bu bilgi görüntünün üstünde yazar.
         if let playing, design != .standard, design != .mosaic {
             UnlessFull(hides: true) {
-                GuideRow(item: playing) { now, next in
+                ProgrammeRow(item: playing) { now, next in
                     bar(playing, now, next)
                 }
             }
@@ -255,7 +255,7 @@ private struct StageRow: View {
     var body: some View {
         let isOpen = item.id == channelHere
         MediaLink(item: item) {
-            GuideRow(item: item) { now, _ in
+            ProgrammeRow(item: item) { now, _ in
                 HStack(spacing: 12) {
                     ChannelLogo(item: item, size: 42)
                     VStack(alignment: .leading, spacing: 3) {
@@ -287,7 +287,7 @@ struct MagazineRow: View {
     var body: some View {
         let isOpen = item.id == channelHere
         MediaLink(item: item) {
-            GuideRow(item: item) { now, next in
+            ProgrammeRow(item: item) { now, next in
                 HStack(spacing: 14) {
                     ChannelLogo(item: item, size: 44)
                     VStack(alignment: .leading, spacing: 4) {
@@ -325,7 +325,7 @@ struct DeskChannelRow: View {
     var body: some View {
         let isOpen = item.id == channelHere
         MediaLink(item: item) {
-            GuideRow(item: item) { now, _ in
+            ProgrammeRow(item: item) { now, _ in
                 HStack(spacing: 12) {
                     ChannelLogo(item: item, size: 36)
                     VStack(alignment: .leading, spacing: 1) {
@@ -362,7 +362,7 @@ struct MosaicChannelTile: View {
     var body: some View {
         let isOpen = item.id == channelHere
         MediaLink(item: item) {
-            GuideRow(item: item) { now, _ in
+            ProgrammeRow(item: item) { now, _ in
                 VStack(alignment: .leading, spacing: 2) {
                     ChannelLogo(item: item, size: 36)
                     Spacer(minLength: 4)
