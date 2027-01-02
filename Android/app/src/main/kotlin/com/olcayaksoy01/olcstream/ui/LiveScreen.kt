@@ -216,17 +216,18 @@ fun LiveScreen(app: OlcStreamApp, navigator: Navigator, isFull: Boolean, openWin
             // Televizyonda açık kanala bir daha basınca tam ekran olur.
             val openChannel = { channel: MediaItem -> direction[0] = 1; if (isTv && channel.id == playingId && play.status != Status.Failed) navigator.isFull = true else app.playback.playChannel(channel) }
             val header: (@Composable () -> Unit)? = if (section == null) null else if (isOwnSection) ({ OrderChips(app, navigator, section) }) else if (section.id == RECENTS) ({ HistoryButton(app, listOf(MediaKind.Live)) }) else null
+            val buttons = remember(chips) { chips.map { ScreenChip(it.id, it.shownTitle, if (it.id == RECENTS) null else it.items.size) } }
+            val all: (@Composable () -> Unit)? = if (!showsPlayer || isTv) null else ({ AllCategoriesButton(navigator, buttons, section?.id, { library.refresh() }) { id -> chips.firstOrNull { it.id == id }?.let(::choose) } })
             if (section != null && design != ScreenDesign.Standard) {
                 val stars = remember(own) { own.mapTo(HashSet()) { it.id } }
-                val buttons = remember(chips) { chips.map { ScreenChip(it.id, it.shownTitle, if (it.id == RECENTS) null else it.items.size) } }
-                ScreenDesigned(app, design, buttons, ScreenPage(section.id, section.shownTitle, arranged, playingId, stars, header, library::toggleFavorite, openChannel), Modifier.weight(1f), isStage, { navigator.open(Page.Search) }.takeIf { showsPlayer }) { id -> chips.firstOrNull { it.id == id }?.let(::choose) }
+                ScreenDesigned(app, design, buttons, ScreenPage(section.id, section.shownTitle, arranged, playingId, stars, header, library::toggleFavorite, openChannel), Modifier.weight(1f), isStage, { navigator.open(Page.Search) }.takeIf { showsPlayer }, all) { id -> chips.firstOrNull { it.id == id }?.let(::choose) }
                 return@Column
             }
-            LazyRow(contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) { LazyRow(Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(chips.take(chipCount), key = { it.id }) { chip ->
                     FilterChip(chip.id == section?.id, { if (chip.id != section?.id) choose(chip) }, { Text(chip.title + if (chip.id == RECENTS) "" else "  ${chip.items.size}", maxLines = 1) }, Modifier.tvFocus(ChipShape))
                 }
-            }
+            }; all?.invoke() }
             if (section == null) EmptyLibrary(app, navigator, "kanal") else key(section.id) { ChannelList(app, section.id, arranged, playingId, own, header, openChannel) }
         }
     }

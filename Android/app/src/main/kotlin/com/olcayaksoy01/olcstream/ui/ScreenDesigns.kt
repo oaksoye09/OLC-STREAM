@@ -115,7 +115,7 @@ class ScreenPage(val id: String, val title: String, val items: List<MediaItem>, 
 
 /** Seçilen tasarımla bir bölüm: kategoriler ve seçilenin içindekiler. */
 @Composable
-fun ScreenDesigned(app: OlcStreamApp, design: ScreenDesign, chips: List<ScreenChip>, page: ScreenPage, modifier: Modifier, isOverVideo: Boolean = false, /** Doluysa kategorilerin yanında arama düğmesi durur. */ onSearch: (() -> Unit)? = null, choose: (String) -> Unit) {
+fun ScreenDesigned(app: OlcStreamApp, design: ScreenDesign, chips: List<ScreenChip>, page: ScreenPage, modifier: Modifier, isOverVideo: Boolean = false, /** Doluysa kategorilerin yanında arama düğmesi durur. */ onSearch: (() -> Unit)? = null, all: (@Composable () -> Unit)? = null, choose: (String) -> Unit) {
     // Dikey telefonda kanallar bütün eni kullanır.
     if (design == ScreenDesign.Desk && (!page.isLive || LocalConfiguration.current.screenWidthDp >= 700)) { Row(modifier) {
         DeskCategories(chips, page.id, choose)
@@ -126,6 +126,7 @@ fun ScreenDesigned(app: OlcStreamApp, design: ScreenDesign, chips: List<ScreenCh
         if (onSearch == null) ScreenChips(chips, page.id, choose = choose) else Row(verticalAlignment = Alignment.CenterVertically) {
             ScreenChips(chips, page.id, Modifier.weight(1f), choose)
             BarButton(Icons.Rounded.Search, "Ara", onClick = onSearch)
+            all?.invoke()
         }
         // Başka kategoriye geçince liste baştan başlar.
         key(page.id) {

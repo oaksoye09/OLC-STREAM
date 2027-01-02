@@ -201,8 +201,8 @@ def discover_steps():
 
 
 def live_steps():
-    tap("^Canlı$"); tap("^Çoklu ekran$"); time.sleep(1); shot("coklu-ekran"); alive("çoklu ekran"); back()
-    tap("^Deneme 1"); player_says("ExoPlayer"); player_says("^Seçenekler$", taps=True); time.sleep(1); shot("secenekler"); alive("seçenekler"); back()
+    tap("^Canlı$"); tap("^Bütün kategoriler$"); time.sleep(1); shot("kategoriler"); tap("^Çoklu ekran$"); time.sleep(1); shot("coklu-ekran"); alive("çoklu ekran"); back()
+    tap(r"^Ulusal\s+\d"); tap("^Deneme 1"); player_says("ExoPlayer"); player_says("^Seçenekler$", taps=True); time.sleep(1); shot("secenekler"); alive("seçenekler"); back()
 
 
 def profile_steps():
@@ -217,7 +217,7 @@ def profile_steps():
 
 def name_steps():
     """Kanalın adı değişir, filmin adından söz silinir, kurala uyanlar akıllı listede toplanır, yapım elle seçilir."""
-    tap("^Canlı$"); tap("^Deneme MPEG2$"); time.sleep(3); tap("^Yeniden adlandır$"); shot("yeniden-adlandir"); write(0, "X"); tap("^Kaydet$"); time.sleep(1)
+    tap("^Canlı$"); tap(r"^Ulusal\s+\d"); tap("^Deneme MPEG2$"); time.sleep(3); tap("^Yeniden adlandır$"); shot("yeniden-adlandir"); write(0, "X"); tap("^Kaydet$"); time.sleep(1)
     shot("yeni-ad"); assert [n for n in nodes() if "X" in n[0] and "Deneme MPEG" in n[0].replace("X", "")], "Kanalın adı değişmedi"
     tap("^Ana sayfa$"); tap("^Ayarlar$"); open_row("^Listeler$"); open_row("^Silinecek kelimeler"); write(0, "Dolby"); tap("^Ekle$"); time.sleep(1); shot("kelimeler"); back(); back(); back()
     tap("^Film$"); open_row("^Akıllı liste ekle"); write(0, "Secmeler"); tap("^8$"); shot("akilli-kural"); tap("^Kaydet$"); time.sleep(1)
@@ -230,7 +230,7 @@ def player_steps():
     """Ayarlardan seçilen her oynatıcı kanalı gerçekten açar. Yedeği devreye girerse adı değişir."""
     for choice, name in (("^mpv$", "mpv"), ("^Android'in oynatıcısı$", "Android"), ("^VLC$", "VLC")):
         restart(); tap("^Ana sayfa$"); tap("^Ayarlar$"); open_row("^Oynatıcı: "); open_row(choice); back(); back()
-        tap("^Canlı$"); tap("^Deneme 1")
+        tap("^Canlı$"); tap(r"^Ulusal\s+\d"); tap("^Deneme 1")
         print("✓ oynatıcı:", player_says(rf"^(Ev|Yazlik).*  {name}$", 30)); time.sleep(3); shot("oynatici-" + name); time.sleep(12); shot("oynatici-sonra-" + name)
         # Cihazın kendi oynatıcısı bitmeyen TS yayınını sanal telefonda açamıyor. O zaman yedeğinin açtığına bakılır.
         print("  sonra:", player_says(r"(Android|ExoPlayer)$" if name == "Android" else rf"^(Ev|Yazlik).*  {name}$", 15)); alive(name)
@@ -262,7 +262,7 @@ def design_steps():
     def appearance(): tap("^Ana sayfa$"); tap("^Ayarlar$"); open_row("^Görünüm$")
     for name in ("Kapak", "Pano", "Sayfa", "Şerit"):
         appearance(); open_row("^Ana sayfa tasarımı"); open_row(f"^{name}$"); time.sleep(0.5); shot("tasarim-secim"); back(); back(); back(); time.sleep(4); shot("tasarim-" + name); alive("tasarım " + name)
-        if name == "Şerit": tap("^Yeni eklenen filmler$"); find("^Tümünü gör$", 5); shot("tasarim-serit-acik")
+        if name == "Şerit": open_row("^Yeni eklenen filmler$"); find("^Tümünü gör$", 5); shot("tasarim-serit-acik")
         print("✓ tasarım:", name)
     appearance(); open_row("^Ana sayfa tasarımı"); open_row("^Standart$"); back(); open_row("^Arka plan rengi"); open_row("^Mürdüm$"); shot("arka-plan"); back(); back(); back(); time.sleep(3); shot("tema-murdum")
     appearance(); tap("^Açık$"); time.sleep(0.5); shot("tema-acik"); tap("^Carbon"); alive("temalar"); print("✓ temalar")
@@ -305,7 +305,7 @@ def screen_steps():
         tap("^Ana sayfa$"); tap("^Ayarlar$"); open_row("^Görünüm$"); open_row("^Ekran tasarımı"); open_row(f"^{name}$"); time.sleep(0.5)
         if name == "Sahne": shot("ekran-secim")
         back(); back(); back()
-        tap("^Canlı$"); find("^Deneme (Spor|1)", 10); time.sleep(3); shot("ekran-canli-" + name); alive("canlı " + name)
+        tap("^Canlı$"); find("^Deneme ", 10); time.sleep(3); shot("ekran-canli-" + name); alive("canlı " + name)
         tap("^Film$"); find("^Film \\d|^Deneme Filmi|^Bugün eklendi|^Film serileri", 10); time.sleep(3); shot("ekran-film-" + name); alive("film " + name); print("✓ ekran tasarımı:", name)
 
 
@@ -512,7 +512,7 @@ def home_steps():
 
 def window_steps():
     # Canlı izlerken ana ekrana dönünce küçük pencere açılır.
-    tap("^Canlı$"); tap("^Deneme 1"); player_says("ExoPlayer")
+    tap("^Canlı$"); tap(r"^Ulusal\s+\d"); tap("^Deneme 1"); player_says("ExoPlayer")
     shell("input", "keyevent", "3"); time.sleep(4)
     shot("kucuk-pencere")
     print("· küçük pencere:", "pinned" in shell("dumpsys", "activity", "activities").lower())
@@ -525,7 +525,7 @@ def wide_steps():
     shell("wm", "size", "1920x1080"); shell("wm", "density", "320"); time.sleep(5)
     shell("am", "force-stop", PACKAGE)
     shell("am", "start", "-W", "-n", f"{PACKAGE}/.MainActivity"); time.sleep(3)
-    tap("^Canlı$"); tap("^Deneme 1"); time.sleep(8)
+    tap("^Canlı$"); tap(r"^Ulusal\s+\d"); tap("^Deneme 1"); time.sleep(8)
     shot("televizyon")
     for key in ("19", "20", "20", "22"):
         shell("input", "keyevent", key)

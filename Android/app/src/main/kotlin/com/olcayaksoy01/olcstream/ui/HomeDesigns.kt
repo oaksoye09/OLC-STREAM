@@ -362,7 +362,7 @@ private fun Board(app: OlcStreamApp, navigator: Navigator, blocks: List<HomeBloc
         top()
         items(lines, key = { "pano" + blocks[it.first()].id }) { line ->
             Row(Modifier.padding(horizontal = 16.dp).height(IntrinsicSize.Min), Arrangement.spacedBy(12.dp)) {
-                for (place in line) BoardBox(app, navigator, blocks[place], colors[blocks[place].id], if (broad) 8 else 4, place == 0, Modifier.weight(1f).fillMaxHeight())
+                for (place in line) BoardBox(app, navigator, blocks[place], colors[blocks[place].id], if (broad) 8 else 4, line.size == 1, place == 0, Modifier.weight(1f).fillMaxHeight())
             }
         }
         extra()
@@ -370,10 +370,10 @@ private fun Board(app: OlcStreamApp, navigator: Navigator, blocks: List<HomeBloc
 }
 
 @Composable
-private fun BoardBox(app: OlcStreamApp, navigator: Navigator, block: HomeBlock, color: Pair<Color, Color>?, posters: Int, first: Boolean, modifier: Modifier) {
+private fun BoardBox(app: OlcStreamApp, navigator: Navigator, block: HomeBlock, color: Pair<Color, Color>?, posters: Int, isAlone: Boolean, first: Boolean, modifier: Modifier) {
     val ground = color?.first ?: MaterialTheme.colorScheme.surfaceContainer
     val text = color?.second ?: MaterialTheme.colorScheme.onSurface
-    Column(modifier.heightIn(min = if (block.isGenre) 140.dp else if (block.isWide) 0.dp else 196.dp).background(ground, BoxShape).padding(start = 8.dp, end = 8.dp, top = 4.dp, bottom = 14.dp)) {
+    Column(modifier.heightIn(min = if (block.isGenre) 140.dp else if (block.isWide || isAlone) 0.dp else 196.dp).background(ground, BoxShape).padding(start = 8.dp, end = 8.dp, top = 4.dp, bottom = 14.dp)) {
         Row(
             Modifier.fillMaxWidth().tap(SmallShape, first = first) { navigator.open(block.page) }.heightIn(min = 44.dp).padding(horizontal = 6.dp),
             Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
@@ -396,10 +396,12 @@ private fun BoardBox(app: OlcStreamApp, navigator: Navigator, block: HomeBlock, 
             }
             else -> Column(inside, Arrangement.spacedBy(10.dp)) {
                 val icon = Modifier.size(60.dp)
-                for (pair in block.platforms.take(4).chunked(2)) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                // Yanı boş kutuda simgeler tek sırada durur.
+                val across = if (isAlone) 4 else 2
+                for (pair in block.platforms.take(4).chunked(across)) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     for (platform in pair) PlatformPicture(app, platform, icon.tap(IconShape) { navigator.open(Page.PlatformPage(platform)) }, IconShape)
                 }
-                for (pair in block.items.take(4).chunked(2)) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                for (pair in block.items.take(4).chunked(across)) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     for (item in pair) BlockPicture(item, icon.tap(IconShape) { navigator.open(item) }, IconShape)
                 }
             }
