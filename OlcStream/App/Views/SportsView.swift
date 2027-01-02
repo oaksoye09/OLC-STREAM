@@ -1051,31 +1051,44 @@ private struct SportsSettingsView: View {
 }
 
 /// Spor sayfasında maçı görünecek ligler.
-private struct LeaguePicker: View {
+struct LeaguePicker: View {
     @State private var sports = SportsModel.shared
 
     var body: some View {
+        let chosen = Set(sports.leagues)
         List {
             Section {
-                ForEach(SportsLeague.Preset.allCases) { preset in
-                    Button { sports.setLeagues(preset.leagues) } label: {
-                        row(preset.rawValue, isChosen: Set(sports.leagues) == Set(preset.leagues))
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 10) {
+                        ForEach(SportsLeague.Preset.allCases) { preset in
+                            let isChosen = chosen == Set(preset.leagues)
+                            Button { sports.setLeagues(preset.leagues) } label: {
+                                Label(preset.rawValue, systemImage: isChosen ? "checkmark.circle.fill" : "circle")
+                                    .font(.subheadline.weight(.semibold))
+                                    .padding(.horizontal, 14)
+                                    .frame(minHeight: 44)
+                                    .background(.fill.tertiary, in: .rect(cornerRadius: 14))
+                            }
+                            .accessibilityAddTraits(isChosen ? .isSelected : [])
+                        }
                     }
                 }
-            } header: {
-                Text("Hazır seçimler")
+                .listRowInsets(EdgeInsets())
+                .listRowBackground(Color.clear)
             } footer: {
                 Text("Favori takımının maçları, ligi kapalı olsa da görünür. Çok lig açıkken bütün maçların gelmesi birkaç dakika sürebilir.")
             }
-            ForEach(SportsGroup.allCases) { group in
-                Section(group.rawValue) {
-                    ForEach(group.leagues) { league in
-                        let isChosen = sports.leagues.contains(league.id)
-                        Button {
-                            sports.setLeagues(isChosen ? sports.leagues.filter { $0 != league.id } : sports.leagues + [league.id])
-                        } label: {
-                            row(league.name, isChosen: isChosen)
+            ForEach([SportsKind.football, .basketball, .tennis, .motor]) { kind in
+                sport(kind, chosen)
+                let groups = SportsGroup.allCases.filter { $0.leagues.first?.kind == kind }
+                ForEach(groups) { group in
+                    Section {
+                        ForEach(group.leagues) { league in
+                            let isChosen = chosen.contains(league.id)
+                            Button { set([league.id], !isChosen) } label: { row(league.name, isChosen: isChosen) }
                         }
+                    } header: {
+                        if groups.count > 1 { Text(group.rawValue) }
                     }
                 }
             }
@@ -1085,11 +1098,35 @@ private struct LeaguePicker: View {
         .navigationBarTitleDisplayMode(.inline)
     }
 
+    /// Dokununca o sporun bütün liglerini açar, hepsi açıksa kapatır.
+    private func sport(_ kind: SportsKind, _ chosen: Set<String>) -> some View {
+        let all = SportsLeague.all.filter { $0.kind == kind }.map(\.id)
+        let count = all.count { chosen.contains($0) }
+        return Section {
+            Button { set(all, count < all.count) } label: {
+                HStack(spacing: 12) {
+                    Image(systemName: count == all.count ? "checkmark.circle.fill" : count > 0 ? "minus.circle.fill" : "circle")
+                        .font(.title3)
+                        .foregroundStyle(.tint)
+                    Label(kind.name, systemImage: kind.symbol).font(.headline)
+                    Spacer()
+                    Text("\(count) / \(all.count)").foregroundStyle(.secondary)
+                }
+                .contentShape(.rect)
+            }
+            .accessibilityHint(count < all.count ? "Hepsini açar" : "Hepsini kapatır")
+        }
+    }
+
+    private func set(_ leagues: [String], _ isOn: Bool) {
+        sports.setLeagues(isOn ? sports.leagues + leagues : sports.leagues.filter { !leagues.contains($0) })
+    }
+
     private func row(_ title: String, isChosen: Bool) -> some View {
-        HStack {
+        HStack(spacing: 12) {
+            Image(systemName: isChosen ? "checkmark.circle.fill" : "circle").font(.title3).foregroundStyle(.tint)
             Text(title)
             Spacer()
-            if isChosen { Image(systemName: "checkmark").fontWeight(.semibold).foregroundStyle(.tint) }
         }
         .contentShape(.rect)
         .accessibilityAddTraits(isChosen ? .isSelected : [])

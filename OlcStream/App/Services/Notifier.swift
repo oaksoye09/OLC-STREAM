@@ -271,6 +271,31 @@ final class Notifier {
             await center.pendingNotificationRequests().map(\.identifier).filter { $0.hasPrefix(Self.programmePrefix) })
     }
 
+    struct UpcomingReminder: Identifiable, Sendable {
+        let id: String
+        let title: String
+        let channel: MediaItem
+        let start: Date
+    }
+
+    /// Kurulan program hatırlatmaları, yakın olan önce.
+    func upcomingReminders() async -> [UpcomingReminder] {
+        let requests = await center.pendingNotificationRequests()
+        return requests.compactMap { request -> UpcomingReminder? in
+            guard request.identifier.hasPrefix(Self.programmePrefix), let item = AppLinks.item(in: request.content.userInfo),
+                let start = request.identifier.split(separator: "-").last.flatMap({ Double($0) })
+            else { return nil }
+            return UpcomingReminder(
+                id: request.identifier, title: request.content.title, channel: item, start: Date(timeIntervalSince1970: start))
+        }
+        .sorted { $0.start < $1.start }
+    }
+
+    func removeReminder(_ id: String) {
+        center.removePendingNotificationRequests(withIdentifiers: [id])
+        reminders.remove(id)
+    }
+
     func toggleReminder(_ programme: Programme, on channel: MediaItem) async {
         let id = Self.programmeID(programme, channel)
         if reminders.remove(id) != nil {

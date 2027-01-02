@@ -15,7 +15,7 @@ enum MainTab: String, CaseIterable, Identifiable, Codable {
     static let storageKey = "sekmeler"
     /// iPhone'un kendi çubuğu daha fazlasını "Daha Fazla" sekmesine koyar.
     static let systemLimit = 5
-    static let limit = 7
+    static let limit = 8
     static let standard: [MainTab] = [.home, .live, .movie, .series, .radio, .cameras, .sports]
 
     var id: String { rawValue }

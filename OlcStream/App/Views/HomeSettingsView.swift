@@ -6,13 +6,22 @@ struct HomeSettingsView: View {
     @Environment(AppModel.self) private var model
     @AppStorage(HomeRow.storageKey) private var savedRows = ""
     @AppStorage(HomeRow.hiddenKey) private var savedHidden = ""
+    @AppStorage(HomeRow.openedKey) private var savedOpened = ""
+    @AppStorage(HomeRow.simpleKey) private var isSimple = false
+    @AppStorage(HomeRow.accountLimitKey) private var accountLimit = 0
 
     var body: some View {
         let rows = HomeRow.rows(from: savedRows)
+        let opened = HomeRow.hidden(from: savedOpened)
         List {
             Section {
+                Toggle("Sade ana sayfa", isOn: $isSimple)
+            } footer: {
+                Text("Yalnızca bölüm düğmeleri, son izlediklerin ve favorilerin görünür.")
+            }
+            Section {
                 ForEach(rows) { row in
-                    Toggle(title(of: row), isOn: Binding(get: { !hidden.contains(row.id) }, set: { show(row, $0) }))
+                    Toggle(isOn: Binding(get: { row.isShown(hidden: hidden, opened: opened) }, set: { show(row, $0) })) { label(of: row) }
                         .deleteDisabled(!isCategory(row))
                 }
                 .onMove { from, to in
@@ -28,6 +37,15 @@ struct HomeSettingsView: View {
             } footer: {
                 Text("Sağdaki çizgilerden tutup sırala. İçeriği olmayan satır ana sayfada görünmez.")
             }
+            .disabled(isSimple)
+            if !isSimple, opened.contains(HomeRow.standard(.accounts).id) {
+                Section {
+                    Picker("Gösterilecek hesap sayısı", selection: $accountLimit) {
+                        ForEach(1...6, id: \.self) { Text("\($0) hesap").tag($0) }
+                        Text("Hepsi").tag(0)
+                    }
+                }
+            }
             Section("Ana sayfaya kategori ekle") {
                 ForEach(MediaKind.allCases, id: \.self) { kind in
                     NavigationLink { HomeCategoryPicker(kind: kind) } label: { Label(kind.title, systemImage: kind.symbol) }
@@ -37,8 +55,10 @@ struct HomeSettingsView: View {
                 Button("İlk haline dön") {
                     savedRows = ""
                     savedHidden = ""
+                    savedOpened = ""
+                    isSimple = false
                 }
-                .disabled(savedRows.isEmpty && savedHidden.isEmpty)
+                .disabled(savedRows.isEmpty && savedHidden.isEmpty && savedOpened.isEmpty && !isSimple)
             }
         }
         .environment(\.editMode, .constant(.active))
@@ -48,7 +68,32 @@ struct HomeSettingsView: View {
 
     private var hidden: Set<String> { HomeRow.hidden(from: savedHidden) }
 
+    private func label(of row: HomeRow) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: symbol(of: row)).foregroundStyle(.tint).frame(width: 26)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title(of: row))
+                if case .standard(let row) = row, let note = row.note {
+                    Text(note).font(.caption).foregroundStyle(.secondary)
+                }
+            }
+        }
+    }
+
+    private func symbol(of row: HomeRow) -> String {
+        switch row {
+        case .standard(let row): row.symbol
+        case .category(let kind, _): kind.symbol
+        }
+    }
+
     private func show(_ row: HomeRow, _ isShown: Bool) {
+        if case .standard(let standard) = row, standard.isOptional {
+            var ids = HomeRow.hidden(from: savedOpened)
+            if isShown { ids.insert(row.id) } else { ids.remove(row.id) }
+            savedOpened = HomeRow.save(ids.sorted())
+            return
+        }
         var ids = hidden
         if isShown { ids.remove(row.id) } else { ids.insert(row.id) }
         savedHidden = HomeRow.save(ids.sorted())

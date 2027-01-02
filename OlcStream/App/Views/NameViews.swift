@@ -59,7 +59,70 @@ struct NameEditing: ViewModifier {
     }
 }
 
-/// Ayarlar > Silinecek kelimeler.
+/// Ayarlar > Listeler.
+struct ListSettingsView: View {
+    @State private var names = Names.shared
+
+    var body: some View {
+        List {
+            Section("Düzenleme") {
+                NavigationLink { FavoriteOrderView() } label: { Label("Favorileri sırala", systemImage: "star") }
+                NavigationLink { LeaguePicker() } label: { Label("Sporlar ve ligler", systemImage: "sportscourt") }
+            }
+            Section("Adlar") {
+                Toggle(isOn: Binding(get: { names.isPlain }, set: { names.setPlain($0) })) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Başlıkları sadeleştir")
+                        Text("Kanal ve film adlarında TR:, |US|, 4K, FHD gibi etiketler yazmaz").font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+                NavigationLink { HiddenWordsView() } label: { LabeledContent("Silinecek kelimeler", value: "\(names.words.count)") }
+            }
+        }
+        .navigationTitle("Listeler")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+/// Favori kanal, film ve dizilerin sırası.
+private struct FavoriteOrderView: View {
+    @Environment(AppModel.self) private var model
+    @State private var kind = MediaKind.live
+
+    var body: some View {
+        let items = model.favorites.filter { $0.kind == kind }
+        List {
+            Picker("Bölüm", selection: $kind) {
+                ForEach(MediaKind.allCases, id: \.self) { Text($0.title).tag($0) }
+            }
+            .pickerStyle(.segmented)
+            .listRowBackground(Color.clear)
+            .listRowInsets(EdgeInsets())
+            ForEach(items) { item in
+                HStack(spacing: 12) {
+                    Artwork(item: item).frame(width: 40, height: 40).clipShape(.rect(cornerRadius: 8))
+                    Text(item.shownName).lineLimit(2)
+                }
+            }
+            .onMove { from, to in
+                var moved = items
+                moved.move(fromOffsets: from, toOffset: to)
+                model.arrangeFavorites(moved)
+            }
+            .onDelete { offsets in
+                for index in offsets { model.toggleFavorite(items[index]) }
+            }
+        }
+        .environment(\.editMode, .constant(.active))
+        .overlay {
+            if items.isEmpty { ContentUnavailableView("Henüz favori yok", systemImage: "star") }
+        }
+        .navigationTitle("Favorileri sırala")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+/// Ayarlar > Listeler > Silinecek kelimeler.
 struct HiddenWordsView: View {
     @State private var names = Names.shared
     @State private var word = ""

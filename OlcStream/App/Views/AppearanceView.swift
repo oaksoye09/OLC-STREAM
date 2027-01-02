@@ -12,6 +12,7 @@ struct AppearanceView: View {
     @AppStorage(Palette.storageKey) private var palette = ""
     @AppStorage(HomeDesign.storageKey) private var homeDesign = HomeDesign.standard
     @AppStorage(ScreenDesign.storageKey) private var screenDesign = ScreenDesign.standard
+    @AppStorage(Interface.storageKey) private var interface = Interface.modern
     @AppStorage(ColorMode.storageKey) private var mode = ColorMode.system
     @AppStorage(TextStyle.storageKey) private var textStyle = TextStyle.standard
     @AppStorage(TextScale.storageKey) private var textScale = TextScale.medium
@@ -25,6 +26,7 @@ struct AppearanceView: View {
                 NavigationLink { BackgroundPicker() } label: { LabeledContent("Arka plan rengi", value: backgroundName) }
             }
             Section("Ekran") {
+                Picker("Arayüz", selection: $interface) { ForEach(Interface.allCases) { Text($0.name).tag($0) } }
                 NavigationLink { HomeDesignPicker() } label: { LabeledContent("Ana sayfa tasarımı", value: homeDesign.name) }
                 NavigationLink { ScreenDesignPicker() } label: { LabeledContent("Ekran tasarımı", value: screenDesign.name) }
                 NavigationLink("Sekme çubuğu") { TabBarSettings() }

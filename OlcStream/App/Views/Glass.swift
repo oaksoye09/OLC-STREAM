@@ -1,29 +1,54 @@
 import SwiftUI
 
+/// Düğmelerin ve alt çubuğun biçimi.
+enum Interface: String, CaseIterable, Identifiable {
+    case modern = "yeni"
+    /// Cam yerine düz zemin, ekranın altına yapışık çubuk.
+    case classic = "klasik"
+
+    static let storageKey = "arayuz"
+    var id: String { rawValue }
+    var name: String { self == .modern ? "Yeni" : "Klasik" }
+}
+
+private struct GlassGround<Ground: Shape>: ViewModifier {
+    @AppStorage(Interface.storageKey) private var interface = Interface.modern
+    let shape: Ground
+    let isInteractive: Bool
+
+    func body(content: Content) -> some View {
+        if #available(iOS 26, *), interface == .modern {
+            content.glassEffect(.regular.interactive(isInteractive), in: shape)
+        } else {
+            content.background(.regularMaterial, in: shape)
+        }
+    }
+}
+
+private struct SecondButton: ViewModifier {
+    @AppStorage(Interface.storageKey) private var interface = Interface.modern
+
+    func body(content: Content) -> some View {
+        if #available(iOS 26, *), interface == .modern {
+            content.buttonStyle(.glass)
+        } else {
+            content.buttonStyle(.bordered)
+        }
+    }
+}
+
 /// iOS 26 ve sonrasının cam görünümü. Eski sürümlerde buzlu zemin kullanılır.
 extension View {
     /// `isInteractive`, dokununca parlayan düğmeler içindir.
-    @ViewBuilder
     func glass(in shape: some Shape, isInteractive: Bool = false) -> some View {
-        if #available(iOS 26, *) {
-            glassEffect(.regular.interactive(isInteractive), in: shape)
-        } else {
-            background(.regularMaterial, in: shape)
-        }
+        modifier(GlassGround(shape: shape, isInteractive: isInteractive))
     }
 
     /// Ekranın asıl düğmesi.
     func mainButton() -> some View { modifier(MainButton()) }
 
     /// İkinci derecedeki düğmeler.
-    @ViewBuilder
-    func glassButton() -> some View {
-        if #available(iOS 26, *) {
-            buttonStyle(.glass)
-        } else {
-            buttonStyle(.bordered)
-        }
-    }
+    func glassButton() -> some View { modifier(SecondButton()) }
 
     /// Açıkken veya basılınca menü rengiyle dolan düğme.
     @ViewBuilder
@@ -52,9 +77,10 @@ extension View {
 /// Menü rengiyle dolan düğme. Yazısı beyazdır, bu yüzden açık renkler (siyah beyaz, gümüş, camgöbeği) koyultulur.
 private struct MainButton: ViewModifier {
     @Environment(\.self) private var environment
+    @AppStorage(Interface.storageKey) private var interface = Interface.modern
 
     func body(content: Content) -> some View {
-        if #available(iOS 26, *) {
+        if #available(iOS 26, *), interface == .modern {
             content.foregroundStyle(.white).buttonStyle(.glassProminent).tint(fill)
         } else {
             content.foregroundStyle(.white).buttonStyle(.borderedProminent).tint(fill)
