@@ -375,7 +375,7 @@ final class Notifier {
             guard delay > 1 || announced.insert(match.id).inserted else { continue }
             await send(
                 id: Self.followPrefix + match.id, title: match.programme.title,
-                body: "\(match.channel.name), \(match.programme.start.formatted(date: .omitted, time: .shortened))",
+                body: "\(match.channel.name), \(match.programme.start.formatted(Date.FormatStyle(date: .omitted, time: .shortened, locale: AppLanguage.locale)))",
                 item: match.channel, trigger: UNTimeIntervalNotificationTrigger(timeInterval: delay, repeats: false))
         }
     }
@@ -510,7 +510,7 @@ final class Notifier {
             for date in dates {
                 let content = UNMutableNotificationContent()
                 content.title = spell.isSnow ? tr("Kar yaklaşıyor") : tr("Yağmur yaklaşıyor")
-                content.body = tr("Saat \(spell.start.formatted(date: .omitted, time: .shortened)) civarında \(spell.isSnow ? tr("kar") : tr("yağmur")) bekleniyor. Olasılık %\(spell.chance).")
+                content.body = tr("Saat \(spell.start.formatted(Date.FormatStyle(date: .omitted, time: .shortened, locale: AppLanguage.locale))) civarında \(spell.isSnow ? tr("kar") : tr("yağmur")) bekleniyor. Olasılık %\(spell.chance).")
                 // Gece uyandırmaz, sessizce görünür.
                 content.sound = (7..<23).contains(Calendar.current.component(.hour, from: date)) ? .default : nil
                 try? await center.add(
@@ -542,7 +542,7 @@ final class Notifier {
             .filter { $0.value <= now && $0.value > now.addingTimeInterval(-36 * 60 * 60) }
         for warning in warnings where sent[warning.kind.rawValue] == nil {
             let date = max(now.addingTimeInterval(1), warning.start.addingTimeInterval(-warningLead.minutes * 60))
-            let time = warning.start > now ? tr("Saat \(warning.start.formatted(date: .omitted, time: .shortened)) civarında bekleniyor.") : tr("Şu an etkili.")
+            let time = warning.start > now ? tr("Saat \(warning.start.formatted(Date.FormatStyle(date: .omitted, time: .shortened, locale: AppLanguage.locale))) civarında bekleniyor.") : tr("Şu an etkili.")
             let measure = warning.measure.map { $0 + "." }
             let content = UNMutableNotificationContent()
             content.title = tr("\(warning.kind.title) uyarısı")
@@ -568,7 +568,7 @@ final class Notifier {
             guard delay > 1 else { continue }
             let content = UNMutableNotificationContent()
             content.title = match.title
-            content.body = tr("\(match.league), saat \(match.start.formatted(date: .omitted, time: .shortened))")
+            content.body = tr("\(match.league), saat \(match.start.formatted(Date.FormatStyle(date: .omitted, time: .shortened, locale: AppLanguage.locale)))")
             if let channel = SportsModel.shared.channels[match.id]?.first?.channel.name {
                 content.body += tr("\nKanal: \(channel)")
             } else if !match.broadcasters.isEmpty {

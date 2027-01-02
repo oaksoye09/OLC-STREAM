@@ -1,8 +1,25 @@
 import StreamCore
 import SwiftUI
 
+extension EnvironmentValues {
+    /// Rafın altındaki boşluk. Yığın değil raf bırakır, içeriği olmayan satır yer kaplamaz.
+    @Entry var shelfGap: CGFloat = 0
+}
+
+/// Ana sayfanın alt alta rafları.
+struct ShelfStack<Content: View>: View {
+    static var gap: CGFloat { 28 }
+
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        LazyVStack(alignment: .leading, spacing: 0) { content }.environment(\.shelfGap, Self.gap)
+    }
+}
+
 /// Yana kaydırılan, başlıklı içerik sırası.
 struct Shelf<Accessory: View, Content: View>: View {
+    @Environment(\.shelfGap) private var gap
     let title: String
     @ViewBuilder let accessory: Accessory
     @ViewBuilder let content: Content
@@ -30,6 +47,7 @@ struct Shelf<Accessory: View, Content: View>: View {
             .scrollClipDisabled()
             .scrollTargetBehavior(.viewAligned)
         }
+        .padding(.bottom, gap)
     }
 }
 

@@ -52,11 +52,13 @@ public struct Weather: Codable, Equatable, Sendable {
             if wind >= 39 { return (tr("Rüzgârlı"), "wind", "ruzgar") }
             if temperature <= -5 { return (tr("Ayaz"), "thermometer.snowflake", "buz") }
         }
+        // Düğmelerdeki "Açık" ve "Kapalı" öteki dillerde başka sözcüktür.
+        let isTurkish = AppLanguage.current == .turkish
         return switch code {
-        case 0: isDay ? (tr("Güneşli"), "sun.max.fill", "acik") : (tr("Açık"), "moon.stars.fill", "acik")
+        case 0: isDay ? (tr("Güneşli"), "sun.max.fill", "acik") : (isTurkish ? "Açık" : tr("Açık hava"), "moon.stars.fill", "acik")
         case 1: (tr("Az bulutlu"), isDay ? "cloud.sun.fill" : "cloud.moon.fill", "parcali")
         case 2: (tr("Parçalı bulutlu"), isDay ? "cloud.sun.fill" : "cloud.moon.fill", "bulutlu")
-        case 3: (tr("Kapalı"), "cloud.fill", "kapali")
+        case 3: (isTurkish ? "Kapalı" : tr("Kapalı hava"), "cloud.fill", "kapali")
         case 7: (tr("Tozlu"), "sun.dust.fill", "toz")
         case 18: (tr("Fırtına"), "wind", "firtina")
         case 19: (tr("Hortum"), "tornado", "firtina")

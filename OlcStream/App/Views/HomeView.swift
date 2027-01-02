@@ -215,9 +215,9 @@ struct HomeView: View {
         let blocks: [HomeBlock] = design == .standard || isSimple ? [] : shownBlocks
         if blocks.isEmpty {
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: 28) {
-                    accountState
-                    if isSimple { HomeShortcuts() }
+                ShelfStack {
+                    accountState.padding(.bottom, ShelfStack<EmptyView>.gap)
+                    if isSimple { HomeShortcuts().padding(.bottom, ShelfStack<EmptyView>.gap) }
                     ForEach(shownRows) { row(for: $0) }
                     if hasAddons, !isSimple { addonRows }
                 }
@@ -424,6 +424,7 @@ struct HomeView: View {
     @ViewBuilder
     private var featured: some View {
         TitleMix(title: tr("Ne izlemeli?"), items: suggestions, section: .home) { EmptyView() }
+            .padding(.bottom, ShelfStack<EmptyView>.gap)
     }
 
     private var suggestions: [MediaItem] {
@@ -525,6 +526,7 @@ struct HomeView: View {
                     }
                     .tabViewStyle(.page)
                     .aspectRatio(4 / 5, contentMode: .fit)
+                    .padding(.bottom, ShelfStack<EmptyView>.gap)
                 }
             }
             .task(id: loadID) { await load(shelf) }

@@ -61,7 +61,7 @@ struct SourceRow: View {
     private func state(_ report: AppModel.AccountReport) -> some View {
         Text(tr("Aktif")).foregroundStyle(.green)
         if let expiry = report.status.expiry {
-            detail("calendar", expiry.formatted(.dateTime.day(.twoDigits).month(.twoDigits).year()), tr("Bitiş"))
+            detail("calendar", expiry.formatted(.dateTime.day(.twoDigits).month(.twoDigits).year().locale(AppLanguage.locale)), tr("Bitiş"))
         }
     }
 
@@ -168,7 +168,7 @@ struct AccountDetailView: View {
                 if report != nil { Text(tr("Aktif")).foregroundStyle(.green) } else { Text(failure == nil ? "Soruluyor…" : tr("Bağlanamadı")) }
             }
             if let report {
-                LabeledContent(tr("Bitiş"), value: report.status.expiry?.formatted(date: .long, time: .omitted) ?? tr("Sunucu bildirmiyor"))
+                LabeledContent(tr("Bitiş"), value: report.status.expiry?.formatted(Date.FormatStyle(date: .long, time: .omitted, locale: AppLanguage.locale)) ?? tr("Sunucu bildirmiyor"))
                 if let devices = report.status.devices { LabeledContent(tr("İzleyen cihaz"), value: devices) }
                 LabeledContent(tr("Yanıt süresi"), value: tr("\(report.delay) ms"))
             }

@@ -591,7 +591,7 @@ struct LivePlayerView: View {
             Section(tr("Başlayınca hatırlat")) {
                 ForEach(upcoming, id: \.self) { programme in
                     Toggle(
-                        "\(programme.start.formatted(date: .omitted, time: .shortened)) \(programme.title)",
+                        "\(programme.start.formatted(Date.FormatStyle(date: .omitted, time: .shortened, locale: AppLanguage.locale))) \(programme.title)",
                         isOn: Binding(
                             get: { notifier.hasReminder(programme, on: channel) },
                             set: { _ in Task { await notifier.toggleReminder(programme, on: channel) } }))

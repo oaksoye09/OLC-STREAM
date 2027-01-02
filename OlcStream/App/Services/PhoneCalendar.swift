@@ -70,7 +70,7 @@ final class PhoneCalendar {
                 let entry = Entry(
                     id: "\(index)", title: event.title ?? tr("Adsız"), calendar: event.calendar?.title ?? "",
                     color: color.map { Color(cgColor: $0) } ?? .gray,
-                    time: event.isAllDay || !isFirstDay ? nil : start.formatted(date: .omitted, time: .shortened))
+                    time: event.isAllDay || !isFirstDay ? nil : start.formatted(Date.FormatStyle(date: .omitted, time: .shortened, locale: AppLanguage.locale)))
                 found[key(day), default: []].append(entry)
                 guard let next = calendar.date(byAdding: .day, value: 1, to: day) else { break }
                 day = next

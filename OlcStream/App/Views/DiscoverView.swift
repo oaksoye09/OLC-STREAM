@@ -452,7 +452,7 @@ struct OnAirFilms: View {
     private var details: [String: String] {
         var details: [String: String] = [:]
         for film in films {
-            let end = film.programme.end.formatted(date: .omitted, time: .shortened)
+            let end = film.programme.end.formatted(Date.FormatStyle(date: .omitted, time: .shortened, locale: AppLanguage.locale))
             details[film.channel.id] = tr("\(film.info?.name ?? film.programme.title) · bitiş \(end)")
         }
         return details
