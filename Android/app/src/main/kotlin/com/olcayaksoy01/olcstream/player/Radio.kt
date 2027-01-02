@@ -1,10 +1,13 @@
 package com.olcayaksoy01.olcstream.player
-
+import android.app.PendingIntent
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
-import android.app.PendingIntent
+import android.os.Bundle
 import androidx.annotation.OptIn
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.core.net.toUri
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
@@ -25,7 +28,6 @@ import androidx.media3.session.SessionResult
 import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.MoreExecutors
-import android.os.Bundle
 import com.olcayaksoy01.olcstream.MainActivity
 import com.olcayaksoy01.olcstream.OlcStreamApp
 import com.olcayaksoy01.olcstream.core.Http
@@ -33,10 +35,10 @@ import com.olcayaksoy01.olcstream.core.RadioStation
 import java.util.concurrent.ExecutionException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 
@@ -104,10 +106,13 @@ class Radio(private val context: Context, private val scope: () -> CoroutineScop
         private set
 
     /** Önceki ve sonraki düğmelerinin gezdiği liste. */
-    private var queue: List<RadioStation> = emptyList()
+    private var queue: List<RadioStation> by mutableStateOf(emptyList())
     private var left: List<String> = emptyList()
     private var opening: Job? = null
     val canSkip: Boolean get() = queue.size > 1
+
+    /** Kendiliğinden başlayan radyo, sayfanın listesi gelmeden çalmış olabilir. */
+    fun offer(stations: List<RadioStation>) { if (isAutomatic && !canSkip) queue = stations }
 
     fun skip(step: Int) {
         val station = state.value.station ?: return

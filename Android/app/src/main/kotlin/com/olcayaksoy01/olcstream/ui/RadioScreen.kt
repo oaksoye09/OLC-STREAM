@@ -190,6 +190,7 @@ private fun RadioStarts(app: OlcStreamApp, cards: List<RadioStation>?) {
         val station = app.radio.last ?: snapshotFlow { queue.firstOrNull() }.filterNotNull().first()
         if (isQuiet()) app.radio.play(station, isAutomatic = true, queue = queue)
     }
+    LaunchedEffect(cards, playing.station?.id) { app.radio.offer(cards.orEmpty()) }
     val pace = options.pace(CardSection.Radio)
     LaunchedEffect(playing.station?.id, pace) {
         val station = app.radio.state.value.station ?: return@LaunchedEffect

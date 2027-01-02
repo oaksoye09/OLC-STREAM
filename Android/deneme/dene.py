@@ -268,6 +268,19 @@ def design_steps():
     appearance(); tap("^Açık$"); time.sleep(0.5); shot("tema-acik"); tap("^Carbon"); alive("temalar"); print("✓ temalar")
 
 
+def sound_steps():
+    """Kartın ses düğmesi yayını yeniden başlatmaz: yeni oynatıcı kurulmaz."""
+    tap("^Film$"); find("Ön izlemenin sesini", 15); time.sleep(6)
+    for _ in range(3):
+        adb("logcat", "-b", "main", "-c"); tap("Ön izlemenin sesini"); time.sleep(1); tap("Ön izlemenin sesini"); time.sleep(1.5)
+        count = adb("logcat", "-d").decode(errors="replace").count("ExoPlayerImpl: Init")
+        if count == 0: break
+        # Kart tam o anda sıradakine geçmiş olabilir.
+        time.sleep(4)
+    assert count == 0, f"ses düğmesi yayını yeniden başlattı: {count}"
+    print("✓ kartın sesi kapanıp açıldı, yayın sürdü")
+
+
 def still_steps():
     """Duran görüntü gösteren kanaldan kendiliğinden çıkılır, yeniden girilince kalınır."""
     def playing(name): return sum(text == name for text, *_ in nodes()) >= 2
@@ -812,7 +825,7 @@ try:
         # Bölümler birbirine bağlı değildir: biri kalsa da ötekiler denenir.
         failed = []
         only = [name for name in os.environ.get("BOLUMLER", "").split() if name]
-        for part in (film_steps, series_steps, home_steps, window_steps, settings_steps, discover_steps, live_steps, still_steps, screen_steps, *((saver_shows,) if int(shell("getprop", "ro.build.version.sdk")) < 29 else ()), player_steps, design_steps, look_steps, profile_steps, name_steps, weather_steps, widget_steps, backup_steps, phone_backup_steps, opening_steps, wide_steps):
+        for part in (film_steps, series_steps, home_steps, window_steps, settings_steps, discover_steps, live_steps, sound_steps, still_steps, screen_steps, *((saver_shows,) if int(shell("getprop", "ro.build.version.sdk")) < 29 else ()), player_steps, design_steps, look_steps, profile_steps, name_steps, weather_steps, widget_steps, backup_steps, phone_backup_steps, opening_steps, wide_steps):
             if only and part.__name__ not in only: continue
             restart()
             try: part()
