@@ -545,8 +545,19 @@ struct DurationMenu: View {
 
 /// Açıkken menü rengiyle dolu kalır ve kartlar karışık gelir.
 struct ShuffleButton: View {
-    @AppStorage(CardOrder.key) private var isShuffled = false
-    var isLoading = false
+    @AppStorage private var isShuffled: Bool
+    private let isLoading: Bool
+
+    init() {
+        _isShuffled = AppStorage(wrappedValue: false, CardOrder.key)
+        isLoading = false
+    }
+
+    /// Radyonun sırası öteki sekmelerden ayrıdır.
+    init(radioIsLoading: Bool) {
+        _isShuffled = AppStorage(wrappedValue: RadioCardChoice.isShuffledAtFirst, RadioCardChoice.orderKey)
+        isLoading = radioIsLoading
+    }
 
     var body: some View {
         Button { isShuffled.toggle() } label: {
@@ -874,7 +885,7 @@ final class SongMix {
     @ObservationIgnored private(set) var stations: [RadioStation] = []
     /// Karıştırılmamış sıra: favorilerde kullanıcınınki, dünyada en çok dinlenen başta.
     @ObservationIgnored private var ordered: [RadioStation] = []
-    @ObservationIgnored private var isShuffled = UserDefaults.standard.bool(forKey: CardOrder.key)
+    @ObservationIgnored private var isShuffled = RadioCardChoice.isShuffled
     /// Sıra değişince baştan başlanan tur.
     @ObservationIgnored private var firstRound = 0
     /// Hangi bölümün kartları olduğu. Her bölümün radyoları ayrıdır.
@@ -884,7 +895,29 @@ final class SongMix {
     /// Favoriler ve hesaptaki radyolar dışarıdan verilir, şarkı adı göndermeyenleri de gösterilir.
     private var hasOwnStations: Bool { kind == .favorites || kind == .account }
 
-    init(_ kind: Kind) { self.kind = kind }
+    /// Kullanıcının seçtiği ülke, tür veya IPTV kategorisi. Boşsa bölümün bütün radyoları gezilir.
+    private(set) var list: String
+    /// Yeni seçilen listenin kartları henüz gelmedi.
+    private(set) var isChanging = false
+    /// Seçilen listede ve kullanıcının kendi radyolarında şarkı adı göndermeyenler de gösterilir.
+    private var showsAll: Bool { hasOwnStations || !list.isEmpty }
+
+    init(_ kind: Kind) {
+        self.kind = kind
+        list = RadioCardChoice.list(of: kind)
+    }
+
+    func choose(_ new: String) {
+        guard new != list else { return }
+        list = new
+        RadioCardChoice.save(new, of: kind)
+        stations = []
+        ordered = []
+        cards = []
+        isChanging = true
+        round += 1
+        firstRound = round
+    }
 
     func next() { round += 1 }
 
@@ -923,20 +956,34 @@ final class SongMix {
     /// Verilen radyolar ya da dünyada çok dinlenenlerin bu bölüme düşenleri.
     func loadStations(own: [RadioStation]) async {
         if hasOwnStations {
+            // Seçilen kategori hesaptan kalktıysa hepsi gezilir.
+            let chosen = list.isEmpty ? own : own.filter { $0.tags == list }
+            let own = chosen.isEmpty ? own : chosen
             // Karıştırılmış sıra, radyolar değişmedikçe korunur.
             if Set(stations) != Set(own) { setStations(own) }
             return
         }
         guard stations.isEmpty else { return }
+        let wanted = list
+        if !wanted.isEmpty {
+            let found = await RadioCardChoice.stations(of: wanted)
+            guard !Task.isCancelled, stations.isEmpty, wanted == list else { return }
+            return setStations(found)
+        }
         let popular = await Self.popularStations()
-        guard !Task.isCancelled, stations.isEmpty else { return }
+        guard !Task.isCancelled, stations.isEmpty, wanted == list else { return }
         let mix = RadioMix(popular)
         setStations(kind == .genres ? mix.genres : mix.countries)
     }
 
     func load(own: [RadioStation] = []) async {
-        defer { if !Task.isCancelled { isShuffling = false } }
-        let known = !hasOwnStations && stations.isEmpty && cards.isEmpty ? remembered : []
+        defer {
+            if !Task.isCancelled {
+                isShuffling = false
+                isChanging = false
+            }
+        }
+        let known = !showsAll && stations.isEmpty && cards.isEmpty ? remembered : []
         if !known.isEmpty {
             // Kartlar beklemeden gelir: daha önce şarkı adı göndermiş radyolar, şarkıları geldikçe yazılır.
             let first = Array((isShuffled ? known.shuffled() : known).prefix(Self.size))
@@ -966,14 +1013,14 @@ final class SongMix {
         for step in 0..<min(3, groups) {
             let start = ((round - firstRound) * 3 + step) % groups * Self.size
             let asked = Array(stations[start..<min(start + Self.size, stations.count)])
-            if isEmpty, hasOwnStations {
+            if isEmpty, showsAll {
                 cards += asked.map { Card(station: $0, song: nil, picture: nil) }
                 await fill(asked)
                 continue
             }
             var answers: [Card] = []
             await ask(asked) { card in
-                guard card.song != nil || hasOwnStations else { return }
+                guard card.song != nil || showsAll else { return }
                 answers.append(card)
                 if isEmpty { cards.append(card) }
             }
@@ -1013,7 +1060,7 @@ final class SongMix {
 
     private func remember(_ cards: [Card]) {
         let new = cards.filter { $0.song != nil }.map(\.station)
-        guard !hasOwnStations, !new.isEmpty else { return }
+        guard !showsAll, !new.isEmpty else { return }
         let ids = Set(new.map(\.id))
         let all = Array((new + remembered.filter { !ids.contains($0.id) }).prefix(60))
         UserDefaults.standard.set(try? JSONEncoder().encode(all), forKey: rememberedKey)
@@ -1036,7 +1083,7 @@ struct SongCarousel: View {
 
     @Environment(RadioPlayer.self) private var radio
     @AppStorage(PreviewSound.radioKey) private var hasSound = PreviewSound.isOnAtFirst
-    @AppStorage(CardOrder.key) private var isShuffled = false
+    @AppStorage(RadioCardChoice.orderKey) private var isShuffled = RadioCardChoice.isShuffledAtFirst
     let mix: SongMix
 
     var body: some View {
@@ -1077,7 +1124,7 @@ struct SongCarousel: View {
                 }
                 .glassButton(isLit: isAudible)
                 .sensoryFeedback(.impact, trigger: isAudible)
-                ShuffleButton(isLoading: mix.isShuffling)
+                ShuffleButton(radioIsLoading: mix.isShuffling)
             }
             .labelStyle(.iconOnly)
         } card: { card, isCentered in

@@ -67,7 +67,7 @@ struct RadioView: View {
             case .account:
                 List {
                     if !accounts.isEmpty {
-                        SongSection(mix: accountSongs)
+                        SongSection(mix: accountSongs, categories: accounts.map(\.category.name))
                         Section {
                             ForEach(accounts) { section in
                                 NavigationLink(value: AccountRadio(id: section.id)) {
@@ -164,6 +164,7 @@ extension RadioCountry {
 private struct SongSection: View {
     @AppStorage(SongMix.enabledKey) private var isShown = true
     let mix: SongMix
+    var categories: [String] = []
 
     var body: some View {
         if isShown, !mix.cards.isEmpty {
@@ -173,7 +174,11 @@ private struct SongSection: View {
                     .listRowBackground(Color.clear)
                     .listRowSeparator(.hidden)
             }
+        } else if isShown, mix.isChanging {
+            Section { ProgressView().frame(maxWidth: .infinity, minHeight: 120).listRowBackground(Color.clear) }
         }
+        // Seçilen listeden kart gelmese de seçim değiştirilebilsin.
+        if isShown { Section { RadioCardChoiceRow(mix: mix, categories: categories) } }
     }
 }
 
