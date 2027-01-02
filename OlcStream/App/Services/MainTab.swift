@@ -39,11 +39,11 @@ enum MainTab: String, CaseIterable, Identifiable, Codable {
 
     var title: String {
         switch self {
-        case .home: "Ana sayfa"
-        case .radio: "Radyo"
-        case .cameras: "Kamera"
-        case .discover: "Keşfet"
-        case .sports: "Spor"
+        case .home: tr("Ana sayfa")
+        case .radio: tr("Radyo")
+        case .cameras: tr("Kamera")
+        case .discover: tr("Keşfet")
+        case .sports: tr("Spor")
         case .live, .movie, .series: kind?.title ?? ""
         }
     }

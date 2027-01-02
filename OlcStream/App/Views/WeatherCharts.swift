@@ -89,7 +89,7 @@ struct WeatherShareCard<Header: View>: View {
     var body: some View {
         VStack(spacing: 14) {
             header.clipShape(.rect(cornerRadius: 28))
-            box("Saatlik tahmin") {
+            box(tr("Saatlik tahmin")) {
                 VStack(spacing: 6) {
                     TemperatureLine(points: hours, fontSize: 14, isColored: true).frame(height: 120)
                     HStack(spacing: 0) {
@@ -98,8 +98,8 @@ struct WeatherShareCard<Header: View>: View {
                     .font(.caption).foregroundStyle(.secondary)
                 }
             }
-            box("10 günlük tahmin") { DayLines(items: days, isColored: true) }
-            Text("Olc Stream · Tahmin: \(source)").font(.footnote).foregroundStyle(.secondary)
+            box(tr("10 günlük tahmin")) { DayLines(items: days, isColored: true) }
+            Text(tr("Olc Stream · Tahmin: \(source)")).font(.footnote).foregroundStyle(.secondary)
         }
         .padding(18)
         .frame(width: 400)

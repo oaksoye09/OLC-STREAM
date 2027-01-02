@@ -38,9 +38,9 @@ struct ControlTimePicker: View {
 
     var body: some View {
         Picker(selection: $seconds) {
-            ForEach([2, 3, 4, 5, 8, 10, 15, 30], id: \.self) { Text("\($0) saniye").tag($0) }
+            ForEach([2, 3, 4, 5, 8, 10, 15, 30], id: \.self) { Text(tr("\($0) saniye")).tag($0) }
         } label: {
-            Label("Bilgi çubuğu süresi", systemImage: "timer")
+            Label(tr("Bilgi çubuğu süresi"), systemImage: "timer")
         }
     }
 }
@@ -58,7 +58,7 @@ struct PictureRatioLink: View {
             LabeledContent {
                 Text(ratio.name)
             } label: {
-                Label("Görüntü oranı", systemImage: "aspectratio")
+                Label(tr("Görüntü oranı"), systemImage: "aspectratio")
             }
         }
     }
@@ -88,13 +88,13 @@ private struct PictureRatioPage: View {
             }
         }
         .safeAreaInset(edge: .bottom) {
-            Text("Görüntüye çift dokununca ya da iki parmağını açıp kapatınca da değişir.")
+            Text(tr("Görüntüye çift dokununca ya da iki parmağını açıp kapatınca da değişir."))
                 .font(.footnote)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
                 .padding()
         }
-        .navigationTitle("Görüntü oranı")
+        .navigationTitle(tr("Görüntü oranı"))
         .navigationBarTitleDisplayMode(.inline)
     }
 }
@@ -108,7 +108,7 @@ struct PictureRatioPicker: View {
                 Text($0.name).tag($0)
             }
         } label: {
-            Label("Görüntü oranı", systemImage: "aspectratio")
+            Label(tr("Görüntü oranı"), systemImage: "aspectratio")
         }
     }
 }

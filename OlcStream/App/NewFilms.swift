@@ -21,14 +21,14 @@ final class NewFilms {
 
     var list: WebVideoList {
         WebVideoList(
-            title: "Yeni eklenenler", videos: films.map { WebVideo(id: $0.id, name: $0.title) })
+            title: tr("Yeni eklenenler"), videos: films.map { WebVideo(id: $0.id, name: $0.title) })
     }
 
     /// Widget'tan açılan film. Listede henüz yoksa adsız açılır.
     func request(for id: String) -> WatchRequest {
         let known = FreeFilms.groups.flatMap(\.films).first { $0.id == id }?.title
-        let video = WebVideo(id: id, name: known ?? films.first { $0.id == id }?.title ?? "Film")
-        return WatchRequest(video: video, list: WebVideoList(title: "Yeni filmler", videos: [video]))
+        let video = WebVideo(id: id, name: known ?? films.first { $0.id == id }?.title ?? tr("Film"))
+        return WatchRequest(video: video, list: WebVideoList(title: tr("Yeni filmler"), videos: [video]))
     }
 
     /// Bir kanala ulaşılamazsa diğerleri yine eklenir.

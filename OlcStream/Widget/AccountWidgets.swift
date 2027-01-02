@@ -5,38 +5,38 @@ import WidgetKit
 /// Bütün hesapların son eklenen filmleri, karışık.
 struct AccountFilmsWidget: Widget {
     var body: some WidgetConfiguration {
-        AccountTitles.editable(kind: "sonFilmler", title: "Son eklenen filmler") { $0.movies }
-            .description("Bütün IPTV'lerine son eklenen filmler, karışık. Türü ve değişme süresini seçmek için widget'a uzun bas.")
+        AccountTitles.editable(kind: "sonFilmler", title: tr("Son eklenen filmler")) { $0.movies }
+            .description(tr("Bütün IPTV'lerine son eklenen filmler, karışık. Türü ve değişme süresini seçmek için widget'a uzun bas."))
     }
 }
 
 struct AccountSeriesWidget: Widget {
     var body: some WidgetConfiguration {
-        AccountTitles.editable(kind: "sonDiziler", title: "Son eklenen diziler") { $0.series }
-            .description("Bütün IPTV'lerine son eklenen diziler, karışık. Türü ve değişme süresini seçmek için widget'a uzun bas.")
+        AccountTitles.editable(kind: "sonDiziler", title: tr("Son eklenen diziler")) { $0.series }
+            .description(tr("Bütün IPTV'lerine son eklenen diziler, karışık. Türü ve değişme süresini seçmek için widget'a uzun bas."))
     }
 }
 
 struct ContinueWidget: Widget {
     var body: some WidgetConfiguration {
-        AccountTitles.configuration(kind: "devamEt", title: "İzlemeye devam et") { $0.watching }
-            .description("Yarım kalan film ve dizilerin.")
+        AccountTitles.configuration(kind: "devamEt", title: tr("İzlemeye devam et")) { $0.watching }
+            .description(tr("Yarım kalan film ve dizilerin."))
     }
 }
 
 /// Favori ve son izlenen kanallar.
 struct ChannelsWidget: Widget {
     var body: some WidgetConfiguration {
-        AccountTitles.configuration(kind: "kanallarim", title: "Kanallarım") { $0.channels ?? [] }
-            .description("Favori ve son izlediğin canlı kanallar. Dokununca kanal açılır.")
+        AccountTitles.configuration(kind: "kanallarim", title: tr("Kanallarım")) { $0.channels ?? [] }
+            .description(tr("Favori ve son izlediğin canlı kanallar. Dokununca kanal açılır."))
     }
 }
 
 /// Hesaplardaki filmlerden ve dizilerden rastgele öneriler.
 struct WhatToWatchWidget: Widget {
     var body: some WidgetConfiguration {
-        AccountTitles.editable(kind: "neIzlemeli", title: "Ne izlemeli?") { $0.picks ?? [] }
-            .description("IPTV'lerinden rastgele film ve dizi önerileri. Türü ve değişme süresini seçmek için widget'a uzun bas.")
+        AccountTitles.editable(kind: "neIzlemeli", title: tr("Ne izlemeli?")) { $0.picks ?? [] }
+            .description(tr("IPTV'lerinden rastgele film ve dizi önerileri. Türü ve değişme süresini seçmek için widget'a uzun bas."))
     }
 }
 
@@ -89,7 +89,7 @@ private struct EditableProvider: AppIntentTimelineProvider {
 
     private func content(for choice: TitleChoice) async -> (FilmEntry, [WidgetFeed.Title]) {
         let feed = await WidgetFeed.current()
-        var entry = FilmEntry(date: .now, kind: kind, title: title, emptyText: "Uygulamayı bir kez aç")
+        var entry = FilmEntry(date: .now, kind: kind, title: title, emptyText: tr("Uygulamayı bir kez aç"))
         var films = titles(feed)
         if let genre = choice.genre?.id {
             entry.title = "\(title) · \(genre)"
@@ -104,7 +104,7 @@ private struct AccountProvider: TimelineProvider {
     let title: String
     let titles: @Sendable (WidgetFeed) -> [WidgetFeed.Title]
 
-    private var empty: FilmEntry { FilmEntry(date: .now, kind: kind, title: title, emptyText: "Uygulamayı bir kez aç") }
+    private var empty: FilmEntry { FilmEntry(date: .now, kind: kind, title: title, emptyText: tr("Uygulamayı bir kez aç")) }
 
     func placeholder(in context: Context) -> FilmEntry { empty }
 

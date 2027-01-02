@@ -49,15 +49,15 @@ struct AddSourceView: View {
     var body: some View {
         NavigationStack {
             Form {
-                Picker("Tür", selection: $method) {
-                    ForEach(Method.allCases, id: \.self) { Text($0.rawValue) }
+                Picker(tr("Tür"), selection: $method) {
+                    ForEach(Method.allCases, id: \.self) { Text($0.shownValue) }
                 }
                 .pickerStyle(.menu)
 
                 Section {
-                    field("tag") { TextField("İsim", text: $name, prompt: Text("İsim (\(fallbackName))")) }
+                    field("tag") { TextField(tr("İsim"), text: $name, prompt: Text(tr("İsim (\(fallbackName))"))) }
                 } footer: {
-                    Text("İçeriğin yanında bu ad yazar.")
+                    Text(tr("İçeriğin yanında bu ad yazar."))
                 }
 
                 switch method {
@@ -78,13 +78,13 @@ struct AddSourceView: View {
             .navigationDestination(isPresented: $showsCategories) {
                 CategorySettingsView()
                     .navigationBarBackButtonHidden()
-                    .toolbar { Button("Bitti") { dismiss() } }
+                    .toolbar { Button(tr("Bitti")) { dismiss() } }
             }
-            .navigationTitle("Kaynak ekle")
+            .navigationTitle(tr("Kaynak ekle"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Vazgeç") { dismiss() }
+                    Button(tr("Vazgeç")) { dismiss() }
                 }
             }
             .safeAreaInset(edge: .bottom) {
@@ -94,16 +94,16 @@ struct AddSourceView: View {
             .onChange(of: customDNS) { SecureDNS.apply() }
             .picksFile(isPresented: $picksFile) { importFile(.success($0)) }
             .alert(
-                "Şifresiz bağlanılsın mı?",
+                tr("Şifresiz bağlanılsın mı?"),
                 isPresented: Binding(
                     get: { unencryptedRetry != nil },
                     set: { if !$0 { unencryptedRetry = nil } }),
                 presenting: unencryptedRetry
             ) { retry in
-                Button("Şifresiz bağlan") { add(retry.run) }
-                Button("Vazgeç", role: .cancel) {}
+                Button(tr("Şifresiz bağlan")) { add(retry.run) }
+                Button(tr("Vazgeç"), role: .cancel) {}
             } message: { _ in
-                Text("Sunucuyla güvenli bağlantı kurulamadı. Şifresiz bağlantıda hesap bilgilerin aynı ağdaki biri tarafından görülebilir.")
+                Text(tr("Sunucuyla güvenli bağlantı kurulamadı. Şifresiz bağlantıda hesap bilgilerin aynı ağdaki biri tarafından görülebilir."))
             }
         }
         .interactiveDismissDisabled(isWorking)
@@ -115,25 +115,25 @@ struct AddSourceView: View {
     private var xtreamFields: some View {
         Section {
             field("server.rack") {
-                TextField("Sunucu", text: $server, prompt: Text("http://sunucu.com:8080"))
+                TextField(tr("Sunucu"), text: $server, prompt: Text("http://sunucu.com:8080"))
                     .keyboardType(.URL)
                     .plainInput()
             }
             field("person") {
-                TextField("Kullanıcı adı", text: $username)
+                TextField(tr("Kullanıcı adı"), text: $username)
                     .textContentType(.username)
                     .plainInput()
             }
             field("lock") {
                 Group {
                     if showsPassword {
-                        TextField("Şifre", text: $password).plainInput()
+                        TextField(tr("Şifre"), text: $password).plainInput()
                     } else {
-                        SecureField("Şifre", text: $password)
+                        SecureField(tr("Şifre"), text: $password)
                     }
                 }
                 .textContentType(.password)
-                Button(showsPassword ? "Şifreyi gizle" : "Şifreyi göster", systemImage: showsPassword ? "eye.slash" : "eye") {
+                Button(showsPassword ? tr("Şifreyi gizle") : tr("Şifreyi göster"), systemImage: showsPassword ? "eye.slash" : "eye") {
                     showsPassword.toggle()
                 }
                 .labelStyle(.iconOnly)
@@ -141,61 +141,61 @@ struct AddSourceView: View {
                 .foregroundStyle(.secondary)
             }
         } footer: {
-            Text("Bu bilgileri yayın sağlayıcın verir. Yalnızca izleme hakkın olan yayınları ekle.")
+            Text(tr("Bu bilgileri yayın sağlayıcın verir. Yalnızca izleme hakkın olan yayınları ekle."))
         }
     }
 
     private var playlistFields: some View {
         Section {
             field("link") {
-                TextField("Liste bağlantısı", text: $playlistAddress, prompt: Text("https://…/liste.m3u8"))
+                TextField(tr("Liste bağlantısı"), text: $playlistAddress, prompt: Text("https://…/liste.m3u8"))
                     .keyboardType(.URL)
                     .plainInput()
             }
-            Button("Dosyadan seç", systemImage: "folder") { picksFile = true }
+            Button(tr("Dosyadan seç"), systemImage: "folder") { picksFile = true }
         } footer: {
-            Text("M3U ve M3U8 listeleri eklenir. Yalnızca izleme hakkın olan yayınları ekle.")
+            Text(tr("M3U ve M3U8 listeleri eklenir. Yalnızca izleme hakkın olan yayınları ekle."))
         }
     }
 
     private var stalkerFields: some View {
         Section {
             field("server.rack") {
-                TextField("Sunucu", text: $portal, prompt: Text("http://sunucu.com:8080/c/"))
+                TextField(tr("Sunucu"), text: $portal, prompt: Text("http://sunucu.com:8080/c/"))
                     .keyboardType(.URL)
                     .plainInput()
             }
             field("wifi.router") {
-                TextField("MAC adresi", text: $mac, prompt: Text("00:1A:79:12:34:56"))
+                TextField(tr("MAC adresi"), text: $mac, prompt: Text("00:1A:79:12:34:56"))
                     .textInputAutocapitalization(.characters)
                     .autocorrectionDisabled()
             }
         } footer: {
-            Text("Sana tanımlı MAC adresini yayın sağlayıcın verir. Film ve dizilerde her kategorinin en yenileri listelenir. Yalnızca izleme hakkın olan yayınları ekle.")
+            Text(tr("Sana tanımlı MAC adresini yayın sağlayıcın verir. Film ve dizilerde her kategorinin en yenileri listelenir. Yalnızca izleme hakkın olan yayınları ekle."))
         }
     }
 
     private var advanced: some View {
         Section {
             DisclosureGroup(isExpanded: $showsAdvanced) {
-                Picker("DNS sunucusu", selection: $dns) {
+                Picker(tr("DNS sunucusu"), selection: $dns) {
                     ForEach(SecureDNS.allCases) { Text($0.name).tag($0.rawValue) }
                 }
                 .pickerStyle(.inline)
                 if dns == SecureDNS.custom.rawValue {
-                    TextField("DoH adresi", text: $customDNS, prompt: Text("https://dns.ornek.com/dns-query"))
+                    TextField(tr("DoH adresi"), text: $customDNS, prompt: Text("https://dns.ornek.com/dns-query"))
                         .keyboardType(.URL)
                         .plainInput()
                     if !customDNS.isEmpty, SecureDNS.customAddress(customDNS) == nil {
-                        Text("Bu adres geçersiz, sistem DNS'i kullanılıyor.").font(.caption).foregroundStyle(.red)
+                        Text(tr("Bu adres geçersiz, sistem DNS'i kullanılıyor.")).font(.caption).foregroundStyle(.red)
                     }
                 }
             } label: {
-                Label("Gelişmiş ayarlar", systemImage: "slider.horizontal.3").foregroundStyle(.primary)
+                Label(tr("Gelişmiş ayarlar"), systemImage: "slider.horizontal.3").foregroundStyle(.primary)
             }
         } footer: {
             if showsAdvanced {
-                Text("DNS seçimi bütün hesaplar için geçerlidir. AVPlayer yayınları telefonun kendi DNS'iyle açabilir. Bağlantı sorunu olursa Sistem DNS'ine dön.")
+                Text(tr("DNS seçimi bütün hesaplar için geçerlidir. AVPlayer yayınları telefonun kendi DNS'iyle açabilir. Bağlantı sorunu olursa Sistem DNS'ine dön."))
             }
         }
     }
@@ -203,7 +203,7 @@ struct AddSourceView: View {
     private var submitButton: some View {
         Button(action: submit) {
             Group {
-                if isWorking { ProgressView() } else { Label("Kaynak ekle", systemImage: "plus") }
+                if isWorking { ProgressView() } else { Label(tr("Kaynak ekle"), systemImage: "plus") }
             }
             .font(.headline)
             .frame(maxWidth: .infinity, minHeight: 32)
@@ -223,33 +223,33 @@ struct AddSourceView: View {
 
     private var plexFields: some View {
         Section {
-            Button("Plex ile giriş yap", systemImage: "person.badge.key", action: signInToPlex)
+            Button(tr("Plex ile giriş yap"), systemImage: "person.badge.key", action: signInToPlex)
         } footer: {
-            Text("Giriş Plex'in kendi sayfasında yapılır, parolan bu uygulamaya girilmez. Ev ağında ücretsizdir. Ev dışından izlemek için Plex Pass veya Remote Watch Pass gerekir.")
+            Text(tr("Giriş Plex'in kendi sayfasında yapılır, parolan bu uygulamaya girilmez. Ev ağında ücretsizdir. Ev dışından izlemek için Plex Pass veya Remote Watch Pass gerekir."))
         }
     }
 
     private var mediaServerFields: some View {
         Section {
             field("server.rack") {
-                TextField("Sunucu", text: $server, prompt: Text("http://192.168.1.10:8096"))
+                TextField(tr("Sunucu"), text: $server, prompt: Text("http://192.168.1.10:8096"))
                     .keyboardType(.URL)
                     .plainInput()
             }
-            field("person") { TextField("Kullanıcı adı", text: $username).textContentType(.username).plainInput() }
-            field("lock") { SecureField("Şifre", text: $password).textContentType(.password) }
+            field("person") { TextField(tr("Kullanıcı adı"), text: $username).textContentType(.username).plainInput() }
+            field("lock") { SecureField(tr("Şifre"), text: $password).textContentType(.password) }
         } footer: {
-            Text("Kendi Jellyfin veya Emby sunucun içindir. Şifren yalnızca giriş için sunucuna gönderilir, telefonda saklanmaz. Ev dışından izlemek için sunucunun dışarıdan ulaşılabilir olması gerekir.")
+            Text(tr("Kendi Jellyfin veya Emby sunucun içindir. Şifren yalnızca giriş için sunucuna gönderilir, telefonda saklanmaz. Ev dışından izlemek için sunucunun dışarıdan ulaşılabilir olması gerekir."))
         }
     }
 
     private var addonFields: some View {
         Section {
-            TextField("Eklenti adresi", text: $addonAddress, prompt: Text("https://…/manifest.json"))
+            TextField(tr("Eklenti adresi"), text: $addonAddress, prompt: Text("https://…/manifest.json"))
                 .keyboardType(.URL)
                 .plainInput()
         } footer: {
-            Text("Stremio biçimindeki eklentiler çalışır. Yalnızca liste veren eklentilerde film, eklediğin hesaplarda varsa oradan açılır. Torrent yayınlar açılmaz. Eklenti ne izlediğini görebilir, yalnızca güvendiğin ve izleme hakkın olan içerik sunan eklentileri ekle.")
+            Text(tr("Stremio biçimindeki eklentiler çalışır. Yalnızca liste veren eklentilerde film, eklediğin hesaplarda varsa oradan açılır. Torrent yayınlar açılmaz. Eklenti ne izlediğini görebilir, yalnızca güvendiğin ve izleme hakkın olan içerik sunan eklentileri ekle."))
         }
     }
 
@@ -257,7 +257,7 @@ struct AddSourceView: View {
         switch method {
         case .plex: "Plex"
         case .mediaServer: "Jellyfin"
-        case .addon: "eklentinin kendi adı"
+        case .addon: tr("eklentinin kendi adı")
         case .xtream, .playlist, .stalker: model.defaultName
         }
     }

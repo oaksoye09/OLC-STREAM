@@ -1,3 +1,4 @@
+import StreamCore
 import AppIntents
 import SwiftUI
 import WidgetKit
@@ -20,8 +21,8 @@ struct ShortcutButtonWidget: Widget {
         AppIntentConfiguration(kind: "kisayolDugmesi", intent: ShortcutChoice.self, provider: ShortcutButtonProvider()) { entry in
             ShortcutButtonView(page: entry.page).containerBackground(.clear, for: .widget)
         }
-        .configurationDisplayName("Bölüm aç")
-        .description("Filmler, diziler, radyo, kameralar... Eklemeden sonra dokunup bölümü seç.")
+        .configurationDisplayName(tr("Bölüm aç"))
+        .description(tr("Filmler, diziler, radyo, kameralar... Eklemeden sonra dokunup bölümü seç."))
         .supportedFamilies([.accessoryCircular])
     }
 }
@@ -47,15 +48,15 @@ enum ShortcutPage: String, AppEnum {
     /// Yuvarlağa sığan kısa ad ve simge.
     var label: (name: String, symbol: String) {
         switch self {
-        case .live: ("Canlı", "tv")
-        case .movies: ("Film", "film")
-        case .series: ("Dizi", "rectangle.stack")
-        case .radio: ("Radyo", "radio")
-        case .cameras: ("Kamera", "video")
-        case .newest: ("Yeni", "sparkles")
-        case .suggestions: ("Öneri", "sparkles.tv")
-        case .continueWatching: ("Devam", "play.circle")
-        case .calendar: ("Takvim", "calendar")
+        case .live: (tr("Canlı"), "tv")
+        case .movies: (tr("Film"), "film")
+        case .series: (tr("Dizi"), "rectangle.stack")
+        case .radio: (tr("Radyo"), "radio")
+        case .cameras: (tr("Kamera"), "video")
+        case .newest: (tr("Yeni"), "sparkles")
+        case .suggestions: (tr("Öneri"), "sparkles.tv")
+        case .continueWatching: (tr("Devam"), "play.circle")
+        case .calendar: (tr("Takvim"), "calendar")
         }
     }
 }

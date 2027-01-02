@@ -20,8 +20,8 @@ struct TideWidget: Widget {
         AppIntentConfiguration(kind: "gelgit", intent: PlaceChoice.self, provider: TideProvider()) { entry in
             TideWidgetView(entry: entry).widgetURL(URL(string: "olcstream://sayfa/hava"))
         }
-        .configurationDisplayName("Gelgit")
-        .description("Sana en yakın denizin yüksekliği, sıradaki yükselişi ve alçalışı. Türkiye'de gelgit azdır, değişim birkaç santimetre olabilir.")
+        .configurationDisplayName(tr("Gelgit"))
+        .description(tr("Sana en yakın denizin yüksekliği, sıradaki yükselişi ve alçalışı. Türkiye'de gelgit azdır, değişim birkaç santimetre olabilir."))
         .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
     }
 }
@@ -53,9 +53,9 @@ struct TideProvider: AppIntentTimelineProvider {
         guard let spot = place.spot else { return entry }
         do {
             entry.tide = try await Tide.load(latitude: spot.latitude, longitude: spot.longitude, http: WidgetFetcher())
-            entry.emptyText = "Yakında deniz yok. Uzun bas, kıyıda bir yer seç"
+            entry.emptyText = tr("Yakında deniz yok. Uzun bas, kıyıda bir yer seç")
         } catch {
-            entry.emptyText = "Deniz yüksekliği alınamadı"
+            entry.emptyText = tr("Deniz yüksekliği alınamadı")
         }
         return entry
     }
@@ -91,16 +91,16 @@ private struct TideWidgetView: View {
             VStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: 3) {
                     Text(entry.place.name ?? "")
-                    if entry.place.isHere { Image(systemName: "location.fill").imageScale(.small).accessibilityLabel("Mevcut konum") }
+                    if entry.place.isHere { Image(systemName: "location.fill").imageScale(.small).accessibilityLabel(tr("Mevcut konum")) }
                 }
                 .font(.caption.weight(.semibold))
                 Text(meters(height)).font(.title2.weight(.semibold))
                 if let isRising = tide.isRising(at: entry.date) {
-                    Label(isRising ? "Yükseliyor" : "Alçalıyor", systemImage: isRising ? "arrow.up" : "arrow.down")
+                    Label(isRising ? tr("Yükseliyor") : tr("Alçalıyor"), systemImage: isRising ? "arrow.up" : "arrow.down")
                         .font(.caption.weight(.medium))
                 }
                 if family == .systemSmall, let next = tide.next(after: entry.date) {
-                    Text("\(next.isHigh ? "En yüksek" : "En alçak") \(entry.place.clock(next.date))").font(.caption2).opacity(0.85)
+                    Text("\(next.isHigh ? tr("En yüksek") : tr("En alçak")) \(entry.place.clock(next.date))").font(.caption2).opacity(0.85)
                 }
             }
             Spacer(minLength: 0)
@@ -108,7 +108,7 @@ private struct TideWidgetView: View {
                 VStack(alignment: .trailing, spacing: 4) {
                     ForEach(Array(tide.turns.filter { $0.date > entry.date }.prefix(2))) { turn in
                         VStack(alignment: .trailing, spacing: 0) {
-                            Text(turn.isHigh ? "En yüksek" : "En alçak").font(.caption2).opacity(0.8)
+                            Text(turn.isHigh ? tr("En yüksek") : tr("En alçak")).font(.caption2).opacity(0.8)
                             Text("\(entry.place.clock(turn.date)) · \(meters(turn.height))").font(.caption.weight(.semibold))
                         }
                     }
@@ -155,7 +155,7 @@ private struct TideWidgetView: View {
             ForEach(Array(tide.turns.filter { $0.date > entry.date }.prefix(5))) { turn in
                 HStack {
                     Image(systemName: turn.isHigh ? "arrow.up.to.line" : "arrow.down.to.line").frame(width: 20)
-                    Text(turn.isHigh ? "En yüksek" : "En alçak")
+                    Text(turn.isHigh ? tr("En yüksek") : tr("En alçak"))
                     Spacer()
                     Text(turn.date.formatted(entry.place.style.weekday(.abbreviated)))
                     Text(entry.place.clock(turn.date))
@@ -163,14 +163,14 @@ private struct TideWidgetView: View {
                 }
                 .accessibilityElement(children: .combine)
             }
-            Text("Kıyıya uzaklık yaklaşık \(Int(tide.distance.rounded())) km · Open-Meteo").font(.caption2).opacity(0.75)
+            Text(tr("Kıyıya uzaklık yaklaşık \(Int(tide.distance.rounded())) km · Open-Meteo")).font(.caption2).opacity(0.75)
         }
         .font(.footnote)
         .padding(.top, 6)
     }
 
     private func meters(_ value: Double) -> String {
-        "\(value.formatted(.number.precision(.fractionLength(2)).locale(Locale(identifier: "tr_TR")))) m"
+        "\(value.formatted(.number.precision(.fractionLength(2)).locale(AppLanguage.locale))) m"
     }
 }
 
@@ -181,8 +181,8 @@ struct StormWidget: Widget {
         StaticConfiguration(kind: "firtina", provider: StormProvider()) { entry in
             StormWidgetView(entry: entry).widgetURL(URL(string: "olcstream://sayfa/hava"))
         }
-        .configurationDisplayName("Fırtına takibi")
-        .description("Dünyadaki en kuvvetli kasırganın yolu ve beklenen rotası. Süren yoksa en son biten görünür.")
+        .configurationDisplayName(tr("Fırtına takibi"))
+        .description(tr("Dünyadaki en kuvvetli kasırganın yolu ve beklenen rotası. Süren yoksa en son biten görünür."))
         .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
         .contentMarginsDisabled()
     }
@@ -194,7 +194,7 @@ struct StormEntry: TimelineEntry {
     /// Aynı anda süren öbür fırtınalar.
     var others = 0
     var picture: UIImage?
-    var emptyText = "Fırtına bilgisi alınamadı"
+    var emptyText = tr("Fırtına bilgisi alınamadı")
 }
 
 struct StormProvider: TimelineProvider {
@@ -217,7 +217,7 @@ struct StormProvider: TimelineProvider {
         var entry = StormEntry(date: .now)
         guard let storms = try? await Storm.latest(http: WidgetFetcher()) else { return entry }
         guard let storm = storms.first else {
-            entry.emptyText = "Son 30 günde kasırga yok"
+            entry.emptyText = tr("Son 30 günde kasırga yok")
             return entry
         }
         entry.storm = storm
@@ -318,13 +318,13 @@ private struct StormWidgetView: View {
             VStack(alignment: .leading, spacing: 1) {
                 Label(storm.name, systemImage: "hurricane").font(.headline).lineLimit(1).minimumScaleFactor(0.6)
                 Text(status(storm)).font(.caption.weight(.medium))
-                if family != .systemSmall, entry.others > 0 { Text("Süren \(entry.others) fırtına daha var").font(.caption2) }
+                if family != .systemSmall, entry.others > 0 { Text(tr("Süren \(entry.others) fırtına daha var")).font(.caption2) }
                 Spacer(minLength: 0)
                 HStack(alignment: .bottom) {
                     if let wind = storm.wind {
-                        Text(family == .systemSmall ? "\(Int(wind.rounded())) km/sa" : "En yüksek rüzgâr \(Int(wind.rounded())) km/sa")
+                        Text(family == .systemSmall ? tr("\(Int(wind.rounded())) km/sa") : tr("En yüksek rüzgâr \(Int(wind.rounded())) km/sa"))
                             .font(.caption.weight(.semibold))
-                            .accessibilityLabel("En yüksek rüzgâr saatte \(Int(wind.rounded())) kilometre")
+                            .accessibilityLabel(tr("En yüksek rüzgâr saatte \(Int(wind.rounded())) kilometre"))
                     }
                     Spacer(minLength: 4)
                     Text(verbatim: "GDACS").font(.caption2)
@@ -338,7 +338,7 @@ private struct StormWidgetView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .containerBackground(for: .widget) {
                 if let picture = entry.picture {
-                    Image(uiImage: picture).resizable().scaledToFill().accessibilityLabel("Fırtınanın yolu")
+                    Image(uiImage: picture).resizable().scaledToFill().accessibilityLabel(tr("Fırtınanın yolu"))
                 } else {
                     Color(red: 0.1, green: 0.14, blue: 0.22)
                 }
@@ -349,8 +349,8 @@ private struct StormWidgetView: View {
     }
 
     private func status(_ storm: Storm) -> String {
-        if storm.isActive { return "Sürüyor" }
-        let day = storm.end.map { $0.formatted(Date.FormatStyle(locale: Locale(identifier: "tr_TR")).day().month(.wide)) }
-        return day.map { "Şu an süren yok · son görülme \($0)" } ?? "Şu an süren yok"
+        if storm.isActive { return tr("Sürüyor") }
+        let day = storm.end.map { $0.formatted(Date.FormatStyle(locale: AppLanguage.locale).day().month(.wide)) }
+        return day.map { tr("Şu an süren yok · son görülme \($0)") } ?? tr("Şu an süren yok")
     }
 }

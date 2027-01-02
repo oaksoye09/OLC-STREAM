@@ -29,7 +29,7 @@ struct SportsView: View {
                     favoriteRow
                     resultRow
                     VStack(alignment: .leading, spacing: 12) {
-                        heading("Spora göre göz at")
+                        heading(tr("Spora göre göz at"))
                         kindRow
                     }
                     liveRow
@@ -37,7 +37,7 @@ struct SportsView: View {
                     otherRow
                     leagueRow
                     calendarSection
-                    Text(scoreKey.isEmpty ? "Maçlar ve sonuçlar: TheSportsDB. Canlı skor için Spor ayarlarına Maç merkezi anahtarını ekle." : "Maçlar ve sonuçlar: TheSportsDB. Canlı skor: Highlightly.")
+                    Text(scoreKey.isEmpty ? tr("Maçlar ve sonuçlar: TheSportsDB. Canlı skor için Spor ayarlarına Maç merkezi anahtarını ekle.") : tr("Maçlar ve sonuçlar: TheSportsDB. Canlı skor: Highlightly."))
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                         .padding(.horizontal)
@@ -46,11 +46,11 @@ struct SportsView: View {
             }
             .refreshable { await sports.refresh(isForced: true) }
             .weatherOnTop()
-            .navigationTitle("Spor radarı")
+            .navigationTitle(tr("Spor radarı"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    NavigationLink(value: SportsPage.settings) { Label("Spor ayarları", systemImage: "slider.horizontal.3") }
+                    NavigationLink(value: SportsPage.settings) { Label(tr("Spor ayarları"), systemImage: "slider.horizontal.3") }
                 }
             }
             .sportsDestinations()
@@ -95,8 +95,8 @@ struct SportsView: View {
             NavigationLink(value: SportsPage.picker) {
                 VStack(spacing: 10) {
                     Image(systemName: "sportscourt.fill").font(.largeTitle).foregroundStyle(.tint)
-                    Text("Favori takımını seç").font(.headline)
-                    Text("Sıradaki maçları ve son sonuçları burada görünür.").font(.subheadline).foregroundStyle(.secondary)
+                    Text(tr("Favori takımını seç")).font(.headline)
+                    Text(tr("Sıradaki maçları ve son sonuçları burada görünür.")).font(.subheadline).foregroundStyle(.secondary)
                 }
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: .infinity)
@@ -111,7 +111,7 @@ struct SportsView: View {
 
     private var favoriteRow: some View {
         VStack(alignment: .leading, spacing: 12) {
-            heading("Favori takımlar")
+            heading(tr("Favori takımlar"))
             ScrollView(.horizontal) {
                 HStack(alignment: .top, spacing: 18) {
                     NavigationLink(value: SportsPage.picker) {
@@ -121,13 +121,13 @@ struct SportsView: View {
                                 .foregroundStyle(.tint)
                                 .frame(width: 72, height: 72)
                                 .background(.tint.opacity(0.18), in: .circle)
-                            Text("Takım ekle").font(.caption)
+                            Text(tr("Takım ekle")).font(.caption)
                         }
                     }
                     ForEach(sports.teams) { team in
                         NavigationLink(value: SportsPage.team(team)) { TeamCircle(team: team) }
                             .contextMenu {
-                                Button("Favorilerden çıkar", systemImage: "star.slash", role: .destructive) { sports.toggle(team) }
+                                Button(tr("Favorilerden çıkar"), systemImage: "star.slash", role: .destructive) { sports.toggle(team) }
                             }
                     }
                 }
@@ -142,7 +142,7 @@ struct SportsView: View {
         let results = sports.results
         if !results.isEmpty {
             VStack(alignment: .leading, spacing: 12) {
-                heading("Son sonuçlar")
+                heading(tr("Son sonuçlar"))
                 row(results)
             }
         }
@@ -150,7 +150,7 @@ struct SportsView: View {
 
     private var leagueRow: some View {
         VStack(alignment: .leading, spacing: 12) {
-            heading("Lige göre göz at")
+            heading(tr("Lige göre göz at"))
             ScrollView(.horizontal) {
                 HStack(spacing: 10) {
                     ForEach(sports.leagues.compactMap(SportsLeague.known)) { league in
@@ -175,9 +175,9 @@ struct SportsView: View {
     private var kindRow: some View {
         ScrollView(.horizontal) {
             HStack(spacing: 8) {
-                NavigationLink(value: SportsPage.leagues) { Label("Sporlar ve ligler", systemImage: "checklist") }
+                NavigationLink(value: SportsPage.leagues) { Label(tr("Sporlar ve ligler"), systemImage: "checklist") }
                     .glassButton(isLit: false)
-                Button("Hepsi") { sports.kind = nil }.glassButton(isLit: sports.kind == nil)
+                Button(tr("Hepsi")) { sports.kind = nil }.glassButton(isLit: sports.kind == nil)
                 ForEach(shownKinds) { kind in
                     Button { sports.kind = kind } label: {
                         Label(kind.name, systemImage: kind.symbol)
@@ -207,7 +207,7 @@ struct SportsView: View {
         let playing = sports.playing
         if !playing.isEmpty {
             VStack(alignment: .leading, spacing: 12) {
-                heading("Şu an canlı")
+                heading(tr("Şu an canlı"))
                 row(playing)
             }
         }
@@ -218,7 +218,7 @@ struct SportsView: View {
         let today = sports.today
         if !today.isEmpty {
             VStack(alignment: .leading, spacing: 12) {
-                heading("Bugün canlıda")
+                heading(tr("Bugün canlıda"))
                 ScrollView(.horizontal) {
                     LazyHStack(spacing: 12) {
                         ForEach(today) { match in
@@ -240,12 +240,12 @@ struct SportsView: View {
             let later = Array(sports.upcoming.prefix(12))
             VStack(alignment: .leading, spacing: 12) {
                 if !later.isEmpty {
-                    heading("Kaçırma")
+                    heading(tr("Kaçırma"))
                     row(later)
                 }
                 NavigationLink(value: SportsPage.others) {
                     HStack {
-                        Label("Diğer maçlar", systemImage: "list.bullet")
+                        Label(tr("Diğer maçlar"), systemImage: "list.bullet")
                         Spacer()
                         Text("\(others.count)").foregroundStyle(.secondary)
                         Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
@@ -259,9 +259,9 @@ struct SportsView: View {
                 .padding(.horizontal)
             }
         } else if sports.isLoading {
-            ProgressView("Maçlara bakılıyor…").frame(maxWidth: .infinity)
+            ProgressView(tr("Maçlara bakılıyor…")).frame(maxWidth: .infinity)
         } else if sports.hasFailed {
-            Text("Maç listesi alınamadı. Yenilemek için aşağı çek.")
+            Text(tr("Maç listesi alınamadı. Yenilemek için aşağı çek."))
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
                 .padding(.horizontal)
@@ -277,11 +277,11 @@ struct SportsView: View {
 
     private var calendarSection: some View {
         VStack(alignment: .leading, spacing: 12) {
-            heading("Takvimindeki maçlar")
+            heading(tr("Takvimindeki maçlar"))
             VStack(alignment: .leading, spacing: 0) {
                 if phone.isAllowed {
                     if calendarMatches.isEmpty {
-                        Text("Önümüzdeki iki ayda takviminde maç yok.").foregroundStyle(.secondary).padding()
+                        Text(tr("Önümüzdeki iki ayda takviminde maç yok.")).foregroundStyle(.secondary).padding()
                     }
                     ForEach(calendarMatches.prefix(15)) { match in
                         VStack(alignment: .leading, spacing: 2) {
@@ -296,7 +296,7 @@ struct SportsView: View {
                         .accessibilityElement(children: .combine)
                     }
                 } else if phone.canAsk {
-                    Button("iPhone takvimine izin ver", systemImage: "calendar.badge.plus") {
+                    Button(tr("iPhone takvimine izin ver"), systemImage: "calendar.badge.plus") {
                         Task {
                             await phone.ask()
                             loadCalendar()
@@ -304,7 +304,7 @@ struct SportsView: View {
                     }
                     .padding()
                 } else if let settings = URL(string: UIApplication.openSettingsURLString) {
-                    Link("Takvim iznini aç", destination: settings).padding()
+                    Link(tr("Takvim iznini aç"), destination: settings).padding()
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -329,7 +329,7 @@ extension View {
             case .picker: TeamPicker()
             case .settings: SportsSettingsView()
             case .leagues: LeaguePicker()
-            case .others: MatchList(title: "Diğer maçlar", matches: SportsModel.shared.others)
+            case .others: MatchList(title: tr("Diğer maçlar"), matches: SportsModel.shared.others)
             }
         }
     }
@@ -379,11 +379,11 @@ struct MatchTile: View {
                     .cardShape(10)
                     .contentShape(.rect)
                 }
-                .accessibilityLabel("\(channel.name) kanalını aç")
+                .accessibilityLabel(tr("\(channel.name) kanalını aç"))
             } else if isOpen, !match.broadcasters.isEmpty {
                 ForEach(match.broadcasters, id: \.name) { LikelyChannelRow(match: match, broadcaster: $0, width: width) }
             } else if !match.broadcasters.isEmpty {
-                Label("Olası: \(match.broadcasters.map(\.name).joined(separator: ", "))", systemImage: "tv")
+                Label(tr("Olası: \(match.broadcasters.map(\.name).joined(separator: ", "))"), systemImage: "tv")
                     .font(.caption2)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
@@ -404,10 +404,10 @@ private struct LikelyChannelRow: View {
     var body: some View {
         let (channel, isExact) = SportsModel.shared.channel(of: broadcaster, for: match)
         if let channel, isExact {
-            NavigationLink(value: channel) { row(channel, name: channel.name, symbol: "play.fill") }.accessibilityLabel("\(channel.name) kanalını aç")
+            NavigationLink(value: channel) { row(channel, name: channel.name, symbol: "play.fill") }.accessibilityLabel(tr("\(channel.name) kanalını aç"))
         } else {
             NavigationLink(value: SportsPage.match(match)) { row(channel, name: broadcaster.name, symbol: "chevron.right") }
-                .accessibilityLabel("Olası kanal: \(broadcaster.name)")
+                .accessibilityLabel(tr("Olası kanal: \(broadcaster.name)"))
         }
     }
 
@@ -418,7 +418,7 @@ private struct LikelyChannelRow: View {
             } else {
                 Image(systemName: "tv").foregroundStyle(.secondary).frame(width: 22)
             }
-            ChannelAndSource(name: "Olası: \(name)", sources: channel.map { model.sourceNames(of: $0) } ?? [])
+            ChannelAndSource(name: tr("Olası: \(name)"), sources: channel.map { model.sourceNames(of: $0) } ?? [])
             Spacer(minLength: 0)
             Image(systemName: symbol).foregroundStyle(.tint)
         }
@@ -451,7 +451,7 @@ private struct ChannelCount: View {
 
     var body: some View {
         if certain + likely > 0 {
-            Label(certain > 0 ? "\(certain) kanal mevcut" : "\(likely) olası kanal", systemImage: "tv.fill")
+            Label(certain > 0 ? tr("\(certain) kanal mevcut") : tr("\(likely) olası kanal"), systemImage: "tv.fill")
                 .font(.caption2.weight(.semibold))
                 .foregroundStyle(certain > 0 ? .green : .orange)
         }
@@ -476,7 +476,7 @@ private struct TodayCard: View {
                     .background(isPlaying ? AnyShapeStyle(.red) : AnyShapeStyle(.quaternary), in: .capsule)
             }
             Text(match.title).font(.subheadline.weight(.semibold)).lineLimit(1)
-            Text(match.round > 0 && match.round < 60 ? "\(match.league) · \(match.round). hafta" : match.league)
+            Text(match.round > 0 && match.round < 60 ? tr("\(match.league) · \(match.round). hafta") : match.league)
                 .font(.caption2).foregroundStyle(.secondary).lineLimit(1)
         }
         .padding(12)
@@ -489,13 +489,13 @@ private struct TodayCard: View {
 }
 
 enum MatchText {
-    private static let turkish = Locale(identifier: "tr_TR")
+    private static var turkish: Locale { AppLanguage.locale }
 
     static func day(_ date: Date) -> String {
         let calendar = Calendar.current
-        if calendar.isDateInToday(date) { return "Bugün" }
-        if calendar.isDateInTomorrow(date) { return "Yarın" }
-        if calendar.isDateInYesterday(date) { return "Dün" }
+        if calendar.isDateInToday(date) { return tr("Bugün") }
+        if calendar.isDateInTomorrow(date) { return tr("Yarın") }
+        if calendar.isDateInYesterday(date) { return tr("Dün") }
         return date.formatted(Date.FormatStyle(locale: turkish).day().month(.abbreviated).weekday(.abbreviated))
     }
 
@@ -514,9 +514,9 @@ enum MatchText {
     static func when(_ match: SportsMatch) -> String {
         switch match.state() {
         case .waiting: match.hasClock ? "\(day(match.start)) \(clock(match.start))" : day(match.start)
-        case .playing: "Canlı"
+        case .playing: tr("Canlı")
         case .finished: day(match.start)
-        case .postponed: "Ertelendi"
+        case .postponed: tr("Ertelendi")
         }
     }
 }
@@ -603,7 +603,7 @@ private struct SmallMatchCard: View {
                         .padding(.horizontal, 7)
                         .padding(.vertical, 3)
                         .background(.green.opacity(0.7), in: .capsule)
-                        .accessibilityLabel("Maç sonucu")
+                        .accessibilityLabel(tr("Maç sonucu"))
                 }
             }
             .font(.caption2.weight(.semibold))
@@ -753,12 +753,12 @@ private struct MatchSections: View {
         let next = matches.filter { [.waiting, .playing, .postponed].contains($0.state()) }
         let finished = Array(matches.filter { $0.state() == .finished }.reversed())
         if !next.isEmpty {
-            Section("Sıradaki maçlar") {
+            Section(tr("Sıradaki maçlar")) {
                 ForEach(next) { match in NavigationLink(value: SportsPage.match(match)) { MatchRow(match: match) } }
             }
         }
         if !finished.isEmpty {
-            Section("Sonuçlar") {
+            Section(tr("Sonuçlar")) {
                 ForEach(finished) { match in NavigationLink(value: SportsPage.match(match)) { MatchRow(match: match) } }
             }
         }
@@ -777,7 +777,7 @@ private struct TeamView: View {
                     TeamBadge(url: team.badge, size: 64)
                     Text(team.name).font(.title2.bold())
                 }
-                Button(isFavorite ? "Favorilerden çıkar" : "Favorilere ekle", systemImage: isFavorite ? "star.slash" : "star") {
+                Button(isFavorite ? tr("Favorilerden çıkar") : tr("Favorilere ekle"), systemImage: isFavorite ? "star.slash" : "star") {
                     sports.toggle(team)
                 }
             }
@@ -802,7 +802,7 @@ private struct LeagueView: View {
                     if isLoading {
                         ProgressView()
                     } else {
-                        ContentUnavailableView("Maç bulunamadı", systemImage: "sportscourt", description: Text("Yenilemek için aşağı çek."))
+                        ContentUnavailableView(tr("Maç bulunamadı"), systemImage: "sportscourt", description: Text(tr("Yenilemek için aşağı çek.")))
                     }
                 }
             }
@@ -837,19 +837,19 @@ struct MatchView: View {
             }
             if match.kind == .football, match.hasSides {
                 Section {
-                    NavigationLink(value: SportsPage.center(match)) { Label("Maç merkezi", systemImage: "sportscourt") }
+                    NavigationLink(value: SportsPage.center(match)) { Label(tr("Maç merkezi"), systemImage: "sportscourt") }
                 }
             }
             if match.state() == .waiting {
                 let reminds = notifier.reminds(match)
                 Section {
-                    Button(reminds ? "Hatırlatma açık" : "Hatırlat", systemImage: reminds ? "bell.fill" : "bell") {
+                    Button(reminds ? tr("Hatırlatma açık") : tr("Hatırlat"), systemImage: reminds ? "bell.fill" : "bell") {
                         Task { await notifier.toggleReminder(match) }
                     }
                     // Favori takımın hatırlatması Spor ayarlarından kapanır.
                     .disabled(reminds && !notifier.remindedMatches.contains { $0.id == match.id })
                 } footer: {
-                    Text("Bildirim maçtan \(notifier.matchLead.title.lowercased(with: Locale(identifier: "tr_TR"))) gelir.")
+                    Text(tr("Bildirim maçtan \(notifier.matchLead.title.lowercased(with: AppLanguage.locale)) gelir."))
                 }
             }
             if [.waiting, .playing].contains(match.state()) { channelSections }
@@ -868,35 +868,35 @@ struct MatchView: View {
         Section {
             ForEach(own) { channel in
                 row(channel, detail: nil)
-                    .swipeActions { Button("Çıkar", systemImage: "trash", role: .destructive) { sports.toggle(channel, for: match) } }
+                    .swipeActions { Button(tr("Çıkar"), systemImage: "trash", role: .destructive) { sports.toggle(channel, for: match) } }
             }
-            Button("Kanal ekle", systemImage: "plus") { addsChannel = true }
+            Button(tr("Kanal ekle"), systemImage: "plus") { addsChannel = true }
         } header: {
-            if !own.isEmpty { Text("Eklediğin kanallar") }
+            if !own.isEmpty { Text(tr("Eklediğin kanallar")) }
         } footer: {
-            Text("Maçın hangi kanalda olduğunu biliyorsan ekle, maç kartında görünür. Çıkarmak için sola kaydır.")
+            Text(tr("Maçın hangi kanalda olduğunu biliyorsan ekle, maç kartında görünür. Çıkarmak için sola kaydır."))
         }
         let certain = sports.channels[match.id] ?? []
         if !certain.isEmpty {
-            Section("\(certain.count) kanal mevcut") {
+            Section(tr("\(certain.count) kanal mevcut")) {
                 ForEach(certain) { found in
                     row(found.channel, detail: "\(MatchText.clock(found.programme.start)) \(found.programme.title)")
                 }
             }
         } else if isNear, sports.isFindingChannels {
-            Section { ProgressView("Kanallarına bakılıyor…") }
+            Section { ProgressView(tr("Kanallarına bakılıyor…")) }
         }
         let known = Set(certain.map(\.channel.id))
         let likely = sports.likelyChannels(for: match).filter { !known.contains($0.id) }
         broadcasterSection
         if !match.broadcasters.isEmpty || !likely.isEmpty {
             Section {
-                if likely.isEmpty, certain.isEmpty { Text("Hesaplarında bu yayıncının kanalı bulunamadı.").foregroundStyle(.secondary) }
+                if likely.isEmpty, certain.isEmpty { Text(tr("Hesaplarında bu yayıncının kanalı bulunamadı.")).foregroundStyle(.secondary) }
                 ForEach(likely.prefix(30)) { row($0, detail: nil) }
             } header: {
-                Text(likely.isEmpty ? "Olası kanallar" : "Olası kanallar (\(likely.count))")
+                Text(likely.isEmpty ? tr("Olası kanallar") : tr("Olası kanallar (\(likely.count))"))
             } footer: {
-                Text("Kesin kanal, maça birkaç saat kala yayın akışında çıkınca üstte görünür.")
+                Text(tr("Kesin kanal, maça birkaç saat kala yayın akışında çıkınca üstte görünür."))
             }
         }
     }
@@ -906,7 +906,7 @@ struct MatchView: View {
         let stations = (sports.stations[match.id] ?? []).map { $0.country.isEmpty ? $0.name : "\($0.name) (\($0.country))" }
         let names = match.broadcasters.map(\.name) + stations + match.foreignBroadcasters.map(\.name)
         if !names.isEmpty {
-            Section("Eşleşen yayıncılar") {
+            Section(tr("Eşleşen yayıncılar")) {
                 Text(names.joined(separator: " · ")).font(.footnote).foregroundStyle(.secondary)
             }
         }
@@ -958,23 +958,23 @@ struct TeamPicker: View {
                     if isLoading {
                         ProgressView()
                     } else {
-                        Text(isSearching ? "Takım bulunamadı." : "Takımlar alınamadı. Adıyla arayabilirsin.").foregroundStyle(.secondary)
+                        Text(isSearching ? tr("Takım bulunamadı.") : tr("Takımlar alınamadı. Adıyla arayabilirsin.")).foregroundStyle(.secondary)
                     }
                 }
             }
             .padding(.vertical)
         }
-        .topSearch(text: $query, prompt: "Takım ara")
+        .topSearch(text: $query, prompt: tr("Takım ara"))
         .onChange(of: sports.teams.count) { old, new in
             if old == 0, new == 1, !(notifier.isEnabled && notifier.announcesMatches) { asksReminder = true }
         }
-        .alert("Maç yaklaşınca bildirim gelsin mi?", isPresented: $asksReminder) {
-            Button("Evet") { Task { await notifier.remindMatches(true) } }
-            Button("Hayır", role: .cancel) {}
+        .alert(tr("Maç yaklaşınca bildirim gelsin mi?"), isPresented: $asksReminder) {
+            Button(tr("Evet")) { Task { await notifier.remindMatches(true) } }
+            Button(tr("Hayır"), role: .cancel) {}
         } message: {
-            Text("Maçtan \(notifier.matchLead.title.lowercased(with: Locale(identifier: "tr_TR"))) haber verir. Süreyi Spor ayarlarından değiştirebilirsin.")
+            Text(tr("Maçtan \(notifier.matchLead.title.lowercased(with: AppLanguage.locale)) haber verir. Süreyi Spor ayarlarından değiştirebilirsin."))
         }
-        .navigationTitle("Takım ekle")
+        .navigationTitle(tr("Takım ekle"))
         .navigationBarTitleDisplayMode(.inline)
         .task(id: league) {
             guard sports.teams(in: league.id).isEmpty else { return }
@@ -1017,17 +1017,17 @@ private struct MatchReminder: View {
     var body: some View {
         @Bindable var notifier = notifier
         Section {
-            Toggle("Maç hatırlatması", isOn: Binding(get: { notifier.isEnabled && notifier.announcesMatches }, set: { isOn in Task { await notifier.remindMatches(isOn) } }))
+            Toggle(tr("Maç hatırlatması"), isOn: Binding(get: { notifier.isEnabled && notifier.announcesMatches }, set: { isOn in Task { await notifier.remindMatches(isOn) } }))
             if notifier.isEnabled, notifier.announcesMatches {
-                Picker("Ne zaman", selection: $notifier.matchLead) {
+                Picker(tr("Ne zaman"), selection: $notifier.matchLead) {
                     ForEach(Notifier.RainLead.allCases) { Text($0.title).tag($0) }
                 }
             }
             if notifier.isDenied, let settings = URL(string: UIApplication.openSettingsURLString) {
-                Link("Bildirim iznini aç", destination: settings)
+                Link(tr("Bildirim iznini aç"), destination: settings)
             }
         } footer: {
-            Text("Yalnızca favori takımlarının maçları için gelir.")
+            Text(tr("Yalnızca favori takımlarının maçları için gelir."))
         }
     }
 }
@@ -1040,12 +1040,12 @@ private struct SportsSettingsView: View {
             MatchReminder()
             Section {
                 NavigationLink(value: SportsPage.leagues) {
-                    LabeledContent("Sporlar ve ligler", value: "\(sports.leagues.count) açık")
+                    LabeledContent(tr("Sporlar ve ligler"), value: tr("\(sports.leagues.count) açık"))
                 }
             }
             MatchCenterKey()
         }
-        .navigationTitle("Spor ayarları")
+        .navigationTitle(tr("Spor ayarları"))
         .navigationBarTitleDisplayMode(.inline)
     }
 }
@@ -1063,7 +1063,7 @@ struct LeaguePicker: View {
                         ForEach(SportsLeague.Preset.allCases) { preset in
                             let isChosen = chosen == Set(preset.leagues)
                             Button { sports.setLeagues(preset.leagues) } label: {
-                                Label(preset.rawValue, systemImage: isChosen ? "checkmark.circle.fill" : "circle")
+                                Label(preset.shownValue, systemImage: isChosen ? "checkmark.circle.fill" : "circle")
                                     .font(.subheadline.weight(.semibold))
                                     .padding(.horizontal, 14)
                                     .frame(minHeight: 44)
@@ -1076,7 +1076,7 @@ struct LeaguePicker: View {
                 .listRowInsets(EdgeInsets())
                 .listRowBackground(Color.clear)
             } footer: {
-                Text("Favori takımının maçları, ligi kapalı olsa da görünür. Çok lig açıkken bütün maçların gelmesi birkaç dakika sürebilir.")
+                Text(tr("Favori takımının maçları, ligi kapalı olsa da görünür. Çok lig açıkken bütün maçların gelmesi birkaç dakika sürebilir."))
             }
             ForEach([SportsKind.football, .basketball, .tennis, .motor]) { kind in
                 sport(kind, chosen)
@@ -1088,13 +1088,13 @@ struct LeaguePicker: View {
                             Button { set([league.id], !isChosen) } label: { row(league.name, isChosen: isChosen) }
                         }
                     } header: {
-                        if groups.count > 1 { Text(group.rawValue) }
+                        if groups.count > 1 { Text(group.shownValue) }
                     }
                 }
             }
         }
         .buttonStyle(.plain)
-        .navigationTitle("Sporlar ve ligler")
+        .navigationTitle(tr("Sporlar ve ligler"))
         .navigationBarTitleDisplayMode(.inline)
     }
 
@@ -1114,7 +1114,7 @@ struct LeaguePicker: View {
                 }
                 .contentShape(.rect)
             }
-            .accessibilityHint(count < all.count ? "Hepsini açar" : "Hepsini kapatır")
+            .accessibilityHint(count < all.count ? tr("Hepsini açar") : tr("Hepsini kapatır"))
         }
     }
 
@@ -1168,13 +1168,13 @@ private struct MatchChannelPicker: View {
             }
             .overlay {
                 if channels.isEmpty {
-                    if model.isLoading(.live) { ProgressView() } else { ContentUnavailableView("Kanal bulunamadı", systemImage: "tv") }
+                    if model.isLoading(.live) { ProgressView() } else { ContentUnavailableView(tr("Kanal bulunamadı"), systemImage: "tv") }
                 }
             }
-            .topSearch(text: $query, prompt: "Kanal ara")
-            .navigationTitle("Kanal ekle")
+            .topSearch(text: $query, prompt: tr("Kanal ara"))
+            .navigationTitle(tr("Kanal ekle"))
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { Button("Bitti") { dismiss() } }
+            .toolbar { Button(tr("Bitti")) { dismiss() } }
         }
         .task { await model.loadIfNeeded(.live) }
     }

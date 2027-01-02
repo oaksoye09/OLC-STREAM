@@ -1,3 +1,4 @@
+import StreamCore
 import SwiftUI
 
 /// Film bilgisinin kaynağı.
@@ -8,25 +9,25 @@ struct TitleSettingsView: View {
     var body: some View {
         Form {
             Section {
-                SecureField("TMDB anahtarı", text: $key)
+                SecureField(tr("TMDB anahtarı"), text: $key)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
-                Button("Kaydet") { savedKey = key.trimmingCharacters(in: .whitespacesAndNewlines) }
+                Button(tr("Kaydet")) { savedKey = key.trimmingCharacters(in: .whitespacesAndNewlines) }
                     .disabled(key == savedKey)
                 if !savedKey.isEmpty {
-                    Button("Anahtarı sil", role: .destructive) {
+                    Button(tr("Anahtarı sil"), role: .destructive) {
                         savedKey = ""
                         key = ""
                     }
                 }
             } footer: {
-                Text("İsteğe bağlı. Anahtar eklersen afişler ve adlar Türkçe olur, eklenti açıkken ana sayfaya yerli yapımlar ile zombi, mafya, uzay gibi konular gelir. Anahtar yalnızca TMDB'ye gönderilir.")
+                Text(tr("İsteğe bağlı. Anahtar eklersen afişler ve adlar Türkçe olur, eklenti açıkken ana sayfaya yerli yapımlar ile zombi, mafya, uzay gibi konular gelir. Anahtar yalnızca TMDB'ye gönderilir."))
             }
             Section {
-                Link("TMDB'de ücretsiz anahtar al", destination: URL(string: "https://www.themoviedb.org/settings/api")!)
+                Link(tr("TMDB'de ücretsiz anahtar al"), destination: URL(string: "https://www.themoviedb.org/settings/api")!)
             }
         }
-        .navigationTitle("Film bilgisi")
+        .navigationTitle(tr("Film bilgisi"))
         .navigationBarTitleDisplayMode(.inline)
         .onAppear { key = savedKey }
     }

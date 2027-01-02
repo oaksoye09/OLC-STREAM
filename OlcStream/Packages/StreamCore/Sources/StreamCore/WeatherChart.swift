@@ -34,12 +34,12 @@ public enum WeatherMeasure: String, CaseIterable, Identifiable, Hashable, Sendab
         let whole = Int(value.rounded())
         return switch self {
         case .temperature, .feelsLike, .dewPoint: "\(whole)°"
-        case .rain: "\(((value * 10).rounded() / 10).formatted(.number.locale(Locale(identifier: "tr_TR")))) mm"
-        case .wind: "\(whole) km/sa"
+        case .rain: tr("\(((value * 10).rounded() / 10).formatted(.number.locale(AppLanguage.locale))) mm")
+        case .wind: tr("\(whole) km/sa")
         case .humidity, .clouds: "%\(whole)"
         case .uv: "\(whole)"
-        case .visibility: "\(whole) km"
-        case .pressure: "\(whole) hPa"
+        case .visibility: tr("\(whole) km")
+        case .pressure: tr("\(whole) hPa")
         }
     }
 }

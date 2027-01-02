@@ -38,7 +38,7 @@ struct RecentChannelShelf: View {
 
     var body: some View {
         if !channels.isEmpty {
-            Shelf(title: "Son izlenen kanallar") {
+            Shelf(title: tr("Son izlenen kanallar")) {
                 ForEach(channels) { channel in
                     ChannelCard(item: channel)
                         .overlay(alignment: .topTrailing) {
@@ -51,7 +51,7 @@ struct RecentChannelShelf: View {
                                     .contentShape(.rect)
                             }
                             .buttonStyle(.plain)
-                            .accessibilityLabel("\(channel.shownName), son izlenenlerden sil")
+                            .accessibilityLabel(tr("\(channel.shownName), son izlenenlerden sil"))
                         }
                 }
             }
@@ -78,8 +78,8 @@ struct PopularHere: View {
                 // `task` bağlanacak bir görünüm ister.
                 Color.clear.frame(height: 0)
             } else {
-                Shelf(title: "Popüler") {
-                    NavigationLink("Tümünü gör", value: HomeView.Page.popular(items))
+                Shelf(title: tr("Popüler")) {
+                    NavigationLink(tr("Tümünü gör"), value: HomeView.Page.popular(items))
                 } content: {
                     ForEach(items.prefix(20)) { PosterCell(item: $0).posterWidth() }
                 }
@@ -136,7 +136,7 @@ private struct SmartListShelf: View {
                 Color.clear.frame(height: 0)
             } else {
                 Shelf(title: list.name) {
-                    NavigationLink("Tümü", value: list)
+                    NavigationLink(tr("Tümü"), value: list)
                 } content: {
                     ForEach(items) { PosterCell(item: $0).posterWidth() }
                 }
@@ -155,7 +155,7 @@ struct WishShelf: View {
 
     var body: some View {
         if !notifier.wishes.isEmpty {
-            Shelf(title: "Beklediklerin") { ForEach(notifier.wishes) { TitleCard(title: $0).posterWidth() } }
+            Shelf(title: tr("Beklediklerin")) { ForEach(notifier.wishes) { TitleCard(title: $0).posterWidth() } }
         }
     }
 }
@@ -169,7 +169,7 @@ struct ReminderShelf: View {
             if reminders.isEmpty {
                 Color.clear.frame(height: 0)
             } else {
-                Shelf(title: "Hatırlatıcılar") { ForEach(reminders) { card($0) } }
+                Shelf(title: tr("Hatırlatıcılar")) { ForEach(reminders) { card($0) } }
             }
         }
         .task(id: notifier.reminders) { reminders = await notifier.upcomingReminders() }
@@ -193,7 +193,7 @@ struct ReminderShelf: View {
         }
         .buttonStyle(.card)
         .contextMenu {
-            Button("Hatırlatmayı kaldır", systemImage: "bell.slash", role: .destructive) { notifier.removeReminder(reminder.id) }
+            Button(tr("Hatırlatmayı kaldır"), systemImage: "bell.slash", role: .destructive) { notifier.removeReminder(reminder.id) }
         }
     }
 }
@@ -223,7 +223,7 @@ struct RadioShelf: View {
                     .background(Color(.secondarySystemBackground))
                     .cardShape(22)
                     .overlay(alignment: .bottomTrailing) {
-                        if isPlaying { Image(systemName: "waveform").foregroundStyle(.tint).padding(8).accessibilityLabel("Çalıyor") }
+                        if isPlaying { Image(systemName: "waveform").foregroundStyle(.tint).padding(8).accessibilityLabel(tr("Çalıyor")) }
                     }
                 Text(station.name).font(.caption).foregroundStyle(Color.primary).multilineTextAlignment(.center).lineLimit(2)
             }
@@ -244,7 +244,7 @@ struct AccountShelf: View {
         let all = model.sources.filter { $0.kind == .xtream }
         let shown = limit > 0 ? Array(all.prefix(limit)) : all
         if !shown.isEmpty {
-            Shelf(title: "Hesap durumu") {
+            Shelf(title: tr("Hesap durumu")) {
                 ForEach(shown) { source in
                     Button(action: open) { AccountCard(source: source, refreshes: refreshes) }.buttonStyle(.card)
                 }
@@ -268,11 +268,11 @@ private struct AccountCard: View {
             }
             Spacer(minLength: 0)
             if hasFailed {
-                Text("Yanıt vermiyor").font(.subheadline).foregroundStyle(.red)
+                Text(tr("Yanıt vermiyor")).font(.subheadline).foregroundStyle(.red)
             } else if let report {
                 details(report.status)
             } else {
-                Text("Bakılıyor").font(.subheadline).foregroundStyle(.secondary)
+                Text(tr("Bakılıyor")).font(.subheadline).foregroundStyle(.secondary)
             }
         }
         .foregroundStyle(Color.primary)
@@ -294,15 +294,15 @@ private struct AccountCard: View {
     private func details(_ status: AccountStatus) -> some View {
         if let expiry = status.expiry {
             let days = Calendar.current.dateComponents([.day], from: .now, to: expiry).day ?? 0
-            Text(expiry < .now ? "Süresi doldu" : "\(days) gün kaldı")
+            Text(expiry < .now ? tr("Süresi doldu") : tr("\(days) gün kaldı"))
                 .font(.title3.bold())
                 .foregroundStyle(days < 7 ? Color.orange : Color.primary)
-            Text("Bitiş \(expiry.formatted(date: .numeric, time: .omitted))").font(.caption).foregroundStyle(.secondary)
+            Text(tr("Bitiş \(expiry.formatted(date: .numeric, time: .omitted))")).font(.caption).foregroundStyle(.secondary)
         } else {
-            Text("Süresiz").font(.title3.bold())
+            Text(tr("Süresiz")).font(.title3.bold())
         }
         if let most = status.maxConnections {
-            Text("İzleyen cihaz \(status.activeConnections ?? 0) / \(most)").font(.caption).foregroundStyle(.secondary)
+            Text(tr("İzleyen cihaz \(status.activeConnections ?? 0) / \(most)")).font(.caption).foregroundStyle(.secondary)
         }
     }
 }

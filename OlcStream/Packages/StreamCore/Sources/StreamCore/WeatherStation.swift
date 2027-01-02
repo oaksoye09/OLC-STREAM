@@ -75,7 +75,7 @@ public struct WeatherStation: Equatable, Sendable {
     private static func title(_ name: String) -> String {
         let place = name.split(separator: ",").first.map(String.init) ?? name
         let words = place.split(separator: " ").filter { !["Arpt", "Intl", "Airport"].contains($0) }
-        return (words + ["Havalimanı"]).joined(separator: " ")
+        return (words.map(String.init) + [tr("Havalimanı")]).joined(separator: " ")
     }
 
     private static func forecast(at stations: [WeatherStation]) -> HTTPRequest {

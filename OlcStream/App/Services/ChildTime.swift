@@ -49,8 +49,8 @@ final class ChildTime {
     static func name(_ minutes: Int) -> String {
         let hours = minutes / 60
         let rest = minutes % 60
-        if minutes == 0 { return "Kapalı" }
-        if hours == 0 { return "\(rest) dakika" }
-        return rest == 0 ? "\(hours) saat" : "\(hours) saat \(rest) dakika"
+        if minutes == 0 { return tr("Kapalı") }
+        if hours == 0 { return tr("\(rest) dakika") }
+        return rest == 0 ? tr("\(hours) saat") : tr("\(hours) saat \(rest) dakika")
     }
 }

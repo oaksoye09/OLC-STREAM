@@ -1,3 +1,4 @@
+import StreamCore
 import AVFoundation
 
 /// Canlı TV'nin altyazı ayarı ve oynatıcıdan en son elle seçilen ses ile altyazı.
@@ -76,7 +77,7 @@ struct SystemTracks {
     private static func tracks(in group: AVMediaSelectionGroup?, of item: AVPlayerItem) -> [EmbeddedTrack] {
         guard let group else { return [] }
         let selected = item.currentMediaSelection.selectedMediaOption(in: group)
-        let turkish = Locale(identifier: "tr")
+        let turkish = AppLanguage.locale
         return group.options.enumerated().map { index, option in
             EmbeddedTrack(id: String(index), name: option.displayName(with: turkish), isSelected: option == selected)
         }

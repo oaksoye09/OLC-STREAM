@@ -1,0 +1,4 @@
+NSCalendarsFullAccessUsageDescription = "Нужно, чтобы показывать ваш календарь и при желании добавлять в него новые серии сериалов.";
+NSFaceIDUsageDescription = "Нужно, чтобы снять замки, если вы забудете пароль категорий.";
+NSLocalNetworkUsageDescription = "Нужно, чтобы отправлять поток на телевизор и подключаться к вашему серверу в домашней сети.";
+NSLocationWhenInUseUsageDescription = "Нужно, чтобы показывать погоду там, где вы находитесь.";

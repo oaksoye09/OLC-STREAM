@@ -90,8 +90,8 @@ struct DesignedNow: View {
         switch design {
         case .magazine: magazine(item, now)
         case .stage: stage(item, now, next)
-        case .desk: plain(item, now, detail: next.map { "Sonra: \(Programme.hour($0.start)) \($0.title)" }, hasLogo: false)
-        default: plain(item, now, detail: now.map { "\($0.minutesLeft) dk kaldı" }, hasLogo: true)
+        case .desk: plain(item, now, detail: next.map { tr("Sonra: \(Programme.hour($0.start)) \($0.title)") }, hasLogo: false)
+        default: plain(item, now, detail: now.map { tr("\($0.minutesLeft) dk kaldı") }, hasLogo: true)
         }
     }
 
@@ -100,12 +100,12 @@ struct DesignedNow: View {
             ChannelLogo(item: item, size: 46)
             VStack(alignment: .leading, spacing: 4) {
                 if let now {
-                    Text("\(item.shownName) · \(now.minutesLeft) dk kaldı").font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                    Text(tr("\(item.shownName) · \(now.minutesLeft) dk kaldı")).font(.caption).foregroundStyle(.secondary).lineLimit(1)
                 }
                 Text(now?.title ?? item.shownName).font(.title2.bold()).lineLimit(1)
                 if let now { ElapsedLine(programme: now, color: .white) }
                 if let next {
-                    Text("Sonra: \(Programme.hour(next.start)) \(next.title)").font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                    Text(tr("Sonra: \(Programme.hour(next.start)) \(next.title)")).font(.caption).foregroundStyle(.secondary).lineLimit(1)
                 }
             }
             Spacer(minLength: 0)
@@ -130,7 +130,7 @@ struct DesignedNow: View {
         HStack(alignment: .bottom, spacing: 12) {
             VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 8) {
-                    Text("Canlı")
+                    Text(tr("Canlı"))
                         .font(.caption.bold())
                         .foregroundStyle(.white)
                         .padding(.horizontal, 8)
@@ -184,7 +184,7 @@ struct FullScreenButton: View {
             instantly.disablesAnimations = true
             withTransaction(instantly) { ScreenShape.shared.fillsPortrait = true }
         } label: {
-            Label("Tam ekran", systemImage: "arrow.up.left.and.arrow.down.right").frame(width: 44, height: 44).contentShape(.rect)
+            Label(tr("Tam ekran"), systemImage: "arrow.up.left.and.arrow.down.right").frame(width: 44, height: 44).contentShape(.rect)
         }
     }
 }
@@ -210,7 +210,7 @@ struct MagazineTitle: View {
             HStack(alignment: .firstTextBaseline) {
                 Text(Self.name(of: context.date)).font(.system(.largeTitle, design: .serif, weight: .black))
                 Spacer()
-                Text(context.date, format: .dateTime.day().month(.wide).weekday(.wide).locale(Locale(identifier: "tr_TR")))
+                Text(context.date, format: .dateTime.day().month(.wide).weekday(.wide).locale(AppLanguage.locale))
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
@@ -224,10 +224,10 @@ struct MagazineTitle: View {
 
     private static func name(of date: Date) -> String {
         switch Calendar.current.component(.hour, from: date) {
-        case 5..<11: "Bu sabah"
-        case 11..<17: "Bugün"
-        case 17..<22: "Bu akşam"
-        default: "Bu gece"
+        case 5..<11: tr("Bu sabah")
+        case 11..<17: tr("Bugün")
+        case 17..<22: tr("Bu akşam")
+        default: tr("Bu gece")
         }
     }
 }
@@ -421,9 +421,9 @@ struct TimeChannels: View {
 
     private func hours(from start: Date, now: Date) -> some View {
         HStack(spacing: 0) {
-            arrow("Önceki saatler", "chevron.left") { step -= 1 }.opacity(step == 0 ? 0.3 : 1).disabled(step == 0)
+            arrow(tr("Önceki saatler"), "chevron.left") { step -= 1 }.opacity(step == 0 ? 0.3 : 1).disabled(step == 0)
             marks(from: start, now: now)
-            arrow("Sonraki saatler", "chevron.right") { step += 1 }.disabled(step == 7)
+            arrow(tr("Sonraki saatler"), "chevron.right") { step += 1 }.disabled(step == 7)
         }
         .frame(height: 40)
     }
@@ -514,13 +514,13 @@ private struct TimeRow: View {
     private func bars(_ shown: [Programme], isOpen: Bool) -> some View {
         GeometryReader { space in
             if shown.isEmpty {
-                bar(item.shownName, "Yayın akışı yok", width: space.size.width, opacity: isOpen ? 0.3 : 0.08)
+                bar(item.shownName, tr("Yayın akışı yok"), width: space.size.width, opacity: isOpen ? 0.3 : 0.08)
             } else {
                 ForEach(shown, id: \.self) { programme in
                     let from = max(0, programme.start.timeIntervalSince(start)) / TimeChannels.span * space.size.width
                     let to = min(TimeChannels.span, programme.end.timeIntervalSince(start)) / TimeChannels.span * space.size.width
                     let isNow = programme.start <= .now && programme.end > .now
-                    let hour = isNow ? "Bitiş \(Programme.hour(programme.end))" : Programme.hour(programme.start)
+                    let hour = isNow ? tr("Bitiş \(Programme.hour(programme.end))") : Programme.hour(programme.start)
                     bar(programme.title, hour, width: max(2, to - from - 3), opacity: isNow ? (isOpen ? 0.5 : 0.28) : 0.12)
                         .offset(x: from)
                 }

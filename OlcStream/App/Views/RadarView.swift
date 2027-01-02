@@ -21,9 +21,9 @@ struct RadarView: View {
             .overlay {
                 if failed {
                     ContentUnavailableView {
-                        Label("Radar alınamadı", systemImage: "cloud.rain")
+                        Label(tr("Radar alınamadı"), systemImage: "cloud.rain")
                     } actions: {
-                        Button("Yeniden dene") { Task { await load() } }
+                        Button(tr("Yeniden dene")) { Task { await load() } }
                     }
                     .background(.regularMaterial)
                 }
@@ -32,7 +32,7 @@ struct RadarView: View {
                 if !failed { notes }
             }
             .safeAreaInset(edge: .bottom) { if !frames.isEmpty { controls } }
-            .navigationTitle("Hava radarı")
+            .navigationTitle(tr("Hava radarı"))
             .navigationBarTitleDisplayMode(.inline)
             .task { await load() }
             .task(id: isPlaying) {
@@ -71,7 +71,7 @@ struct RadarView: View {
             .buttonStyle(.plain)
             .padding(.horizontal, 12)
             .padding(.top, 10)
-            .accessibilityHint(showsNotes ? "Kısaltır" : "Hepsini gösterir")
+            .accessibilityHint(showsNotes ? tr("Kısaltır") : tr("Hepsini gösterir"))
         }
     }
 
@@ -81,13 +81,13 @@ struct RadarView: View {
         var style = Date.FormatStyle(date: .omitted, time: .shortened)
         style.timeZone = calendar.timeZone
         let isToday = calendar.isDate(date, inSameDayAs: .now)
-        return (isToday ? "" : "yarın ") + date.formatted(style)
+        return (isToday ? "" : tr("yarın ")) + date.formatted(style)
     }
 
     private var controls: some View {
         VStack(spacing: 6) {
             HStack(spacing: 12) {
-                Button(isPlaying ? "Durdur" : "Oynat", systemImage: isPlaying ? "pause.fill" : "play.fill") { isPlaying.toggle() }
+                Button(isPlaying ? tr("Durdur") : tr("Oynat"), systemImage: isPlaying ? "pause.fill" : "play.fill") { isPlaying.toggle() }
                     .labelStyle(.iconOnly)
                     .font(.title3)
                     .frame(width: 44, height: 44)
@@ -99,14 +99,14 @@ struct RadarView: View {
                             index = Int($0.rounded())
                         }), in: 0...Double(max(1, frames.count - 1)), step: 1
                 ) {
-                    Text("Radar saati")
+                    Text(tr("Radar saati"))
                 }
                 if frames.indices.contains(index) {
                     Text(frames[index].date, format: .dateTime.hour().minute()).font(.headline.monospacedDigit())
                 }
             }
             HStack {
-                Text("Mavi hafif, sarı ve kırmızı kuvvetli yağış.")
+                Text(tr("Mavi hafif, sarı ve kırmızı kuvvetli yağış."))
                 Spacer()
                 Link("RainViewer", destination: URL(string: "https://www.rainviewer.com/")!)
             }

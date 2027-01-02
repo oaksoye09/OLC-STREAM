@@ -12,7 +12,7 @@ struct WeatherChartView: View {
     @State private var chosenDay: Date?
     @State private var chosenHour: Double?
 
-    private static let turkish = Locale(identifier: "tr_TR")
+    private static var turkish: Locale { AppLanguage.locale }
 
     var body: some View {
         List {
@@ -22,30 +22,30 @@ struct WeatherChartView: View {
                     dayPicker(chart, chosen: day)
                     line(day, chart)
                 }
-                Section("Özet") { Text(summary(day, chart)) }
+                Section(tr("Özet")) { Text(summary(day, chart)) }
                 if index > 0, let now = day.summary(measure), let before = chart.days[index - 1].summary(measure) {
-                    Section("Önceki günle") { comparison(now, before, day, chart) }
+                    Section(tr("Önceki günle")) { comparison(now, before, day, chart) }
                 }
                 Section {
                 } footer: {
-                    Text("Kaynak: Open-Meteo.")
+                    Text(tr("Kaynak: Open-Meteo."))
                 }
             } else if failed {
                 ContentUnavailableView {
-                    Label("Alınamadı", systemImage: "wifi.exclamationmark")
+                    Label(tr("Alınamadı"), systemImage: "wifi.exclamationmark")
                 } actions: {
-                    Button("Yeniden dene") { Task { await load() } }
+                    Button(tr("Yeniden dene")) { Task { await load() } }
                 }
             } else {
                 ProgressView().frame(maxWidth: .infinity)
             }
         }
-        .navigationTitle(measure.rawValue)
+        .navigationTitle(measure.shownValue)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            Menu("Ölçü", systemImage: measure.symbol) {
-                Picker("Ölçü", selection: $measure) {
-                    ForEach(WeatherMeasure.allCases) { Label($0.rawValue, systemImage: $0.symbol).tag($0) }
+            Menu(tr("Ölçü"), systemImage: measure.symbol) {
+                Picker(tr("Ölçü"), selection: $measure) {
+                    ForEach(WeatherMeasure.allCases) { Label($0.shownValue, systemImage: $0.symbol).tag($0) }
                 }
             }
             .toggleStyle(.automatic)
@@ -81,8 +81,8 @@ struct WeatherChartView: View {
 
     private func name(_ day: WeatherChart.Day, _ chart: WeatherChart) -> String {
         let calendar = calendar(chart)
-        if calendar.isDateInToday(day.start) { return "Bugün" }
-        if calendar.isDateInYesterday(day.start) { return "Dün" }
+        if calendar.isDateInToday(day.start) { return tr("Bugün") }
+        if calendar.isDateInYesterday(day.start) { return tr("Dün") }
         return day.start.formatted(style(chart).weekday(.wide))
     }
 
@@ -130,7 +130,7 @@ struct WeatherChartView: View {
         return VStack(alignment: .leading, spacing: 10) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(shown.map { measure.text($0.value) } ?? day.summary(measure).map(measure.text) ?? "–").font(.largeTitle.weight(.semibold))
-                Text(shown.map { "\(name(day, chart)), saat \(hourText($0.id))" } ?? name(day, chart)).font(.subheadline).foregroundStyle(.secondary)
+                Text(shown.map { tr("\(name(day, chart)), saat \(hourText($0.id))") } ?? name(day, chart)).font(.subheadline).foregroundStyle(.secondary)
             }
             Chart {
                 marks(day, floor: range.lowerBound)
@@ -150,7 +150,7 @@ struct WeatherChartView: View {
             .chartXSelection(value: $chosenHour)
             .frame(height: 220)
             if measure == .wind, !day.gusts.isEmpty {
-                Text("Düz çizgi rüzgâr, kesikli çizgi ani rüzgâr.").font(.footnote).foregroundStyle(.secondary)
+                Text(tr("Düz çizgi rüzgâr, kesikli çizgi ani rüzgâr.")).font(.footnote).foregroundStyle(.secondary)
             }
         }
         .padding(.vertical, 8)
@@ -165,7 +165,7 @@ struct WeatherChartView: View {
             } else {
                 AreaMark(x: .value("Saat", point.id), yStart: .value("Alt", floor), yEnd: .value(measure.rawValue, point.value))
                     .foregroundStyle(color.opacity(0.2))
-                LineMark(x: .value("Saat", point.id), y: .value(measure.rawValue, point.value), series: .value("Çizgi", "ölçü"))
+                LineMark(x: .value("Saat", point.id), y: .value(measure.rawValue, point.value), series: .value("Çizgi", tr("ölçü")))
                     .foregroundStyle(color)
                     .lineStyle(StrokeStyle(lineWidth: 2.5, lineCap: .round))
             }
@@ -200,18 +200,18 @@ struct WeatherChartView: View {
         let points = day.points(measure)
         guard let low = points.min(by: { $0.value < $1.value }), let high = points.max(by: { $0.value < $1.value }),
             let main = day.summary(measure)
-        else { return "Bu gün için bilgi yok." }
+        else { return tr("Bu gün için bilgi yok.") }
         let day = name(day, chart)
         switch measure {
         case .rain:
-            guard main >= 0.1 else { return "\(day) yağış görünmüyor." }
-            return "\(day) toplam \(measure.text(main)). En çok saat \(hourText(high.id)) civarında."
+            guard main >= 0.1 else { return tr("\(day) yağış görünmüyor.") }
+            return tr("\(day) toplam \(measure.text(main)). En çok saat \(hourText(high.id)) civarında.")
         case .uv:
-            return "\(day) en yüksek \(measure.text(main)), \(WeatherDetails.uvLevel(main).lowercased(with: Self.turkish)). Saat \(hourText(high.id)) civarında."
+            return tr("\(day) en yüksek \(measure.text(main)), \(WeatherDetails.uvLevel(main).lowercased(with: Self.turkish)). Saat \(hourText(high.id)) civarında.")
         case .temperature, .feelsLike, .wind:
-            return "\(day) \(measure.text(low.value)) ile \(measure.text(high.value)) arasında. En yükseği saat \(hourText(high.id)) civarında."
+            return tr("\(day) \(measure.text(low.value)) ile \(measure.text(high.value)) arasında. En yükseği saat \(hourText(high.id)) civarında.")
         case .humidity, .dewPoint, .visibility, .pressure, .clouds:
-            return "\(day) ortalama \(measure.text(main)), en düşük \(measure.text(low.value)), en yüksek \(measure.text(high.value))."
+            return tr("\(day) ortalama \(measure.text(main)), en düşük \(measure.text(low.value)), en yüksek \(measure.text(high.value)).")
         }
     }
 
@@ -241,12 +241,12 @@ struct WeatherChartView: View {
     private func comparisonText(_ now: Double, _ before: Double) -> String {
         let what: String =
             switch measure {
-            case .rain: "Toplam yağış"
-            case .temperature, .feelsLike, .wind, .uv: "En yüksek değer"
-            case .humidity, .dewPoint, .visibility, .pressure, .clouds: "Ortalama"
+            case .rain: tr("Toplam yağış")
+            case .temperature, .feelsLike, .wind, .uv: tr("En yüksek değer")
+            case .humidity, .dewPoint, .visibility, .pressure, .clouds: tr("Ortalama")
             }
-        if measure.text(now) == measure.text(before) { return "\(what) önceki günle aynı." }
-        return "\(what) önceki günden \(now > before ? "yüksek" : "düşük")."
+        if measure.text(now) == measure.text(before) { return tr("\(what) önceki günle aynı.") }
+        return tr("\(what) önceki günden \(now > before ? tr("yüksek") : tr("düşük")).")
     }
 }
 

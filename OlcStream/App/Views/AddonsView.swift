@@ -14,13 +14,13 @@ struct AddonsView: View {
     var body: some View {
         List {
             Section {
-                TextField("Eklenti adresi", text: $address, prompt: Text("https://…/manifest.json"))
+                TextField(tr("Eklenti adresi"), text: $address, prompt: Text("https://…/manifest.json"))
                     .keyboardType(.URL)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
                 Button(action: install) {
                     HStack {
-                        Text("Eklentiyi kur")
+                        Text(tr("Eklentiyi kur"))
                         if isInstalling {
                             Spacer()
                             ProgressView()
@@ -38,18 +38,18 @@ struct AddonsView: View {
                 }
                 .disabled(isInstalling)
                 if let failure { Text(failure).foregroundStyle(.red) }
-                if let installed { Label("\(installed) kuruldu", systemImage: "checkmark.circle") }
+                if let installed { Label(tr("\(installed) kuruldu"), systemImage: "checkmark.circle") }
             } footer: {
-                Text("Adresi kopyalayıp Yapıştır'a dokunursan eklenti hemen kurulur. Stremio biçimindeki, listesi olan eklentiler çalışır. Yayın vermeyen eklentide film, eklediğin hesaplarda varsa oradan açılır. Yalnızca güvendiğin ve izleme hakkın olan içerik sunan eklentileri kur.")
+                Text(tr("Adresi kopyalayıp Yapıştır'a dokunursan eklenti hemen kurulur. Stremio biçimindeki, listesi olan eklentiler çalışır. Yayın vermeyen eklentide film, eklediğin hesaplarda varsa oradan açılır. Yalnızca güvendiğin ve izleme hakkın olan içerik sunan eklentileri kur."))
             }
-            Section("Kurulu eklentiler") {
-                if addons.isEmpty { Text("Henüz kurulu eklenti yok").foregroundStyle(.secondary) }
+            Section(tr("Kurulu eklentiler")) {
+                if addons.isEmpty { Text(tr("Henüz kurulu eklenti yok")).foregroundStyle(.secondary) }
                 ForEach(addons) { addon in
                     AddonCard(source: addon, isFirst: addon == addons.first, isLast: addon == addons.last)
                 }
             }
         }
-        .navigationTitle("Eklentiler")
+        .navigationTitle(tr("Eklentiler"))
         .navigationBarTitleDisplayMode(.inline)
     }
 
@@ -96,7 +96,7 @@ private struct AddonCard: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(source.name).font(.headline)
                         if let version = details?.version {
-                            Text("Sürüm \(version)").font(.caption).foregroundStyle(.secondary)
+                            Text(tr("Sürüm \(version)")).font(.caption).foregroundStyle(.secondary)
                         }
                     }
                 }
@@ -109,31 +109,31 @@ private struct AddonCard: View {
             if let failure { Text(failure).font(.caption).foregroundStyle(.red) }
             HStack(spacing: 28) {
                 Spacer()
-                Button("Yukarı taşı", systemImage: "arrow.up") { model.moveAddon(source, up: true) }.disabled(isFirst)
-                Button("Aşağı taşı", systemImage: "arrow.down") { model.moveAddon(source, up: false) }.disabled(isLast)
+                Button(tr("Yukarı taşı"), systemImage: "arrow.up") { model.moveAddon(source, up: true) }.disabled(isFirst)
+                Button(tr("Aşağı taşı"), systemImage: "arrow.down") { model.moveAddon(source, up: false) }.disabled(isLast)
                 if isRefreshing {
                     ProgressView()
                 } else {
-                    Button("Yenile", systemImage: "arrow.clockwise", action: refresh)
+                    Button(tr("Yenile"), systemImage: "arrow.clockwise", action: refresh)
                 }
-                Button("Sil", systemImage: "trash", role: .destructive) { asksRemoval = true }.foregroundStyle(.red)
+                Button(tr("Sil"), systemImage: "trash", role: .destructive) { asksRemoval = true }.foregroundStyle(.red)
             }
             .labelStyle(.iconOnly)
             .buttonStyle(.borderless)
         }
         .padding(.vertical, 6)
-        .confirmationDialog("\(source.name) silinsin mi?", isPresented: $asksRemoval, titleVisibility: .visible) {
-            Button("Sil", role: .destructive) { model.remove(source) }
+        .confirmationDialog(tr("\(source.name) silinsin mi?"), isPresented: $asksRemoval, titleVisibility: .visible) {
+            Button(tr("Sil"), role: .destructive) { model.remove(source) }
         } message: {
-            Text("Bu eklentiden eklediğin favoriler ve izleme geçmişi de silinir.")
+            Text(tr("Bu eklentiden eklediğin favoriler ve izleme geçmişi de silinir."))
         }
         .task { await loadDetails(renewing: false) }
     }
 
     private func summary(_ details: AddonDetails) -> String {
         [
-            isShown ? "Açık" : "Kapalı", "\(details.catalogCount) liste",
-            details.hasStreams ? "yayın verir" : "yalnızca liste",
+            isShown ? tr("Açık") : tr("Kapalı"), tr("\(details.catalogCount) liste"),
+            details.hasStreams ? tr("yayın verir") : tr("yalnızca liste"),
         ].joined(separator: " · ")
     }
 

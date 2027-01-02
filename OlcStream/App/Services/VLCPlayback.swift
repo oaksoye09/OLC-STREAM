@@ -143,8 +143,8 @@ final class VLCPlayback: NSObject, EmbeddedPlayback {
         guard await waits(4, for: { self.systemWindow?.isPictureInPicturePossible == true }) else {
             FloatNotice.shared.show(
                 floatingWindow == nil
-                    ? "VLC bu yayında küçük pencere vermedi, KSPlayer deneniyor"
-                    : "iPhone VLC penceresine izin vermedi, KSPlayer deneniyor")
+                    ? tr("VLC bu yayında küçük pencere vermedi, KSPlayer deneniyor")
+                    : tr("iPhone VLC penceresine izin vermedi, KSPlayer deneniyor"))
             return false
         }
         for _ in 0..<2 {
@@ -153,7 +153,7 @@ final class VLCPlayback: NSObject, EmbeddedPlayback {
             floatingWindow?.startPictureInPicture()
             if await waits(3, for: { self.isFloating || self.systemWindow?.isPictureInPictureActive == true }) { return true }
         }
-        FloatNotice.shared.show("VLC penceresi açılmadı, KSPlayer deneniyor")
+        FloatNotice.shared.show(tr("VLC penceresi açılmadı, KSPlayer deneniyor"))
         return false
     }
 

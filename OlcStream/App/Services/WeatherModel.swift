@@ -104,7 +104,7 @@ final class WeatherModel: NSObject {
         super.init()
         self.weather = weather
         self.city = city
-        places = [Place(name: "Ankara", latitude: 39.9, longitude: 32.9), Place(name: "İzmir", latitude: 38.4, longitude: 27.1)]
+        places = [Place(name: tr("Ankara"), latitude: 39.9, longitude: 32.9), Place(name: tr("İzmir"), latitude: 38.4, longitude: 27.1)]
     }
 
     private func readPlaces() {

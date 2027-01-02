@@ -138,12 +138,12 @@ final class AetherPlayback: EmbeddedPlayback {
 
     func float() async -> Bool {
         guard await waits(4, for: { self.player?.canFloat == true }), let player else {
-            if self.player != nil { FloatNotice.shared.show("iPhone bu yayında küçük pencereye izin vermedi") }
+            if self.player != nil { FloatNotice.shared.show(tr("iPhone bu yayında küçük pencereye izin vermedi")) }
             return false
         }
         player.startFloating()
         if await waits(3, for: { player.isFloating || player.floatError != nil }), player.isFloating { return true }
-        FloatNotice.shared.show("Küçük pencere açılmadı: \(player.floatError ?? "iPhone yanıt vermedi")")
+        FloatNotice.shared.show(tr("Küçük pencere açılmadı: \(player.floatError ?? tr("iPhone yanıt vermedi"))"))
         return false
     }
 
@@ -199,7 +199,7 @@ final class AetherPlayback: EmbeddedPlayback {
         var parts = [track.name, track.language ?? ""].filter { !$0.isEmpty }
         if track.isAtmos, !track.name.localizedCaseInsensitiveContains("atmos") { parts.append("Atmos") }
         return EmbeddedTrack(
-            id: String(track.id), name: parts.isEmpty ? "Parça \(index + 1)" : parts.joined(separator: " · "), isSelected: track.isSelected)
+            id: String(track.id), name: parts.isEmpty ? tr("Parça \(index + 1)") : parts.joined(separator: " · "), isSelected: track.isSelected)
     }
 
     private func change(to next: EmbeddedPhase) {

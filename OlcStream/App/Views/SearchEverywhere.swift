@@ -30,13 +30,13 @@ struct SearchEverywhere: View {
                 }
             } else {
                 ContentUnavailableView(
-                    "Hepsinde ara", systemImage: "magnifyingglass",
-                    description: Text("Kanal, film ya da dizi adı yaz."))
+                    tr("Hepsinde ara"), systemImage: "magnifyingglass",
+                    description: Text(tr("Kanal, film ya da dizi adı yaz.")))
             }
         }
-        .navigationTitle("Ara")
+        .navigationTitle(tr("Ara"))
         .navigationBarTitleDisplayMode(.inline)
-        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Kanal, film, dizi")
+        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: tr("Kanal, film, dizi"))
         .autocorrectionDisabled()
         .task(id: query) { await search() }
     }

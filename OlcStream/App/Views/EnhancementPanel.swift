@@ -1,3 +1,4 @@
+import StreamCore
 import SwiftUI
 
 /// Olc Enhance'in ana düğmesi ve ayarları. Oynatıcıdaki pencerede ve ayar sayfalarında aynı satırlar kullanılır.
@@ -12,30 +13,30 @@ struct EnhancementRows: View {
             Toggle(PictureEnhancement.name, isOn: $plan.isEnabled).labelsHidden()
         }
         Group {
-            row("Kare Hızı Artırma", symbol: "gauge.with.dots.needle.67percent", limit: limits.frames, note: plan.addsFrames ? limits.framesNote : nil) {
+            row(tr("Kare Hızı Artırma"), symbol: "gauge.with.dots.needle.67percent", limit: limits.frames, note: plan.addsFrames ? limits.framesNote : nil) {
                 if limits.frames == nil, !plan.addsFrames || limits.framesNote == nil, let change = limits.frameChange {
                     Text(change).font(.caption).monospacedDigit().foregroundStyle(.secondary)
                 }
-                toggle("Kare Hızı Artırma", $plan.addsFrames, limit: limits.frames)
+                toggle(tr("Kare Hızı Artırma"), $plan.addsFrames, limit: limits.frames)
             }
-            row("Çözünürlük Yükseltme", symbol: "arrow.up.left.and.arrow.down.right", limit: limits.size) {
-                toggle("Çözünürlük Yükseltme", $plan.enlarges, limit: limits.size)
+            row(tr("Çözünürlük Yükseltme"), symbol: "arrow.up.left.and.arrow.down.right", limit: limits.size) {
+                toggle(tr("Çözünürlük Yükseltme"), $plan.enlarges, limit: limits.size)
             }
-            row("Renk İyileştirme", symbol: "circle.lefthalf.filled", limit: limits.color, note: limits.colorNote) {
+            row(tr("Renk İyileştirme"), symbol: "circle.lefthalf.filled", limit: limits.color, note: limits.colorNote) {
                 ChoiceStepper(title: "renk", choices: EnhancementColor.allCases, choice: $plan.color, name: \.name, isPanel: isPanel)
             }
             if plan.color != .off {
-                row("Renk Gücü", symbol: "slider.horizontal.3", limit: limits.color) {
-                    ChoiceStepper(title: "renk gücü", choices: EnhancementStrength.allCases, choice: $plan.colorStrength, name: \.name, isPanel: isPanel)
+                row(tr("Renk Gücü"), symbol: "slider.horizontal.3", limit: limits.color) {
+                    ChoiceStepper(title: tr("renk gücü"), choices: EnhancementStrength.allCases, choice: $plan.colorStrength, name: \.name, isPanel: isPanel)
                 }
             }
-            row("Keskinlik Artırma", symbol: "triangle.lefthalf.filled", limit: limits.sharpness) {
-                toggle("Keskinlik Artırma", $plan.sharpens, limit: limits.sharpness)
+            row(tr("Keskinlik Artırma"), symbol: "triangle.lefthalf.filled", limit: limits.sharpness) {
+                toggle(tr("Keskinlik Artırma"), $plan.sharpens, limit: limits.sharpness)
             }
             // MDK'nın süzgecinin gücü değişmez.
             if plan.sharpens, limits.hasSharpnessStrength {
-                row("Keskinlik Gücü", symbol: "slider.horizontal.3", limit: limits.sharpness) {
-                    ChoiceStepper(title: "keskinlik gücü", choices: EnhancementStrength.allCases, choice: $plan.sharpness, name: \.name, isPanel: isPanel)
+                row(tr("Keskinlik Gücü"), symbol: "slider.horizontal.3", limit: limits.sharpness) {
+                    ChoiceStepper(title: tr("keskinlik gücü"), choices: EnhancementStrength.allCases, choice: $plan.sharpness, name: \.name, isPanel: isPanel)
                 }
             }
         }
@@ -77,9 +78,9 @@ private struct ChoiceStepper<Choice: Equatable>: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            step("Önceki \(title)", "chevron.left", by: -1)
+            step(tr("Önceki \(title)"), "chevron.left", by: -1)
             Text(name(choice)).font(isPanel ? .subheadline.weight(.semibold) : .body).lineLimit(1).minimumScaleFactor(0.7).frame(width: isPanel ? 78 : 88)
-            step("Sonraki \(title)", "chevron.right", by: 1)
+            step(tr("Sonraki \(title)"), "chevron.right", by: 1)
         }
     }
 
@@ -117,7 +118,7 @@ struct EnhanceButton: View {
             .accessibilityElement(children: .ignore)
             .accessibilityAddTraits(.isButton)
             .accessibilityLabel(PictureEnhancement.name)
-            .accessibilityValue(plan.isOn ? "Açık" : "Kapalı")
+            .accessibilityValue(plan.isOn ? tr("Açık") : tr("Kapalı"))
             .accessibilityAction { toggle() }
             .accessibilityAction(named: "Ayarlar") { isOpen = true }
             .popover(isPresented: $isOpen) { panel }

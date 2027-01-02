@@ -10,7 +10,7 @@ struct MoonView: View {
     @State private var offset = 0.0
     @State private var month = Date.now
 
-    private static let turkish = Locale(identifier: "tr_TR")
+    private static var turkish: Locale { AppLanguage.locale }
 
     private var date: Date { base.addingTimeInterval(offset * 3600) }
 
@@ -28,19 +28,19 @@ struct MoonView: View {
         List {
             Section { picture.listRowBackground(Color.black) }
             Section { facts }
-            Section("Takvim") { monthPage }
+            Section(tr("Takvim")) { monthPage }
             Section {
-                nextRow("Yeni ay", 0)
-                nextRow("İlk dördün", 90)
-                nextRow("Dolunay", 180)
-                nextRow("Son dördün", 270)
+                nextRow(tr("Yeni ay"), 0)
+                nextRow(tr("İlk dördün"), 90)
+                nextRow(tr("Dolunay"), 180)
+                nextRow(tr("Son dördün"), 270)
             } header: {
-                Text("Sıradakiler")
+                Text(tr("Sıradakiler"))
             } footer: {
-                Text("Aydınlık bölümü, ayın bize bakan yüzünün ne kadarını güneşin aydınlattığıdır. Hava bulutluyken de değişmez. Görüntü: NASA.")
+                Text(tr("Aydınlık bölümü, ayın bize bakan yüzünün ne kadarını güneşin aydınlattığıdır. Hava bulutluyken de değişmez. Görüntü: NASA."))
             }
         }
-        .navigationTitle("Ay")
+        .navigationTitle(tr("Ay"))
         .navigationBarTitleDisplayMode(.inline)
     }
 
@@ -51,8 +51,8 @@ struct MoonView: View {
             Text(date.formatted(style.day().month(.wide).weekday(.wide).hour(.twoDigits(amPM: .omitted)).minute(.twoDigits)))
                 .font(.subheadline)
                 .foregroundStyle(.white.opacity(0.7))
-            Slider(value: $offset, in: -72...72, step: 1) { Text("Saat") }
-            Button("Şimdiye dön") {
+            Slider(value: $offset, in: -72...72, step: 1) { Text(tr("Saat")) }
+            Button(tr("Şimdiye dön")) {
                 base = .now
                 month = .now
                 offset = 0
@@ -68,13 +68,13 @@ struct MoonView: View {
 
     @ViewBuilder
     private var facts: some View {
-        LabeledContent("Aydınlık bölümü", value: "%\(MoonPhase.light(at: date))")
+        LabeledContent(tr("Aydınlık bölümü"), value: "%\(MoonPhase.light(at: date))")
         if let spot, let day = calendar.dateInterval(of: .day, for: date) {
             let moon = MoonSky.moonCrossings(on: day, spot: spot)
-            LabeledContent("Doğuşu", value: moon.rise.map(clock) ?? "Bugün doğmuyor")
-            LabeledContent("Batışı", value: moon.set.map(clock) ?? "Bugün batmıyor")
+            LabeledContent(tr("Doğuşu"), value: moon.rise.map(clock) ?? tr("Bugün doğmuyor"))
+            LabeledContent(tr("Batışı"), value: moon.set.map(clock) ?? tr("Bugün batmıyor"))
         }
-        LabeledContent("Uzaklığı", value: "\(Int(MoonSky(at: date).distance.rounded()).formatted(.number.locale(Self.turkish))) km")
+        LabeledContent(tr("Uzaklığı"), value: tr("\(Int(MoonSky(at: date).distance.rounded()).formatted(.number.locale(Self.turkish))) km"))
     }
 
     private func nextRow(_ name: String, _ elongation: Double) -> some View {
@@ -91,15 +91,15 @@ struct MoonView: View {
     private var monthPage: some View {
         VStack(spacing: 12) {
             HStack {
-                Button("Önceki ay", systemImage: "chevron.left") { move(-1) }
+                Button(tr("Önceki ay"), systemImage: "chevron.left") { move(-1) }
                 Spacer()
                 Text(month.formatted(style.month(.wide).year())).font(.headline)
                 Spacer()
-                Button("Sonraki ay", systemImage: "chevron.right") { move(1) }
+                Button(tr("Sonraki ay"), systemImage: "chevron.right") { move(1) }
             }
             .labelStyle(.iconOnly)
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: 7), spacing: 8) {
-                ForEach(Array(["P", "S", "Ç", "P", "C", "C", "P"].enumerated()), id: \.offset) { _, name in
+                ForEach(Array(AppLanguage.weekdayLetters.enumerated()), id: \.offset) { _, name in
                     Text(name).font(.caption2).foregroundStyle(.secondary)
                 }
                 ForEach(Array(cells.enumerated()), id: \.offset) { _, day in

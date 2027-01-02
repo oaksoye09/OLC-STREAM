@@ -43,8 +43,8 @@ struct LibraryView: View {
             loadedContent
         } else if !model.sources.isEmpty {
             ContentUnavailableView(
-                "Bu bölüm için Xtream hesabı gerekli", systemImage: kind.symbol,
-                description: Text("Eklediğin M3U listesindeki her şey Canlı sekmesinde."))
+                tr("Bu bölüm için Xtream hesabı gerekli"), systemImage: kind.symbol,
+                description: Text(tr("Eklediğin M3U listesindeki her şey Canlı sekmesinde.")))
         } else if kind == .live {
             ScrollView {
                 VStack(spacing: 32) {
@@ -60,11 +60,11 @@ struct LibraryView: View {
 
     private var addAccountPrompt: some View {
         ContentUnavailableView {
-            Label("Hesabını ekle", systemImage: "person.badge.plus")
+            Label(tr("Hesabını ekle"), systemImage: "person.badge.plus")
         } description: {
-            Text("Diğer yayınlar kendi Xtream hesabından, M3U listenden veya eklentinden gelir.")
+            Text(tr("Diğer yayınlar kendi Xtream hesabından, M3U listenden veya eklentinden gelir."))
         } actions: {
-            Button("Hesap ekle") { showsAddSource = true }
+            Button(tr("Hesap ekle")) { showsAddSource = true }
                 .mainButton()
         }
     }
@@ -73,19 +73,19 @@ struct LibraryView: View {
     private var loadedContent: some View {
         switch model.state(of: kind) {
         case .idle, .loading:
-            ProgressView("Yükleniyor")
+            ProgressView(tr("Yükleniyor"))
         case .failed(let message):
             ContentUnavailableView {
-                Label("Yüklenemedi", systemImage: "wifi.exclamationmark")
+                Label(tr("Yüklenemedi"), systemImage: "wifi.exclamationmark")
             } description: {
                 Text(message)
             } actions: {
-                Button("Yeniden dene") { Task { await model.load(kind) } }
+                Button(tr("Yeniden dene")) { Task { await model.load(kind) } }
                     .mainButton()
             }
         case .loaded(let catalog):
             designedPage(catalog)
-                .topSearch(text: $query, prompt: "\(kind.title) ara", hidesWhenFull: showsPlayer, isOpened: searchState)
+                .topSearch(text: $query, prompt: tr("\(kind.title) ara"), hidesWhenFull: showsPlayer, isOpened: searchState)
                 .sheet(isPresented: $showsArrange) { ArrangeView(kind: kind, catalog: catalog, model: model) }
         }
     }
@@ -252,19 +252,19 @@ private struct CatalogList: View {
                 .refreshable { await model.load(kind) }
             }
         } else if catalog.isEmpty {
-            ContentUnavailableView("Hesabında bu bölümde içerik yok", systemImage: "tray")
+            ContentUnavailableView(tr("Hesabında bu bölümde içerik yok"), systemImage: "tray")
         } else {
             lists
             .navigationDestination(for: Genre.self) { genre in
                 CategoryView(
-                    title: genre.rawValue, items: catalog.genres.first { $0.genre == genre }?.items ?? [])
+                    title: genre.shownValue, items: catalog.genres.first { $0.genre == genre }?.items ?? [])
             }
             .navigationDestination(for: SmartList.self) { SmartListPage(id: $0.id) }
             .navigationDestination(for: FilmSeriesList.self) { FilmSeriesPage(list: $0) }
             .navigationDestination(for: FilmSeries.self) { CategoryView(title: $0.title, items: $0.films) }
             .navigationDestination(for: LiveList.self) { list in
                 switch list {
-                case .favorites: CategoryView(title: "Favori kanallar", items: model.favorites.filter { $0.kind == .live })
+                case .favorites: CategoryView(title: tr("Favori kanallar"), items: model.favorites.filter { $0.kind == .live })
                 }
             }
             .navigationDestination(for: MediaCategory.self) { category in
@@ -337,21 +337,21 @@ private struct CatalogList: View {
 
     @ViewBuilder
     private var filmLists: some View {
-        TitleMix(title: kind == .movie ? "Filmlerde ne var?" : "Dizilerde ne var?", items: catalog.newest, section: kind == .movie ? .movie : .series) { EmptyView() }
+        TitleMix(title: kind == .movie ? tr("Filmlerde ne var?") : tr("Dizilerde ne var?"), items: catalog.newest, section: kind == .movie ? .movie : .series) { EmptyView() }
         favoriteShelf
         FilmSeriesShelf(kind: kind)
         SmartListRows(kind: kind)
         if showsGenres, !catalog.genres.isEmpty {
-            RowGroup(title: "Türler") {
+            RowGroup(title: tr("Türler")) {
                 ForEach(shownGenres) { group in
-                    GroupRow(title: group.genre.rawValue, count: group.items.count, value: group.genre)
+                    GroupRow(title: group.genre.shownValue, count: group.items.count, value: group.genre)
                 }
             }
         }
-        RowGroup(title: "Kategoriler") {
+        RowGroup(title: tr("Kategoriler")) {
             HStack(spacing: 8) {
                 CategoryLockButton()
-                Button("Sırala", systemImage: "arrow.up.arrow.down", action: arrange)
+                Button(tr("Sırala"), systemImage: "arrow.up.arrow.down", action: arrange)
             }
         } content: {
             ForEach(sections) { section in
@@ -364,7 +364,7 @@ private struct CatalogList: View {
     private var favoriteShelf: some View {
         let favorites = model.favorites.filter { $0.kind == kind }
         if !favorites.isEmpty {
-            Shelf(title: "Favorilerin") {
+            Shelf(title: tr("Favorilerin")) {
                 ForEach(favorites) { item in
                     PosterCell(item: item).posterWidth()
                 }
@@ -376,7 +376,7 @@ private struct CatalogList: View {
 /// Hesap gerektirmeyen televizyon kanalları. Yalnızca hesap eklenmemişken görünür, hepsi Keşfet'te de var.
 private struct FreeTelevision: View {
     var body: some View {
-        RowGroup(title: "Ücretsiz kanallar") {
+        RowGroup(title: tr("Ücretsiz kanallar")) {
             OpenChannelRows()
         }
     }
@@ -540,12 +540,12 @@ struct CategoryView: View {
                     Section {
                         ChannelCards(channels: items)
                     } footer: {
-                        if ActorPhotos.isActorCategory(title) { Text("Oyuncu fotoğrafları: Vikipedi, Wikimedia Commons") }
+                        if ActorPhotos.isActorCategory(title) { Text(tr("Oyuncu fotoğrafları: Vikipedi, Wikimedia Commons")) }
                     }
                 }
                 .cardList()
             } else if items.isEmpty {
-                ContentUnavailableView("Burada henüz bir şey yok", systemImage: "tray")
+                ContentUnavailableView(tr("Burada henüz bir şey yok"), systemImage: "tray")
             } else {
                 ScrollView {
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 104), spacing: 12, alignment: .top)], spacing: 16) {

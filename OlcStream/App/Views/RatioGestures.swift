@@ -47,7 +47,7 @@ struct RatioButton: View {
         }
         .frame(minWidth: 32, minHeight: 32)
         .contentShape(.rect)
-        .accessibilityLabel("Görüntü oranı")
+        .accessibilityLabel(tr("Görüntü oranı"))
         .accessibilityValue(ratio.name)
     }
 }

@@ -26,10 +26,10 @@ public enum SportsKind: String, Codable, CaseIterable, Identifiable, Sendable {
 
     public var name: String {
         switch self {
-        case .football: "Futbol"
-        case .basketball: "Basketbol"
-        case .motor: "Motor sporları"
-        case .tennis: "Tenis"
+        case .football: tr("Futbol")
+        case .basketball: tr("Basketbol")
+        case .motor: tr("Motor sporları")
+        case .tennis: tr("Tenis")
         }
     }
 }
@@ -66,38 +66,38 @@ public struct SportsLeague: Hashable, Identifiable, Sendable {
     public var hasTeams: Bool { kind == .football || kind == .basketball }
 
     public static let all: [SportsLeague] = [
-        SportsLeague("4339", "Süper Lig", .turkey),
-        SportsLeague("4960", "Türkiye Kupası", .turkey),
+        SportsLeague("4339", tr("Süper Lig"), .turkey),
+        SportsLeague("4960", tr("Türkiye Kupası"), .turkey),
         SportsLeague("4676", "1. Lig", .turkey),
-        SportsLeague("4480", "Şampiyonlar Ligi", .europe),
-        SportsLeague("4481", "Avrupa Ligi", .europe),
-        SportsLeague("5071", "Konferans Ligi", .europe),
-        SportsLeague("4490", "Uluslar Ligi", .europe),
-        SportsLeague("4429", "Dünya Kupası", .europe),
-        SportsLeague("4328", "Premier Lig", .big),
+        SportsLeague("4480", tr("Şampiyonlar Ligi"), .europe),
+        SportsLeague("4481", tr("Avrupa Ligi"), .europe),
+        SportsLeague("5071", tr("Konferans Ligi"), .europe),
+        SportsLeague("4490", tr("Uluslar Ligi"), .europe),
+        SportsLeague("4429", tr("Dünya Kupası"), .europe),
+        SportsLeague("4328", tr("Premier Lig"), .big),
         SportsLeague("4335", "La Liga", .big),
         SportsLeague("4331", "Bundesliga", .big),
         SportsLeague("4332", "Serie A", .big),
         SportsLeague("4334", "Ligue 1", .big),
-        SportsLeague("4482", "İngiltere Federasyon Kupası", .big),
-        SportsLeague("4483", "İspanya Kral Kupası", .big),
+        SportsLeague("4482", tr("İngiltere Federasyon Kupası"), .big),
+        SportsLeague("4483", tr("İspanya Kral Kupası"), .big),
         SportsLeague("4337", "Eredivisie", .other),
-        SportsLeague("4344", "Portekiz Ligi", .other),
-        SportsLeague("4338", "Belçika Ligi", .other),
-        SportsLeague("4330", "İskoçya Ligi", .other),
-        SportsLeague("4336", "Yunanistan Ligi", .other),
-        SportsLeague("4668", "Suudi Arabistan Ligi", .other),
-        SportsLeague("4351", "Brezilya Ligi", .other),
-        SportsLeague("4406", "Arjantin Ligi", .other),
+        SportsLeague("4344", tr("Portekiz Ligi"), .other),
+        SportsLeague("4338", tr("Belçika Ligi"), .other),
+        SportsLeague("4330", tr("İskoçya Ligi"), .other),
+        SportsLeague("4336", tr("Yunanistan Ligi"), .other),
+        SportsLeague("4668", tr("Suudi Arabistan Ligi"), .other),
+        SportsLeague("4351", tr("Brezilya Ligi"), .other),
+        SportsLeague("4406", tr("Arjantin Ligi"), .other),
         SportsLeague("4346", "MLS", .other),
         SportsLeague("4329", "Championship", .other),
-        SportsLeague("4475", "Basketbol Süper Ligi", .basketball, .basketball),
+        SportsLeague("4475", tr("Basketbol Süper Ligi"), .basketball, .basketball),
         SportsLeague("4546", "EuroLeague", .basketball, .basketball),
         SportsLeague("4387", "NBA", .basketball, .basketball),
         SportsLeague("4370", "Formula 1", .motor, .motor),
         SportsLeague("4407", "MotoGP", .motor, .motor),
-        SportsLeague("4464", "ATP (erkekler)", .tennis, .tennis),
-        SportsLeague("4517", "WTA (kadınlar)", .tennis, .tennis),
+        SportsLeague("4464", tr("ATP (erkekler)"), .tennis, .tennis),
+        SportsLeague("4517", tr("WTA (kadınlar)"), .tennis, .tennis),
     ]
 
     /// Tek dokunuşla seçilen takımlar.

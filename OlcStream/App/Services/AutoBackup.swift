@@ -1,3 +1,4 @@
+import StreamCore
 import CryptoKit
 import Foundation
 import UIKit
@@ -27,7 +28,7 @@ final class AutoBackup {
         fileName = defaults.data(forKey: Self.bookmarkKey).map { data in
             var isStale = false
             let url = try? URL(resolvingBookmarkData: data, bookmarkDataIsStale: &isStale)
-            return url?.lastPathComponent ?? "Yedek dosyası"
+            return url?.lastPathComponent ?? tr("Yedek dosyası")
         }
     }
 

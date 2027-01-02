@@ -1,3 +1,4 @@
+import StreamCore
 import SwiftUI
 
 extension View {
@@ -29,7 +30,7 @@ private struct TopSearchField: View {
                     .autocorrectionDisabled()
                     .textInputAutocapitalization(.never)
                 if !text.isEmpty {
-                    Button("Aramayı temizle", systemImage: "xmark.circle.fill") { text = "" }
+                    Button(tr("Aramayı temizle"), systemImage: "xmark.circle.fill") { text = "" }
                         .labelStyle(.iconOnly)
                         .buttonStyle(.plain)
                         .foregroundStyle(.secondary)
@@ -41,7 +42,7 @@ private struct TopSearchField: View {
             .contentShape(.capsule)
             .onTapGesture { isFocused = true }
             if isFocused || isOpened != nil {
-                Button("Vazgeç") {
+                Button(tr("Vazgeç")) {
                     text = ""
                     isFocused = false
                     isOpened?.wrappedValue = false

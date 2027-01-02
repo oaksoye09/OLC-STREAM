@@ -34,7 +34,7 @@ public struct Catalog: Sendable {
         public let parts: [[MediaItem]]
 
         init(_ group: LiveGroup, sections: [Section], channels: [MediaItem], parts: [[MediaItem]]) {
-            (id, title, self.group) = (group.rawValue, group.rawValue, group)
+            (id, title, self.group) = (group.rawValue, translated(group.rawValue), group)
             (self.sections, self.channels, self.parts) = (sections, channels, parts)
         }
 
@@ -108,7 +108,7 @@ public struct Catalog: Sendable {
             seen.contains($0.categoryID) ? $0.categoryID : Self.uncategorizedID
         }
         sections = (categories.filter { $0.id != Self.uncategorizedID }
-            + [MediaCategory(id: Self.uncategorizedID, name: "Diğer")])
+            + [MediaCategory(id: Self.uncategorizedID, name: tr("Diğer"))])
             .compactMap { category in
                 grouped[category.id].map { Section(category: category, items: mixed(once($0))) }
             }
@@ -233,7 +233,7 @@ public struct Catalog: Sendable {
         liveSections = shared + ownKeys.map { key in
             let sections = ownSections[key] ?? []
             let channels = sections.flatMap { ownChannels[$0.id] ?? [] }.sorted { (positions[$0.id] ?? .max) < (positions[$1.id] ?? .max) }
-            let name = sections.first.map { $0.id == Self.uncategorizedID ? "Kanallar" : $0.category.name.sharedCategoryName }
+            let name = sections.first.map { $0.id == Self.uncategorizedID ? tr("Kanallar") : $0.category.name.sharedCategoryName }
             return LiveSection(id: key, title: name ?? key, sections: sections, channels: onePerTitle(once(channels)))
         }
 

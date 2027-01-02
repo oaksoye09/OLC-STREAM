@@ -27,89 +27,89 @@ public enum RadioGenre: String, CaseIterable, Identifiable, Sendable {
 
     public var title: String {
         switch self {
-        case .turkishPop: "Türkçe pop"
-        case .arabesk: "Arabesk ve fantezi"
-        case .turkishFolk: "Türkü ve halk müziği"
-        case .turkishClassical: "Türk sanat müziği"
-        case .pop: "Pop"
-        case .hits: "Hit şarkılar"
-        case .slow: "Slow ve aşk şarkıları"
-        case .nostalgia: "Nostalji"
-        case .fifties: "1950 ve 60'lar"
-        case .seventies: "1970'ler"
-        case .eighties: "1980'ler"
-        case .nineties: "1990'lar"
-        case .twoThousands: "2000'ler"
-        case .twentyTens: "2010'lar"
-        case .rock: "Rock"
-        case .metal: "Metal"
-        case .punk: "Punk"
-        case .indie: "Indie ve alternatif"
-        case .rap: "Rap ve hip hop"
-        case .rnb: "R&B ve soul"
-        case .funk: "Funk"
-        case .disco: "Disko"
-        case .dance: "Dans ve parti"
-        case .house: "House"
-        case .techno: "Techno"
-        case .trance: "Trance"
-        case .electronic: "Elektronik"
-        case .bass: "Drum and bass, dubstep"
-        case .chill: "Chill"
-        case .lounge: "Lounge ve kafe"
-        case .lofi: "Lo-fi"
-        case .relax: "Rahatlama ve uyku"
-        case .ambient: "Ambient"
-        case .summer: "Yaz (Summer)"
-        case .latin: "Latin"
-        case .reggaeton: "Reggaeton"
-        case .reggae: "Reggae"
-        case .jazz: "Jazz"
-        case .blues: "Blues"
-        case .country: "Country"
-        case .folk: "Folk (dünya)"
-        case .world: "Dünya müzikleri"
-        case .arabic: "Arapça"
-        case .kurdish: "Kürtçe"
-        case .greek: "Yunan ve Rum müziği"
-        case .indian: "Hint müziği"
-        case .persian: "Fars müziği"
-        case .azerbaijani: "Azeri"
-        case .balkan: "Balkan"
-        case .russian: "Rus müziği"
-        case .bulgarian: "Bulgar müziği"
-        case .romanian: "Romen müziği"
-        case .serbian: "Sırp ve Boşnak müziği"
-        case .albanian: "Arnavut müziği"
-        case .georgian: "Gürcü müziği"
-        case .armenian: "Ermeni müziği"
-        case .ukrainian: "Ukrayna müziği"
-        case .polish: "Polonya müziği"
-        case .german: "Alman müziği"
-        case .celtic: "İrlanda ve Kelt müziği"
-        case .portuguese: "Portekiz müziği"
-        case .brazilian: "Brezilya müziği"
-        case .mexican: "Meksika müziği"
-        case .jewish: "İbrani müziği"
-        case .chinese: "Çin müziği"
-        case .african: "Afrika"
-        case .asian: "Kore ve Japon"
-        case .flamenco: "Flamenko ve İspanyol"
-        case .french: "Fransız şarkıları"
-        case .italian: "İtalyan müziği"
-        case .classical: "Klasik müzik"
-        case .opera: "Opera"
-        case .piano: "Piyano ve enstrümantal"
-        case .soundtrack: "Film ve oyun müzikleri"
-        case .gregorian: "Gregorian chant"
-        case .islamic: "Dini ve ilahi"
-        case .christian: "Hristiyan ve gospel"
-        case .christmas: "Yılbaşı ve Noel"
-        case .news: "Haber"
-        case .talk: "Sohbet ve kültür"
-        case .comedy: "Komedi"
-        case .sport: "Spor"
-        case .kids: "Çocuk"
+        case .turkishPop: tr("Türkçe pop")
+        case .arabesk: tr("Arabesk ve fantezi")
+        case .turkishFolk: tr("Türkü ve halk müziği")
+        case .turkishClassical: tr("Türk sanat müziği")
+        case .pop: tr("Pop")
+        case .hits: tr("Hit şarkılar")
+        case .slow: tr("Slow ve aşk şarkıları")
+        case .nostalgia: tr("Nostalji")
+        case .fifties: tr("1950 ve 60'lar")
+        case .seventies: tr("1970'ler")
+        case .eighties: tr("1980'ler")
+        case .nineties: tr("1990'lar")
+        case .twoThousands: tr("2000'ler")
+        case .twentyTens: tr("2010'lar")
+        case .rock: tr("Rock")
+        case .metal: tr("Metal")
+        case .punk: tr("Punk")
+        case .indie: tr("Indie ve alternatif")
+        case .rap: tr("Rap ve hip hop")
+        case .rnb: tr("R&B ve soul")
+        case .funk: tr("Funk")
+        case .disco: tr("Disko")
+        case .dance: tr("Dans ve parti")
+        case .house: tr("House")
+        case .techno: tr("Techno")
+        case .trance: tr("Trance")
+        case .electronic: tr("Elektronik")
+        case .bass: tr("Drum and bass, dubstep")
+        case .chill: tr("Chill")
+        case .lounge: tr("Lounge ve kafe")
+        case .lofi: tr("Lo-fi")
+        case .relax: tr("Rahatlama ve uyku")
+        case .ambient: tr("Ambient")
+        case .summer: tr("Yaz (Summer)")
+        case .latin: tr("Latin")
+        case .reggaeton: tr("Reggaeton")
+        case .reggae: tr("Reggae")
+        case .jazz: tr("Jazz")
+        case .blues: tr("Blues")
+        case .country: tr("Country")
+        case .folk: tr("Folk (dünya)")
+        case .world: tr("Dünya müzikleri")
+        case .arabic: tr("Arapça")
+        case .kurdish: tr("Kürtçe")
+        case .greek: tr("Yunan ve Rum müziği")
+        case .indian: tr("Hint müziği")
+        case .persian: tr("Fars müziği")
+        case .azerbaijani: tr("Azeri")
+        case .balkan: tr("Balkan")
+        case .russian: tr("Rus müziği")
+        case .bulgarian: tr("Bulgar müziği")
+        case .romanian: tr("Romen müziği")
+        case .serbian: tr("Sırp ve Boşnak müziği")
+        case .albanian: tr("Arnavut müziği")
+        case .georgian: tr("Gürcü müziği")
+        case .armenian: tr("Ermeni müziği")
+        case .ukrainian: tr("Ukrayna müziği")
+        case .polish: tr("Polonya müziği")
+        case .german: tr("Alman müziği")
+        case .celtic: tr("İrlanda ve Kelt müziği")
+        case .portuguese: tr("Portekiz müziği")
+        case .brazilian: tr("Brezilya müziği")
+        case .mexican: tr("Meksika müziği")
+        case .jewish: tr("İbrani müziği")
+        case .chinese: tr("Çin müziği")
+        case .african: tr("Afrika")
+        case .asian: tr("Kore ve Japon")
+        case .flamenco: tr("Flamenko ve İspanyol")
+        case .french: tr("Fransız şarkıları")
+        case .italian: tr("İtalyan müziği")
+        case .classical: tr("Klasik müzik")
+        case .opera: tr("Opera")
+        case .piano: tr("Piyano ve enstrümantal")
+        case .soundtrack: tr("Film ve oyun müzikleri")
+        case .gregorian: tr("Gregorian chant")
+        case .islamic: tr("Dini ve ilahi")
+        case .christian: tr("Hristiyan ve gospel")
+        case .christmas: tr("Yılbaşı ve Noel")
+        case .news: tr("Haber")
+        case .talk: tr("Sohbet ve kültür")
+        case .comedy: tr("Komedi")
+        case .sport: tr("Spor")
+        case .kids: tr("Çocuk")
         }
     }
 

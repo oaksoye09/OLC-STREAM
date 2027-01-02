@@ -381,7 +381,7 @@ private struct PlexRecord: Decodable {
     init(from decoder: any Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
         ratingKey = try values.decode(String.self, forKey: .ratingKey)
-        title = values.text(.title) ?? "Adsız içerik"
+        title = values.text(.title) ?? tr("Adsız içerik")
         summary = values.text(.summary)
         thumb = values.text(.thumb)
         year = values.integer(.year)
@@ -394,7 +394,7 @@ private struct PlexRecord: Decodable {
         parts = values.list(.media, of: Media.self).flatMap(\.parts)
     }
 
-    var durationText: String? { durationMilliseconds.map { "\(max($0 / 60_000, 1)) dk" } }
+    var durationText: String? { durationMilliseconds.map { tr("\(max($0 / 60_000, 1)) dk") } }
     var genreText: String? { genres.isEmpty ? nil : genres.joined(separator: ", ") }
     var castText: String? { cast.isEmpty ? nil : cast.prefix(12).joined(separator: ", ") }
 }

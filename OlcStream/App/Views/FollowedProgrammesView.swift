@@ -11,8 +11,8 @@ struct FollowedProgrammesView: View {
         List {
             Section {
                 HStack {
-                    TextField("Program veya takım adı", text: $name).submitLabel(.done).onSubmit(add)
-                    Button("Ekle", systemImage: "plus.circle.fill", action: add)
+                    TextField(tr("Program veya takım adı"), text: $name).submitLabel(.done).onSubmit(add)
+                    Button(tr("Ekle"), systemImage: "plus.circle.fill", action: add)
                         .labelStyle(.iconOnly)
                         .disabled(name.trimmingCharacters(in: .whitespaces).count < 2)
                 }
@@ -20,16 +20,16 @@ struct FollowedProgrammesView: View {
                     .onDelete { offsets in
                         for name in offsets.map({ notifier.followed[$0] }) { notifier.unfollow(name) }
                     }
-                if notifier.isDenied { Link("Bildirim iznini aç", destination: URL(string: UIApplication.openSettingsURLString)!) }
+                if notifier.isDenied { Link(tr("Bildirim iznini aç"), destination: URL(string: UIApplication.openSettingsURLString)!) }
             } footer: {
-                Text("Örnek: Galatasaray, Ana Haber, Survivor. Takımda gs, fb, bjk, ts de yazılır. Başlamadan 5 dakika önce haber verir. Silmek için sola kaydır.")
+                Text(tr("Örnek: Galatasaray, Ana Haber, Survivor. Takımda gs, fb, bjk, ts de yazılır. Başlamadan 5 dakika önce haber verir. Silmek için sola kaydır."))
             }
             if !notifier.followed.isEmpty {
                 Section {
                     if notifier.isScanning {
-                        ProgressView("Yayın akışına bakılıyor…")
+                        ProgressView(tr("Yayın akışına bakılıyor…"))
                     } else if notifier.upcoming.isEmpty {
-                        Text("Yakında başlayan yok.").foregroundStyle(.secondary)
+                        Text(tr("Yakında başlayan yok.")).foregroundStyle(.secondary)
                     }
                     ForEach(notifier.upcoming) { match in
                         NavigationLink(value: match.channel) {
@@ -42,13 +42,13 @@ struct FollowedProgrammesView: View {
                         }
                     }
                 } header: {
-                    Text("Yaklaşanlar")
+                    Text(tr("Yaklaşanlar"))
                 } footer: {
-                    Text("Favorilerin, son izlediklerin, spor ve ulusal kanalların akışına bakılır. IPTV'ler çoğu zaman yalnızca sıradaki birkaç programı verdiği için, bildirim gelsin diye uygulamayı arada bir açman gerekir.")
+                    Text(tr("Favorilerin, son izlediklerin, spor ve ulusal kanalların akışına bakılır. IPTV'ler çoğu zaman yalnızca sıradaki birkaç programı verdiği için, bildirim gelsin diye uygulamayı arada bir açman gerekir."))
                 }
             }
         }
-        .navigationTitle("Takip ettiklerim")
+        .navigationTitle(tr("Takip ettiklerim"))
         .navigationBarTitleDisplayMode(.inline)
         .task(id: notifier.followed) {
             await model.loadIfNeeded(.live)

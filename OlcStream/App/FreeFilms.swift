@@ -1,4 +1,5 @@
 import Foundation
+import StreamCore
 
 /// Hak sahibinin kendi resmi YouTube kanalında ücretsiz yayınladığı tam film.
 struct FreeFilm: Identifiable, Hashable, Decodable {
@@ -21,7 +22,7 @@ enum FreeFilms {
         let genre: String
         let films: [FreeFilm]
 
-        var list: WebVideoList { WebVideoList(title: genre, videos: films.map(\.video)) }
+        var list: WebVideoList { WebVideoList(title: translated(genre), videos: films.map(\.video)) }
     }
 
     /// Liste 28 Aralık 2026'da doğrulanmış resmi kanallardan çıkarıldı. Her filmin kanalı `owner` alanındadır.

@@ -1,0 +1,4 @@
+NSCalendarsFullAccessUsageDescription = "Takvimindeki kayıtları Takvim sayfasında göstermek ve istersen dizilerinin yeni bölümlerini takvimine eklemek için kullanılır.";
+NSFaceIDUsageDescription = "Kategori şifresini unutursan kilitleri kaldırmak için kullanılır.";
+NSLocalNetworkUsageDescription = "Yayını evdeki televizyona göndermek ve ev ağındaki sunucuna bağlanmak için gerekir.";
+NSLocationWhenInUseUsageDescription = "Bulunduğun yerin hava durumunu göstermek için kullanılır.";

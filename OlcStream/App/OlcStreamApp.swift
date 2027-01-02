@@ -3,6 +3,8 @@ import SwiftUI
 
 @main
 struct OlcStreamApp: App {
+    /// En başta durur: alttakiler kurulurken yazılar seçili dilde olmalı.
+    private let language: Void = LanguageChoice.start()
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     @State private var model: AppModel
     @State private var weather = WeatherModel(http: URLSessionFetcher())
@@ -76,12 +78,12 @@ struct OlcStreamApp: App {
     }
 
     private var childRoot: some View {
-        ChildModeView().modifier(FloatingGuard()).modifier(AppStyle()).environment(model).environment(weather)
+        ChildModeView().modifier(LanguageRefresh()).modifier(FloatingGuard()).modifier(AppStyle()).environment(model).environment(weather)
             .environment(autoBackup).environment(radio).environment(notifier)
     }
 
     private var fullRoot: some View {
-        RootView().modifier(FloatingGuard()).modifier(NewContentNotice()).modifier(LinkedContent()).modifier(OpenedBackup())
+        RootView().modifier(LanguageRefresh()).modifier(FloatingGuard()).modifier(NewContentNotice()).modifier(LinkedContent()).modifier(OpenedBackup())
                 .showsDownloadFailure().modifier(WidgetContent()).modifier(AccountSyncing()).modifier(OpeningScene()).modifier(AppStyle()).environment(model).environment(weather).environment(autoBackup).environment(radio)
             .environment(notifier)
             .task(id: model.lastRefresh) {

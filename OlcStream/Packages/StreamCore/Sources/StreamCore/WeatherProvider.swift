@@ -27,7 +27,7 @@ public enum WeatherProvider: String, Codable, CaseIterable, Identifiable, Sendab
     public var name: String {
         switch self {
         case .openMeteo: "Open-Meteo"
-        case .metNorway: "MET Norveç"
+        case .metNorway: tr("MET Norveç")
         case .openWeather: "OpenWeather"
         case .foreca: "Foreca"
         case .weatherAPI: "WeatherAPI"
@@ -43,7 +43,7 @@ public enum WeatherProvider: String, Codable, CaseIterable, Identifiable, Sendab
 
     /// "Open-Meteo, MET Norveç ortalaması"
     public static func names(_ providers: [WeatherProvider]) -> String {
-        providers.map(\.name).joined(separator: ", ") + (providers.count > 1 ? " ortalaması" : "")
+        providers.map(\.name).joined(separator: ", ") + (providers.count > 1 ? tr(" ortalaması") : "")
     }
 
     static func mean(_ values: [Double?]) -> Double? {

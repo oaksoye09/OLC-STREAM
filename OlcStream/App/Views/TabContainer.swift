@@ -1,3 +1,4 @@
+import StreamCore
 import SwiftUI
 
 extension EnvironmentValues {
@@ -52,7 +53,7 @@ struct WideTabView<Page: View>: View {
             .glass(in: .circle, isInteractive: true)
             .padding(.leading, 16)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .accessibilityLabel("Ana sayfa")
+            .accessibilityLabel(tr("Ana sayfa"))
         }
     }
 

@@ -19,7 +19,7 @@ struct NewEpisodesShelf: View {
                 // `task` bağlanacak bir görünüm ister.
                 Color.clear.frame(height: 0)
             } else {
-                Shelf(title: "Yeni eklenen bölümler") {
+                Shelf(title: tr("Yeni eklenen bölümler")) {
                     ForEach(entries) { entry in
                         NavigationLink(value: entry.series) {
                             VStack(alignment: .leading, spacing: 4) {

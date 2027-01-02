@@ -24,8 +24,8 @@ struct CollectionView: View {
 
     var body: some View {
         List {
-            Picker("Bölüm", selection: $part) {
-                ForEach(Part.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+            Picker(tr("Bölüm"), selection: $part) {
+                ForEach(Part.allCases, id: \.self) { Text($0.shownValue).tag($0) }
             }
             .pickerStyle(.segmented)
             .listRowBackground(Color.clear)
@@ -46,7 +46,7 @@ struct CollectionView: View {
             }
         }
         .overlay { if items.isEmpty, part != .downloads { empty } }
-        .playsChannelsHere(title: "Kitaplık")
+        .playsChannelsHere(title: tr("Kitaplık"))
     }
 
     @ViewBuilder
@@ -54,16 +54,16 @@ struct CollectionView: View {
         switch part {
         case .favorites:
             ContentUnavailableView(
-                "Favorin yok", systemImage: "star",
-                description: Text("Bir kanalı, filmi veya diziyi açıp yıldıza dokun."))
+                tr("Favorin yok"), systemImage: "star",
+                description: Text(tr("Bir kanalı, filmi veya diziyi açıp yıldıza dokun.")))
         case .unfinished:
             ContentUnavailableView(
-                "Yarım kalan yok", systemImage: "play.circle",
-                description: Text("İzlerken bıraktığın film ve diziler burada durur."))
+                tr("Yarım kalan yok"), systemImage: "play.circle",
+                description: Text(tr("İzlerken bıraktığın film ve diziler burada durur.")))
         case .watched:
             ContentUnavailableView(
-                "Henüz bitirdiğin yok", systemImage: "checkmark.circle",
-                description: Text("Sonuna kadar izlediğin film ve diziler burada durur."))
+                tr("Henüz bitirdiğin yok"), systemImage: "checkmark.circle",
+                description: Text(tr("Sonuna kadar izlediğin film ve diziler burada durur.")))
         case .downloads:
             EmptyView()
         }

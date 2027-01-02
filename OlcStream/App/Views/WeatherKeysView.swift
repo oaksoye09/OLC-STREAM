@@ -8,15 +8,15 @@ struct WeatherKeysView: View {
             Section {
                 ForEach(WeatherModel.keyedProviders) { WeatherKeyRow(source: $0) }
             } footer: {
-                Text("Yalnızca elindekileri ekle, boş olanlar kullanılmaz. \"Çalışıyor\" o siteden hava geldiğini gösterir. Yeni alınan anahtarın açılması biraz sürebilir. Süresi biten anahtar ortalamaya girmez, çöp kutusuna basıp silebilirsin. Anahtarlar bu iPhone'da ve şifreli yedeğinde durur, yalnızca kendi sitesine gönderilir.")
+                Text(tr("Yalnızca elindekileri ekle, boş olanlar kullanılmaz. \"Çalışıyor\" o siteden hava geldiğini gösterir. Yeni alınan anahtarın açılması biraz sürebilir. Süresi biten anahtar ortalamaya girmez, çöp kutusuna basıp silebilirsin. Anahtarlar bu iPhone'da ve şifreli yedeğinde durur, yalnızca kendi sitesine gönderilir."))
             }
-            Section("Anahtar alınan siteler") {
+            Section(tr("Anahtar alınan siteler")) {
                 ForEach(WeatherModel.keyedProviders) { source in
                     if let page = source.keyPage { Link(source.name, destination: page) }
                 }
             }
         }
-        .navigationTitle("Hava anahtarları")
+        .navigationTitle(tr("Hava anahtarları"))
         .navigationBarTitleDisplayMode(.inline)
     }
 }
@@ -44,23 +44,23 @@ private struct WeatherKeyRow: View {
                     // Form içindeki Label simgeyi yazıdan uzağa koyar.
                     HStack(spacing: 4) {
                         Image(systemName: isWorking ? "checkmark.circle.fill" : "key.fill").accessibilityHidden(true)
-                        Text(isWorking ? "Çalışıyor" : "Girildi")
+                        Text(isWorking ? tr("Çalışıyor") : tr("Girildi"))
                     }
                     .font(.caption)
                     .foregroundStyle(isWorking ? Color.green : Color.secondary)
                 }
             }
             HStack {
-                SecureField("Anahtarı buraya yapıştır", text: $key)
+                SecureField(tr("Anahtarı buraya yapıştır"), text: $key)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
-                    .accessibilityLabel("\(source.name) anahtarı")
+                    .accessibilityLabel(tr("\(source.name) anahtarı"))
                     .onSubmit { model.reload() }
                 if isFilled {
-                    Button("Sil", systemImage: "trash", role: .destructive) { key = "" }
+                    Button(tr("Sil"), systemImage: "trash", role: .destructive) { key = "" }
                         .labelStyle(.iconOnly)
                         .buttonStyle(.borderless)
-                        .accessibilityLabel("\(source.name) anahtarını sil")
+                        .accessibilityLabel(tr("\(source.name) anahtarını sil"))
                 }
             }
         }

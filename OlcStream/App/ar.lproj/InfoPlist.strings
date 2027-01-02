@@ -1,0 +1,4 @@
+NSCalendarsFullAccessUsageDescription = "يُستخدم لعرض تقويمك في صفحة التقويم ولإضافة حلقات مسلسلاتك الجديدة إليه إن أردت.";
+NSFaceIDUsageDescription = "يُستخدم لإزالة الأقفال إذا نسيت كلمة مرور الفئات.";
+NSLocalNetworkUsageDescription = "مطلوب لإرسال البث إلى تلفازك والاتصال بخادمك على شبكة المنزل.";
+NSLocationWhenInUseUsageDescription = "يُستخدم لعرض الطقس في مكانك.";

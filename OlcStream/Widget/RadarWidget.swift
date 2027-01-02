@@ -11,8 +11,8 @@ struct RadarWidget: Widget {
         AppIntentConfiguration(kind: "radar", intent: RadarChoice.self, provider: RadarProvider()) { entry in
             RadarWidgetView(entry: entry).widgetURL(URL(string: "olcstream://sayfa/radar"))
         }
-        .configurationDisplayName("Hava radarı")
-        .description("Çevrendeki yağmur ve kar bulutları. Dokununca radarın son iki saati açılır.")
+        .configurationDisplayName(tr("Hava radarı"))
+        .description(tr("Çevrendeki yağmur ve kar bulutları. Dokununca radarın son iki saati açılır."))
         .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
         .contentMarginsDisabled()
     }
@@ -30,7 +30,7 @@ struct RadarEntry: TimelineEntry {
     var picture: UIImage?
     /// Radar görüntüsünün saati.
     var time: Date?
-    var emptyText = "Radar alınamadı"
+    var emptyText = tr("Radar alınamadı")
 }
 
 struct RadarProvider: AppIntentTimelineProvider {
@@ -46,7 +46,7 @@ struct RadarProvider: AppIntentTimelineProvider {
         var entry = RadarEntry(date: .now)
         let place = choice.location ?? .current
         guard let location = await place.location() else {
-            entry.emptyText = await place.isCurrent ? WidgetLocation.missingText : "\(place.id) bulunamadı. Uzun bas, başka bir yer seç"
+            entry.emptyText = await place.isCurrent ? WidgetLocation.missingText : tr("\(place.id) bulunamadı. Uzun bas, başka bir yer seç")
             return entry
         }
         guard let frame = try? await WeatherRadar.load(http: WidgetFetcher()).frames.last else { return entry }
@@ -124,7 +124,7 @@ private struct RadarWidgetView: View {
             .padding(12)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
             .containerBackground(for: .widget) {
-                Image(uiImage: picture).resizable().scaledToFill().accessibilityLabel("Yağış radarı")
+                Image(uiImage: picture).resizable().scaledToFill().accessibilityLabel(tr("Yağış radarı"))
             }
         } else {
             VStack(spacing: 6) {

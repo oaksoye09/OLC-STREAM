@@ -12,10 +12,10 @@ enum EnhancementColor: String, CaseIterable, Identifiable {
 
     var name: String {
         switch self {
-        case .off: "Kapalı"
-        case .natural: "Doğal"
-        case .dynamic: "Dinamik"
-        case .cinema: "Sinema"
+        case .off: tr("Kapalı")
+        case .natural: tr("Doğal")
+        case .dynamic: tr("Dinamik")
+        case .cinema: tr("Sinema")
         }
     }
 
@@ -35,10 +35,10 @@ enum EnhancementStrength: String, CaseIterable, Identifiable {
 
     var name: String {
         switch self {
-        case .light: "Hafif"
-        case .clear: "Belirgin"
-        case .strong: "Güçlü"
-        case .maximum: "Maksimum"
+        case .light: tr("Hafif")
+        case .clear: tr("Belirgin")
+        case .strong: tr("Güçlü")
+        case .maximum: tr("Maksimum")
         }
     }
 
@@ -152,27 +152,27 @@ struct EnhancementLimits {
     init(embedded: (any EmbeddedPlayback)?, facts: StreamFacts, badges: [String]) {
         let engine = PlayerEngine.inUse(embedded)
         let rate = BoostStatus.shared.rate ?? facts.knownRate ?? 0
-        if (23...31).contains(rate) { frameChange = "\(rate) → \(rate * 2) FPS" }
+        if (23...31).contains(rate) { frameChange = tr("\(rate) → \(rate * 2) FPS") }
         if engine != .vlc, engine != .mdk, engine != .mpv, badges.contains(where: { ["HDR10", "HDR10+", "HLG", "Dolby Vision"].contains($0) }) {
-            let reason = "HDR görüntüye dokunulmaz"
+            let reason = tr("HDR görüntüye dokunulmaz")
             (frames, size, color, sharpness) = (reason, reason, reason, reason)
             return
         }
         if let embedded, !embedded.canEnhance {
-            let reason = "\(engine.shortName) bu yayında desteklemiyor"
+            let reason = tr("\(engine.shortName) bu yayında desteklemiyor")
             (frames, size, color, sharpness) = (reason, reason, reason, reason)
             return
         }
-        if engine == .vlc { (colorNote, sharpness) = ("VLC'de telefonu ısıtabilir", "VLC desteklemiyor") }
+        if engine == .vlc { (colorNote, sharpness) = (tr("VLC'de telefonu ısıtabilir"), tr("VLC desteklemiyor")) }
         hasSharpnessStrength = engine != .mdk
         if let embedded, !embedded.boosts {
-            frames = "\(engine.shortName) desteklemiyor"
+            frames = tr("\(engine.shortName) desteklemiyor")
             size = frames
         } else if let reason = Self.missingModels {
             (frames, size) = (reason, reason)
         } else {
-            if rate > 31 { frames = "Zaten \(rate) FPS" } else { framesNote = BoostStatus.shared.pause?.text }
-            if facts.height >= 1000 { size = "Zaten \(facts.height > 1500 ? "4K" : "1080p")" }
+            if rate > 31 { frames = tr("Zaten \(rate) FPS") } else { framesNote = BoostStatus.shared.pause?.text }
+            if facts.height >= 1000 { size = tr("Zaten \(facts.height > 1500 ? "4K" : "1080p")") }
         }
     }
 
@@ -187,7 +187,7 @@ struct EnhancementLimits {
         return nil
         #else
         guard #available(iOS 26.0, *) else { return "iOS 26 gerekir" }
-        return PictureBooster.isSupported ? nil : "Bu iPhone desteklemiyor"
+        return PictureBooster.isSupported ? nil : tr("Bu iPhone desteklemiyor")
         #endif
     }()
 }

@@ -74,7 +74,7 @@ final class Downloads: NSObject {
         let name = Self.fileTitle(title) + "." + file.fileExtension
         guard !running.contains(where: { $0.id == name }) else { return }
         if let size = file.size, let free = Self.freeSpace, size + 500_000_000 > free {
-            failure = "Telefonda yeterli yer yok. Bu video \(size.formatted(.byteCount(style: .file))) yer kaplıyor."
+            failure = tr("Telefonda yeterli yer yok. Bu video \(size.formatted(.byteCount(style: .file))) yer kaplıyor.")
             return
         }
         var request = URLRequest(url: file.request.url)
@@ -101,13 +101,13 @@ final class Downloads: NSObject {
     /// Dosyalar'dan seçilen videoyu klasöre alır.
     func add(_ file: URL) {
         guard Self.types.contains(file.pathExtension.lowercased()) else {
-            failure = "Bu dosya bir video değil."
+            failure = tr("Bu dosya bir video değil.")
             return
         }
         do {
             try Self.keep(file, as: file.lastPathComponent)
         } catch {
-            failure = "Video eklenemedi. Telefonda yer olduğundan emin ol."
+            failure = tr("Video eklenemedi. Telefonda yer olduğundan emin ol.")
         }
         reload()
     }
@@ -148,11 +148,11 @@ extension Downloads: URLSessionDownloadDelegate {
         var failure: String?
         let status = (downloadTask.response as? HTTPURLResponse)?.statusCode ?? 200
         if status == 401 || status == 403 {
-            failure = "Bu sunucu indirmeye izin vermiyor. Sunucunda hesabına indirme izni verilmiş olmalı."
+            failure = tr("Bu sunucu indirmeye izin vermiyor. Sunucunda hesabına indirme izni verilmiş olmalı.")
         } else if !(200..<300).contains(status) {
-            failure = "Video indirilemedi. Sunucu dosyayı vermedi."
+            failure = tr("Video indirilemedi. Sunucu dosyayı vermedi.")
         } else {
-            do { try Self.keep(location, as: name) } catch { failure = "Video kaydedilemedi." }
+            do { try Self.keep(location, as: name) } catch { failure = tr("Video kaydedilemedi.") }
         }
         let message = failure
         Task { @MainActor in Downloads.shared.finish(name, failure: message) }
@@ -176,7 +176,7 @@ extension Downloads: URLSessionDownloadDelegate {
         guard let name = task.taskDescription, let error else { return }
         let isCancelled = (error as? URLError)?.code == .cancelled
         Task { @MainActor in
-            Downloads.shared.finish(name, failure: isCancelled ? nil : "İndirme yarıda kaldı. Yeniden dene.")
+            Downloads.shared.finish(name, failure: isCancelled ? nil : tr("İndirme yarıda kaldı. Yeniden dene."))
         }
     }
 }

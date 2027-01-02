@@ -249,7 +249,7 @@ struct MixCarousel<Item: Identifiable, Accessory: View, Card: View>: View where 
             if floating.owner == owner { floating.setHeld(false) }
             if rests { resumed() }
         } label: {
-            Label(isHeld ? "Geçişi sürdür" : "Geçişi durdur", systemImage: isHeld ? "forward.end.fill" : "pin.fill")
+            Label(isHeld ? tr("Geçişi sürdür") : tr("Geçişi durdur"), systemImage: isHeld ? "forward.end.fill" : "pin.fill")
         }
         .font(.subheadline.weight(.semibold))
         .foregroundStyle(isHeld ? AnyShapeStyle(.tint) : holdsOnCard ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
@@ -259,7 +259,7 @@ struct MixCarousel<Item: Identifiable, Accessory: View, Card: View>: View where 
         .contentShape(.capsule)
         .buttonStyle(.plain)
         .sensoryFeedback(.impact, trigger: isHeld)
-        .accessibilityHint(isHeld ? "Kartlar yeniden kendiliğinden değişir" : "Yayın sürer, kartlar değişmez")
+        .accessibilityHint(isHeld ? tr("Kartlar yeniden kendiliğinden değişir") : tr("Yayın sürer, kartlar değişmez"))
     }
 
     private func continueWithSound(from current: String?) {
@@ -316,7 +316,7 @@ struct PreviewSoundButton: View {
     }
 
     var body: some View {
-        Button(hasSound ? "Sesi kapat" : "Sesi aç", systemImage: hasSound ? "speaker.wave.2.fill" : "speaker.slash.fill") {
+        Button(hasSound ? tr("Sesi kapat") : tr("Sesi aç"), systemImage: hasSound ? "speaker.wave.2.fill" : "speaker.slash.fill") {
             hasSound.toggle()
         }
         .labelStyle(.iconOnly)
@@ -395,19 +395,19 @@ enum CardDuration {
 
     static func title(_ seconds: Int, in section: CardSection) -> String {
         switch seconds {
-        case off: "Kapalı"
+        case off: tr("Kapalı")
         // Kamerada tek otomatik vardır.
-        case automatic, random: section == .camera ? "Otomatik" : "Otomatik (rastgele)"
+        case automatic, random: section == .camera ? tr("Otomatik") : tr("Otomatik (rastgele)")
         case untilEnd:
             switch section {
-            case .radio: "Otomatik (şarkı bitince)"
-            case .movie, .discover: "Otomatik (film bitince)"
-            case .series: "Otomatik (bölüm bitince)"
-            default: "Otomatik (program bitince)"
+            case .radio: tr("Otomatik (şarkı bitince)")
+            case .movie, .discover: tr("Otomatik (film bitince)")
+            case .series: tr("Otomatik (bölüm bitince)")
+            default: tr("Otomatik (program bitince)")
             }
-        case 3600...: "\(seconds / 3600) saat"
-        case 60...: "\(seconds / 60) dakika"
-        default: "\(seconds) saniye"
+        case 3600...: tr("\(seconds / 3600) saat")
+        case 60...: tr("\(seconds / 60) dakika")
+        default: tr("\(seconds) saniye")
         }
     }
 
@@ -490,18 +490,18 @@ struct SleepMenu: View {
 
     var body: some View {
         Menu {
-            if let end { Text("Radyo saat \(end) olunca kapanacak") }
-            Picker("Uyku zamanlayıcısı", selection: Binding(get: { radio.sleepMinutes }, set: { radio.setSleep(minutes: $0) })) {
-                Text("Kapalı").tag(0)
+            if let end { Text(tr("Radyo saat \(end) olunca kapanacak")) }
+            Picker(tr("Uyku zamanlayıcısı"), selection: Binding(get: { radio.sleepMinutes }, set: { radio.setSleep(minutes: $0) })) {
+                Text(tr("Kapalı")).tag(0)
                 ForEach(RadioPlayer.sleepChoices, id: \.self) { Text(CardDuration.title($0 * 60, in: .radio)).tag($0) }
             }
             .pickerStyle(.inline)
             .labelsHidden()
         } label: {
-            Label(isIcon ? "Uyku zamanlayıcısı" : "Uyku zamanlayıcısı: \(end ?? "Kapalı")", systemImage: end == nil ? "moon.zzz" : "moon.zzz.fill")
+            Label(isIcon ? tr("Uyku zamanlayıcısı") : tr("Uyku zamanlayıcısı: \(end ?? tr("Kapalı"))"), systemImage: end == nil ? "moon.zzz" : "moon.zzz.fill")
         }
         .toggleStyle(.automatic)
-        .accessibilityValue(end ?? "Kapalı")
+        .accessibilityValue(end ?? tr("Kapalı"))
     }
 
     private var end: String? { radio.sleepsAt?.formatted(date: .omitted, time: .shortened) }
@@ -518,8 +518,8 @@ struct DurationMenu: View {
     var body: some View {
         Menu {
             // Süre listesi uzun, ayrı menüde durur.
-            Menu("Geçiş süresi: \(CardDuration.title(durations[cards], in: cards))", systemImage: "timer") {
-                Picker("Geçiş süresi", selection: $durations[cards]) {
+            Menu(tr("Geçiş süresi: \(CardDuration.title(durations[cards], in: cards))"), systemImage: "timer") {
+                Picker(tr("Geçiş süresi"), selection: $durations[cards]) {
                     ForEach(CardDuration.options(in: cards), id: \.self) { Text(CardDuration.title($0, in: cards)).tag($0) }
                 }
                 .pickerStyle(.inline)
@@ -527,13 +527,13 @@ struct DurationMenu: View {
             }
             if cards == .radio { SleepMenu() }
             if let section {
-                Section("Uygulamadan çıkınca") {
-                    LockToggle("Ses sürsün", section: section)
-                    if section != .radio, FloatingTour.shared.isSupported { Toggle("Küçük pencere açılsın", isOn: $opensWindow) }
+                Section(tr("Uygulamadan çıkınca")) {
+                    LockToggle(tr("Ses sürsün"), section: section)
+                    if section != .radio, FloatingTour.shared.isSupported { Toggle(tr("Küçük pencere açılsın"), isOn: $opensWindow) }
                 }
             }
         } label: {
-            Label("Geçiş süresi", systemImage: "timer").labelStyle(.iconOnly)
+            Label(tr("Geçiş süresi"), systemImage: "timer").labelStyle(.iconOnly)
         }
         // Uygulamanın anahtar biçimi (Appearance) menüye sığmaz: satır ikiye bölünür, silik kalır ve dokunulmaz.
         // Menüdeki seçim listeleri de içeride anahtardır.
@@ -550,7 +550,7 @@ struct ShuffleButton: View {
 
     var body: some View {
         Button { isShuffled.toggle() } label: {
-            Label("Karışık", systemImage: "shuffle")
+            Label(tr("Karışık"), systemImage: "shuffle")
                 .labelStyle(.iconOnly)
                 .symbolEffect(.bounce, value: isShuffled)
                 .opacity(isLoading ? 0 : 1)
@@ -580,7 +580,7 @@ struct StopButton: View {
         }
         .buttonStyle(.plain)
         .sensoryFeedback(.impact, trigger: isStopped)
-        .accessibilityLabel(isStopped ? "Sürdür" : "Durdur")
+        .accessibilityLabel(isStopped ? tr("Sürdür") : tr("Durdur"))
     }
 }
 
@@ -1041,7 +1041,7 @@ struct SongCarousel: View {
 
     var body: some View {
         MixCarousel(
-            section: .radio, title: mix.kind == .account ? "IPTV radyoların" : "Radyolarda ne var?", items: mix.cards, pause: .seconds(sounds ? 12 : 8), waitsForPlayback: sounds, finished: mix.next,
+            section: .radio, title: mix.kind == .account ? tr("IPTV radyoların") : tr("Radyolarda ne var?"), items: mix.cards, pause: .seconds(sounds ? 12 : 8), waitsForPlayback: sounds, finished: mix.next,
             stopAlignment: .trailing, stopInsets: EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 44), stopped: {
                 // Seçilen radyo da durur, sürdürünce kartlar yeniden sesli gezer.
                 if radio.isHeld, radio.isOn {
@@ -1065,7 +1065,7 @@ struct SongCarousel: View {
             }
         ) {
             HStack(spacing: 8) {
-                Button(isAudible ? "Sesi kapat" : "Sesi aç", systemImage: isAudible ? "speaker.wave.2.fill" : "speaker.slash.fill") {
+                Button(isAudible ? tr("Sesi kapat") : tr("Sesi aç"), systemImage: isAudible ? "speaker.wave.2.fill" : "speaker.slash.fill") {
                     if isAudible {
                         hasSound = false
                         // Kullanıcının seçtiği radyo da susar.
@@ -1082,7 +1082,7 @@ struct SongCarousel: View {
             .labelStyle(.iconOnly)
         } card: { card, isCentered in
             Button { radio.choose(card.station, in: mix.cards.map(\.station)) } label: { label(card) }
-                .accessibilityHint("Radyoyu açar")
+                .accessibilityHint(tr("Radyoyu açar"))
                 .task(id: Turn(isPlaying: isCentered && sounds, requests: radio.tourRequests)) {
                     guard isCentered, sounds else { return }
                     if !radio.isOn {
@@ -1118,7 +1118,7 @@ struct SongCarousel: View {
 
     private func place(of station: RadioStation) -> String {
         if station.isFromAccount { return station.tags ?? "" }
-        let country = Locale(identifier: "tr").localizedString(forRegionCode: station.country)
+        let country = AppLanguage.locale.localizedString(forRegionCode: station.country)
         let genre = mix.kind == .genres ? RadioGenre.general.first(where: station.genres.contains)?.title : nil
         return [station.name, genre, country].compactMap { $0 }.joined(separator: " · ")
     }

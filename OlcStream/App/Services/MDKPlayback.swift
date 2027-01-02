@@ -221,7 +221,7 @@ final class MDKPlayback: NSObject, EmbeddedPlayback, MTKViewDelegate {
 
     private func track(_ index: Int, _ metadata: [String: String], isSelected: Bool) -> EmbeddedTrack {
         let name = [metadata["title"], metadata["language"]].compactMap { $0 }.joined(separator: " · ")
-        return EmbeddedTrack(id: String(index), name: name.isEmpty ? "Parça \(index + 1)" : name, isSelected: isSelected)
+        return EmbeddedTrack(id: String(index), name: name.isEmpty ? tr("Parça \(index + 1)") : name, isSelected: isSelected)
     }
 
     private func change(to next: EmbeddedPhase) {

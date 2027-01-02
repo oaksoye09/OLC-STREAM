@@ -41,7 +41,7 @@ struct MembershipView: View {
             if let message { Text(message) }
         }
         .disabled(isWorking)
-        .navigationTitle("Üyelik")
+        .navigationTitle(tr("Üyelik"))
         .navigationBarTitleDisplayMode(.inline)
     }
 
@@ -50,24 +50,24 @@ struct MembershipView: View {
     @ViewBuilder
     private func member(_ email: String) -> some View {
         Section {
-            LabeledContent("Mail", value: email)
-            LabeledContent("Son eşitleme", value: account.lastDate?.formatted(date: .abbreviated, time: .shortened) ?? "Henüz yok")
+            LabeledContent(tr("Mail"), value: email)
+            LabeledContent(tr("Son eşitleme"), value: account.lastDate?.formatted(date: .abbreviated, time: .shortened) ?? tr("Henüz yok"))
             if let problem = account.problem { Text(problem).foregroundStyle(.red) }
-            Button("Şimdi eşitle", systemImage: "arrow.triangle.2.circlepath") { Task { await sync() } }.disabled(account.isRunning)
+            Button(tr("Şimdi eşitle"), systemImage: "arrow.triangle.2.circlepath") { Task { await sync() } }.disabled(account.isRunning)
         } footer: {
-            Text("Hesapların, favorilerin, izlediklerin ve ayarların bu üyelikle açılan bütün telefonlarda aynı kalır. Uygulamayı açınca ve çıkınca kendiliğinden eşitlenir.")
+            Text(tr("Hesapların, favorilerin, izlediklerin ve ayarların bu üyelikle açılan bütün telefonlarda aynı kalır. Uygulamayı açınca ve çıkınca kendiliğinden eşitlenir."))
         }
         Section {
-            Button("Çıkış yap") { account.signOut() }
+            Button(tr("Çıkış yap")) { account.signOut() }
         } footer: {
-            Text("Telefondakiler silinmez, yalnızca eşitleme durur.")
+            Text(tr("Telefondakiler silinmez, yalnızca eşitleme durur."))
         }
         Section {
-            Button("Üyeliği sil", role: .destructive) { asksToDelete = true }
-                .confirmationDialog("Üyeliğin ve sunucudaki kopyan silinsin mi?", isPresented: $asksToDelete, titleVisibility: .visible) {
-                    Button("Üyeliği sil", role: .destructive) { run { try await account.deleteAccount() } }
+            Button(tr("Üyeliği sil"), role: .destructive) { asksToDelete = true }
+                .confirmationDialog(tr("Üyeliğin ve sunucudaki kopyan silinsin mi?"), isPresented: $asksToDelete, titleVisibility: .visible) {
+                    Button(tr("Üyeliği sil"), role: .destructive) { run { try await account.deleteAccount() } }
                 } message: {
-                    Text("Geri alınamaz. Bu telefondakiler kalır.")
+                    Text(tr("Geri alınamaz. Bu telefondakiler kalır."))
                 }
         }
     }
@@ -81,40 +81,40 @@ struct MembershipView: View {
     private var entry: some View {
         Section {
             Picker("", selection: $step) {
-                ForEach([Step.signIn, .signUp], id: \.self) { Text($0.rawValue) }
+                ForEach([Step.signIn, .signUp], id: \.self) { Text($0.shownValue) }
             }
             .pickerStyle(.segmented)
             .labelsHidden()
         }
         Section {
-            TextField("Mail adresin", text: $address)
+            TextField(tr("Mail adresin"), text: $address)
                 .textContentType(.username).keyboardType(.emailAddress).textInputAutocapitalization(.never).autocorrectionDisabled()
-            SecureField("Parola", text: $password).textContentType(step == .signUp ? .newPassword : .password)
+            SecureField(tr("Parola"), text: $password).textContentType(step == .signUp ? .newPassword : .password)
             if step == .signUp {
-                SecureField("Parola tekrar", text: $repeatedPassword).textContentType(.newPassword)
-                Button("Kod gönder", systemImage: "envelope", action: signUp).disabled(!hasEmail || passwordProblem != nil)
+                SecureField(tr("Parola tekrar"), text: $repeatedPassword).textContentType(.newPassword)
+                Button(tr("Kod gönder"), systemImage: "envelope", action: signUp).disabled(!hasEmail || passwordProblem != nil)
                 if let passwordProblem { Text(passwordProblem).font(.footnote).foregroundStyle(.secondary) }
             } else {
-                Button("Giriş yap", systemImage: "person.crop.circle.badge.checkmark", action: signIn).disabled(!hasEmail || password.isEmpty)
+                Button(tr("Giriş yap"), systemImage: "person.crop.circle.badge.checkmark", action: signIn).disabled(!hasEmail || password.isEmpty)
             }
         } footer: {
             Text(
                 step == .signUp
-                    ? "Maile 6 haneli bir kod gelir. Bilgilerin telefonda parolanla şifrelenip gönderilir, sunucuda okunamaz."
-                    : "Bu telefondakiler silinmez, üyeliğindekilerle birleşir. Ayarlar üyeliğindeki gibi olur.")
+                    ? tr("Maile 6 haneli bir kod gelir. Bilgilerin telefonda parolanla şifrelenip gönderilir, sunucuda okunamaz.")
+                    : tr("Bu telefondakiler silinmez, üyeliğindekilerle birleşir. Ayarlar üyeliğindeki gibi olur."))
         }
         if step == .signIn {
-            Section { Button("Parolamı unuttum", action: requestRecovery).disabled(!hasEmail) }
+            Section { Button(tr("Parolamı unuttum"), action: requestRecovery).disabled(!hasEmail) }
         }
     }
 
     private var passwordProblem: String? {
-        if password.count < Self.minimumPasswordLength { return "Parola en az \(Self.minimumPasswordLength) karakter olmalı (şu an \(password.count))." }
-        return password == repeatedPassword ? nil : "İki kutuya aynı parolayı yaz."
+        if password.count < Self.minimumPasswordLength { return tr("Parola en az \(Self.minimumPasswordLength) karakter olmalı (şu an \(password.count)).") }
+        return password == repeatedPassword ? nil : tr("İki kutuya aynı parolayı yaz.")
     }
 
     private var codeField: some View {
-        TextField("6 haneli kod", text: $code)
+        TextField(tr("6 haneli kod"), text: $code)
             .textContentType(.oneTimeCode).keyboardType(.numberPad).font(.title2.monospacedDigit())
             .onChange(of: code) { code = String(code.filter(\.isNumber).prefix(6)) }
     }
@@ -122,29 +122,29 @@ struct MembershipView: View {
     private var confirmation: some View {
         Section {
             codeField
-            Button("Onayla", systemImage: "checkmark", action: confirm).disabled(code.count != 6)
-            Button("Kodu yeniden gönder") {
+            Button(tr("Onayla"), systemImage: "checkmark", action: confirm).disabled(code.count != 6)
+            Button(tr("Kodu yeniden gönder")) {
                 run {
                     try await account.resendCode(email: email)
-                    message = "Yeni kod gönderildi."
+                    message = tr("Yeni kod gönderildi.")
                 }
             }
-            Button("Geri dön") { step = .signUp }
+            Button(tr("Geri dön")) { step = .signUp }
         } footer: {
-            Text("\(email) adresine gelen kodu yaz. Gelmediyse gereksiz (spam) klasörüne bak. Bu mail zaten kayıtlıysa kod gelmez, geri dönüp giriş yap.")
+            Text(tr("\(email) adresine gelen kodu yaz. Gelmediyse gereksiz (spam) klasörüne bak. Bu mail zaten kayıtlıysa kod gelmez, geri dönüp giriş yap."))
         }
     }
 
     private var recovery: some View {
         Section {
             codeField
-            SecureField("Yeni parola", text: $password).textContentType(.newPassword)
-            SecureField("Yeni parola tekrar", text: $repeatedPassword).textContentType(.newPassword)
-            Button("Parolayı değiştir", systemImage: "checkmark", action: recover).disabled(code.count != 6 || passwordProblem != nil)
+            SecureField(tr("Yeni parola"), text: $password).textContentType(.newPassword)
+            SecureField(tr("Yeni parola tekrar"), text: $repeatedPassword).textContentType(.newPassword)
+            Button(tr("Parolayı değiştir"), systemImage: "checkmark", action: recover).disabled(code.count != 6 || passwordProblem != nil)
             if let passwordProblem { Text(passwordProblem).font(.footnote).foregroundStyle(.secondary) }
-            Button("Geri dön") { step = .signIn }
+            Button(tr("Geri dön")) { step = .signIn }
         } footer: {
-            Text("\(email) adresine gelen kodu yaz. Sunucudaki kopya eski parolanla şifreli olduğu için açılamaz: yerine bu telefondakiler konur. Hesapların başka bir telefondaysa bunu o telefonda yap.")
+            Text(tr("\(email) adresine gelen kodu yaz. Sunucudaki kopya eski parolanla şifreli olduğu için açılamaz: yerine bu telefondakiler konur. Hesapların başka bir telefondaysa bunu o telefonda yap."))
         }
     }
 

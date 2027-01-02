@@ -7,7 +7,7 @@ final class MenuTestleri: XCTestCase {
     @MainActor
     private func open(_ screen: String) -> XCUIApplication {
         let app = XCUIApplication(bundleIdentifier: "com.olcayaksoy01.OlcStream")
-        app.launchArguments = ["-ekran", screen]
+        app.launchArguments = ["-uygulamaDili", "tr", "-AppleLanguages", "(tr)", "-ekran", screen]
         app.launch()
         return app
     }
@@ -65,7 +65,7 @@ final class MenuTestleri: XCTestCase {
     private func checkLandscape(_ engine: String) {
         let app = XCUIApplication(bundleIdentifier: "com.olcayaksoy01.OlcStream")
         // Varsayılan 2 saniyede tuşlar, deneme onlara bakamadan yeniden gizlenebiliyor.
-        app.launchArguments = ["-ekran", "oynat", "-oynatici", engine, "-bilgiSuresi", "<integer>8</integer>"]
+        app.launchArguments = ["-uygulamaDili", "tr", "-AppleLanguages", "(tr)", "-ekran", "oynat", "-oynatici", engine, "-bilgiSuresi", "<integer>8</integer>"]
         app.launch()
         let settings = app.buttons["Ayarlar"].firstMatch
         XCTAssert(settings.waitForExistence(timeout: 30))
@@ -136,7 +136,7 @@ final class MenuTestleri: XCTestCase {
     @MainActor
     func testDikeyTamEkran() {
         let app = XCUIApplication(bundleIdentifier: "com.olcayaksoy01.OlcStream")
-        app.launchArguments = ["-ekran", "canli", "-bilgiSuresi", "<integer>30</integer>"]
+        app.launchArguments = ["-uygulamaDili", "tr", "-AppleLanguages", "(tr)", "-ekran", "canli", "-bilgiSuresi", "<integer>30</integer>"]
         app.launch()
         let enter = app.buttons["Tam ekran"].firstMatch
         XCTAssert(enter.waitForExistence(timeout: 30))

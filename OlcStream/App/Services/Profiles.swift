@@ -39,7 +39,7 @@ final class Profiles {
         let defaults = UserDefaults.standard
         let saved = defaults.data(forKey: Self.listKey).flatMap { try? JSONDecoder().decode([Profile].self, from: $0) } ?? []
         let list = saved.contains { $0.id == Profile.mainID }
-            ? saved : [Profile(id: Profile.mainID, name: "Ben", emoji: "😀", color: 0)] + saved
+            ? saved : [Profile(id: Profile.mainID, name: tr("Ben"), emoji: "😀", color: 0)] + saved
         let active = defaults.string(forKey: Self.activeKey).flatMap(UUID.init) ?? Profile.mainID
         all = list
         activeID = list.contains { $0.id == active } ? active : Profile.mainID

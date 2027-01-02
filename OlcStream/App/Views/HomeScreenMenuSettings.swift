@@ -1,3 +1,4 @@
+import StreamCore
 import SwiftUI
 
 /// Ana ekranda Olc Stream simgesine basılı tutunca çıkan menünün seçimi.
@@ -11,13 +12,13 @@ struct HomeScreenMenuSettings: View {
                     .onMove { chosen.move(fromOffsets: $0, toOffset: $1) }
                     .onDelete { chosen.remove(atOffsets: $0) }
             } header: {
-                Text("Menüdekiler")
+                Text(tr("Menüdekiler"))
             } footer: {
-                Text("iPhone en çok dört satır gösterir: listenin başındaki dört seçenek görünür. Sırayı değiştirmek için sağdaki çizgilerden tutup sürükle.")
+                Text(tr("iPhone en çok dört satır gösterir: listenin başındaki dört seçenek görünür. Sırayı değiştirmek için sağdaki çizgilerden tutup sürükle."))
             }
             let others = HomeScreenAction.allCases.filter { !chosen.contains($0) }
             if !others.isEmpty {
-                Section("Eklenebilecekler") {
+                Section(tr("Eklenebilecekler")) {
                     ForEach(others) { action in
                         Button { chosen.append(action) } label: { Label(action.name, systemImage: "plus.circle") }
                     }
@@ -28,7 +29,7 @@ struct HomeScreenMenuSettings: View {
         .onChange(of: chosen) {
             UserDefaults.standard.set(chosen.map(\.rawValue), forKey: HomeScreenAction.storageKey)
         }
-        .navigationTitle("Simge menüsü")
+        .navigationTitle(tr("Simge menüsü"))
         .navigationBarTitleDisplayMode(.inline)
     }
 }

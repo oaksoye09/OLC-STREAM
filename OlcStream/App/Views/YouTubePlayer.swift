@@ -1,3 +1,4 @@
+import StreamCore
 import AVFoundation
 import SwiftUI
 import WebKit
@@ -236,10 +237,10 @@ struct WatchView: View {
 
     private var failure: some View {
         VStack(spacing: 12) {
-            Text("Bu yayın yalnızca kendi sayfasında oynuyor.")
+            Text(tr("Bu yayın yalnızca kendi sayfasında oynuyor."))
                 .foregroundStyle(.white)
                 .multilineTextAlignment(.center)
-            Button("Sayfasını aç") { browser = WebPage(url: video.page) }
+            Button(tr("Sayfasını aç")) { browser = WebPage(url: video.page) }
                 .mainButton()
         }
         .padding()
@@ -263,7 +264,7 @@ struct WatchView: View {
                         if other == video {
                             Image(systemName: "waveform")
                                 .foregroundStyle(.tint)
-                                .accessibilityLabel("Şu an açık")
+                                .accessibilityLabel(tr("Şu an açık"))
                         }
                     }
                     .contentShape(.rect)

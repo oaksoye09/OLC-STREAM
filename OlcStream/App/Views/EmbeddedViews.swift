@@ -1,3 +1,4 @@
+import StreamCore
 import SwiftUI
 
 /// Gömülü oynatıcının görüntüsü. Kareleri okunabilen oynatıcıda Olc Enhance üstüne çizilir.
@@ -105,7 +106,7 @@ struct EmbeddedScreen: View {
                     EnhancementLimits(embedded: playback, facts: playback.facts, badges: playback.badges)
                 }
                 RatioButton { interactions += 1 }
-                if playback.offersFloating { button("Küçük pencere", "pip.enter", action: toggleFloating) }
+                if playback.offersFloating { button(tr("Küçük pencere"), "pip.enter", action: toggleFloating) }
                 trackMenus
             }
             Spacer()
@@ -127,13 +128,13 @@ struct EmbeddedScreen: View {
 
     @ViewBuilder
     private var playButtons: some View {
-        button("\(skip) saniye geri", "gobackward.\(skip)") { playback.seek(to: playback.time - Double(skip)) }
+        button(tr("\(skip) saniye geri"), "gobackward.\(skip)") { playback.seek(to: playback.time - Double(skip)) }
         if playback.phase == .playing {
-            button("Duraklat", "pause.fill") { playback.pause() }
+            button(tr("Duraklat"), "pause.fill") { playback.pause() }
         } else {
-            button("Oynat", "play.fill") { playback.play() }
+            button(tr("Oynat"), "play.fill") { playback.play() }
         }
-        button("\(skip) saniye ileri", "goforward.\(skip)") { playback.seek(to: playback.time + Double(skip)) }
+        button(tr("\(skip) saniye ileri"), "goforward.\(skip)") { playback.seek(to: playback.time + Double(skip)) }
     }
 
     private var timeline: some View {
@@ -148,7 +149,7 @@ struct EmbeddedScreen: View {
                 playback.seek(to: target)
                 scrubbing = nil
             }
-            .accessibilityLabel("Konum")
+            .accessibilityLabel(tr("Konum"))
             Text(Self.text(playback.length))
         }
         .font(.caption.monospacedDigit())
@@ -158,10 +159,10 @@ struct EmbeddedScreen: View {
     private var trackMenus: some View {
         let audio = playback.audioTracks
         if audio.count > 1 {
-            button("Ses", "waveform") { choosing = .audio }
+            button(tr("Ses"), "waveform") { choosing = .audio }
         }
         if !playback.subtitles.isEmpty {
-            button("Altyazı", "captions.bubble") { choosing = .subtitles }
+            button(tr("Altyazı"), "captions.bubble") { choosing = .subtitles }
         }
     }
 
@@ -178,7 +179,7 @@ struct EmbeddedScreen: View {
                         }
                     }
                 case .subtitles:
-                    trackRow("Kapalı", isSelected: !playback.subtitles.contains { $0.isSelected }) {
+                    trackRow(tr("Kapalı"), isSelected: !playback.subtitles.contains { $0.isSelected }) {
                         playback.selectSubtitle(nil)
                     }
                     ForEach(playback.subtitles) { track in
@@ -186,9 +187,9 @@ struct EmbeddedScreen: View {
                     }
                 }
             }
-            .navigationTitle(kind.rawValue)
+            .navigationTitle(kind.shownValue)
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { Button("Bitti") { choosing = nil } }
+            .toolbar { Button(tr("Bitti")) { choosing = nil } }
         }
         .presentationDetents([.medium, .large])
     }
@@ -233,10 +234,10 @@ struct EnginePicker: View {
     var body: some View {
         // Eski sürümden veya yedekten kalan, artık olmayan oynatıcı otomatik sayılır.
         Picker(selection: Binding(get: { PlayerEngine(rawValue: chosen)?.rawValue ?? "" }, set: { chosen = $0 })) {
-            Text("Otomatik").tag("")
+            Text(tr("Otomatik")).tag("")
             ForEach(PlayerEngine.allCases) { Text($0.name).tag($0.rawValue) }
         } label: {
-            Label("Oynatıcı motoru", systemImage: "play.rectangle.on.rectangle")
+            Label(tr("Oynatıcı motoru"), systemImage: "play.rectangle.on.rectangle")
         }
     }
 }

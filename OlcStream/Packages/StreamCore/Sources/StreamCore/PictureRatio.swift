@@ -12,9 +12,9 @@ public enum PictureRatio: String, CaseIterable, Identifiable, Sendable {
 
     public var name: String {
         switch self {
-        case .automatic: "Otomatik"
-        case .fit: "Sığdır"
-        case .stretch: "Uzat"
+        case .automatic: tr("Otomatik")
+        case .fit: tr("Sığdır")
+        case .stretch: tr("Uzat")
         case .standard: "4:3"
         case .wide: "16:9"
         case .cinema: "21:9"

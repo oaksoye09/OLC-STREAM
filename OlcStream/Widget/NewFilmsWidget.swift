@@ -7,6 +7,12 @@ import WidgetKit
 /// Ekleme listesindeki sıra: önce film, dizi ve kanallar, sonra hava, en sonda maçlar.
 @main
 struct OlcStreamWidgets: WidgetBundle {
+    init() {
+        // Çeviriler uygulamanın içinde durur: Uygulama.app/PlugIns/Widget.appex
+        let app = Bundle.main.bundleURL.deletingLastPathComponent().deletingLastPathComponent()
+        AppLanguage.use(.system, folder: app)
+    }
+
     var body: some Widget {
         // Ekleme listesinde de bu sırayla durur: film ve dizi, hava, radyo, takvim ve kısayollar, en sonda maç.
         AccountFilmsWidget()
@@ -27,8 +33,8 @@ struct NewFilmsWidget: Widget {
         AppIntentConfiguration(kind: "yeniFilmler", intent: FilmChoice.self, provider: FilmProvider()) { entry in
             FilmsView(entry: entry).containerBackground(Color(.secondarySystemBackground), for: .widget)
         }
-        .configurationDisplayName("Yeni çıkan filmler")
-        .description("Yapımcıların ücretsiz yayınladığı Türk filmleri veya yeni çıkan yabancı filmler.")
+        .configurationDisplayName(tr("Yeni çıkan filmler"))
+        .description(tr("Yapımcıların ücretsiz yayınladığı Türk filmleri veya yeni çıkan yabancı filmler."))
         .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
     }
 }
@@ -82,11 +88,11 @@ struct ShowNextTitles: AppIntent {
 struct FilmEntry: TimelineEntry {
     let date: Date
     var kind = "yeniFilmler"
-    var title = "Yeni çıkan filmler"
+    var title = tr("Yeni çıkan filmler")
     /// Yapımcıların resimleri yatay, afişler dikeydir.
     var isWide = false
     var films: [WidgetFeed.Title] = []
-    var emptyText = "İnternet yok"
+    var emptyText = tr("İnternet yok")
 
     func count(in family: WidgetFamily) -> Int {
         switch family {
@@ -254,8 +260,8 @@ struct FilmsView: View {
 
     private var stepButtons: some View {
         HStack(spacing: family == .systemSmall ? 2 : 14) {
-            stepButton("Önceki", symbol: "backward.fill", step: -1)
-            stepButton("Sıradaki", symbol: "forward.fill", step: 1)
+            stepButton(tr("Önceki"), symbol: "backward.fill", step: -1)
+            stepButton(tr("Sıradaki"), symbol: "forward.fill", step: 1)
         }
     }
 

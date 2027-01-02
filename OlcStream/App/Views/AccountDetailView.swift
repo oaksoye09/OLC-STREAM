@@ -22,7 +22,7 @@ struct SourceRow: View {
                     details(report)
                 }
                 if !model.isShown(source) {
-                    Text("Listelerde gösterilmiyor").font(.caption).foregroundStyle(.secondary)
+                    Text(tr("Listelerde gösterilmiyor")).font(.caption).foregroundStyle(.secondary)
                 }
             }
         } icon: {
@@ -59,16 +59,16 @@ struct SourceRow: View {
 
     @ViewBuilder
     private func state(_ report: AppModel.AccountReport) -> some View {
-        Text("Aktif").foregroundStyle(.green)
+        Text(tr("Aktif")).foregroundStyle(.green)
         if let expiry = report.status.expiry {
-            detail("calendar", expiry.formatted(.dateTime.day(.twoDigits).month(.twoDigits).year()), "Bitiş")
+            detail("calendar", expiry.formatted(.dateTime.day(.twoDigits).month(.twoDigits).year()), tr("Bitiş"))
         }
     }
 
     @ViewBuilder
     private func usage(_ report: AppModel.AccountReport) -> some View {
-        if let devices = report.status.devices { detail("person.2", devices, "İzleyen cihaz") }
-        detail("dot.radiowaves.left.and.right", "\(report.delay) ms", "Yanıt süresi")
+        if let devices = report.status.devices { detail("person.2", devices, tr("İzleyen cihaz")) }
+        detail("dot.radiowaves.left.and.right", tr("\(report.delay) ms"), tr("Yanıt süresi"))
     }
 
     private func detail(_ symbol: String, _ text: String, _ label: String) -> some View {
@@ -102,49 +102,49 @@ struct AccountDetailView: View {
         Form {
             if let source {
                 Section {
-                    Toggle("Listelerde göster", isOn: Binding(get: { model.isShown(source) }, set: { model.setShown($0, source) }))
+                    Toggle(tr("Listelerde göster"), isOn: Binding(get: { model.isShown(source) }, set: { model.setShown($0, source) }))
                         .disabled(model.isShown(source) && !model.canHideMore)
                 }
                 if source.kind == .xtream { information }
                 if source.kind == .site, let url = model.siteURL(of: source) {
                     Section {
-                        Link("Siteyi aç", destination: url)
+                        Link(tr("Siteyi aç"), destination: url)
                     }
                 }
-                Section("Düzenle") {
-                    TextField("İsim", text: $name)
+                Section(tr("Düzenle")) {
+                    TextField(tr("İsim"), text: $name)
                     if source.kind == .xtream {
-                        TextField("Sunucu", text: $server).keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
-                        TextField("Kullanıcı adı", text: $username).textInputAutocapitalization(.never).autocorrectionDisabled()
-                        SecureField("Yeni şifre (değişmediyse boş bırak)", text: $password)
-                        TextField("User-Agent (isteğe bağlı)", text: $userAgent).textInputAutocapitalization(.never).autocorrectionDisabled()
+                        TextField(tr("Sunucu"), text: $server).keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
+                        TextField(tr("Kullanıcı adı"), text: $username).textInputAutocapitalization(.never).autocorrectionDisabled()
+                        SecureField(tr("Yeni şifre (değişmediyse boş bırak)"), text: $password)
+                        TextField(tr("User-Agent (isteğe bağlı)"), text: $userAgent).textInputAutocapitalization(.never).autocorrectionDisabled()
                     }
-                    Button("Kaydet") { save(source) }.disabled(name.isEmpty || isWorking)
+                    Button(tr("Kaydet")) { save(source) }.disabled(name.isEmpty || isWorking)
                 }
                 if let failure { Text(failure).foregroundStyle(.red) }
                 Section {
-                    Button("Kanalları ve bilgileri yenile", systemImage: "arrow.clockwise") {
+                    Button(tr("Kanalları ve bilgileri yenile"), systemImage: "arrow.clockwise") {
                         work {
                             try await loadReport(source)
                             await model.refresh(source)
                         }
                     }
                     .disabled(isWorking)
-                    Button("Hesabı sil", systemImage: "trash", role: .destructive) { asksRemoval = true }
+                    Button(tr("Hesabı sil"), systemImage: "trash", role: .destructive) { asksRemoval = true }
                         .foregroundStyle(.red)
                 }
             }
         }
-        .navigationTitle(source?.name ?? "Hesap")
+        .navigationTitle(source?.name ?? tr("Hesap"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { if isWorking { ProgressView() } }
-        .confirmationDialog("Bu hesap silinsin mi?", isPresented: $asksRemoval, titleVisibility: .visible) {
-            Button("Sil", role: .destructive) {
+        .confirmationDialog(tr("Bu hesap silinsin mi?"), isPresented: $asksRemoval, titleVisibility: .visible) {
+            Button(tr("Sil"), role: .destructive) {
                 if let source { model.remove(source) }
                 dismiss()
             }
         } message: {
-            Text("Bu hesabın favorileri ve izleme geçmişi de silinir.")
+            Text(tr("Bu hesabın favorileri ve izleme geçmişi de silinir."))
         }
         .task {
             guard let source else { return }
@@ -163,14 +163,14 @@ struct AccountDetailView: View {
     }
 
     private var information: some View {
-        Section("Bilgiler") {
-            LabeledContent("Durum") {
-                if report != nil { Text("Aktif").foregroundStyle(.green) } else { Text(failure == nil ? "Soruluyor…" : "Bağlanamadı") }
+        Section(tr("Bilgiler")) {
+            LabeledContent(tr("Durum")) {
+                if report != nil { Text(tr("Aktif")).foregroundStyle(.green) } else { Text(failure == nil ? "Soruluyor…" : tr("Bağlanamadı")) }
             }
             if let report {
-                LabeledContent("Bitiş", value: report.status.expiry?.formatted(date: .long, time: .omitted) ?? "Sunucu bildirmiyor")
-                if let devices = report.status.devices { LabeledContent("İzleyen cihaz", value: devices) }
-                LabeledContent("Yanıt süresi", value: "\(report.delay) ms")
+                LabeledContent(tr("Bitiş"), value: report.status.expiry?.formatted(date: .long, time: .omitted) ?? tr("Sunucu bildirmiyor"))
+                if let devices = report.status.devices { LabeledContent(tr("İzleyen cihaz"), value: devices) }
+                LabeledContent(tr("Yanıt süresi"), value: tr("\(report.delay) ms"))
             }
         }
     }
@@ -226,14 +226,14 @@ extension Source.Kind {
 
     fileprivate var title: String {
         switch self {
-        case .xtream: "Xtream hesabı"
-        case .playlistURL: "M3U bağlantısı"
-        case .playlistFile: "M3U dosyası"
-        case .plex: "Plex sunucusu"
-        case .mediaServer: "Jellyfin veya Emby sunucusu"
-        case .addon: "Eklenti"
-        case .stalker: "Stalker portalı"
-        case .site: "Film/dizi sitesi"
+        case .xtream: tr("Xtream hesabı")
+        case .playlistURL: tr("M3U bağlantısı")
+        case .playlistFile: tr("M3U dosyası")
+        case .plex: tr("Plex sunucusu")
+        case .mediaServer: tr("Jellyfin veya Emby sunucusu")
+        case .addon: tr("Eklenti")
+        case .stalker: tr("Stalker portalı")
+        case .site: tr("Film/dizi sitesi")
         }
     }
 }

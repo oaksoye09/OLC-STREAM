@@ -17,21 +17,21 @@ enum HomeDesign: String, CaseIterable, Identifiable {
 
     var name: String {
         switch self {
-        case .standard: "Standart"
-        case .cover: "Kapak"
-        case .board: "Pano"
-        case .page: "Sayfa"
-        case .strip: "Şerit"
+        case .standard: tr("Standart")
+        case .cover: tr("Kapak")
+        case .board: tr("Pano")
+        case .page: tr("Sayfa")
+        case .strip: tr("Şerit")
         }
     }
 
     var note: String {
         switch self {
-        case .standard: "Şimdiki görünüm"
-        case .cover: "Büyük afiş, sayfa onun renginde"
-        case .board: "Her raf renkli bir kutu"
-        case .page: "Her sayfada tek raf, büyük büyük"
-        case .strip: "İnce raflar, dokunduğun büyür"
+        case .standard: tr("Şimdiki görünüm")
+        case .cover: tr("Büyük afiş, sayfa onun renginde")
+        case .board: tr("Her raf renkli bir kutu")
+        case .page: tr("Her sayfada tek raf, büyük büyük")
+        case .strip: tr("İnce raflar, dokunduğun büyür")
         }
     }
 

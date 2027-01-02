@@ -37,16 +37,16 @@ struct TraktView: View {
     @ViewBuilder
     private var connected: some View {
         Section {
-            LabeledContent("Durum", value: "Bağlı")
-            if !trakt.waiting.isEmpty { LabeledContent("Gönderilmeyi bekleyen", value: "\(trakt.waiting.count)") }
+            LabeledContent(tr("Durum"), value: tr("Bağlı"))
+            if !trakt.waiting.isEmpty { LabeledContent(tr("Gönderilmeyi bekleyen"), value: "\(trakt.waiting.count)") }
         }
         Section {
-            Toggle("İzlediklerimi Trakt'a gönder", isOn: $reports)
-            Toggle("Trakt'ta izlenenleri işaretle", isOn: $reads)
+            Toggle(tr("İzlediklerimi Trakt'a gönder"), isOn: $reports)
+            Toggle(tr("Trakt'ta izlenenleri işaretle"), isOn: $reads)
         } footer: {
-            Text("Bir film veya dizinin sayfasını açınca Trakt'ta izlenmiş olanlar burada da izlendi olur. IMDb kaydı bulunamayan içerik gönderilmez.")
+            Text(tr("Bir film veya dizinin sayfasını açınca Trakt'ta izlenmiş olanlar burada da izlendi olur. IMDb kaydı bulunamayan içerik gönderilmez."))
         }
-        Section { Button("Bağlantıyı kes", role: .destructive) { trakt.disconnect() } }
+        Section { Button(tr("Bağlantıyı kes"), role: .destructive) { trakt.disconnect() } }
     }
 
     private func approval(_ code: TraktCode) -> some View {
@@ -55,11 +55,11 @@ struct TraktView: View {
                 .font(.largeTitle.monospaced().bold())
                 .frame(maxWidth: .infinity)
                 .textSelection(.enabled)
-            Button("Kodu kopyala", systemImage: "doc.on.doc") { UIPasteboard.general.string = code.userCode }
-            Link(destination: code.page) { Label("Trakt sayfasını aç", systemImage: "safari") }
-            Button("Vazgeç", role: .cancel) { trakt.cancelSignIn() }
+            Button(tr("Kodu kopyala"), systemImage: "doc.on.doc") { UIPasteboard.general.string = code.userCode }
+            Link(destination: code.page) { Label(tr("Trakt sayfasını aç"), systemImage: "safari") }
+            Button(tr("Vazgeç"), role: .cancel) { trakt.cancelSignIn() }
         } footer: {
-            Text("Açılan sayfada Trakt hesabına gir ve bu kodu yaz. Onaylayınca buraya dön, bağlantı kendiliğinden tamamlanır.")
+            Text(tr("Açılan sayfada Trakt hesabına gir ve bu kodu yaz. Onaylayınca buraya dön, bağlantı kendiliğinden tamamlanır."))
         }
     }
 
@@ -72,7 +72,7 @@ struct TraktView: View {
                 savedID = typedID
                 trakt.connect()
             } label: {
-                if trakt.isStarting { ProgressView() } else { Text("Trakt'a bağlan") }
+                if trakt.isStarting { ProgressView() } else { Text(tr("Trakt'a bağlan")) }
             }
             .disabled(typedID.isEmpty || trakt.isStarting)
         }
@@ -80,15 +80,15 @@ struct TraktView: View {
 
     private var steps: some View {
         Section {
-            Link("1. Trakt geliştirici sayfasını aç", destination: URL(string: "https://developer.trakt.tv/apps")!)
-            Text("2. GitHub hesabını bir kez bağla, sonra Create app'e dokun.")
-            Text("3. Ada Olc Stream, Redirect URIs alanına şunu yaz:")
+            Link(tr("1. Trakt geliştirici sayfasını aç"), destination: URL(string: "https://developer.trakt.tv/apps")!)
+            Text(tr("2. GitHub hesabını bir kez bağla, sonra Create app'e dokun."))
+            Text(tr("3. Ada Olc Stream, Redirect URIs alanına şunu yaz:"))
             Button(TraktClient.redirect, systemImage: "doc.on.doc") { UIPasteboard.general.string = TraktClient.redirect }
-            Text("4. Çıkan Client ID'yi kopyalayıp yukarıya yapıştır.")
+            Text(tr("4. Çıkan Client ID'yi kopyalayıp yukarıya yapıştır."))
         } header: {
-            Text("Client ID nasıl alınır?")
+            Text(tr("Client ID nasıl alınır?"))
         } footer: {
-            Text("Ücretsizdir ve bir kez yapılır.")
+            Text(tr("Ücretsizdir ve bir kez yapılır."))
         }
     }
 }

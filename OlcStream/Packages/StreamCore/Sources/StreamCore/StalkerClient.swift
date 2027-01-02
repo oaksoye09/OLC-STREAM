@@ -127,7 +127,7 @@ public actor StalkerClient {
         let record = details[item.id]
         return MovieDetails(
             plot: record?.plot, genre: record?.genres, releaseDate: record?.year,
-            duration: record?.minutes.map { "\($0) dk" }, cast: record?.cast, originalName: record?.originalName)
+            duration: record?.minutes.map { tr("\($0) dk") }, cast: record?.cast, originalName: record?.originalName)
     }
 
     public func seriesDetails(_ item: MediaItem) async throws -> SeriesDetails {
@@ -142,7 +142,7 @@ public actor StalkerClient {
                 number: number,
                 episodes: record.episodes.sorted().map { episode in
                     Episode(
-                        id: number * 10_000 + episode, number: episode, title: "\(episode). bölüm", fileExtension: "",
+                        id: number * 10_000 + episode, number: episode, title: tr("\(episode). bölüm"), fileExtension: "",
                         duration: nil, addonID: "\(episode)|\(command)", season: number)
                 })
         }
@@ -184,7 +184,7 @@ public actor StalkerClient {
             type, "create_link",
             [("cmd", command), ("series", String(episode)), ("forced_storage", "0"), ("disable_ad", "0")])
         guard let url = reply.js.command.flatMap(Self.streamURL(in:)), url.host != "localhost" else {
-            throw SourceError.accountInactive(status: reply.js.error ?? "yayın adresi verilmedi")
+            throw SourceError.accountInactive(status: reply.js.error ?? tr("yayın adresi verilmedi"))
         }
         return url
     }
@@ -315,7 +315,7 @@ private struct GenreRecord: Decodable, Sendable {
         let values = try decoder.container(keyedBy: CodingKeys.self)
         guard let id = values.text(.id) else { throw SourceError.unexpectedResponse }
         self.id = id
-        name = values.text(.title) ?? values.text(.name) ?? "Adsız kategori"
+        name = values.text(.title) ?? values.text(.name) ?? tr("Adsız kategori")
     }
 }
 
@@ -347,7 +347,7 @@ private struct Record: Decodable, Sendable {
         let values = try decoder.container(keyedBy: CodingKeys.self)
         guard let id = values.text(.id) else { throw SourceError.unexpectedResponse }
         self.id = id
-        name = values.text(.name) ?? "Adsız yayın"
+        name = values.text(.name) ?? tr("Adsız yayın")
         command = values.text(.cmd)
         image = values.text(.logo) ?? values.text(.screenshot)
         genreID = values.text(.genreID)

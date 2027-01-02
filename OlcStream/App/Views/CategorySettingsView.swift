@@ -18,7 +18,7 @@ struct CategorySettingsView: View {
                 list
             }
         }
-        .navigationTitle("Kategoriler")
+        .navigationTitle(tr("Kategoriler"))
         .navigationBarTitleDisplayMode(.inline)
     }
 
@@ -29,22 +29,22 @@ struct CategorySettingsView: View {
         let locked = model.categoryRules.locked(in: kind)
         return List {
             Section {
-                Picker("Bölüm", selection: $kind) {
+                Picker(tr("Bölüm"), selection: $kind) {
                     ForEach(MediaKind.allCases, id: \.self) { Text($0.title).tag($0) }
                 }
                 .pickerStyle(.segmented)
-                Button("Yabancı ülkeleri gizle", systemImage: "eye.slash") {
+                Button(tr("Yabancı ülkeleri gizle"), systemImage: "eye.slash") {
                     model.setHiddenCategories(hidden.union(all.filter(\.isForeign).map(\.id)), in: kind)
                 }
                 .disabled(!all.contains { $0.isForeign && !hidden.contains($0.id) })
-                Button("Yetişkin kategorilerini gizle", systemImage: "eye.slash") {
+                Button(tr("Yetişkin kategorilerini gizle"), systemImage: "eye.slash") {
                     model.setHiddenCategories(hidden.union(all.filter(\.isAdult).map(\.id)), in: kind)
                 }
                 .disabled(!all.contains { $0.isAdult && !hidden.contains($0.id) })
-                Button("Hepsini göster", systemImage: "eye") { model.setHiddenCategories([], in: kind) }
+                Button(tr("Hepsini göster"), systemImage: "eye") { model.setHiddenCategories([], in: kind) }
                     .disabled(hidden.isEmpty)
             } footer: {
-                Text("Göz, kategoriyi her yerden gizler. Kilit, şifre girilene kadar gizler. Kalem, görünen adını değiştirir.")
+                Text(tr("Göz, kategoriyi her yerden gizler. Kilit, şifre girilene kadar gizler. Kalem, görünen adını değiştirir."))
             }
             Section {
                 ForEach(shown) { category in
@@ -57,22 +57,22 @@ struct CategorySettingsView: View {
                     model.setOrder(moved.map(\.id), of: .categories, in: kind)
                 }
             } header: {
-                if !all.isEmpty { Text("\(all.count) kategori, \(hidden.count) gizli") }
+                if !all.isEmpty { Text(tr("\(all.count) kategori, \(hidden.count) gizli")) }
             }
             if model.categoryRules.hasLocks {
                 Section {
-                    Button("Şimdi kilitle", systemImage: "lock") { model.lockCategories() }
-                    Button("Bütün kilitleri ve şifreyi kaldır", role: .destructive) { model.removeCategoryLocks() }
+                    Button(tr("Şimdi kilitle"), systemImage: "lock") { model.lockCategories() }
+                    Button(tr("Bütün kilitleri ve şifreyi kaldır"), role: .destructive) { model.removeCategoryLocks() }
                 }
             }
         }
         .environment(\.editMode, .constant(.active))
-        .searchable(text: $search, prompt: "Kategori ara")
+        .searchable(text: $search, prompt: tr("Kategori ara"))
         .overlay {
             if all.isEmpty, model.isLoading(kind) {
-                ProgressView("Kategoriler geliyor")
+                ProgressView(tr("Kategoriler geliyor"))
             } else if all.isEmpty {
-                ContentUnavailableView("Bu bölümde kategori yok", systemImage: "tray")
+                ContentUnavailableView(tr("Bu bölümde kategori yok"), systemImage: "tray")
             }
         }
         .task(id: kind) { await model.loadIfNeeded(kind) }
@@ -84,8 +84,8 @@ struct CategorySettingsView: View {
         HStack(spacing: 16) {
             Text(category.shownName).foregroundStyle(isHidden ? Color.secondary : Color.primary)
             Spacer()
-            Button("Yeniden adlandır", systemImage: "pencil") { renamed = .category(category) }.foregroundStyle(.tertiary)
-            Button(isLocked ? "Kilidi kaldır" : "Kilitle", systemImage: isLocked ? "lock.fill" : "lock.open") {
+            Button(tr("Yeniden adlandır"), systemImage: "pencil") { renamed = .category(category) }.foregroundStyle(.tertiary)
+            Button(isLocked ? tr("Kilidi kaldır") : tr("Kilitle"), systemImage: isLocked ? "lock.fill" : "lock.open") {
                 if isLocked || model.hasLockCode {
                     model.setLocked(!isLocked, category, in: kind)
                 } else {
@@ -93,7 +93,7 @@ struct CategorySettingsView: View {
                 }
             }
             .foregroundStyle(isLocked ? AnyShapeStyle(.tint) : AnyShapeStyle(.tertiary))
-            Button(isHidden ? "Göster" : "Gizle", systemImage: isHidden ? "eye.slash" : "eye") {
+            Button(isHidden ? tr("Göster") : tr("Gizle"), systemImage: isHidden ? "eye.slash" : "eye") {
                 var ids = model.categoryRules.hidden(in: kind)
                 if isHidden { ids.remove(category.id) } else { ids.insert(category.id) }
                 model.setHiddenCategories(ids, in: kind)
@@ -116,21 +116,21 @@ private struct NewLockCode: ViewModifier {
     func body(content: Content) -> some View {
         content
             .alert(
-                "Kategori şifresi belirle", isPresented: Binding(get: { category != nil }, set: { if !$0 { category = nil } }),
+                tr("Kategori şifresi belirle"), isPresented: Binding(get: { category != nil }, set: { if !$0 { category = nil } }),
                 presenting: category
             ) { category in
-                SecureField("En az 4 rakam", text: $code).keyboardType(.numberPad)
-                Button("Kaydet") {
+                SecureField(tr("En az 4 rakam"), text: $code).keyboardType(.numberPad)
+                Button(tr("Kaydet")) {
                     if code.count >= 4, model.setLockCode(code) { onSave(category) } else { hasFailed = true }
                     code = ""
                 }
-                Button("Vazgeç", role: .cancel) { code = "" }
+                Button(tr("Vazgeç"), role: .cancel) { code = "" }
             } message: { _ in
-                Text("Kilitli kategoriler bu şifreyle açılır.")
+                Text(tr("Kilitli kategoriler bu şifreyle açılır."))
             }
-            .alert("Şifre kaydedilmedi", isPresented: $hasFailed) {
+            .alert(tr("Şifre kaydedilmedi"), isPresented: $hasFailed) {
             } message: {
-                Text("En az 4 rakam yazıp yeniden dene.")
+                Text(tr("En az 4 rakam yazıp yeniden dene."))
             }
     }
 }
@@ -141,11 +141,11 @@ struct LockedCategoriesPrompt: View {
 
     var body: some View {
         ContentUnavailableView {
-            Label("Kategoriler kilitli", systemImage: "lock")
+            Label(tr("Kategoriler kilitli"), systemImage: "lock")
         } description: {
-            Text("Değiştirmek için şifreni gir.")
+            Text(tr("Değiştirmek için şifreni gir."))
         } actions: {
-            Button("Şifreyi gir") { asksCode = true }.mainButton()
+            Button(tr("Şifreyi gir")) { asksCode = true }.mainButton()
         }
         .modifier(UnlockAlert(isPresented: $asksCode))
     }
@@ -160,26 +160,26 @@ struct UnlockAlert: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .alert("Kategori şifresi", isPresented: $isPresented) {
-                SecureField("Şifre", text: $code).keyboardType(.numberPad)
-                Button("Aç") {
+            .alert(tr("Kategori şifresi"), isPresented: $isPresented) {
+                SecureField(tr("Şifre"), text: $code).keyboardType(.numberPad)
+                Button(tr("Aç")) {
                     isWrong = !model.unlockCategories(code)
                     code = ""
                 }
-                Button("Vazgeç", role: .cancel) { code = "" }
+                Button(tr("Vazgeç"), role: .cancel) { code = "" }
             }
-            .alert("Şifre yanlış", isPresented: $isWrong) {
-                Button("Yeniden dene") { isPresented = true }
-                Button("Şifremi unuttum") { Task { await reset() } }
-                Button("Vazgeç", role: .cancel) {}
+            .alert(tr("Şifre yanlış"), isPresented: $isWrong) {
+                Button(tr("Yeniden dene")) { isPresented = true }
+                Button(tr("Şifremi unuttum")) { Task { await reset() } }
+                Button(tr("Vazgeç"), role: .cancel) {}
             } message: {
-                Text("Unuttuysan kilitleri iPhone'unun kendi şifresiyle kaldırabilirsin.")
+                Text(tr("Unuttuysan kilitleri iPhone'unun kendi şifresiyle kaldırabilirsin."))
             }
     }
 
     private func reset() async {
         let isOwner = try? await LAContext().evaluatePolicy(
-            .deviceOwnerAuthentication, localizedReason: "Kategori kilitlerini kaldırmak için")
+            .deviceOwnerAuthentication, localizedReason: tr("Kategori kilitlerini kaldırmak için"))
         if isOwner == true { model.removeCategoryLocks() }
     }
 }
@@ -192,7 +192,7 @@ struct CategoryLockButton: View {
     var body: some View {
         if model.categoryRules.hasLocks, model.hasLockCode {
             Button(
-                model.isLocked ? "Kilitli kategorileri aç" : "Kategorileri kilitle",
+                model.isLocked ? tr("Kilitli kategorileri aç") : tr("Kategorileri kilitle"),
                 systemImage: model.isLocked ? "lock" : "lock.open"
             ) {
                 if model.isLocked { asksCode = true } else { model.lockCategories() }

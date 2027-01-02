@@ -1,3 +1,4 @@
+import StreamCore
 import SwiftUI
 
 /// Yayını telefondaki başka bir oynatıcıda açar.
@@ -40,16 +41,16 @@ struct OutsidePlayersView: View {
                     Button { open(player) } label: { Text(player.rawValue).foregroundStyle(Color.primary) }
                 }
             } footer: {
-                Text("Uygulama telefonunda yüklü olmalı. Yayının adresi seçtiğin uygulamaya verilir, adreste hesabının kullanıcı adı ve parolası da bulunabilir. Kaldığın yer oraya taşınmaz.")
+                Text(tr("Uygulama telefonunda yüklü olmalı. Yayının adresi seçtiğin uygulamaya verilir, adreste hesabının kullanıcı adı ve parolası da bulunabilir. Kaldığın yer oraya taşınmaz."))
             }
         }
-        .navigationTitle("Başka oynatıcıda aç")
+        .navigationTitle(tr("Başka oynatıcıda aç"))
         .navigationBarTitleDisplayMode(.inline)
         .alert(
-            "\(missing?.rawValue ?? "") açılamadı", isPresented: Binding(get: { missing != nil }, set: { if !$0 { missing = nil } })
+            tr("\(missing?.rawValue ?? "") açılamadı"), isPresented: Binding(get: { missing != nil }, set: { if !$0 { missing = nil } })
         ) {
         } message: {
-            Text("Telefonunda yüklü olmayabilir.")
+            Text(tr("Telefonunda yüklü olmayabilir."))
         }
     }
 

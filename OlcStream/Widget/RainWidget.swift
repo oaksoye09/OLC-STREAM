@@ -11,8 +11,8 @@ struct RainWidget: Widget {
                 .modifier(WeatherSky(weather: entry.weather, sun: entry.sun, background: entry.background))
                 .widgetURL(URL(string: "olcstream://sayfa/hava"))
         }
-        .configurationDisplayName("Yağmura kalan süre")
-        .description("Yağmura veya kara kaç gün, kaç saat kaldığını ve olasılığını gösterir. Kilit ekranında saatin üstüne de konur.")
+        .configurationDisplayName(tr("Yağmura kalan süre"))
+        .description(tr("Yağmura veya kara kaç gün, kaç saat kaldığını ve olasılığını gösterir. Kilit ekranında saatin üstüne de konur."))
         .supportedFamilies([.accessoryInline, .accessoryRectangular, .systemSmall])
     }
 }
@@ -78,7 +78,7 @@ private struct RainWidgetView: View {
         if isWet, !isKnownWet { return entry.weather.map { (71...77).contains($0.code) || [85, 86].contains($0.code) } ?? false }
         return spell?.isSnow == true
     }
-    private var name: String { isSnow ? "Kar" : "Yağmur" }
+    private var name: String { isSnow ? tr("Kar") : tr("Yağmur") }
 
     private var symbol: String {
         guard isWet || entry.rain != nil else { return "umbrella" }
@@ -104,7 +104,7 @@ private struct RainWidgetView: View {
             .minimumScaleFactor(0.8)
         default:
             VStack(alignment: .leading, spacing: 4) {
-                Label(entry.place ?? "Yağmur", systemImage: symbol).font(.footnote.weight(.semibold))
+                Label(entry.place ?? tr("Yağmur"), systemImage: symbol).font(.footnote.weight(.semibold))
                 Spacer(minLength: 0)
                 Text(title).font(.subheadline)
                 Text(value).font(.title2.bold())
@@ -119,33 +119,33 @@ private struct RainWidgetView: View {
 
     /// Saatin üstünde yer dardır, simge yağmuru zaten anlatır.
     private var inline: String {
-        if isWet, !isKnownWet { return "Şu an yağıyor" }
-        guard entry.rain != nil else { return "Hava alınamadı" }
-        guard let spell else { return "Yağış beklenmiyor" }
-        if isWet { return "\(RainForecast.wait(from: entry.date, to: spell.end)) sonra diner" }
+        if isWet, !isKnownWet { return tr("Şu an yağıyor") }
+        guard entry.rain != nil else { return tr("Hava alınamadı") }
+        guard let spell else { return tr("Yağış beklenmiyor") }
+        if isWet { return tr("\(RainForecast.wait(from: entry.date, to: spell.end)) sonra diner") }
         let wait = RainForecast.wait(from: entry.date, to: spell.start)
-        return spell.chance >= 10 ? "\(wait) · %\(spell.chance)" : "\(wait) içinde"
+        return spell.chance >= 10 ? "\(wait) · %\(spell.chance)" : tr("\(wait) içinde")
     }
 
     private var title: String {
         if isWet, !isKnownWet { return name }
-        guard entry.rain != nil else { return "Yağmur" }
-        guard spell != nil else { return "7 gün boyunca" }
-        return isWet ? "\(name) yağıyor" : spell?.isSnow == true ? "Kara kalan" : "Yağmura kalan"
+        guard entry.rain != nil else { return tr("Yağmur") }
+        guard spell != nil else { return tr("7 gün boyunca") }
+        return isWet ? tr("\(name) yağıyor") : spell?.isSnow == true ? tr("Kara kalan") : tr("Yağmura kalan")
     }
 
     private var value: String {
-        if isWet, !isKnownWet { return "Şu an yağıyor" }
-        guard entry.rain != nil else { return "Hava alınamadı" }
-        guard let spell else { return "Yağış yok" }
+        if isWet, !isKnownWet { return tr("Şu an yağıyor") }
+        guard entry.rain != nil else { return tr("Hava alınamadı") }
+        guard let spell else { return tr("Yağış yok") }
         let wait = RainForecast.wait(from: entry.date, to: isWet ? spell.end : spell.start)
-        return isWet ? "\(wait) sonra diner" : wait
+        return isWet ? tr("\(wait) sonra diner") : wait
     }
 
     private var note: String? {
         guard let spell, isKnownWet || !isWet else { return nil }
-        if isWet { return spell.chance >= 10 ? "Olasılık %\(spell.chance)" : nil }
-        let style = Date.FormatStyle(locale: Locale(identifier: "tr_TR"), timeZone: entry.details?.timeZone ?? .current)
+        if isWet { return spell.chance >= 10 ? tr("Olasılık %\(spell.chance)") : nil }
+        let style = Date.FormatStyle(locale: AppLanguage.locale, timeZone: entry.details?.timeZone ?? .current)
         let start = spell.start.formatted(style.weekday(.abbreviated).hour(.twoDigits(amPM: .omitted)).minute(.twoDigits))
         return spell.chance >= 10 ? "\(start) · %\(spell.chance)" : start
     }

@@ -16,7 +16,7 @@ enum PlayerEngine: String, CaseIterable, Identifiable {
 
     var name: String {
         switch self {
-        case .system: "AVPlayer (Yerel Sistem)"
+        case .system: tr("AVPlayer (Yerel Sistem)")
         case .vlc: "VLC"
         case .ksplayer: "KSPlayer"
         case .mdk: "MDK"

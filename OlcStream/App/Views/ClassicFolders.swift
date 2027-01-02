@@ -47,24 +47,24 @@ struct ClassicFolders: View {
     private var shortcuts: some View {
         LazyVGrid(columns: Self.columns, spacing: 10) {
             NavigationLink(value: Folder.favorites) {
-                FolderCard(title: kind == .live ? "Favori kanallar" : "Favoriler", symbol: "star.fill", tint: .yellow, count: favorites.count, kind: kind)
+                FolderCard(title: kind == .live ? tr("Favori kanallar") : tr("Favoriler"), symbol: "star.fill", tint: .yellow, count: favorites.count, kind: kind)
             }
             NavigationLink(value: Folder.history) {
                 FolderCard(title: historyTitle, symbol: "clock.arrow.circlepath", tint: .yellow, kind: kind)
             }
             if kind == .live {
                 NavigationLink(value: Folder.filmsOnAir) {
-                    FolderCard(title: "Oynayan filmler", symbol: "film", tint: .yellow, kind: kind)
+                    FolderCard(title: tr("Oynayan filmler"), symbol: "film", tint: .yellow, kind: kind)
                 }
                 Button(action: openMultiScreen) {
-                    FolderCard(title: "Çoklu ekran", symbol: "rectangle.split.2x2", tint: .cyan, kind: kind)
+                    FolderCard(title: tr("Çoklu ekran"), symbol: "rectangle.split.2x2", tint: .cyan, kind: kind)
                 }
             } else {
                 NavigationLink(value: Folder.newest) {
                     FolderCard(title: newestTitle, symbol: "sparkles", tint: .yellow, kind: kind)
                 }
                 Button { edited = SmartList(name: "", kind: kind) } label: {
-                    FolderCard(title: "Akıllı liste ekle", symbol: "plus.circle.fill", tint: .cyan, kind: kind)
+                    FolderCard(title: tr("Akıllı liste ekle"), symbol: "plus.circle.fill", tint: .cyan, kind: kind)
                 }
                 ForEach(names.lists.filter { $0.kind == kind }) { list in
                     NavigationLink(value: list) {
@@ -77,7 +77,7 @@ struct ClassicFolders: View {
     }
 
     private var liveFolders: some View {
-        FolderGroup(title: "Kategoriler", arrange: arrange) {
+        FolderGroup(title: tr("Kategoriler"), arrange: arrange) {
             ForEach(groups) { group in
                 NavigationLink(value: Folder.group(group.id)) {
                     FolderCard(title: group.shownTitle, count: group.channels.count, kind: kind)
@@ -89,15 +89,15 @@ struct ClassicFolders: View {
     @ViewBuilder
     private var filmFolders: some View {
         if !genres.isEmpty {
-            FolderGroup(title: "Türler", arrange: nil) {
+            FolderGroup(title: tr("Türler"), arrange: nil) {
                 ForEach(genres) { group in
                     NavigationLink(value: group.genre) {
-                        FolderCard(title: group.genre.rawValue, count: group.items.count, kind: kind)
+                        FolderCard(title: group.genre.shownValue, count: group.items.count, kind: kind)
                     }
                 }
             }
         }
-        FolderGroup(title: "Kategoriler", arrange: arrange) {
+        FolderGroup(title: tr("Kategoriler"), arrange: arrange) {
             ForEach(sections) { section in
                 NavigationLink(value: section.category) {
                     FolderCard(title: section.category.shownName, count: section.items.count, kind: kind)
@@ -108,23 +108,23 @@ struct ClassicFolders: View {
 
     private var historyTitle: String {
         switch kind {
-        case .live: "Son izlenen kanallar"
-        case .movie: "Film geçmişi"
-        case .series: "Dizi geçmişi"
+        case .live: tr("Son izlenen kanallar")
+        case .movie: tr("Film geçmişi")
+        case .series: tr("Dizi geçmişi")
         }
     }
 
-    private var newestTitle: String { kind == .movie ? "Son eklenen filmler" : "Son eklenen diziler" }
+    private var newestTitle: String { kind == .movie ? tr("Son eklenen filmler") : tr("Son eklenen diziler") }
 
     @ViewBuilder
     private func page(_ folder: Folder) -> some View {
         switch folder {
-        case .favorites: CategoryView(title: kind == .live ? "Favori kanallar" : "Favoriler", items: favorites)
+        case .favorites: CategoryView(title: kind == .live ? tr("Favori kanallar") : tr("Favoriler"), items: favorites)
         case .history: CategoryView(title: historyTitle, items: history)
         case .newest: CategoryView(title: newestTitle, items: catalog.newest)
         case .filmsOnAir:
             OnAirFilms()
-                .navigationTitle("Oynayan filmler")
+                .navigationTitle(tr("Oynayan filmler"))
                 .navigationBarTitleDisplayMode(.inline)
         case .group(let id):
             if let group = groups.first(where: { $0.id == id }) { LiveFolderPage(group: group) }
@@ -175,7 +175,7 @@ private struct FolderGroup<Cards: View>: View {
                 if let arrange {
                     Group {
                         CategoryLockButton()
-                        Button("Sırala", systemImage: "arrow.up.arrow.down", action: arrange)
+                        Button(tr("Sırala"), systemImage: "arrow.up.arrow.down", action: arrange)
                     }
                     .labelStyle(.iconOnly)
                     .font(.subheadline.weight(.medium))
@@ -205,7 +205,7 @@ private struct FolderCard: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(.subheadline.weight(.medium)).lineLimit(2).minimumScaleFactor(0.85)
                 if kind == .live, let count {
-                    Text("\(count) kanal").font(.caption2).foregroundStyle(.secondary)
+                    Text(tr("\(count) kanal")).font(.caption2).foregroundStyle(.secondary)
                 }
             }
             Spacer(minLength: 0)

@@ -187,7 +187,7 @@ public struct AddonClient: Sendable {
             let videos = bySeason[number, default: []].enumerated().map { position, video in
                 Episode(
                     id: video.offset, number: video.element.episode ?? position + 1,
-                    title: video.element.title ?? "\(video.element.episode ?? position + 1). bölüm",
+                    title: video.element.title ?? tr("\(video.element.episode ?? position + 1). bölüm"),
                     fileExtension: "", duration: video.element.runtime, addonID: video.element.id, season: number)
             }
             return Season(number: number, episodes: videos.sorted { $0.number < $1.number })
@@ -213,7 +213,7 @@ public struct AddonClient: Sendable {
         let answer: Answer = try await fetch("stream", kind.addonType, id)
         let streams = answer.streams.elements
         let direct = streams.filter { !$0.needsHeaders }.enumerated().compactMap { position, stream in
-            stream.url.map { StreamChoice(name: stream.label ?? "Yayın \(position + 1)", url: $0) }
+            stream.url.map { StreamChoice(name: stream.label ?? tr("Yayın \(position + 1)"), url: $0) }
         }
         if !direct.isEmpty {
             return direct.filter { !PlaybackSupport.needsEmbeddedPlayer($0.url) }

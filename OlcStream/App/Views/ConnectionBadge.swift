@@ -1,3 +1,4 @@
+import StreamCore
 import SwiftUI
 
 /// İzlerken hesabın bağlantı sayısının durduğu köşe.
@@ -14,10 +15,10 @@ enum ConnectionSpot: String, CaseIterable, Identifiable {
 
     var name: String {
         switch self {
-        case .topLeading: "Sol üst"
-        case .topTrailing: "Sağ üst"
-        case .bottomLeading: "Sol alt"
-        case .bottomTrailing: "Sağ alt"
+        case .topLeading: tr("Sol üst")
+        case .topTrailing: tr("Sağ üst")
+        case .bottomLeading: tr("Sol alt")
+        case .bottomTrailing: tr("Sağ alt")
         }
     }
 
@@ -50,7 +51,7 @@ struct ConnectionBadge: View {
                         .font(.caption.weight(.semibold).monospacedDigit())
                         .foregroundStyle(.white)
                         .shadow(color: .black.opacity(0.8), radius: 3)
-                        .accessibilityLabel("Hesaptaki bağlantı: \(text)")
+                        .accessibilityLabel(tr("Hesaptaki bağlantı: \(text)"))
                 }
             }
             .padding(.top, 10)

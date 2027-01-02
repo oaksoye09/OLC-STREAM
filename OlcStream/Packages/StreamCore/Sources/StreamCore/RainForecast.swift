@@ -32,10 +32,10 @@ public struct RainForecast: Codable, Equatable, Sendable {
     /// "3 sa." veya "2 gün 4 sa." Bir saatten azı beşer dakika söylenir, tahmin saatliktir.
     public static func wait(from date: Date, to other: Date) -> String {
         let minutes = max(0, other.timeIntervalSince(date) / 60)
-        if minutes < 58 { return "\(max(5, Int((minutes / 5).rounded(.up)) * 5)) dk" }
+        if minutes < 58 { return tr("\(max(5, Int((minutes / 5).rounded(.up)) * 5)) dk") }
         let hours = Int((minutes / 60).rounded())
-        guard hours >= 24 else { return "\(hours) sa." }
-        return hours % 24 == 0 ? "\(hours / 24) gün" : "\(hours / 24) gün \(hours % 24) sa."
+        guard hours >= 24 else { return tr("\(hours) sa.") }
+        return hours % 24 == 0 ? tr("\(hours / 24) gün") : tr("\(hours / 24) gün \(hours % 24) sa.")
     }
 
     /// Konum onda bir dereceye (yaklaşık on kilometre) yuvarlanır. `length` kaç saatlik tahmin istendiğidir.

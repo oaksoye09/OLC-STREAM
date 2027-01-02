@@ -38,7 +38,7 @@ struct ClimateComparison: View {
 
     private var heading: String {
         if measure == .sun, let date = cities.first.flatMap({ sunDay(of: $0) })?.date {
-            return date.formatted(Date.FormatStyle(locale: Locale(identifier: "tr_TR")).day().month(.wide))
+            return date.formatted(Date.FormatStyle(locale: AppLanguage.locale).day().month(.wide))
         }
         return ClimateView.calendar.standaloneMonthSymbols[month - 1]
     }
@@ -56,11 +56,11 @@ struct ClimateComparison: View {
 
     private func value(of city: City) -> String {
         if measure == .sun {
-            guard let day = sunDay(of: city) else { return "Güneş doğup batmıyor" }
+            guard let day = sunDay(of: city) else { return tr("Güneş doğup batmıyor") }
             return "\(ClimateView.clock(day.rise)) / \(ClimateView.clock(day.set)), \(ClimateView.length(day.set - day.rise))"
         }
-        guard let chosen = city.months.first(where: { $0.month == month }) else { return "Bilinmiyor" }
-        if measure == .rain { return "\(Int(chosen.rain.rounded())) mm" }
+        guard let chosen = city.months.first(where: { $0.month == month }) else { return tr("Bilinmiyor") }
+        if measure == .rain { return tr("\(Int(chosen.rain.rounded())) mm") }
         return "\(Int(chosen.low.rounded()))° / \(Int(chosen.high.rounded()))°"
     }
 
@@ -73,10 +73,10 @@ struct ClimateComparison: View {
         Chart {
             ForEach(cities) { city in
                 ForEach(city.months) { month in
-                    line(month.month, month.high, city, "yüksek")
+                    line(month.month, month.high, city, tr("yüksek"))
                 }
                 ForEach(city.months) { month in
-                    line(month.month, month.low, city, "düşük").lineStyle(StrokeStyle(lineWidth: 2, dash: [5, 4]))
+                    line(month.month, month.low, city, tr("düşük")).lineStyle(StrokeStyle(lineWidth: 2, dash: [5, 4]))
                 }
             }
             RuleMark(x: .value("Ay", month)).foregroundStyle(.gray).lineStyle(StrokeStyle(lineWidth: 1))
@@ -90,7 +90,7 @@ struct ClimateComparison: View {
         Chart {
             ForEach(cities) { city in
                 ForEach(city.months) { month in
-                    line(month.month, month.rain, city, "yağış")
+                    line(month.month, month.rain, city, tr("yağış"))
                 }
             }
             RuleMark(x: .value("Ay", month)).foregroundStyle(.gray).lineStyle(StrokeStyle(lineWidth: 1))
@@ -104,10 +104,10 @@ struct ClimateComparison: View {
         Chart {
             ForEach(cities) { city in
                 ForEach(city.sun) { day in
-                    line(day.day, day.rise, city, "doğuş")
+                    line(day.day, day.rise, city, tr("doğuş"))
                 }
                 ForEach(city.sun) { day in
-                    line(day.day, day.set, city, "batış")
+                    line(day.day, day.set, city, tr("batış"))
                 }
             }
             RuleMark(x: .value("Gün", day)).foregroundStyle(.gray).lineStyle(StrokeStyle(lineWidth: 1))
@@ -137,13 +137,13 @@ struct ClimatePlacePicker: View {
     @State private var notFound = false
 
     private static let usual = [
-        WeatherModel.Place(name: "İstanbul", latitude: 41.01, longitude: 28.98),
-        WeatherModel.Place(name: "Ankara", latitude: 39.93, longitude: 32.86),
-        WeatherModel.Place(name: "İzmir", latitude: 38.42, longitude: 27.14),
-        WeatherModel.Place(name: "Antalya", latitude: 36.9, longitude: 30.7),
-        WeatherModel.Place(name: "Erzurum", latitude: 39.9, longitude: 41.27),
-        WeatherModel.Place(name: "Berlin", latitude: 52.52, longitude: 13.4),
-        WeatherModel.Place(name: "Londra", latitude: 51.51, longitude: -0.13),
+        WeatherModel.Place(name: tr("İstanbul"), latitude: 41.01, longitude: 28.98),
+        WeatherModel.Place(name: tr("Ankara"), latitude: 39.93, longitude: 32.86),
+        WeatherModel.Place(name: tr("İzmir"), latitude: 38.42, longitude: 27.14),
+        WeatherModel.Place(name: tr("Antalya"), latitude: 36.9, longitude: 30.7),
+        WeatherModel.Place(name: tr("Erzurum"), latitude: 39.9, longitude: 41.27),
+        WeatherModel.Place(name: tr("Berlin"), latitude: 52.52, longitude: 13.4),
+        WeatherModel.Place(name: tr("Londra"), latitude: 51.51, longitude: -0.13),
     ]
 
     private var places: [WeatherModel.Place] {
@@ -156,14 +156,14 @@ struct ClimatePlacePicker: View {
             List {
                 Section {
                     HStack {
-                        TextField("Şehir veya ilçe yaz", text: $text).autocorrectionDisabled().submitLabel(.search).onSubmit(search)
+                        TextField(tr("Şehir veya ilçe yaz"), text: $text).autocorrectionDisabled().submitLabel(.search).onSubmit(search)
                         if isSearching {
                             ProgressView()
                         } else {
-                            Button("Bul", action: search).disabled(text.trimmingCharacters(in: .whitespaces).isEmpty)
+                            Button(tr("Bul"), action: search).disabled(text.trimmingCharacters(in: .whitespaces).isEmpty)
                         }
                     }
-                    if notFound { Text("Bu yer bulunamadı.").font(.footnote).foregroundStyle(.red) }
+                    if notFound { Text(tr("Bu yer bulunamadı.")).font(.footnote).foregroundStyle(.red) }
                 }
                 Section {
                     ForEach(places) { place in
@@ -171,9 +171,9 @@ struct ClimatePlacePicker: View {
                     }
                 }
             }
-            .navigationTitle("\(current) ile karşılaştır")
+            .navigationTitle(tr("\(current) ile karşılaştır"))
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { Button("Kapat", systemImage: "xmark") { dismiss() } }
+            .toolbar { Button(tr("Kapat"), systemImage: "xmark") { dismiss() } }
         }
     }
 

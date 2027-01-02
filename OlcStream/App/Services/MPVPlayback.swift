@@ -325,7 +325,7 @@ final class MPVPlayback: NSObject, EmbeddedPlayback {
 
         var summary: EmbeddedTrack {
             let name = [title, lang].compactMap { $0 }.joined(separator: " · ")
-            return EmbeddedTrack(id: String(id), name: name.isEmpty ? "Parça \(id)" : name, isSelected: selected ?? false)
+            return EmbeddedTrack(id: String(id), name: name.isEmpty ? tr("Parça \(id)") : name, isSelected: selected ?? false)
         }
     }
 }

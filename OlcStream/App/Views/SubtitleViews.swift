@@ -113,8 +113,8 @@ enum SubtitleStyle {
 
     static let languages = ["tur", "eng", "ger", "spa", "por", "rus", "bul", "ara", "fre", "ita"]
     static let languageNames = [
-        "tur": "Türkçe", "eng": "İngilizce", "ger": "Almanca", "spa": "İspanyolca", "por": "Portekizce",
-        "rus": "Rusça", "bul": "Bulgarca", "ara": "Arapça", "fre": "Fransızca", "ita": "İtalyanca",
+        "tur": tr("Türkçe"), "eng": tr("İngilizce"), "ger": tr("Almanca"), "spa": tr("İspanyolca"), "por": tr("Portekizce"),
+        "rus": tr("Rusça"), "bul": tr("Bulgarca"), "ara": tr("Arapça"), "fre": tr("Fransızca"), "ita": tr("İtalyanca"),
     ]
 
     /// Film açılınca kendiliğinden gelecek altyazının dili.
@@ -129,10 +129,10 @@ enum SubtitleStyle {
         var id: Self { self }
         var name: String {
             switch self {
-            case .white: "Beyaz"
-            case .yellow: "Sarı"
-            case .green: "Yeşil"
-            case .cyan: "Camgöbeği"
+            case .white: tr("Beyaz")
+            case .yellow: tr("Sarı")
+            case .green: tr("Yeşil")
+            case .cyan: tr("Camgöbeği")
             }
         }
         var color: Color {
@@ -151,10 +151,10 @@ enum SubtitleStyle {
         var id: Self { self }
         var name: String {
             switch self {
-            case .light: "İnce"
-            case .regular: "Normal"
-            case .semibold: "Kalın"
-            case .heavy: "Çok kalın"
+            case .light: tr("İnce")
+            case .regular: tr("Normal")
+            case .semibold: tr("Kalın")
+            case .heavy: tr("Çok kalın")
             }
         }
         var weight: Font.Weight {
@@ -173,10 +173,10 @@ enum SubtitleStyle {
         var id: Self { self }
         var name: String {
             switch self {
-            case .standard: "Standart"
-            case .rounded: "Yuvarlak"
-            case .serif: "Kitap"
-            case .monospaced: "Daktilo"
+            case .standard: tr("Standart")
+            case .rounded: tr("Yuvarlak")
+            case .serif: tr("Kitap")
+            case .monospaced: tr("Daktilo")
             }
         }
         var design: Font.Design {
@@ -195,9 +195,9 @@ enum SubtitleStyle {
         var id: Self { self }
         var name: String {
             switch self {
-            case .none: "Yok"
-            case .shadow: "Gölge"
-            case .outline: "Kenar çizgisi"
+            case .none: tr("Yok")
+            case .shadow: tr("Gölge")
+            case .outline: tr("Kenar çizgisi")
             }
         }
     }
@@ -211,11 +211,11 @@ enum SubtitleStyle {
         var id: Self { self }
         var name: String {
             switch self {
-            case .none: "Yok"
+            case .none: tr("Yok")
             case .light: "%25"
             case .translucent: "%50"
             case .dark: "%75"
-            case .black: "Siyah"
+            case .black: tr("Siyah")
             }
         }
         var opacity: Double {
@@ -246,29 +246,29 @@ struct SubtitleSettingsView: View {
 
     var body: some View {
         List {
-            Section("Görünüm") {
-                Picker("Yazı rengi", selection: $color) {
+            Section(tr("Görünüm")) {
+                Picker(tr("Yazı rengi"), selection: $color) {
                     ForEach(SubtitleStyle.TextColor.allCases) { Text($0.name).tag($0) }
                 }
-                Picker("Arka plan", selection: $background) {
+                Picker(tr("Arka plan"), selection: $background) {
                     ForEach(SubtitleStyle.Background.allCases) { Text($0.name).tag($0) }
                 }
                 Stepper(value: $size, in: SubtitleStyle.sizeSteps) {
-                    LabeledContent("Yazı boyutu", value: size == 0 ? "0 (normal)" : size.formatted())
+                    LabeledContent(tr("Yazı boyutu"), value: size == 0 ? "0 (normal)" : size.formatted())
                 }
-                Picker("Yazı tipi", selection: $font) {
+                Picker(tr("Yazı tipi"), selection: $font) {
                     ForEach(SubtitleStyle.Family.allCases) { Text($0.name).tag($0) }
                 }
-                Picker("Kalınlık", selection: $weight) {
+                Picker(tr("Kalınlık"), selection: $weight) {
                     ForEach(SubtitleStyle.Weight.allCases) { Text($0.name).tag($0) }
                 }
-                Picker("Harf kenarı", selection: $edge) {
+                Picker(tr("Harf kenarı"), selection: $edge) {
                     ForEach(SubtitleStyle.Edge.allCases) { Text($0.name).tag($0) }
                 }
                 Stepper(value: $height, in: SubtitleStyle.heightSteps) {
-                    LabeledContent("Konum", value: heightName)
+                    LabeledContent(tr("Konum"), value: heightName)
                 }
-                Button("Görünümü sıfırla") {
+                Button(tr("Görünümü sıfırla")) {
                     color = .white
                     background = .translucent
                     size = 0
@@ -279,38 +279,38 @@ struct SubtitleSettingsView: View {
                 }
             }
             Section {
-                Picker("Kendiliğinden aç", selection: $language) {
-                    Text("Kapalı").tag("")
+                Picker(tr("Kendiliğinden aç"), selection: $language) {
+                    Text(tr("Kapalı")).tag("")
                     ForEach(SubtitleStyle.languages, id: \.self) { code in
                         Text(SubtitleStyle.languageNames[code] ?? code).tag(code)
                     }
                 }
             } footer: {
-                Text("Film veya bölüm açılınca bu dildeki altyazı OpenSubtitles'tan gelir, giriş gerekmez. Görünüm bu altyazılar içindir, videonun içindeki altyazıyı oynatıcı kendisi çizer.")
+                Text(tr("Film veya bölüm açılınca bu dildeki altyazı OpenSubtitles'tan gelir, giriş gerekmez. Görünüm bu altyazılar içindir, videonun içindeki altyazıyı oynatıcı kendisi çizer."))
             }
             Section {
-                Toggle("Altyazıyı sesli oku", isOn: $readsAloud)
+                Toggle(tr("Altyazıyı sesli oku"), isOn: $readsAloud)
             } footer: {
-                Text("Telefon altyazıyı kendi sesiyle okur. Film iPhone'un oynatıcısında açıldıysa o sırada sesi kısılır, öteki oynatıcılarda kısılmaz. OpenSubtitles'tan gelen ve Dosyalar'dan yüklediğin altyazıda çalışır. Daha doğal bir ses için iPhone'un Ayarlar > Erişilebilirlik bölümündeki konuşma ayarlarından yeni ses indirebilirsin.")
+                Text(tr("Telefon altyazıyı kendi sesiyle okur. Film iPhone'un oynatıcısında açıldıysa o sırada sesi kısılır, öteki oynatıcılarda kısılmaz. OpenSubtitles'tan gelen ve Dosyalar'dan yüklediğin altyazıda çalışır. Daha doğal bir ses için iPhone'un Ayarlar > Erişilebilirlik bölümündeki konuşma ayarlarından yeni ses indirebilirsin."))
             }
         }
         // Ön izleme, ayarlar kaydırılırken de görünür.
         .safeAreaInset(edge: .top, spacing: 0) {
-            CaptionText(text: "Örnek altyazı metni")
+            CaptionText(text: tr("Örnek altyazı metni"))
                 .frame(maxWidth: .infinity, minHeight: 90)
                 .background(Color.gray, in: .rect(cornerRadius: 20))
                 .padding(.horizontal)
                 .padding(.vertical, 8)
                 .background(Color(.systemGroupedBackground))
                 .accessibilityElement(children: .combine)
-                .accessibilityLabel("Ön izleme")
+                .accessibilityLabel(tr("Ön izleme"))
         }
-        .navigationTitle("Altyazı")
+        .navigationTitle(tr("Altyazı"))
         .navigationBarTitleDisplayMode(.inline)
     }
 
     private var heightName: String {
         if height == 0 { return "0 (normal)" }
-        return height > 0 ? "\(height) (yukarı)" : "\(height) (aşağı)"
+        return height > 0 ? tr("\(height) (yukarı)") : tr("\(height) (aşağı)")
     }
 }

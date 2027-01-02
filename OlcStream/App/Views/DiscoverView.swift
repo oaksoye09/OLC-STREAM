@@ -44,7 +44,7 @@ struct DiscoverView: View {
             }
             .toolbar {
                 if isWindow {
-                    ToolbarItem(placement: .cancellationAction) { Button("Kapat", systemImage: "xmark") { dismiss() } }
+                    ToolbarItem(placement: .cancellationAction) { Button(tr("Kapat"), systemImage: "xmark") { dismiss() } }
                 }
             }
             .safeAreaInset(edge: .bottom) { RadioBar() }
@@ -56,39 +56,39 @@ struct DiscoverView: View {
                 case .followed: FollowedProgrammesView()
                 case .guide: TVGuideView()
                 case .films:
-                    GroupPage(title: "Ücretsiz filmler") {
-                        FreeMix(title: "Bugünün filmleri", cards: FreeCard.films)
-                        RowGroup(title: "Türler") {
-                            ForEach(FreeFilms.groups) { GroupRow(title: $0.genre, count: $0.films.count, value: $0) }
+                    GroupPage(title: tr("Ücretsiz filmler")) {
+                        FreeMix(title: tr("Bugünün filmleri"), cards: FreeCard.films)
+                        RowGroup(title: tr("Türler")) {
+                            ForEach(FreeFilms.groups) { GroupRow(title: translated($0.genre), count: $0.films.count, value: $0) }
                         }
                     }
                 case .openChannels:
                     GroupPage(
-                        title: "Ücretsiz canlı TV",
-                        note: "Kanallar yayıncının kendi adresinden açılır. Hesap eklemen gerekmez."
+                        title: tr("Ücretsiz canlı TV"),
+                        note: tr("Kanallar yayıncının kendi adresinden açılır. Hesap eklemen gerekmez.")
                     ) {
-                        FreeMix(title: "Kanallarda ne var?", cards: FreeCard.openChannels, isLive: true)
-                        RowGroup(title: "Kanallar") {
+                        FreeMix(title: tr("Kanallarda ne var?"), cards: FreeCard.openChannels, isLive: true)
+                        RowGroup(title: tr("Kanallar")) {
                             OpenChannelRows()
                             GroupRow(
-                                title: "Yalnızca kendi sitesinde", count: FreeChannel.onlyOnSite.count,
+                                title: tr("Yalnızca kendi sitesinde"), count: FreeChannel.onlyOnSite.count,
                                 value: DiscoverPage.onlyOnSite)
                         }
                     }
                 case .youTubeLive:
                     GroupPage(
-                        title: "YouTube canlı yayınları", note: "Yayınlar sahiplerinin kendi YouTube kanalından açılır."
+                        title: tr("YouTube canlı yayınları"), note: tr("Yayınlar sahiplerinin kendi YouTube kanalından açılır.")
                     ) {
-                        FreeMix(title: "Şu an yayında", cards: FreeCard.live, isLive: true)
-                        RowGroup(title: "Yayınlar") {
+                        FreeMix(title: tr("Şu an yayında"), cards: FreeCard.live, isLive: true)
+                        RowGroup(title: tr("Yayınlar")) {
                             ForEach(WebVideoList.live.filter { !WebVideoList.cameras.contains($0) }) {
                                 VideoListRow(list: $0)
                             }
                         }
                     }
                 case .officialChannels:
-                    GroupPage(title: "Resmi YouTube kanalları") {
-                        RowGroup(title: "Kanallar") {
+                    GroupPage(title: tr("Resmi YouTube kanalları")) {
+                        RowGroup(title: tr("Kanallar")) {
                             ForEach(OfficialChannel.all) { channel in
                                 NavigationLink(value: channel) { RowLabel(title: channel.name) }
                             }
@@ -97,7 +97,7 @@ struct DiscoverView: View {
                 case .cameras: CameraMenu()
                 case .cameraCountries: CameraCountries()
                 case .onlyOnSite:
-                    PageList(title: "Yalnızca kendi sitesinde", pages: FreeChannel.onlyOnSite) { opened = WebPage(url: $0) }
+                    PageList(title: tr("Yalnızca kendi sitesinde"), pages: FreeChannel.onlyOnSite) { opened = WebPage(url: $0) }
                 }
             }
             .navigationDestination(for: FreeFilms.Group.self) { group in
@@ -119,37 +119,37 @@ extension DiscoverView {
     private var overview: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 28) {
-                RowGroup(title: "Sana özel") {
-                    row("Ne izlesem?", "sparkles.tv", .suggestions)
-                    row("TV rehberi", "list.bullet.rectangle", .guide)
-                    row("Takip ettiklerim", "bell.badge", .followed)
-                    row("İzleme istatistiklerim", "chart.bar", .stats)
+                RowGroup(title: tr("Sana özel")) {
+                    row(tr("Ne izlesem?"), "sparkles.tv", .suggestions)
+                    row(tr("TV rehberi"), "list.bullet.rectangle", .guide)
+                    row(tr("Takip ettiklerim"), "bell.badge", .followed)
+                    row(tr("İzleme istatistiklerim"), "chart.bar", .stats)
                 }
-                FreeMix(title: "Ücretsiz filmler", cards: FreeCard.films)
+                FreeMix(title: tr("Ücretsiz filmler"), cards: FreeCard.films)
                 if !newFilms.films.isEmpty { VideoShelf(list: newFilms.list) }
-                RowGroup(title: "İzle") {
+                RowGroup(title: tr("İzle")) {
                     GroupRow(
-                        title: "Ücretsiz filmler", symbol: "film",
+                        title: tr("Ücretsiz filmler"), symbol: "film",
                         count: Set(FreeFilms.groups.flatMap(\.films).map(\.id)).count, value: DiscoverPage.films)
-                    row("Ücretsiz canlı TV", "tv", .openChannels)
-                    row("YouTube canlı yayınları", "dot.radiowaves.left.and.right", .youTubeLive)
+                    row(tr("Ücretsiz canlı TV"), "tv", .openChannels)
+                    row(tr("YouTube canlı yayınları"), "dot.radiowaves.left.and.right", .youTubeLive)
                     GroupRow(
-                        title: "Resmi YouTube kanalları", symbol: "play.rectangle", count: OfficialChannel.all.count,
+                        title: tr("Resmi YouTube kanalları"), symbol: "play.rectangle", count: OfficialChannel.all.count,
                         value: DiscoverPage.officialChannels)
                 }
                 // Alt çubukta sekmesi olan burada yinelenmez.
                 let tabs = MainTab.tabs(from: savedTabs)
                 if !tabs.contains(.radio) || !tabs.contains(.cameras) {
-                    RowGroup(title: "Dinle ve gez") {
-                        if !tabs.contains(.radio) { row("Radyo", "radio", .radio) }
-                        if !tabs.contains(.cameras) { row("Kameralar", "video", .cameras) }
+                    RowGroup(title: tr("Dinle ve gez")) {
+                        if !tabs.contains(.radio) { row(tr("Radyo"), "radio", .radio) }
+                        if !tabs.contains(.cameras) { row(tr("Kameralar"), "video", .cameras) }
                     }
                 }
                 StreamingServices()
             }
             .padding(.vertical)
         }
-        .navigationTitle("Keşfet")
+        .navigationTitle(tr("Keşfet"))
     }
 
     private func row(_ title: String, _ symbol: String, _ page: DiscoverPage) -> some View {
@@ -192,7 +192,7 @@ private struct AccountCameraList: View {
         if let section = model.catalog(of: .live)?.section(id: category.id) {
             CategoryView(title: section.category.shownName, items: section.items)
         } else {
-            ContentUnavailableView("Kamera bulunamadı", systemImage: "video.slash")
+            ContentUnavailableView(tr("Kamera bulunamadı"), systemImage: "video.slash")
         }
     }
 }
@@ -206,28 +206,28 @@ private struct CameraMenu: View {
 
     var body: some View {
         GroupPage(
-            title: "Kameralar",
-            note: "Ülke kameraları yol idarelerinin kendi adresindendir: Caltrans, DelDOT, Iowa DOT, data.gov.hk, Vegagerðin, NZ Transport Agency. Powered by TfL Open Data."
+            title: tr("Kameralar"),
+            note: tr("Ülke kameraları yol idarelerinin kendi adresindendir: Caltrans, DelDOT, Iowa DOT, data.gov.hk, Vegagerðin, NZ Transport Agency. Powered by TfL Open Data.")
         ) {
-            FreeMix(title: "Kameralarda ne var?", cards: FreeCard.cameras, isLive: true)
+            FreeMix(title: tr("Kameralarda ne var?"), cards: FreeCard.cameras, isLive: true)
             if !accounts.isEmpty {
-                RowGroup(title: "IPTV kameraları") {
+                RowGroup(title: tr("IPTV kameraları")) {
                     ForEach(accounts) {
                         GroupRow(title: $0.category.shownName, count: $0.items.count, value: AccountCameras(id: $0.id))
                     }
                 }
             }
-            RowGroup(title: "Türkiye, illere göre") {
+            RowGroup(title: tr("Türkiye, illere göre")) {
                 ForEach(CameraProvince.all) { GroupRow(title: $0.name, count: $0.count, value: $0) }
             }
-            RowGroup(title: "Yurt dışı") {
+            RowGroup(title: tr("Yurt dışı")) {
                 ForEach(CameraRegion.allCases.filter { $0 != .turkey }) { region in
-                    NavigationLink(value: region) { RowLabel(title: region.rawValue) }
+                    NavigationLink(value: region) { RowLabel(title: region.shownValue) }
                 }
             }
-            RowGroup(title: "Yurt dışı, YouTube'dan") {
+            RowGroup(title: tr("Yurt dışı, YouTube'dan")) {
                 ForEach(WebVideoList.cameras.filter { $0 != WebVideoList.turkey }) { list in
-                    let title = list.title.replacingOccurrences(of: "Kameralar: ", with: "").capitalizedFirst
+                    let title = translated(list.title.replacingOccurrences(of: "Kameralar: ", with: "").capitalizedFirst)
                     if list.title == "Kameralar: diğer ülkeler" {
                         GroupRow(title: title, count: list.videos.count, value: DiscoverPage.cameraCountries)
                     } else {
@@ -279,7 +279,7 @@ private struct ProvinceCameras: View {
         .listStyle(.insetGrouped)
         .overlay {
             if list.videos.isEmpty, closed.count == province.direct.count {
-                ContentUnavailableView("Şu an açık kamera yok", systemImage: "video.slash")
+                ContentUnavailableView(tr("Şu an açık kamera yok"), systemImage: "video.slash")
             }
         }
         .navigationTitle(province.name)
@@ -289,7 +289,7 @@ private struct ProvinceCameras: View {
 
 extension String {
     fileprivate var capitalizedFirst: String {
-        prefix(1).uppercased(with: Locale(identifier: "tr_TR")) + dropFirst()
+        prefix(1).uppercased(with: AppLanguage.locale) + dropFirst()
     }
 }
 
@@ -298,7 +298,7 @@ struct VideoListRow: View {
     let list: WebVideoList
 
     var body: some View {
-        GroupRow(title: list.title, count: list.videos.count, value: list)
+        GroupRow(title: translated(list.title), count: list.videos.count, value: list)
     }
 }
 
@@ -318,8 +318,8 @@ private struct CameraCountries: View {
             NavigationLink(value: country) { CountRow(title: country.title, count: country.videos.count) }
         }
         .listStyle(.insetGrouped)
-        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Ülke veya şehir ara")
-        .navigationTitle("Diğer ülkeler")
+        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: tr("Ülke veya şehir ara"))
+        .navigationTitle(tr("Diğer ülkeler"))
         .navigationBarTitleDisplayMode(.inline)
     }
 }
@@ -346,9 +346,9 @@ struct VideoShelf: View {
     let list: WebVideoList
 
     var body: some View {
-        Shelf(title: list.title) {
+        Shelf(title: translated(list.title)) {
             if list.videos.count > Self.limit {
-                NavigationLink("Tümü (\(list.videos.count))", value: list)
+                NavigationLink(tr("Tümü (\(list.videos.count))"), value: list)
             }
         } content: {
             ForEach(list.videos.prefix(Self.limit)) { video in
@@ -378,7 +378,7 @@ struct VideoListView: View {
 
     var body: some View {
         List {
-            if query.isEmpty { FreeMixRow(title: list.isLive ? "Şu an yayında" : "Göz at", cards: FreeCard.cards(list), isLive: list.isLive) }
+            if query.isEmpty { FreeMixRow(title: list.isLive ? tr("Şu an yayında") : tr("Göz at"), cards: FreeCard.cards(list), isLive: list.isLive) }
             ForEach(videos) { video in
                 NavigationLink(value: WatchRequest(video: video, list: list)) {
                     HStack(spacing: 12) {
@@ -390,8 +390,8 @@ struct VideoListView: View {
             }
         }
         .listStyle(.insetGrouped)
-        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: list.isLive ? "Kanal, ülke veya şehir ara" : "Ara")
-        .navigationTitle(list.title)
+        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: list.isLive ? tr("Kanal, ülke veya şehir ara") : tr("Ara"))
+        .navigationTitle(translated(list.title))
         .navigationBarTitleDisplayMode(.inline)
     }
 }
@@ -410,14 +410,14 @@ struct OnAirFilms: View {
         let others = allDay.filter { !playing.contains($0.id) }
         List {
             if !films.isEmpty {
-                Section("Yayın akışına göre") { ChannelCards(channels: films.map(\.channel), details: details) }
+                Section(tr("Yayın akışına göre")) { ChannelCards(channels: films.map(\.channel), details: details) }
             }
             if !others.isEmpty {
                 Section {
                     ChannelCards(channels: others)
                 } header: {
                     HStack {
-                        Text("Bütün gün film ve dizi")
+                        Text(tr("Bütün gün film ve dizi"))
                         Spacer()
                         if !hasLoaded { ProgressView() }
                     }
@@ -429,8 +429,8 @@ struct OnAirFilms: View {
             if films.isEmpty, others.isEmpty {
                 if hasLoaded {
                     ContentUnavailableView(
-                        "Şu an film bulunamadı", systemImage: "film",
-                        description: Text("Kanalların yayın akışında film görününce burada çıkar."))
+                        tr("Şu an film bulunamadı"), systemImage: "film",
+                        description: Text(tr("Kanalların yayın akışında film görününce burada çıkar.")))
                 } else {
                     ProgressView()
                 }
@@ -453,7 +453,7 @@ struct OnAirFilms: View {
         var details: [String: String] = [:]
         for film in films {
             let end = film.programme.end.formatted(date: .omitted, time: .shortened)
-            details[film.channel.id] = "\(film.info?.name ?? film.programme.title) · bitiş \(end)"
+            details[film.channel.id] = tr("\(film.info?.name ?? film.programme.title) · bitiş \(end)")
         }
         return details
     }
@@ -523,7 +523,7 @@ struct WebPicture: View {
 }
 
 extension FreeFilm {
-    fileprivate var facts: String { "\(minutes) dk · \(owner)" }
+    fileprivate var facts: String { tr("\(minutes) dk · \(owner)") }
 }
 
 struct FreeFilmsView: View {
@@ -531,7 +531,7 @@ struct FreeFilmsView: View {
 
     var body: some View {
         ScrollView {
-            FreeMix(title: "Göz at", cards: group.films.map { FreeCard($0) }).padding(.top)
+            FreeMix(title: tr("Göz at"), cards: group.films.map { FreeCard($0) }).padding(.top)
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 160), spacing: 12, alignment: .top)], spacing: 18) {
                 ForEach(group.films) { FilmCard(film: $0, list: group.list) }
             }

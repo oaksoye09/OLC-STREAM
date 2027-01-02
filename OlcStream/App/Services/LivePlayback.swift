@@ -573,7 +573,7 @@ final class LivePlayback {
         }
         guard attempts.indices.contains(attempt) else {
             release()
-            phase = .failed("Kanal açılamadı. Kapalı olabilir veya hesabın başka bir cihazda kullanılıyor olabilir.")
+            phase = .failed(tr("Kanal açılamadı. Kapalı olabilir veya hesabın başka bir cihazda kullanılıyor olabilir."))
             return
         }
         connect(after: .milliseconds(500))

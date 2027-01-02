@@ -13,8 +13,8 @@ struct WeatherWidget: Widget {
                 .modifier(WeatherSky(weather: entry.weather, sun: entry.sun, background: entry.background))
                 .widgetURL(URL(string: "olcstream://sayfa/hava"))
         }
-        .configurationDisplayName("Hava durumu")
-        .description("Bulunduğun yerin havası. Orta boyda üstündeki iki düğmeyle saatlik ve günlük tahmin arasında geçilir, büyük boyda ikisi birlikte durur. Evini seçmek için widget'a uzun bas.")
+        .configurationDisplayName(tr("Hava durumu"))
+        .description(tr("Bulunduğun yerin havası. Orta boyda üstündeki iki düğmeyle saatlik ve günlük tahmin arasında geçilir, büyük boyda ikisi birlikte durur. Evini seçmek için widget'a uzun bas."))
         .supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .accessoryRectangular, .accessoryInline, .accessoryCircular])
     }
 }
@@ -271,9 +271,9 @@ final class WidgetLocation: NSObject, CLLocationManagerDelegate {
     /// Konum neden yok, kısa ve ne yapılacağını söyler.
     static var missingText: String {
         let manager = CLLocationManager()
-        if !isAllowed(manager) { return "Konum izni yok. Uygulamada Hava sayfasını açıp izin ver" }
-        if !manager.isAuthorizedForWidgetUpdates { return "iPhone Ayarları'nda Olc Stream'in konumunu widget'lar için de aç" }
-        return "Konum bulunamadı. Birazdan yeniden denenir"
+        if !isAllowed(manager) { return tr("Konum izni yok. Uygulamada Hava sayfasını açıp izin ver") }
+        if !manager.isAuthorizedForWidgetUpdates { return tr("iPhone Ayarları'nda Olc Stream'in konumunu widget'lar için de aç") }
+        return tr("Konum bulunamadı. Birazdan yeniden denenir")
     }
 
     private static func isAllowed(_ manager: CLLocationManager) -> Bool {
@@ -356,7 +356,7 @@ struct WeatherEntry: TimelineEntry {
     var lockForecast: LockForecast?
     /// Saatlik ayrıntı widget'ının ikinci satırı.
     var extra = WeatherExtra.uv
-    var emptyText = "Uzun bas, Widget'ı Düzenle'den yerini seç"
+    var emptyText = tr("Uzun bas, Widget'ı Düzenle'den yerini seç")
 }
 
 extension WeatherEntry {
@@ -392,11 +392,11 @@ struct WeatherWidgetProvider: AppIntentTimelineProvider {
         let place = choice.location ?? .current
         guard let location = await place.location() else {
             entry.emptyText = await place.isCurrent
-                ? WidgetLocation.missingText : "\(place.id) bulunamadı. Uzun bas, başka bir yer seç"
+                ? WidgetLocation.missingText : tr("\(place.id) bulunamadı. Uzun bas, başka bir yer seç")
             return entry
         }
         entry.isHere = place.isCurrent
-        entry.place = await place.isCurrent ? Self.district(at: location) ?? "Bulunduğun yer" : place.id
+        entry.place = await place.isCurrent ? Self.district(at: location) ?? tr("Bulunduğun yer") : place.id
         await load(location, into: &entry)
         return entry
     }
@@ -404,7 +404,7 @@ struct WeatherWidgetProvider: AppIntentTimelineProvider {
     private func load(_ location: CLLocation, into entry: inout WeatherEntry) async {
         let (latitude, longitude) = (location.coordinate.latitude, location.coordinate.longitude)
         guard let reading = await WeatherMemory.shared.reading(latitude: latitude, longitude: longitude, isHere: entry.isHere) else {
-            entry.emptyText = "Hava alınamadı"
+            entry.emptyText = tr("Hava alınamadı")
             return
         }
         entry.weather = reading.weather.lit(latitude: latitude, longitude: longitude)
@@ -488,7 +488,7 @@ struct WeatherWidgetView: View {
     var body: some View {
         switch family {
         case .accessoryInline:
-            if let lockFact { Label(lockFact.text, systemImage: lockFact.symbol) } else { Text("Hava") }
+            if let lockFact { Label(lockFact.text, systemImage: lockFact.symbol) } else { Text(tr("Hava")) }
         case .accessoryCircular:
             LockCircle(fact: lockFact)
         case .accessoryRectangular where entry.lockForecast != nil && entry.details != nil:
@@ -503,8 +503,8 @@ struct WeatherWidgetView: View {
                 .font(.headline)
                 if let title = lockFact?.title, !title.isEmpty { Text(title) }
                 ViewThatFits(in: .horizontal) {
-                    Text([entry.place ?? "Yerini seç", rainText].compactMap { $0 }.joined(separator: " · "))
-                    Text(entry.place ?? "Yerini seç")
+                    Text([entry.place ?? tr("Yerini seç"), rainText].compactMap { $0 }.joined(separator: " · "))
+                    Text(entry.place ?? tr("Yerini seç"))
                 }
                 .foregroundStyle(.secondary)
             }
@@ -523,14 +523,14 @@ struct WeatherWidgetView: View {
                 if entry.lockForecast == .daily {
                     let days = Array(details.days.prefix(5))
                     TemperatureLine(points: days.map { TemperatureLine.Point(temperature: $0.high, symbol: $0.weather.symbol) }, fontSize: 11)
-                    labels(days.enumerated().map { index, day in index == 0 ? "Bugün" : day.start.formatted(style(details).weekday(.abbreviated)) })
+                    labels(days.enumerated().map { index, day in index == 0 ? tr("Bugün") : day.start.formatted(style(details).weekday(.abbreviated)) })
                 } else {
                     let step = entry.isEveryTwoHours ? 2 : 1
                     let hours = Array(details.hours.enumerated().filter { $0.offset % step == 0 }.map(\.element).prefix(4))
                     TemperatureLine(
                         points: hours.map { TemperatureLine.Point(temperature: $0.weather.temperature, symbol: $0.weather.symbol) }, fontSize: 11)
                     labels(hours.enumerated().map { index, hour in
-                        index == 0 ? "Şimdi" : hour.start.formatted(style(details).hour(.twoDigits(amPM: .omitted)))
+                        index == 0 ? tr("Şimdi") : hour.start.formatted(style(details).hour(.twoDigits(amPM: .omitted)))
                     })
                 }
             }
@@ -552,10 +552,10 @@ struct WeatherWidgetView: View {
     /// Açık renk olabilen sistem zemininde beyaz bulut seçilmez, orada simge tek renk kalır.
     private var isColored: Bool { entry.isColored }
 
-    private var rainText: String? { entry.rain?.chance.map { "Yağış %\($0)" } }
+    private var rainText: String? { entry.rain?.chance.map { tr("Yağış %\($0)") } }
 
     private var windText: String? {
-        (entry.details?.wind ?? entry.weather?.wind).map { "\(Int($0.rounded())) km/sa" }
+        (entry.details?.wind ?? entry.weather?.wind).map { tr("\(Int($0.rounded())) km/sa") }
     }
 
     private var warning: WeatherDetails.Warning? { entry.details?.warnings.first }
@@ -564,7 +564,7 @@ struct WeatherWidgetView: View {
     private func placeName(_ place: String) -> some View {
         HStack(spacing: 4) {
             Text(place)
-            if entry.isHere { Image(systemName: "location.fill").imageScale(.small).accessibilityLabel("Mevcut konum") }
+            if entry.isHere { Image(systemName: "location.fill").imageScale(.small).accessibilityLabel(tr("Mevcut konum")) }
         }
     }
 
@@ -595,7 +595,7 @@ struct WeatherWidgetView: View {
                       VStack(alignment: .leading, spacing: 1) {
                         HStack(spacing: 4) {
                             if entry.isHere {
-                                Image(systemName: "location.fill").font(.caption).accessibilityLabel("Mevcut konum")
+                                Image(systemName: "location.fill").font(.caption).accessibilityLabel(tr("Mevcut konum"))
                             }
                             Text("\(place) \(weather.temperatureText)").font(.headline)
                         }
@@ -660,8 +660,8 @@ struct WeatherWidgetView: View {
 
     private var switcher: some View {
         HStack(spacing: 0) {
-            part("Saatlik tahmin", symbol: "clock", isDaily: false)
-            part("Günlük tahmin", symbol: "calendar", isDaily: true)
+            part(tr("Saatlik tahmin"), symbol: "clock", isDaily: false)
+            part(tr("Günlük tahmin"), symbol: "calendar", isDaily: true)
         }
         .background(ink.opacity(0.18), in: .capsule)
     }
@@ -691,7 +691,7 @@ struct WeatherWidgetView: View {
                 return TemperatureLine.Point(temperature: hour.weather.temperature, symbol: symbol(hour.weather), note: chance, color: entry.sunColor(hour.weather.isDay))
             }, noteColor: entry.background == .system ? .blue : Color(red: 0.78, green: 0.95, blue: 1), fontSize: hourSize, isColored: isColored)
         labels(shown.enumerated().map { index, hour in
-            index == 0 ? "Şimdi" : hour.start.formatted(style(details).hour(.twoDigits(amPM: .omitted)))
+            index == 0 ? tr("Şimdi") : hour.start.formatted(style(details).hour(.twoDigits(amPM: .omitted)))
         })
     }
 
@@ -720,7 +720,7 @@ struct WeatherWidgetView: View {
                 .opacity(0.85)
         }
         .frame(height: height)
-        labels(shown.enumerated().map { index, day in index == 0 ? "Bugün" : day.start.formatted(style(details).weekday(.abbreviated)) })
+        labels(shown.enumerated().map { index, day in index == 0 ? tr("Bugün") : day.start.formatted(style(details).weekday(.abbreviated)) })
     }
 
     private func labels(_ texts: [String]) -> some View {
@@ -734,17 +734,17 @@ struct WeatherWidgetView: View {
     }
 
     private func style(_ details: WeatherDetails) -> Date.FormatStyle {
-        Date.FormatStyle(locale: Locale(identifier: "tr_TR"), timeZone: details.timeZone)
+        Date.FormatStyle(locale: AppLanguage.locale, timeZone: details.timeZone)
     }
 
     private func facts(_ details: WeatherDetails) -> some View {
         let facts: [(symbol: String, text: String)] = [
-            details.feelsLike.map { ("thermometer.medium", "Hissedilen \(Int($0.rounded()))°") },
+            details.feelsLike.map { ("thermometer.medium", tr("Hissedilen \(Int($0.rounded()))°")) },
             windText.map { ("wind", $0) },
-            details.gust.map { ("tornado", "Ani \(Int($0.rounded())) km/sa") },
-            details.humidity.map { ("humidity.fill", "Nem %\($0)") },
+            details.gust.map { ("tornado", tr("Ani \(Int($0.rounded())) km/sa")) },
+            details.humidity.map { ("humidity.fill", tr("Nem %\($0)")) },
             details.uv.map { ("sun.max", "UV \(Int($0.rounded()))") },
-            details.airQualityLevel.map { ("aqi.medium", "Hava \($0.lowercased())") },
+            details.airQualityLevel.map { ("aqi.medium", tr("Hava \($0.lowercased())")) },
         ].compactMap { $0 }
         return LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], alignment: .leading, spacing: 6) {
             ForEach(facts, id: \.symbol) { fact in Label(fact.text, systemImage: fact.symbol).font(.footnote) }
@@ -769,7 +769,7 @@ struct WeatherWidgetView: View {
                 Text(weather.summary).font(.footnote.weight(.medium))
                 if let today = entry.details?.days.first {
                     Text("Y:\(Int(today.high.rounded()))° D:\(Int(today.low.rounded()))°").font(.footnote.weight(.medium))
-                        .accessibilityLabel("En yüksek \(Int(today.high.rounded())), en düşük \(Int(today.low.rounded())) derece")
+                        .accessibilityLabel(tr("En yüksek \(Int(today.high.rounded())), en düşük \(Int(today.low.rounded())) derece"))
                 } else if let windText {
                     Text(windText).font(.footnote.weight(.medium))
                 }

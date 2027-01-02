@@ -11,8 +11,8 @@ struct TeamWidget: Widget {
                 .widgetURL(URL(string: "olcstream://sayfa/spor"))
                 .containerBackground(for: .widget) { TeamWidgetView.background(entry) }
         }
-        .configurationDisplayName("Favori takım")
-        .description("Takımının sıradaki maçı ve son sonucu. Birden fazla takımın varsa seçmek için widget'a uzun bas.")
+        .configurationDisplayName(tr("Favori takım"))
+        .description(tr("Takımının sıradaki maçı ve son sonucu. Birden fazla takımın varsa seçmek için widget'a uzun bas."))
         .supportedFamilies([.systemSmall, .systemMedium, .accessoryRectangular, .accessoryInline])
     }
 }
@@ -49,7 +49,7 @@ struct TeamEntry: TimelineEntry {
     var last: SportsMatch?
     /// Amblemler, takım numarasına göre.
     var badges: [String: UIImage] = [:]
-    var emptyText = "Uygulamada Spor radarından favori takımını seç"
+    var emptyText = tr("Uygulamada Spor radarından favori takımını seç")
 }
 
 struct TeamProvider: AppIntentTimelineProvider {
@@ -79,10 +79,10 @@ struct TeamProvider: AppIntentTimelineProvider {
         guard let team = teams.first(where: { $0.id == choice.team?.id }) ?? teams.first else { return entry }
         entry.team = team
         guard let matches = try? await SportsDirectory(http: WidgetFetcher()).nextAndLast(of: team.id) else {
-            entry.emptyText = "Maçlar alınamadı"
+            entry.emptyText = tr("Maçlar alınamadı")
             return entry
         }
-        entry.emptyText = "Yakında maç yok"
+        entry.emptyText = tr("Yakında maç yok")
         entry.next = matches.first { [.waiting, .playing].contains($0.state()) }
         entry.last = matches.last { $0.state() == .finished }
         for side in [entry.next?.home, entry.next?.away, entry.last?.home, entry.last?.away].compactMap({ $0 }) where entry.badges[side.id] == nil {
@@ -99,7 +99,7 @@ private struct TeamWidgetView: View {
     let entry: TeamEntry
     @Environment(\.widgetFamily) private var family
 
-    private static let turkish = Locale(identifier: "tr_TR")
+    private static var turkish: Locale { AppLanguage.locale }
 
     static func background(_ entry: TeamEntry) -> some View {
         LinearGradient(colors: [color(of: entry.team), Color(red: 0.08, green: 0.13, blue: 0.3)], startPoint: .topLeading, endPoint: .bottomTrailing)
@@ -118,7 +118,7 @@ private struct TeamWidgetView: View {
     var body: some View {
         switch family {
         case .accessoryInline:
-            Label(entry.next.map { "\(when($0)) \($0.title)" } ?? "Yakında maç yok", systemImage: "sportscourt")
+            Label(entry.next.map { "\(when($0)) \($0.title)" } ?? tr("Yakında maç yok"), systemImage: "sportscourt")
         case .accessoryRectangular:
             VStack(alignment: .leading, spacing: 1) {
                 if let match = entry.next ?? entry.last {
@@ -131,15 +131,15 @@ private struct TeamWidgetView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         case .systemMedium:
             HStack(spacing: 12) {
-                if let next = entry.next { card(next, title: "Sıradaki maç") }
-                if let last = entry.last { card(last, title: "Son sonuç") }
+                if let next = entry.next { card(next, title: tr("Sıradaki maç")) }
+                if let last = entry.last { card(last, title: tr("Son sonuç")) }
                 if entry.next == nil, entry.last == nil { empty }
             }
             .foregroundStyle(.white)
         default:
             Group {
                 if let match = entry.next ?? entry.last {
-                    card(match, title: entry.next == nil ? "Son sonuç" : "Sıradaki maç")
+                    card(match, title: entry.next == nil ? tr("Son sonuç") : tr("Sıradaki maç"))
                 } else {
                     empty
                 }
@@ -199,15 +199,15 @@ private struct TeamWidgetView: View {
 
     private func when(_ match: SportsMatch) -> String {
         switch match.state(at: entry.date) {
-        case .playing: return "Oynanıyor"
-        case .postponed: return "Ertelendi"
+        case .playing: return tr("Oynanıyor")
+        case .postponed: return tr("Ertelendi")
         case .waiting, .finished: break
         }
         let clock = match.start.formatted(Date.FormatStyle(locale: Self.turkish).hour(.twoDigits(amPM: .omitted)).minute(.twoDigits))
         let calendar = Calendar.current
         let day: String
         if calendar.isDate(match.start, inSameDayAs: entry.date) {
-            day = "Bugün"
+            day = tr("Bugün")
         } else {
             day = match.start.formatted(Date.FormatStyle(locale: Self.turkish).day().month(.abbreviated).weekday(.abbreviated))
         }

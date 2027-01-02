@@ -1,3 +1,4 @@
+import StreamCore
 import AVKit
 import SwiftUI
 
@@ -13,9 +14,9 @@ struct TVOutputSheet: View {
                 airPlay
                 chromecast
             }
-            .navigationTitle("Televizyona gönder")
+            .navigationTitle(tr("Televizyona gönder"))
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { Button("Kapat", systemImage: "xmark") { dismiss() } }
+            .toolbar { Button(tr("Kapat"), systemImage: "xmark") { dismiss() } }
         }
         .presentationDetents([.medium, .large])
         .task { await output.search() }
@@ -27,7 +28,7 @@ struct TVOutputSheet: View {
                 Button { press(in: picker) } label: {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("AirPlay")
-                        Text("Apple TV ve AirPlay destekleyen televizyonlar").font(.caption).foregroundStyle(.secondary)
+                        Text(tr("Apple TV ve AirPlay destekleyen televizyonlar")).font(.caption).foregroundStyle(.secondary)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .contentShape(.rect)
@@ -36,7 +37,7 @@ struct TVOutputSheet: View {
                 RoutePicker(view: picker).frame(width: 44, height: 44)
             }
         } footer: {
-            Text("Televizyona görüntü gelmezse Denetim Merkezi'nden Ekran Yansıtma'yı aç.")
+            Text(tr("Televizyona görüntü gelmezse Denetim Merkezi'nden Ekran Yansıtma'yı aç."))
         }
     }
 
@@ -57,7 +58,7 @@ struct TVOutputSheet: View {
                 .buttonStyle(.plain)
             }
             if output.chosen != nil {
-                Button("Telefona geri al") {
+                Button(tr("Telefona geri al")) {
                     output.choose(nil)
                     dismiss()
                 }
@@ -65,13 +66,13 @@ struct TVOutputSheet: View {
             if output.devices.isEmpty {
                 HStack(spacing: 10) {
                     ProgressView()
-                    Text("Televizyon aranıyor").foregroundStyle(.secondary)
+                    Text(tr("Televizyon aranıyor")).foregroundStyle(.secondary)
                 }
             }
         } header: {
-            Text("Chromecast ve Google TV")
+            Text(tr("Chromecast ve Google TV"))
         } footer: {
-            Text("Televizyon ve telefon aynı Wi-Fi'da olmalı. Yayın sürerken uygulama açık kalmalı.")
+            Text(tr("Televizyon ve telefon aynı Wi-Fi'da olmalı. Yayın sürerken uygulama açık kalmalı."))
         }
     }
 
@@ -110,7 +111,7 @@ struct TVOutputNotice: View {
                 .background(.black.opacity(0.6), in: .capsule)
                 .allowsHitTesting(false)
         } else if let device = output.chosen {
-            Label("\(device.name) cihazında oynuyor", systemImage: "tv")
+            Label(tr("\(device.name) cihazında oynuyor"), systemImage: "tv")
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(.white)
                 .padding(.horizontal, 14)

@@ -194,6 +194,13 @@
 			hasScannedForEncodings = 0;
 			knownRegions = (
 				tr,
+				en,
+				de,
+				es,
+				ru,
+				ar,
+				pt,
+				bg,
 				Base,
 			);
 			mainGroup = A10000000000000000000006;
@@ -312,7 +319,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.0.37;
+				MARKETING_VERSION = 1.0.38;
 				OTHER_LDFLAGS = (
 					"$(inherited)",
 					"-framework",
@@ -388,7 +395,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.0.37;
+				MARKETING_VERSION = 1.0.38;
 				OTHER_LDFLAGS = (
 					"$(inherited)",
 					"-framework",
@@ -460,7 +467,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 1.0.37;
+				MARKETING_VERSION = 1.0.38;
 				PRODUCT_BUNDLE_IDENTIFIER = com.olcayaksoy01.OlcStream.Widget;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
@@ -482,7 +489,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 1.0.37;
+				MARKETING_VERSION = 1.0.38;
 				PRODUCT_BUNDLE_IDENTIFIER = com.olcayaksoy01.OlcStream.Widget;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;

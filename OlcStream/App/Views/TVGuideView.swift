@@ -21,18 +21,18 @@ struct TVGuideView: View {
         }
         .overlay {
             if model.catalog(of: .live) == nil, model.isLoading(.live) {
-                ProgressView("Yükleniyor")
+                ProgressView(tr("Yükleniyor"))
             } else if channels.isEmpty {
                 ContentUnavailableView(
-                    "Kanal yok", systemImage: "tv", description: Text("IPTV hesabını ekle veya başka bir kategori seç."))
+                    tr("Kanal yok"), systemImage: "tv", description: Text(tr("IPTV hesabını ekle veya başka bir kategori seç.")))
             }
         }
-        .navigationTitle("TV rehberi")
+        .navigationTitle(tr("TV rehberi"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            Menu("Kategori", systemImage: "line.3.horizontal.decrease.circle") {
-                Picker("Kategori", selection: Binding(get: { current }, set: { chosen = $0 })) {
-                    if !favorites.isEmpty { Text("Favoriler").tag("") }
+            Menu(tr("Kategori"), systemImage: "line.3.horizontal.decrease.circle") {
+                Picker(tr("Kategori"), selection: Binding(get: { current }, set: { chosen = $0 })) {
+                    if !favorites.isEmpty { Text(tr("Favoriler")).tag("") }
                     ForEach(sections) { Text($0.category.shownName).tag($0.id) }
                 }
             }
@@ -83,7 +83,7 @@ private struct GuideRow: View {
     private func shows(at now: Date) -> some View {
         let left = (programmes ?? []).filter { $0.end > now }
         if left.isEmpty {
-            Text(programmes == nil ? "Yükleniyor" : "Yayın akışı yok")
+            Text(programmes == nil ? tr("Yükleniyor") : tr("Yayın akışı yok"))
                 .font(.footnote)
                 .foregroundStyle(.secondary)
                 .padding(.horizontal)
@@ -118,7 +118,7 @@ private struct ProgrammeCard: View {
         .frame(width: 190, height: 72, alignment: .topLeading)
         .background(Color(.secondarySystemBackground), in: .rect(cornerRadius: 12))
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(isOn ? "Şimdi" : hours), \(programme.title)")
+        .accessibilityLabel("\(isOn ? tr("Şimdi") : hours), \(programme.title)")
     }
 
     private var hours: String {

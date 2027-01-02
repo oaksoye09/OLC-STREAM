@@ -11,7 +11,7 @@ struct CastRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("Oyuncular").font(.headline).accessibilityAddTraits(.isHeader).padding(.horizontal)
+            Text(tr("Oyuncular")).font(.headline).accessibilityAddTraits(.isHeader).padding(.horizontal)
             ScrollView(.horizontal) {
                 HStack(alignment: .top, spacing: 14) {
                     ForEach(names, id: \.self) { name in
@@ -74,22 +74,22 @@ struct ActorView: View {
                 }
                 .frame(maxWidth: .infinity)
                 if !owned.isEmpty {
-                    section("Hesaplarında") { ForEach(owned) { PosterCell(item: $0) } }
+                    section(tr("Hesaplarında")) { ForEach(owned) { PosterCell(item: $0) } }
                 }
                 if !others.isEmpty {
-                    section(owned.isEmpty ? "Film ve dizileri" : "Diğer film ve dizileri") {
+                    section(owned.isEmpty ? tr("Film ve dizileri") : tr("Diğer film ve dizileri")) {
                         ForEach(others) { TitleCard(title: $0) }
                     }
                 }
                 if isLoading {
-                    ProgressView("Film ve dizileri aranıyor").frame(maxWidth: .infinity)
+                    ProgressView(tr("Film ve dizileri aranıyor")).frame(maxWidth: .infinity)
                 } else if owned.isEmpty, others.isEmpty {
-                    Text("Bu oyuncunun başka film veya dizisi bulunamadı.")
+                    Text(tr("Bu oyuncunun başka film veya dizisi bulunamadı."))
                         .multilineTextAlignment(.center)
                         .foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity)
                 }
-                Text(isFromTMDB ? "Kaynak: TMDB, Vikipedi, Wikimedia Commons" : "Kaynak: Vikiveri, Vikipedi, Wikimedia Commons")
+                Text(isFromTMDB ? tr("Kaynak: TMDB, Vikipedi, Wikimedia Commons") : tr("Kaynak: Vikiveri, Vikipedi, Wikimedia Commons"))
                     .font(.caption2).foregroundStyle(.secondary).padding(.horizontal)
             }
             .padding(.vertical)

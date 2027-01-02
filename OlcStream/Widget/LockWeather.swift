@@ -50,20 +50,20 @@ struct LockFact {
             self.init(weather)
         case .feelsLike:
             guard let feels = details?.feelsLike else { return nil }
-            self.init(symbol: "thermometer.medium", text: "Hissedilen \(Self.degrees(feels))", short: Self.degrees(feels), title: weather.summary)
+            self.init(symbol: "thermometer.medium", text: tr("Hissedilen \(Self.degrees(feels))"), short: Self.degrees(feels), title: weather.summary)
         case .rain:
             guard let chance = entry.rain?.chance else { return nil }
-            self.init(symbol: "umbrella.fill", text: "Yağış %\(chance)", short: "%\(chance)", title: "Önümüzdeki 6 saat")
+            self.init(symbol: "umbrella.fill", text: tr("Yağış %\(chance)"), short: "%\(chance)", title: tr("Önümüzdeki 6 saat"))
             dial = Dial(value: Double(chance), range: 0...100)
         case .humidity:
             guard let humidity = details?.humidity else { return nil }
-            self.init(symbol: "humidity.fill", text: "Nem %\(humidity)", short: "%\(humidity)", title: "Nem")
+            self.init(symbol: "humidity.fill", text: tr("Nem %\(humidity)"), short: "%\(humidity)", title: tr("Nem"))
             dial = Dial(value: Double(humidity), range: 0...100)
         case .wind:
             guard let wind = details?.wind ?? weather.wind else { return nil }
             let speed = Int(wind.rounded())
             let side = details?.direction.map { " " + Self.side($0) } ?? ""
-            self.init(symbol: "wind", text: "\(speed) km/sa\(side)", short: "\(speed)", title: "Rüzgâr")
+            self.init(symbol: "wind", text: tr("\(speed) km/sa\(side)"), short: "\(speed)", title: tr("Rüzgâr"))
         case .uv:
             guard let uv = details?.uv else { return nil }
             let value = Int(uv.rounded())
@@ -71,23 +71,23 @@ struct LockFact {
             dial = Dial(value: min(uv, 11), range: 0...11)
         case .sun:
             guard let details, let next = Self.nextSun(details, after: entry.date) else { return nil }
-            let style = Date.FormatStyle(locale: Locale(identifier: "tr_TR"), timeZone: details.timeZone)
+            let style = Date.FormatStyle(locale: AppLanguage.locale, timeZone: details.timeZone)
             let clock = next.date.formatted(style.hour(.twoDigits(amPM: .omitted)).minute(.twoDigits))
-            let name = next.isRise ? "Gün doğumu" : "Gün batımı"
-            self.init(symbol: next.isRise ? "sunrise.fill" : "sunset.fill", text: "\(name) \(clock)", short: clock, title: "Güneş")
+            let name = next.isRise ? tr("Gün doğumu") : tr("Gün batımı")
+            self.init(symbol: next.isRise ? "sunrise.fill" : "sunset.fill", text: "\(name) \(clock)", short: clock, title: tr("Güneş"))
         case .moon:
             let moon = MoonPhase(at: entry.date)
-            self.init(symbol: moon.symbol, text: moon.title, short: "%\(MoonPhase.light(at: entry.date))", title: "Ay")
+            self.init(symbol: moon.symbol, text: moon.title, short: "%\(MoonPhase.light(at: entry.date))", title: tr("Ay"))
         case .air:
             guard let value = details?.airQuality, let level = details?.airQualityLevel else { return nil }
-            self.init(symbol: "aqi.medium", text: "Hava \(value) \(level)", short: "\(value)", title: "Hava kalitesi")
+            self.init(symbol: "aqi.medium", text: tr("Hava \(value) \(level)"), short: "\(value)", title: tr("Hava kalitesi"))
             dial = Dial(value: Double(min(value, 100)), range: 0...100)
         }
     }
 
     init(_ weather: Weather) {
         self.init(
-            symbol: weather.symbol, text: "\(weather.temperatureText) \(weather.summary)", short: weather.temperatureText, title: "Şimdi")
+            symbol: weather.symbol, text: "\(weather.temperatureText) \(weather.summary)", short: weather.temperatureText, title: tr("Şimdi"))
     }
 
     private init(symbol: String, text: String, short: String, title: String) {
@@ -123,7 +123,7 @@ struct LockCircle: View {
     var body: some View {
         content
             .accessibilityElement()
-            .accessibilityLabel(fact?.text ?? "Hava")
+            .accessibilityLabel(fact?.text ?? tr("Hava"))
     }
 
     @ViewBuilder
@@ -177,8 +177,8 @@ struct NowTemperatureWidget: Widget {
                 .containerBackground(.clear, for: .widget)
                 .widgetURL(URL(string: "olcstream://sayfa/hava"))
         }
-        .configurationDisplayName("Şimdiki sıcaklık")
-        .description("En yüksek ve en düşük yazmadan, yalnızca şimdiki sıcaklık.")
+        .configurationDisplayName(tr("Şimdiki sıcaklık"))
+        .description(tr("En yüksek ve en düşük yazmadan, yalnızca şimdiki sıcaklık."))
         .supportedFamilies([.accessoryRectangular, .accessoryInline, .accessoryCircular])
     }
 }

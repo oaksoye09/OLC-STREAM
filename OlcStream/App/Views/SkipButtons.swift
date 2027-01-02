@@ -13,7 +13,7 @@ struct RecapCard: View {
             Button { hide() } label: {
                 VStack(alignment: .leading, spacing: 6) {
                     HStack {
-                        Text("Önceki bölümlerde").font(.headline)
+                        Text(tr("Önceki bölümlerde")).font(.headline)
                         Spacer()
                         Image(systemName: "xmark").font(.footnote.weight(.semibold))
                     }
@@ -28,7 +28,7 @@ struct RecapCard: View {
                 .contentShape(.rect)
             }
             .buttonStyle(.plain)
-            .accessibilityHint("Kapatır")
+            .accessibilityHint(tr("Kapatır"))
             .transition(.opacity)
             .task {
                 try? await Task.sleep(for: .seconds(12))
@@ -66,7 +66,7 @@ struct SkipButtons: View {
             // Kısa videoda düğme baştan beri durmasın.
             let isEnding = length > 5 * 60 && length - time < Self.lastSeconds
             if let playNext, showsNext, isEnding || span?.kind == .credits {
-                label("Sonraki bölüm", "forward.end.fill", action: playNext)
+                label(tr("Sonraki bölüm"), "forward.end.fill", action: playNext)
             } else if let span {
                 label(Self.title(of: span.kind), "forward.fill") { seek(min(span.end, length)) }
             }
@@ -86,9 +86,9 @@ struct SkipButtons: View {
 
     private static func title(of kind: SkipSpan.Kind) -> String {
         switch kind {
-        case .intro: "Jeneriği atla"
-        case .recap: "Özeti atla"
-        case .credits: "Kapanışı atla"
+        case .intro: tr("Jeneriği atla")
+        case .recap: tr("Özeti atla")
+        case .credits: tr("Kapanışı atla")
         }
     }
 }

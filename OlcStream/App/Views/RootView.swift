@@ -143,9 +143,9 @@ extension RootView {
 extension MediaKind {
     var title: String {
         switch self {
-        case .live: "Canlı"
-        case .movie: "Film"
-        case .series: "Dizi"
+        case .live: tr("Canlı")
+        case .movie: tr("Film")
+        case .series: tr("Dizi")
         }
     }
 

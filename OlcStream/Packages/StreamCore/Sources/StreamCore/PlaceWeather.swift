@@ -54,9 +54,9 @@ extension WeatherDetails {
     public var feelsReason: String? {
         guard let feelsLike, let temperature = hours.first?.weather.temperature else { return nil }
         let difference = feelsLike - temperature
-        if difference <= -2 { return (wind ?? 0) >= 10 ? "Rüzgâr daha serin hissettiriyor" : "Olduğundan serin hissettiriyor" }
-        if difference >= 2 { return (humidity ?? 0) >= 60 ? "Nem daha sıcak hissettiriyor" : "Olduğundan sıcak hissettiriyor" }
-        return "Gerçek sıcaklığa yakın"
+        if difference <= -2 { return (wind ?? 0) >= 10 ? tr("Rüzgâr daha serin hissettiriyor") : tr("Olduğundan serin hissettiriyor") }
+        if difference >= 2 { return (humidity ?? 0) >= 60 ? tr("Nem daha sıcak hissettiriyor") : tr("Olduğundan sıcak hissettiriyor") }
+        return tr("Gerçek sıcaklığa yakın")
     }
 }
 

@@ -31,7 +31,7 @@ final class OnlineSubtitles {
 
     func find(imdbID: String?, episode: WatchProgress.EpisodeMark?) async {
         guard let imdbID, imdbID.hasPrefix("tt") else {
-            state = .unavailable("Bu içeriğin hangi film veya dizi olduğu bulunamadı.")
+            state = .unavailable(tr("Bu içeriğin hangi film veya dizi olduğu bulunamadı."))
             return
         }
         state = .loading
@@ -39,7 +39,7 @@ final class OnlineSubtitles {
             let found = try await directory.options(imdbID: imdbID, episode: episode)
             guard !Task.isCancelled else { return }
             options = found
-            state = found.isEmpty ? .unavailable("Altyazı bulunamadı.") : .ready
+            state = found.isEmpty ? .unavailable(tr("Altyazı bulunamadı.")) : .ready
         } catch {
             guard !Task.isCancelled else { return }
             state = .unavailable(error.userMessage)
@@ -63,7 +63,7 @@ final class OnlineSubtitles {
         } catch {
             guard current == request else { return }
             selected = nil
-            state = .unavailable("Altyazı indirilemedi. Başka birini dene.")
+            state = .unavailable(tr("Altyazı indirilemedi. Başka birini dene."))
         }
     }
 
@@ -95,10 +95,10 @@ final class OnlineSubtitles {
 extension SubtitleOption {
     static func languageName(_ code: String) -> String {
         switch code {
-        case "pob": return "Portekizce (Brezilya)"
-        case "zht": return "Çince (geleneksel)"
+        case "pob": return tr("Portekizce (Brezilya)")
+        case "zht": return tr("Çince (geleneksel)")
         default:
-            let turkish = Locale(identifier: "tr_TR")
+            let turkish = AppLanguage.locale
             guard let name = turkish.localizedString(forLanguageCode: code), name != code else { return code.uppercased() }
             return name.prefix(1).uppercased(with: turkish) + name.dropFirst()
         }

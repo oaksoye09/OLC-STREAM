@@ -1,4 +1,5 @@
 import Foundation
+import StreamCore
 
 /// Canlı TV ayarlarının saklandığı anahtarlar ve varsayılanları.
 enum LiveSettings {
@@ -54,7 +55,7 @@ enum PlayerButtonPlace: String, CaseIterable, Identifiable {
 
     var id: Self { self }
 
-    var name: String { self == .screen ? "Ekranda" : "Bilgi Barında" }
+    var name: String { self == .screen ? tr("Ekranda") : tr("Bilgi Barında") }
 }
 
 /// Yayının ne kadar biriktirilip oynatılacağı. Çok biriktirmek geç açar ama az dondurur.
@@ -68,10 +69,10 @@ enum PlaybackStability: String, CaseIterable, Identifiable {
 
     var name: String {
         switch self {
-        case .low: "Düşük gecikme"
-        case .normal: "Normal"
-        case .high: "Yüksek"
-        case .highest: "En yüksek"
+        case .low: tr("Düşük gecikme")
+        case .normal: tr("Normal")
+        case .high: tr("Yüksek")
+        case .highest: tr("En yüksek")
         }
     }
 
@@ -104,11 +105,11 @@ enum LiveOpening: String, CaseIterable, Identifiable {
 
     var name: String {
         switch self {
-        case .home: "Ana ekran"
-        case .lastCategory: "Son kategori"
-        case .firstCategory: "İlk kategori"
-        case .lastChannel: "Son izlenen kanal"
-        case .favorites: "Favori kanallar"
+        case .home: tr("Ana ekran")
+        case .lastCategory: tr("Son kategori")
+        case .firstCategory: tr("İlk kategori")
+        case .lastChannel: tr("Son izlenen kanal")
+        case .favorites: tr("Favori kanallar")
         }
     }
 }
@@ -122,7 +123,7 @@ enum LiveFormat: String, CaseIterable, Identifiable {
 
     var name: String {
         switch self {
-        case .transportStream: "MPEG-TS (.ts) — Varsayılan"
+        case .transportStream: tr("MPEG-TS (.ts) — Varsayılan")
         case .hls: "HLS (.m3u8)"
         }
     }
@@ -138,9 +139,9 @@ enum VideoDecoder: String, CaseIterable, Identifiable {
 
     var name: String {
         switch self {
-        case .automatic: "Otomatik (Önerilen)"
-        case .hardware: "Donanım (VideoToolbox)"
-        case .software: "Yazılım (FFmpeg)"
+        case .automatic: tr("Otomatik (Önerilen)")
+        case .hardware: tr("Donanım (VideoToolbox)")
+        case .software: tr("Yazılım (FFmpeg)")
         }
     }
 
@@ -163,10 +164,10 @@ enum Deinterlacing: String, CaseIterable, Identifiable {
 
     var name: String {
         switch self {
-        case .off: "Kapalı"
-        case .automatic: "Otomatik (yalnızca interlaced yayında)"
-        case .yadif: "Yadif (Yüksek Kalite, 2x)"
-        case .standard: "Standart (Hafif)"
+        case .off: tr("Kapalı")
+        case .automatic: tr("Otomatik (yalnızca interlaced yayında)")
+        case .yadif: tr("Yadif (Yüksek Kalite, 2x)")
+        case .standard: tr("Standart (Hafif)")
         }
     }
 

@@ -1,3 +1,4 @@
+import StreamCore
 import SwiftUI
 import UIKit
 
@@ -9,13 +10,13 @@ struct AccessibilitySettingsView: View {
     var body: some View {
         List {
             Section {
-                LabeledContent("VoiceOver", value: isSpeaking ? "Açık" : "Kapalı")
-                Toggle("VoiceOver'da oynatıcı düğmelerini hep göster", isOn: $keepsControls)
+                LabeledContent("VoiceOver", value: isSpeaking ? tr("Açık") : tr("Kapalı"))
+                Toggle(tr("VoiceOver'da oynatıcı düğmelerini hep göster"), isOn: $keepsControls)
             } footer: {
-                Text("VoiceOver'ı iPhone'un Ayarlar > Erişilebilirlik bölümünden açıp kapatabilirsin. Bu seçenek açıkken oynatıcının düğmeleri kendiliğinden gizlenmez.")
+                Text(tr("VoiceOver'ı iPhone'un Ayarlar > Erişilebilirlik bölümünden açıp kapatabilirsin. Bu seçenek açıkken oynatıcının düğmeleri kendiliğinden gizlenmez."))
             }
         }
-        .navigationTitle("Erişilebilirlik")
+        .navigationTitle(tr("Erişilebilirlik"))
         .navigationBarTitleDisplayMode(.inline)
     }
 }

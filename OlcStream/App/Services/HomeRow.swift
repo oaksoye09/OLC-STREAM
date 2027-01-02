@@ -105,26 +105,26 @@ enum HomeRow: Hashable, Identifiable {
 extension HomeRow.Standard {
     var title: String {
         switch self {
-        case .featured: "Ne izlemeli?"
-        case .platforms: "Platformlar"
-        case .continuing: "İzlemeye devam et"
-        case .favoriteChannels: "Favori kanallar"
-        case .favoriteMovies: "Favori filmler"
-        case .favoriteSeries: "Favori diziler"
-        case .newestMovies: "Yeni eklenen filmler"
-        case .newestSeries: "Yeni eklenen diziler"
-        case .newestEpisodes: "Yeni eklenen bölümler"
-        case .genres: "Film türleri"
-        case .recentChannels: "Son izlenen kanallar"
-        case .popular: "Popüler"
-        case .moviesOfToday: "Bugünün popüler filmleri"
-        case .seriesOfToday: "Bugünün popüler dizileri"
-        case .smartLists: "Akıllı listeler"
-        case .wishes: "Beklediklerin"
-        case .reminders: "Hatırlatıcılar"
-        case .recentRadios: "Son dinlenen radyolar"
-        case .favoriteRadios: "Favori radyolar"
-        case .accounts: "Hesap durumu"
+        case .featured: tr("Ne izlemeli?")
+        case .platforms: tr("Platformlar")
+        case .continuing: tr("İzlemeye devam et")
+        case .favoriteChannels: tr("Favori kanallar")
+        case .favoriteMovies: tr("Favori filmler")
+        case .favoriteSeries: tr("Favori diziler")
+        case .newestMovies: tr("Yeni eklenen filmler")
+        case .newestSeries: tr("Yeni eklenen diziler")
+        case .newestEpisodes: tr("Yeni eklenen bölümler")
+        case .genres: tr("Film türleri")
+        case .recentChannels: tr("Son izlenen kanallar")
+        case .popular: tr("Popüler")
+        case .moviesOfToday: tr("Bugünün popüler filmleri")
+        case .seriesOfToday: tr("Bugünün popüler dizileri")
+        case .smartLists: tr("Akıllı listeler")
+        case .wishes: tr("Beklediklerin")
+        case .reminders: tr("Hatırlatıcılar")
+        case .recentRadios: tr("Son dinlenen radyolar")
+        case .favoriteRadios: tr("Favori radyolar")
+        case .accounts: tr("Hesap durumu")
         }
     }
 
@@ -150,15 +150,15 @@ extension HomeRow.Standard {
 
     var note: String? {
         switch self {
-        case .continuing: "Yarım kalan filmler ve dizilerin sıradaki bölümü"
-        case .recentChannels: "Son 10 kanal, üstündeki çarpıyla silinir"
-        case .popular: "Şu an çok izlenenlerden hesabında bulunanlar"
-        case .moviesOfToday, .seriesOfToday: "Hesabında olmayanlar da görünür, olan oradan açılır"
-        case .smartLists: "Film ve Dizi'de kurduğun listeler"
-        case .wishes: "Gelince haber verilmesini istediğin film ve diziler"
-        case .reminders: "Kurduğun program hatırlatmaları"
-        case .recentRadios, .favoriteRadios: "Dokununca çalmaya başlar. Hesabındaki radyolar burada görünmez."
-        case .accounts: "Bitiş tarihi, kalan gün ve izleyen cihaz sayısı"
+        case .continuing: tr("Yarım kalan filmler ve dizilerin sıradaki bölümü")
+        case .recentChannels: tr("Son 10 kanal, üstündeki çarpıyla silinir")
+        case .popular: tr("Şu an çok izlenenlerden hesabında bulunanlar")
+        case .moviesOfToday, .seriesOfToday: tr("Hesabında olmayanlar da görünür, olan oradan açılır")
+        case .smartLists: tr("Film ve Dizi'de kurduğun listeler")
+        case .wishes: tr("Gelince haber verilmesini istediğin film ve diziler")
+        case .reminders: tr("Kurduğun program hatırlatmaları")
+        case .recentRadios, .favoriteRadios: tr("Dokununca çalmaya başlar. Hesabındaki radyolar burada görünmez.")
+        case .accounts: tr("Bitiş tarihi, kalan gün ve izleyen cihaz sayısı")
         default: nil
         }
     }

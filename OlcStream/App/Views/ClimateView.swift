@@ -40,12 +40,12 @@ struct ClimateView: View {
     @State private var otherFailed = false
     @State private var showsPicker = false
 
-    private var name: String { model.place?.name ?? model.city ?? "Bulunduğun yer" }
+    private var name: String { model.place?.name ?? model.city ?? tr("Bulunduğun yer") }
 
     var body: some View {
         VStack(spacing: 18) {
-            Picker("Bilgi", selection: $measure) {
-                ForEach(Measure.allCases) { Text($0.rawValue).tag($0) }
+            Picker(tr("Bilgi"), selection: $measure) {
+                ForEach(Measure.allCases) { Text($0.shownValue).tag($0) }
             }
             .pickerStyle(.segmented)
             Group {
@@ -54,16 +54,16 @@ struct ClimateView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .padding()
-        .navigationTitle("Aylık ortalamalar")
+        .navigationTitle(tr("Aylık ortalamalar"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             if other != nil {
                 ToolbarItem(placement: .topBarLeading) {
-                    Button("Karşılaştırmayı bitir", systemImage: "xmark") { other = nil }
+                    Button(tr("Karşılaştırmayı bitir"), systemImage: "xmark") { other = nil }
                 }
             }
             ToolbarItem(placement: .topBarTrailing) {
-                Button("Başka şehirle karşılaştır", systemImage: "arrow.left.arrow.right") { showsPicker = true }
+                Button(tr("Başka şehirle karşılaştır"), systemImage: "arrow.left.arrow.right") { showsPicker = true }
             }
         }
         .sheet(isPresented: $showsPicker) { ClimatePlacePicker(current: name) { other = $0 } }
@@ -88,9 +88,9 @@ struct ClimateView: View {
                 ], measure: measure, thisMonth: thisMonth, today: today)
         } else if failed || otherFailed {
             ContentUnavailableView {
-                Label("Ortalamalar alınamadı", systemImage: "chart.bar")
+                Label(tr("Ortalamalar alınamadı"), systemImage: "chart.bar")
             } actions: {
-                Button("Yeniden dene") {
+                Button(tr("Yeniden dene")) {
                     Task {
                         if climate == nil { await load() }
                         await loadOther()
@@ -110,9 +110,9 @@ struct ClimateView: View {
             if measure == .temperature { temperatures(climate.months) } else { rain(climate.months) }
         } else if failed {
             ContentUnavailableView {
-                Label("Ortalamalar alınamadı", systemImage: "chart.bar")
+                Label(tr("Ortalamalar alınamadı"), systemImage: "chart.bar")
             } actions: {
-                Button("Yeniden dene") { Task { await load() } }
+                Button(tr("Yeniden dene")) { Task { await load() } }
             }
         } else {
             ProgressView()
@@ -122,7 +122,7 @@ struct ClimateView: View {
     private func temperatures(_ months: [Climate.Month]) -> some View {
         Chart {
             ForEach(months) { month in
-                LineMark(x: .value("Ay", month.month), y: .value("Derece", month.high), series: .value("Çizgi", "En yüksek"))
+                LineMark(x: .value("Ay", month.month), y: .value("Derece", month.high), series: .value("Çizgi", tr("En yüksek")))
                     .foregroundStyle(Self.warm)
                     .interpolationMethod(.monotone)
                 PointMark(x: .value("Ay", month.month), y: .value("Derece", month.high))
@@ -130,7 +130,7 @@ struct ClimateView: View {
                     .annotation(position: .top, spacing: 4) { degrees(month.high, month).foregroundStyle(Self.warm) }
             }
             ForEach(months) { month in
-                LineMark(x: .value("Ay", month.month), y: .value("Derece", month.low), series: .value("Çizgi", "En düşük"))
+                LineMark(x: .value("Ay", month.month), y: .value("Derece", month.low), series: .value("Çizgi", tr("En düşük")))
                     .foregroundStyle(.gray)
                     .interpolationMethod(.monotone)
                 PointMark(x: .value("Ay", month.month), y: .value("Derece", month.low))
@@ -166,8 +166,8 @@ struct ClimateView: View {
             .chartXAxis { Self.monthAxis(thisMonth) }
             .chartXSelection(value: $selectedMonth)
             Label(
-                chosen.map { "\(Self.calendar.standaloneMonthSymbols[$0.month - 1]): \(Int($0.rain.rounded())) mm" }
-                    ?? "Yılda \(Int(total.rounded())) mm", systemImage: "drop.fill"
+                chosen.map { tr("\(Self.calendar.standaloneMonthSymbols[$0.month - 1]): \(Int($0.rain.rounded())) mm") }
+                    ?? tr("Yılda \(Int(total.rounded())) mm"), systemImage: "drop.fill"
             )
             .font(.subheadline.weight(.semibold))
             .foregroundStyle(Self.cool)
@@ -188,10 +188,10 @@ struct ClimateView: View {
                         .foregroundStyle(Self.warm.opacity(0.25))
                 }
                 ForEach(sun) { day in
-                    LineMark(x: .value("Gün", day.day), y: .value("Saat", day.rise), series: .value("Çizgi", "Doğuş")).foregroundStyle(Self.warm)
+                    LineMark(x: .value("Gün", day.day), y: .value("Saat", day.rise), series: .value("Çizgi", tr("Doğuş"))).foregroundStyle(Self.warm)
                 }
                 ForEach(sun) { day in
-                    LineMark(x: .value("Gün", day.day), y: .value("Saat", day.set), series: .value("Çizgi", "Batış")).foregroundStyle(.orange)
+                    LineMark(x: .value("Gün", day.day), y: .value("Saat", day.set), series: .value("Çizgi", tr("Batış"))).foregroundStyle(.orange)
                 }
                 if let chosen {
                     RuleMark(x: .value("Gün", chosen.day)).foregroundStyle(.gray).lineStyle(StrokeStyle(lineWidth: 1))
@@ -213,7 +213,7 @@ struct ClimateView: View {
                 }
                 .font(.subheadline.weight(.semibold).monospacedDigit())
             } else {
-                Text("Burada güneşin doğup battığı saat hesaplanamadı.").font(.footnote).foregroundStyle(.secondary)
+                Text(tr("Burada güneşin doğup battığı saat hesaplanamadı.")).font(.footnote).foregroundStyle(.secondary)
             }
         }
     }
@@ -245,7 +245,7 @@ struct ClimateView: View {
 
     static let calendar: Calendar = {
         var calendar = Calendar(identifier: .gregorian)
-        calendar.locale = Locale(identifier: "tr_TR")
+        calendar.locale = AppLanguage.locale
         return calendar
     }()
 
@@ -257,7 +257,7 @@ struct ClimateView: View {
         return calendar
     }
 
-    private var style: Date.FormatStyle { Date.FormatStyle(locale: Locale(identifier: "tr_TR"), timeZone: timeZone) }
+    private var style: Date.FormatStyle { Date.FormatStyle(locale: AppLanguage.locale, timeZone: timeZone) }
     private var thisMonth: Int { placeCalendar.component(.month, from: .now) }
     private var today: Int { placeCalendar.ordinality(of: .day, in: .year, for: .now) ?? 1 }
 
@@ -268,7 +268,7 @@ struct ClimateView: View {
 
     static func length(_ hours: Double) -> String {
         let minutes = Int((hours * 60).rounded())
-        return "\(minutes / 60) sa \(minutes % 60) dk"
+        return tr("\(minutes / 60) sa \(minutes % 60) dk")
     }
 
     /// Yılın her üç gününde bir, ayrıca bugün.

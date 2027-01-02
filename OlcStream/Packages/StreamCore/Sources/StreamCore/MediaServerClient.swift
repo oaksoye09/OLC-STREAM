@@ -80,10 +80,10 @@ public struct MediaServerClient: Sendable {
         for view in wanted {
             let records = try await allItems(in: view.Id, type: kind == .movie ? "Movie" : "Series")
             guard !records.isEmpty else { continue }
-            filled.append(MediaCategory(id: view.Id, name: view.Name ?? "Kitaplık"))
+            filled.append(MediaCategory(id: view.Id, name: view.Name ?? tr("Kitaplık")))
             items += records.map { record in
                 MediaItem(
-                    id: "\(kind.rawValue)-\(record.Id)", kind: kind, name: record.Name ?? "Adsız içerik", artworkURL: picture(of: record.Id),
+                    id: "\(kind.rawValue)-\(record.Id)", kind: kind, name: record.Name ?? tr("Adsız içerik"), artworkURL: picture(of: record.Id),
                     categoryID: view.Id, genres: (record.Genres ?? []).flatMap(Genre.all(in:)).uniqued, addonID: record.Id,
                     addedAt: record.added)
             }
@@ -123,7 +123,7 @@ public struct MediaServerClient: Sendable {
                 episodes: bySeason[season, default: []].map { record in
                     number += 1
                     return Episode(
-                        id: number, number: record.IndexNumber ?? 0, title: record.Name ?? "Bölüm", fileExtension: "",
+                        id: number, number: record.IndexNumber ?? 0, title: record.Name ?? tr("Bölüm"), fileExtension: "",
                         duration: record.durationText, addonID: record.Id, season: season, plot: record.Overview)
                 })
         }
@@ -157,7 +157,7 @@ public struct MediaServerClient: Sendable {
                 ("PlaySessionId", UUID().uuidString), ("VideoCodec", "h264"), ("AudioCodec", "aac,ac3,eac3"), ("VideoBitrate", "12000000"),
                 ("AudioBitrate", "384000"), ("SegmentContainer", "ts"), ("TranscodingMaxAudioChannels", "6"),
             ]).urlQuery
-        return [("Özgün dosya", original), ("Sunucuda dönüştürülmüş", converted)].compactMap { name, path in
+        return [(tr("Özgün dosya"), original), (tr("Sunucuda dönüştürülmüş"), converted)].compactMap { name, path in
             URL(webAddress: access.server.absoluteString + path).map { StreamChoice(name: name, url: $0) }
         }
     }
@@ -233,7 +233,7 @@ public struct MediaServerClient: Sendable {
         let MediaSources: LossyList<Media>?
 
         var genreText: String? { Genres.flatMap { $0.isEmpty ? nil : $0.joined(separator: ", ") } }
-        var durationText: String? { RunTimeTicks.map { "\(max($0 / 600_000_000, 1)) dk" } }
+        var durationText: String? { RunTimeTicks.map { tr("\(max($0 / 600_000_000, 1)) dk") } }
         var castText: String? {
             let names = (People?.elements ?? []).filter { $0.Type == "Actor" }.compactMap(\.Name)
             return names.isEmpty ? nil : names.prefix(12).joined(separator: ", ")

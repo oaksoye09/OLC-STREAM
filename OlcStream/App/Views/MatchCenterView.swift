@@ -36,8 +36,8 @@ struct MatchCenterView: View {
         List {
             Section { MatchScore(match: match, center: center.center) }
             Section {
-                Picker("Bölüm", selection: $part) {
-                    ForEach(Part.allCases) { Text($0.rawValue).tag($0) }
+                Picker(tr("Bölüm"), selection: $part) {
+                    ForEach(Part.allCases) { Text($0.shownValue).tag($0) }
                 }
                 .pickerStyle(.segmented)
                 .listRowBackground(Color.clear)
@@ -56,7 +56,7 @@ struct MatchCenterView: View {
         }
         .refreshable { await center.refresh(key: key) }
         // Kesin bilinen kanal kendiliğinden açılır, olası kanalı kullanıcı seçer.
-        .playsChannelsHere(title: "Maç merkezi", first: match.state() == .playing ? certain.first : nil)
+        .playsChannelsHere(title: tr("Maç merkezi"), first: match.state() == .playing ? certain.first : nil)
         .task(id: "\(key)\(scenePhase == .active)") {
             if scenePhase == .active { await center.follow(key: key) }
         }
@@ -71,9 +71,9 @@ struct MatchCenterView: View {
 
     private var missingKey: some View {
         Section {
-            NavigationLink("Ücretsiz anahtar ekle", value: SportsPage.settings)
+            NavigationLink(tr("Ücretsiz anahtar ekle"), value: SportsPage.settings)
         } footer: {
-            Text("Canlı skor, istatistik, tablo ve kadrolar Highlightly'den gelir. Ücretsiz anahtarını bir kez eklemen yeterli.")
+            Text(tr("Canlı skor, istatistik, tablo ve kadrolar Highlightly'den gelir. Ücretsiz anahtarını bir kez eklemen yeterli."))
         }
     }
 
@@ -93,13 +93,13 @@ struct MatchCenterView: View {
     @ViewBuilder private var statistics: some View {
         let list = center.center?.statistics ?? []
         Section {
-            if list.isEmpty { Text("Henüz istatistik yok.").foregroundStyle(.secondary) }
+            if list.isEmpty { Text(tr("Henüz istatistik yok.")).foregroundStyle(.secondary) }
             ForEach(list) { StatisticRow(statistic: $0) }
         }
         events
         let next = sports.matches(in: match.leagueID).filter { $0.state() == .waiting && $0.id != match.id }.prefix(6)
         if !next.isEmpty {
-            Section("Sıradaki") { ForEach(Array(next)) { NextMatchRow(match: $0) } }
+            Section(tr("Sıradaki")) { ForEach(Array(next)) { NextMatchRow(match: $0) } }
         }
     }
 
@@ -108,21 +108,21 @@ struct MatchCenterView: View {
         Section {
             ForEach(list) { DayMatchRow(match: $0, isCurrent: $0.id == match.id) }
         } footer: {
-            Text("Spor ayarlarında seçtiğin liglerin o günkü maçları.")
+            Text(tr("Spor ayarlarında seçtiğin liglerin o günkü maçları."))
         }
     }
 
     @ViewBuilder private var events: some View {
         let list = center.center?.events ?? []
-        Section("Olay akışı") {
-            if list.isEmpty { Text("Henüz gol, kart veya değişiklik yok.").foregroundStyle(.secondary) }
+        Section(tr("Olay akışı")) {
+            if list.isEmpty { Text(tr("Henüz gol, kart veya değişiklik yok.")).foregroundStyle(.secondary) }
             ForEach(list.reversed()) { EventRow(event: $0) }
         }
     }
 
     @ViewBuilder private var table: some View {
         if let tables = center.tables {
-            if tables.isEmpty { Section { Text("Bu turnuvanın puan tablosu yok.").foregroundStyle(.secondary) } }
+            if tables.isEmpty { Section { Text(tr("Bu turnuvanın puan tablosu yok.")).foregroundStyle(.secondary) } }
             ForEach(tables) { table in
                 Section(table.name) {
                     ForEach(table.rows) { row in
@@ -137,7 +137,7 @@ struct MatchCenterView: View {
 
     @ViewBuilder private var lineups: some View {
         if center.lineups.isEmpty {
-            Section { Text("Kadrolar maça yaklaşık bir saat kala açıklanır.").foregroundStyle(.secondary) }
+            Section { Text(tr("Kadrolar maça yaklaşık bir saat kala açıklanır.")).foregroundStyle(.secondary) }
         }
         ForEach(center.lineups, id: \.team) { lineup in
             Section(lineup.formation.isEmpty ? lineup.team : "\(lineup.team) (\(lineup.formation))") {
@@ -147,7 +147,7 @@ struct MatchCenterView: View {
                     ForEach(lineup.starters, id: \.self) { PlayerRow(player: $0) }
                 }
                 if !lineup.substitutes.isEmpty {
-                    DisclosureGroup("Yedekler") { ForEach(lineup.substitutes, id: \.self) { PlayerRow(player: $0) } }
+                    DisclosureGroup(tr("Yedekler")) { ForEach(lineup.substitutes, id: \.self) { PlayerRow(player: $0) } }
                 }
             }
         }
@@ -163,7 +163,7 @@ private struct MatchScore: View {
     private var state: String {
         guard let center else { return MatchText.when(match) }
         let name = Self.states[center.state] ?? center.state
-        if let penalties = center.penalties, !penalties.isEmpty { return "\(name) · Penaltılar \(penalties)" }
+        if let penalties = center.penalties, !penalties.isEmpty { return tr("\(name) · Penaltılar \(penalties)") }
         if let minute = center.minute, !center.isOver, center.state != "Half time" { return "\(name) · \(minute)'" }
         return name
     }
@@ -191,11 +191,11 @@ private struct MatchScore: View {
     }
 
     private static let states = [
-        "Not started": "Başlamadı", "To be announced": "Saati belli değil", "First half": "İlk yarı", "Second half": "İkinci yarı",
-        "Half time": "Devre arası", "Extra time": "Uzatmalar", "Break time": "Ara", "Penalties": "Penaltılar", "Finished": "Bitti",
-        "Finished after penalties": "Penaltılarla bitti", "Finished after extra time": "Uzatmada bitti", "Postponed": "Ertelendi",
-        "Suspended": "Durduruldu", "Interrupted": "Durduruldu", "Cancelled": "İptal edildi", "Abandoned": "Yarıda kaldı",
-        "Awarded": "Hükmen", "In progress": "Oynanıyor", "Unknown": "",
+        "Not started": tr("Başlamadı"), "To be announced": tr("Saati belli değil"), "First half": tr("İlk yarı"), "Second half": tr("İkinci yarı"),
+        "Half time": tr("Devre arası"), "Extra time": tr("Uzatmalar"), "Break time": tr("Ara"), "Penalties": tr("Penaltılar"), "Finished": tr("Bitti"),
+        "Finished after penalties": tr("Penaltılarla bitti"), "Finished after extra time": tr("Uzatmada bitti"), "Postponed": tr("Ertelendi"),
+        "Suspended": tr("Durduruldu"), "Interrupted": tr("Durduruldu"), "Cancelled": tr("İptal edildi"), "Abandoned": tr("Yarıda kaldı"),
+        "Awarded": tr("Hükmen"), "In progress": tr("Oynanıyor"), "Unknown": "",
     ]
 }
 
@@ -231,14 +231,14 @@ private struct StatisticRow: View {
     }
 
     private static let names = [
-        "possession": "Topla oynama", "ball possession": "Topla oynama", "total shots": "Şut", "shots total": "Şut", "shots": "Şut",
-        "shots on target": "İsabetli şut", "shots off target": "İsabetsiz şut", "blocked shots": "Engellenen şut",
-        "shots accuracy": "Şut isabeti", "shots within penalty area": "Ceza sahası içinden şut",
-        "shots outside penalty area": "Ceza sahası dışından şut", "corners": "Korner", "corner kicks": "Korner", "offsides": "Ofsayt",
-        "fouls": "Faul", "yellow cards": "Sarı kart", "red cards": "Kırmızı kart", "goalkeeper saves": "Kurtarış", "saves": "Kurtarış",
-        "total passes": "Pas", "passes total": "Pas", "successful passes": "İsabetli pas", "passes accuracy": "Pas isabeti",
-        "pass accuracy": "Pas isabeti", "expected goals": "Gol beklentisi", "big chances": "Net pozisyon", "free kicks": "Serbest vuruş",
-        "throw-ins": "Taç", "goal kicks": "Aut", "crosses": "Orta", "tackles": "Top kapma", "interceptions": "Pas arası",
+        "possession": tr("Topla oynama"), "ball possession": tr("Topla oynama"), "total shots": tr("Şut"), "shots total": tr("Şut"), "shots": tr("Şut"),
+        "shots on target": tr("İsabetli şut"), "shots off target": tr("İsabetsiz şut"), "blocked shots": tr("Engellenen şut"),
+        "shots accuracy": tr("Şut isabeti"), "shots within penalty area": tr("Ceza sahası içinden şut"),
+        "shots outside penalty area": tr("Ceza sahası dışından şut"), "corners": tr("Korner"), "corner kicks": tr("Korner"), "offsides": tr("Ofsayt"),
+        "fouls": tr("Faul"), "yellow cards": tr("Sarı kart"), "red cards": tr("Kırmızı kart"), "goalkeeper saves": tr("Kurtarış"), "saves": tr("Kurtarış"),
+        "total passes": tr("Pas"), "passes total": tr("Pas"), "successful passes": tr("İsabetli pas"), "passes accuracy": tr("Pas isabeti"),
+        "pass accuracy": tr("Pas isabeti"), "expected goals": tr("Gol beklentisi"), "big chances": tr("Net pozisyon"), "free kicks": tr("Serbest vuruş"),
+        "throw-ins": tr("Taç"), "goal kicks": tr("Aut"), "crosses": tr("Orta"), "tackles": tr("Top kapma"), "interceptions": tr("Pas arası"),
     ]
 }
 
@@ -263,14 +263,14 @@ private struct EventRow: View {
 
     private var detail: String {
         guard let other = event.other else { return name }
-        return event.kind == "Substitution" ? "\(name) · \(other)" : "\(name) · Asist: \(other)"
+        return event.kind == "Substitution" ? "\(name) · \(other)" : tr("\(name) · Asist: \(other)")
     }
 
     private static let names = [
-        "Goal": "Gol", "Own Goal": "Kendi kalesine", "Penalty": "Penaltı golü", "Missed Penalty": "Kaçan penaltı",
-        "Yellow Card": "Sarı kart", "Red Card": "Kırmızı kart", "Substitution": "Oyuncu değişikliği", "VAR Goal Confirmed": "VAR: Gol geçerli",
-        "VAR Goal Cancelled": "VAR: Gol iptal", "VAR Goal Cancelled - Offside": "VAR: Ofsayt, gol iptal", "VAR Penalty": "VAR: Penaltı",
-        "VAR Penalty Cancelled": "VAR: Penaltı iptal",
+        "Goal": tr("Gol"), "Own Goal": tr("Kendi kalesine"), "Penalty": tr("Penaltı golü"), "Missed Penalty": tr("Kaçan penaltı"),
+        "Yellow Card": tr("Sarı kart"), "Red Card": tr("Kırmızı kart"), "Substitution": tr("Oyuncu değişikliği"), "VAR Goal Confirmed": tr("VAR: Gol geçerli"),
+        "VAR Goal Cancelled": tr("VAR: Gol iptal"), "VAR Goal Cancelled - Offside": tr("VAR: Ofsayt, gol iptal"), "VAR Penalty": tr("VAR: Penaltı"),
+        "VAR Penalty Cancelled": tr("VAR: Penaltı iptal"),
     ]
 }
 
@@ -291,7 +291,7 @@ private struct StandingRow: View {
         .font(.subheadline)
         .fontWeight(isPlaying ? .bold : nil)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(row.position). \(row.name), \(row.played) maç, averaj \(row.difference), \(row.points) puan")
+        .accessibilityLabel(tr("\(row.position). \(row.name), \(row.played) maç, averaj \(row.difference), \(row.points) puan"))
     }
 }
 
@@ -383,7 +383,7 @@ private struct MatchChannels: View {
 
     var body: some View {
         Section {
-            if channels.isEmpty { Text("Kanal bulunamadı. Maçın sayfasından kendin ekleyebilirsin.").foregroundStyle(.secondary) }
+            if channels.isEmpty { Text(tr("Kanal bulunamadı. Maçın sayfasından kendin ekleyebilirsin.")).foregroundStyle(.secondary) }
             ForEach(channels) { channel in
                 Button { open?(channel) } label: {
                     HStack(spacing: 12) {
@@ -412,15 +412,15 @@ struct MatchCenterKey: View {
 
     var body: some View {
         Section {
-            SecureField("Highlightly anahtarı", text: $key)
+            SecureField(tr("Highlightly anahtarı"), text: $key)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
-            Button("Kaydet") { saved = typed }.disabled(typed == saved)
-            Link("Ücretsiz anahtar al", destination: URL(string: "https://highlightly.net/login")!)
+            Button(tr("Kaydet")) { saved = typed }.disabled(typed == saved)
+            Link(tr("Ücretsiz anahtar al"), destination: URL(string: "https://highlightly.net/login")!)
         } header: {
-            Text("Maç merkezi")
+            Text(tr("Maç merkezi"))
         } footer: {
-            Text("Futbol maçlarında canlı skor, istatistik, tablo ve kadro gösterir. Ücretsiz üyelikte günde 100 istek hakkın olur. Skor maç sayfası açıkken üç dakikada bir yenilenir.")
+            Text(tr("Futbol maçlarında canlı skor, istatistik, tablo ve kadro gösterir. Ücretsiz üyelikte günde 100 istek hakkın olur. Skor maç sayfası açıkken üç dakikada bir yenilenir."))
         }
         .onAppear { key = saved }
     }

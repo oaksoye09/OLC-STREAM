@@ -56,7 +56,7 @@ final class MatchCenterModel {
         do {
             if Self.saved[match.id] == nil {
                 guard let id = try await client(key).find(match) else {
-                    problem = "Bu maçın canlı bilgisi kaynakta bulunamadı."
+                    problem = tr("Bu maçın canlı bilgisi kaynakta bulunamadı.")
                     return
                 }
                 Self.saved[match.id] = Saved(id: id)
@@ -103,8 +103,8 @@ final class MatchCenterModel {
 
     private static func message(for error: any Error) -> String {
         switch error {
-        case SourceError.invalidCredentials, SourceError.httpStatus(403): "Highlightly anahtarı kabul edilmedi. Spor ayarlarından kontrol et."
-        case SourceError.httpStatus(429): "Highlightly'nin bugünkü istek hakkı doldu, yarın yenilenir."
+        case SourceError.invalidCredentials, SourceError.httpStatus(403): tr("Highlightly anahtarı kabul edilmedi. Spor ayarlarından kontrol et.")
+        case SourceError.httpStatus(429): tr("Highlightly'nin bugünkü istek hakkı doldu, yarın yenilenir.")
         default: error.userMessage
         }
     }

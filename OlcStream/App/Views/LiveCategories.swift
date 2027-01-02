@@ -24,8 +24,8 @@ struct LiveCategories: View {
     private var favorites: [MediaItem] { model.favorites.filter { $0.kind == .live } }
 
     private var chips: [Chip] {
-        var chips = [Chip(id: Self.featuredID, title: "Oynayan filmler", symbol: "film")]
-        if !favorites.isEmpty { chips.append(Chip(id: Self.favoritesID, title: "Favoriler", symbol: "star.fill")) }
+        var chips = [Chip(id: Self.featuredID, title: tr("Oynayan filmler"), symbol: "film")]
+        if !favorites.isEmpty { chips.append(Chip(id: Self.favoritesID, title: tr("Favoriler"), symbol: "star.fill")) }
         return chips + groups.map { group in
             Chip(id: group.id, title: group.shownTitle, count: group.channels.count)
         }
@@ -121,7 +121,7 @@ struct GroupChannels: View {
             Section {
                 ChannelCards(channels: order.arranged(group))
             } footer: {
-                if hasActors { Text("Oyuncu fotoğrafları: Vikipedi, Wikimedia Commons") }
+                if hasActors { Text(tr("Oyuncu fotoğrafları: Vikipedi, Wikimedia Commons")) }
             }
         }
         .cardList()
@@ -136,13 +136,13 @@ struct GroupChannels: View {
         let mode = order.mode(of: group)
         return HStack(spacing: 8) {
             // Seçiliyken yeniden dokununca dizme sayfası açılır.
-            Button("Kendi sıram", systemImage: "hand.draw") {
+            Button(tr("Kendi sıram"), systemImage: "hand.draw") {
                 if mode == .own || order.chosen(in: group.channels).isEmpty { arranges = true }
                 order.use(.own, in: group)
             }
             .glassButton(isLit: mode == .own)
-            Button("İPTV sırası") { order.use(.accounts, in: group) }.glassButton(isLit: mode == .accounts)
-            Button("Karışık", systemImage: "shuffle") { order.use(.mixed, in: group) }.glassButton(isLit: mode == .mixed)
+            Button(tr("İPTV sırası")) { order.use(.accounts, in: group) }.glassButton(isLit: mode == .accounts)
+            Button(tr("Karışık"), systemImage: "shuffle") { order.use(.mixed, in: group) }.glassButton(isLit: mode == .mixed)
         }
         .font(.subheadline.weight(.medium))
         .lineLimit(1)
@@ -180,12 +180,12 @@ private struct FilmChannelArranger: View {
                                 order.first.removeAll(where: removed.contains)
                             }
                     } header: {
-                        Text("En üstte")
+                        Text(tr("En üstte"))
                     } footer: {
-                        Text(chosen.isEmpty ? "Aşağıdan artıya bastığın kanallar buraya gelir." : "Sağdaki çizgilerden tutup sürükle.")
+                        Text(chosen.isEmpty ? tr("Aşağıdan artıya bastığın kanallar buraya gelir.") : tr("Sağdaki çizgilerden tutup sürükle."))
                     }
                 }
-                Section("Bütün kanallar") {
+                Section(tr("Bütün kanallar")) {
                     ForEach(others) { channel in
                         Button { order.first.append(channel.id) } label: {
                             HStack {
@@ -196,18 +196,18 @@ private struct FilmChannelArranger: View {
                             .contentShape(.rect)
                         }
                         .buttonStyle(.plain)
-                        .accessibilityLabel("\(channel.shownName), başa al")
+                        .accessibilityLabel(tr("\(channel.shownName), başa al"))
                     }
                 }
             }
             .environment(\.editMode, .constant(.active))
-            .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Kanal ara")
-            .navigationTitle("Kendi sıram")
+            .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: tr("Kanal ara"))
+            .navigationTitle(tr("Kendi sıram"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) { Button("Bitti") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { Button(tr("Bitti")) { dismiss() } }
                 ToolbarItem(placement: .topBarLeading) {
-                    Button(isCopied ? "Kopyalandı" : "Listeyi kopyala") {
+                    Button(isCopied ? tr("Kopyalandı") : tr("Listeyi kopyala")) {
                         UIPasteboard.general.string = chosen.enumerated().map { "\($0.offset + 1). \($0.element.name)" }.joined(separator: "\n")
                         isCopied = true
                     }
@@ -273,16 +273,16 @@ struct ChipStrip: View {
             HStack(spacing: 8) {
                 if let opensSearch {
                     Button(action: opensSearch) { Image(systemName: "magnifyingglass").frame(width: 20, height: 20) }
-                        .accessibilityLabel("Ara")
+                        .accessibilityLabel(tr("Ara"))
                 }
                 Button { showsAll = true } label: {
                     Image(systemName: "list.bullet").frame(width: 20, height: 20)
                 }
-                .accessibilityLabel("Bütün kategoriler")
+                .accessibilityLabel(tr("Bütün kategoriler"))
                 Button(action: arrange) {
                     Image(systemName: "arrow.up.arrow.down").frame(width: 20, height: 20)
                 }
-                .accessibilityLabel("Sırala")
+                .accessibilityLabel(tr("Sırala"))
                 CategoryLockButton().labelStyle(.iconOnly)
             }
             .glassButton()
@@ -326,18 +326,18 @@ private struct CategorySheet: View {
             List {
                 Section { ForEach(found) { row($0) } }
                 if query.isEmpty, let openMultiScreen {
-                    Button("Çoklu ekran", systemImage: "rectangle.split.2x2") {
+                    Button(tr("Çoklu ekran"), systemImage: "rectangle.split.2x2") {
                         dismiss()
                         openMultiScreen()
                     }
                 }
             }
             .overlay { if found.isEmpty { ContentUnavailableView.search(text: query) } }
-            .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Kategori ara")
-            .navigationTitle("Kategoriler")
+            .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: tr("Kategori ara"))
+            .navigationTitle(tr("Kategoriler"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) { Button("Bitti") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { Button(tr("Bitti")) { dismiss() } }
             }
         }
         .presentationDetents([.medium, .large])

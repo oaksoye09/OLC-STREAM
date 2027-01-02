@@ -9,11 +9,11 @@ struct SmartListRows: View {
 
     var body: some View {
         let lists = names.lists.filter { $0.kind == kind }
-        RowGroup(title: "Akıllı listeler") {
-            Button("Ekle", systemImage: "plus") { edited = SmartList(name: "", kind: kind) }
+        RowGroup(title: tr("Akıllı listeler")) {
+            Button(tr("Ekle"), systemImage: "plus") { edited = SmartList(name: "", kind: kind) }
         } content: {
             if lists.isEmpty {
-                Text("Kuralı sen koy, liste kendini güncellesin.")
+                Text(tr("Kuralı sen koy, liste kendini güncellesin."))
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -42,8 +42,8 @@ struct SmartListPage: View {
             if let items, let list {
                 if items.isEmpty {
                     ContentUnavailableView(
-                        "Kurala uyan yok", systemImage: "wand.and.stars",
-                        description: Text("Kuralı gevşetmeyi dene. Puanı veya eklenme gününü her hesap bildirmez."))
+                        tr("Kurala uyan yok"), systemImage: "wand.and.stars",
+                        description: Text(tr("Kuralı gevşetmeyi dene. Puanı veya eklenme gününü her hesap bildirmez.")))
                 } else {
                     CategoryView(title: list.name, items: items)
                 }
@@ -54,7 +54,7 @@ struct SmartListPage: View {
         .navigationTitle(list?.name ?? "")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItem(placement: .topBarTrailing) { Button("Düzenle", systemImage: "slider.horizontal.3") { isEditing = true } }
+            ToolbarItem(placement: .topBarTrailing) { Button(tr("Düzenle"), systemImage: "slider.horizontal.3") { isEditing = true } }
         }
         .sheet(isPresented: $isEditing) {
             if let list { SmartListEditor(list: list, isNew: false).modifier(MenuTint()) }
@@ -87,30 +87,30 @@ struct SmartListEditor: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section { TextField("Liste adı", text: $list.name) }
+                Section { TextField(tr("Liste adı"), text: $list.name) }
                 Section {
-                    Picker("En az puan", selection: $list.minimumRating) {
-                        Text("Fark etmez").tag(0.0)
+                    Picker(tr("En az puan"), selection: $list.minimumRating) {
+                        Text(tr("Fark etmez")).tag(0.0)
                         ForEach([5.0, 6.0, 7.0, 7.5, 8.0, 8.5, 9.0], id: \.self) { rating in
                             Text(rating.formatted(.number.precision(.fractionLength(0...1)))).tag(rating)
                         }
                     }
-                    Picker("İlk yıl", selection: $list.firstYear) { years }
-                    Picker("Son yıl", selection: $list.lastYear) { years }
-                    Picker("Eklenme", selection: $list.addedWithinDays) {
-                        Text("Fark etmez").tag(0)
-                        ForEach([1, 3, 7, 30, 90], id: \.self) { Text("Son \($0) gün").tag($0) }
+                    Picker(tr("İlk yıl"), selection: $list.firstYear) { years }
+                    Picker(tr("Son yıl"), selection: $list.lastYear) { years }
+                    Picker(tr("Eklenme"), selection: $list.addedWithinDays) {
+                        Text(tr("Fark etmez")).tag(0)
+                        ForEach([1, 3, 7, 30, 90], id: \.self) { Text(tr("Son \($0) gün")).tag($0) }
                     }
-                    Toggle("Yalnızca 4K", isOn: $list.onlyUltraHD)
-                    TextField("Adında geçen kelime", text: $list.word).autocorrectionDisabled()
+                    Toggle(tr("Yalnızca 4K"), isOn: $list.onlyUltraHD)
+                    TextField(tr("Adında geçen kelime"), text: $list.word).autocorrectionDisabled()
                 } header: {
-                    Text("Kurallar")
+                    Text(tr("Kurallar"))
                 } footer: {
-                    Text("Puan, hesabının bildirdiği puandır. Bir bilgi istersen onu bildirmeyen yapımlar listeye girmez.")
+                    Text(tr("Puan, hesabının bildirdiği puandır. Bir bilgi istersen onu bildirmeyen yapımlar listeye girmez."))
                 }
-                Section("Türler") {
+                Section(tr("Türler")) {
                     ForEach(Genre.allCases, id: \.self) { genre in
-                        Toggle(genre.rawValue, isOn: Binding(
+                        Toggle(genre.shownValue, isOn: Binding(
                             get: { list.genres.contains(genre) },
                             set: { isOn in
                                 list.genres.removeAll { $0 == genre }
@@ -119,24 +119,24 @@ struct SmartListEditor: View {
                     }
                 }
                 Section {
-                    Picker("Sıralama", selection: $list.order) {
-                        ForEach(SmartList.Order.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                    Picker(tr("Sıralama"), selection: $list.order) {
+                        ForEach(SmartList.Order.allCases, id: \.self) { Text($0.shownValue).tag($0) }
                     }
                 }
                 if !isNew {
                     Section {
-                        Button("Listeyi sil", role: .destructive) {
+                        Button(tr("Listeyi sil"), role: .destructive) {
                             Names.shared.setLists(Names.shared.lists.filter { $0.id != list.id })
                             dismiss()
                         }
                     }
                 }
             }
-            .navigationTitle(isNew ? "Yeni akıllı liste" : "Akıllı liste")
+            .navigationTitle(isNew ? tr("Yeni akıllı liste") : tr("Akıllı liste"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Vazgeç") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) { Button("Kaydet", action: save).disabled(name.isEmpty) }
+                ToolbarItem(placement: .cancellationAction) { Button(tr("Vazgeç")) { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { Button(tr("Kaydet"), action: save).disabled(name.isEmpty) }
             }
         }
     }
@@ -145,7 +145,7 @@ struct SmartListEditor: View {
 
     @ViewBuilder
     private var years: some View {
-        Text("Fark etmez").tag(Int?.none)
+        Text(tr("Fark etmez")).tag(Int?.none)
         ForEach(Self.years, id: \.self) { Text(String($0)).tag(Int?.some($0)) }
     }
 

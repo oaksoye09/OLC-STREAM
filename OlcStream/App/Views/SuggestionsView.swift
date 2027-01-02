@@ -31,33 +31,33 @@ struct SuggestionsView: View {
         let genres = model.catalog(of: kind)?.genres ?? []
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
-                Picker("Tür", selection: $kind) {
-                    Text("Film").tag(MediaKind.movie)
-                    Text("Dizi").tag(MediaKind.series)
+                Picker(tr("Tür"), selection: $kind) {
+                    Text(tr("Film")).tag(MediaKind.movie)
+                    Text(tr("Dizi")).tag(MediaKind.series)
                 }
                 .pickerStyle(.segmented)
                 .padding(.horizontal)
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 3), spacing: 10) {
-                    chip("Hepsi", "square.grid.2x2", nil)
-                    ForEach(genres) { chip($0.genre.rawValue, $0.genre.symbol, $0.genre) }
+                    chip(tr("Hepsi"), "square.grid.2x2", nil)
+                    ForEach(genres) { chip($0.genre.shownValue, $0.genre.symbol, $0.genre) }
                 }
                 .padding(.horizontal)
                 if isSearching {
-                    ProgressView("Senin için bakılıyor…").frame(maxWidth: .infinity, minHeight: 200)
+                    ProgressView(tr("Senin için bakılıyor…")).frame(maxWidth: .infinity, minHeight: 200)
                 } else if picks.isEmpty {
                     ContentUnavailableView(
-                        "Öneri bulunamadı", systemImage: "film.stack",
-                        description: Text("Bir IPTV hesabı ekle veya başka bir tür seç."))
+                        tr("Öneri bulunamadı"), systemImage: "film.stack",
+                        description: Text(tr("Bir IPTV hesabı ekle veya başka bir tür seç.")))
                 } else {
                     ForEach(picks) { row($0) }
-                    Button("Başka öner", systemImage: "shuffle") { round += 1 }
+                    Button(tr("Başka öner"), systemImage: "shuffle") { round += 1 }
                         .mainButton()
                         .frame(maxWidth: .infinity)
                 }
             }
             .padding(.vertical)
         }
-        .navigationTitle("Ne izlesem?")
+        .navigationTitle(tr("Ne izlesem?"))
         .navigationBarTitleDisplayMode(.inline)
         .task(id: kind) { await model.loadIfNeeded(kind) }
         .task(id: Question(kind: kind, genre: genre, round: round, isLoaded: model.catalog(of: kind) != nil)) { await search() }

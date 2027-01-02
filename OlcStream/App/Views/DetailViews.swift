@@ -22,7 +22,7 @@ struct MovieView: View {
             Artwork(item: item)
         } actions: {
             NavigationLink(value: PlayRequest(title: item.shownName, video: .movie(item))) {
-                Label(model.progress.resumePoint(item) == nil ? "İzle" : "Devam et", systemImage: "play.fill")
+                Label(model.progress.resumePoint(item) == nil ? tr("İzle") : tr("Devam et"), systemImage: "play.fill")
                     .font(.headline)
                     .frame(maxWidth: .infinity)
             }
@@ -98,7 +98,7 @@ struct SeriesView: View {
             if let episode = nextEpisode ?? details?.seasons.first?.episodes.first {
                 NavigationLink(value: request(for: episode)) {
                     Label(
-                        "\(nextEpisode == nil ? "İzle" : "Devam et") · \(episode.mark.text)", systemImage: "play.fill"
+                        "\(nextEpisode == nil ? tr("İzle") : tr("Devam et")) · \(episode.mark.text)", systemImage: "play.fill"
                     )
                     .font(.headline)
                     .frame(maxWidth: .infinity)
@@ -127,10 +127,10 @@ struct SeriesView: View {
     private var episodes: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Text("Bölümler").font(.headline).accessibilityAddTraits(.isHeader)
+                Text(tr("Bölümler")).font(.headline).accessibilityAddTraits(.isHeader)
                 Spacer()
                 if let details, let season, details.seasons.count > 1 {
-                    Picker("Sezon", selection: Binding(get: { season.number }, set: { seasonNumber = $0 })) {
+                    Picker(tr("Sezon"), selection: Binding(get: { season.number }, set: { seasonNumber = $0 })) {
                         ForEach(details.seasons) { Text("\($0.number). sezon").tag($0.number) }
                     }
                     .toggleStyle(.automatic)
@@ -161,9 +161,9 @@ struct SeriesView: View {
                 }
             } else if let failure {
                 Text(failure)
-                Button("Yeniden dene") { Task { await load() } }
+                Button(tr("Yeniden dene")) { Task { await load() } }
             } else if details != nil {
-                Text("Bu dizide bölüm yok.")
+                Text(tr("Bu dizide bölüm yok."))
             } else {
                 ProgressView().frame(maxWidth: .infinity)
             }
@@ -233,7 +233,7 @@ private struct SourcePicker: View {
         let groups = groups
         if groups.count > 1 || groups.first?.count ?? 0 > 1 {
             VStack(alignment: .leading, spacing: 8) {
-                Text("Hangi IPTV'den izlensin?").font(.headline).accessibilityAddTraits(.isHeader)
+                Text(tr("Hangi IPTV'den izlensin?")).font(.headline).accessibilityAddTraits(.isHeader)
                 VStack(spacing: 0) {
                     ForEach(Array(groups.enumerated()), id: \.offset) { offset, copies in
                         row(copies)
@@ -270,13 +270,13 @@ private struct SourcePicker: View {
             if copies.count > 1 {
                 // Aynı hesaptaki diğer kopyalar: başka kalite veya dublaj olabilir.
                 Menu {
-                    Picker("Kopya", selection: $item) {
+                    Picker(tr("Kopya"), selection: $item) {
                         ForEach(Array(copies.enumerated()), id: \.element.id) { offset, copy in
                             Text("\(offset + 1). \(label(copy))").tag(copy)
                         }
                     }
                 } label: {
-                    Label("\(copies.count) kopya", systemImage: "chevron.up.chevron.down")
+                    Label(tr("\(copies.count) kopya"), systemImage: "chevron.up.chevron.down")
                         .font(.caption.weight(.medium))
                         .padding(.horizontal, 16)
                         .frame(minHeight: 54)
@@ -302,7 +302,7 @@ private struct WatchedButton: View {
     var body: some View {
         let isWatched = model.progress.isWatched(item, episode: episode?.mark)
         Button(
-            isWatched ? "İzlenmedi yap" : "İzlendi yap",
+            isWatched ? tr("İzlenmedi yap") : tr("İzlendi yap"),
             systemImage: isWatched ? "checkmark.circle.fill" : "checkmark.circle"
         ) {
             model.updateProgress { $0.setWatched(!isWatched, item, episode: episode?.mark, next: next?.mark) }
@@ -336,7 +336,7 @@ private struct EpisodeRow: View {
             }
             Spacer(minLength: 0)
             if model.progress.isWatched(series, episode: episode.mark) {
-                Image(systemName: "checkmark.circle.fill").foregroundStyle(.tint).accessibilityLabel("İzlendi")
+                Image(systemName: "checkmark.circle.fill").foregroundStyle(.tint).accessibilityLabel(tr("İzlendi"))
             }
         }
         .padding(.vertical, 12)

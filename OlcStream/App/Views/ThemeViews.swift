@@ -1,3 +1,4 @@
+import StreamCore
 import SwiftUI
 
 /// Ayarlar > Görünüm > Tema.
@@ -13,12 +14,12 @@ struct ThemePicker: View {
                         .accessibilityAddTraits(theme.id == chosen ? .isSelected : [])
                 }
             } footer: {
-                Text("Carbon telefonun gece moduna uyar. Ötekiler Açık dışında hep koyudur.")
+                Text(tr("Carbon telefonun gece moduna uyar. Ötekiler Açık dışında hep koyudur."))
             }
         }
         .sensoryFeedback(.selection, trigger: chosen)
         .modifier(MenuTint())
-        .navigationTitle("Tema")
+        .navigationTitle(tr("Tema"))
         .navigationBarTitleDisplayMode(.inline)
     }
 
@@ -48,7 +49,7 @@ struct BackgroundPicker: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
-                Text("Renge bas, hemen uygulanır. Vurgu rengi de ona göre değişir.")
+                Text(tr("Renge bas, hemen uygulanır. Vurgu rengi de ona göre değişir."))
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
                 LazyVGrid(columns: columns, spacing: 18) {
@@ -61,7 +62,7 @@ struct BackgroundPicker: View {
                             .accessibilityAddTraits(palette.id == chosen ? .isSelected : [])
                     }
                 }
-                Button("Varsayılana dön", systemImage: "arrow.uturn.backward") { chosen = "" }
+                Button(tr("Varsayılana dön"), systemImage: "arrow.uturn.backward") { chosen = "" }
                     .glassButton()
                     .disabled(chosen.isEmpty)
                     .frame(maxWidth: .infinity)
@@ -71,7 +72,7 @@ struct BackgroundPicker: View {
         .background { Color(.systemBackground).ignoresSafeArea() }
         .sensoryFeedback(.selection, trigger: chosen)
         .modifier(MenuTint())
-        .navigationTitle("Arka plan rengi")
+        .navigationTitle(tr("Arka plan rengi"))
         .navigationBarTitleDisplayMode(.inline)
     }
 
