@@ -36,6 +36,7 @@ import com.olcayaksoy01.olcstream.core.Addon
 import com.olcayaksoy01.olcstream.core.MediaKind
 import com.olcayaksoy01.olcstream.core.SourceException
 import com.olcayaksoy01.olcstream.core.quietly
+import com.olcayaksoy01.olcstream.data.MANUAL_REFRESH
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -124,7 +125,7 @@ fun AccountsScreen(app: OlcStreamApp, navigator: Navigator) {
         if (accounts.size > 1) CountRow("IPTV karşılaştırması", null) { navigator.open(Page.Compare) }
         SwitchRow("Hesap girişinde kategori sor", options.asksCategories) { on -> app.library.updateOptions { it.copy(asksCategories = on) } }
         ListTitle("Yenileme")
-        Choices("Listeleri yenile", listOf(0, 1, 3, 6, 12, 24), options.refreshHours, { if (it == 0) "Her açılışta" else "$it saatte bir" }) { value -> app.library.updateOptions { it.copy(refreshHours = value) } }
+        Choices("Listeleri yenile", listOf(0, 1, 2, 3, 4, 6, 8, 12, 24, MANUAL_REFRESH), options.refreshHours, { when (it) { 0 -> "Her açılışta"; 1 -> "Her saat"; 24 -> "Günde bir"; MANUAL_REFRESH -> "Elle"; else -> "$it saatte bir" } }) { value -> app.library.updateOptions { it.copy(refreshHours = value) } }
         Choices("Yayın akışını (EPG) yenile", listOf(0, 3, 6, 12, 24), options.guideHours, { if (it == 0) "Günde bir" else "$it saatte bir" }) { value -> app.library.updateOptions { it.copy(guideHours = value) } }
         if (all.isNotEmpty()) {
             val isRefreshing by app.library.isRefreshing.collectAsStateWithLifecycle()

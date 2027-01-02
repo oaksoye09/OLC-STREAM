@@ -559,6 +559,12 @@ class Library private constructor(context: Context) {
         if (isOpening) return
         // "Her açılışta": kısa süre çıkıp dönünce bütün listeler yeniden inmez, mobil veride daha seyrek bakılır.
         val hours = mutableOptions.value.refreshHours
+        if (hours == MANUAL_REFRESH) {
+            // Hiç indirilmemiş hesap boş kalmasın diye bir kez sorulur.
+            if (mutableAccounts.value.any(::isMissing)) refresh(isAutomatic = true, onlyMissing = true)
+            guide.refreshIfStale()
+            return
+        }
         val age = if (hours > 0) hours * 3_600_000L else if (isMetered()) 3 * 3_600_000L else 15 * 60_000L
         if (System.currentTimeMillis() - lastRefresh > age) refresh(isAutomatic = true)
         guide.refreshIfStale()
@@ -575,7 +581,9 @@ class Library private constructor(context: Context) {
     /** Saklanan listeler okunuyor. Kendiliğinden yenileme onları bekler, ikisi birden zayıf televizyonu kilitler. */
     private var isOpening = true
 
-    fun refresh(isAutomatic: Boolean = false) {
+    private fun isMissing(account: Account) = !account.isHidden && MediaKind.entries.none { held.containsKey(account.id to it) }
+
+    fun refresh(isAutomatic: Boolean = false, onlyMissing: Boolean = false) {
         if (mutableAccounts.value.isEmpty()) return
         if (refreshing?.isActive == true) { if (isWaiting && !isAutomatic) refreshing?.cancel() else return }
         val waits = isAutomatic && isSmall && held.isNotEmpty()
@@ -593,7 +601,7 @@ class Library private constructor(context: Context) {
             val began = SystemClock.elapsedRealtime()
             Log.i("OlcStream", "Listeler yenileniyor")
             try {
-                val accounts = mutableAccounts.value.filter { !it.isHidden }
+                val accounts = mutableAccounts.value.filter { if (onlyMissing) isMissing(it) else !it.isHidden }
                 val failures = coroutineScope {
                     accounts.map { account ->
                         async { downloads.withPermit { account.id to try { download(account); null } catch (error: SourceException) { error.message } } }

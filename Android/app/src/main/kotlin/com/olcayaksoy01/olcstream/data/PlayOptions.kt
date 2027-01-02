@@ -7,6 +7,9 @@ import kotlinx.serialization.Serializable
 
 enum class Stability(val title: String, val seconds: Int) { Low("Düşük gecikme", 1), Normal("Normal", 0), High("Yüksek (10 sn)", 10), Highest("En yüksek (30 sn)", 30) }
 enum class Decoder(val title: String) { Automatic("Otomatik (önerilen)"), Hardware("Donanım"), Software("Yazılım (VLC)") }
+/** Listeler kendiliğinden yenilenmez. */
+const val MANUAL_REFRESH = -1
+
 enum class LiveOpening(val id: String, val title: String) { Home("home", "Ana ekran"), LastCategory("lastCategory", "Son kategori"), FirstCategory("firstCategory", "İlk kategori"), LastChannel("lastChannel", "Son izlenen kanal"), Favorites("favorites", "Favoriler") }
 
 enum class PictureColor(val title: String, val contrast: Float, val saturation: Float) { Off("Kapalı", 0f, 0f), Natural("Doğal", 0.05f, 0.15f), Dynamic("Dinamik", 0.08f, 0.28f), Cinema("Sinema", 0.06f, -0.05f) }
@@ -59,7 +62,7 @@ data class PlayOptions(
     /** Ses dili: "" yayının seçimi, "son" en son seçilen. */
     val audio: String = "tr", val liveAudio: String = "son", val lastAudio: String = "tr", /** Canlıda altyazı dili, boşsa kapalı. */ val liveText: String = "",
     val showsSkip: Boolean = true, val showsRecap: Boolean = true, val showsNext: Boolean = true, val pauseInfo: Boolean = true,
-    val guideShift: Int = 0, /** 0: her açılışta. */ val refreshHours: Int = 0, val guideHours: Int = 12, /** Son izlenen kanallar bu kadar saat sonra silinir, 0 kapalı. */ val recentHours: Int = 48, val filmHours: Int = 0, val seriesHours: Int = 0,
+    val guideShift: Int = 0, /** 0: her açılışta, [MANUAL_REFRESH]: yalnızca elle. */ val refreshHours: Int = 0, val guideHours: Int = 12, /** Son izlenen kanallar bu kadar saat sonra silinir, 0 kapalı. */ val recentHours: Int = 48, val filmHours: Int = 0, val seriesHours: Int = 0,
     /** Sunuculara bildirilen oynatıcı adı, boşsa uygulamanınki. `agents`: hesaba özel. */
     val agent: String = "", val agents: Map<String, String> = emptyMap(),
     val dns: String = "", val customDns: String = "", /** En iyi ölçülen hesap önce denenir. */ val picksBest: Boolean = true,
@@ -98,7 +101,7 @@ data class PlayOptions(
             window = switch("kucukPencereKendiliginden", window), landscape = switch("yatayBaslat", landscape), levels = switch("kenarKaydirma", levels),
             audio = text("sesDili") ?: audio, liveAudio = text("canliSesDili") ?: liveAudio, showsSkip = switch("jenerikDugmesi", showsSkip), showsRecap = switch("oncekiBolumlerde", showsRecap),
             showsNext = switch("sonrakiBolumDugmesi", showsNext), infoBar = InfoBar.entries.firstOrNull { it.name.equals(text("bilgiCubugu"), true) } ?: infoBar, guideShift = number("yayinAkisiKaydirma")?.coerceIn(-12, 12) ?: guideShift,
-            refreshHours = number("yenilemeSaati")?.takeIf { it >= 0 } ?: refreshHours, guideHours = number("yayinAkisiYenileme")?.takeIf { it >= 0 } ?: guideHours,
+            refreshHours = number("yenilemeSaati")?.takeIf { it >= MANUAL_REFRESH } ?: refreshHours, guideHours = number("yayinAkisiYenileme")?.takeIf { it >= 0 } ?: guideHours,
             recentHours = number("sonKanallarSaati")?.takeIf { it in Recents.hours } ?: recentHours, filmHours = number("sonFilmlerSaati")?.takeIf { it in Recents.hours } ?: filmHours,
             cardPaces = cardPaces + CardPace.read(text("kartSureleri").orEmpty()),
             seriesHours = number("sonDizilerSaati")?.takeIf { it in Recents.hours } ?: seriesHours,
