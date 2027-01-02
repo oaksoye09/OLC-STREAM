@@ -22,8 +22,8 @@ public struct SkyTones: Equatable, Sendable {
     static let all: [String: SkyTones] = [
         "hava-acik-gunduz": Self(0x2468AE, 0x3F86C2), "hava-acik-gece": Self(0x171C47, 0x2E3566),
         "hava-parcali-gunduz": Self(0x2C659F, 0x447DAF), "hava-parcali-gece": Self(0x1A1B4B, 0x2F3768),
-        "hava-bulutlu-gunduz": Self(0x45617B, 0x5A7791), "hava-bulutlu-gece": Self(0x151D37, 0x2F3B57),
-        "hava-kapali-gunduz": Self(0x425467, 0x5A6B7D), "hava-kapali-gece": Self(0x19232D, 0x36424F),
+        "hava-bulutlu-gunduz": Self(0x45617B, 0x5A7791), "hava-bulutlu-gece": Self(0x1C2046, 0x36466E),
+        "hava-kapali-gunduz": Self(0x425467, 0x5A6B7D), "hava-kapali-gece": Self(0x242446, 0x3E4E78),
         "hava-ruzgar-gunduz": Self(0x2C647F, 0x427D97), "hava-ruzgar-gece": Self(0x0F1F53, 0x293B70),
         "hava-yagmur-gunduz": Self(0x1B4D6A, 0x3A6685), "hava-yagmur-gece": Self(0x0B2536, 0x24435A),
         "hava-saganak-gunduz": Self(0x0E3D61, 0x2F5C80), "hava-saganak-gece": Self(0x061C30, 0x1D3D58),

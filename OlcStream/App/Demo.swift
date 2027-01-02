@@ -105,6 +105,7 @@ struct DemoRoot: View {
         case "kanal-karisik", "kanal-karisik-vlc": RootView(tab: .live)
         case "ana": RootView(tab: .home)
         case "hava": WeatherView()
+        case "gokyuzu": SkyBackground(picture: UserDefaults.standard.string(forKey: "gokyuzu")).ignoresSafeArea()
         case "hava-sehirler": NavigationStack { WeatherPlacesView() }
         case "hava-kartlar": WeatherCardsDemo()
         case "hava-ay": NavigationStack { MoonView(spot: .init(latitude: 41, longitude: 29), timeZone: .current) }

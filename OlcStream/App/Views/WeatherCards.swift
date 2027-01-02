@@ -14,11 +14,11 @@ struct WeatherCards: View {
                 Button(action: openWind) { windRow(wind).contentShape(.rect) }.buttonStyle(.plain)
             }
         }
-        if let day = details.days.first, let sunrise = day.sunrise, let sunset = day.sunset, sunrise < sunset {
-            Section("Güneş") { sunRow(start: day.start, sunrise: sunrise, sunset: sunset) }
-        }
         Section("Ay") {
             Button(action: openMoon) { moonRow.contentShape(.rect) }.buttonStyle(.plain)
+        }
+        if let day = details.days.first, let sunrise = day.sunrise, let sunset = day.sunset, sunrise < sunset {
+            Section("Güneş") { sunRow(start: day.start, sunrise: sunrise, sunset: sunset) }
         }
     }
 
