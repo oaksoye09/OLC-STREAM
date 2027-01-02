@@ -26,7 +26,7 @@ struct ScreenDesigned: View {
                 page.id(selected)
             }
         }
-        .background { backdrop.ignoresSafeArea() }
+        .background { design.backdrop.ignoresSafeArea() }
         .environment(\.colorScheme, design.scheme ?? scheme)
         .foregroundStyle(Color.primary)
     }
@@ -52,9 +52,11 @@ struct ScreenDesigned: View {
             DeskList(items: items, refresh: refresh).id(selected)
         }
     }
+}
 
-    private var backdrop: Color {
-        switch design {
+extension ScreenDesign {
+    var backdrop: Color {
+        switch self {
         case .stage: .black
         case .magazine: Color(red: 0.97, green: 0.95, blue: 0.91)
         case .time: Color(red: 0.03, green: 0.13, blue: 0.11)
@@ -84,15 +86,6 @@ struct FilmDesigned: View {
         ScreenDesigned(
             design: design, chips: chips, selected: selected, items: items(selected, favorites), choose: { chosen = $0 },
             arrange: arrange, openMultiScreen: nil, refresh: { await model.load(kind) })
-        // Sistem başlığı telefonun açık modunda siyahtır, koyu zeminde okunmaz.
-        .navigationBarTitleDisplayMode(design.scheme == .dark ? .inline : .automatic)
-        .toolbar {
-            if design.scheme == .dark {
-                ToolbarItem(placement: .principal) {
-                    Text(kind == .series ? "Dizi" : "Film").font(.headline).foregroundStyle(.white)
-                }
-            }
-        }
     }
 
     private func chips(_ favorites: [MediaItem]) -> [Chip] {
