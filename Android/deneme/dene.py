@@ -558,7 +558,7 @@ def card_window_steps():
     # Android 8 pencerenin adını yazmaz, yalnızca yığın numarasını yazar.
     assert re.search(r"pinned|Stack #4\b", shell("dumpsys", "activity", "activities"), re.I), "Kartların küçük penceresi açılmadı"
     time.sleep(30); shot("kart-penceresi-sonra"); alive("kart penceresi")
-    shell("am", "start", "-n", f"{PACKAGE}/.MainActivity"); time.sleep(4); shot("kart-penceresinden-donus"); find("^Küçük pencerede gezsin$", 20); print("✓ kartlar küçük pencerede gezdi")
+    shell("am", "start", "-n", f"{PACKAGE}/.MainActivity"); time.sleep(4); shot("kart-penceresinden-donus"); time.sleep(6); shot("kart-penceresinden-donus-sonra"); find("^Küçük pencerede gezsin$", 20); print("✓ kartlar küçük pencerede gezdi")
 
 
 def wide_steps():
