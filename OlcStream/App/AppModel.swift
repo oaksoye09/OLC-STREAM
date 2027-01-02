@@ -801,6 +801,8 @@ final class AppModel {
 
     private static var refreshInterval: TimeInterval {
         let hours = UserDefaults.standard.object(forKey: LiveSettings.refreshHours) as? Int
+        // Elle seçiliyse listeler yalnızca kullanıcı yenileyince sorulur.
+        if hours == LiveSettings.manualRefresh { return .greatestFiniteMagnitude }
         return Double(hours ?? LiveSettings.defaultRefreshHours) * 60 * 60
     }
 
