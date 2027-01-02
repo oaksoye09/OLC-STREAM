@@ -131,7 +131,7 @@ fun LiveScreen(app: OlcStreamApp, navigator: Navigator, isFull: Boolean, openWin
     LaunchedEffect(playingId, play.source, play.status) {
         val channel = play.item ?: return@LaunchedEffect
         if (playingId == null || play.isFree || play.status != Status.Playing || app.stills.isKnown(channel.id) || catalog.liveSections.firstOrNull { it.id == LiveGroup.Radio.name }?.items?.has(channel.id) == true) return@LaunchedEffect
-        if (!app.stills.watch(app.playback)) return@LaunchedEffect
+        if (!app.stills.watch(app.playback, app.playback.hasOtherSource)) return@LaunchedEffect
         if (app.playback.skipSource()) return@LaunchedEffect
         if (!app.stills.found(channel.id)) return@LaunchedEffect
         Toast.makeText(app, "${channel.shownName} duran bir görüntü gösteriyor, sıradakine geçildi. Kalmak için ona yeniden gir.", Toast.LENGTH_LONG).show()

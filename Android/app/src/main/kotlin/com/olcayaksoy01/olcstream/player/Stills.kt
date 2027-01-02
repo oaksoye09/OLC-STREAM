@@ -1,8 +1,10 @@
 package com.olcayaksoy01.olcstream.player
 
+import android.content.Context
 import android.graphics.Bitmap
 import android.os.Handler
 import android.os.Looper
+import android.util.Base64
 import android.view.PixelCopy
 import android.view.SurfaceView
 import android.view.TextureView
@@ -16,7 +18,7 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 
 /** Duran duyuru gösteren kanalları görüntüden tanır ve bir süre aklında tutar. */
-class Stills {
+class Stills(context: Context) {
     private val seen = HashMap<String, Long>()
     private var inARow = 0
 
@@ -31,21 +33,42 @@ class Stills {
         return ++inARow <= 5
     }
 
-    /** Görüntü beş saniye boyunca hiç değişmezse doğru. Oynayan yayında ilk bakışlarda biter. */
-    suspend fun watch(playback: Playback): Boolean {
+    /**
+     * Görüntü duruyorsa doğru. Gidilecek başka kanalsa beş saniye beklenir. Aynı kanal başka hesapta da varsa (`hasOther`) iki saniye yeter,
+     * aynı duyuru daha önce görüldüyse hiç beklenmez.
+     */
+    suspend fun watch(playback: Playback, hasOther: Boolean): Boolean {
         repeat(2) {
-            delay(500)
+            delay(400)
             val first = look(playback) ?: return@repeat
+            if (hasOther && isNotice(first)) return true
+            val needed = if (hasOther && !OffAir.isFlat(first)) 2 else 5
             var looks = 0
-            while (looks < 5) {
+            while (looks < needed) {
                 delay(900)
-                if (!OffAir.isSame(first, look(playback) ?: break)) break
+                val next = look(playback) ?: break
+                if (hasOther && isNotice(next)) return true
+                if (!OffAir.isSame(first, next)) break
                 looks++
             }
-            if (looks == 5) return true
+            if (looks == needed) { remember(first); return true }
         }
         inARow = 0
         return false
+    }
+
+    /** Görülen duyurular. Bir satıcı bütün kapalı kanallarında aynı resmi gösterir. */
+    private val preferences = context.getSharedPreferences("duyurular", Context.MODE_PRIVATE)
+    private val notices = preferences.getString("resimler", null).orEmpty().split('\n').filter { it.isNotEmpty() }
+        .mapTo(ArrayList()) { text -> Base64.decode(text, Base64.NO_WRAP).let { bytes -> IntArray(bytes.size) { bytes[it].toInt() and 255 } } }
+
+    private fun isNotice(picture: IntArray) = !OffAir.isFlat(picture) && notices.any { OffAir.isSame(it, picture) }
+
+    private fun remember(picture: IntArray) {
+        if (OffAir.isFlat(picture) || isNotice(picture)) return
+        notices += picture
+        while (notices.size > 12) notices.removeAt(0)
+        preferences.edit().putString("resimler", notices.joinToString("\n") { one -> Base64.encodeToString(ByteArray(one.size) { one[it].toByte() }, Base64.NO_WRAP) }).apply()
     }
 
     private suspend fun look(playback: Playback): IntArray? {

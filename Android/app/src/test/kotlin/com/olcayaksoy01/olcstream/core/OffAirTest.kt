@@ -14,6 +14,11 @@ class OffAirTest {
         assertFalse(OffAir.isSame(intArrayOf(), intArrayOf()))
     }
 
+    @Test fun tekRenkDuyuruDegildir() {
+        assertTrue(OffAir.isFlat(IntArray(576) { 16 }))
+        assertFalse(OffAir.isFlat(IntArray(576) { if (it < 40) 20 else 230 }))
+    }
+
     @Test fun averagesBlocks() {
         val white = 0xFFFFFFFF.toInt(); val black = 0xFF000000.toInt()
         val pixels = IntArray(8 * 4) { if (it % 8 < 4) white else black }

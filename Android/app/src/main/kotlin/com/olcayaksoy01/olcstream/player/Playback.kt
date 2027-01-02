@@ -139,7 +139,7 @@ class Playback(private val context: Context, private val library: Library, find:
         if (state.value.item?.id == channel.id && state.value.status != Status.Failed && state.value.isOn) return
         val sources = library.catalog(MediaKind.Live).value.variants(channel).let { list ->
             // Listede görünen en iyi karşılıktır, kalanlar hesap sırasıyla denenir.
-            (if (options.picksBest && list.size > 1) library.ranked(list) else list).map { source(it) }.filter { it.urls.isNotEmpty() }
+            (if (options.picksBest && list.size > 1) library.ranked(list) else list).map { source(it) }.filter { it.urls.isNotEmpty() }.sortedBy { isOffAir(it.id) }
         }
 
         library.watched(channel)
@@ -361,15 +361,20 @@ class Playback(private val context: Context, private val library: Library, find:
         retry()
     }
 
-    private val skipped = HashSet<String>()
+    /** Duran duyuru veren hesapların yayınları ve ne zaman görüldükleri. On dakika boyunca en son denenirler. */
+    private val offAir = HashMap<String, Long>()
+    private fun isOffAir(id: String) = offAir[id]?.let { now() - it < 10 * 60_000 } == true
+
+    /** Aynı kanalın başka hesapta denenmemiş yayını var. */
+    val hasOtherSource: Boolean get() = state.value.let { now -> now.sources.withIndex().any { (index, source) -> index != now.source && !isOffAir(source.id) } }
 
     /** Duran görüntü veren hesaptan aynı kanalın başka hesaptaki yayınına geçer. Hepsi denendiyse geçmez. */
     fun skipSource(): Boolean {
         val now = state.value
-        skipped += now.sources.getOrNull(now.source)?.id ?: return false
-        val next = now.sources.indexOfFirst { it.id !in skipped }
+        offAir[now.sources.getOrNull(now.source)?.id ?: return false] = now()
+        val next = now.sources.indexOfFirst { !isOffAir(it.id) }
         // Kanala sonradan dönülünce yeniden denensinler.
-        if (next < 0) { skipped -= now.sources.map { it.id }.toSet(); return false }
+        if (next < 0) { offAir -= now.sources.map { it.id }.toSet(); return false }
         chooseSource(next)
         return true
     }

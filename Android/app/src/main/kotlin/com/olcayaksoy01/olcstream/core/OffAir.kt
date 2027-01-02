@@ -17,6 +17,9 @@ object OffAir {
         }
     }
 
+    /** Siyah ya da tek renk: duyuru değil, henüz açılmakta olan görüntü de olabilir. */
+    fun isFlat(picture: IntArray) = picture.isEmpty() || picture.max() - picture.min() < 24
+
     fun isSame(first: IntArray, second: IntArray): Boolean {
         if (first.isEmpty() || first.size != second.size) return false
         var total = 0

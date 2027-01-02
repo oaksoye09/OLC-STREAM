@@ -290,8 +290,13 @@ def still_steps():
             if time.time() > end: shot("duran-HATA"); raise AssertionError(f"Açık kanal {name} değil")
             time.sleep(0.5)
     tap("^Canlı$"); tap(r"^Spor  \d"); wait("Deneme Spor", 20); tap("^Deneme Duyuru$"); wait("Deneme Duyuru", 5); began = time.time(); shot("duran-goruntu")
-    wait("Deneme Spor", 40); print(f"✓ duran görüntüden {time.time() - began:.0f} sn sonra çıkıldı"); shot("duran-sonra")
+    end = time.time() + 40
+    while playing("Deneme Duyuru"):
+        assert time.time() < end, "Duran görüntüden çıkılmadı"
+        time.sleep(0.5)
+    print(f"✓ duran görüntüden {time.time() - began:.0f} sn sonra çıkıldı"); shot("duran-sonra")
     time.sleep(4); tap("^Deneme Duyuru$"); time.sleep(20); wait("Deneme Duyuru", 1); print("✓ yeniden girilince kalındı"); alive("duran görüntü")
+    tap("^Deneme Kapali"); began = time.time(); player_says("^Yazlik", 25); print(f"✓ kapalı yayın öteki hesaptan açıldı: {time.time() - began:.0f} sn"); shot("duran-oteki")
 
 
 def screen_steps():

@@ -19,10 +19,10 @@ busy, lock = {}, threading.Lock()
 
 CATEGORIES = [{"category_id": "1", "category_name": "TR | ULUSAL"}, {"category_id": "2", "category_name": "TR: Spor"}]
 CHANNELS = {
-    "ali": [(1, "Deneme 1 HD", "1"), (2, "Deneme MPEG2", "1"), (3, "Deneme Bozuk HD", "1"), (4, "Deneme Spor", "2"), (6, "Deneme Duyuru", "2"),
+    "ali": [(1, "Deneme 1 HD", "1"), (2, "Deneme MPEG2", "1"), (3, "Deneme Bozuk HD", "1"), (4, "Deneme Spor", "2"), (6, "Deneme Duyuru", "2"), (7, "Deneme Kapali HD", "2"),
             # Spor sayfasındaki maçların yayıncıları.
             (11, "beIN Sports 1", "2"), (12, "A Spor", "2"), (13, "S Sport", "2"), (14, "TRT Spor", "2")],
-    "veli": [(3, "TR: Deneme Bozuk FHD", "1"), (5, "Deneme 1 FHD", "1")],
+    "veli": [(3, "TR: Deneme Bozuk FHD", "1"), (5, "Deneme 1 FHD", "1"), (8, "Deneme Kapali FHD", "1")],
 }
 SOUND = ["-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000"]
 
@@ -131,7 +131,7 @@ class Handler(BaseHTTPRequestHandler):
             busy[user] = True
         video = ["-c:v", "mpeg2video", "-b:v", "3M", "-c:a", "mp2"] if number == "2" else [*H264, "-tune", "zerolatency", "-c:a", "aac"]
         size = "1920x1080" if user == "veli" else "1280x720"
-        process = subprocess.Popen(["ffmpeg", "-v", "error", "-re", *(["-f", "lavfi", "-i", f"smptebars=size={size}:rate=25"] if number == "6" else picture("", size)), *SOUND, *video, "-f", "mpegts", "-"], stdout=subprocess.PIPE)
+        process = subprocess.Popen(["ffmpeg", "-v", "error", "-re", *(["-f", "lavfi", "-i", f"smptebars=size={size}:rate=25"] if number in ("6", "7") else picture("", size)), *SOUND, *video, "-f", "mpegts", "-"], stdout=subprocess.PIPE)
         try:
             self.send_response(200)
             self.send_header("Content-Type", "video/mp2t")
