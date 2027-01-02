@@ -339,7 +339,7 @@ private fun MatchChannel(app: OlcStreamApp, channel: MediaItem, note: String?, o
 
 @Composable
 private fun StatisticRow(it: MatchCenter.Statistic) = Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-    fun text(value: Double) = if (it.isShare) "%${(value * 100).whole()}" else if (value % 1 == 0.0) "${value.toInt()}" else String.format(AppLanguage.locale, "%.2f", value)
+    fun text(value: Double) = if (it.isShare) tr("%{1}", (value * 100).whole()) else if (value % 1 == 0.0) "${value.toInt()}" else String.format(AppLanguage.locale, "%.2f", value)
     Row { Text(text(it.home), fontWeight = FontWeight.Bold); Text(statisticName(it.name), Modifier.weight(1f), textAlign = TextAlign.Center, fontSize = 14.sp); Text(text(it.away), fontWeight = FontWeight.Bold) }
     val (first, second) = MaterialTheme.colorScheme.primary to MaterialTheme.colorScheme.tertiary
     Canvas(Modifier.fillMaxWidth().height(6.dp)) {

@@ -125,7 +125,7 @@ class HoursWidget : Widget() {
             sky(state.weather)
             line(tr("Saatlik tahmin"), 14f, 11f, 13f, true, width = width * 0.6f)
             line(tr("Yağış %"), width - 14, 12f, 11f, color = faint, width = 60f, align = Paint.Align.RIGHT)
-            hourLine(details.ahead(), details.zone, 34f, height - 42) { hour -> hour.chance?.let { "%$it" } }
+            hourLine(details.ahead(), details.zone, 34f, height - 42) { hour -> hour.chance?.let { tr("%{1}", it) } }
         }
         return Face(pen, Press.Open("hava"))
     }
@@ -145,7 +145,7 @@ class FactsWidget : Widget() {
         val state = app.air() ?: return pen.ask(tr("Hava ayrıntıları"))
         val details = state.details ?: return pen.ask(tr("Hava ayrıntıları"))
         val facts = listOfNotNull(
-            details.feelsLike?.let { tr("Hissedilen") to "${it.whole()}°" }, state.rainChance?.let { tr("Yağış") to "%$it" }, details.wind?.let { tr("Rüzgâr") to tr("{1} km/sa", it.whole()) }, details.humidity?.let { tr("Nem") to "%$it" },
+            details.feelsLike?.let { tr("Hissedilen") to "${it.whole()}°" }, state.rainChance?.let { tr("Yağış") to tr("%{1}", it) }, details.wind?.let { tr("Rüzgâr") to tr("{1} km/sa", it.whole()) }, details.humidity?.let { tr("Nem") to tr("%{1}", it) },
             details.uv?.let { tr("UV") to "${it.whole()} ${WeatherDetails.uvLevel(it)}" }, details.airQuality?.let { tr("Hava kalitesi") to "$it" }, details.pressure?.let { tr("Basınç") to tr("{1} hPa", it) }, details.visibility?.let { tr("Görüş") to tr("{1} km", (if (it > 1000) it / 1000 else it).whole()) })
         with(pen) {
             sky(state.weather)
@@ -235,7 +235,7 @@ class ForecastWidget : Widget() {
                 if (isOn) box(10 + index * room, 6f, room, 22f, alpha(-1, 0.28f), 11f)
                 line(title, 10 + room * (index + 0.5f), 10f, 12f, isOn, color = if (isOn) ink else faint, width = room - 8, align = center)
             }
-            if (isDaily) dayRows(details.days, details.zone, 34f, height - 42) else hourLine(details.ahead(), details.zone, 36f, height - 44) { hour -> hour.chance?.let { "%$it" } }
+            if (isDaily) dayRows(details.days, details.zone, 34f, height - 42) else hourLine(details.ahead(), details.zone, 36f, height - 44) { hour -> hour.chance?.let { tr("%{1}", it) } }
         }
         return Face(pen, Press.Turn("tahmin", if (isDaily) 0 else 1), listOf(Press.Open("hava")), hasTitle = true)
     }
@@ -251,7 +251,7 @@ class HourFactsWidget : Widget() {
             sky(state.weather)
             line(tr("Saatlik tahmin"), 14f, 11f, 13f, true, width = width * 0.5f)
             line(listOf(tr("Yağış %"), tr("UV"), tr("Ani rüzgâr km/sa"))[kind] + " ›", width - 14, 12f, 11.5f, true, width = width * 0.42f, align = Paint.Align.RIGHT)
-            hourLine(details.ahead(), details.zone, 34f, height - 42) { hour -> when (kind) { 0 -> hour.chance?.let { "%$it" }; 1 -> hour.uv?.let { "${it.whole()}" }; else -> hour.gust?.let { "${it.whole()}" } } }
+            hourLine(details.ahead(), details.zone, 34f, height - 42) { hour -> when (kind) { 0 -> hour.chance?.let { tr("%{1}", it) }; 1 -> hour.uv?.let { "${it.whole()}" }; else -> hour.gust?.let { "${it.whole()}" } } }
         }
         return Face(pen, Press.Turn("ayrinti", (kind + 1) % 3), listOf(Press.Open("hava")), hasTitle = true)
     }

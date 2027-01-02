@@ -240,7 +240,7 @@ private fun Now(state: WeatherState) = Column(Modifier.fillMaxWidth().padding(to
     (if (state.feels) tr("Gerçek {1}", weather.temperatureText) else details.feelsLike?.let { tr("Hissedilen {1}°", it.whole()) })?.let { Text(it, fontSize = 15.sp) }
     details.days.firstOrNull()?.let { Text(tr("En yüksek {1}° · En düşük {2}°", it.high.whole(), it.low.whole()), fontSize = 15.sp) }
     // Nem, rüzgâr, hava kalitesi ve UV, tek bakışta.
-    val facts = listOfNotNull(details.humidity?.let { tr("Nem") to "%$it" }, details.wind?.let { tr("Rüzgâr") to tr("{1} km/sa", it.whole()) }, details.airQuality?.let { tr("Hava") to "$it" }, details.uv?.let { tr("UV") to "${it.whole()}" })
+    val facts = listOfNotNull(details.humidity?.let { tr("Nem") to tr("%{1}", it) }, details.wind?.let { tr("Rüzgâr") to tr("{1} km/sa", it.whole()) }, details.airQuality?.let { (if (AppLanguage.current == AppLanguage.Turkish) "Hava" else "AQI") to "$it" }, details.uv?.let { tr("UV") to "${it.whole()}" })
     Box(Modifier.padding(top = 14.dp, bottom = 10.dp).fillMaxWidth().height(1.5.dp).background(Color.White.copy(alpha = 0.35f)))
     Row(Modifier.fillMaxWidth()) {
         for ((name, value) in facts) Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -280,7 +280,7 @@ private fun Hourly(details: WeatherDetails, state: WeatherState) = Column {
                 Small(if (hour === details.hours[0]) tr("Şimdi") else hour.start.clock(details.zone))
                 Text(hour.weather.symbol, fontSize = 24.sp)
                 Text("${(hour.feelsLike.takeIf { state.feels } ?: hour.weather.temperature).whole()}°", fontWeight = FontWeight.SemiBold)
-                Text(hour.chance?.takeIf { it >= 10 }?.let { "%$it" }.orEmpty(), fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
+                Text(hour.chance?.takeIf { it >= 10 }?.let { tr("%{1}", it) }.orEmpty(), fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
                 val extra = when (state.extra) {
                     HourExtra.None -> null
                     HourExtra.Wind -> hour.weather.wind?.let { tr("{1} km", it.whole()) }
@@ -369,7 +369,7 @@ private fun ChosenDay(details: WeatherDetails, day: WeatherDetails.Day, feels: B
         }
         val others = if (feels) day.low to day.high else if (day.feelsLow != null && day.feelsHigh != null) day.feelsLow to day.feelsHigh else null
         for ((title, value) in listOfNotNull(
-            others?.let { (if (feels) tr("Gerçek") else tr("Hissedilen")) to "${it.first.whole()}° / ${it.second.whole()}°" }, day.chance?.let { tr("Yağış olasılığı") to "%$it" },
+            others?.let { (if (feels) tr("Gerçek") else tr("Hissedilen")) to "${it.first.whole()}° / ${it.second.whole()}°" }, day.chance?.let { tr("Yağış olasılığı") to tr("%{1}", it) },
             day.rain?.let { tr("Yağış") to String.format(AppLanguage.locale, "%.1f mm", it) }, day.gust?.let { tr("Ani rüzgâr") to tr("{1} km/sa", it.whole()) }, day.uv?.let { tr("En yüksek UV") to "${it.whole()} (${WeatherDetails.uvLevel(it)})" },
             day.sunrise?.let { tr("Gün doğumu") to it.clock(zone) }, day.sunset?.let { tr("Gün batımı") to it.clock(zone) }, (day.start + 12 * 3600).let { tr("Ay") to "${MoonPhase.at(it).symbol} ${MoonPhase.at(it).title}" }))
             Row { Text(title, Modifier.weight(1f), fontSize = 16.sp, color = colors.onSurfaceVariant); Text(value, fontSize = 16.sp) }
@@ -434,7 +434,7 @@ private fun MoonCard(details: WeatherDetails, spot: Pair<Double, Double>?, onCli
     ListTitle(tr("Ay"))
     FactCard(onClick, {
         Text(MoonPhase.at(time).title, Modifier.padding(bottom = 4.dp), fontWeight = FontWeight.SemiBold)
-        Fact(tr("Aydınlık"), "%${MoonSky.light(time)}")
+        Fact(tr("Aydınlık"), tr("%{1}", MoonSky.light(time)))
         if (rise != null) Fact(tr("Doğuşu"), rise.clock(zone))
         Fact(tr("Dolunay"), if (days == 0) tr("Bugün") else tr("{1} gün sonra", days), isLast = true)
     }) { MoonPicture(time, spot, Modifier.size(128.dp)) }
@@ -505,11 +505,11 @@ private fun Cards(details: WeatherDetails, onOpen: (String) -> Unit) = Column(ve
         details.feelsLike?.let { Triple(tr("Hissedilen"), "${it.whole()}°", details.feelsReason) },
         details.days.firstOrNull()?.rain?.let { Triple(tr("Bugünkü yağış"), String.format(AppLanguage.locale, "%.1f mm", it), null) },
         details.visibility?.let { Triple(tr("Görüş"), tr("{1} km", it.whole()), null) },
-        details.humidity?.let { Triple(tr("Nem"), "%$it", null) },
+        details.humidity?.let { Triple(tr("Nem"), tr("%{1}", it), null) },
         details.pressure?.let { Triple(tr("Basınç"), tr("{1} hPa", it), null) },
         details.airQuality?.let { Triple(tr("Hava kalitesi"), "$it", WeatherDetails.airLevel(it)) },
         details.dewPoint?.let { Triple(tr("Çiy noktası"), "${it.whole()}°", null) },
-        details.clouds?.let { Triple(tr("Bulutluluk"), "%$it", null) },
+        details.clouds?.let { Triple(tr("Bulutluluk"), tr("%{1}", it), null) },
     )
     for (pair in cards.chunked(2)) Row(Modifier.height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         for ((title, value, note) in pair) Column(
@@ -691,7 +691,7 @@ fun WeatherChartScreen(app: OlcStreamApp, navigator: Navigator, measure: String)
             FramedCard {
                 Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (values.size < 2) { Small(tr("{1} bilgisi gelmedi.", title)); return@Column }
-                    fun text(value: Double) = if (unit == " mm") String.format(AppLanguage.locale, "%.1f mm", value) else if (unit == "%") "%${value.whole()}" else "${value.whole()}$unit"
+                    fun text(value: Double) = if (unit == " mm") String.format(AppLanguage.locale, "%.1f mm", value) else if (unit == "%") tr("%{1}", value.whole()) else "${value.whole()}$unit"
                     Text(tr("En düşük {1}, en yüksek {2}", text(values.min()), text(values.max())), fontWeight = FontWeight.SemiBold)
                     Curve(values, Modifier.fillMaxWidth().height(180.dp), if (title == tr("Rüzgâr")) details.hours.map { it.gust } else emptyList())
                     Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) { for (index in listOf(0, 6, 12, 18, 24)) details.hours.getOrNull(index)?.let { Small(it.start.clock(details.zone)) } }

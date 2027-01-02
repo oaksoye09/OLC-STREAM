@@ -86,7 +86,7 @@ fun MoonScreen(app: OlcStreamApp, navigator: Navigator) {
             } else Slider(offset.toFloat(), { offset = it.roundToInt() }, Modifier.widthIn(max = 480.dp), valueRange = -72f..72f)
             if (offset != 0 || kotlin.math.abs(base - now()) >= 3600) OutlinedButton({ base = now(); offset = 0; month = YearMonth.now(zone) }, Modifier.tvFocus(CircleShape)) { Text(tr("Şimdiye dön")) }
         }
-        Fact(tr("Aydınlık bölümü"), "%${MoonSky.light(time)}")
+        Fact(tr("Aydınlık bölümü"), tr("%{1}", MoonSky.light(time)))
         if (spot != null) {
             val moon = remember(time.at().toLocalDate(), spot) { MoonSky.moonCrossings(time.at().toLocalDate(), zone, spot.first, spot.second) }
             Fact(tr("Doğuşu"), moon.rise?.at()?.format(hours) ?: tr("Bugün doğmuyor"))
