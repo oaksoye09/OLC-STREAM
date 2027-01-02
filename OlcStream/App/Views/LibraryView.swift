@@ -21,6 +21,7 @@ struct LibraryView: View {
         NavigationStack(path: $path) {
             content
                 .weatherOnTop(above: kind.title, hidesTitle: showsPlayer, hidesWhenFull: showsPlayer)
+                .modifier(DesignedHeader())
                 .mediaDestinations()
                 .navigationDestination(for: MultiScreen.self) { _ in MultiScreenView() }
                 // Düğmeler listelerin yanında durur, üstte boş bir çubuk kalmasın.
@@ -148,6 +149,18 @@ struct LibraryView: View {
         if let channel = model.recents.first(where: { known.contains($0.id) }) ?? channels.first {
             path.append(channel)
         }
+    }
+}
+
+/// Üstteki başlık ve arama da seçilen tasarımın rengindedir, koyu zeminde siyah yazı kalmaz.
+private struct DesignedHeader: ViewModifier {
+    @AppStorage(ScreenDesign.storageKey) private var design = ScreenDesign.standard
+    @Environment(\.colorScheme) private var scheme
+
+    func body(content: Content) -> some View {
+        content
+            .background { if design != .standard { design.backdrop.ignoresSafeArea() } }
+            .environment(\.colorScheme, design.scheme ?? scheme)
     }
 }
 
