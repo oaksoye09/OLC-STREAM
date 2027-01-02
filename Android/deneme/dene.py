@@ -525,7 +525,7 @@ def wide_steps():
     shell("wm", "size", "1920x1080"); shell("wm", "density", "320"); time.sleep(5)
     shell("am", "force-stop", PACKAGE)
     shell("am", "start", "-W", "-n", f"{PACKAGE}/.MainActivity"); time.sleep(3)
-    tap("^Canlı$"); tap(r"^Ulusal\s+\d"); tap("^Deneme 1"); time.sleep(8)
+    tap("^Canlı$"); time.sleep(8)  # Son kanal kendiliğinden, yatayda tam ekran başlar.
     shot("televizyon")
     for key in ("19", "20", "20", "22"):
         shell("input", "keyevent", key)
