@@ -110,7 +110,7 @@ struct LiveCategories: View {
     }
 }
 
-private struct GroupChannels: View {
+struct GroupChannels: View {
     let group: Catalog.LiveSection
     @State private var order = FilmChannelOrder.shared
     @State private var arranges = false

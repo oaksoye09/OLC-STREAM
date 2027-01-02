@@ -29,6 +29,7 @@ struct AppearanceView: View {
                 Picker("Arayüz", selection: $interface) { ForEach(Interface.allCases) { Text($0.name).tag($0) } }
                 NavigationLink { HomeDesignPicker() } label: { LabeledContent("Ana sayfa tasarımı", value: homeDesign.name) }
                 NavigationLink { ScreenDesignPicker() } label: { LabeledContent("Ekran tasarımı", value: screenDesign.name) }
+                    .disabled(interface == .classic)
                 NavigationLink("Sekme çubuğu") { TabBarSettings() }
                 Picker("Gece modu", selection: $mode) { ForEach(ColorMode.allCases) { Text($0.name).tag($0) } }
                 Picker("Yazı stili", selection: $textStyle) { ForEach(TextStyle.allCases) { Text($0.name).tag($0) } }
