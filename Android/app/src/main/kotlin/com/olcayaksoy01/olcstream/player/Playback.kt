@@ -51,6 +51,8 @@ data class PlayState(
     val message: String? = null,
     /** Uzun süren beklemenin nedeni, halkanın altında yazar. */
     val slow: String? = null,
+    /** Yayın beklenirken internetin olmadığı anlaşıldı. */
+    val isOffline: Boolean = false,
     /** Jenerik, özet ve bitiş yazıları. */
     val skips: List<SkipSpan> = emptyList(),
     /** Uzun aradan sonra açılan bölümden öncekinin özeti gösterilir. */
@@ -306,7 +308,7 @@ class Playback(private val context: Context, private val library: Library, find:
         mutableState.update {
             it.copy(
                 status = Status.Failed,
-                message = if (it.sources.isEmpty()) tr("Bu içeriğin hesabı artık ekli değil.") else if (problem != null) problem else if (mutableTarget.value == null && it.sources.all { source -> source.id in tooBig }) tr("Bu yayın 4K, bu cihaz onu açamıyor.") else if (it.isLive) tr("Bu kanal şu an açılmıyor.") else tr("Bu video açılmadı."))
+                message = if (it.sources.isEmpty()) tr("Bu içeriğin hesabı artık ekli değil.") else if (isCutOff() && it.address?.startsWith("http") == true) tr("İnternet bağlantını kontrol edip yeniden dene.") else if (problem != null) problem else if (mutableTarget.value == null && it.sources.all { source -> source.id in tooBig }) tr("Bu yayın 4K, bu cihaz onu açamıyor.") else if (it.isLive) tr("Bu kanal şu an açılmıyor.") else tr("Bu video açılmadı."))
         }
     }
 
@@ -324,6 +326,7 @@ class Playback(private val context: Context, private val library: Library, find:
 
     private fun tryNext(reason: Failure) {
         val attempt = plan?.current ?: return
+        if (reason != Failure.Format && reason != Failure.TooBig && isCutOff() && state.value.address?.startsWith("http") == true) { waitForInternet(); return }
         val failure = if (reason == Failure.Format && attempt.tool == Tool.Exo && engine?.isTooBig == true) Failure.TooBig else reason
         if (failure == Failure.TooBig) state.value.sources.getOrNull(plan?.source ?: 0)?.let { tooBig += it.id }
         android.util.Log.w("OlcStream", "${attempt.tool} bırakıldı: $failure")
@@ -344,6 +347,19 @@ class Playback(private val context: Context, private val library: Library, find:
             engine?.close()
             delay(2_000)
             plan = plan(state.value.sources)
+            open()
+        }
+    }
+
+    /** İnternet kesikken kaynak bozuk sayılmaz, ötekilere geçilmez. Gelince aynı yayın açılır, film kaldığı yerden sürer. */
+    private fun waitForInternet() {
+        if (!state.value.isLive) startAt = maxOf(startAt, mutableTime.value.first)
+        waitingSince = 0
+        mutableState.update { it.copy(status = Status.Loading, isOffline = true) }
+        opening?.cancel()
+        opening = scope.launch {
+            engine?.close()
+            while (isCutOff()) delay(1_000)
             open()
         }
     }
@@ -371,6 +387,7 @@ class Playback(private val context: Context, private val library: Library, find:
 
     /** Duran görüntü veren hesaptan aynı kanalın başka hesaptaki yayınına geçer. Hepsi denendiyse geçmez. */
     fun skipSource(): Boolean {
+        if (isCutOff()) return true
         val now = state.value
         OffAirSources.mark(now.sources.getOrNull(now.source)?.id ?: return false)
         val next = now.sources.indexOfFirst { !OffAirSources.isKnown(it.id) }
@@ -397,7 +414,7 @@ class Playback(private val context: Context, private val library: Library, find:
                 playingSince = now()
                 if (state.value.isLive && !state.value.isFree) record { it.opening((now() - openedAt) / 1000.0) }
             }
-            mutableState.update { if (it.status == Status.Loading) it.copy(slow = null, status = Status.Playing, hasStarted = true, resolution = engine?.resolution.orEmpty()) else it }
+            mutableState.update { if (it.status == Status.Loading) it.copy(slow = null, isOffline = false, status = Status.Playing, hasStarted = true, resolution = engine?.resolution.orEmpty()) else it }
         }
 
         override fun onBuffering() {
@@ -578,12 +595,31 @@ class Playback(private val context: Context, private val library: Library, find:
     /** Uygulamanın indirdiği toplam, hangi oynatıcı olursa olsun. */
     private fun received() = android.net.TrafficStats.getUidRxBytes(android.os.Process.myUid()).coerceAtLeast(0)
 
+    private val network = context.getSystemService(Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
+    private fun hasInternet() = network.getNetworkCapabilities(network.activeNetwork)?.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true
+
+    /** Sistem bazı ağlarda internet varken de yok der. Yalnızca bir kez varken sonra kesildiyse inanılır. */
+    private var sawInternet = false
+    private fun isCutOff() = network.activeNetwork == null || sawInternet && !hasInternet()
+
+    /** Veri geliyorsa sistem internet yok dese de inanılmaz. */
+    private var lastBytes = 0L
+    private fun followInternet() {
+        val bytes = received()
+        if (!sawInternet) sawInternet = hasInternet()
+        val isOffline = state.value.status == Status.Loading && bytes - lastBytes < 5_000 && isCutOff()
+        lastBytes = bytes
+        if (isOffline != state.value.isOffline) mutableState.update { it.copy(isOffline = isOffline) }
+    }
+
     private fun tick() {
         ticking?.cancel()
         ticking = scope.launch {
             var ticks = 0
+            var turns = 0
             while (true) {
                 delay(500)
+                if (++turns % 6 == 0) followInternet()
                 val engine = engine ?: continue
                 if (opening?.isActive == true) continue
                 if (!state.value.isLive && state.value.hasStarted && engine.duration > 0) mutableTime.value = engine.position to engine.duration

@@ -466,11 +466,16 @@ def steps():
     tap("^Deneme 1")
     player_says(r"ExoPlayer")
     print("✓ VLC'den sonra kanal yeniden açıldı")
+    place = None
     for attempt in range(3):
         player_says("^Tam ekran$", taps=True)
+        place = next((list(map(str, center(n[2]))) for n in nodes() if n[1] == "Tam ekran"), place)
         time.sleep(1.5)
         if not any(n[0] == "Ana sayfa" for n in nodes()): break
         print("· tam ekran açılmadı, yeniden basılıyor")
+        # Yavaş cihazda düğme, ekran okunurken gizlenir: yeri bilindiği için okumadan iki kez basılır.
+        if place: shell("input", "tap", *place); time.sleep(0.5); shell("input", "tap", *place); time.sleep(2)
+        if not any(n[0] == "Ana sayfa" for n in nodes()): break
     time.sleep(4)
     shot("tam-ekran")
     shell("input", "keyevent", "4")

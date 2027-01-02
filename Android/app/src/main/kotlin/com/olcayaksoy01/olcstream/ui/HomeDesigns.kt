@@ -1,6 +1,4 @@
 package com.olcayaksoy01.olcstream.ui
-
-import com.olcayaksoy01.olcstream.core.tr
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
@@ -113,6 +111,7 @@ import com.olcayaksoy01.olcstream.core.MediaKind
 import com.olcayaksoy01.olcstream.core.Platform
 import com.olcayaksoy01.olcstream.core.TitleInfo
 import com.olcayaksoy01.olcstream.core.quietly
+import com.olcayaksoy01.olcstream.core.tr
 import com.olcayaksoy01.olcstream.data.Look
 import com.olcayaksoy01.olcstream.data.Settings
 import com.olcayaksoy01.olcstream.data.shownArtwork
@@ -397,14 +396,16 @@ private fun BoardBox(app: OlcStreamApp, navigator: Navigator, block: HomeBlock, 
                 Box(Modifier.fillMaxWidth().tap(SmallShape) { navigator.open(Page.AccountInfo(account.id)) }.padding(6.dp)) { AccountRing(app, account, 44.dp) }
             }
             else -> Column(inside, Arrangement.spacedBy(10.dp)) {
-                val icon = Modifier.size(60.dp)
-                // Yanı boş kutuda simgeler tek sırada durur.
-                val across = if (isAlone) 4 else 2
-                for (pair in block.platforms.take(4).chunked(across)) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    for (platform in pair) PlatformPicture(app, platform, icon.tap(IconShape) { navigator.open(Page.PlatformPage(platform)) }, IconShape)
-                }
-                for (pair in block.items.take(4).chunked(across)) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    for (item in pair) BlockPicture(item, icon.tap(IconShape) { navigator.open(item) }, IconShape)
+                // Sütunlar kutuyu doldurur. Yarım kutuda iki, satırı tek başına dolduranda ve geniş ekranda dört simge yan yana durur.
+                val across = if (isAlone && posters > 4) 8 else if (isAlone || posters > 4) 4 else 2
+                val count = if (posters > 4) 8 else 4
+                for (line in block.platforms.take(count).ifEmpty { block.items.take(count) }.chunked(across)) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    val cell = Modifier.weight(1f).aspectRatio(1f)
+                    for (one in line) when (one) {
+                        is Platform -> PlatformPicture(app, one, cell.tap(IconShape) { navigator.open(Page.PlatformPage(one)) }, IconShape)
+                        is MediaItem -> BlockPicture(one, cell.tap(IconShape) { navigator.open(one) }, IconShape)
+                    }
+                    repeat(across - line.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
         }

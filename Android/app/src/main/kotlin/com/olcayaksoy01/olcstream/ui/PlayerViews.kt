@@ -317,7 +317,7 @@ private fun PlayerBox(
         target?.let { Text(tr("{1} üzerinde oynuyor", it.displayName ?: it.name), Modifier.padding(top = 120.dp), color = Color.White) }
         if (state.status == Status.Loading) {
             CircularProgressIndicator(Modifier.padding(inset), color = Color.White)
-            state.slow?.let { Text(if (state.sources.size > 1) tr("{1}\nSeçeneklerden başka sürümünü deneyebilirsin.", it) else it, Modifier.padding(top = 110.dp), color = Color.White, fontSize = 14.sp, textAlign = TextAlign.Center) }
+            (if (state.isOffline) tr("İnternet yok") else state.slow)?.let { Text(if (state.sources.size > 1 && !state.isOffline) tr("{1}\nSeçeneklerden başka sürümünü deneyebilirsin.", it) else it, Modifier.padding(top = 110.dp), color = Color.White, fontSize = 14.sp, textAlign = TextAlign.Center) }
         }
         if (state.status == Status.Failed) Column(
             Modifier.padding(inset).padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {

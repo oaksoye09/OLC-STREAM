@@ -115,6 +115,16 @@ private fun <T> loaded(key: Any?, saved: T?, load: suspend () -> T): Loaded<T> {
 /** Hesaplardaki radyo kategorileri. */
 private fun Catalog.radios() = sections.filter { LiveGroup.Radio in LiveGroup.candidates(it.title) && it.items.isNotEmpty() }
 
+/** Yüzlerce kategori adına bakmak ekranı dondurur, bu yüzden arkada ve liste değişmedikçe bir kez yapılır. Bulunana kadar null. */
+private var knownRadios: Pair<Catalog, List<Catalog.Section>>? = null
+
+@Composable
+private fun rememberRadios(live: Catalog): List<Catalog.Section>? =
+    produceState(knownRadios?.takeIf { it.first === live }?.second, live) {
+        if (knownRadios?.first !== live) knownRadios = live to withContext(Dispatchers.Default) { live.radios() }
+        value = knownRadios?.second
+    }.value
+
 @Composable
 fun RadioScreen(app: OlcStreamApp, navigator: Navigator) {
     val favorites by app.library.favoriteStations.collectAsStateWithLifecycle()
@@ -122,7 +132,7 @@ fun RadioScreen(app: OlcStreamApp, navigator: Navigator) {
     val options by app.library.options.collectAsStateWithLifecycle()
     var part by rememberSaveable { mutableStateOf(if (favorites.isEmpty()) RadioPart.Countries else RadioPart.Favorites) }
     var query by rememberSaveable { mutableStateOf("") }
-    val accounts = remember(live) { live.radios() }
+    val accounts = rememberRadios(live)
     // Kartlardaki radyolar: ülkelerde Türkiye'nin, türlerde dünyanın çok dinlenenleri, IPTV'de hesaptakiler.
     val isWorld = part == RadioPart.Genres
     val popular = loaded("cok-$isWorld", RadioShelf.popular[isWorld]) {
@@ -130,7 +140,7 @@ fun RadioScreen(app: OlcStreamApp, navigator: Navigator) {
     }
     val cards = when (part) {
         RadioPart.Favorites -> favorites.ifEmpty { popular.value }
-        RadioPart.Account -> remember(accounts) { accounts.flatMap { it.items }.distinctBy { it.id }.take(40).map(RadioStation::of) }
+        RadioPart.Account -> remember(accounts) { accounts.orEmpty().flatMap { it.items }.distinctBy { it.id }.take(40).map(RadioStation::of) }
         else -> popular.value
     }
     RadioStarts(app, cards)
@@ -168,7 +178,7 @@ fun RadioScreen(app: OlcStreamApp, navigator: Navigator) {
                     items(genres, key = { it.name }) { genre -> CountRow(genre.title, null) { navigator.open(Page.Stations(RadioSource.Genre(genre))) } }
                 }
             }
-            RadioPart.Account -> if (accounts.isEmpty()) Notice(Icons.Rounded.Radio, tr("IPTV radyosu yok"), tr("Hesaplarında radyo kategorisi bulunamadı.")) else LazyColumn(contentPadding = RowPadding, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            RadioPart.Account -> if (accounts == null) Unit else if (accounts.isEmpty()) Notice(Icons.Rounded.Radio, tr("IPTV radyosu yok"), tr("Hesaplarında radyo kategorisi bulunamadı.")) else LazyColumn(contentPadding = RowPadding, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 item("kartlar") { StationCards(app, tr("Hesaplarındaki radyolar"), cards) }
                 items(accounts, key = { it.id }) { section -> CountRow(section.title, section.items.size) { navigator.open(Page.Stations(RadioSource.Account(section.id, section.title))) } }
             }
@@ -240,7 +250,7 @@ fun StationsScreen(app: OlcStreamApp, navigator: Navigator, source: RadioSource)
     val live by app.library.catalog(MediaKind.Live).collectAsStateWithLifecycle()
     var query by rememberSaveable { mutableStateOf("") }
     var genre by rememberSaveable { mutableStateOf<RadioGenre?>(null) }
-    val own = (source as? RadioSource.Account)?.let { remember(live) { live.radios().firstOrNull { section -> section.id == it.section }?.items.orEmpty().map(RadioStation::of) } }
+    val own = (source as? RadioSource.Account)?.let { rememberRadios(live).let { all -> remember(all) { all?.firstOrNull { section -> section.id == it.section }?.items.orEmpty().map(RadioStation::of) } } }
     val list = loaded(source, RadioShelf.last?.takeIf { it.first == source }?.second) {
         when (source) {
             is RadioSource.Country -> RadioDirectory().country(source.code)
