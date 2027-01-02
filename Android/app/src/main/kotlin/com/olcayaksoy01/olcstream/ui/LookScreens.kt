@@ -97,7 +97,10 @@ fun AppearanceScreen(app: OlcStreamApp, navigator: Navigator) {
         CountRow(tr("Arka plan rengi") + (Palette.backgrounds.firstOrNull { it.id == look.palette }?.let { ": ${it.title}" } ?: ""), null) { navigator.open(Page.Backgrounds) }
 
         ListTitle(tr("Ekran"))
-        Choices(tr("Arayüz"), listOf(false, true), look.isClassic, { if (it) tr("Klasik") else tr("Yeni") }) { set { copy(isClassic = it) } }
+        Choices(tr("Arayüz"), listOf(false, true), look.isClassic, { if (it) tr("Klasik") else tr("Yeni") }) { isClassic ->
+            // Ayarlar açık kalırsa değişen ana sayfa fark edilmiyor.
+            if (isClassic != look.isClassic) { set { copy(isClassic = isClassic) }; navigator.open(Tab.Home) }
+        }
         if (look.isClassic) Hint(tr("Canlı, Film ve Dizi iki sütun klasör olarak açılır. Ekran tasarımı Klasik'te kullanılmaz."))
         CountRow(tr("Ana sayfa tasarımı: {1}", look.home.title), null) { navigator.open(Page.HomeDesigns) }
         if (!look.isClassic) CountRow(tr("Ekran tasarımı: {1}", look.screen.title), null) { navigator.open(Page.ScreenDesigns) }
