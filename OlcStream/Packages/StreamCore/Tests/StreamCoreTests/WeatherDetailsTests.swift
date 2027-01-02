@@ -123,6 +123,13 @@ import Testing
         #expect(near.x == 0.75 && near.y == 0.5 && near.size == 0.25)
     }
 
+    @Test func radarLooksAtTheFourNearestTiles() {
+        let near = WeatherRadar.Tile.around(latitude: 41, longitude: 29)
+        #expect(Set(near.map(\.x)) == [73, 74] && Set(near.map(\.y)) == [47, 48] && near.count == 4)
+        // Tarih çizgisinde harita öteki uçtan devam eder.
+        #expect(Set(WeatherRadar.Tile.around(latitude: 0, longitude: -179.9).map(\.x)) == [127, 0])
+    }
+
     @Test func readsOneOrSeveralPlaces() throws {
         let one = #"{"current":{"temperature_2m":11,"weather_code":61,"is_day":0,"wind_speed_10m":9},"daily":{"temperature_2m_max":[13],"temperature_2m_min":[null]}}"#
         let place = PlaceWeather(weather: Weather(temperature: 11, code: 61, isDay: false, wind: 9), high: 13, low: nil)

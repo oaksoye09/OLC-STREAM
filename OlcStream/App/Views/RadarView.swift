@@ -10,6 +10,8 @@ struct RadarView: View {
     @State private var index = 0
     @State private var isPlaying = false
     @State private var failed = false
+    /// Son karede yakında yağış yok. Boş harita bozuk sanılmasın diye yazılır.
+    @State private var isDry = false
 
     var body: some View {
         RadarMap(latitude: latitude, longitude: longitude, frames: frames, index: index)
@@ -22,6 +24,17 @@ struct RadarView: View {
                         Button("Yeniden dene") { Task { await load() } }
                     }
                     .background(.regularMaterial)
+                }
+            }
+            .overlay(alignment: .top) {
+                if isDry {
+                    Label("Şu an yakınında yağış yok", systemImage: "checkmark.circle.fill")
+                        .font(.subheadline.weight(.semibold))
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 9)
+                        .background(.regularMaterial, in: .capsule)
+                        .padding(.top, 12)
+                        .allowsHitTesting(false)
                 }
             }
             .safeAreaInset(edge: .bottom) { if !frames.isEmpty { controls } }
@@ -80,6 +93,7 @@ struct RadarView: View {
         // Kaynağı yormamak için yirmi dakikada bir kare, sonuncusu en yenisi.
         frames = all.enumerated().filter { (all.count - 1 - $0.offset) % 2 == 0 }.map(\.element)
         index = frames.count - 1
+        if let last = frames.last { isDry = await RadarTiles.isDry(last, latitude: latitude, longitude: longitude) }
     }
 }
 
@@ -173,6 +187,31 @@ private actor RadarTiles {
         settings.requestCachePolicy = .returnCacheDataElseLoad
         return URLSession(configuration: settings)
     }()
+
+    /// Kareler alınamazsa yağış yok denmez.
+    static func isDry(_ frame: WeatherRadar.Frame, latitude: Double, longitude: Double) async -> Bool {
+        let tiles = WeatherRadar.Tile.around(latitude: latitude, longitude: longitude)
+        for tile in tiles {
+            guard let url = frame.url(tile), let data = try? await shared.data(from: url), isEmpty(data) else { return false }
+        }
+        return !tiles.isEmpty
+    }
+
+    /// Küçültülmüş karede tek bir renkli nokta bile yağıştır.
+    private static func isEmpty(_ data: Data) -> Bool {
+        guard let picture = UIImage(data: data)?.cgImage else { return false }
+        let side = 128
+        var alpha = [UInt8](repeating: 0, count: side * side)
+        let isDrawn = alpha.withUnsafeMutableBytes { space in
+            guard let context = CGContext(
+                data: space.baseAddress, width: side, height: side, bitsPerComponent: 8, bytesPerRow: side,
+                space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.alphaOnly.rawValue)
+            else { return false }
+            context.draw(picture, in: CGRect(x: 0, y: 0, width: side, height: side))
+            return true
+        }
+        return isDrawn && alpha.allSatisfy { $0 < 24 }
+    }
 
     func data(from url: URL) async throws -> Data {
         if let task = running[url] { return try await task.value }

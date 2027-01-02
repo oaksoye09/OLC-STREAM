@@ -23,6 +23,19 @@ public struct WeatherRadar: Equatable, Sendable {
         /// Radar bundan yakını vermez, daha yakında üst karenin bir parçası büyütülür.
         public static let deepest = 7
 
+        /// Yere en yakın dört kare, her yönde en az yüz kilometreyi kapsar.
+        public static func around(latitude: Double, longitude: Double) -> [Tile] {
+            let count = Double(1 << deepest)
+            let angle = latitude * .pi / 180
+            let x = (longitude + 180) / 360 * count
+            let y = (1 - asinh(tan(angle)) / .pi) / 2 * count
+            let left = Int((x - 0.5).rounded(.down)), top = Int((y - 0.5).rounded(.down))
+            let last = Int(count) - 1
+            return [(left, top), (left + 1, top), (left, top + 1), (left + 1, top + 1)]
+                .filter { (0...last).contains($0.1) }
+                .map { Tile(z: deepest, x: ($0.0 + last + 1) % (last + 1), y: $0.1) }
+        }
+
         /// Gerçekten indirilecek kare ve bu karenin onun içindeki yeri (sıfır ile bir arası).
         public var source: (tile: Tile, x: Double, y: Double, size: Double) {
             guard z > Self.deepest else { return (self, 0, 0, 1) }
