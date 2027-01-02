@@ -19,6 +19,8 @@ data class TitleInfo(
     /** IMDb puanı, 10 üzerinden. */
     val rating: Double? = null, val plot: String? = null, val genres: String? = null, val cast: List<String> = emptyList(), val runtime: String? = null,
     val tmdbId: Int? = null, /** YouTube kimliği. */ val trailer: String? = null, /** Türkçe adın yanında bilinen yabancı ad. */ val originalName: String? = null, val directors: List<String> = emptyList(),
+    /** Listeyi veren kaynağın kendi puanı, 10 üzerinden. IMDb puanı yerine yazılmaz. */
+    val listRating: Double? = null,
 ) {
     val page get() = if (id.startsWith("tt")) "https://www.imdb.com/title/$id/" else null
 
@@ -101,7 +103,7 @@ class Tmdb(private val key: String, private val fetcher: Fetcher = Http) {
         val id = record.integer("id")?.toInt() ?: return null
         fun image(key: String, size: String) = record.text(key)?.let { "https://image.tmdb.org/t/p/$size$it" }
         // TMDB'nin kendi puanı IMDb puanı diye gösterilmez.
-        return TitleInfo("tmdb:$id", kind, name, (record.text("release_date") ?: record.text("first_air_date"))?.take(4)?.toIntOrNull(), image("poster_path", "w342"), image("backdrop_path", "w1280"), plot = record.text("overview"), tmdbId = id,
+        return TitleInfo("tmdb:$id", kind, name, (record.text("release_date") ?: record.text("first_air_date"))?.take(4)?.toIntOrNull(), image("poster_path", "w342"), image("backdrop_path", "w1280"), plot = record.text("overview"), listRating = record.text("vote_average")?.toDoubleOrNull()?.takeIf { it > 0 }, tmdbId = id,
             originalName = (record.text("original_title") ?: record.text("original_name"))?.takeIf { it.titleKey != name.titleKey })
     }
 
@@ -301,23 +303,27 @@ class ActorPhotos(private val fetcher: Fetcher = Http) {
 
 /** Ana sayfadaki satırlar. Kullanıcının eklediği kategoriler "Movie:kimlik" biçiminde saklanır. */
 enum class HomeRow(val title: String, /** Ayarlarda adının altında yazar. */ val note: String? = null, /** Başlangıçta kapalıdır. */ val isOptional: Boolean = note != null) {
-    Featured(tr("Ne izlemeli?")), Platforms(tr("Platformlar")), Continue(tr("İzlemeye devam et")), Recents(tr("Son izlenen kanallar")),
-    NewestMovies(tr("Yeni eklenen filmler")), NewestSeries(tr("Yeni eklenen diziler")), NewestEpisodes(tr("Yeni eklenen bölümler")),
-    FavoriteChannels(tr("Favori kanallar")), FavoriteMovies(tr("Favori filmler")), FavoriteSeries(tr("Favori diziler")),
-    Popular(tr("Popüler"), tr("Şu an çok izlenenlerden hesabında bulunanlar"), false), MoviesOfToday(tr("Bugünün popüler filmleri")), SeriesOfToday(tr("Bugünün popüler dizileri")), Genres(tr("Film türleri")),
-    // Sonradan eklenenler, seçilene kadar kapalıdır.
-    SmartLists(tr("Akıllı listeler"), tr("Film ve Dizi'de kurduğun listeler")),
-    Wishes(tr("Beklediklerin"), tr("Gelince haber verilmesini istediğin film ve diziler")), Reminders(tr("Hatırlatıcılar"), tr("Kurduğun program hatırlatmaları")),
-    RecentRadio(tr("Son dinlenen radyolar"), tr("Dokununca çalmaya başlar. Hesabındaki radyolar burada görünmez.")), FavoriteRadio(tr("Favori radyolar"), tr("Dokununca çalmaya başlar. Hesabındaki radyolar burada görünmez.")),
-    AccountState(tr("Hesap durumu"), tr("Bitiş tarihi, kalan gün ve izleyen cihaz sayısı")), AccountDetails(tr("Hesap bilgileri (büyük)"), tr("Bitiş tarihi, kalan gün ve cihaz sayısıyla büyük kutular")),
+    // Ayarlardaki ilk sıra da budur.
+    Featured(tr("Ne izlemeli?")), Wishes(tr("Beklediklerin"), tr("Gelince haber verilmesini istediğin film ve diziler")), Platforms(tr("Platformlar")),
+    Continue(tr("İzlemeye devam et"), tr("Yarım kalan filmler ve dizilerin sıradaki bölümü"), false), Recents(tr("Son izlenen kanallar")),
     NextEpisodes(tr("Sıradaki bölüm"), tr("İzlediğin dizilerin yarım kalan ya da sıradaki bölümü")),
-    RecentMovies(tr("Son izlenen filmler"), tr("Son izlediğin filmler, bitenlerle birlikte")), RecentSeries(tr("Son izlenen diziler"), tr("Son izlediğin diziler, bitenlerle birlikte"));
+    RecentMovies(tr("Son izlenen filmler"), tr("Son izlediğin filmler, bitenlerle birlikte")), RecentSeries(tr("Son izlenen diziler"), tr("Son izlediğin diziler, bitenlerle birlikte")),
+    SmartLists(tr("Akıllı listeler"), tr("Film ve Dizi'de kurduğun listeler")),
+    RecentRadio(tr("Son dinlenen radyolar"), tr("Dokununca çalmaya başlar. Hesabındaki radyolar burada görünmez.")), FavoriteRadio(tr("Favori radyolar"), tr("Dokununca çalmaya başlar. Hesabındaki radyolar burada görünmez.")),
+    Reminders(tr("Hatırlatıcılarım"), tr("Kurduğun program hatırlatmaları")),
+    FavoriteTeams(tr("Favori takımım"), tr("Spor'da favoriye eklediğin takımların yaklaşan maçları ve son sonuçları")), LiveToday(tr("Bugün canlıda"), tr("Bugünkü ve şu an oynanan maçlar")),
+    AccountState(tr("Hesap durumu"), tr("Bitiş tarihi, kalan gün ve izleyen cihaz sayısı")), AccountDetails(tr("Hesap bilgileri (büyük)"), tr("Bitiş tarihi, kalan gün ve cihaz sayısıyla büyük kutular")),
+    NewestMovies(tr("Yeni eklenen filmler")), NewestSeries(tr("Yeni eklenen diziler")), NewestEpisodes(tr("Yeni eklenen bölümler")),
+    Popular(tr("Kütüphanede popüler"), tr("Şu an çok izlenenlerden hesabında bulunanlar"), false),
+    FavoriteChannels(tr("Favori kanallar")), FavoriteMovies(tr("Favori filmler")), FavoriteSeries(tr("Favori diziler")),
+    MoviesOfToday(tr("Trend filmler")), SeriesOfToday(tr("Trend diziler")),
+    PopularMatches(tr("Günün popüler maçları"), tr("Günün öne çıkan maçları büyük kartlarla, dokununca maçın ayrıntısı ve kanalları açılır")), Genres(tr("Film türleri"));
     companion object {
         private val phone = mapOf(
             "gorsel" to Featured, "platformSirasi" to Platforms, "devam" to Continue, "yeniFilm" to NewestMovies, "yeniDizi" to NewestSeries, "yeniBolum" to NewestEpisodes,
             "favoriKanal" to FavoriteChannels, "favoriFilm" to FavoriteMovies, "favoriDizi" to FavoriteSeries, "turler" to Genres,
             "sonKanal" to Recents, "populer" to Popular, "gununFilmleri" to MoviesOfToday, "gununDizileri" to SeriesOfToday, "akilliListe" to SmartLists, "beklenen" to Wishes, "hatirlatici" to Reminders, "sonRadyo" to RecentRadio,
-            "favoriRadyo" to FavoriteRadio, "hesapDurumu" to AccountState, "hesapBuyuk" to AccountDetails, "siradakiBolum" to NextEpisodes, "sonFilm" to RecentMovies, "sonDizi" to RecentSeries)
+            "favoriRadyo" to FavoriteRadio, "hesapDurumu" to AccountState, "hesapBuyuk" to AccountDetails, "favoriTakim" to FavoriteTeams, "bugunCanlida" to LiveToday, "gununMaclari" to PopularMatches, "siradakiBolum" to NextEpisodes, "sonFilm" to RecentMovies, "sonDizi" to RecentSeries)
         val optional = entries.filter { it.isOptional }.map { it.name }.toSet()
         /** Kendi çizimi olan satırlar. `boxed` dışındakiler seçilen tasarımda en altta durur. */
         val loose = optional + listOf(Popular, MoviesOfToday, SeriesOfToday).map { it.name }
@@ -330,7 +336,27 @@ enum class HomeRow(val title: String, /** Ayarlarda adının altında yazar. */ 
         /** iPhone'daki satır adının buradaki karşılığı: "gorsel" veya "kategori|movie|KATEGORİ". */
         fun fromPhone(id: String): String? = phone[id]?.name ?: id.split('|', limit = 3).takeIf { it.size == 3 && it[0] == "kategori" }
             ?.let { (_, kind, section) -> MediaKind.entries.firstOrNull { it.name.equals(kind, ignoreCase = true) }?.let { "${it.name}:${PhoneBackup.localId(section)}" } }
-        /** Saklanan sıra, sonradan eklenen satırlar sonda. */
-        fun all(saved: List<String>) = (saved.filter { ':' in it || entries.any { row -> row.name == it } } + entries.map { it.name }).distinct()
+        /** Ana sayfadaki maç satırları. */
+        val matches = setOf(FavoriteTeams, LiveToday, PopularMatches).map { it.name }.toSet()
+        /** Saklanan sıra, sonradan eklenen satırlar sonda. Grubun satırları ilkinin yerinde ve kendi sırasında durur, filmler dizilerden önce gelir. */
+        fun all(saved: List<String>): List<String> {
+            val rows = (saved.filter { ':' in it || entries.any { row -> row.name == it } } + entries.map { it.name }).distinct()
+            return rows.flatMap { row -> HomeGroup.of(row)?.members ?: listOf(row) }.distinct()
+        }
+    }
+}
+
+/** Ayarlarda tek satır olarak görünen, birlikte taşınan ana sayfa satırları. */
+enum class HomeGroup(val title: String, val note: String?, rows: List<HomeRow>) {
+    Newest(tr("Kütüphanede son eklenenler"), tr("Hesabına yeni eklenen filmler, diziler ve bölümler"), listOf(HomeRow.NewestMovies, HomeRow.NewestSeries, HomeRow.NewestEpisodes)),
+    Favorites(tr("Favoriler"), null, listOf(HomeRow.FavoriteChannels, HomeRow.FavoriteMovies, HomeRow.FavoriteSeries)),
+    Today(tr("TMDB popüler film ve diziler"), tr("Hesabında olmayanlar da görünür, olan oradan açılır"), listOf(HomeRow.MoviesOfToday, HomeRow.SeriesOfToday));
+
+    val members = rows.map { it.name }
+
+    companion object {
+        fun of(row: String) = entries.firstOrNull { row in it.members }
+        /** Ayar sayfasının satırları: tek bir satır ya da bütün grup. */
+        fun choices(rows: List<String>): List<List<String>> = rows.map { of(it)?.members ?: listOf(it) }.distinct()
     }
 }

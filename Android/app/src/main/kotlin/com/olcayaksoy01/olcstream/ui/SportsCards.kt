@@ -64,6 +64,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.olcayaksoy01.olcstream.OlcStreamApp
 import com.olcayaksoy01.olcstream.core.AppLanguage
+import com.olcayaksoy01.olcstream.core.HomeRow
 import com.olcayaksoy01.olcstream.core.MediaItem
 import com.olcayaksoy01.olcstream.core.MediaKind
 import com.olcayaksoy01.olcstream.core.SportsKind
@@ -193,6 +194,32 @@ fun SportsScreen(app: OlcStreamApp, navigator: Navigator) {
             if (!isTv) part("takvim") { CalendarMatches(app, state.teams) }
             part("kaynak") { Small(tr("Maçlar TheSportsDB'den gelir, skor canlı değildir. Yayıncı bilgisi 2026-2027 sezonuna göredir."), Modifier.padding(horizontal = 16.dp)) }
         }
+    }
+}
+
+/** Ana sayfadaki maç satırları açıkken maçları ve kanallarını getirir. */
+@Composable
+fun MatchRefresh(app: OlcStreamApp) {
+    val state by app.sports.state.collectAsStateWithLifecycle()
+    val live by app.library.catalog(MediaKind.Live).collectAsStateWithLifecycle()
+    LaunchedEffect(Unit) { delay(1_000); while (true) { app.sports.refresh(); delay(5 * 60_000) } }
+    LaunchedEffect(live, state.matches.size) { app.sports.findChannels(); app.sports.askChannels() }
+}
+
+/** Ana sayfadaki maç satırları, kapalı gelir. Maç yoksa hiçbir şey görünmez. */
+@Composable
+fun MatchShelf(app: OlcStreamApp, navigator: Navigator, row: HomeRow) {
+    val state by app.sports.state.collectAsStateWithLifecycle()
+    @Composable fun shelf(title: String, matches: List<SportsMatch>, isBig: Boolean) {
+        if (matches.isNotEmpty()) Shelf(title) { items(matches, { it.id }) { match -> Tile(app, navigator, state, match, if (isBig) 250.dp else 230.dp, isLive = match.state() == State.Playing) { if (isBig) BigCard(state, match) else TodayCard(match) } } }
+    }
+    when (row) {
+        HomeRow.FavoriteTeams -> {
+            shelf(row.title, remember(state.matches, state.teams) { state.own.take(8) }, true)
+            shelf(tr("Son sonuçlar"), remember(state.matches, state.teams) { if (state.teams.isEmpty()) emptyList() else state.results.take(8) }, false)
+        }
+        HomeRow.LiveToday -> shelf(row.title, remember(state.matches, state.teams, state.leagues) { state.homeToday.take(20) }, false)
+        else -> shelf(row.title, remember(state.matches, state.teams, state.leagues, state.channels) { state.homePopular }, true)
     }
 }
 

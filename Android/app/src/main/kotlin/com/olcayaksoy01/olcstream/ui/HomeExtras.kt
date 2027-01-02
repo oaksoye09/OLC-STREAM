@@ -62,6 +62,7 @@ import kotlinx.coroutines.withContext
 @Composable
 fun HomeExtra(app: OlcStreamApp, navigator: Navigator, row: HomeRow) {
     when (row) {
+        HomeRow.FavoriteTeams, HomeRow.LiveToday, HomeRow.PopularMatches -> MatchShelf(app, navigator, row)
         HomeRow.Popular -> PopularShelf(app, navigator)
         HomeRow.MoviesOfToday -> InfoRow(app, navigator, TitleShelf.moviesOfToday, isNumbered = true)
         HomeRow.SeriesOfToday -> InfoRow(app, navigator, TitleShelf.seriesOfToday, isNumbered = true)
@@ -106,7 +107,7 @@ private fun WatchedShelf(app: OlcStreamApp, navigator: Navigator, title: String,
 }
 
 @Composable
-private fun Shelf(title: String, onMore: (() -> Unit)? = null, content: LazyListScope.() -> Unit) = Column {
+internal fun Shelf(title: String, onMore: (() -> Unit)? = null, content: LazyListScope.() -> Unit) = Column {
     ShelfTitle(title, onMore)
     LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), content = content)
 }

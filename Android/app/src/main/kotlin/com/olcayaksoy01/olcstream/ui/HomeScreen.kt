@@ -123,6 +123,7 @@ fun HomeScreen(app: OlcStreamApp, navigator: Navigator) {
         }
     }
 
+    if (order.any { it in HomeRow.matches && it !in hidden }) MatchRefresh(app)
     // Televizyonda kumandayla gezilen sade afişler durur, zayıf işlemciyi ön izleme yormaz.
     val showsCards = !LocalIsTv.current
     val settings by library.settings.collectAsStateWithLifecycle()

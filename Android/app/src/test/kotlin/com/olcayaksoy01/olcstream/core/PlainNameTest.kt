@@ -17,4 +17,12 @@ class PlainNameTest {
         assertEquals("Recents", HomeRow.fromPhone("sonKanal"))
         assertEquals(HomeRow.optional + "Popular" - "Wishes", HomeRow.closed(setOf("Popular"), setOf("Wishes")))
     }
+
+    @Test fun keepsFilmsAboveSeries() {
+        val rows = HomeRow.all(listOf("SeriesOfToday", "Genres", "MoviesOfToday", "NewestSeries"))
+        assertEquals(listOf("MoviesOfToday", "SeriesOfToday", "Genres", "NewestMovies", "NewestSeries", "NewestEpisodes"), rows.take(6))
+        assertEquals(HomeRow.entries.map { it.name }.toSet(), rows.toSet())
+        assertEquals(listOf("MoviesOfToday", "SeriesOfToday"), HomeGroup.choices(rows).first())
+        assertEquals(setOf("FavoriteTeams", "LiveToday", "PopularMatches"), HomeRow.matches.intersect(HomeRow.optional))
+    }
 }

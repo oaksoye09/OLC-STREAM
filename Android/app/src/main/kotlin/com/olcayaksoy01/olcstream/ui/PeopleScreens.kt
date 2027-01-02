@@ -32,10 +32,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.Movie
+import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.SwapVert
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
@@ -68,6 +70,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.olcayaksoy01.olcstream.OlcStreamApp
 import com.olcayaksoy01.olcstream.core.ActorWorks
 import com.olcayaksoy01.olcstream.core.AppLanguage
+import com.olcayaksoy01.olcstream.core.HomeGroup
 import com.olcayaksoy01.olcstream.core.HomeRow
 import com.olcayaksoy01.olcstream.core.MediaItem
 import com.olcayaksoy01.olcstream.core.MediaKind
@@ -176,6 +179,12 @@ fun InfoCard(title: TitleInfo, modifier: Modifier = Modifier, first: Boolean = f
     Box {
         Artwork(title.poster, title.name, Modifier.fillMaxWidth().aspectRatio(2 / 3f), showsName = true, shape = RoundedCornerShape(12.dp))
         number?.let { Text("$it", Modifier.padding(start = 10.dp), Color.White, fontSize = 44.sp, fontWeight = FontWeight.Black, style = androidx.compose.ui.text.TextStyle(shadow = androidx.compose.ui.graphics.Shadow(Color.Black.copy(alpha = 0.7f), blurRadius = 12f))) }
+        (title.listRating ?: title.rating)?.takeIf { number != null }?.let {
+            Row(Modifier.align(Alignment.TopEnd).padding(6.dp).background(Color.Black.copy(alpha = 0.7f), RoundedCornerShape(8.dp)).padding(horizontal = 7.dp, vertical = 4.dp), Arrangement.spacedBy(3.dp), Alignment.CenterVertically) {
+                Icon(Icons.Rounded.Star, null, Modifier.size(12.dp), Color.White)
+                Text(String.format(AppLanguage.locale, "%.1f", it), color = Color.White, fontSize = 12.sp, lineHeight = 14.sp, fontWeight = FontWeight.SemiBold)
+            }
+        }
     }
     Text(title.name, Modifier.padding(start = 2.dp, top = 6.dp), fontSize = 13.sp, lineHeight = 16.sp, maxLines = 2, minLines = 2, overflow = TextOverflow.Ellipsis)
     Text(title.year?.toString().orEmpty(), Modifier.padding(start = 2.dp, bottom = 4.dp), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -431,14 +440,19 @@ fun HomeRowsScreen(app: OlcStreamApp, navigator: Navigator) {
     val saved by app.extras.rows.collectAsStateWithLifecycle()
     val hidden by app.extras.hiddenRows.collectAsStateWithLifecycle()
     val rows = HomeRow.all(saved)
-    var open by remember { mutableStateOf<String?>(null) }
+    val choices = HomeGroup.choices(rows)
+    var open by remember { mutableStateOf<List<String>?>(null) }
     var adding by remember { mutableStateOf<MediaKind?>(null) }
     fun name(row: String) = HomeRow.entries.firstOrNull { it.name == row }?.title
         ?: MediaKind.entries.firstOrNull { it.name == row.substringBefore(':') }?.let { kind -> app.library.catalog(kind).value.sections.firstOrNull { it.id == row.substringAfter(':') }?.title } ?: tr("Bulunamayan kategori")
+    fun name(choice: List<String>) = HomeGroup.of(choice[0])?.title ?: name(choice[0])
+    fun isShown(choice: List<String>) = choice.any { it !in hidden }
+    // Anahtar gruptakilerin hepsini birlikte değiştirir.
+    fun toggle(choice: List<String>) { val wasShown = isShown(choice); choice.filter { (it !in hidden) == wasShown }.forEach(app.extras::toggleRow) }
     SettingsPage(tr("Ana sayfa"), navigator) {
         val isSimple by app.extras.isSimple.collectAsStateWithLifecycle()
         val limit by app.extras.accountLimit.collectAsStateWithLifecycle()
-        SwitchRow(tr("Sade ana sayfa"), isSimple, true, app.extras::setSimple)
+        SwitchRow(tr("Sade ana sayfa modu"), isSimple, true, app.extras::setSimple)
         if (isSimple) {
             val keepsFavorites by app.extras.simpleFavorites.collectAsStateWithLifecycle()
             SwitchRow(tr("Sade ana sayfada favorileri göster"), keepsFavorites, app.extras::setSimpleFavorites)
@@ -451,29 +465,35 @@ fun HomeRowsScreen(app: OlcStreamApp, navigator: Navigator) {
         ListTitle(tr("Kutular ve sıra"))
         Hint(tr("Satıra dokununca ana sayfaya eklenir veya çıkar, sağındaki düğmeyle yeri değişir. İçeriği olmayan satır ana sayfada görünmez."))
         // Eklenen satır ve düğmesi ayrı ayrı seçilir, kumandada sağ tuşla düğmeye geçilir.
-        for (row in rows) Row(verticalAlignment = Alignment.CenterVertically) {
-            FramedCard(Modifier.weight(1f), onClick = { app.extras.toggleRow(row) }) {
-                Column(Modifier.weight(1f)) { Text(name(row), fontSize = 16.sp); HomeRow.entries.firstOrNull { it.name == row }?.note?.let { Hint(it) } }
-                Switch(row !in hidden, null)
+        for (choice in choices) Row(verticalAlignment = Alignment.CenterVertically) {
+            val group = HomeGroup.of(choice[0])
+            FramedCard(Modifier.weight(1f), onClick = { toggle(choice) }) {
+                Column(Modifier.weight(1f)) { Text(name(choice), fontSize = 16.sp); (if (group != null) group.note else HomeRow.entries.firstOrNull { it.name == choice[0] }?.note)?.let { Hint(it) } }
+                Switch(isShown(choice), null)
             }
-            BarButton(Icons.Rounded.SwapVert, tr("{1}: yerini değiştir", name(row))) { open = row }
+            BarButton(Icons.Rounded.SwapVert, tr("{1}: yerini değiştir", name(choice))) { open = choice }
         }
+        ListTitle(tr("Favoriler"))
+        for (row in HomeGroup.Favorites.members) SwitchRow(name(row), row !in hidden) { app.extras.toggleRow(row) }
         val details by app.extras.detailLimit.collectAsStateWithLifecycle()
-        if (HomeRow.AccountState.name !in hidden || HomeRow.AccountDetails.name !in hidden) ListTitle(tr("Gösterilecek hesap sayısı"))
-        if (HomeRow.AccountState.name !in hidden) Choices(HomeRow.AccountState.title, (0..6).toList(), limit, { if (it == 0) tr("Hepsi") else "$it" }, app.extras::setAccountLimit)
-        if (HomeRow.AccountDetails.name !in hidden) Choices(HomeRow.AccountDetails.title, (0..6).toList(), details, { if (it == 0) tr("Hepsi") else "$it" }, app.extras::setDetailLimit)
+        fun count(number: Int) = if (number == 0) tr("Hepsi") else tr("{1} hesap", number)
+        ListTitle(tr("Gösterilecek hesap sayısı"))
+        PickRow(HomeRow.AccountState.title, (1..6).toList() + 0, limit, ::count, app.extras::setAccountLimit)
+        PickRow(HomeRow.AccountDetails.title, (1..6).toList() + 0, details, ::count, app.extras::setDetailLimit)
         ListTitle(tr("Ana sayfaya kategori ekle"))
         for ((kind, title) in listOf(MediaKind.Live to tr("Canlı"), MediaKind.Movie to tr("Film"), MediaKind.Series to tr("Dizi"))) CountRow(title, null) { adding = kind }
+        // Eklenen kategoriler silinmez, sona geçer.
+        OutlinedButton({ app.extras.setRows(rows.filter { ':' in it }.let { if (it.isEmpty()) it else HomeRow.all(emptyList()) + it }) }, Modifier.fillMaxWidth().tvFocus(round), enabled = saved.isNotEmpty()) { Text(tr("Sırayı sıfırla")) }
         OutlinedButton(app.extras::resetRows, Modifier.fillMaxWidth().tvFocus(round)) { Text(tr("İlk haline dön")) }
     }
-    open?.let { row ->
-        val index = rows.indexOf(row)
-        fun move(by: Int) { val list = rows.toMutableList(); list.removeAt(index); list.add((index + by).coerceIn(0, list.size), row); app.extras.setRows(list) }
-        AlertDialog({ open = null }, title = { Text(name(row)) }, confirmButton = { TextButton({ open = null }) { Text(tr("Bitti")) } }, text = {
+    open?.let { choice ->
+        val index = choices.indexOf(choice)
+        fun move(by: Int) { val list = choices.toMutableList(); list.removeAt(index); list.add((index + by).coerceIn(0, list.size), choice); app.extras.setRows(list.flatten()) }
+        AlertDialog({ open = null }, title = { Text(name(choice)) }, confirmButton = { TextButton({ open = null }) { Text(tr("Bitti")) } }, text = {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Option(tr("Yukarı al ({1}. sırada)", index + 1), false, first = true) { move(-1) }
                 Option(tr("Aşağı al"), false) { move(1) }
-                if (':' in row) Option(tr("Ana sayfadan çıkar"), false) { app.extras.setRows(rows - row); open = null }
+                if (':' in choice[0]) Option(tr("Ana sayfadan çıkar"), false) { app.extras.setRows(rows - choice[0]); open = null }
             }
         })
     }

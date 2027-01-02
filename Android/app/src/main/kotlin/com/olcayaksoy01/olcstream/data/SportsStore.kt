@@ -54,6 +54,14 @@ data class SportsState(
     fun certain(match: SportsMatch): List<MediaItem> = (added[match.id].orEmpty() + channels[match.id].orEmpty().map { it.first } + listed[match.id]?.second.orEmpty()).distinctBy { it.id }
     /** Süren ve 24 saat içinde başlayacak maçlar, sürenler başta. Takımlarınki de buradadır. */
     val today get() = matches.filter { (it.leagueId in leagues || isOwn(it)) && isAhead(it) && (it.state() == State.Playing || it.start < now() + 86_400) }.sortedBy { if (it.state() == State.Playing) 0 else 1 }
+    /** Ana sayfadaki "Bugün canlıda": süren maçlar ve bugün başlayacaklar. */
+    val homeToday: List<SportsMatch> get() {
+        val zone = java.time.ZoneId.systemDefault()
+        val day = java.time.LocalDate.now(zone)
+        return today.filter { it.state() == State.Playing || java.time.Instant.ofEpochSecond(it.start).atZone(zone).toLocalDate() == day }
+    }
+    /** Önce favori takımlar, sonra kanalı ya da yayıncısı bilinen maçlar, sonra liglerin seçilme sırası. */
+    val homePopular get() = homeToday.sortedWith(compareBy({ !isOwn(it) }, { it.broadcasters.isEmpty() && certain(it).isEmpty() }, { leagues.indexOf(it.leagueId).let { place -> if (place < 0) leagues.size else place } }, { it.start })).take(8)
     /** 24 saatten sonrakiler. */
     val later get() = others.filter { it.state() == State.Waiting && it.start >= now() + 86_400 }
     /** Favori takım yoksa seçili liglerin son sonuçları. */
