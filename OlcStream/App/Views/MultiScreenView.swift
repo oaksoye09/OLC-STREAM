@@ -133,6 +133,7 @@ struct MultiScreenView: View {
             .onChange(of: screen.playback.phase) { _, phase in
                 if case .failed = phase { openNextSource(on: screen) }
             }
+            .task(id: "\(screen.stream?.id ?? "")-\(screen.playback.phase == .playing)") { await leaveNotice(on: screen) }
             .accessibilityElement(children: .contain)
             .countsWatching(isActive ? .live : nil, name: channel.name) { screen.playback.phase == .playing }
             .accessibilityLabel(isActive ? "\(channel.shownName), sesi açık" : channel.shownName)
@@ -189,13 +190,29 @@ struct MultiScreenView: View {
     private func start(_ channel: MediaItem, on screen: ChannelScreen) {
         let busy = Set(screens.filter { $0.id != screen.id && $0.channel != nil }.compactMap { $0.stream?.sourceID })
         let left = model.streamHistory.ranked(model.variants(of: channel)).filter { !screen.failed.contains($0.id) }
-        let choice = left.first { stream in stream.sourceID.map { !busy.contains($0) } ?? true } ?? left.first
+        // Az önce yayını olmadığı görülen hesaplar sona kalır.
+        let onAir = left.filter { !OffAirScreen.isKnown($0.id) }
+        let choice = (onAir.isEmpty ? left : onAir).first { stream in stream.sourceID.map { !busy.contains($0) } ?? true } ?? onAir.first ?? left.first
         guard let choice else { return }
         screen.stream = choice
         if choice.addonID != nil {
             screen.playback.open { [model] in try await model.resolvedLiveURL(for: choice) }
         } else if let url = model.liveURL(for: choice) {
             screen.playback.open(url, raw: model.rawLiveURL(for: choice))
+        }
+    }
+
+    /// Hesap "yayın kapalı" ekranı veriyorsa aynı kanalın öteki hesabına geçer. Başka hesap yoksa olduğu yerde kalır.
+    private func leaveNotice(on screen: ChannelScreen) async {
+        guard screen.playback.phase == .playing, let stream = screen.stream else { return }
+        for wait in [Duration.milliseconds(400), .seconds(1.5), .seconds(1.5), .seconds(4)] {
+            guard (try? await Task.sleep(for: wait)) != nil else { return }
+            let look = await screen.playback.look()
+            guard !Task.isCancelled else { return }
+            if look?.isNotice == true {
+                OffAirScreen.mark(stream.id)
+                return openNextSource(on: screen)
+            }
         }
     }
 
