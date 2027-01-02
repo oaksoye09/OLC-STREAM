@@ -2,9 +2,7 @@ package com.olcayaksoy01.olcstream.core
 
 import java.io.BufferedInputStream
 import java.io.InputStream
-import java.text.SimpleDateFormat
-import java.util.Locale
-import java.util.TimeZone
+import java.time.LocalDate
 import java.util.zip.GZIPInputStream
 import javax.xml.parsers.SAXParserFactory
 import org.xml.sax.Attributes
@@ -69,8 +67,10 @@ class GuideFile(val programmes: Map<String, List<Programme>>) {
         private fun time(text: String?): Long? {
             val digits = text?.trim()?.takeWhile(Char::isDigit)?.takeIf { it.length >= 12 } ?: return null
             val zone = text.trim().drop(digits.length).trim().replace(":", "")
-            val format = SimpleDateFormat("yyyyMMddHHmm", Locale.ROOT).apply { timeZone = TimeZone.getTimeZone("UTC") }
-            val value = format.parse(digits.take(12))?.time?.div(1000) ?: return null
+            // Büyük dosyada on binlerce kez çalışır, bu yüzden tarih çözücü kurulmaz.
+            fun part(from: Int, to: Int) = digits.substring(from, to).toInt()
+            val day = runCatching { LocalDate.of(part(0, 4), part(4, 6), part(6, 8)) }.getOrNull() ?: return null
+            val value = day.toEpochDay() * 86_400 + part(8, 10) * 3600 + part(10, 12) * 60
             val offset = if (zone.length == 5 && zone[0] in "+-") (zone.substring(1, 3).toInt() * 3600 + zone.substring(3).toInt() * 60) * (if (zone[0] == '-') -1 else 1) else 0
             return value - offset
         }
