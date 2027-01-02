@@ -552,6 +552,14 @@ def window_steps():
     find("^Ulusal", 20)
 
 
+def card_window_steps():
+    """Kartlar küçük pencerede sırayla oynar, pencere büyütülünce sayfa yerinde durur."""
+    tap("^Ana sayfa$"); scroll_to("^Küçük pencerede gezsin$"); time.sleep(6); shot("kart-penceresi-once"); tap("^Küçük pencerede gezsin$"); time.sleep(6); shot("kart-penceresi")
+    assert "pinned" in shell("dumpsys", "activity", "activities").lower(), "Kartların küçük penceresi açılmadı"
+    time.sleep(30); shot("kart-penceresi-sonra"); alive("kart penceresi")
+    shell("am", "start", "-n", f"{PACKAGE}/.MainActivity"); time.sleep(4); shot("kart-penceresinden-donus"); find("^Küçük pencerede gezsin$", 20); print("✓ kartlar küçük pencerede gezdi")
+
+
 def wide_steps():
     # Televizyon boyu: kategoriler solda, görüntü sağda.
     shell("wm", "size", "1920x1080"); shell("wm", "density", "320"); time.sleep(5)
@@ -906,7 +914,7 @@ try:
         # Bölümler birbirine bağlı değildir: biri kalsa da ötekiler denenir.
         failed = []
         only = [name for name in os.environ.get("BOLUMLER", "").split() if name]
-        for part in (film_steps, series_steps, home_steps, window_steps, settings_steps, discover_steps, live_steps, sound_steps, still_steps, screen_steps, *((saver_shows,) if int(shell("getprop", "ro.build.version.sdk")) < 29 else ()), player_steps, design_steps, classic_steps, look_steps, profile_steps, name_steps, guide_steps, weather_steps, widget_steps, backup_steps, phone_backup_steps, opening_steps, wide_steps, language_steps, reset_steps):
+        for part in (film_steps, series_steps, home_steps, window_steps, card_window_steps, settings_steps, discover_steps, live_steps, sound_steps, still_steps, screen_steps, *((saver_shows,) if int(shell("getprop", "ro.build.version.sdk")) < 29 else ()), player_steps, design_steps, classic_steps, look_steps, profile_steps, name_steps, guide_steps, weather_steps, widget_steps, backup_steps, phone_backup_steps, opening_steps, wide_steps, language_steps, reset_steps):
             if only and part.__name__ not in only: continue
             restart()
             try: part()

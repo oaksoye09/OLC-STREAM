@@ -210,6 +210,8 @@ fun Root(app: OlcStreamApp, navigator: Navigator, isInWindow: Boolean, openWindo
         } }
     }
     if (child.isOn) ChildClock(app, navigator)
+    val tour = app.cardWindow.active
+    if (isInWindow && tour != null) { CardWindowScreen(app, tour); return }
     // Sayfanın üstüne çizilsin diye sonda durur.
     if (!child.isOn && !isFull) NewContentSheet(app, navigator)
 }

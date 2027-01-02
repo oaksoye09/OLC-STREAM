@@ -78,6 +78,7 @@ class OlcStreamApp : Application(), SingletonImageLoader.Factory {
     val tvHome by lazy { com.olcayaksoy01.olcstream.data.TvHome(this) }
     val receiver by lazy { com.olcayaksoy01.olcstream.data.TvReceiver(this) }
     val preview by lazy { Preview(this) }
+    val cardWindow = com.olcayaksoy01.olcstream.ui.CardWindow()
     /** Uygulamanın içinden açılan ekran koruyucu görünüyor, ön izleme durur. */
     val isResting = kotlinx.coroutines.flow.MutableStateFlow(false)
     val songs by lazy { StationSongs() }

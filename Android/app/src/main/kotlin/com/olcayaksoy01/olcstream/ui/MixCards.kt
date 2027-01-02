@@ -1,6 +1,4 @@
 package com.olcayaksoy01.olcstream.ui
-
-import com.olcayaksoy01.olcstream.core.tr
 import android.widget.FrameLayout
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -27,10 +25,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.VolumeOff
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
+import androidx.compose.material.icons.rounded.LiveTv
 import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.PictureInPictureAlt
 import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.LiveTv
 import androidx.compose.material.icons.rounded.Videocam
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -76,6 +75,7 @@ import com.olcayaksoy01.olcstream.core.Programme
 import com.olcayaksoy01.olcstream.core.ProviderTitle
 import com.olcayaksoy01.olcstream.core.TitleInfo
 import com.olcayaksoy01.olcstream.core.quietly
+import com.olcayaksoy01.olcstream.core.tr
 import com.olcayaksoy01.olcstream.data.shownName
 import com.olcayaksoy01.olcstream.player.Engine
 import kotlinx.coroutines.async
@@ -97,15 +97,26 @@ fun MixCards(app: OlcStreamApp, section: CardSection, title: String, items: List
     var isHeld by rememberSaveable { mutableStateOf(false) }
     val owner = LocalLifecycleOwner.current
     val current = cards[pager.settledPage.coerceIn(cards.indices)]
-    val isResumed by owner.lifecycle.currentStateFlow.map { it.isAtLeast(Lifecycle.State.RESUMED) }.collectAsStateWithLifecycle(true)
-    LaunchedEffect(current.id, options.previews, isResumed) { if (options.previews && isResumed) app.preview.show(current, options.hasSound(section)) else app.preview.stop() }
+    val lifecycle by owner.lifecycle.currentStateFlow.collectAsStateWithLifecycle(Lifecycle.State.RESUMED, minActiveState = Lifecycle.State.CREATED)
+    val own = remember { Any() }
+    val window = app.cardWindow
+    // Sıra küçük pencereye geçince ön izlemeyi o yönetir, kartlar yalnızca onu izler.
+    val tour = window.active
+    // Uygulamadan çıkarken kart kapanmaz, küçük pencerede kesintisiz sürer.
+    val isResumed = lifecycle.isAtLeast(Lifecycle.State.RESUMED) || (lifecycle.isAtLeast(Lifecycle.State.STARTED) && window.armed?.owner === own)
+    LaunchedEffect(current.id, options.previews, isResumed, tour == null) { if (tour != null) Unit else if (options.previews && isResumed) app.preview.show(current, options.hasSound(section)) else app.preview.stop() }
     LaunchedEffect(options.hasSound(section)) { app.preview.setSound(options.hasSound(section)) }
-    DisposableEffect(Unit) { onDispose { app.preview.stop() } }
-    val state = preview?.takeIf { it.id == current.id }
+    DisposableEffect(Unit) { onDispose { if (window.active == null) app.preview.stop(); if (window.armed?.owner === own) window.armed = null } }
+    val state = preview?.takeIf { it.id == current.id && tour == null }
     // Oynayan kart seçilen süre kadar, açılmayan kart kısa durur.
     val pace = options.pace(section)
-    LaunchedEffect(current.id, state?.isPlaying, state?.hasFailed, isHeld, isResumed, pace) {
-        if (isHeld || !isResumed || cards.size < 2 || pace == CardPace.OFF) return@LaunchedEffect
+    fun newTour() = CardWindow.Tour(section, cards, pager.settledPage.coerceIn(cards.indices), isHeld || pace == CardPace.OFF, own)
+    LaunchedEffect(current.id, state?.isPlaying == true, isHeld, pace, options.window, tour == null) {
+        if (tour == null) { if (state?.isPlaying == true && options.window && window.open != null) window.armed = newTour() else if (window.armed?.owner === own) window.armed = null }
+    }
+    LaunchedEffect(tour?.index) { if (tour?.owner === own) pager.scrollToPage(tour.index) }
+    LaunchedEffect(current.id, state?.isPlaying, state?.hasFailed, isHeld, isResumed, pace, tour == null) {
+        if (tour != null || isHeld || !isResumed || cards.size < 2 || pace == CardPace.OFF) return@LaunchedEffect
         // Sonu beklenen kart bitince `hasEnded` gelir.
         if (state?.hasEnded != true) delay(if (state?.isPlaying == true) (CardPace.wait(pace, current.kind == MediaKind.Live) ?: return@LaunchedEffect) * 1000L else if (state?.hasFailed == true) 3_000 else 9_000)
         pager.animateScrollToPage((pager.settledPage + 1) % cards.size)
@@ -116,6 +127,7 @@ fun MixCards(app: OlcStreamApp, section: CardSection, title: String, items: List
             if (options.previews) BarButton(if (options.hasSound(section)) Icons.AutoMirrored.Rounded.VolumeUp else Icons.AutoMirrored.Rounded.VolumeOff, if (options.hasSound(section)) tr("Ön izlemenin sesini kapat") else tr("Ön izlemenin sesini aç")) { app.library.updateOptions { it.withSound(section, !it.hasSound(section)) } }
             ShuffleButton(app, section)
             PaceButton(app, section)
+            window.open?.let { open -> if (options.previews) BarButton(Icons.Rounded.PictureInPictureAlt, tr("Küçük pencerede gezsin")) { open(newTour()) } }
             BarButton(if (isHeld) Icons.Rounded.PlayArrow else Icons.Rounded.Pause, if (isHeld) tr("Geçişi sürdür") else tr("Geçişi durdur")) { isHeld = !isHeld }
         }
         HorizontalPager(pager, contentPadding = PaddingValues(horizontal = 16.dp), pageSpacing = 12.dp, key = { cards[it].id }) { page ->

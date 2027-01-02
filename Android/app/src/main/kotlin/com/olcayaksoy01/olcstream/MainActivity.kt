@@ -1,12 +1,14 @@
 package com.olcayaksoy01.olcstream
-
-import com.olcayaksoy01.olcstream.core.tr
-
-import com.olcayaksoy01.olcstream.core.AppLanguage
+import android.app.PendingIntent
 import android.app.PictureInPictureParams
+import android.app.RemoteAction
+import android.content.BroadcastReceiver
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.content.res.Configuration
+import android.graphics.drawable.Icon
 import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
@@ -25,15 +27,20 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import com.olcayaksoy01.olcstream.core.AppLanguage
 import com.olcayaksoy01.olcstream.core.Pace
+import com.olcayaksoy01.olcstream.core.tr
 import com.olcayaksoy01.olcstream.data.AppIcon
 import com.olcayaksoy01.olcstream.data.IconMenu
 import com.olcayaksoy01.olcstream.data.Notifier
 import com.olcayaksoy01.olcstream.player.Status
+import com.olcayaksoy01.olcstream.ui.CardWindow
 import com.olcayaksoy01.olcstream.ui.IdleScreen
 import com.olcayaksoy01.olcstream.ui.LocalIsTv
 import com.olcayaksoy01.olcstream.ui.Navigator
@@ -44,6 +51,8 @@ import com.olcayaksoy01.olcstream.ui.isDark
 import com.olcayaksoy01.olcstream.ui.isTelevision
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -100,9 +109,15 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
-        // Android 12 ve sonrasında ana ekrana dönünce küçük pencere kendiliğinden açılır.
-        if (hasPictureInPicture && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) lifecycleScope.launch {
-            app.playback.state.collect { setPictureInPictureParams(windowParams(opensItself = it.status == Status.Playing && app.library.options.value.window)) }
+        if (hasPictureInPicture) {
+            app.cardWindow.open = ::enterWindow
+            ContextCompat.registerReceiver(this, windowButtons, IntentFilter(WINDOW_BUTTON), ContextCompat.RECEIVER_NOT_EXPORTED)
+            // Android 12 ve sonrasında ana ekrana dönünce küçük pencere kendiliğinden açılır.
+            lifecycleScope.launch {
+                combine(app.playback.state, app.library.options, snapshotFlow { app.cardWindow.run { Triple(armed != null, active, active?.isHeld) } }) { play, options, cards ->
+                    Triple(options.window && (play.status == Status.Playing || (!play.isOn && cards.first)), play.resolution, cards)
+                }.distinctUntilChanged().collect { setPictureInPictureParams(windowParams(opensItself = it.first)) }
+            }
         }
     }
 
@@ -111,25 +126,60 @@ class MainActivity : ComponentActivity() {
         outState.putString(TAB, navigator.tab.name)
     }
 
-    private companion object { const val TAB = "sekme"; /** Animasyon uygulama bellekte durdukça bir kez oynar. */ var wasOpened = false }
+    private companion object { const val TAB = "sekme"; const val WINDOW_BUTTON = "com.olcayaksoy01.olcstream.PENCERE"; /** Animasyon uygulama bellekte durdukça bir kez oynar. */ var wasOpened = false }
 
     private fun windowParams(opensItself: Boolean = false): PictureInPictureParams {
         val size = app.playback.state.value.resolution.split('x').mapNotNull { it.toIntOrNull() }
         // Android yalnızca 1:2.39 ile 2.39:1 arasındaki oranları kabul eder.
         val ratio = if (size.size == 2 && size[1] > 0 && size[0].toFloat() / size[1] in 0.45f..2.35f) Rational(size[0], size[1]) else Rational(16, 9)
         return PictureInPictureParams.Builder().setAspectRatio(ratio)
+            .setActions(app.cardWindow.active?.takeIf { !app.playback.state.value.isOn }?.let(::windowActions).orEmpty())
             .apply { if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) setAutoEnterEnabled(opensItself) }.build()
+    }
+
+    /** Kartların penceresindeki düğmeler. Kalınan kartta pencereden dönülünce o yayının sayfası açılır. */
+    private fun windowActions(tour: CardWindow.Tour) = listOf(
+        Triple(-1, tr("Önceki"), R.drawable.pencere_onceki),
+        if (tour.isHeld) Triple(0, tr("Geçişi sürdür"), R.drawable.pencere_surdur) else Triple(0, tr("Geçişi durdur"), R.drawable.pencere_dur),
+        Triple(1, tr("Sıradaki"), R.drawable.pencere_sonraki)).map { (step, title, icon) ->
+        val intent = Intent(WINDOW_BUTTON).setPackage(packageName).putExtra(WINDOW_BUTTON, step)
+        RemoteAction(Icon.createWithResource(this, icon), title, title, PendingIntent.getBroadcast(this, step, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
+    }
+
+    private val windowButtons = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            val tour = app.cardWindow.active ?: return
+            val step = intent.getIntExtra(WINDOW_BUTTON, 0)
+            if (step == 0) tour.isHeld = !tour.isHeld else tour.move(step)
+        }
     }
 
     private fun enterWindow() { if (hasPictureInPicture) enterPictureInPictureMode(windowParams()) }
 
+    private fun enterWindow(tour: CardWindow.Tour) {
+        app.cardWindow.active = tour
+        if (runCatching { enterPictureInPictureMode(windowParams()) }.getOrDefault(false)) return
+        app.cardWindow.active = null
+        android.widget.Toast.makeText(this, tr("Küçük pencere açılamadı"), android.widget.Toast.LENGTH_LONG).show()
+    }
+
+
     override fun onUserLeaveHint() {
         super.onUserLeaveHint()
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S && app.playback.state.value.status == Status.Playing && app.library.options.value.window) enterWindow()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S || !app.library.options.value.window) return
+        val play = app.playback.state.value
+        if (play.status == Status.Playing) enterWindow() else if (!play.isOn) app.cardWindow.armed?.let(::enterWindow)
     }
 
     override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: Configuration) {
         super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
+        val cards = app.cardWindow
+        if (isInPictureInPictureMode) { if (cards.active == null && !app.playback.state.value.isOn) cards.active = cards.armed }
+        else {
+            // Pencere kapatıldıysa uygulama arkadadır, büyütüldüyse öndedir.
+            cards.active?.let { tour -> if (tour.isHeld && lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) navigator.open(tour.item) }
+            cards.active = null
+        }
         isInWindow = isInPictureInPictureMode
     }
 
@@ -202,6 +252,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        if (hasPictureInPicture) unregisterReceiver(windowButtons)
         super.onDestroy()
         if (isFinishing) app.playback.stop()
     }
