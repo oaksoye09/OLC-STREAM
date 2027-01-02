@@ -43,7 +43,7 @@ fun SearchScreen(app: OlcStreamApp, navigator: Navigator) {
     LaunchedEffect(query) {
         if (query.isBlank()) { results = null; return@LaunchedEffect }
         delay(200)
-        results = withContext(Dispatchers.Default) { MediaKind.entries.associateWith { app.library.catalog(it).value.search(query, if (it == MediaKind.Live) 40 else 60) } }
+        results = withContext(Dispatchers.Default) { MediaKind.entries.associateWith { app.library.catalog(it).value.search(query, 40) } }
     }
     Column(Modifier.fillMaxSize()) {
         TopBar("Ara", navigator::back)

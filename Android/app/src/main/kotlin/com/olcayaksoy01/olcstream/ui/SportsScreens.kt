@@ -164,16 +164,7 @@ fun SportsSettingsScreen(app: OlcStreamApp, navigator: Navigator) {
                 }
             }
             league?.let { id -> val list = app.sports.teams(id).filter { !state.isFavorite(it.id) }; if (list.isEmpty()) item("bekle") { Small("Takımlar alınıyor") } else teams(list, "lig") }
-            item("ligler") {
-                Column {
-                    ListTitle("Gösterilen ligler")
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { for ((name, list) in SportsLeague.presets) FilterChip(state.leagues.toSet() == list.toSet(), { app.sports.setLeagues(list) }, { Text(name) }, Modifier.tvFocus(ChipShape)) }
-                }
-            }
-            for ((group, leagues) in SportsLeague.all.groupBy { it.group }) {
-                item("grup$group") { ListTitle(group) }
-                items(leagues, { "l${it.id}" }) { SwitchRow(it.name, it.id in state.leagues) { on -> app.sports.setLeagues(if (on) state.leagues + it.id else state.leagues - it.id) } }
-            }
+            leagues(app, state)
             item("anahtar") {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     ListTitle("Maç merkezi")

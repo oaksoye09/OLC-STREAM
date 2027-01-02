@@ -70,7 +70,9 @@ import com.olcayaksoy01.olcstream.core.PageSpot
 import com.olcayaksoy01.olcstream.data.LiveOpening
 import com.olcayaksoy01.olcstream.player.Status
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 @Composable
@@ -150,7 +152,10 @@ fun Root(app: OlcStreamApp, navigator: Navigator, isInWindow: Boolean, openWindo
     }
     BackHandler(navigator.isFull && isWatchingLive) { navigator.leaveFull() }
     BackHandler(navigator.page != null) { navigator.back() }
-    BackHandler(!child.isOn && navigator.page == null && !navigator.isFull && navigator.tab != Tab.Home) { menu.holds = false; if (!navigator.returnToOrigin()) navigator.open(Tab.Home) }
+    BackHandler(!child.isOn && navigator.page == null && !navigator.isFull && navigator.tab != Tab.Home) {
+        menu.holds = false
+        if (!navigator.returnToOrigin()) if (look.isClassic && navigator.tab == Tab.Live && (navigator.inFolder || app.playback.state.value.isLive)) navigator.openFolders() else navigator.open(Tab.Home)
+    }
 
     val radio by app.radio.state.collectAsStateWithLifecycle()
     val askNotifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
@@ -187,7 +192,7 @@ fun Root(app: OlcStreamApp, navigator: Navigator, isInWindow: Boolean, openWindo
                 if (!isFull && !child.isOn && radio.station != null) RadioBar(app, radio, endsAtBottom = isWide)
                 if (!isWide && !isFull && !child.isOn) NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainerLow) {
                     for (tab in tabs) NavigationBarItem(
-                        navigator.tab == tab || (tab == Tab.Discover && navigator.tab !in tabs), { navigator.open(tab) }, { Icon(tab.icon, null) }, label = { Text(tab.title, maxLines = 1, softWrap = false, fontSize = if (tabs.size > 5) 10.sp else 12.sp) })
+                        navigator.tab == tab || (tab == Tab.Discover && navigator.tab !in tabs), { if (look.isClassic && tab == Tab.Live && navigator.tab == tab && navigator.page == null) navigator.openFolders() else navigator.open(tab) }, { Icon(tab.icon, null) }, label = { Text(tab.title, maxLines = 1, softWrap = false, fontSize = if (tabs.size > 5) 10.sp else 12.sp) })
                 }
             }
         } }
@@ -216,7 +221,10 @@ private fun Content(app: OlcStreamApp, navigator: Navigator, holder: SaveableSta
         CompositionLocalProvider(LocalPageFocus provides focus) { when (page) {
             null -> if (isChild) ChildHome(app, navigator) else when (navigator.tab) {
                 Tab.Home -> HomeScreen(app, navigator)
-                Tab.Live -> LiveScreen(app, navigator, isFull, openWindow)
+                Tab.Live -> {
+                    val isPlaying by remember { app.playback.state.map { it.isLive }.distinctUntilChanged() }.collectAsStateWithLifecycle(app.playback.state.value.isLive)
+                    if (LocalLook.current.isClassic && !navigator.inFolder && !isPlaying) LiveFolders(app, navigator) else LiveScreen(app, navigator, isFull, openWindow)
+                }
                 Tab.Movie -> LibraryScreen(app, navigator, MediaKind.Movie)
                 Tab.Series -> LibraryScreen(app, navigator, MediaKind.Series)
                 Tab.Discover -> DiscoverScreen(app, navigator)
@@ -289,6 +297,9 @@ private fun Content(app: OlcStreamApp, navigator: Navigator, holder: SaveableSta
             Page.About -> AboutScreen(navigator)
             Page.InfoBars -> InfoBarScreen(app, navigator)
             Page.HiddenWords -> HiddenWordsScreen(navigator)
+            Page.Lists -> ListsScreen(navigator)
+            Page.FavoriteOrder -> FavoriteOrderScreen(app, navigator)
+            Page.Leagues -> LeaguesScreen(app, navigator)
             is Page.MatchFix -> MatchFixScreen(app, navigator, page.item)
             is Page.Smart -> SmartListScreen(app, navigator, page.id)
             is Page.SmartEdit -> SmartEditScreen(navigator, page.list)

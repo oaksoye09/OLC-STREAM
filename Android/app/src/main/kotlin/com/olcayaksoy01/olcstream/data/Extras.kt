@@ -63,11 +63,23 @@ class Extras(context: Context, private val library: Library) {
 
     private val mutableRows = MutableStateFlow(preferences.getString("satirlar", null)?.split('\n').orEmpty())
     val rows: StateFlow<List<String>> = mutableRows
-    private val mutableHidden = MutableStateFlow(preferences.getStringSet("gizliSatirlar", null).orEmpty().toSet())
+    private fun stored(key: String) = preferences.getStringSet(key, null).orEmpty().toSet()
+    private val mutableHidden = MutableStateFlow(HomeRow.closed(stored("gizliSatirlar"), stored("acilanSatirlar")))
     val hiddenRows: StateFlow<Set<String>> = mutableHidden
     fun setRows(rows: List<String>) { mutableRows.value = rows; preferences.edit().putString("satirlar", rows.joinToString("\n")).apply() }
-    fun toggleRow(row: String) { mutableHidden.update { if (row in it) it - row else it + row }; preferences.edit().putStringSet("gizliSatirlar", mutableHidden.value).apply() }
-    fun resetRows() { mutableHidden.value = emptySet(); mutableRows.value = emptyList(); preferences.edit().remove("satirlar").remove("gizliSatirlar").apply() }
+    fun toggleRow(row: String) {
+        mutableHidden.update { if (row in it) it - row else it + row }
+        preferences.edit().putStringSet("gizliSatirlar", mutableHidden.value - HomeRow.optional).putStringSet("acilanSatirlar", HomeRow.optional - mutableHidden.value).apply()
+    }
+    private val mutableSimple = MutableStateFlow(preferences.getBoolean("sadeAnaSayfa", false))
+    /** Ana sayfada yalnızca bölüm düğmeleri, son izlenenler ve favoriler durur. */
+    val isSimple: StateFlow<Boolean> = mutableSimple
+    fun setSimple(isOn: Boolean) { mutableSimple.value = isOn; preferences.edit().putBoolean("sadeAnaSayfa", isOn).apply() }
+    private val mutableAccountLimit = MutableStateFlow(preferences.getInt("hesapSayisi", 0))
+    /** "Hesap durumu" satırındaki hesap sayısı, 0 hepsi. */
+    val accountLimit: StateFlow<Int> = mutableAccountLimit
+    fun setAccountLimit(count: Int) { mutableAccountLimit.value = count; preferences.edit().putInt("hesapSayisi", count).apply() }
+    fun resetRows() { mutableHidden.value = HomeRow.optional; mutableRows.value = emptyList(); mutableSimple.value = false; preferences.edit().remove("satirlar").remove("gizliSatirlar").remove("acilanSatirlar").remove("sadeAnaSayfa").apply() }
 
     // endregion
     init {
@@ -268,6 +280,9 @@ class Extras(context: Context, private val library: Library) {
         fun rows(key: String) = (settings[key] as? String)?.split('\n')?.mapNotNull(HomeRow::fromPhone).orEmpty()
         rows("anaSayfaSatirlari").ifEmpty { null }?.let(::setRows)
         rows("anaSayfaGizli").forEach { if (it !in hiddenRows.value) toggleRow(it) }
+        rows("anaSayfaAcilan").forEach { if (it in HomeRow.optional && it in hiddenRows.value) toggleRow(it) }
+        (settings["anaSayfaSade"] as? Boolean)?.let(::setSimple)
+        (settings["anaSayfaHesapSayisi"] as? Number)?.let { setAccountLimit(it.toInt().coerceIn(0, 6)) }
         (settings["yeniIcerikPenceresi"] as? Boolean)?.let { showsNews = it }
         (settings["tmdbAnahtari"] as? String)?.ifEmpty { null }?.let { if (tmdbKey.isEmpty()) setTmdbKey(it) }
         (settings["traktUygulamasi"] as? String)?.ifEmpty { null }?.let { if (trakt.clientId.isEmpty()) trakt.clientId = it }

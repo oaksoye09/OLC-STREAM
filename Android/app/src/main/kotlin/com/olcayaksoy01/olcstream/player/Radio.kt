@@ -40,6 +40,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.serialization.SerializationException
+import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 
 /** Radyo uygulama kapalıyken de çalar, bildirimden ve kilit ekranından denetlenir. */
@@ -100,6 +101,11 @@ class Radio(private val context: Context, private val scope: () -> CoroutineScop
 
     private val preferences = context.getSharedPreferences("radyo", Context.MODE_PRIVATE)
     /** En son seçilen radyo. */
+    private val mutableRecents = MutableStateFlow(try { preferences.getString("sonlar", null)?.let { Json.decodeFromString(ListSerializer(RadioStation.serializer()), it) }.orEmpty() } catch (_: SerializationException) { emptyList() })
+    /** Kullanıcının seçtiği son radyolar. */
+    val recents: StateFlow<List<RadioStation>> = mutableRecents
+    private fun keep(list: List<RadioStation>) { mutableRecents.value = list; preferences.edit().putString("sonlar", Json.encodeToString(ListSerializer(RadioStation.serializer()), list)).apply() }
+    fun restore(list: List<RadioStation>) = keep((recents.value + list.filter { it.accountItem == null }).distinctBy { it.id }.take(10))
     val last: RadioStation? get() = preferences.getString("son", null)?.let { try { Json.decodeFromString(RadioStation.serializer(), it) } catch (_: SerializationException) { null } }
     /** Sekmeye gelince kendiliğinden başladı, sekmeden çıkınca susar. */
     var isAutomatic = false
@@ -122,7 +128,11 @@ class Radio(private val context: Context, private val scope: () -> CoroutineScop
     fun play(station: RadioStation, isAutomatic: Boolean = false, queue: List<RadioStation>? = null) {
         this.isAutomatic = isAutomatic
         if (queue != null) this.queue = queue else if (this.queue.none { it.id == station.id }) this.queue = emptyList()
-        if (!isAutomatic) preferences.edit().putString("son", Json.encodeToString(RadioStation.serializer(), station)).apply()
+        if (!isAutomatic) {
+            preferences.edit().putString("son", Json.encodeToString(RadioStation.serializer(), station)).apply()
+            // Hesaptaki radyonun adresinde parola vardır, saklanmaz.
+            if (station.accountItem == null) keep((listOf(station) + recents.value.filter { it.id != station.id }).take(10))
+        }
         onStart()
         mutableState.value = RadioState(station, isLoading = true)
         left = emptyList()

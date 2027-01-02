@@ -428,11 +428,17 @@ fun HomeRowsScreen(app: OlcStreamApp, navigator: Navigator) {
     fun name(row: String) = HomeRow.entries.firstOrNull { it.name == row }?.title
         ?: MediaKind.entries.firstOrNull { it.name == row.substringBefore(':') }?.let { kind -> app.library.catalog(kind).value.sections.firstOrNull { it.id == row.substringAfter(':') }?.title } ?: "Bulunamayan kategori"
     SettingsPage("Ana sayfa", navigator) {
+        val isSimple by app.extras.isSimple.collectAsStateWithLifecycle()
+        val limit by app.extras.accountLimit.collectAsStateWithLifecycle()
+        SwitchRow("Sade ana sayfa", isSimple, app.extras::setSimple)
+        Hint("Yalnızca bölüm düğmeleri, son izlediklerin ve favorilerin görünür.")
+        if (isSimple) return@SettingsPage
         Hint("Satıra dokunup yerini değiştir veya gizle. İçeriği olmayan satır ana sayfada görünmez.")
         for (row in rows) FramedCard(onClick = { open = row }, first = row == rows.first()) {
-            Text(name(row), Modifier.weight(1f))
+            Column(Modifier.weight(1f)) { Text(name(row)); HomeRow.entries.firstOrNull { it.name == row }?.note?.let { Hint(it) } }
             Text(if (row in hidden) "Gizli" else "Görünür", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
+        if (HomeRow.AccountState.name !in hidden) Choices("Gösterilecek hesap sayısı", (0..6).toList(), limit, { if (it == 0) "Hepsi" else "$it" }, app.extras::setAccountLimit)
         ListTitle("Ana sayfaya kategori ekle")
         for ((kind, title) in listOf(MediaKind.Live to "Canlı", MediaKind.Movie to "Film", MediaKind.Series to "Dizi")) CountRow(title, null) { adding = kind }
         OutlinedButton(app.extras::resetRows, Modifier.fillMaxWidth().tvFocus(round)) { Text("İlk haline dön") }

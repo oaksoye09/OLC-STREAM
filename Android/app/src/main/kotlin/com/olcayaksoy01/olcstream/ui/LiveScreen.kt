@@ -82,7 +82,8 @@ import kotlinx.coroutines.delay
 
 internal const val LIVE_FAVORITES = "favoriler"
 private const val FAVORITES = LIVE_FAVORITES
-private const val RECENTS = "sonIzlenenler"
+internal const val LIVE_RECENTS = "sonIzlenenler"
+private const val RECENTS = LIVE_RECENTS
 
 /** Kategoriler üstte yana kayar, kanala dokununca görüntü listenin üstünde açılır. */
 @Composable
@@ -152,7 +153,7 @@ fun LiveScreen(app: OlcStreamApp, navigator: Navigator, isFull: Boolean, openWin
 
     val isOn = playingId != null
     // Radyolar her tasarımda kendi listesiyle görünür.
-    val design = LocalLook.current.screen.takeIf { section != null && section.id != LiveGroup.Radio.name } ?: ScreenDesign.Standard
+    val design = LocalLook.current.shownScreen.takeIf { section != null && section.id != LiveGroup.Radio.name } ?: ScreenDesign.Standard
     /** Sahnede görüntü bütün sayfayı kaplar, liste sağda üstünde durur. */
     val isStage = design == ScreenDesign.Stage && isOn && !isFull
     SideEffect { app.playback.fillsPage = isStage }
@@ -188,7 +189,7 @@ fun LiveScreen(app: OlcStreamApp, navigator: Navigator, isFull: Boolean, openWin
     val chipCount = growing(chips.size, 3, isReturning = false)
     val list: @Composable (Modifier, Boolean) -> Unit = { modifier, showsPlayer ->
         Column(modifier) {
-            if (!showsPlayer) TopBar("Canlı") {
+            if (!showsPlayer) TopBar("Canlı", if (LocalLook.current.isClassic) ({ navigator.openFolders() }) else null) {
                 if (isRefreshing) Busy()
                 else BarButton(Icons.Rounded.Refresh, "Listeleri yenile") { library.refresh() }
                 BarButton(Icons.Rounded.GridView, "Çoklu ekran") { navigator.open(Page.Screens) }

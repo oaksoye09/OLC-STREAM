@@ -116,9 +116,13 @@ data class Look(
     val opensWithFilm: Boolean = true, val showsGenres: Boolean = true, val clock: Boolean = true, val playerWeather: Boolean = true, val date: Boolean = true, val pageSpot: PageSpot = PageSpot.Hidden, val playerSpot: PlayerSpot = PlayerSpot.Automatic, val radioEverywhere: Boolean = true,
     val home: HomeDesign = HomeDesign.Standard, /** Tema ya da arka plan renginin kimliği, boşsa uygulamanın kendi renkleri. */ val palette: String = "",
     /** Canlı, Film ve Dizi ekranları. */ val screen: ScreenDesign = ScreenDesign.Standard,
+    /** Arayüz: Canlı, Film ve Dizi iki sütun klasör, ana sayfanın menüsü sol üstte. */ val isClassic: Boolean = false,
 ) {
     /** Seçilen simgenin kendisi, "her zaman koyu" açıksa koyu hâli. */
     val shownIcon get() = if (iconAlwaysDark && !icon.startsWith("tema_")) icon + "_koyu" else icon
+
+    /** Klasik arayüzde ekran tasarımı geçersizdir. */
+    val shownScreen get() = if (isClassic) ScreenDesign.Standard else screen
 
     val iconMode get() = if (iconsInOrder) IconPace.Mode.InOrder else IconPace.Mode.Random
 
@@ -130,6 +134,7 @@ data class Look(
             posters = PosterSize.entries.firstOrNull { it.phone == text("afisBoyutu") } ?: posters, episodesAcross = text("bolumDuzeni")?.let { it == "yatay" } ?: episodesAcross,
             icon = text("simgeTemasi")?.let { "tema_$it" } ?: text("simgeRengi") ?: icon, iconAlwaysDark = switch("simgeHepKoyu", iconAlwaysDark), shufflesIcon = switch("simgeHerGun", shufflesIcon),
             skippedIcons = text("simgeKarisikDisi")?.split(',')?.toSet() ?: skippedIcons, opensWithFilm = switch("acilisAnimasyonu", opensWithFilm),
+            isClassic = text("arayuz")?.let { it == "klasik" } ?: isClassic,
             clock = switch("yayindaSaat", clock), date = switch("saatYanindaTarih", date),
             pageSpot = PageSpot.entries.firstOrNull { it.phone == text("havaSayfaYeri") } ?: pageSpot, playerSpot = PlayerSpot.entries.firstOrNull { it.phone == text("havaYayinYeri") } ?: playerSpot, radioEverywhere = switch("radyoHerSekmede", radioEverywhere),
             palette = (settings["tema"] as? String)?.let { Palette.find(it).id } ?: palette,
@@ -721,6 +726,15 @@ class Library private constructor(context: Context) {
         mutableFavorites.update { list -> if (list.any { it.id == item.id }) list.filter { it.id != item.id } else listOf(item) + list }
         saveHistory()
     }
+
+    /** Bir türün favorilerini yeniden sıralar. Listede görünmeyenler yerinde kalır. */
+    fun arrangeFavorites(sorted: List<MediaItem>) {
+        val ids = sorted.mapTo(HashSet()) { it.id }
+        mutableFavorites.update { list -> val next = sorted.iterator(); list.map { if (it.id in ids && next.hasNext()) next.next() else it } }
+        saveHistory()
+    }
+
+    fun forgetRecent(channel: MediaItem) { recentTimes = recentTimes - channel.id; mutableRecents.update { list -> list.filter { it.id != channel.id } }; saveHistory() }
 
     fun toggleFavorite(station: RadioStation) {
         mutableStations.update { list -> if (list.any { it.id == station.id }) list.filter { it.id != station.id } else listOf(station) + list }

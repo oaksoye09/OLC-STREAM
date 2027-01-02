@@ -84,7 +84,8 @@ fun LibraryScreen(app: OlcStreamApp, navigator: Navigator, kind: MediaKind) {
     val isTv = LocalIsTv.current
     val look = LocalLook.current
     val settings by app.library.settings.collectAsStateWithLifecycle()
-    val design = look.screen
+    val design = look.shownScreen
+    if (look.isClassic && !catalog.isEmpty) { LibraryFolders(app, navigator, kind, catalog); return }
     if (design != ScreenDesign.Standard && !catalog.isEmpty) {
         FixedTheme(design.isDark, settings, look) {
             Column(Modifier.fillMaxSize().background(screenGround(design))) {
@@ -151,16 +152,19 @@ fun ListTitle(text: String) = Text(text, Modifier.padding(start = 4.dp, top = 12
 fun ShelfScreen(app: OlcStreamApp, navigator: Navigator, page: Page.Shelf) {
     val catalog by app.library.catalog(page.kind).collectAsStateWithLifecycle()
     val favorites by app.library.favorites.collectAsStateWithLifecycle()
-    val list = remember(catalog, favorites, page) {
+    val progress by app.library.progress.collectAsStateWithLifecycle()
+    val list = remember(catalog, favorites, page, progress) {
         when (page.shelf) {
             ShelfKind.Genre -> catalog.genres.firstOrNull { it.id == page.id }?.items
             ShelfKind.Category -> catalog.sections.firstOrNull { it.id == page.id }?.items
             ShelfKind.Newest -> catalog.newest
             ShelfKind.Favorites -> favorites.filter { it.kind == page.kind }
+            ShelfKind.History -> progress.filter { it.item.kind == page.kind }.map { it.item }.distinctBy { it.id }
         }.orEmpty()
     }
     Column(Modifier.fillMaxSize()) {
-        TopBar(page.title, navigator::back)
+        TopBar(page.title, navigator::back) { if (page.shelf == ShelfKind.History) HistoryButton(app, listOf(page.kind)) }
+        if (list.isEmpty()) Box(Modifier.padding(16.dp)) { Hint("Burada henüz bir şey yok.") }
         PosterGrid(list, navigator::open)
     }
 }

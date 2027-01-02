@@ -1,5 +1,6 @@
 package com.olcayaksoy01.olcstream.ui
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,17 +16,20 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoFixHigh
 import androidx.compose.material.icons.rounded.Bookmarks
 import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Group
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -39,6 +43,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -57,6 +62,7 @@ import com.olcayaksoy01.olcstream.core.MediaKind
 import com.olcayaksoy01.olcstream.core.PageSpot
 import com.olcayaksoy01.olcstream.core.Platform
 import com.olcayaksoy01.olcstream.core.TitleShelf
+import com.olcayaksoy01.olcstream.data.Names
 import com.olcayaksoy01.olcstream.data.Progress
 import com.olcayaksoy01.olcstream.data.shownName
 import com.olcayaksoy01.olcstream.data.shownTitle
@@ -75,10 +81,12 @@ fun HomeScreen(app: OlcStreamApp, navigator: Navigator) {
     val progress by library.progress.collectAsStateWithLifecycle()
     val unfinished = remember(progress) { progress.filter { !it.isFinished || it.episode != null }.take(20) }
     val rows by app.extras.rows.collectAsStateWithLifecycle()
-    val hidden by app.extras.hiddenRows.collectAsStateWithLifecycle()
+    val closed by app.extras.hiddenRows.collectAsStateWithLifecycle()
     val titles by app.extras.titles.collectAsStateWithLifecycle()
     val tabs by app.extras.tabs.collectAsStateWithLifecycle()
-    val order = remember(rows) { HomeRow.all(rows) }
+    val simple by app.extras.isSimple.collectAsStateWithLifecycle()
+    val order = remember(rows, simple) { if (simple) HomeRow.simple else HomeRow.all(rows) }
+    val hidden = if (simple) emptySet() else closed
     val platforms = remember(movies, series) { (movies.platforms.keys + series.platforms.keys).sortedBy { it.ordinal } }
     // Her gün listenin başka bir yerinden başlar.
     // Liste yenilenince kartlar değişmez, yoksa üstünde durulan kart kaybolur ve kumanda başka yere atlar.
@@ -109,7 +117,8 @@ fun HomeScreen(app: OlcStreamApp, navigator: Navigator) {
     val showsCards = !LocalIsTv.current
     val settings by library.settings.collectAsStateWithLifecycle()
     val look = LocalLook.current
-    val design = look.home
+    // Sade ana sayfa kendi düzeniyle çizilir.
+    val design = if (simple) HomeDesign.Standard else look.home
     val blocks = if (design == HomeDesign.Standard) emptyList() else remember(order, hidden, picks, platforms, unfinished, recents, favorites, live, movies, series) {
         fun shelf(kind: MediaKind, shelf: ShelfKind, id: String, title: String, items: List<MediaItem>) = HomeBlock("$shelf$kind$id", title, items.take(12), page = Page.Shelf(kind, shelf, id, title))
         fun liked(kind: MediaKind) = favorites.filter { it.kind == kind }
@@ -124,7 +133,7 @@ fun HomeScreen(app: OlcStreamApp, navigator: Navigator) {
                 HomeRow.FavoriteSeries.name -> listOf(shelf(MediaKind.Series, ShelfKind.Favorites, "", HomeRow.FavoriteSeries.title, liked(MediaKind.Series)))
                 HomeRow.NewestMovies.name -> listOf(shelf(MediaKind.Movie, ShelfKind.Newest, "", "Yeni eklenen filmler", movies.newest))
                 HomeRow.NewestSeries.name -> listOf(shelf(MediaKind.Series, ShelfKind.Newest, "", "Yeni eklenen diziler", series.newest))
-                HomeRow.NewestEpisodes.name -> emptyList()
+                HomeRow.NewestEpisodes.name, in HomeRow.optional -> emptyList()
                 HomeRow.Genres.name -> movies.genres.take(8).map { shelf(MediaKind.Movie, ShelfKind.Genre, it.id, it.title, it.items) }
                 else -> {
                     val kind = MediaKind.entries.firstOrNull { it.name == row.substringBefore(':') }
@@ -138,7 +147,7 @@ fun HomeScreen(app: OlcStreamApp, navigator: Navigator) {
     val ground = rememberGround(design)
     Column(Modifier.fillMaxSize().then(if (design == HomeDesign.Standard) Modifier else Modifier.background(ground.value))) {
         // Telefonda düğmelere yer kalsın diye ad yazmaz, alttaki çubukta da yazıyor.
-        TopBar(if (LocalIsTv.current) "Ana sayfa" else "") {
+        if (look.isClassic) ClassicHomeBar(app, navigator, isRefreshing, Tab.Discover !in Tab.shown(tabs)) else TopBar(if (LocalIsTv.current) "Ana sayfa" else "") {
             if (isRefreshing) Busy()
             else if (accounts.isNotEmpty()) BarButton(Icons.Rounded.Refresh, "Listeleri yenile") { library.refresh() }
             BarButton(Icons.Rounded.AutoFixHigh, "Ne izlesem?") { navigator.open(Page.Discover(DiscoverPlace.Suggestions)) }
@@ -207,7 +216,7 @@ fun HomeScreen(app: OlcStreamApp, navigator: Navigator) {
                         }
                     }
                 }
-                HomeRow.Recents.name -> if (recents.isNotEmpty()) item("son") { ChannelShelf("Son izlenen kanallar", recents.take(15), row == start, action = { HistoryButton(app, listOf(MediaKind.Live)) }, onOpen = navigator::open) }
+                HomeRow.Recents.name -> if (recents.isNotEmpty()) item("son") { ChannelShelf("Son izlenen kanallar", recents.take(10), row == start, action = { HistoryButton(app, listOf(MediaKind.Live)) }, onRemove = library::forgetRecent, onOpen = navigator::open) }
                 HomeRow.FavoriteChannels.name -> favorites.filter { it.kind == MediaKind.Live }.let { channels -> if (channels.isNotEmpty()) item("favoriKanal") { ChannelShelf("Favori kanallar", channels, row == start, onOpen = navigator::open) } }
                 HomeRow.FavoriteMovies.name, HomeRow.FavoriteSeries.name -> {
                     val (kind, title) = if (row == HomeRow.FavoriteMovies.name) MediaKind.Movie to HomeRow.FavoriteMovies.title else MediaKind.Series to HomeRow.FavoriteSeries.title
@@ -220,6 +229,8 @@ fun HomeScreen(app: OlcStreamApp, navigator: Navigator) {
                 HomeRow.Genres.name -> for (genre in movies.genres.take(8)) item("tur${genre.id}") {
                     PosterShelf(genre.title, genre.items, { navigator.open(Page.Shelf(MediaKind.Movie, ShelfKind.Genre, genre.id, genre.title)) }, onOpen = navigator::open)
                 }
+                HomeRow.SmartLists.name -> items(Names.lists, key = { "akilli" + it.id }) { SmartShelf(app, navigator, it) }
+                in HomeRow.optional -> item(row) { HomeExtra(app, navigator, HomeRow.valueOf(row)) }
                 else -> {
                     val kind = MediaKind.entries.firstOrNull { it.name == row.substringBefore(':') }
                     val section = kind?.let { mapOf(MediaKind.Live to live, MediaKind.Movie to movies, MediaKind.Series to series).getValue(it) }?.sections?.firstOrNull { it.id == row.substringAfter(':') }
@@ -228,14 +239,19 @@ fun HomeScreen(app: OlcStreamApp, navigator: Navigator) {
                 }
             }
         }
-        val hasExtra = titles.hasKey || accounts.any { it.type == AccountType.Addon && !it.isHidden }
+        // Öteki tasarımlarda sonradan eklenen satırlar en altta durur.
+        val added = if (design == HomeDesign.Standard || design == HomeDesign.Cover) emptyList() else order.filter { it in HomeRow.optional && it !in hidden }
+        val hasShelves = titles.hasKey || accounts.any { it.type == AccountType.Addon && !it.isHidden }
+        val hasExtra = hasShelves || added.isNotEmpty()
+        val addedRows = rows(added, null)
         val extra: LazyListScope.() -> Unit = {
+            addedRows()
             // Tanıtım sıraları yalnızca açık bir eklenti veya TMDB anahtarı varken eklenir, içerik yoksa karşılıksız kalırlar.
-            if (hasExtra) for (shelf in TitleShelf.all(titles.hasKey, java.time.LocalDate.now().year)) item("tanitim" + shelf.id) { InfoRow(app, navigator, shelf) }
+            if (hasShelves && !simple) for (shelf in TitleShelf.all(titles.hasKey, java.time.LocalDate.now().year)) item("tanitim" + shelf.id) { InfoRow(app, navigator, shelf) }
         }
         if (design == HomeDesign.Standard) {
             val all = rows(order, start)
-            LazyColumn(contentPadding = PaddingValues(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) { top(); all(); extra() }
+            LazyColumn(contentPadding = PaddingValues(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) { top(); if (simple) item("bolumler") { SectionButtons(navigator) }; all(); extra() }
         } else {
             // Kapak'taki büyük afişler önerilerdendir, aşağıda yinelenmez.
             val rest = rows(order - HomeRow.Featured.name, null)
@@ -246,35 +262,22 @@ fun HomeScreen(app: OlcStreamApp, navigator: Navigator) {
 }
 
 @Composable
-fun ChannelShelf(title: String, channels: List<MediaItem>, first: Boolean, onMore: (() -> Unit)? = null, action: @Composable () -> Unit = {}, onOpen: (MediaItem) -> Unit) {
+fun ChannelShelf(title: String, channels: List<MediaItem>, first: Boolean, onMore: (() -> Unit)? = null, action: @Composable () -> Unit = {}, onRemove: ((MediaItem) -> Unit)? = null, onOpen: (MediaItem) -> Unit) {
+    val isTv = LocalIsTv.current
     Column {
         ShelfHeader(title, onMore, action)
         LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             itemsIndexed(channels, key = { _, channel -> channel.id }) { index, channel ->
                 Column(Modifier.width(104.dp).tap(first = first && index == 0) { onOpen(channel) }, horizontalAlignment = Alignment.CenterHorizontally) {
-                    Artwork(channel.artwork, channel.shownName, Modifier.width(104.dp).height(70.dp), ContentScale.Fit, shape = CardShape)
+                    Box {
+                        Artwork(channel.artwork, channel.shownName, Modifier.width(104.dp).height(70.dp), ContentScale.Fit, shape = CardShape)
+                        // Kumandada küçük düğmeye gidilmez, orada silme süresi menüsü kullanılır.
+                        if (onRemove != null && !isTv) Icon(
+                            Icons.Rounded.Close, "${channel.shownName} listeden sil", Modifier.align(Alignment.TopEnd).clip(CircleShape).clickable { onRemove(channel) }.padding(5.dp).size(18.dp).background(Color.Black.copy(alpha = 0.55f), CircleShape).padding(2.dp), Color.White)
+                    }
                     Text(channel.shownName, Modifier.padding(4.dp), fontSize = 12.sp, lineHeight = 15.sp, maxLines = 2, minLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
                 }
             }
         }
     }
-}
-
-/** Hesapları ana sayfadan açıp kapatır. Tek hesap varken görünmez. */
-@Composable
-private fun AccountsButton(app: OlcStreamApp, navigator: Navigator) {
-    val all by app.library.accounts.collectAsStateWithLifecycle()
-    val accounts = all.filter { !it.isAddon }
-    if (accounts.size < 2) return
-    var isOpen by remember { mutableStateOf(false) }
-    BarButton(Icons.Rounded.Group, "Hesaplar") { isOpen = true }
-    if (isOpen) AlertDialog({ isOpen = false }, title = { Text("Listelerde göster") }, text = {
-        // Pencere arkadaki sayfanın ve menünün kumanda yerini değiştirmez.
-        CompositionLocalProvider(LocalPageFocus provides remember { PageFocus() }, LocalMenuFocus provides remember { MenuFocus() }) {
-            LazyColumn(Modifier.heightIn(max = 420.dp)) {
-                // Son görünen hesap gizlenemez, yoksa bütün listeler boşalır.
-                items(accounts, key = { it.id }) { account -> SwitchRow(account.name, !account.isHidden) { on -> if (on || accounts.count { !it.isHidden } > 1) app.library.setHidden(account, !on) } }
-            }
-        }
-    }, confirmButton = { TextButton({ isOpen = false }) { Text("Kapat") } }, dismissButton = { TextButton({ isOpen = false; navigator.open(Page.Accounts) }) { Text("Hesapları yönet") } })
 }

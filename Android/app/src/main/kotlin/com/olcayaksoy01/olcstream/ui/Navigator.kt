@@ -109,6 +109,9 @@ sealed interface Page {
     data object About : Page
     data object Profiles : Page
     data object HiddenWords : Page
+    data object Lists : Page
+    data object FavoriteOrder : Page
+    data object Leagues : Page
     data object InfoBars : Page
     data class MatchFix(val item: MediaItem) : Page
     data class Smart(val id: String) : Page
@@ -128,7 +131,7 @@ enum class DiscoverPlace(val title: String) {
     Suggestions("Ne izlesem?"), Apps("Uygulamalarım"),
 }
 
-enum class ShelfKind { Genre, Category, Newest, Favorites }
+enum class ShelfKind { Genre, Category, Newest, Favorites, History }
 
 /** Açık sekme ve üstündeki sayfalar. */
 class Navigator(private val playback: Playback) {
@@ -146,6 +149,10 @@ class Navigator(private val playback: Playback) {
     var hasStarted = false
     /** Canlı'da seçilen kategori. */
     var liveSection by mutableStateOf<String?>(null)
+    /** Klasik arayüzde Canlı'da bir klasöre girildi. */
+    var inFolder by mutableStateOf(false)
+    fun openFolder(section: String) { liveSection = section; inFolder = true }
+    fun openFolders() { inFolder = false; if (playback.state.value.isLive) playback.stop() }
     /** Açık YouTube videosu ve geldiği liste. */
     var video by mutableStateOf<Pair<WebVideo, WebVideoList>?>(null)
     val page get() = pages.lastOrNull()

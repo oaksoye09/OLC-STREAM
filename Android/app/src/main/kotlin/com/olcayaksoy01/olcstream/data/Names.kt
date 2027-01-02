@@ -12,6 +12,7 @@ import com.olcayaksoy01.olcstream.core.SmartList
 import com.olcayaksoy01.olcstream.core.TitleInfo
 import com.olcayaksoy01.olcstream.core.fromPhoneLists
 import com.olcayaksoy01.olcstream.core.removingWords
+import com.olcayaksoy01.olcstream.core.withoutTags
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
@@ -36,6 +37,8 @@ object Names {
     /** Anahtar bölümün kimliği. */
     var categories by mutableStateOf(emptyMap<String, String>()); private set
     var words by mutableStateOf(emptyList<String>()); private set
+    /** Adların başındaki ülke, sonundaki kalite etiketi yazılmaz. */
+    var isPlain by mutableStateOf(false); private set
     var matches by mutableStateOf(emptyMap<String, Match>()); private set
     var lists by mutableStateOf(emptyList<SmartList>()); private set
 
@@ -44,6 +47,7 @@ object Names {
         channels = read("kanalAdlari", texts) ?: emptyMap()
         categories = read("kategoriAdlari", texts) ?: emptyMap()
         words = read("silinecekKelimeler", ListSerializer(String.serializer())) ?: emptyList()
+        isPlain = preferences.getBoolean("sadeBasliklar", false)
         matches = read("eslesmeler", MapSerializer(String.serializer(), Match.serializer())) ?: emptyMap()
         lists = read("akilliListeler", ListSerializer(SmartList.serializer())) ?: emptyList()
     }
@@ -52,10 +56,11 @@ object Names {
     private fun <T> write(key: String, type: KSerializer<T>, value: T) = preferences.edit().putString(key, json.encodeToString(type, value)).apply()
 
     fun of(item: MediaItem): String {
-        if (item.kind == MediaKind.Live) return channels[item.name] ?: item.name
-        val words = words
-        if (words.isEmpty()) return item.name
-        return cleaned[item.name] ?: item.name.removingWords(words).also { cleaned.put(item.name, it) }
+        val (words, isLive) = words to (item.kind == MediaKind.Live)
+        if (isLive) channels[item.name]?.let { return it }
+        if (!isPlain && (isLive || words.isEmpty())) return item.name
+        val key = if (isLive) "kanal|${item.name}" else item.name
+        return cleaned[key] ?: (if (isLive) item.name else item.name.removingWords(words)).let { if (isPlain) it.withoutTags() else it }.also { cleaned.put(key, it) }
     }
 
     private fun renamed(old: Map<String, String>, keys: List<String>, name: String, own: String) = if (name.isBlank() || name.trim() == own) old - keys.toSet() else old + keys.associateWith { name.trim() }
@@ -63,6 +68,8 @@ object Names {
     fun rename(items: List<MediaItem>, name: String) { channels = renamed(channels, items.map { it.name }, name, items[0].name); write("kanalAdlari", texts, channels) }
     fun rename(category: String, own: String, name: String) { categories = renamed(categories, listOf(category), name, own); write("kategoriAdlari", texts, categories) }
     fun hide(new: List<String>) { words = new.map { it.trim() }.filter { it.isNotEmpty() }.distinct(); cleaned.evictAll(); write("silinecekKelimeler", ListSerializer(String.serializer()), words) }
+
+    fun plain(isOn: Boolean) { isPlain = isOn; cleaned.evictAll(); preferences.edit().putBoolean("sadeBasliklar", isOn).apply() }
 
     private fun key(item: MediaItem) = "${item.kind.name.lowercase()}|${item.name}"
     fun match(item: MediaItem): Match? = if (matches.isEmpty()) null else matches[key(item)]
@@ -81,6 +88,7 @@ object Names {
         channels = map("kanalAdlari") + channels; write("kanalAdlari", texts, channels)
         categories = map("kategoriAdlari").mapKeys { category(it.key) } + categories; write("kategoriAdlari", texts, categories)
         (settings["silinecekKelimeler"] as? List<*>)?.filterIsInstance<String>()?.let { hide(words + it) }
+        (settings["sadeBasliklar"] as? Boolean)?.let(::plain)
         (settings["eslesmeler"] as? ByteArray)?.let { data -> try { json.decodeFromString(MapSerializer(String.serializer(), Match.serializer()), data.decodeToString()) } catch (_: SerializationException) { null } }?.let {
             matches = it + matches; write("eslesmeler", MapSerializer(String.serializer(), Match.serializer()), matches)
         }

@@ -1,0 +1,189 @@
+package com.olcayaksoy01.olcstream.ui
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.olcayaksoy01.olcstream.OlcStreamApp
+import com.olcayaksoy01.olcstream.core.AccountStatus
+import com.olcayaksoy01.olcstream.core.HomeRow
+import com.olcayaksoy01.olcstream.core.MediaItem
+import com.olcayaksoy01.olcstream.core.MediaKind
+import com.olcayaksoy01.olcstream.core.RadioStation
+import com.olcayaksoy01.olcstream.core.SmartList
+import com.olcayaksoy01.olcstream.core.TitleIndex
+import com.olcayaksoy01.olcstream.core.TitleInfo
+import com.olcayaksoy01.olcstream.core.TitleShelf
+import com.olcayaksoy01.olcstream.core.quietly
+import java.text.SimpleDateFormat
+import java.time.LocalDate
+import java.util.Date
+import java.util.Locale
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+private val turkishLocale = Locale.forLanguageTag("tr")
+
+/** Ana sayfanın başlangıçta kapalı gelen satırları. İçeriği olmayan satır görünmez. */
+@Composable
+fun HomeExtra(app: OlcStreamApp, navigator: Navigator, row: HomeRow) {
+    when (row) {
+        HomeRow.Popular -> PopularShelf(app, navigator)
+        HomeRow.Wishes -> {
+            val wishes by app.extras.wishes.collectAsStateWithLifecycle()
+            if (wishes.isNotEmpty()) Shelf(row.title) { items(wishes, key = { it.id }) { InfoCard(it, Modifier.width(LocalLook.current.posters.width.dp)) { navigator.open(Page.Info(it)) } } }
+        }
+        HomeRow.Reminders -> ReminderShelf(app, navigator)
+        HomeRow.RecentRadio -> StationShelf(app, row.title, app.radio.recents.collectAsStateWithLifecycle().value)
+        HomeRow.FavoriteRadio -> StationShelf(app, row.title, app.library.favoriteStations.collectAsStateWithLifecycle().value.filter { it.accountItem == null })
+        HomeRow.AccountState -> AccountShelf(app, navigator)
+        else -> Unit
+    }
+}
+
+@Composable
+private fun Shelf(title: String, onMore: (() -> Unit)? = null, content: LazyListScope.() -> Unit) = Column {
+    ShelfTitle(title, onMore)
+    LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), content = content)
+}
+
+private val sections = listOf(
+    Tab.Live to 0xFF3B6FD6, Tab.Movie to 0xFFB98A2F, Tab.Series to 0xFF8A3FC0, Tab.Sports to 0xFF4F9A4A, Tab.Radio to 0xFFB5454F, Tab.Discover to 0xFF3C93A3)
+
+/** Sade ana sayfadaki bölüm kutuları. */
+@Composable
+fun SectionButtons(navigator: Navigator) = Column(Modifier.padding(horizontal = 16.dp), Arrangement.spacedBy(10.dp)) {
+    for (pair in sections.chunked(if (LocalIsTv.current) 3 else 2)) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        for ((tab, tint) in pair) {
+            val color = Color(tint)
+            Column(
+                Modifier.weight(1f).height(100.dp).background(Brush.linearGradient(listOf(color, lerp(color, Color.Black, 0.3f))), CardShape).tap(CardShape) { navigator.open(tab) }.padding(14.dp),
+                Arrangement.SpaceBetween) {
+                Icon(tab.icon, null, Modifier.size(28.dp), Color.White)
+                Text(tab.title, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+    }
+}
+
+/** Şu an çok izlenen film ve dizilerden hesaplarda bulunanlar, sırayla. */
+@Composable
+private fun PopularShelf(app: OlcStreamApp, navigator: Navigator) {
+    val titles by app.extras.titles.collectAsStateWithLifecycle()
+    val movies by app.library.catalog(MediaKind.Movie).collectAsStateWithLifecycle()
+    val series by app.library.catalog(MediaKind.Series).collectAsStateWithLifecycle()
+    val popular by produceState(emptyList<List<TitleInfo>>(), titles) {
+        value = TitleShelf.all(titles.hasKey, LocalDate.now().year).filter { it.content == TitleShelf.Content.Popular }.map { quietly { titles.titles(it) }.orEmpty() }
+    }
+    val found by produceState(emptyList<MediaItem>(), popular, movies, series) {
+        value = withContext(Dispatchers.Default) {
+            val lists = popular.zip(listOf(movies, series)) { list, catalog -> TitleIndex(catalog).let { index -> list.mapNotNull(index::item) } }
+            (0 until (lists.maxOfOrNull { it.size } ?: 0)).flatMap { place -> lists.mapNotNull { it.getOrNull(place) } }.distinctBy { it.id }
+        }
+    }
+    PosterShelf("Kütüphanende popüler", found, onOpen = navigator::open)
+}
+
+/** Bir akıllı listenin ilk yapımları. */
+@Composable
+fun SmartShelf(app: OlcStreamApp, navigator: Navigator, list: SmartList) {
+    val catalog by app.library.catalog(list.kind).collectAsStateWithLifecycle()
+    val items by produceState(emptyList<MediaItem>(), list, catalog) { value = withContext(Dispatchers.Default) { list.items(catalog).take(12) } }
+    PosterShelf(list.name, items, { navigator.open(Page.Smart(list.id)) }, onOpen = navigator::open)
+}
+
+@Composable
+private fun ReminderShelf(app: OlcStreamApp, navigator: Navigator) {
+    val all by app.notifier.reminders.collectAsStateWithLifecycle()
+    val now = System.currentTimeMillis() / 1000
+    val list = all.filter { it.id.startsWith("program-") && it.at > now }
+    if (list.isEmpty()) return
+    Shelf(HomeRow.Reminders.title) {
+        items(list, key = { it.id }) { reminder ->
+            Column(
+                Modifier.width(210.dp).background(MaterialTheme.colorScheme.surfaceContainer, CardShape).tap(CardShape) { navigator.link = reminder.open }.padding(12.dp), Arrangement.spacedBy(4.dp)) {
+                // Haber, yayından iki dakika önce verilir.
+                Text(SimpleDateFormat("EEEE HH:mm", turkishLocale).format(Date((reminder.at + 120) * 1000)), fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
+                Text(reminder.title, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(reminder.text.removeSuffix(" kanalında başlıyor."), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text("Kaldır", Modifier.tap(ChipShape) { app.notifier.forget(reminder) }.padding(vertical = 4.dp), fontSize = 13.sp, color = MaterialTheme.colorScheme.primary)
+            }
+        }
+    }
+}
+
+@Composable
+private fun StationShelf(app: OlcStreamApp, title: String, stations: List<RadioStation>) {
+    if (stations.isEmpty()) return
+    val playing by app.radio.state.collectAsStateWithLifecycle()
+    Shelf(title) {
+        items(stations, key = { it.id }) { station ->
+            val isOn = playing.station?.id == station.id
+            Column(Modifier.width(104.dp).tap { if (isOn) app.radio.stop() else app.radio.play(station, queue = stations) }.padding(6.dp), Arrangement.spacedBy(6.dp), Alignment.CenterHorizontally) {
+                ChannelLogo(station.logo, station.name, 76.dp)
+                Text(station.name, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(if (isOn) "Çalıyor" else "", fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
+            }
+        }
+    }
+}
+
+/** Hesapların bitiş tarihi ve izleyen cihaz sayısı. Yalnızca Xtream hesapları bunu bildirir. */
+@Composable
+private fun AccountShelf(app: OlcStreamApp, navigator: Navigator) {
+    val all by app.library.accounts.collectAsStateWithLifecycle()
+    val limit by app.extras.accountLimit.collectAsStateWithLifecycle()
+    val accounts = all.filter { it.isXtream && !it.isHidden }.let { if (limit == 0) it else it.take(limit) }
+    if (accounts.isEmpty()) return
+    Shelf(HomeRow.AccountState.title, { navigator.open(Page.Accounts) }) {
+        items(accounts, key = { it.id }) { account ->
+            val result by produceState<Result<AccountStatus>?>(null, account.id) { value = quietly { app.library.status(account) }?.let { Result.success(it) } ?: Result.failure(IllegalStateException()) }
+            val status = result?.getOrNull()
+            val days = status?.expiresAt?.let { Math.floorDiv(it - System.currentTimeMillis() / 1000, 86_400L) }
+            val isOver = days != null && days < 0
+            val colors = MaterialTheme.colorScheme
+            Column(Modifier.width(190.dp).background(colors.surfaceContainer, CardShape).tap(CardShape) { navigator.open(Page.AccountInfo(account.id)) }.padding(12.dp), Arrangement.spacedBy(4.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(9.dp).background(if (result == null) colors.outline else if (status == null || isOver) colors.error else Color(0xFF34C759), CircleShape))
+                    Text(account.name, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                Text(
+                    when { result == null -> "Bakılıyor"; status == null -> "Yanıt vermiyor"; days == null -> "Süresiz"; isOver -> "Süresi doldu"; else -> "$days gün kaldı" },
+                    fontSize = 14.sp, color = if (isOver || (result != null && status == null)) colors.error else if (days != null && days < 7) Color(0xFFFF9500) else colors.onSurface)
+                Text(status?.expiresAt?.let { "Bitiş " + SimpleDateFormat("d MMM yyyy", turkishLocale).format(Date(it * 1000)) }.orEmpty(), fontSize = 12.sp, color = colors.onSurfaceVariant)
+                Text(status?.devices?.let { "İzleyen cihaz $it" }.orEmpty(), fontSize = 12.sp, color = colors.onSurfaceVariant)
+            }
+        }
+    }
+}

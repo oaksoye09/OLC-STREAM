@@ -294,13 +294,25 @@ class ActorPhotos(private val fetcher: Fetcher = Http) {
 }
 
 /** Ana sayfadaki satırlar. Kullanıcının eklediği kategoriler "Movie:kimlik" biçiminde saklanır. */
-enum class HomeRow(val title: String) {
+enum class HomeRow(val title: String, /** Doluysa satır başlangıçta kapalıdır. */ val note: String? = null) {
     Featured("Ne izlemeli?"), Platforms("Platformlar"), Continue("İzlemeye devam et"), Recents("Son izlenen kanallar"), FavoriteChannels("Favori kanallar"), FavoriteMovies("Favori filmler"), FavoriteSeries("Favori diziler"),
-    NewestMovies("Yeni eklenen filmler"), NewestSeries("Yeni eklenen diziler"), NewestEpisodes("Yeni eklenen bölümler"), Genres("Film türleri");
+    NewestMovies("Yeni eklenen filmler"), NewestSeries("Yeni eklenen diziler"), NewestEpisodes("Yeni eklenen bölümler"), Genres("Film türleri"),
+    // Sonradan eklenenler, seçilene kadar kapalıdır.
+    Popular("Kütüphanede popüler", "Şu an çok izlenenlerden hesabında bulunanlar"), SmartLists("Akıllı listeler", "Film ve Dizi'de kurduğun listeler"),
+    Wishes("Beklediklerin", "Gelince haber verilmesini istediğin film ve diziler"), Reminders("Hatırlatıcılar", "Kurduğun program hatırlatmaları"),
+    RecentRadio("Son dinlenen radyolar", "Dokununca çalmaya başlar. Hesabındaki radyolar burada görünmez."), FavoriteRadio("Favori radyolar", "Dokununca çalmaya başlar. Hesabındaki radyolar burada görünmez."),
+    AccountState("Hesap durumu", "Bitiş tarihi, kalan gün ve izleyen cihaz sayısı");
     companion object {
         private val phone = mapOf(
             "gorsel" to Featured, "platformSirasi" to Platforms, "devam" to Continue, "yeniFilm" to NewestMovies, "yeniDizi" to NewestSeries, "yeniBolum" to NewestEpisodes,
-            "favoriKanal" to FavoriteChannels, "favoriFilm" to FavoriteMovies, "favoriDizi" to FavoriteSeries, "turler" to Genres)
+            "favoriKanal" to FavoriteChannels, "favoriFilm" to FavoriteMovies, "favoriDizi" to FavoriteSeries, "turler" to Genres,
+            "sonKanal" to Recents, "populer" to Popular, "akilliListe" to SmartLists, "beklenen" to Wishes, "hatirlatici" to Reminders, "sonRadyo" to RecentRadio,
+            "favoriRadyo" to FavoriteRadio, "hesapDurumu" to AccountState)
+        val optional = entries.filter { it.note != null }.map { it.name }.toSet()
+        /** Sade ana sayfada kalanlar. */
+        val simple = listOf(Recents, Continue, FavoriteChannels, FavoriteMovies, FavoriteSeries).map { it.name }
+        /** Görünmeyen satırlar. Kapalı başlayanlar ancak açılmışsa görünür. */
+        fun closed(hidden: Set<String>, opened: Set<String>) = hidden - optional + (optional - opened)
         /** iPhone'daki satır adının buradaki karşılığı: "gorsel" veya "kategori|movie|KATEGORİ". */
         fun fromPhone(id: String): String? = phone[id]?.name ?: id.split('|', limit = 3).takeIf { it.size == 3 && it[0] == "kategori" }
             ?.let { (_, kind, section) -> MediaKind.entries.firstOrNull { it.name.equals(kind, ignoreCase = true) }?.let { "${it.name}:${PhoneBackup.localId(section)}" } }

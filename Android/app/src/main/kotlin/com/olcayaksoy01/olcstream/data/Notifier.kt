@@ -151,6 +151,8 @@ class Notifier(private val app: OlcStreamApp) {
     private fun programmeId(channel: MediaItem, programme: Programme) = "program-${channel.id}-${programme.start}"
     fun reminds(list: List<Reminder>, channel: MediaItem, programme: Programme) = programmeId(channel, programme).let { id -> list.any { it.id == id } }
 
+    fun forget(reminder: Reminder) = plan(reminder.id) { emptyList() }
+
     /** İki dakika önce haber verir. */
     fun toggle(channel: MediaItem, programme: Programme) = programmeId(channel, programme).let { id ->
         plan(id) { old -> if (old.isNotEmpty() || programme.start <= now()) emptyList() else listOf(Reminder(id, programme.start - 120, programme.title, "${channel.name} kanalında başlıyor.", linkTo(channel))) }
