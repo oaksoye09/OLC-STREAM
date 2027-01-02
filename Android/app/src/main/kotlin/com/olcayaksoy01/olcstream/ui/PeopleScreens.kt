@@ -447,7 +447,7 @@ fun HomeRowsScreen(app: OlcStreamApp, navigator: Navigator) {
             else tr("Alt çubuk kalkar, bölümlere kutulardan girilir, sol alttaki ev düğmesi geri getirir."))
         val showsCapsules by app.extras.showsCapsules.collectAsStateWithLifecycle()
         SwitchRow(tr("Hesap kapsülleri"), showsCapsules, app.extras::setCapsules)
-        Hint(tr("Ana sayfanın üstünde hesaplarının adları durur, dokununca o hesap listelerden gizlenir veya geri gelir."))
+        Hint(tr("Hesap kapsülleri ana sayfanın üstünde durur. Dokununca o hesabın içeriği listelerde görünür ya da gizlenir."))
         ListTitle(tr("Kutular ve sıra"))
         Hint(tr("Satıra dokununca ana sayfaya eklenir veya çıkar, sağındaki düğmeyle yeri değişir. İçeriği olmayan satır ana sayfada görünmez."))
         // Eklenen satır ve düğmesi ayrı ayrı seçilir, kumandada sağ tuşla düğmeye geçilir.

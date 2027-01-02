@@ -558,17 +558,9 @@
 "{1} yenilenemedi": "تعذّر تحديث {1}",
 "{1} film": "الأفلام: {1}",
 "{1} dizi": "المسلسلات: {1}",
-"Hesap kapsülleri": "كبسولات الحسابات",
-"Ana sayfanın üstünde hesaplarının adları durur, dokununca o hesap listelerden gizlenir veya geri gelir.": "تظهر أسماء حساباتك أعلى الصفحة الرئيسية. اضغط على اسم لإخفاء الحساب من القوائم أو إعادته.",
-"Kutular ve sıra": "المربعات والترتيب",
 "Satıra dokununca ana sayfaya eklenir veya çıkar, sağındaki düğmeyle yeri değişir. İçeriği olmayan satır ana sayfada görünmez.": "اضغط على صف لإضافته إلى الصفحة الرئيسية أو إزالته، واستخدم الزر المجاور له لتغيير مكانه. الصفوف الفارغة لا تظهر في الصفحة الرئيسية.",
 "{1}: yerini değiştir": "{1}: تغيير المكان",
-"Hesap bilgileri (büyük)": "معلومات الحساب (كبيرة)",
 "Bitiş tarihi, kalan gün ve cihaz sayısıyla büyük kutular": "مربعات كبيرة بتاريخ الانتهاء والأيام المتبقية وعدد الأجهزة",
-"Sıradaki bölüm": "الحلقة التالية",
-"İzlediğin dizilerin kalan ya da sıradaki bölümü": "الحلقة غير المكتملة أو التالية من المسلسلات التي تشاهدها",
-"Son izlenen filmler": "أفلام شوهدت مؤخرًا",
-"Son izlediğin 6 film": "آخر 6 أفلام شاهدتها",
-"Son izlenen diziler": "مسلسلات شوهدت مؤخرًا",
-"Son izlediğin 6 dizi": "آخر 6 مسلسلات شاهدتها"
+"Son izlediğin filmler, bitenlerle birlikte": "الأفلام التي شاهدتها مؤخرًا بما فيها المكتملة",
+"Son izlediğin diziler, bitenlerle birlikte": "المسلسلات التي شاهدتها مؤخرًا بما فيها المكتملة"
 }

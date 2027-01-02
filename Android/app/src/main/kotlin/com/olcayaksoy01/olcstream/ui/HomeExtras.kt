@@ -89,18 +89,18 @@ fun HomeExtra(app: OlcStreamApp, navigator: Navigator, row: HomeRow) {
         HomeRow.NextEpisodes -> WatchedShelf(app, navigator, row.title, MediaKind.Series, 12) { entry ->
             if (entry.isFinished) tr("Sonraki bölüm") else entry.episode?.let { tr("{1}. sezon {2}. bölüm", entry.season, it) }
         }
-        HomeRow.RecentMovies -> WatchedShelf(app, navigator, row.title, MediaKind.Movie, 6) { null }
-        HomeRow.RecentSeries -> WatchedShelf(app, navigator, row.title, MediaKind.Series, 6) { null }
+        HomeRow.RecentMovies -> WatchedShelf(app, navigator, row.title, MediaKind.Movie, 12, hasMore = true) { null }
+        HomeRow.RecentSeries -> WatchedShelf(app, navigator, row.title, MediaKind.Series, 12, hasMore = true) { null }
         else -> Unit
     }
 }
 
 /** Son izlenen film veya diziler, her biri bir kez. */
 @Composable
-private fun WatchedShelf(app: OlcStreamApp, navigator: Navigator, title: String, kind: MediaKind, count: Int, note: (Progress) -> String?) {
+private fun WatchedShelf(app: OlcStreamApp, navigator: Navigator, title: String, kind: MediaKind, count: Int, hasMore: Boolean = false, note: (Progress) -> String?) {
     val progress by app.library.progress.collectAsStateWithLifecycle()
     val list = remember(progress) { progress.filter { it.item.kind == kind }.sortedByDescending { it.watchedAt }.distinctBy { it.item.id }.take(count) }
-    if (list.isNotEmpty()) Shelf(title) {
+    if (list.isNotEmpty()) Shelf(title, if (hasMore) { -> navigator.open(Page.Shelf(kind, ShelfKind.History, "", title)) } else null) {
         items(list, key = { it.item.id }) { entry -> Poster(entry.item, Modifier.width(LocalLook.current.posters.width.dp), entry.fraction, note(entry)) { navigator.open(entry.item) } }
     }
 }

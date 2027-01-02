@@ -198,7 +198,7 @@ fun HomeScreen(app: OlcStreamApp, navigator: Navigator) {
         val top: LazyListScope.() -> Unit = {
             // En üstteki satır boyu sıfır olmadan hep durur: liste ona tutunur, raflar sonradan gelince sayfa aşağı kaymaz.
             item("hava") { Box(Modifier.heightIn(min = 1.dp)) { if (hasStrip) WeatherStrip(app, navigator) } }
-            if (showsCapsules && accounts.any { !it.isAddon }) item("kapsuller") { AccountCapsules(app) }
+            if (showsCapsules && accounts.count { !it.isAddon } > 1) item("kapsuller") { AccountCapsules(app) }
             for ((id, message) in problems) item("sorun$id") {
                 FramedCard(Modifier.padding(horizontal = 16.dp), onClick = { navigator.open(Page.AccountInfo(id)) }) {
                     Column {

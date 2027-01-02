@@ -310,14 +310,14 @@ enum class HomeRow(val title: String, /** Ayarlarda adının altında yazar. */ 
     Wishes(tr("Beklediklerin"), tr("Gelince haber verilmesini istediğin film ve diziler")), Reminders(tr("Hatırlatıcılar"), tr("Kurduğun program hatırlatmaları")),
     RecentRadio(tr("Son dinlenen radyolar"), tr("Dokununca çalmaya başlar. Hesabındaki radyolar burada görünmez.")), FavoriteRadio(tr("Favori radyolar"), tr("Dokununca çalmaya başlar. Hesabındaki radyolar burada görünmez.")),
     AccountState(tr("Hesap durumu"), tr("Bitiş tarihi, kalan gün ve izleyen cihaz sayısı")), AccountDetails(tr("Hesap bilgileri (büyük)"), tr("Bitiş tarihi, kalan gün ve cihaz sayısıyla büyük kutular")),
-    NextEpisodes(tr("Sıradaki bölüm"), tr("İzlediğin dizilerin kalan ya da sıradaki bölümü")),
-    RecentMovies(tr("Son izlenen filmler"), tr("Son izlediğin 6 film")), RecentSeries(tr("Son izlenen diziler"), tr("Son izlediğin 6 dizi"));
+    NextEpisodes(tr("Sıradaki bölüm"), tr("İzlediğin dizilerin yarım kalan ya da sıradaki bölümü")),
+    RecentMovies(tr("Son izlenen filmler"), tr("Son izlediğin filmler, bitenlerle birlikte")), RecentSeries(tr("Son izlenen diziler"), tr("Son izlediğin diziler, bitenlerle birlikte"));
     companion object {
         private val phone = mapOf(
             "gorsel" to Featured, "platformSirasi" to Platforms, "devam" to Continue, "yeniFilm" to NewestMovies, "yeniDizi" to NewestSeries, "yeniBolum" to NewestEpisodes,
             "favoriKanal" to FavoriteChannels, "favoriFilm" to FavoriteMovies, "favoriDizi" to FavoriteSeries, "turler" to Genres,
             "sonKanal" to Recents, "populer" to Popular, "gununFilmleri" to MoviesOfToday, "gununDizileri" to SeriesOfToday, "akilliListe" to SmartLists, "beklenen" to Wishes, "hatirlatici" to Reminders, "sonRadyo" to RecentRadio,
-            "favoriRadyo" to FavoriteRadio, "hesapDurumu" to AccountState)
+            "favoriRadyo" to FavoriteRadio, "hesapDurumu" to AccountState, "hesapBuyuk" to AccountDetails, "siradakiBolum" to NextEpisodes, "sonFilm" to RecentMovies, "sonDizi" to RecentSeries)
         val optional = entries.filter { it.isOptional }.map { it.name }.toSet()
         /** Kendi çizimi olan satırlar. `boxed` dışındakiler seçilen tasarımda en altta durur. */
         val loose = optional + listOf(Popular, MoviesOfToday, SeriesOfToday).map { it.name }

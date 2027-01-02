@@ -295,6 +295,8 @@ class Extras(context: Context, private val library: Library) {
         rows("anaSayfaAcilan").forEach { if (it in HomeRow.optional && it in hiddenRows.value) toggleRow(it) }
         (settings["anaSayfaSade"] as? Boolean)?.let(::setSimple)
         (settings["anaSayfaSadeFavori"] as? Boolean)?.let(::setSimpleFavorites)
+        (settings["anaSayfaHesapKapsulleri"] as? Boolean)?.let(::setCapsules)
+        (settings["anaSayfaHesapBuyukSayisi"] as? Number)?.let { setDetailLimit(it.toInt().coerceIn(0, 6)) }
         (settings["anaSayfaHesapSayisi"] as? Number)?.let { setAccountLimit(it.toInt().coerceIn(0, 6)) }
         (settings["yeniIcerikPenceresi"] as? Boolean)?.let { showsNews = it }
         (settings["tmdbAnahtari"] as? String)?.ifEmpty { null }?.let { if (tmdbKey.isEmpty()) setTmdbKey(it) }
