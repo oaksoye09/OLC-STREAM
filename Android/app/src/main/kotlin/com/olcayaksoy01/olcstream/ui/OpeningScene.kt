@@ -1,6 +1,4 @@
 package com.olcayaksoy01.olcstream.ui
-
-import com.olcayaksoy01.olcstream.core.tr
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.LinearGradient
@@ -29,6 +27,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
@@ -49,10 +48,13 @@ import androidx.core.content.ContextCompat
 import androidx.core.graphics.ColorUtils
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.olcayaksoy01.olcstream.OlcStreamApp
+import com.olcayaksoy01.olcstream.core.tr
 import com.olcayaksoy01.olcstream.data.OpeningFilm
 import com.olcayaksoy01.olcstream.isSmall
 import java.util.Calendar
 import kotlin.math.roundToInt
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /** Uygulama açılırken bir kez: televizyonun başındaki aile, pencerede o anki hava. Dokununca ya da bir tuşa basınca kapanır. */
 @Composable
@@ -61,9 +63,17 @@ fun OpeningScene(app: OlcStreamApp, onEnd: () -> Unit) {
     val recent by app.weather.recent.collectAsStateWithLifecycle()
     val weather = app.weather.state.collectAsStateWithLifecycle().value.weather
     val isStill = remember { Settings.Global.getFloat(app.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f }
-    val film: OpeningFilm? = remember { if (isStill) null else app.opening }
+    var film by remember { mutableStateOf<OpeningFilm?>(null) }
     val focus = remember { FocusRequester() }
     var time by remember { mutableFloatStateOf(0f) }
+    var shade by remember { mutableFloatStateOf(1f) }
+    LaunchedEffect(Unit) {
+        if (isStill) return@LaunchedEffect
+        // Resimler arkada açılır ve ekran kartına önceden gönderilir, yoksa ilk çizildikleri karede sahne durur.
+        val ready = withContext(Dispatchers.IO) { app.opening?.apply { poster.prepareToDraw(); scenes.forEach { it.prepareToDraw() } } }
+        // Televizyonun görüntüsü başladıysa program ortasında değişmez.
+        if (time < 1f) film = ready
+    }
     LaunchedEffect(Unit) {
         runCatching { focus.requestFocus() }
         app.weather.refresh()
@@ -72,20 +82,31 @@ fun OpeningScene(app: OlcStreamApp, onEnd: () -> Unit) {
         val start = last
         var passed = 0f
         var turn = 0
-        // Açılışta bir kare uzun sürerse sahne atlamasın, ama toplamda da çok uzamasın.
-        while (passed < FamilyScene.SECONDS && last - start < 5_000_000_000L) {
+        // Bir kare uzun sürerse sahne ileri atlamaz, kaldığı yerden sürer. Toplamda da çok uzamaz.
+        val step = if (app.isSmall) 0.05f else 1 / 30f
+        suspend fun next(): Float {
             val now = withFrameNanos { it }
-            passed += ((now - last) / 1e9f).coerceAtMost(0.1f)
+            val length = (now - last) / 1e9f
             last = now
+            passed += length.coerceAtMost(step)
             // Zayıf televizyonda saniyede 30 kare yeter.
             if (!app.isSmall || turn++ % 2 == 0) time = passed
+            return length
         }
+        while (passed < FamilyScene.SECONDS - FADE && last - start < 5_000_000_000L) next()
+        // Alttaki sayfa kurulurken solma takılır, cihaz boşalana kadar sahne sürer.
+        val end = last
+        var calm = 0
+        while (calm < 3 && last - end < 700_000_000L) calm = if (next() < step) calm + 1 else 0
+        // Solarken sahne son karesinde durur, yalnızca saydamlık değişir.
+        val leaving = last
+        while (shade > 0f) shade = (1 - (withFrameNanos { it } - leaving) / 1e9f / FADE).coerceAtLeast(0f)
         onEnd()
     }
     if (isStill) return
     val icon = iconPictures[look.shownIcon] ?: iconPictures.getValue("mor")
-    val pen = remember(icon) { ScreenPen(ContextCompat.getDrawable(app, icon), film?.let { listOf(it.poster) + it.scenes }.orEmpty()) }
-    val scene = remember(weather, recent, icon) {
+    val pen = remember(icon, film) { ScreenPen(ContextCompat.getDrawable(app, icon), film?.let { listOf(it.poster) + it.scenes }.orEmpty()) }
+    val scene = remember(weather, recent, icon, film) {
         val now = Calendar.getInstance()
         val sky = Sky.recent(recent?.first, System.currentTimeMillis() - (recent?.second ?: 0), now.get(Calendar.MONTH) + 1)
         val shows = Show.entries.drop(1)
@@ -95,13 +116,16 @@ fun OpeningScene(app: OlcStreamApp, onEnd: () -> Unit) {
             film?.let { OpeningPictures(it.name, it.poster.ratio, it.scenes.map { scene -> scene.ratio }) }, pen.tint, app.isSmall)
     }
     Box(
-        Modifier.fillMaxSize().graphicsLayer { alpha = ((FamilyScene.SECONDS.toFloat() - time) / 0.3f).coerceIn(0f, 1f) }.background(Color(0xFF171A24)).focusRequester(focus)
+        Modifier.fillMaxSize().graphicsLayer { alpha = shade }.background(Color(0xFF171A24)).focusRequester(focus)
             .onPreviewKeyEvent { onEnd(); true }.focusable().pointerInput(Unit) { detectTapGestures { onEnd() } }
             .drawBehind { drawIntoCanvas { pen.canvas = it.nativeCanvas; scene.draw(pen, size.width.toDouble(), size.height.toDouble(), time.toDouble()) } },
         Alignment.BottomEnd) {
         Text(tr("Atla"), Modifier.safeDrawingPadding().padding(20.dp).background(Color.White.copy(alpha = 0.14f), CircleShape).padding(horizontal = 16.dp, vertical = 8.dp), color = Color.White.copy(alpha = 0.85f), fontSize = 15.sp)
     }
 }
+
+/** Ana sayfaya geçerken solma süresi, saniye. */
+private const val FADE = 0.3f
 
 private val Bitmap.ratio get() = width.toDouble() / height
 
