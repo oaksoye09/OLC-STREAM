@@ -434,7 +434,7 @@ fun HomeRowsScreen(app: OlcStreamApp, navigator: Navigator) {
     SettingsPage("Ana sayfa", navigator) {
         val isSimple by app.extras.isSimple.collectAsStateWithLifecycle()
         val limit by app.extras.accountLimit.collectAsStateWithLifecycle()
-        SwitchRow("Sade ana sayfa", isSimple, app.extras::setSimple)
+        SwitchRow("Sade ana sayfa", isSimple, true, app.extras::setSimple)
         if (isSimple) {
             val keepsFavorites by app.extras.simpleFavorites.collectAsStateWithLifecycle()
             SwitchRow("Sade ana sayfada favorileri göster", keepsFavorites, app.extras::setSimpleFavorites)
@@ -443,7 +443,7 @@ fun HomeRowsScreen(app: OlcStreamApp, navigator: Navigator) {
             else "Alt çubuk kalkar, bölümlere kutulardan girilir, sol alttaki ev düğmesi geri getirir.")
         if (isSimple) return@SettingsPage
         Hint("Satıra dokunup yerini değiştir veya gizle. İçeriği olmayan satır ana sayfada görünmez.")
-        for (row in rows) FramedCard(onClick = { open = row }, first = row == rows.first()) {
+        for (row in rows) FramedCard(onClick = { open = row }) {
             Column(Modifier.weight(1f)) { Text(name(row)); HomeRow.entries.firstOrNull { it.name == row }?.note?.let { Hint(it) } }
             Text(if (row in hidden) "Gizli" else "Görünür", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }

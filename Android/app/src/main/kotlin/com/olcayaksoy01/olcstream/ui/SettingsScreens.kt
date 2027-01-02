@@ -104,8 +104,12 @@ fun SettingsPage(title: String, navigator: Navigator, content: @Composable Colum
 fun Hint(text: String) = Text(text, Modifier.padding(horizontal = 4.dp), fontSize = 13.sp, lineHeight = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
 @Composable
-fun SwitchRow(title: String, isOn: Boolean, change: (Boolean) -> Unit) {
-    FramedCard(onClick = { change(!isOn) }) {
+fun SwitchRow(title: String, isOn: Boolean, change: (Boolean) -> Unit) = SwitchRow(title, isOn, false, change)
+
+/** [first]: kumanda sayfaya bu satırdan girer. */
+@Composable
+fun SwitchRow(title: String, isOn: Boolean, first: Boolean, change: (Boolean) -> Unit) {
+    FramedCard(onClick = { change(!isOn) }, first = first) {
         Text(title, Modifier.weight(1f), fontSize = 16.sp)
         Switch(isOn, null)
     }

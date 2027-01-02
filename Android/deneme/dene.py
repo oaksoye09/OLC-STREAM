@@ -784,7 +784,9 @@ def tv_account():
 def tv_parts(*parts):
     """Biri kalsa da ötekiler denenir."""
     failed = []
+    only = os.environ.get("BOLUMLER", "").split()
     for part in parts:
+        if only and part.__name__ not in only: continue
         try: part()
         except (AssertionError, IndexError, OSError) as error:
             failed.append(part.__name__); shot("HATA-" + part.__name__); print("HATA:", part.__name__, repr(error)[:1500])
