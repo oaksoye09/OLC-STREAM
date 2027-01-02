@@ -562,5 +562,13 @@
 "Ana sayfanın üstünde hesaplarının adları durur, dokununca o hesap listelerden gizlenir veya geri gelir.": "The names of your accounts stay at the top of the home page. Tap one to hide that account from the lists or bring it back.",
 "Kutular ve sıra": "Boxes and order",
 "Satıra dokununca ana sayfaya eklenir veya çıkar, sağındaki düğmeyle yeri değişir. İçeriği olmayan satır ana sayfada görünmez.": "Tap a row to add it to or remove it from the home page, and use the button on its right to move it. Rows without content do not appear on the home page.",
-"{1}: yerini değiştir": "{1}: move"
+"{1}: yerini değiştir": "{1}: move",
+"Hesap bilgileri (büyük)": "Account info (large)",
+"Bitiş tarihi, kalan gün ve cihaz sayısıyla büyük kutular": "Large boxes with end date, days left and number of devices",
+"Sıradaki bölüm": "Next episode",
+"İzlediğin dizilerin kalan ya da sıradaki bölümü": "The unfinished or next episode of the series you watch",
+"Son izlenen filmler": "Recent films",
+"Son izlediğin 6 film": "The last 6 films you watched",
+"Son izlenen diziler": "Recent series",
+"Son izlediğin 6 dizi": "The last 6 series you watched"
 }

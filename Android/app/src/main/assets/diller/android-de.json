@@ -562,5 +562,13 @@
 "Ana sayfanın üstünde hesaplarının adları durur, dokununca o hesap listelerden gizlenir veya geri gelir.": "Die Namen deiner Konten stehen oben auf der Startseite. Tippe auf einen, um das Konto in den Listen auszublenden oder wieder einzublenden.",
 "Kutular ve sıra": "Kästen und Reihenfolge",
 "Satıra dokununca ana sayfaya eklenir veya çıkar, sağındaki düğmeyle yeri değişir. İçeriği olmayan satır ana sayfada görünmez.": "Tippe auf eine Zeile, um sie zur Startseite hinzuzufügen oder zu entfernen. Mit der Taste rechts verschiebst du sie. Zeilen ohne Inhalt erscheinen nicht auf der Startseite.",
-"{1}: yerini değiştir": "{1}: verschieben"
+"{1}: yerini değiştir": "{1}: verschieben",
+"Hesap bilgileri (büyük)": "Kontoinfo (groß)",
+"Bitiş tarihi, kalan gün ve cihaz sayısıyla büyük kutular": "Große Kästen mit Enddatum, verbleibenden Tagen und Geräteanzahl",
+"Sıradaki bölüm": "Nächste Folge",
+"İzlediğin dizilerin kalan ya da sıradaki bölümü": "Die angefangene oder nächste Folge deiner Serien",
+"Son izlenen filmler": "Zuletzt gesehene Filme",
+"Son izlediğin 6 film": "Deine letzten 6 Filme",
+"Son izlenen diziler": "Zuletzt gesehene Serien",
+"Son izlediğin 6 dizi": "Deine letzten 6 Serien"
 }

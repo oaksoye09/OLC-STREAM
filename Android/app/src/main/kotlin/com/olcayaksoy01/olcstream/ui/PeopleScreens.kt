@@ -458,7 +458,10 @@ fun HomeRowsScreen(app: OlcStreamApp, navigator: Navigator) {
             }
             BarButton(Icons.Rounded.SwapVert, tr("{1}: yerini değiştir", name(row))) { open = row }
         }
-        if (HomeRow.AccountState.name !in hidden) Choices(tr("Gösterilecek hesap sayısı"), (0..6).toList(), limit, { if (it == 0) tr("Hepsi") else "$it" }, app.extras::setAccountLimit)
+        val details by app.extras.detailLimit.collectAsStateWithLifecycle()
+        if (HomeRow.AccountState.name !in hidden || HomeRow.AccountDetails.name !in hidden) ListTitle(tr("Gösterilecek hesap sayısı"))
+        if (HomeRow.AccountState.name !in hidden) Choices(HomeRow.AccountState.title, (0..6).toList(), limit, { if (it == 0) tr("Hepsi") else "$it" }, app.extras::setAccountLimit)
+        if (HomeRow.AccountDetails.name !in hidden) Choices(HomeRow.AccountDetails.title, (0..6).toList(), details, { if (it == 0) tr("Hepsi") else "$it" }, app.extras::setDetailLimit)
         ListTitle(tr("Ana sayfaya kategori ekle"))
         for ((kind, title) in listOf(MediaKind.Live to tr("Canlı"), MediaKind.Movie to tr("Film"), MediaKind.Series to tr("Dizi"))) CountRow(title, null) { adding = kind }
         OutlinedButton(app.extras::resetRows, Modifier.fillMaxWidth().tvFocus(round)) { Text(tr("İlk haline dön")) }

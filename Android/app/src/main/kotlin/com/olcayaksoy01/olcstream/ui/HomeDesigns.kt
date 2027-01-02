@@ -325,7 +325,7 @@ internal suspend fun posterColor(context: Context, url: String): Color? = withCo
 
 /** Halkada kalan süre, yanında gün ve izleyen cihaz sayısı. Bir yıldan uzun süre tam halkadır. */
 @Composable
-private fun AccountRing(app: OlcStreamApp, account: Account, size: Dp) {
+fun AccountRing(app: OlcStreamApp, account: Account, size: Dp) {
     val result = accountStatus(app, account)
     val status = result?.getOrNull()
     val days = status?.daysLeft

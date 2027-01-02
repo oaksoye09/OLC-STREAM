@@ -1,8 +1,4 @@
 package com.olcayaksoy01.olcstream.ui
-
-import com.olcayaksoy01.olcstream.core.AppLanguage
-
-import com.olcayaksoy01.olcstream.core.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -43,6 +39,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.olcayaksoy01.olcstream.OlcStreamApp
 import com.olcayaksoy01.olcstream.core.Account
 import com.olcayaksoy01.olcstream.core.AccountStatus
+import com.olcayaksoy01.olcstream.core.AppLanguage
 import com.olcayaksoy01.olcstream.core.HomeRow
 import com.olcayaksoy01.olcstream.core.MediaItem
 import com.olcayaksoy01.olcstream.core.MediaKind
@@ -52,13 +49,14 @@ import com.olcayaksoy01.olcstream.core.TitleIndex
 import com.olcayaksoy01.olcstream.core.TitleInfo
 import com.olcayaksoy01.olcstream.core.TitleShelf
 import com.olcayaksoy01.olcstream.core.quietly
+import com.olcayaksoy01.olcstream.core.tr
+import com.olcayaksoy01.olcstream.data.Progress
 import java.text.SimpleDateFormat
 import java.time.LocalDate
 import java.util.Date
 import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-
 
 /** Ana sayfanın başlangıçta kapalı gelen satırları. İçeriği olmayan satır görünmez. */
 @Composable
@@ -75,7 +73,35 @@ fun HomeExtra(app: OlcStreamApp, navigator: Navigator, row: HomeRow) {
         HomeRow.RecentRadio -> StationShelf(app, row.title, app.radio.recents.collectAsStateWithLifecycle().value)
         HomeRow.FavoriteRadio -> StationShelf(app, row.title, app.library.favoriteStations.collectAsStateWithLifecycle().value.filter { it.accountItem == null })
         HomeRow.AccountState -> AccountShelf(app, navigator)
+        HomeRow.AccountDetails -> {
+            val accounts = app.library.accounts.collectAsStateWithLifecycle().value.reporting(app.extras.detailLimit.collectAsStateWithLifecycle().value)
+            if (accounts.isNotEmpty()) Shelf(row.title, { navigator.open(Page.Accounts) }) {
+                items(accounts, key = { it.id }) { account ->
+                    Column(Modifier.width(300.dp).background(MaterialTheme.colorScheme.surfaceContainer, CardShape).tap(CardShape) { navigator.open(Page.AccountInfo(account.id)) }.padding(18.dp), Arrangement.spacedBy(10.dp)) {
+                        AccountRing(app, account, 76.dp)
+                        accountStatus(app, account)?.getOrNull()?.expiresAt?.let {
+                            Text(tr("Bitiş ") + SimpleDateFormat("d MMMM yyyy", AppLanguage.locale).format(Date(it * 1000)), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
+            }
+        }
+        HomeRow.NextEpisodes -> WatchedShelf(app, navigator, row.title, MediaKind.Series, 12) { entry ->
+            if (entry.isFinished) tr("Sonraki bölüm") else entry.episode?.let { tr("{1}. sezon {2}. bölüm", entry.season, it) }
+        }
+        HomeRow.RecentMovies -> WatchedShelf(app, navigator, row.title, MediaKind.Movie, 6) { null }
+        HomeRow.RecentSeries -> WatchedShelf(app, navigator, row.title, MediaKind.Series, 6) { null }
         else -> Unit
+    }
+}
+
+/** Son izlenen film veya diziler, her biri bir kez. */
+@Composable
+private fun WatchedShelf(app: OlcStreamApp, navigator: Navigator, title: String, kind: MediaKind, count: Int, note: (Progress) -> String?) {
+    val progress by app.library.progress.collectAsStateWithLifecycle()
+    val list = remember(progress) { progress.filter { it.item.kind == kind }.sortedByDescending { it.watchedAt }.distinctBy { it.item.id }.take(count) }
+    if (list.isNotEmpty()) Shelf(title) {
+        items(list, key = { it.item.id }) { entry -> Poster(entry.item, Modifier.width(LocalLook.current.posters.width.dp), entry.fraction, note(entry)) { navigator.open(entry.item) } }
     }
 }
 

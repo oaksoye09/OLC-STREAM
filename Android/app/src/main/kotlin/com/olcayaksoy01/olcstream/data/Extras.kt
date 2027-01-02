@@ -87,8 +87,11 @@ class Extras(context: Context, private val library: Library) {
     private val mutableAccountLimit = MutableStateFlow(preferences.getInt("hesapSayisi", 0))
     /** "Hesap durumu" satırındaki hesap sayısı, 0 hepsi. */
     val accountLimit: StateFlow<Int> = mutableAccountLimit
+    private val mutableDetailLimit = MutableStateFlow(preferences.getInt("hesapBilgiSayisi", 0))
+    val detailLimit: StateFlow<Int> = mutableDetailLimit
+    fun setDetailLimit(count: Int) { mutableDetailLimit.value = count; preferences.edit().putInt("hesapBilgiSayisi", count).apply() }
     fun setAccountLimit(count: Int) { mutableAccountLimit.value = count; preferences.edit().putInt("hesapSayisi", count).apply() }
-    fun resetRows() { mutableHidden.value = HomeRow.optional; mutableRows.value = emptyList(); mutableSimple.value = false; preferences.edit().remove("satirlar").remove("gizliSatirlar").remove("acilanSatirlar").remove("sadeAnaSayfa").apply() }
+    fun resetRows() { setCapsules(false); mutableHidden.value = HomeRow.optional; mutableRows.value = emptyList(); mutableSimple.value = false; preferences.edit().remove("satirlar").remove("gizliSatirlar").remove("acilanSatirlar").remove("sadeAnaSayfa").apply() }
 
     // endregion
     init {

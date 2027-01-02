@@ -309,7 +309,9 @@ enum class HomeRow(val title: String, /** Ayarlarda adının altında yazar. */ 
     SmartLists(tr("Akıllı listeler"), tr("Film ve Dizi'de kurduğun listeler")),
     Wishes(tr("Beklediklerin"), tr("Gelince haber verilmesini istediğin film ve diziler")), Reminders(tr("Hatırlatıcılar"), tr("Kurduğun program hatırlatmaları")),
     RecentRadio(tr("Son dinlenen radyolar"), tr("Dokununca çalmaya başlar. Hesabındaki radyolar burada görünmez.")), FavoriteRadio(tr("Favori radyolar"), tr("Dokununca çalmaya başlar. Hesabındaki radyolar burada görünmez.")),
-    AccountState(tr("Hesap durumu"), tr("Bitiş tarihi, kalan gün ve izleyen cihaz sayısı"));
+    AccountState(tr("Hesap durumu"), tr("Bitiş tarihi, kalan gün ve izleyen cihaz sayısı")), AccountDetails(tr("Hesap bilgileri (büyük)"), tr("Bitiş tarihi, kalan gün ve cihaz sayısıyla büyük kutular")),
+    NextEpisodes(tr("Sıradaki bölüm"), tr("İzlediğin dizilerin kalan ya da sıradaki bölümü")),
+    RecentMovies(tr("Son izlenen filmler"), tr("Son izlediğin 6 film")), RecentSeries(tr("Son izlenen diziler"), tr("Son izlediğin 6 dizi"));
     companion object {
         private val phone = mapOf(
             "gorsel" to Featured, "platformSirasi" to Platforms, "devam" to Continue, "yeniFilm" to NewestMovies, "yeniDizi" to NewestSeries, "yeniBolum" to NewestEpisodes,

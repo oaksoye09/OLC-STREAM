@@ -424,7 +424,8 @@ def classic_steps():
     restart(); tap("^Ana sayfa$"); tap("^Ayarlar$"); open_row("^Ana sayfa$"); tap("^Sade ana sayfa$"); back(); back(); time.sleep(2); shot("sade"); find("^Keşfet$", 5)
     tap("^Film$"); time.sleep(3); shot("sade-film"); tap("^Ana sayfa$"); find("^Keşfet$", 10); print("✓ sade ana sayfaya ev düğmesiyle dönüldü")
     tap("^Ayarlar$"); write(0, "baglanti"); find("^Saat ve hava durumu$", 5); shot("ayar-arama"); tap("^Saat ve hava durumu$"); open_row("^Bağlantı bilgisini göster$"); shot("baglanti-ayari"); back(); back()
-    tap("^Ayarlar$"); open_row("^Ana sayfa$"); tap("^Sade ana sayfa$"); open_row("^İlk haline dön$"); back(); back(); alive("sade"); print("✓ klasik ve sade")
+    tap("^Ayarlar$"); open_row("^Ana sayfa$"); tap("^Sade ana sayfa$"); tap("^Hesap kapsülleri$"); open_row("^Son izlenen filmler$"); shot("ana-sayfa-ayari"); back(); back(); time.sleep(2); find("^Yazlik$", 10); shot("kapsuller")
+    tap("^Ayarlar$"); open_row("^Ana sayfa$"); open_row("^İlk haline dön$"); back(); back(); alive("sade"); print("✓ klasik ve sade")
 
 
 def steps():

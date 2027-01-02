@@ -562,5 +562,13 @@
 "Ana sayfanın üstünde hesaplarının adları durur, dokununca o hesap listelerden gizlenir veya geri gelir.": "Названия твоих аккаунтов стоят вверху главной страницы. Нажми на название, чтобы скрыть аккаунт из списков или вернуть его.",
 "Kutular ve sıra": "Блоки и порядок",
 "Satıra dokununca ana sayfaya eklenir veya çıkar, sağındaki düğmeyle yeri değişir. İçeriği olmayan satır ana sayfada görünmez.": "Нажми на строку, чтобы добавить её на главную или убрать, кнопкой справа её можно переместить. Строки без содержимого на главной не показываются.",
-"{1}: yerini değiştir": "{1}: переместить"
+"{1}: yerini değiştir": "{1}: переместить",
+"Hesap bilgileri (büyük)": "Данные аккаунта (крупно)",
+"Bitiş tarihi, kalan gün ve cihaz sayısıyla büyük kutular": "Крупные блоки с датой окончания, оставшимися днями и числом устройств",
+"Sıradaki bölüm": "Следующая серия",
+"İzlediğin dizilerin kalan ya da sıradaki bölümü": "Недосмотренная или следующая серия твоих сериалов",
+"Son izlenen filmler": "Недавние фильмы",
+"Son izlediğin 6 film": "Последние 6 просмотренных фильмов",
+"Son izlenen diziler": "Недавние сериалы",
+"Son izlediğin 6 dizi": "Последние 6 просмотренных сериалов"
 }
