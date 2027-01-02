@@ -68,7 +68,7 @@ struct MoonView: View {
 
     @ViewBuilder
     private var facts: some View {
-        LabeledContent(tr("Aydınlık bölümü"), value: "%\(MoonPhase.light(at: date))")
+        LabeledContent(tr("Aydınlık bölümü"), value: tr("%\(MoonPhase.light(at: date))"))
         if let spot, let day = calendar.dateInterval(of: .day, for: date) {
             let moon = MoonSky.moonCrossings(on: day, spot: spot)
             LabeledContent(tr("Doğuşu"), value: moon.rise.map(clock) ?? tr("Bugün doğmuyor"))

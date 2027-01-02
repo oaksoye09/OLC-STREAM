@@ -273,7 +273,7 @@ struct ClockWeatherRow: View {
                             Image(systemName: weather.symbol)
                         }
                         if let chance = model.rainChance {
-                            Label("%\(chance)", systemImage: "umbrella.fill")
+                            Label(tr("%\(chance)"), systemImage: "umbrella.fill")
                                 .foregroundStyle(.secondary)
                                 .fixedSize()
                                 .accessibilityLabel(tr("Yağış olasılığı yüzde \(chance)"))

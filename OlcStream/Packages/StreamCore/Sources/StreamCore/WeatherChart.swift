@@ -36,7 +36,7 @@ public enum WeatherMeasure: String, CaseIterable, Identifiable, Hashable, Sendab
         case .temperature, .feelsLike, .dewPoint: "\(whole)°"
         case .rain: tr("\(((value * 10).rounded() / 10).formatted(.number.locale(AppLanguage.locale))) mm")
         case .wind: tr("\(whole) km/sa")
-        case .humidity, .clouds: "%\(whole)"
+        case .humidity, .clouds: tr("%\(whole)")
         case .uv: "\(whole)"
         case .visibility: tr("\(whole) km")
         case .pressure: tr("\(whole) hPa")
