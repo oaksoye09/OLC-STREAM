@@ -65,7 +65,7 @@ public struct TitleGuide: Sendable {
         let catalog: String
         var filters: [String] = []
         switch content {
-        case .popular: catalog = "top"
+        case .popular, .today: catalog = "top"
         case .topRated: catalog = "imdbRating"
         case .new(let year):
             catalog = "year"

@@ -4,6 +4,8 @@ import Foundation
 public struct TitleShelf: Hashable, Identifiable, Sendable {
     public enum Content: Hashable, Sendable {
         case popular
+        /// Bugün en çok ilgi görenler. Anahtarsız katalogda popüler listesidir.
+        case today
         case topRated
         case new(year: Int)
         case turkish
@@ -17,6 +19,10 @@ public struct TitleShelf: Hashable, Identifiable, Sendable {
     public let title: String
     public let kind: MediaKind
     public let content: Content
+
+    /// Ana sayfadaki numaralı sıralar.
+    public static let moviesOfToday = TitleShelf(emoji: "🔥", title: "Bugünün popüler filmleri", kind: .movie, content: .today)
+    public static let seriesOfToday = TitleShelf(emoji: "🔥", title: "Bugünün popüler dizileri", kind: .series, content: .today)
 
     /// `hasTMDBKey` olmadan konular ve yerli yapımlar gösterilemez, çünkü anahtarsız katalog bunları ayırmaz.
     public static func all(hasTMDBKey: Bool, year: Int) -> [TitleShelf] {

@@ -35,6 +35,7 @@ struct HomeView: View {
         case platforms
         case recentChannels
         case search
+        case popular([MediaItem])
     }
 
     @Environment(AppModel.self) private var model
@@ -151,6 +152,7 @@ struct HomeView: View {
             .navigationDestination(for: Page.self) { page in
                 switch page {
                 case .search: SearchEverywhere()
+                case .popular(let items): CategoryView(title: "Popüler", items: items)
                 case .library: CollectionView()
                 case .favorites(let kind):
                     CategoryView(title: favoritesTitle(kind), items: model.favorites.filter { $0.kind == kind })
@@ -266,7 +268,7 @@ struct HomeView: View {
         case .standard(.newestMovies): [newest(.movie, id: row.id, title: "Yeni eklenen filmler")]
         case .standard(.newestSeries): [newest(.series, id: row.id, title: "Yeni eklenen diziler")]
         // Bölüm adı yalnızca Standart'ta ve Kapak'ta yazar, burada aynı diziler ikinci kez çıkardı.
-        case .standard(.newestEpisodes): []
+        case .standard(.newestEpisodes), .standard(.moviesOfToday), .standard(.seriesOfToday): []
         case .standard(.recentChannels):
             [HomeBlock(id: row.id, title: "Son izlenen kanallar", items: recentChannels, page: .recentChannels)]
         case .standard(.popular), .standard(.smartLists), .standard(.wishes), .standard(.reminders), .standard(.recentRadios),
@@ -323,6 +325,8 @@ struct HomeView: View {
             let series = firstItems(model.catalog(of: .series)?.newest ?? [])
             if !series.isEmpty { NewEpisodesShelf(series: series) }
         case .standard(.genres): genreShelves
+        case .standard(.moviesOfToday): todayShelf(.moviesOfToday)
+        case .standard(.seriesOfToday): todayShelf(.seriesOfToday)
         case .standard(.recentChannels): RecentChannelShelf(channels: recentChannels)
         case .standard(.popular): PopularHere(shelves: shelves.filter { $0.content == .popular }, refreshes: refreshes)
         case .standard(.smartLists): SmartListShelves()
@@ -332,6 +336,15 @@ struct HomeView: View {
         case .standard(.favoriteRadios): RadioShelf(title: "Favori radyoların", isFavorites: true)
         case .standard(.accounts): AccountShelf(refreshes: refreshes) { showsAccounts = true }
         case .category(let kind, let id): categoryShelf(kind, id)
+        }
+    }
+
+    /// Hesaplarda olmayanlar da göründüğünden çocuk modunda çıkmaz.
+    @ViewBuilder
+    private func todayShelf(_ shelf: TitleShelf) -> some View {
+        if !model.isChildMode {
+            TitleRow(shelf: shelf, titles: rows[shelf.id], isNumbered: true)
+                .task(id: loadID) { await load(shelf) }
         }
     }
 
@@ -646,16 +659,22 @@ private struct HeroCard: View {
 private struct TitleRow: View {
     let shelf: TitleShelf
     let titles: [TitleInfo]?
+    /// Sıra numarası afişin üstünde büyük yazar.
+    var isNumbered = false
 
     var body: some View {
         if titles?.isEmpty != true {
-            Shelf(title: "\(shelf.emoji) \(shelf.title)") {
+            Shelf(title: isNumbered ? shelf.title : "\(shelf.emoji) \(shelf.title)") {
                 NavigationLink(value: shelf) {
                     Image(systemName: "chevron.right").font(.footnote.bold())
                 }
                 .accessibilityLabel("\(shelf.title), tümünü gör")
             } content: {
-                if let titles {
+                if let titles, isNumbered {
+                    ForEach(Array(titles.prefix(10).enumerated()), id: \.element.id) { place in
+                        TitleCard(title: place.element, number: place.offset + 1).posterWidth()
+                    }
+                } else if let titles {
                     ForEach(titles.prefix(20)) { TitleCard(title: $0).posterWidth() }
                 } else {
                     ForEach(0..<4, id: \.self) { _ in
@@ -738,7 +757,10 @@ struct ShelfView: View {
         .navigationBarTitleDisplayMode(.inline)
     }
 
-    private var choices: [TitleShelf] { options(for: shelf.kind) }
+    private var choices: [TitleShelf] {
+        let options = options(for: shelf.kind)
+        return options.contains(shelf) ? options : [shelf] + options
+    }
 
     private func options(for kind: MediaKind) -> [TitleShelf] {
         TitleShelf.choices(
