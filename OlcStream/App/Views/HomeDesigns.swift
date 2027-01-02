@@ -95,7 +95,7 @@ private struct HomeCover<Rows: View, Extra: View>: View {
         ScrollView {
             VStack(spacing: 0) {
                 if !covers.isEmpty { carousel(covers, current: current) }
-                LazyVStack(alignment: .leading, spacing: 28) {
+                ShelfStack {
                     rows
                     extra
                 }
@@ -356,7 +356,7 @@ private struct HomeBoard<Extra: View>: View {
                 }
             }
             .padding()
-            LazyVStack(alignment: .leading, spacing: 28) { extra }.padding(.bottom)
+            ShelfStack { extra }.padding(.bottom)
         }
         .refreshable { await refresh() }
         .background { BoardStyle.backdrop.ignoresSafeArea() }
@@ -526,7 +526,7 @@ private struct HomePages<Extra: View>: View {
                 LazyHStack(spacing: 0) {
                     ForEach(blocks) { BigShelf(block: $0, refresh: refresh).containerRelativeFrame(.horizontal) }
                     if hasExtra {
-                        ScrollView { LazyVStack(alignment: .leading, spacing: 28) { extra } }
+                        ScrollView { ShelfStack { extra } }
                             .containerRelativeFrame(.horizontal)
                             .id(Self.extraID)
                     }
@@ -673,7 +673,7 @@ private struct HomeStrip<Extra: View>: View {
                     Rectangle().fill(.white.opacity(0.14)).frame(height: 0.5)
                 }
             }
-            LazyVStack(alignment: .leading, spacing: 28) { extra }.padding(.vertical)
+            ShelfStack { extra }.padding(.vertical)
         }
         .refreshable { await refresh() }
         .sensoryFeedback(.selection, trigger: opened)
