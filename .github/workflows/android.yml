@@ -42,6 +42,8 @@ jobs:
         include:
           - { api: 26, target: default, arch: x86_64, profile: pixel_6, mode: telefon }
           - { api: 35, target: google_apis, arch: x86_64, profile: pixel_6, mode: telefon }
+          # Olcay'ın kuralı: her sürüm bütün ekran boylarında denenir.
+          - { api: 34, target: google_apis, arch: x86_64, profile: pixel_6, mode: boylar }
           - { api: 30, target: android-tv, arch: x86, profile: tv_1080p, mode: tv }
     steps:
       - uses: actions/checkout@v4

@@ -670,6 +670,34 @@ def cloud_code():
     go(DOWN, "^Yedekle ve geri", 40); press(OK); time.sleep(2); go(DOWN, "^pCloud", 4); press(OK); find("kamerasını koda tut", 10); time.sleep(1); shot("tv-pcloud"); alive("pCloud"); print("✓ pCloud kodu göründü")
 
 
+SIZES = [  # ad, piksel, yoğunluk, yazı boyu
+    ("320x568", "640x1136", 320, 1.0), ("360x640", "720x1280", 320, 1.0), ("360x800", "1080x2400", 480, 1.0), ("360x800-buyuk-yazi", "1080x2400", 480, 1.3),
+    ("393x852", "1080x2340", 440, 1.0), ("412x915", "1440x3200", 560, 1.0), ("448x997", "1344x2992", 480, 1.0), ("katlanan", "2076x2152", 390, 1.0),
+    ("tablet", "1600x2560", 320, 1.0), ("tablet-yatay", "2560x1600", 320, 1.0)]
+
+
+def size_steps():
+    """Temel sayfalar bütün telefon ve tablet ekranı boylarında açılır, düğmeleri ekrana sığar."""
+    start(); tap("^Hesap ekle$", 40); add_account("Ev", "ali"); find("Yeni eklenen filmler", 60)
+    failed = []
+    try:
+        for name, size, density, font in SIZES:
+            shell("am", "force-stop", PACKAGE)
+            shell("wm", "size", size); shell("wm", "density", str(density)); shell("settings", "put", "system", "font_scale", str(font)); time.sleep(4)
+            try:
+                start(); find("^Ne izlemeli", 40); time.sleep(2); shot(f"{name}-ana")
+                for button in ("^Ne izlesem", "^Takvim$", "^Kitaplık$", "^Ara$", "^Ayarlar$"): find(button, 3)
+                for tab in ("Dizi", "Radyo", "Kamera", "Spor"): tap(f"^{tab}$", 5); time.sleep(1.5); shot(f"{name}-{tab.lower()}")
+                tap("^Film$", 5); time.sleep(1.5); shot(f"{name}-film"); open_row("^Film \\d+"); find("^(Oynat|Devam et)", 10); shot(f"{name}-film-sayfasi"); back()
+                tap("^Ana sayfa$", 5); tap("^Ayarlar$"); time.sleep(1); shot(f"{name}-ayarlar"); open_row("^Görünüm$"); shot(f"{name}-gorunum"); back(); back()
+                tap("^Canlı$", 5); player_says("ExoPlayer|VLC"); shot(f"{name}-canli")
+                alive(name); print("✓ ekran boyu:", name, flush=True)
+            except (AssertionError, IndexError, OSError) as error:
+                failed.append(name); shot(f"HATA-{name}"); print("HATA:", name, repr(error)[:1200], flush=True); adb("logcat", "-b", "crash", "-c")
+    finally: shell("wm", "size", "reset"); shell("wm", "density", "reset"); shell("settings", "put", "system", "font_scale", "1.0")
+    assert not failed, f"Geçmeyen ekran boyları: {failed}"
+
+
 def paces_open():
     """Geçiş süresi, uyku zamanlayıcısı ve silme süresi kumandayla seçilir, pencere kapanınca kumanda düğmede kalır."""
     restart(); on("."); press(LEFT); go(DOWN, "^Film"); find("Filmlerde ne var", 15); time.sleep(2); press(RIGHT); time.sleep(1); shot("tv-film-kartlari")
@@ -861,9 +889,23 @@ def tv_speaks():
     finally: shell("settings", "put", "global", "olcstream_dil", "tr"); restart()
 
 
+def open_options():
+    """Görüntünün seçenekleri. Yavaş cihazda düğmeler bu arada kapanırsa yeniden açılır."""
+    for turn in range(3):
+        try: press(UP); go(RIGHT, "Seçenekler", 4); press(OK); on("Altyazı: Kapalı", 8); return
+        except AssertionError as error:
+            if turn == 2: raise
+            print("· düğmeler kapandı, yeniden açılıyor:", error); time.sleep(8); press(OK); on("Duraklat")
+
+
 def tv_steps():
     tv_account()
     shot("tv-ana-sayfa")
+    tv_parts(tv_live, tv_films, tv_again, discover_stays, settings_keep, cloud_code, simple_on_tv, paces_open, designs_open, sports_open, screens_open, new_arrives, idle_shows, phone_sends, home_fills, tv_speaks, saver_shows)
+
+
+def tv_live():
+    """Kumandayla kanal, tam ekran, sonraki kanal ve görüntünün düğmeleri."""
     # Kartlar kendiliğinden ilerlemiş olabilir, menüye varana kadar sola gidilir.
     go(LEFT, "^(Ana sayfa|Canlı)", 4); go(DOWN, "^Canlı"); press(OK)
     on("Deneme 1"); press(OK); time.sleep(6)
@@ -876,13 +918,16 @@ def tv_steps():
     press(OK)
     print("✓ aşağı oku sonraki kanala geçti:", find("Ev.*VLC", 30)[0])
     on("Duraklat"); press(RIGHT); on("Sonraki kanal"); shot("tv-dugmeler")
-    press(UP); go(RIGHT, "Seçenekler", 4); press(OK); on("Altyazı: Kapalı"); go(DOWN, r"^Kapalı$|^\d+ dk", 9); press(UP); go(LEFT, "^Otomatik$", 6); shot("tv-secenekler")
+    open_options(); go(DOWN, r"^Kapalı$|^\d+ dk", 9); press(UP); go(LEFT, "^Otomatik$", 6); shot("tv-secenekler")
     press(BACK); time.sleep(9)
     press(BACK)
     print("✓ geri tuşuyla listeye dönüldü, kumanda:", on("Deneme MPEG2"))
     press(LEFT); go(DOWN, "^Film"); find("Kanallarda oynayan filmler", 15); time.sleep(1); shot("tv-menu"); on("^Film")
     print("✓ üstüne gelinen sekme tıklanmadan açıldı, kumanda menüde kaldı")
-    press(OK)
+
+
+def tv_films():
+    restart(); on("."); go(LEFT, "^Ana sayfa", 4); go(DOWN, "^Film"); find("Kanallarda oynayan filmler", 15); press(OK)
     time.sleep(2); shot("tv-filmler"); go(DOWN, "Bilim Kurgu", 8); press(OK)
     first = on("Film"); press(RIGHT); second = focused()
     assert first != second, "Sağ ok öteki filme geçmedi"
@@ -892,6 +937,9 @@ def tv_steps():
     on("Devam et|Oynat"); print("✓ film oynadı ve sayfasına dönüldü")
     press(BACK); on(re.escape(first)); press(BACK); on("Bilim Kurgu")
     print("✓ geri dönünce kumanda kaldığı yerde")
+
+
+def tv_again():
     restart(); on("."); go(DOWN, "^(Netflix|Disney|BluTV|Exxen)", 6); go(LEFT, "^Netflix"); time.sleep(5); shot("tv-platformlar"); press(OK); find("Netflix Dizisi"); shot("tv-netflix")
     print("✓ platformlar")
     refresh_keeps()
@@ -901,7 +949,6 @@ def tv_steps():
     for part in range(4): shot(f"tv-acilis-{part + 1}"); time.sleep(0.3)
     shell("settings", "put", "global", "animator_duration_scale", "0")
     find("Ne izlemeli", 10); shot("tv-yeniden"); alive("yeniden açılış"); print("✓ yeniden açıldı")
-    tv_parts(discover_stays, settings_keep, cloud_code, simple_on_tv, paces_open, designs_open, sports_open, screens_open, new_arrives, idle_shows, phone_sends, home_fills, tv_speaks, saver_shows)
 
 
 adb("install", "-r", sys.argv[1])
@@ -912,7 +959,8 @@ adb("logcat", "-c")
 shell("settings", "put", "secure", "immersive_mode_confirmations", "confirmed")
 shell("settings", "put", "global", "hide_error_dialogs", "1")
 try:
-    if "tv" in sys.argv[3:]:
+    if "boylar" in sys.argv[3:]: size_steps()
+    elif "tv" in sys.argv[3:]:
         if os.environ.get("YALNIZ_GONDERME"):
             tv_account()
             tv_parts(screens_open, designs_open, paces_open, refresh_keeps, settings_keep, new_arrives, idle_shows, phone_sends, home_fills, saver_shows)
