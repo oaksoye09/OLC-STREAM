@@ -16,7 +16,6 @@ struct LiveCategories: View {
     let arrange: () -> Void
     let openMultiScreen: () -> Void
     @AppStorage(ScreenDesign.storageKey) private var design = ScreenDesign.standard
-    @Environment(\.isOverVideo) private var isOverVideo
     @State private var chosen: String?
 
     private static var featuredID: String { "one-cikanlar" }
@@ -46,7 +45,8 @@ struct LiveCategories: View {
         // Hesap gizlenince ya da favoriler boşalınca seçili kategori kalkmış olabilir.
         let selected = chips.contains { $0.id == chosen } ? chosen ?? startGroup : startGroup
         let group = groups.first { $0.id == selected }
-        Group {
+        VStack(spacing: 0) {
+            DesignedNow(design: design)
             // Radyolar ve oynayan filmler her tasarımda kendi listesiyle görünür.
             if design != .standard, let channels = designed(selected, group) {
                 ScreenDesigned(
@@ -57,7 +57,7 @@ struct LiveCategories: View {
                     ChipStrip(chips: chips, selected: selected, choose: { choose($0) }, arrange: arrange, openMultiScreen: openMultiScreen)
                     // Yenileme yalnızca listeye verilir, yoksa kategori sırası da aşağı çekilip yenileniyor.
                     let list = page(selected, group).refreshable { await model.load(.live) }
-                    if isOverVideo { StagePanel { list } } else { list }
+                    list
                 }
             }
         }
@@ -247,6 +247,7 @@ struct ChipStrip: View {
     let arrange: () -> Void
     /// Yalnızca Canlı'da vardır.
     let openMultiScreen: (() -> Void)?
+    @Environment(\.opensSearch) private var opensSearch
     @State private var showsAll = false
 
     var body: some View {
@@ -270,6 +271,10 @@ struct ChipStrip: View {
                 .onChange(of: selected) { withAnimation(.snappy) { proxy.scrollTo(selected, anchor: .center) } }
             }
             HStack(spacing: 8) {
+                if let opensSearch {
+                    Button(action: opensSearch) { Image(systemName: "magnifyingglass").frame(width: 20, height: 20) }
+                        .accessibilityLabel("Ara")
+                }
                 Button { showsAll = true } label: {
                     Image(systemName: "list.bullet").frame(width: 20, height: 20)
                 }
