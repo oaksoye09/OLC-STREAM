@@ -19,14 +19,17 @@ private struct TopSearchField: View {
     let prompt: String
     let isOpened: Binding<Bool>?
     @FocusState private var isFocused: Bool
+    @Environment(\.colorScheme) private var scheme
+
+    private var ink: Color { scheme == .dark ? .white : .black }
 
     var body: some View {
         HStack(spacing: 10) {
             HStack(spacing: 8) {
                 Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
-                // Rengi açıkça verilir: cam, soluk yazıyı açık temada beyaza çevirip okunmaz yapıyordu.
-                TextField(prompt, text: $text, prompt: Text(prompt).foregroundStyle(Color(uiColor: .secondaryLabel)))
-                    .foregroundStyle(Color(uiColor: .label))
+                // Alan sistemin temasına göre boyanır, seçilen tasarım ondan farklıysa beyaz zeminde beyaz yazı kalıyordu.
+                TextField(prompt, text: $text, prompt: Text(prompt).foregroundStyle(ink.opacity(0.6)))
+                    .foregroundStyle(ink)
                     .focused($isFocused)
                     .submitLabel(.search)
                     .autocorrectionDisabled()
