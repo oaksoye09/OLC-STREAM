@@ -1,6 +1,4 @@
 package com.olcayaksoy01.olcstream.ui
-
-import com.olcayaksoy01.olcstream.core.tr
 import android.content.Context
 import android.media.AudioManager
 import androidx.compose.foundation.background
@@ -65,6 +63,7 @@ import com.olcayaksoy01.olcstream.core.CardSection
 import com.olcayaksoy01.olcstream.core.Catalog
 import com.olcayaksoy01.olcstream.core.LiveGroup
 import com.olcayaksoy01.olcstream.core.MediaKind
+import com.olcayaksoy01.olcstream.core.RadioChoice
 import com.olcayaksoy01.olcstream.core.RadioCountry
 import com.olcayaksoy01.olcstream.core.RadioDirectory
 import com.olcayaksoy01.olcstream.core.RadioGenre
@@ -73,6 +72,7 @@ import com.olcayaksoy01.olcstream.core.SongWatch
 import com.olcayaksoy01.olcstream.core.SourceException
 import com.olcayaksoy01.olcstream.core.genres
 import com.olcayaksoy01.olcstream.core.searchKey
+import com.olcayaksoy01.olcstream.core.tr
 import com.olcayaksoy01.olcstream.player.RadioState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -80,7 +80,10 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 
-private enum class RadioPart(val title: String) { Countries(tr("Ülkeler")), Genres(tr("Türler")), Account(tr("IPTV")), Favorites(tr("Favoriler")) }
+/** `list`: kartlarda çalacak listenin saklandığı ad. Favorilerde seçilecek liste yoktur. */
+internal enum class RadioPart(val title: String, val everything: String, val list: String? = null) {
+    Countries(tr("Ülkeler"), tr("Bütün ülkeler"), "ulke"), Genres(tr("Türler"), tr("Bütün türler"), "tur"), Account(tr("IPTV"), tr("Bütün IPTV radyoların"), "iptv"), Favorites(tr("Favoriler"), tr("Favoriler"))
+}
 
 /** Radyo listesinin geldiği yer. */
 sealed interface RadioSource {
@@ -94,6 +97,7 @@ sealed interface RadioSource {
 private object RadioShelf {
     var countries: List<RadioCountry>? = null
     val popular = HashMap<Boolean, List<RadioStation>>()
+    var chosen: Pair<String, List<RadioStation>>? = null
     var last: Pair<RadioSource, List<RadioStation>>? = null
 }
 
@@ -138,12 +142,22 @@ fun RadioScreen(app: OlcStreamApp, navigator: Navigator) {
     val popular = loaded("cok-$isWorld", RadioShelf.popular[isWorld]) {
         RadioDirectory().run { if (isWorld) worldwide() else country("TR") }.take(40).also { RadioShelf.popular[isWorld] = it }
     }
-    val cards = when (part) {
+    // Seçilen ülke, tür ya da kategori. Kategori hesaptan kalktıysa hepsi gezilir.
+    val chosen = part.list?.let { options.radioLists[it] }.orEmpty().takeIf { part != RadioPart.Account || accounts == null || accounts.any { section -> section.title == it } }.orEmpty()
+    val picked = loaded("secili-$part-$chosen", RadioShelf.chosen?.takeIf { it.first == chosen }?.second) {
+        if (chosen.isEmpty() || part == RadioPart.Account) emptyList() else RadioChoice.stations(chosen).take(MOST_CARDS).also { RadioShelf.chosen = chosen to it }
+    }
+    val cards = if (chosen.isNotEmpty() && part != RadioPart.Account) picked.value else when (part) {
         RadioPart.Favorites -> favorites.ifEmpty { popular.value }
-        RadioPart.Account -> remember(accounts) { accounts.orEmpty().flatMap { it.items }.distinctBy { it.id }.take(40).map(RadioStation::of) }
+        RadioPart.Account -> remember(accounts, chosen) {
+            accounts.orEmpty().filter { chosen.isEmpty() || it.title == chosen }.flatMap { it.items }.distinctBy { it.id }.take(if (chosen.isEmpty()) 40 else MOST_CARDS).map(RadioStation::of)
+        }
         else -> popular.value
     }
-    RadioStarts(app, cards)
+    // Elle seçilen liste hemen çalmaya başlar.
+    var wanted by remember { mutableStateOf<String?>(null) }
+    RadioStarts(app, cards, chosen, wanted) { wanted = null }
+    val choice: @Composable () -> Unit = { RadioChoiceRow(app, part, chosen, accounts.orEmpty().map { it.title }.distinct(), picked.problem, picked.retry) { wanted = it } }
     Column(Modifier.fillMaxSize()) {
         // Kumanda yazı kutusuna gelince klavye açılır, düğmeler onun üstünde kalırsa onlara gidilemez.
         val isTv = LocalIsTv.current
@@ -164,45 +178,60 @@ fun RadioScreen(app: OlcStreamApp, navigator: Navigator) {
             return@Column
         }
         when (part) {
-            RadioPart.Favorites -> StationRows(app, favorites, "favoriler", empty = tr("Favori radyon yok"), hint = tr("Radyonun yanındaki yıldıza basınca buraya gelir."))
+            RadioPart.Favorites -> StationRows(app, favorites, "favoriler", empty = tr("Favori radyon yok"), hint = tr("Radyonun yanındaki yıldıza basınca buraya gelir."), above = { if (favorites.size > 1) item("secim") { choice() } })
             RadioPart.Countries -> if (countries.problem != null) Notice(Icons.Rounded.Radio, tr("Ülkeler gelmedi"), countries.problem, button = tr("Yeniden dene"), onClick = countries.retry) else LazyColumn(contentPadding = RowPadding, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                item("kartlar") { StationCards(app, tr("Türkiye'de çok dinlenenler"), cards) }
+                item("kartlar") { StationCards(app, if (chosen.isEmpty()) tr("Türkiye'de çok dinlenenler") else RadioChoice.title(chosen), cards) }
+                item("secim") { choice() }
                 val all = countries.value
                 if (all == null) item("bekle") { Box(Modifier.fillMaxWidth().padding(24.dp), Alignment.Center) { CircularProgressIndicator() } }
                 else items(all, key = { it.code }) { country -> CountRow(country.name, country.stations) { navigator.open(Page.Stations(RadioSource.Country(country.code))) } }
             }
             RadioPart.Genres -> LazyColumn(contentPadding = RowPadding, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                item("kartlar") { StationCards(app, tr("Dünyada çok dinlenenler"), cards) }
+                item("kartlar") { StationCards(app, if (chosen.isEmpty()) tr("Dünyada çok dinlenenler") else RadioChoice.title(chosen), cards) }
+                item("secim") { choice() }
                 for ((title, genres) in listOf(tr("Dünya radyoları") to RadioGenre.general, tr("Ülke müzikleri") to RadioGenre.ofCountries)) {
                     item(title) { Text(title, Modifier.padding(start = 4.dp, top = 8.dp), fontWeight = FontWeight.SemiBold, fontSize = 18.sp) }
                     items(genres, key = { it.name }) { genre -> CountRow(genre.title, null) { navigator.open(Page.Stations(RadioSource.Genre(genre))) } }
                 }
             }
             RadioPart.Account -> if (accounts == null) Unit else if (accounts.isEmpty()) Notice(Icons.Rounded.Radio, tr("IPTV radyosu yok"), tr("Hesaplarında radyo kategorisi bulunamadı.")) else LazyColumn(contentPadding = RowPadding, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                item("kartlar") { StationCards(app, tr("Hesaplarındaki radyolar"), cards) }
+                item("kartlar") { StationCards(app, if (chosen.isEmpty()) tr("Hesaplarındaki radyolar") else chosen, cards) }
+                item("secim") { choice() }
                 items(accounts, key = { it.id }) { section -> CountRow(section.title, section.items.size) { navigator.open(Page.Stations(RadioSource.Account(section.id, section.title))) } }
             }
         }
     }
 }
 
+/** Seçilen listeden kartlara gelen en çok radyo. */
+private const val MOST_CARDS = 200
+
 private val RowPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 16.dp)
 
 /** Sekmeye gelince radyo başlar. Kendiliğinden başlayan, seçilen süre dolunca sıradakine geçer; seçilen radyo çalmayı sürdürür. */
 @Composable
-private fun RadioStarts(app: OlcStreamApp, cards: List<RadioStation>?) {
+private fun RadioStarts(app: OlcStreamApp, cards: List<RadioStation>?, chosen: String, wanted: String?, onStart: () -> Unit) {
     val playing by app.radio.state.collectAsStateWithLifecycle()
     val options by app.library.options.collectAsStateWithLifecycle()
     val isShuffled = options.isShuffled(CardSection.Radio, LocalIsTv.current)
     val ordered = remember(cards, isShuffled) { cards.orEmpty().let { if (isShuffled) it.shuffled() else it } }
     val queue by rememberUpdatedState(ordered)
+    val filled by rememberUpdatedState(chosen to ordered)
     LaunchedEffect(Unit) {
         // Hızla geçilen sekmede ve başka bir ses varken radyo açılmaz.
         delay(900)
         fun isQuiet() = app.radio.state.value.station == null && !app.playback.state.value.isOn && !(app.getSystemService(Context.AUDIO_SERVICE) as AudioManager).isMusicActive
         if (!app.library.options.value.radioStarts || !isQuiet()) return@LaunchedEffect
-        val station = app.radio.last ?: snapshotFlow { queue.firstOrNull() }.filterNotNull().first()
+        // Liste seçiliyse ondan çalar, son dinlenen o listedeyse ondan sürer.
+        val last = app.radio.last
+        val station = if (chosen.isEmpty() && last != null) last else snapshotFlow { queue.firstOrNull { it.id == last?.id } ?: queue.firstOrNull() }.filterNotNull().first()
         if (isQuiet()) app.radio.play(station, isAutomatic = true, queue = queue)
+    }
+    LaunchedEffect(wanted) {
+        if (wanted == null) return@LaunchedEffect
+        val list = snapshotFlow { filled }.first { it.first == wanted && it.second.isNotEmpty() }.second
+        app.radio.play(list.first(), isAutomatic = true, queue = list)
+        onStart()
     }
     LaunchedEffect(ordered, playing.station?.id) { app.radio.offer(ordered) }
     val pace = options.pace(CardSection.Radio)
@@ -230,7 +259,7 @@ private fun RadioStarts(app: OlcStreamApp, cards: List<RadioStation>?) {
 
 /** Yazı kutusu ağırdır ve kumanda üstüne gelince klavye açılır. Televizyonda yerinde sade bir düğme durur, basınca kutuya dönüşür. */
 @Composable
-private fun RadioSearch(hint: String, query: String, onChange: (String) -> Unit) {
+internal fun RadioSearch(hint: String, query: String, onChange: (String) -> Unit) {
     val isTv = LocalIsTv.current
     // Saklanmaz, yoksa sekmeye dönünce klavye kendiliğinden açılır.
     var isTyping by remember { mutableStateOf(false) }

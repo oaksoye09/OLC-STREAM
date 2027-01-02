@@ -90,7 +90,7 @@ fun ShuffleButton(app: OlcStreamApp, section: CardSection) {
     val isTv = LocalIsTv.current
     val isOn = options.isShuffled(section, isTv)
     BarButton(Icons.Rounded.Shuffle, tr("Karışık") + ": " + if (isOn) tr("Açık") else tr("Kapalı"), tint = if (isOn) MaterialTheme.colorScheme.primary else LocalContentColor.current) {
-        app.library.updateOptions { it.copy(cardsShuffled = !isOn) }
+        app.library.updateOptions { if (section == CardSection.Radio) it.copy(radioShuffled = !isOn) else it.copy(cardsShuffled = !isOn) }
     }
 }
 

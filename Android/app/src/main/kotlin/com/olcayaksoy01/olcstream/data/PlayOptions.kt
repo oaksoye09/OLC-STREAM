@@ -70,7 +70,7 @@ data class PlayOptions(
     val dns: String = "", val customDns: String = "", /** En iyi ölçülen hesap önce denenir. */ val picksBest: Boolean = true,
     /** Kanal değişirken ilk bozuk kareler gösterilmez. */ val cleanOpening: Boolean = true, /** Ses sıfıra inince altyazı açılır. */ val mutedText: Boolean = false,
     /** Oynatma düğmeleri ortada değil, alttaki çubukta durur. */ val barButtons: Boolean = false, /** Yayın akışının rengi, boşsa menü rengi. */ val guideColor: String = "", val infoBar: InfoBar = InfoBar.Flow,
-    val previews: Boolean = true, val previewSound: Boolean = false, val cameraSound: Boolean = false, /** Radyo sekmesine gelince son dinlenen çalar. */ val radioStarts: Boolean = true, /** Kartların geçiş süreleri, bölümün kimliğine göre. */ val cardPaces: Map<String, Int> = emptyMap(), /** Kartlar karışık gelir. Seçilmediyse yalnızca televizyonun radyosunda açıktır. */ val cardsShuffled: Boolean? = null, val songs: Boolean = true,
+    val previews: Boolean = true, val previewSound: Boolean = false, val cameraSound: Boolean = false, /** Radyo sekmesine gelince son dinlenen çalar. */ val radioStarts: Boolean = true, /** Kartların geçiş süreleri, bölümün kimliğine göre. */ val cardPaces: Map<String, Int> = emptyMap(), /** Kartlar karışık gelir. Seçilmediyse yalnızca televizyonun radyosunda açıktır. */ val cardsShuffled: Boolean? = null, /** Radyo kartlarının kendi sırası, seçilmediyse ötekilerinki. */ val radioShuffled: Boolean? = null, /** Radyo kartlarında çalacak listeler: "ulke", "tur", "iptv". */ val radioLists: Map<String, String> = emptyMap(), val songs: Boolean = true,
     /** Dizinin kimliği ve o dizide en son seçilen ses dili. */ val seriesAudio: Map<String, String> = emptyMap(),
     /** Ekran okuyucu açıkken oynatıcının düğmeleri gizlenmez. */ val spokenControls: Boolean = true, /** Hesap eklenince kategoriler sorulur. */ val asksCategories: Boolean = false,
     val screens: Int = 2, val enhance: Enhance = Enhance(), val subtitle: SubtitleStyle = SubtitleStyle(),
@@ -86,7 +86,7 @@ data class PlayOptions(
     fun hasSound(section: CardSection) = if (section == CardSection.Camera) cameraSound else previewSound
     fun withSound(section: CardSection, isOn: Boolean) = if (section == CardSection.Camera) copy(cameraSound = isOn) else copy(previewSound = isOn)
 
-    fun isShuffled(section: CardSection, isTv: Boolean) = cardsShuffled ?: (isTv && section == CardSection.Radio)
+    fun isShuffled(section: CardSection, isTv: Boolean) = (radioShuffled.takeIf { section == CardSection.Radio }) ?: cardsShuffled ?: (isTv && section == CardSection.Radio)
 
     fun pace(section: CardSection) = cardPaces[section.id] ?: CardPace.RANDOM
 
@@ -108,6 +108,8 @@ data class PlayOptions(
             refreshHours = number("yenilemeSaati")?.takeIf { it >= MANUAL_REFRESH } ?: refreshHours, guideHours = number("yayinAkisiYenileme")?.takeIf { it >= 0 } ?: guideHours,
             recentHours = number("sonKanallarSaati")?.takeIf { it in Recents.hours } ?: recentHours, filmHours = number("sonFilmlerSaati")?.takeIf { it in Recents.hours } ?: filmHours,
             cardsShuffled = if ("kartlarKarisik" in settings) switch("kartlarKarisik", false) else cardsShuffled,
+            radioShuffled = if ("radyoKartKarisik" in settings) switch("radyoKartKarisik", false) else radioShuffled,
+            radioLists = radioLists + listOf("ulke", "tur", "iptv").mapNotNull { part -> text("radyoKartListesi-$part")?.takeIf { it.isNotEmpty() }?.let { part to it } },
             cardPaces = cardPaces + CardPace.read(text("kartSureleri").orEmpty()),
             seriesHours = number("sonDizilerSaati")?.takeIf { it in Recents.hours } ?: seriesHours,
             cleanOpening = switch("temizAcilis", cleanOpening), mutedText = switch("sessizdeAltyazi", mutedText), previews = switch("filmOnIzleme", previews), previewSound = switch("onIzlemeSesi", previewSound), cameraSound = switch("kameraKartSesi", cameraSound), songs = switch("radyoSarkilari", songs),
