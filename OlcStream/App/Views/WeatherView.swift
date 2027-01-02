@@ -427,7 +427,7 @@ struct WeatherView: View {
         }
         let pressure: Fact? = details.pressure.map { Fact(name: "Basınç", value: "\($0) hPa", symbol: "gauge.medium", measure: .pressure) }
         let sight: Fact? = details.visibility.map { Fact(name: "Görüş", value: "\(Int($0.rounded())) km", symbol: "eye", measure: .visibility) }
-        let all = [feeling, humidity, dew, uv, air, clouds, rain, pressure, sight].compactMap { $0 }
+        let all = [uv, feeling, rain, sight, humidity, pressure, dew, air, clouds].compactMap { $0 }
         return Section {
             LazyVGrid(columns: [GridItem(.flexible(), alignment: .topLeading), GridItem(.flexible(), alignment: .topLeading)], alignment: .leading, spacing: 18) {
                 ForEach(all) { fact in
@@ -538,66 +538,8 @@ private extension View {
     }
 }
 
-private extension Color {
-    /// 0xRRGGBB
-    init(code: UInt32) {
-        self.init(red: Double((code >> 16) & 0xFF) / 255, green: Double((code >> 8) & 0xFF) / 255, blue: Double(code & 0xFF) / 255)
-    }
-}
-
-/// Sayfanın arkası: üstte havanın gökyüzü resmi, aşağı doğru aynı havanın rengine karışır.
-private struct SkyBackground: View {
-    /// Hava henüz bilinmiyorsa boştur.
-    let picture: String?
-    @State private var image: UIImage?
-    private static let fade: [Gradient.Stop] = [
-        .init(color: .clear, location: 0), .init(color: .black, location: 0.1), .init(color: .black, location: 0.3), .init(color: .clear, location: 0.58),
-    ]
-
-    var body: some View {
-        let tones = SkyTones(picture: picture ?? "")
-        GeometryReader { space in
-            let side = max(space.size.width, space.size.height * 0.72)
-            LinearGradient(stops: stops(tones), startPoint: .top, endPoint: .bottom)
-            if let image {
-                // Güneş ve ay resmin sağ üstündedir, kırpılmasın.
-                Image(uiImage: image).resizable()
-                    .frame(width: side, height: side)
-                    // Resmin en sağında siyah bir çizgi var, dışarıda kalsın.
-                    .offset(x: 4)
-                    .frame(width: space.size.width, height: side, alignment: .trailing)
-                    .clipped()
-                    .mask { LinearGradient(stops: Self.fade, startPoint: .top, endPoint: .bottom) }
-                    // Gündüz resimleri açık renklidir, beyaz yazı okunsun.
-                    .opacity(tones.middle != nil ? 0.3 : picture?.hasSuffix("gunduz") == true ? 0.5 : 0.8)
-                    // Üstteki düğmelerin altında kalmasın.
-                    .offset(y: 40)
-                    // Doğuş ve batışta resmin pembesi değil, yalnızca bulutları görünür.
-                    .blendMode(tones.middle != nil ? .luminosity : .normal)
-                    .transition(.opacity)
-            }
-        }
-        .animation(.easeInOut(duration: 0.4), value: picture)
-        .task(id: picture) {
-            let next = picture.flatMap(SkyPicture.image)
-            withAnimation(.easeInOut(duration: 0.4)) { image = next }
-        }
-        .accessibilityHidden(true)
-    }
-
-    private func stops(_ tones: SkyTones) -> [Gradient.Stop] {
-        guard let middle = tones.middle else {
-            return [.init(color: Color(code: tones.top), location: 0.45), .init(color: Color(code: tones.bottom), location: 1)]
-        }
-        return [
-            .init(color: Color(code: tones.top), location: 0), .init(color: Color(code: middle), location: 0.5),
-            .init(color: Color(code: tones.bottom), location: 1),
-        ]
-    }
-}
-
 /// Paylaşılan resimdeki gökyüzü, widget'ınkiyle aynıdır. Resimler yalnızca widget'ın içindedir, yoksa renk geçişi görünür.
-private struct SkyPicture: View {
+struct SkyPicture: View {
     let weather: Weather
     let spot: (latitude: Double, longitude: Double)?
 

@@ -127,6 +127,19 @@ jobs:
             case "$screen" in spor*) sleep 15 ;; *) sleep 6 ;; esac
             limit 30 xcrun simctl io "$device" screenshot "deneme/$screen.png" || true
           done
+          for sky in kapali-gece bulutlu-gece parcali-gece yagmur-gece kapali-gunduz parcali-gunduz bulutlu-gunduz kar-gunduz batim; do
+            limit 60 xcrun simctl launch --terminate-running-process "$device" com.olcayaksoy01.OlcStream -ekran gokyuzu -gokyuzu "hava-$sky" || continue
+            sleep 5
+            limit 30 xcrun simctl io "$device" screenshot "deneme/gok-$sky.png" || true
+          done
+          # Bulutların kaydığı iki görüntünün farkından anlaşılır.
+          for turn in 1 2; do
+            sleep 5
+            limit 30 xcrun simctl io "$device" screenshot "deneme/gok-batim-$turn.png" || true
+          done
+          limit 60 xcrun simctl launch --terminate-running-process "$device" com.olcayaksoy01.OlcStream -ekran hava || true
+          sleep 12
+          limit 30 xcrun simctl io "$device" screenshot "deneme/hava.png" || true
           sleep 5
           cp ~/Library/Logs/DiagnosticReports/OlcStream*.ips deneme/ 2>/dev/null || true
       - uses: actions/upload-artifact@v4
