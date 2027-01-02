@@ -27,8 +27,8 @@ enum HomeRow: Hashable, Identifiable {
         case favoriteChannels = "favoriKanal"
         case favoriteMovies = "favoriFilm"
         case favoriteSeries = "favoriDizi"
-        case seriesOfToday = "gununDizileri"
         case moviesOfToday = "gununFilmleri"
+        case seriesOfToday = "gununDizileri"
         case popularMatches = "gununMaclari"
         case genres = "turler"
 
@@ -99,7 +99,19 @@ enum HomeRow: Hashable, Identifiable {
             let featured = rows.firstIndex(of: .standard(.featured))
             rows.insert(.standard(.platforms), at: featured.map { $0 + 1 } ?? 0)
         }
-        return rows + Standard.allCases.map(HomeRow.standard).filter { !rows.contains($0) }
+        return filmsFirst(rows + Standard.allCases.map { HomeRow.standard($0) }.filter { !rows.contains($0) })
+    }
+
+    /// Birlikte taşınan satırlarda filmler her zaman dizilerin üstündedir, eski kayıtta tersi olsa da.
+    private static func filmsFirst(_ rows: [HomeRow]) -> [HomeRow] {
+        var rows = rows
+        let pairs: [(Standard, Standard)] = [(.newestMovies, .newestSeries), (.favoriteMovies, .favoriteSeries), (.moviesOfToday, .seriesOfToday)]
+        for (film, series) in pairs {
+            if let first = rows.firstIndex(of: .standard(series)), let second = rows.firstIndex(of: .standard(film)), first < second {
+                rows.swapAt(first, second)
+            }
+        }
+        return rows
     }
 
     func isShown(hidden: Set<String>, opened: Set<String>) -> Bool {
@@ -202,7 +214,7 @@ enum HomeGroup: String, CaseIterable {
         switch self {
         case .newest: [.newestMovies, .newestSeries, .newestEpisodes]
         case .favorites: [.favoriteChannels, .favoriteMovies, .favoriteSeries]
-        case .today: [.seriesOfToday, .moviesOfToday]
+        case .today: [.moviesOfToday, .seriesOfToday]
         }
     }
 
