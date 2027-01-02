@@ -225,9 +225,8 @@ final class MenuTestleri: XCTestCase {
         save("menu-oynatici", app)
     }
 
-    /// Hava widget'ı ana ekrana eklenir. Gri kalıp kalmadığı görüntüden anlaşılır.
-    @MainActor
     /// Uygulamanın widget ekleme sayfasını açar.
+    @MainActor
     private func openGallery() -> XCUIApplication {
         let app = open("ana")
         sleep(8)
@@ -255,6 +254,7 @@ final class MenuTestleri: XCTestCase {
     }
 
     /// Açık sayfadaki widget'ı ana ekrana ekler ve dolması için bekler.
+    @MainActor
     private func add(_ name: String, in home: XCUIApplication) {
         home.buttons.matching(NSPredicate(format: "label CONTAINS 'Add Widget'")).firstMatch.tap()
         sleep(3)
@@ -267,6 +267,7 @@ final class MenuTestleri: XCTestCase {
         save(name, home)
     }
 
+    @MainActor
     func testWidget() {
         let home = openGallery()
         sleep(20)
@@ -275,6 +276,7 @@ final class MenuTestleri: XCTestCase {
     }
 
     /// Ekleme sayfasındaki bütün widget'lar sırayla; sonda ayarsız olan eklenir.
+    @MainActor
     func testWidgetGallery() {
         let home = openGallery()
         sleep(20)

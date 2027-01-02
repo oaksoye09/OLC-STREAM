@@ -44,7 +44,8 @@ jobs:
       matrix:
         # Sağda aynı ekran boyundaki öteki modeller. GitHub'ın Mac'lerinde iOS 27 yok (Aralık 2026), en yenisi macos-26'da 26.5.
         include:
-          - { phone: iPhone 14 Pro Max, ios: '26', runner: macos-15 } # 15 Plus, 15 Pro Max, 16 Plus
+          - { phone: iPhone 14 Pro Max, ios: '26', runner: macos-15, galeri: true } # 15 Plus, 15 Pro Max, 16 Plus
+          - { phone: iPhone 17 Pro Max, ios: '26', runner: macos-15, galeri: true } # 16 Pro Max
           - { phone: iPhone 14 Pro Max, ios: '18', runner: macos-15 } # eski iOS
           - { phone: iPhone 14 Pro Max, ios: '26', runner: macos-26 } # en yeni iOS 26
           - { phone: iPhone SE (3rd generation), ios: '26', runner: macos-15 } # SE 2
@@ -56,7 +57,6 @@ jobs:
           - { phone: iPhone 15, ios: '26', runner: macos-15 } # 14 Pro, 15 Pro, 16
           - { phone: iPhone 17, ios: '26', runner: macos-15 } # 16 Pro, 17 Pro
           - { phone: iPhone 14 Plus, ios: '26', runner: macos-15 } # 12 Pro Max, 13 Pro Max
-          - { phone: iPhone 17 Pro Max, ios: '26', runner: macos-15 } # 16 Pro Max
           - { phone: iPhone Air, ios: '26', runner: macos-15 }
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
@@ -96,10 +96,10 @@ jobs:
             xcrun simctl spawn "$phone" launchctl list | grep OlcStream >/dev/null && echo "$screen acik" >> cikti/acik.txt || echo "$screen KAPANDI" >> cikti/acik.txt
           done
           kill "$server" || true
-          TEST_RUNNER_GORUNTU="$PWD/cikti" limit 900 xcodebuild test -project Deneme/Menu/Menu.xcodeproj -scheme Menu -only-testing:Menu/MenuTestleri/testWidget \
+          TEST_RUNNER_GORUNTU="$PWD/cikti" limit 1500 xcodebuild test -project Deneme/Menu/Menu.xcodeproj -scheme Menu -only-testing:Menu/MenuTestleri/testWidget ${{ matrix.galeri && '-only-testing:Menu/MenuTestleri/testWidgetGallery' || '' }} \
             -destination "id=$phone" -derivedDataPath build-menu > cikti/widget.log 2>&1 || true
-          limit 120 xcrun simctl spawn "$phone" log show --last 6m --info --style compact \
-            --predicate 'process == "OlcStreamWidget" OR (process IN {"chronod", "SpringBoard", "linkd"} AND eventMessage CONTAINS[c] "olcstream")' > cikti/gunluk.txt || true
+          limit 120 xcrun simctl spawn "$phone" log show --last 20m --info --style compact \
+            --predicate 'process == "OlcStreamWidget" OR (process IN {"chronod", "SpringBoard", "linkd", "WidgetRenderer_Default"} AND eventMessage CONTAINS[c] "olcstream")' > cikti/gunluk.txt || true
           cp ~/Library/Logs/DiagnosticReports/OlcStream* cikti/ 2>/dev/null || true
       - uses: actions/upload-artifact@v4
         if: always()
