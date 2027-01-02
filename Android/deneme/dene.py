@@ -786,6 +786,21 @@ def new_arrives():
     press(UP); time.sleep(4); shot("tv-radyo-sonrasi")
 
 
+def radio_choice():
+    """Radyo kartlarında ne çalacağı seçilir, seçilen tür hemen çalar ve uygulama yeniden açılınca durur."""
+    restart(); is_tv = "tv" in sys.argv[3:]
+    if is_tv: on("."); go(LEFT, "^Ana sayfa", 25); go(DOWN, "^Radyo"); time.sleep(4); press(RIGHT); time.sleep(1); go(RIGHT, "^Türler", 8); press(OK); time.sleep(4); go(DOWN, "Ne çalsın", 6); press(OK)
+    else: tap("^Radyo$", 30); tap("^Türler$"); time.sleep(4); shot("radyo-turler"); open_row("^Ne çalsın")
+    find("^Çalma sırası$"); find("^Hangi radyolar$"); shot("radyo-secim")
+    if is_tv: go(UP, "^Sırayla", 4); press(OK); go(DOWN, "^Türkçe slow", 8); press(OK)
+    else: tap("^Karışık$"); tap("^Sırayla$"); tap("^Türkçe slow$")
+    find("Türkçe slow · Sırayla", 20); time.sleep(8); shot("radyo-secildi")
+    restart()
+    if is_tv: on("."); go(LEFT, "^Ana sayfa", 25); go(DOWN, "^Radyo"); time.sleep(4); press(RIGHT); time.sleep(1); go(RIGHT, "^Türler", 8); press(OK)
+    else: tap("^Radyo$", 30); tap("^Türler$")
+    find("Türkçe slow · Sırayla", 20); alive("radyo seçimi"); print("✓ radyo kartlarında seçilen tür çalıyor ve kalıyor:", find("slow|romantik|ask fm", 20)[0])
+
+
 def saver_shows():
     """Ekran koruyucu kendi işleminde açılır ve internetten resim gösterir."""
     adb("logcat", "-b", "main", "-c")
@@ -905,7 +920,7 @@ def open_options():
 def tv_steps():
     tv_account()
     shot("tv-ana-sayfa")
-    tv_parts(tv_live, tv_films, tv_again, discover_stays, settings_keep, cloud_code, simple_on_tv, paces_open, designs_open, sports_open, screens_open, new_arrives, idle_shows, phone_sends, home_fills, tv_speaks, saver_shows)
+    tv_parts(tv_live, tv_films, tv_again, discover_stays, settings_keep, cloud_code, simple_on_tv, paces_open, designs_open, sports_open, screens_open, new_arrives, idle_shows, phone_sends, home_fills, radio_choice, tv_speaks, saver_shows)
 
 
 def tv_live():
@@ -967,14 +982,14 @@ try:
     elif "tv" in sys.argv[3:]:
         if os.environ.get("YALNIZ_GONDERME"):
             tv_account()
-            tv_parts(screens_open, designs_open, paces_open, refresh_keeps, settings_keep, new_arrives, idle_shows, phone_sends, home_fills, saver_shows)
+            tv_parts(screens_open, designs_open, paces_open, refresh_keeps, settings_keep, new_arrives, idle_shows, phone_sends, home_fills, radio_choice, saver_shows)
         else: tv_steps()
     else:
         steps()
         # Bölümler birbirine bağlı değildir: biri kalsa da ötekiler denenir.
         failed = []
         only = [name for name in os.environ.get("BOLUMLER", "").split() if name]
-        for part in (film_steps, series_steps, home_steps, window_steps, card_window_steps, settings_steps, discover_steps, live_steps, sound_steps, still_steps, screen_steps, *((saver_shows,) if int(shell("getprop", "ro.build.version.sdk")) < 29 else ()), player_steps, design_steps, classic_steps, look_steps, profile_steps, name_steps, guide_steps, weather_steps, widget_steps, backup_steps, phone_backup_steps, opening_steps, wide_steps, language_steps, reset_steps):
+        for part in (film_steps, series_steps, home_steps, radio_choice, window_steps, card_window_steps, settings_steps, discover_steps, live_steps, sound_steps, still_steps, screen_steps, *((saver_shows,) if int(shell("getprop", "ro.build.version.sdk")) < 29 else ()), player_steps, design_steps, classic_steps, look_steps, profile_steps, name_steps, guide_steps, weather_steps, widget_steps, backup_steps, phone_backup_steps, opening_steps, wide_steps, language_steps, reset_steps):
             if only and part.__name__ not in only: continue
             restart()
             try: part()
