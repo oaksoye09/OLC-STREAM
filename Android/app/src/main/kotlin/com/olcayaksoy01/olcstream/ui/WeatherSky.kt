@@ -50,7 +50,7 @@ private fun tone(code: Int) = Color(0xFF000000 or code.toLong())
 /** Apple Hava Durumu'ndan ölçüldü: uzak bulut saniyede ekranın %1,5'i, yakın bulut %2,2'si kadar sola kayar. */
 private const val FAR = 0.015f
 private const val NEAR = 0.022f
-/** Katmanların yüksekliği, sayfanın payı. Alt kenarları dokunun içinde kendiliğinden erir. */
+/** Uzak katmanın yüksekliği, sayfanın payı. Alt kenarları dokunun içinde kendiliğinden erir. */
 private const val CLOUD = 0.52f
 
 /** Hava sayfasının zemini: havanın rengi, yıldızlar ve kayan bulutlar. Üstündekiler hep koyu görünümdedir. */
@@ -81,7 +81,9 @@ private fun Sky(sky: String, tones: SkyTones, isNight: Boolean) {
     var seconds by remember { mutableFloatStateOf(0f) }
     val owner = LocalLifecycleOwner.current
     val isSmall = remember { context.isSmall }
-    val moves = pictures.first != null || pictures.second != null
+    val isStill = remember { android.provider.Settings.Global.getFloat(context.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f }
+    // Hareketi azalt açıksa bulut durur.
+    val moves = !isStill && (pictures.first != null || pictures.second != null)
     LaunchedEffect(moves, isSmall) {
         if (!moves) return@LaunchedEffect
         owner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
@@ -98,21 +100,25 @@ private fun Sky(sky: String, tones: SkyTones, isNight: Boolean) {
     // Gündüz bulutu açık renklidir, üstündeki beyaz yazı okunsun.
     val veil = if (isNight) 1f else 0.6f
     val stars = remember { Random(7).let { dice -> List(70) { Triple(dice.nextFloat(), dice.nextFloat(), dice.nextFloat()) } } }
-    val tint = if (isNight) Color(0xFF9A98B4) else if (tones.middle != null) Color(0xFFD9B8C4) else Color.White
+    val tint = when {
+        tones.middle != null -> Color(0xFFD9B8C4)
+        isNight -> if (far > 0.8f && "kapali" !in sky) Color(0xFF788CA0) else Color(0xFF9694BE)
+        else -> if (far > 0.5f) Color(0xFFE1E8F0) else Color.White
+    }
     Canvas(Modifier.fillMaxSize().clipToBounds()) {
         drawRect(
             if (tones.middle == null) Brush.verticalGradient(0.45f to tone(tones.top), 1f to tone(tones.bottom))
             else Brush.verticalGradient(0f to tone(tones.top), 0.5f to tone(tones.middle), 1f to tone(tones.bottom)))
         // Kapalı gecede bile bulutun altındaki açıklıkta soluk yıldızlar görünür.
         if (isNight) for ((x, y, light) in stars) drawCircle(Color.White.copy(alpha = (0.15f + light * 0.5f) * (1 - y) * if (far > 0.5f) 0.6f else 1f), (0.5f + light * 0.7f).dp.toPx(), Offset(x * size.width, y * size.height * 0.6f))
-        pictures.first?.let { layer(it, far * veil, FAR * seconds + 0.3f, tint) }
-        pictures.second?.let { layer(it, near * veil, NEAR * seconds, tint) }
+        pictures.first?.let { layer(it, far * veil, FAR * seconds + 0.3f, tint, CLOUD) }
+        pictures.second?.let { layer(it, near * veil, NEAR * seconds, tint, CLOUD * 1.1f) }
     }
 }
 
 /** Doku yatayda dikişsizdir, ekran dolana kadar yan yana çizilir. */
-private fun DrawScope.layer(picture: ImageBitmap, strength: Float, moved: Float, tint: Color) {
-    val height = (size.height * CLOUD).roundToInt()
+private fun DrawScope.layer(picture: ImageBitmap, strength: Float, moved: Float, tint: Color, share: Float) {
+    val height = (size.height * share).roundToInt()
     // Geniş ekranda doku ekrandan dar kalırsa aynı bulut iki kez görünür.
     val width = maxOf(height * picture.width / picture.height, size.width.roundToInt())
     var x = -((moved * size.width) % width)

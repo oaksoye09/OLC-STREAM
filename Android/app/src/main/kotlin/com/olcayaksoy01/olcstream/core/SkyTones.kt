@@ -15,7 +15,7 @@ data class SkyTones(val top: Int, val bottom: Int, /** Yalnızca gün doğumu ve
             "hava-bulutlu-gunduz" to SkyTones(0x45617B, 0x5A7791),
             "hava-bulutlu-gece" to SkyTones(0x151D37, 0x2F3B57),
             "hava-kapali-gunduz" to SkyTones(0x425467, 0x5A6B7D),
-            "hava-kapali-gece" to SkyTones(0x19232D, 0x36424F),
+            "hava-kapali-gece" to SkyTones(0x242446, 0x3E4E78),
             "hava-ruzgar-gunduz" to SkyTones(0x2C647F, 0x427D97),
             "hava-ruzgar-gece" to SkyTones(0x0F1F53, 0x293B70),
             "hava-yagmur-gunduz" to SkyTones(0x1B4D6A, 0x3A6685),
@@ -87,5 +87,5 @@ fun clouds(sky: String): Pair<Float, Float> = when (sky.removePrefix("hava-").su
     "parcali", "dogum", "batim" -> 0f to 0.6f
     "bulutlu", "ruzgar", "buz" -> 0.45f to 0.6f
     "sis", "toz" -> 0.7f to 0f
-    else -> 0.85f to 0.6f
+    else -> 0.85f to 0.7f
 }

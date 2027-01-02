@@ -485,15 +485,15 @@ private val hourlyFacts = setOf("Hissedilen", "UV", "Hava kalitesi", "Bugünkü 
 private fun Cards(details: WeatherDetails, onOpen: (String) -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
     ListTitle("Ayrıntılar")
     val cards = listOfNotNull<Triple<String, String, String?>>(
-        details.feelsLike?.let { Triple("Hissedilen", "${it.whole()}°", details.feelsReason) },
-        details.humidity?.let { Triple("Nem", "%$it", null) },
-        details.dewPoint?.let { Triple("Çiy noktası", "${it.whole()}°", null) },
         details.uv?.let { Triple("UV", "${it.whole()}", WeatherDetails.uvLevel(it)) },
-        details.airQuality?.let { Triple("Hava kalitesi", "$it", WeatherDetails.airLevel(it)) },
-        details.clouds?.let { Triple("Bulutluluk", "%$it", null) },
+        details.feelsLike?.let { Triple("Hissedilen", "${it.whole()}°", details.feelsReason) },
         details.days.firstOrNull()?.rain?.let { Triple("Bugünkü yağış", String.format(turkish, "%.1f mm", it), null) },
-        details.pressure?.let { Triple("Basınç", "$it hPa", null) },
         details.visibility?.let { Triple("Görüş", "${it.whole()} km", null) },
+        details.humidity?.let { Triple("Nem", "%$it", null) },
+        details.pressure?.let { Triple("Basınç", "$it hPa", null) },
+        details.airQuality?.let { Triple("Hava kalitesi", "$it", WeatherDetails.airLevel(it)) },
+        details.dewPoint?.let { Triple("Çiy noktası", "${it.whole()}°", null) },
+        details.clouds?.let { Triple("Bulutluluk", "%$it", null) },
     )
     for (pair in cards.chunked(2)) Row(Modifier.height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         for ((title, value, note) in pair) Column(
