@@ -106,7 +106,7 @@ struct CameraPhoto: View {
                 ProgressView(tr("Yükleniyor"))
             }
             if let loadedAt {
-                Text(tr("Son alınan: \(loadedAt, format: .dateTime.hour().minute().second())"))
+                Text(tr("Son alınan: \(loadedAt.formatted(.dateTime.hour().minute().second().locale(AppLanguage.locale)))"))
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
