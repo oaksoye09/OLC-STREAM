@@ -11,6 +11,7 @@ struct HomeSettingsView: View {
     @AppStorage(HomeRow.simpleFavoritesKey) private var simpleFavorites = true
     @AppStorage(HomeRow.capsulesKey) private var showsCapsules = false
     @AppStorage(HomeRow.accountLimitKey) private var accountLimit = 0
+    @AppStorage(HomeRow.detailLimitKey) private var detailLimit = 0
 
     var body: some View {
         let rows = HomeRow.rows(from: savedRows)
@@ -47,11 +48,14 @@ struct HomeSettingsView: View {
                 Text(tr("Sağdaki çizgilerden tutup sırala. İçeriği olmayan satır ana sayfada görünmez."))
             }
             .disabled(isSimple)
-            if !isSimple, opened.contains(HomeRow.standard(.accounts).id) {
-                Section {
-                    Picker(tr("Gösterilecek hesap sayısı"), selection: $accountLimit) {
-                        ForEach(1...6, id: \.self) { Text(tr("\($0) hesap")).tag($0) }
-                        Text(tr("Hepsi")).tag(0)
+            let limited = [HomeRow.Standard.accounts, .accountDetails].filter { opened.contains(HomeRow.standard($0).id) }
+            if !isSimple, !limited.isEmpty {
+                Section(tr("Gösterilecek hesap sayısı")) {
+                    ForEach(limited, id: \.self) { row in
+                        Picker(row.title, selection: row == .accounts ? $accountLimit : $detailLimit) {
+                            ForEach(1...6, id: \.self) { Text(tr("\($0) hesap")).tag($0) }
+                            Text(tr("Hepsi")).tag(0)
+                        }
                     }
                 }
             }

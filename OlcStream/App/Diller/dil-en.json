@@ -754,6 +754,8 @@
  "Hesabını verenler özel bir User-Agent istediyse buraya yaz. Boşsa oynatıcının kendi adı gider. Yalnızca bir Xtream hesabı için gerekiyorsa hesabın kendi sayfasına yaz.": "If your provider asked for a special User-Agent, enter it here. If empty, the player's own name is sent. If only one Xtream account needs it, enter it on that account's page.",
  "Hesabının kategorileri": "Your account's categories",
  "Hesap": "Account",
+ "Hesap bilgileri": "Account details",
+ "Hesap bilgileri (büyük)": "Account details (large)",
  "Hesap bilgileri telefonda saklanamadı veya okunamadı. Hesabı silip yeniden ekle.": "Account details could not be saved or read on the phone. Delete the account and add it again.",
  "Hesap durumu": "Account status",
  "Hesap ekle": "Add account",

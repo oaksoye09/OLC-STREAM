@@ -754,6 +754,8 @@
  "Hesabını verenler özel bir User-Agent istediyse buraya yaz. Boşsa oynatıcının kendi adı gider. Yalnızca bir Xtream hesabı için gerekiyorsa hesabın kendi sayfasına yaz.": "Se o provedor pediu um User-Agent especial, digite aqui. Vazio, vai o nome do player. Se só uma conta Xtream precisa, coloque na página dela.",
  "Hesabının kategorileri": "Categorias da sua conta",
  "Hesap": "Conta",
+ "Hesap bilgileri": "Dados da conta",
+ "Hesap bilgileri (büyük)": "Dados da conta (grande)",
  "Hesap bilgileri telefonda saklanamadı veya okunamadı. Hesabı silip yeniden ekle.": "Não foi possível guardar ou ler os dados da conta no telefone. Apague a conta e adicione-a de novo.",
  "Hesap durumu": "Estado da conta",
  "Hesap ekle": "Adicionar conta",

@@ -27,10 +27,11 @@ enum HomeRow: Hashable, Identifiable {
         case recentRadios = "sonRadyo"
         case favoriteRadios = "favoriRadyo"
         case accounts = "hesapDurumu"
+        case accountDetails = "hesapBuyuk"
 
         var isOptional: Bool {
             switch self {
-            case .recentChannels, .nextEpisodes, .recentMovies, .recentSeries, .smartLists, .wishes, .reminders, .recentRadios, .favoriteRadios, .accounts: true
+            case .recentChannels, .nextEpisodes, .recentMovies, .recentSeries, .smartLists, .wishes, .reminders, .recentRadios, .favoriteRadios, .accounts, .accountDetails: true
             default: false
             }
         }
@@ -57,6 +58,7 @@ enum HomeRow: Hashable, Identifiable {
     /// Ana sayfanın üstünde hesap düğmeleri.
     static let capsulesKey = "anaSayfaHesapKapsulleri"
     static let accountLimitKey = "anaSayfaHesapSayisi"
+    static let detailLimitKey = "anaSayfaHesapBuyukSayisi"
     /// Sade ana sayfada görünenler.
     static func simpleRows(hasFavorites: Bool) -> [HomeRow] {
         let rows: [Standard] = [.recentChannels, .continuing]
@@ -133,6 +135,7 @@ extension HomeRow.Standard {
         case .recentRadios: tr("Son dinlenen radyolar")
         case .favoriteRadios: tr("Favori radyolar")
         case .accounts: tr("Hesap durumu")
+        case .accountDetails: tr("Hesap bilgileri (büyük)")
         }
     }
 
@@ -156,6 +159,7 @@ extension HomeRow.Standard {
         case .recentRadios: "dot.radiowaves.left.and.right"
         case .favoriteRadios: "star.circle.fill"
         case .accounts: "checkmark.seal.fill"
+        case .accountDetails: "person.text.rectangle.fill"
         }
     }
 
@@ -170,7 +174,7 @@ extension HomeRow.Standard {
         case .wishes: tr("Gelince haber verilmesini istediğin film ve diziler")
         case .reminders: tr("Kurduğun program hatırlatmaları")
         case .recentRadios, .favoriteRadios: tr("Dokununca çalmaya başlar. Hesabındaki radyolar burada görünmez.")
-        case .accounts: tr("Bitiş tarihi, kalan gün ve izleyen cihaz sayısı")
+        case .accounts, .accountDetails: tr("Bitiş tarihi, kalan gün ve izleyen cihaz sayısı")
         default: nil
         }
     }

@@ -327,6 +327,7 @@ struct HomeView: View {
             [HomeBlock(id: row.id, title: tr("Sıradaki bölüm"), items: nextEpisodes.map(\.item), page: .nextEpisodes)]
         case .standard(.recentMovies): [recent(.movie, id: row.id)]
         case .standard(.recentSeries): [recent(.series, id: row.id)]
+        case .standard(.accountDetails): []
         case .standard(.smartLists), .standard(.wishes), .standard(.reminders), .standard(.recentRadios), .standard(.favoriteRadios): []
         case .standard(.genres):
             (model.catalog(of: .movie)?.genres ?? []).arranged(by: model.order(of: .groups, in: .movie), id: \.genre.rawValue).map {
@@ -405,6 +406,7 @@ struct HomeView: View {
         case .standard(.recentRadios): RadioShelf(title: tr("Son dinlenen radyolar"), isFavorites: false)
         case .standard(.favoriteRadios): RadioShelf(title: tr("Favori radyoların"), isFavorites: true)
         case .standard(.accounts): AccountShelf(refreshes: refreshes) { showsAccounts = true }
+        case .standard(.accountDetails): AccountShelf(refreshes: refreshes, isLarge: true) { showsAccounts = true }
         case .category(let kind, let id): categoryShelf(kind, id)
         }
     }
