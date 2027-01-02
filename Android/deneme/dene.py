@@ -702,7 +702,7 @@ def screens_open():
 
 def sports_open():
     """Televizyonda Spor sayfasında kumanda kartlarda gezer ve maç sayfası açılır."""
-    restart(); on("."); go(LEFT, "^Ana sayfa", 8); go(DOWN, "^Spor", 10); press(OK); time.sleep(20); shot("tv-spor-1")
+    restart(); on("."); go(LEFT, "^Ana sayfa", 8); go(DOWN, "^Spor", 10); press(OK); time.sleep(3); print("✓ Spor ilk yerden başladı:", on("Favori takımını seç|Takım ekle|VS|[0-9]{2}:[0-9]{2}", 8)[:60]); time.sleep(17); shot("tv-spor-1")
     for turn in range(2, 6): press(DOWN, DOWN); time.sleep(1.5); print("  spor:", focused()[:80]); shot(f"tv-spor-{turn}")
     alive("spor")
     go(UP, "VS|CANLI|hafta|[0-9]{2}:[0-9]{2}", 14); press(OK); time.sleep(6); find("Kanallar", 10); shot("tv-mac")

@@ -22,7 +22,7 @@ enum class Genre(val turkish: String, private vararg val stems: String) {
     Music("Müzik", "muzik", "music");
 
     /** [turkish] iPhone yedeğindeki addır, ekranda bu görünür. */
-    val title get() = tr(turkish)
+    val title get() = if (this == History && AppLanguage.current != AppLanguage.Turkish) tr("Tarih filmi") else tr(turkish)
 
     companion object {
         /** Kısa kökler başka kelimelerle karışmasın diye tam kelime aranır ("war" ile "warner"). */

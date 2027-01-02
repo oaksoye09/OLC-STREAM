@@ -140,7 +140,7 @@ fun SportsScreen(app: OlcStreamApp, navigator: Navigator) {
             }
             // Üstteki satır boşken de durur: sonradan eklenirse liste eskisine tutunur, sayfa aşağı kaymış görünür.
             if (lists.own.isEmpty() && state.teams.isNotEmpty()) part("ust") { Spacer(Modifier.height(1.dp)) }
-            if (lists.own.isNotEmpty()) row("ust", null, lists.own) { match -> Tile(app, navigator, state, match, 250.dp) { BigCard(state, match) } }
+            if (lists.own.isNotEmpty()) row("ust", null, lists.own) { match -> Tile(app, navigator, state, match, 250.dp, first = match.id == lists.own[0].id) { BigCard(state, match) } }
             else if (state.teams.isEmpty()) part("ust") {
                 FramedCard(Modifier.padding(horizontal = 16.dp), onClick = { navigator.open(Page.SportsSettings) }, first = true) {
                     Icon(Icons.Rounded.SportsSoccer, null, Modifier.size(36.dp), MaterialTheme.colorScheme.primary)
@@ -151,7 +151,7 @@ fun SportsScreen(app: OlcStreamApp, navigator: Navigator) {
                 Column {
                     ShelfTitle(tr("Favori takımlar"))
                     LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        item { TeamCircle(tr("Takım ekle"), { navigator.open(Page.SportsSettings) }) { Icon(Icons.Rounded.Add, null, tint = MaterialTheme.colorScheme.primary) } }
+                        item { TeamCircle(tr("Takım ekle"), { navigator.open(Page.SportsSettings) }, first = lists.own.isEmpty() && state.teams.isNotEmpty()) { Icon(Icons.Rounded.Add, null, tint = MaterialTheme.colorScheme.primary) } }
                         items(state.teams, { it.id }) { team -> TeamCircle(team.name, { navigator.open(Page.Matches(team = team)) }) { Badge(team.badge, 46) } }
                     }
                 }
@@ -228,10 +228,10 @@ private class Lists(val own: List<SportsMatch>, val playing: List<SportsMatch>, 
 
 /** Maç kartı ve altında onu veren ya da verebilecek kanallar. */
 @Composable
-private fun Tile(app: OlcStreamApp, navigator: Navigator, state: SportsState, match: SportsMatch, width: Dp, isLive: Boolean = false, card: @Composable () -> Unit) = Column(Modifier.width(width), Arrangement.spacedBy(5.dp)) {
+private fun Tile(app: OlcStreamApp, navigator: Navigator, state: SportsState, match: SportsMatch, width: Dp, isLive: Boolean = false, first: Boolean = false, card: @Composable () -> Unit) = Column(Modifier.width(width), Arrangement.spacedBy(5.dp)) {
     val open = { navigator.open(Page.Match(match)) }
     fun play(channel: MediaItem) = navigator.watch(channel)
-    Box(Modifier.tap(MatchShape, onClick = open)) { card() }
+    Box(Modifier.tap(MatchShape, first = first, onClick = open)) { card() }
     val certain = state.certain(match)
     when {
         match.state() == State.Finished || match.state() == State.Postponed -> if (match.broadcasters.isNotEmpty()) Small(tr("Yayıncı: {1}", match.broadcasters.joinToString { it.name }))
@@ -315,7 +315,7 @@ private fun SmallCard(state: SportsState, match: SportsMatch) = Column(Modifier.
 }
 
 @Composable
-private fun TeamCircle(name: String, onClick: () -> Unit, picture: @Composable () -> Unit) = Column(Modifier.width(88.dp).tap(SmallShape, onClick = onClick).padding(4.dp), Arrangement.spacedBy(6.dp), Alignment.CenterHorizontally) {
+private fun TeamCircle(name: String, onClick: () -> Unit, first: Boolean = false, picture: @Composable () -> Unit) = Column(Modifier.width(88.dp).tap(SmallShape, first = first, onClick = onClick).padding(4.dp), Arrangement.spacedBy(6.dp), Alignment.CenterHorizontally) {
     Box(Modifier.size(70.dp).background(MaterialTheme.colorScheme.surfaceContainerHigh, CircleShape), Alignment.Center) { picture() }
     Text(name, fontSize = 13.sp, lineHeight = 16.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
 }

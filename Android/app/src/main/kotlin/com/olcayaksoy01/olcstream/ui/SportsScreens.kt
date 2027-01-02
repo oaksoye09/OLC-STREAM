@@ -356,7 +356,7 @@ private val statisticNames = mapOf(
     "shots outside penalty area" to tr("Ceza sahası dışından şut"), "corners" to tr("Korner"), "corner kicks" to tr("Korner"), "offsides" to tr("Ofsayt"), "fouls" to tr("Faul"),
     "yellow cards" to tr("Sarı kart"), "red cards" to tr("Kırmızı kart"), "goalkeeper saves" to tr("Kurtarış"), "saves" to tr("Kurtarış"), "total passes" to tr("Pas"),
     "passes total" to tr("Pas"), "successful passes" to tr("İsabetli pas"), "passes accuracy" to tr("Pas isabeti"), "pass accuracy" to tr("Pas isabeti"), "expected goals" to tr("Gol beklentisi"),
-    "big chances" to tr("Net pozisyon"), "free kicks" to tr("Serbest vuruş"), "throw-ins" to tr("Taç"), "goal kicks" to tr("Aut"), "crosses" to tr("Orta"),
+    "big chances" to tr("Net pozisyon"), "free kicks" to tr("Serbest vuruş"), "throw-ins" to tr("Taç"), "goal kicks" to tr("Aut"), "crosses" to (if (AppLanguage.current == AppLanguage.Turkish) "Orta" else tr("Ceza sahasına orta")),
     "tackles" to tr("Top kapma"), "interceptions" to tr("Pas arası"),
 )
 private fun statisticName(name: String) = statisticNames[name.lowercase(Locale.ROOT)] ?: name
