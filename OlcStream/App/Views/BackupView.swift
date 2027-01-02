@@ -37,6 +37,14 @@ struct BackupView: View {
                 NavigationLink { PCloudView() } label: {
                     LabeledContent { Text(PCloudBackup.shared.status) } label: { Label("pCloud", systemImage: "cloud") }
                 }
+                if cloud.isAutomatic {
+                    Button(tr("pCloud'a yedekle"), systemImage: "arrow.up.circle") {
+                        run {
+                            try await cloud.backUpNow(model)
+                            message = tr("Yedek kaydedildi.")
+                        }
+                    }
+                }
             } footer: {
                 Text(tr("Yedeğin kendi pCloud hesabına gider, başka telefonda da oradan geri yüklenir."))
             }
@@ -56,13 +64,19 @@ struct BackupView: View {
             Section {
                 SecureField(tr("Yedek parolası"), text: $password)
                 SecureField(tr("Parola tekrar"), text: $repeatedPassword)
-                Toggle(tr("Otomatik güncel tut"), isOn: $keepsUpdated)
-                Button(tr("Yedek al"), systemImage: "square.and.arrow.up", action: export)
+                // pCloud bağlıyken yedek oraya da gider, "Yedek al" yalnızca Dosyalar'ı açınca karışıyordu.
+                if offersCloud {
+                    Button(tr("pCloud'a yedekle"), systemImage: "arrow.up.circle", action: backUpToCloud)
+                        .disabled(passwordProblem != nil)
+                }
+                Button(tr("Dosyalar'a kaydet"), systemImage: "folder", action: export)
                     .disabled(passwordProblem != nil)
+                Toggle(tr("Otomatik güncel tut"), isOn: $keepsUpdated)
                 if let passwordProblem { Text(passwordProblem).font(.footnote).foregroundStyle(.secondary) }
             } header: {
                 Text(tr("Yedek al"))
             } footer: {
+                if offersCloud { Text(tr("pCloud'a yedeklersen yedek bundan sonra orada kendiliğinden yenilenir. Yer seçmen gerekmez.")) }
                 Text(tr("Hesapların, favorilerin, izlediklerin ve bütün ayarların şifrelenir. Kaydederken iCloud Drive'ı seç. Otomatik güncel tutulursa uygulamadan çıktıkça aynı dosya yenilenir. Parola en az 8 karakter olmalı. Unutursan yedek açılamaz."))
             }
             Section {
@@ -117,6 +131,20 @@ struct BackupView: View {
             return tr("Önce en az \(Self.minimumPasswordLength) karakterlik bir parola yaz (şu an \(password.count)).")
         }
         return password == repeatedPassword ? nil : tr("İki kutuya aynı parolayı yaz.")
+    }
+
+    private var cloud: PCloudBackup { .shared }
+    /// Bağlı ama parolası henüz verilmemiş.
+    private var offersCloud: Bool { cloud.isConnected && !cloud.isAutomatic }
+
+    private func backUpToCloud() {
+        let chosenPassword = password
+        run {
+            try await cloud.turnOn(password: chosenPassword, model: model)
+            password = ""
+            repeatedPassword = ""
+            message = tr("Yedek kaydedildi, bundan sonra kendiliğinden yenilenecek.")
+        }
     }
 
     private func export() {

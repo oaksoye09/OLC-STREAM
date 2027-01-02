@@ -162,37 +162,6 @@ jobs:
         with:
           name: oynatici-denemesi-${{ matrix.runner }}
           path: OlcStream/deneme
-      - name: iPhone 14 Pro Max
-        run: |
-          limit() { perl -e 'alarm shift; exec @ARGV' "$@"; }
-          mkdir -p on-dort
-          limit 60 xcrun simctl shutdown "$device" || true
-          runtime=$(xcrun simctl list runtimes available -j | jq -r '[.runtimes[] | select(.platform == "iOS")][-1].identifier')
-          old=$(xcrun simctl create "iPhone 14 Pro Max" com.apple.CoreSimulator.SimDeviceType.iPhone-14-Pro-Max "$runtime")
-          limit 300 xcrun simctl bootstatus "$old" -b || true
-          xcrun simctl install "$old" build/Build/Products/Debug-iphonesimulator/OlcStream.app
-          xcrun simctl privacy "$old" grant location com.olcayaksoy01.OlcStream || true
-          xcrun simctl location "$old" set 41.0,29.0 || true
-          python3 -m http.server 8765 --bind 127.0.0.1 --directory Deneme >/dev/null 2>&1 &
-          server=$!
-          for screen in ana canli film kanal spor hava ayarlar ksplayer vlc pcloud; do
-            case "$screen" in ksplayer|vlc) engine="-oynatici $screen" ;; *) engine="" ;; esac
-            limit 60 xcrun simctl launch --terminate-running-process "$old" com.olcayaksoy01.OlcStream -uygulamaDili tr -AppleLanguages "(tr)" -ekran "$screen" $engine || continue
-            sleep 10
-            limit 30 xcrun simctl io "$old" screenshot "on-dort/$screen.png" || true
-            xcrun simctl spawn "$old" launchctl list | grep OlcStream >/dev/null && echo "$screen acik" >> on-dort/acik.txt || echo "$screen KAPANDI" >> on-dort/acik.txt
-          done
-          kill "$server" || true
-          TEST_RUNNER_GORUNTU="$PWD/on-dort" limit 600 xcodebuild test -project Deneme/Menu/Menu.xcodeproj -scheme Menu -only-testing:Menu/MenuTestleri/testWidget \
-            -destination "id=$old" -derivedDataPath build-menu > on-dort/widget.log 2>&1 || true
-          cp ~/Library/Logs/DiagnosticReports/OlcStream*.ips on-dort/ 2>/dev/null || true
-          limit 60 xcrun simctl shutdown "$old" || true
-          limit 240 xcrun simctl bootstatus "$device" -b || true
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: iphone-14-pro-max-${{ matrix.runner }}
-          path: OlcStream/on-dort
       - name: Menüler
         run: |
           limit() { perl -e 'alarm shift; exec @ARGV' "$@"; }

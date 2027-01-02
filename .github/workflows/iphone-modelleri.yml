@@ -1,0 +1,108 @@
+name: Bütün iPhone'lar
+
+# Uygulamayı ve widget'ı her iPhone ekran boyunda dener. Aynı boydaki modellerden biri yeterlidir.
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - OlcStream/**
+      - .github/workflows/iphone-modelleri.yml
+
+permissions:
+  contents: read
+
+jobs:
+  derle:
+    runs-on: macos-15
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: OlcStream
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)"
+      - name: Derle
+        run: |
+          for try in 1 2 3; do
+            perl -e 'alarm shift; exec @ARGV' 900 xcodebuild -resolvePackageDependencies -quiet -project OlcStream.xcodeproj \
+              -scheme OlcStream -derivedDataPath build && break
+            sleep 20
+          done
+          xcodebuild build -quiet -project OlcStream.xcodeproj -scheme OlcStream -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGNING_ALLOWED=NO
+          tar -czf uygulama.tgz -C build/Build/Products/Debug-iphonesimulator OlcStream.app
+      - uses: actions/upload-artifact@v4
+        with:
+          name: simulator-uygulamasi
+          path: OlcStream/uygulama.tgz
+          retention-days: 2
+
+  dene:
+    needs: derle
+    strategy:
+      fail-fast: false
+      matrix:
+        # Sağda aynı ekran boyundaki öteki modeller. GitHub'ın Mac'lerinde iOS 27 yok (Aralık 2026), en yenisi macos-26'da 26.5.
+        include:
+          - { phone: iPhone 14 Pro Max, ios: '26', runner: macos-15 } # 15 Plus, 15 Pro Max, 16 Plus
+          - { phone: iPhone 14 Pro Max, ios: '18', runner: macos-15 } # eski iOS
+          - { phone: iPhone 14 Pro Max, ios: '26', runner: macos-26 } # en yeni iOS 26
+          - { phone: iPhone SE (3rd generation), ios: '26', runner: macos-15 } # SE 2
+          - { phone: iPhone SE (3rd generation), ios: '18', runner: macos-15 } # eski iOS
+          - { phone: iPhone 14 Pro Max, ios: '17', runner: macos-15 } # en eski desteklenen iOS
+          - { phone: iPhone 13 mini, ios: '26', runner: macos-15 } # 11 Pro, 12 mini
+          - { phone: iPhone 11, ios: '26', runner: macos-15 } # 11 Pro Max
+          - { phone: iPhone 14, ios: '26', runner: macos-15 } # 12, 12 Pro, 13, 13 Pro, 16e
+          - { phone: iPhone 15, ios: '26', runner: macos-15 } # 14 Pro, 15 Pro, 16
+          - { phone: iPhone 17, ios: '26', runner: macos-15 } # 16 Pro, 17 Pro
+          - { phone: iPhone 14 Plus, ios: '26', runner: macos-15 } # 12 Pro Max, 13 Pro Max
+          - { phone: iPhone 17 Pro Max, ios: '26', runner: macos-15 } # 16 Pro Max
+          - { phone: iPhone Air, ios: '26', runner: macos-15 }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: OlcStream
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)"
+      - name: iOS 17'yi indir
+        if: matrix.ios == '17'
+        timeout-minutes: 25
+        run: xcodebuild -downloadPlatform iOS -buildVersion 17.5
+      - uses: actions/download-artifact@v4
+        with:
+          name: simulator-uygulamasi
+          path: OlcStream
+      - name: Dene
+        run: |
+          limit() { perl -e 'alarm shift; exec @ARGV' "$@"; }
+          mkdir -p cikti
+          tar -xzf uygulama.tgz
+          app=com.olcayaksoy01.OlcStream
+          runtime=$(xcrun simctl list runtimes available -j | jq -r '[.runtimes[] | select(.platform == "iOS" and (.version | startswith("${{ matrix.ios }}.")))][-1].identifier')
+          phone=$(xcrun simctl create Deneme "${{ matrix.phone }}" "$runtime")
+          limit 400 xcrun simctl bootstatus "$phone" -b || true
+          xcrun simctl install "$phone" OlcStream.app
+          xcrun simctl privacy "$phone" grant location $app || true
+          xcrun simctl location "$phone" set 41.0,29.0 || true
+          python3 -m http.server 8765 --bind 127.0.0.1 --directory Deneme >/dev/null 2>&1 &
+          server=$!
+          for screen in ana canli film kanal spor hava ayarlar ana-ayar ksplayer vlc pcloud; do
+            case "$screen" in ksplayer|vlc) engine="-oynatici $screen" ;; *) engine="" ;; esac
+            limit 60 xcrun simctl launch --terminate-running-process "$phone" $app -uygulamaDili tr -AppleLanguages "(tr)" -ekran "$screen" $engine || continue
+            sleep 12
+            limit 30 xcrun simctl io "$phone" screenshot "cikti/$screen.png" || true
+            xcrun simctl spawn "$phone" launchctl list | grep OlcStream >/dev/null && echo "$screen acik" >> cikti/acik.txt || echo "$screen KAPANDI" >> cikti/acik.txt
+          done
+          kill "$server" || true
+          TEST_RUNNER_GORUNTU="$PWD/cikti" limit 900 xcodebuild test -project Deneme/Menu/Menu.xcodeproj -scheme Menu -only-testing:Menu/MenuTestleri/testWidget \
+            -destination "id=$phone" -derivedDataPath build-menu > cikti/widget.log 2>&1 || true
+          limit 120 xcrun simctl spawn "$phone" log show --last 6m --info --style compact \
+            --predicate 'process == "OlcStreamWidget" OR (process IN {"chronod", "SpringBoard", "linkd"} AND eventMessage CONTAINS[c] "olcstream")' > cikti/gunluk.txt || true
+          cp ~/Library/Logs/DiagnosticReports/OlcStream* cikti/ 2>/dev/null || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: iphone-${{ matrix.phone }}-${{ matrix.ios }}-${{ matrix.runner }}
+          path: OlcStream/cikti
