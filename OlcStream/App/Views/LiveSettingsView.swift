@@ -110,7 +110,7 @@ struct LiveSettingsView: View {
             Section {
                 Toggle("Açılış animasyonu", isOn: $showsOpening)
             } footer: {
-                Text("Penceredeki hava bulunduğun yere göre değişir. Hava bilgisi yoksa mevsime uyar.")
+                Text("Penceredeki hava bulunduğun yere göre değişir. Yeni bilgi gelene kadar son bilinen hava görünür.")
             }
             Section {
                 EnginePicker().labelStyle(.titleOnly)

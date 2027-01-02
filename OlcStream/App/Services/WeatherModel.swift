@@ -238,6 +238,9 @@ final class WeatherModel: NSObject {
         refresh()
     }
 
+    /// Ne kadar eski olursa olsun son öğrenilen hava.
+    static var lastCode: Int? { UserDefaults.standard.object(forKey: lastCodeKey) as? Int }
+
     /// Şimdiki hava, yoksa son üç saatte öğrenilen.
     var recentCode: Int? {
         if let weather { return weather.code }
