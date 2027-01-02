@@ -171,6 +171,9 @@ struct LivePlayerView: View {
                 revealControls()
             }
         }
+        .onChange(of: ConnectionState.shared.isOffline) { _, isOffline in
+            if !isOffline { reopenAfterOutage() }
+        }
         .onChange(of: playback.stalls) { old, stalls in
             guard stalls.count > old.count else { return }
             model.updateStreamHistory { $0.stalled(stream) }
@@ -356,6 +359,8 @@ struct LivePlayerView: View {
 
     /// Yayın açılmadıysa aynı kanalın sıradaki kalitesini veya hesabını dener.
     private func openNextSource() {
+        // İnternet yokken hiçbir kaynak açılmaz, kaynaklar bozuk sayılmaz.
+        guard !ConnectionState.shared.isOffline else { return }
         failedStreams.insert(stream.id)
         model.updateStreamHistory { $0.failed(stream) }
         let left = rankedVariants.filter { !failedStreams.contains($0.id) }
@@ -367,6 +372,13 @@ struct LivePlayerView: View {
             for variant in model.variants(of: channel) { OffAirScreen.mark(variant.id) }
             isOffAir = true
         }
+    }
+
+    /// İnternet gelince kesilen kanal kendiliğinden yeniden açılır.
+    private func reopenAfterOutage() {
+        guard !isMissing, playback.phase != .playing, playback.phase != .paused, !TVOutput.shared.isOn else { return }
+        failedStreams = []
+        openStream(stream)
     }
 
     /// Çok takılan yayından aynı kanalın başka yayınına geçer. Hepsi denendiyse açık olanda kalır.
@@ -766,6 +778,8 @@ struct LivePlayerView: View {
     private var status: some View {
         if isMissing {
             message(tr("Kanal bulunamadı. Listeden kaldırılmış olabilir."))
+        } else if ConnectionState.shared.isOffline, playback.phase != .playing, playback.phase != .paused {
+            message(tr("İnternet yok"))
         } else {
             switch playback.phase {
             // Dikeyde orta bilgi çubuğunundur, dönen simge üst köşeye geçer.

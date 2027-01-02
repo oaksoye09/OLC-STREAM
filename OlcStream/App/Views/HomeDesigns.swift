@@ -350,7 +350,7 @@ private struct HomeBoard<Extra: View>: View {
             LazyVStack(spacing: 12) {
                 ForEach(lines) { line in
                     HStack(alignment: .top, spacing: 12) {
-                        ForEach(line.blocks) { BoardBox(block: $0, style: colors[$0.id] ?? .plain) }
+                        ForEach(line.blocks) { BoardBox(block: $0, isAlone: line.blocks.count == 1, style: colors[$0.id] ?? .plain) }
                     }
                     .fixedSize(horizontal: false, vertical: true)
                 }
@@ -398,7 +398,13 @@ enum BoardStyle {
 
 private struct BoardBox: View {
     let block: HomeBlock
+    /// Satırı tek başına dolduran kutuda dört simge yan yana durur, yarım kutuda ikişer ikişer.
+    let isAlone: Bool
     let style: BoardStyle
+
+    private var icons: [GridItem] {
+        Array(repeating: GridItem(.flexible(maximum: 130), spacing: 10), count: isAlone ? 4 : 2)
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -444,7 +450,7 @@ private struct BoardBox: View {
             Spacer(minLength: 0)
             BlockLink(block: block) { AccountRing(source: source, refreshes: block.refreshes, size: 44) }.buttonStyle(.plain)
         } else {
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 58, maximum: 66), spacing: 10)], alignment: .leading, spacing: 10) {
+            LazyVGrid(columns: icons, alignment: .leading, spacing: 10) {
                 ForEach(block.platforms.prefix(4), id: \.self) { platform in
                     NavigationLink(value: HomeView.Page.platform(platform)) {
                         PlatformPicture(platform: platform).aspectRatio(1, contentMode: .fit).cardShape(14)
