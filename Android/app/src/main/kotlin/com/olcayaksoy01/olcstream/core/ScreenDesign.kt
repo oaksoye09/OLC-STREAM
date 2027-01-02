@@ -6,12 +6,12 @@ import java.time.ZoneId
 
 /** Canlı, Film ve Dizi ekranlarının görünümü. `phone`: iPhone yedeğindeki adı. */
 enum class ScreenDesign(val phone: String, val title: String, val note: String) {
-    Standard("standart", "Standart", "Şimdiki görünüm"),
-    Stage("sahne", "Sahne", "Görüntü bütün ekranı kaplar"),
-    Magazine("dergi", "Dergi", "Açık renkli, büyük başlıklı"),
-    Time("zaman", "Zaman", "Her şey saate göre"),
-    Desk("masa", "Masa", "Sütunlu, sık liste"),
-    Mosaic("mozaik", "Mozaik", "Renkli büyük karolar");
+    Standard("standart", tr("Standart"), tr("Şimdiki görünüm")),
+    Stage("sahne", tr("Sahne"), tr("Görüntü bütün ekranı kaplar")),
+    Magazine("dergi", tr("Dergi"), tr("Açık renkli, büyük başlıklı")),
+    Time("zaman", tr("Zaman"), tr("Her şey saate göre")),
+    Desk("masa", tr("Masa"), tr("Sütunlu, sık liste")),
+    Mosaic("mozaik", tr("Mozaik"), tr("Renkli büyük karolar"));
 
     /** Zemini sabit renkli tasarımlarda yazılar temaya uymaz. Boşsa tema geçerlidir. */
     val isDark: Boolean? get() = when (this) { Stage, Time -> true; Magazine -> false; else -> null }

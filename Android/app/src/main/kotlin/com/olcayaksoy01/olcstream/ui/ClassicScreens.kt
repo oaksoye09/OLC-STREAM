@@ -1,4 +1,6 @@
 package com.olcayaksoy01.olcstream.ui
+
+import com.olcayaksoy01.olcstream.core.tr
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -121,19 +123,19 @@ fun LiveFolders(app: OlcStreamApp, navigator: Navigator) {
     val favorites by app.library.favorites.collectAsStateWithLifecycle()
     val recents by app.library.recentChannels.collectAsStateWithLifecycle()
     Column(Modifier.fillMaxSize()) {
-        TopBar("Canlı") {
-            BarButton(Icons.Rounded.CalendarViewDay, "TV rehberi") { navigator.open(Page.Guide) }
-            BarButton(Icons.Rounded.Search, "Ara") { navigator.open(Page.Search) }
+        TopBar(tr("Canlı")) {
+            BarButton(Icons.Rounded.CalendarViewDay, tr("TV rehberi")) { navigator.open(Page.Guide) }
+            BarButton(Icons.Rounded.Search, tr("Ara")) { navigator.open(Page.Search) }
         }
         if (catalog.isEmpty) { EmptyLibrary(app, navigator, "kanal"); return@Column }
         val own = favorites.count { it.kind == MediaKind.Live }
         // Boş klasöre girilmez, yoksa ilk kategori açılırdı.
         val top = listOfNotNull(
-            if (own == 0) null else Folder("favori", "Favori kanallar", Icons.Rounded.Star, StarTint, note = "$own kanal") { navigator.openFolder(LIVE_FAVORITES) },
-            if (recents.isEmpty()) null else Folder("son", "Son izlenen kanallar", Icons.Rounded.History, StarTint, note = "${recents.size} kanal") { navigator.openFolder(LIVE_RECENTS) },
-            Folder("oynayan", "Oynayan filmler", Icons.Rounded.Theaters, MaterialTheme.colorScheme.primary) { navigator.open(Page.OnAir) },
-            Folder("coklu", "Çoklu ekran", Icons.Rounded.GridView, MaterialTheme.colorScheme.primary) { navigator.open(Page.Screens) })
-        FolderGrid(top, listOf("Kategoriler" to catalog.liveSections.map { section -> Folder("k-${section.id}", section.shownTitle, note = "${section.items.size} kanal") { navigator.openFolder(section.id) } }))
+            if (own == 0) null else Folder("favori", tr("Favori kanallar"), Icons.Rounded.Star, StarTint, note = tr("{1} kanal", own)) { navigator.openFolder(LIVE_FAVORITES) },
+            if (recents.isEmpty()) null else Folder("son", tr("Son izlenen kanallar"), Icons.Rounded.History, StarTint, note = tr("{1} kanal", recents.size)) { navigator.openFolder(LIVE_RECENTS) },
+            Folder("oynayan", tr("Oynayan filmler"), Icons.Rounded.Theaters, MaterialTheme.colorScheme.primary) { navigator.open(Page.OnAir) },
+            Folder("coklu", tr("Çoklu ekran"), Icons.Rounded.GridView, MaterialTheme.colorScheme.primary) { navigator.open(Page.Screens) })
+        FolderGrid(top, listOf(tr("Kategoriler") to catalog.liveSections.map { section -> Folder("k-${section.id}", section.shownTitle, note = tr("{1} kanal", section.items.size)) { navigator.openFolder(section.id) } }))
     }
 }
 
@@ -145,17 +147,17 @@ fun LibraryFolders(app: OlcStreamApp, navigator: Navigator, kind: MediaKind, cat
     val look = LocalLook.current
     fun shelf(shelf: ShelfKind, id: String, title: String) = { navigator.open(Page.Shelf(kind, shelf, id, title)) }
     Column(Modifier.fillMaxSize()) {
-        TopBar(if (isMovie) "Filmler" else "Diziler") { BarButton(Icons.Rounded.Search, "Ara") { navigator.open(Page.Search) } }
-        val history = if (isMovie) "Film geçmişi" else "Dizi geçmişi"
-        val newest = if (isMovie) "Son eklenen filmler" else "Son eklenen diziler"
+        TopBar(if (isMovie) tr("Filmler") else tr("Diziler")) { BarButton(Icons.Rounded.Search, tr("Ara")) { navigator.open(Page.Search) } }
+        val history = if (isMovie) tr("Film geçmişi") else tr("Dizi geçmişi")
+        val newest = if (isMovie) tr("Son eklenen filmler") else tr("Son eklenen diziler")
         val top = listOf(
-            Folder("favori", "Favoriler", Icons.Rounded.Star, StarTint, open = shelf(ShelfKind.Favorites, "", if (isMovie) "Favori filmler" else "Favori diziler")),
+            Folder("favori", tr("Favoriler"), Icons.Rounded.Star, StarTint, open = shelf(ShelfKind.Favorites, "", if (isMovie) tr("Favori filmler") else tr("Favori diziler"))),
             Folder("gecmis", history, Icons.Rounded.History, StarTint, open = shelf(ShelfKind.History, "", history)),
             Folder("yeni", newest, Icons.Rounded.AutoAwesome, StarTint, open = shelf(ShelfKind.Newest, "", newest)),
-            Folder("akilliEkle", "Akıllı liste ekle", Icons.Rounded.AddCircle, accent) { navigator.open(Page.SmartEdit(SmartList(UUID.randomUUID().toString(), "", kind))) },
+            Folder("akilliEkle", tr("Akıllı liste ekle"), Icons.Rounded.AddCircle, accent) { navigator.open(Page.SmartEdit(SmartList(UUID.randomUUID().toString(), "", kind))) },
         ) + Names.lists.filter { it.kind == kind }.map { list -> Folder("a-${list.id}", list.name, Icons.Rounded.AutoFixHigh, accent) { navigator.open(Page.Smart(list.id)) } }
         val genres = if (look.showsGenres) catalog.genres.map { Folder("t-${it.id}", it.title, count = it.items.size, open = shelf(ShelfKind.Genre, it.id, it.title)) } else emptyList()
-        FolderGrid(top, listOf("Türler" to genres, "Kategoriler" to catalog.sections.map { Folder("k-${it.id}", it.shownTitle, count = it.items.size, open = shelf(ShelfKind.Category, it.id, it.shownTitle)) }))
+        FolderGrid(top, listOf(tr("Türler") to genres, tr("Kategoriler") to catalog.sections.map { Folder("k-${it.id}", it.shownTitle, count = it.items.size, open = shelf(ShelfKind.Category, it.id, it.shownTitle)) }))
     }
 }
 
@@ -168,7 +170,7 @@ private fun BarMenu(icon: ImageVector, label: String, content: @Composable (clos
         BarButton(icon, label) { isOpen = true }
         if (!LocalIsTv.current) DropdownMenu(isOpen, close) { content(close) }
     }
-    if (isOpen && LocalIsTv.current) AlertDialog(close, title = { Text(label) }, confirmButton = { TextButton(close) { Text("Kapat") } }, text = {
+    if (isOpen && LocalIsTv.current) AlertDialog(close, title = { Text(label) }, confirmButton = { TextButton(close) { Text(tr("Kapat")) } }, text = {
         // Pencere arkadaki sayfanın ve menünün kumanda yerini değiştirmez.
         CompositionLocalProvider(LocalPageFocus provides remember { PageFocus() }, LocalMenuFocus provides remember { MenuFocus() }) {
             Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()), Arrangement.spacedBy(6.dp)) { content(close) }
@@ -193,17 +195,17 @@ fun AccountsButton(app: OlcStreamApp, navigator: Navigator) {
     val active by app.library.profile.collectAsStateWithLifecycle()
     val accounts = all.filter { !it.isAddon }
     if (accounts.isEmpty()) return
-    BarMenu(Icons.Rounded.Group, "Hesaplar") { close ->
+    BarMenu(Icons.Rounded.Group, tr("Hesaplar")) { close ->
         // Son görünen hesap gizlenemez, yoksa bütün listeler boşalır.
         for (account in accounts) MenuRow(account.name, isOn = !account.isHidden) { if (account.isHidden || accounts.count { !it.isHidden } > 1) app.library.setHidden(account, !account.isHidden) }
         if (profiles.size > 1) {
             HorizontalDivider()
-            Box(Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) { Hint("Profil: ${active.name}") }
+            Box(Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) { Hint(tr("Profil: {1}", active.name)) }
             for (profile in profiles) MenuRow("${profile.emoji} ${profile.name}", isOn = profile.id == active.id) { close(); app.library.scope.launch { app.library.openProfile(profile.id) } }
         }
         HorizontalDivider()
-        MenuRow("Hesapları yönet", Icons.Rounded.Tune) { close(); navigator.open(Page.Accounts) }
-        MenuRow("Hesap ekle", Icons.Rounded.Add) { close(); navigator.open(Page.AddAccount()) }
+        MenuRow(tr("Hesapları yönet"), Icons.Rounded.Tune) { close(); navigator.open(Page.Accounts) }
+        MenuRow(tr("Hesap ekle"), Icons.Rounded.Add) { close(); navigator.open(Page.AddAccount()) }
     }
 }
 
@@ -212,19 +214,19 @@ fun AccountsButton(app: OlcStreamApp, navigator: Navigator) {
 fun ClassicHomeBar(app: OlcStreamApp, navigator: Navigator, isRefreshing: Boolean, hasDiscover: Boolean) {
     val context = LocalContext.current
     var waits by remember { mutableStateOf(false) }
-    LaunchedEffect(isRefreshing) { if (!isRefreshing && waits) { waits = false; Toast.makeText(context, "İçerik yenilendi", Toast.LENGTH_SHORT).show() } }
+    LaunchedEffect(isRefreshing) { if (!isRefreshing && waits) { waits = false; Toast.makeText(context, tr("İçerik yenilendi"), Toast.LENGTH_SHORT).show() } }
     Column {
         Row(Modifier.fillMaxWidth().statusBarsPadding().heightIn(min = 56.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            BarMenu(Icons.Rounded.MoreHoriz, "Menü") { close ->
+            BarMenu(Icons.Rounded.MoreHoriz, tr("Menü")) { close ->
                 fun open(page: Page) { close(); navigator.open(page) }
-                MenuRow("Ayarlar", Icons.Rounded.Settings) { open(Page.Settings) }
-                MenuRow("Yenile", Icons.Rounded.Refresh) { close(); waits = true; app.library.refresh() }
-                MenuRow("Ara", Icons.Rounded.Search) { open(Page.Search) }
+                MenuRow(tr("Ayarlar"), Icons.Rounded.Settings) { open(Page.Settings) }
+                MenuRow(tr("Yenile"), Icons.Rounded.Refresh) { close(); waits = true; app.library.refresh() }
+                MenuRow(tr("Ara"), Icons.Rounded.Search) { open(Page.Search) }
                 HorizontalDivider()
-                MenuRow("Ne izlesem?", Icons.Rounded.AutoFixHigh) { open(Page.Discover(DiscoverPlace.Suggestions)) }
-                MenuRow("Takvim", Icons.Rounded.CalendarMonth) { open(Page.Calendar) }
-                MenuRow("Kitaplık", Icons.Rounded.Bookmarks) { open(Page.Saved) }
-                if (hasDiscover) MenuRow("Keşfet", Tab.Discover.icon) { close(); navigator.open(Tab.Discover) }
+                MenuRow(tr("Ne izlesem?"), Icons.Rounded.AutoFixHigh) { open(Page.Discover(DiscoverPlace.Suggestions)) }
+                MenuRow(tr("Takvim"), Icons.Rounded.CalendarMonth) { open(Page.Calendar) }
+                MenuRow(tr("Kitaplık"), Icons.Rounded.Bookmarks) { open(Page.Saved) }
+                if (hasDiscover) MenuRow(tr("Keşfet"), Tab.Discover.icon) { close(); navigator.open(Tab.Discover) }
             }
             Spacer(Modifier.weight(1f))
             if (isRefreshing) Busy()

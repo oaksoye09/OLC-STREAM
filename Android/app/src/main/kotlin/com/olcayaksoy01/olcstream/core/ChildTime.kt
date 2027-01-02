@@ -13,7 +13,7 @@ data class ChildTime(val day: String = "", val seconds: Long = 0) {
 
         fun name(minutes: Int): String {
             val (hours, rest) = minutes / 60 to minutes % 60
-            return if (minutes == 0) "Kapalı" else listOfNotNull("$hours saat".takeIf { hours > 0 }, "$rest dakika".takeIf { rest > 0 }).joinToString(" ")
+            return if (minutes == 0) tr("Kapalı") else listOfNotNull(tr("{1} saat", hours).takeIf { hours > 0 }, tr("{1} dakika", rest).takeIf { rest > 0 }).joinToString(" ")
         }
     }
 }

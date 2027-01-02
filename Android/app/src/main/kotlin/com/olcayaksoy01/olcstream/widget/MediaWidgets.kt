@@ -1,5 +1,9 @@
 package com.olcayaksoy01.olcstream.widget
 
+import com.olcayaksoy01.olcstream.core.AppLanguage
+
+import com.olcayaksoy01.olcstream.core.tr
+
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -25,7 +29,6 @@ internal val all: Array<Widget> = arrayOf(
     NewFilmsWidget(), NewSeriesWidget(), ResumeWidget(), ChannelsWidget(), SuggestWidget(), FreeFilmsWidget(), RadioWidget(), PlayingWidget(), ShortcutsWidget(), CalendarWidget(), TeamWidget(),
     WeatherWidget(), HoursWidget(), DaysWidget(), FactsWidget(), SkyWidget(), NowWidget(), DayListWidget(), ForecastWidget(), HourFactsWidget(), RainWidget(), RadarWidget(), SunWidget(), MoonWidget(), TideWidget(), StormWidget())
 
-internal val turkish: Locale = Locale.forLanguageTag("tr")
 private const val TITLE = 30f
 
 private fun Pen.title(text: String) { line(text, 14f, 10f, 13f, true, accent) }
@@ -60,28 +63,28 @@ private suspend fun Pen.posters(app: OlcStreamApp, title: String, cards: List<Ca
 private fun MediaItem.card() = Card(ProviderTitle.of(name).name, artwork, Notifier.linkTo(this))
 
 class NewFilmsWidget : Widget() {
-    override suspend fun draw(app: OlcStreamApp, pen: Pen): Face = app.library.catalog(MediaKind.Movie).value.newest.take(8).ifEmpty { return pen.empty("Son eklenen filmler", "Hesabını ekleyince yeni filmler burada görünür.") }.let { pen.posters(app, "Son eklenen filmler", it.map(MediaItem::card)) }
+    override suspend fun draw(app: OlcStreamApp, pen: Pen): Face = app.library.catalog(MediaKind.Movie).value.newest.take(8).ifEmpty { return pen.empty(tr("Son eklenen filmler"), tr("Hesabını ekleyince yeni filmler burada görünür.")) }.let { pen.posters(app, tr("Son eklenen filmler"), it.map(MediaItem::card)) }
 }
 class NewSeriesWidget : Widget() {
-    override suspend fun draw(app: OlcStreamApp, pen: Pen): Face = app.library.catalog(MediaKind.Series).value.newest.take(8).ifEmpty { return pen.empty("Son eklenen diziler", "Hesabını ekleyince yeni diziler burada görünür.") }.let { pen.posters(app, "Son eklenen diziler", it.map(MediaItem::card)) }
+    override suspend fun draw(app: OlcStreamApp, pen: Pen): Face = app.library.catalog(MediaKind.Series).value.newest.take(8).ifEmpty { return pen.empty(tr("Son eklenen diziler"), tr("Hesabını ekleyince yeni diziler burada görünür.")) }.let { pen.posters(app, tr("Son eklenen diziler"), it.map(MediaItem::card)) }
 }
 class ResumeWidget : Widget() {
-    override suspend fun draw(app: OlcStreamApp, pen: Pen): Face = app.library.progress.value.filter { !it.isFinished }.take(8).ifEmpty { return pen.empty("İzlemeye devam et", "Yarım bıraktığın film ve diziler burada görünür.") }
-        .let { list -> pen.posters(app, "İzlemeye devam et", list.map { Card(ProviderTitle.of(it.item.name).name, it.item.artwork, Notifier.linkTo(it.item), it.fraction) }) }
+    override suspend fun draw(app: OlcStreamApp, pen: Pen): Face = app.library.progress.value.filter { !it.isFinished }.take(8).ifEmpty { return pen.empty(tr("İzlemeye devam et"), tr("Yarım bıraktığın film ve diziler burada görünür.")) }
+        .let { list -> pen.posters(app, tr("İzlemeye devam et"), list.map { Card(ProviderTitle.of(it.item.name).name, it.item.artwork, Notifier.linkTo(it.item), it.fraction) }) }
 }
 class SuggestWidget : Widget() {
     /** Öneriler her yenilemede değişir. Aynı saat içinde yeniden çizilirse aynı kalır. */
     override suspend fun draw(app: OlcStreamApp, pen: Pen): Face {
         val random = Random(System.currentTimeMillis() / 3_600_000)
         val cards = listOf(MediaKind.Movie, MediaKind.Series).flatMap { kind -> app.library.catalog(kind).value.newest.filter { it.artwork != null }.take(400).shuffled(random).take(4) }.shuffled(random)
-        return if (cards.isEmpty()) pen.empty("Ne izlesem?", "Hesabını ekleyince öneriler burada görünür.") else pen.posters(app, "Ne izlesem?", cards.map(MediaItem::card))
+        return if (cards.isEmpty()) pen.empty(tr("Ne izlesem?"), tr("Hesabını ekleyince öneriler burada görünür.")) else pen.posters(app, tr("Ne izlesem?"), cards.map(MediaItem::card))
     }
 }
 class FreeFilmsWidget : Widget() {
     override suspend fun draw(app: OlcStreamApp, pen: Pen): Face {
         quietly { app.library.refreshFilms(emptySet()) }
         val films = app.library.newFilms.value.take(8)
-        return if (films.isEmpty()) pen.empty("Yeni ücretsiz filmler", "Yapımcıların ücretsiz yayınladığı filmler burada görünür.", "ucretsiz") else pen.posters(app, "Yeni ücretsiz filmler", films.map { Card(it.title, "https://i.ytimg.com/vi/${it.id}/hqdefault.jpg", "ucretsiz") })
+        return if (films.isEmpty()) pen.empty(tr("Yeni ücretsiz filmler"), tr("Yapımcıların ücretsiz yayınladığı filmler burada görünür."), "ucretsiz") else pen.posters(app, tr("Yeni ücretsiz filmler"), films.map { Card(it.title, "https://i.ytimg.com/vi/${it.id}/hqdefault.jpg", "ucretsiz") })
     }
 }
 
@@ -100,7 +103,7 @@ private suspend fun Pen.rows(app: OlcStreamApp, title: String, rows: List<Triple
         box(x, y, w - 4, h - 4, alpha(ink, 0.07f))
         val image = images[index]
         if (image != null) { box(x + 6, middle - 15, 30f, 30f, alpha(-1, 0.9f), 8f); picture(image, x + 8, middle - 13, 26f, 26f, 6f, fits = true) }
-        else { dot(x + 21, middle, 15f, alpha(accent, 0.3f)); line(name.take(1).uppercase(turkish), x + 21, middle - 9, 14f, true, align = Paint.Align.CENTER, width = 20f) }
+        else { dot(x + 21, middle, 15f, alpha(accent, 0.3f)); line(name.take(1).uppercase(AppLanguage.locale), x + 21, middle - 9, 14f, true, align = Paint.Align.CENTER, width = 20f) }
         line(name, x + 44, middle - if (detail == null) 9 else 15, 13.5f, true, width = w - 56)
         if (detail != null) line(detail, x + 44, middle + 2, 11f, color = faint, width = w - 56)
     }
@@ -110,8 +113,8 @@ private suspend fun Pen.rows(app: OlcStreamApp, title: String, rows: List<Triple
 class ChannelsWidget : Widget() {
     override suspend fun draw(app: OlcStreamApp, pen: Pen): Face {
         val channels = (app.library.favorites.value.filter { it.kind == MediaKind.Live } + app.library.recentChannels.value).distinctBy { it.id }.take(8)
-        if (channels.isEmpty()) return pen.empty("Kanallarım", "Favori ve son izlediğin kanallar burada görünür.", "sekme:Live")
-        return pen.rows(app, "Kanallarım", channels.map { Triple(it.name, it.artwork, null) }, channels.map { Press.Open(Notifier.linkTo(it)) }, Press.Open("sekme:Live"))
+        if (channels.isEmpty()) return pen.empty(tr("Kanallarım"), tr("Favori ve son izlediğin kanallar burada görünür."), "sekme:Live")
+        return pen.rows(app, tr("Kanallarım"), channels.map { Triple(it.name, it.artwork, null) }, channels.map { Press.Open(Notifier.linkTo(it)) }, Press.Open("sekme:Live"))
     }
 }
 
@@ -119,8 +122,8 @@ class RadioWidget : Widget() {
     override suspend fun draw(app: OlcStreamApp, pen: Pen): Face {
         val playing = app.radio.state.value
         val stations = (app.library.favoriteStations.value).take(8)
-        if (stations.isEmpty()) return pen.empty("Radyo", "Uygulamada favorilere eklediğin radyolar burada görünür, dokununca uygulama açılmadan çalar.", "sekme:Radio")
-        return pen.rows(app, "Radyo", stations.map { Triple(it.name, it.logo, if (it.id == playing.station?.id) if (playing.isPlaying) playing.song ?: "Çalıyor, durdurmak için dokun" else if (playing.isLoading) "Açılıyor" else "Duraklatıldı" else null) },
+        if (stations.isEmpty()) return pen.empty(tr("Radyo"), tr("Uygulamada favorilere eklediğin radyolar burada görünür, dokununca uygulama açılmadan çalar."), "sekme:Radio")
+        return pen.rows(app, tr("Radyo"), stations.map { Triple(it.name, it.logo, if (it.id == playing.station?.id) if (playing.isPlaying) playing.song ?: tr("Çalıyor, durdurmak için dokun") else if (playing.isLoading) tr("Açılıyor") else tr("Duraklatıldı") else null) },
             stations.map { if (it.id == playing.station?.id) Press.Toggle else Press.Station(it.id) }, Press.Open("sekme:Radio"))
     }
 }
@@ -130,11 +133,11 @@ class PlayingWidget : Widget() {
     override suspend fun draw(app: OlcStreamApp, pen: Pen): Face {
         val state = app.radio.state.value
         val favorites = app.library.favoriteStations.value
-        val station = state.station ?: favorites.firstOrNull() ?: return pen.empty("Şimdi çalan", "Radyo açınca çalan şarkı burada görünür.", "sekme:Radio")
+        val station = state.station ?: favorites.firstOrNull() ?: return pen.empty(tr("Şimdi çalan"), tr("Radyo açınca çalan şarkı burada görünür."), "sekme:Radio")
         val image = images(app, listOf(station.logo)).first()
         val canSkip = favorites.any { it.id != station.id }
         with(pen) {
-            ground(); line("Şimdi çalan", 14f, 10f, 13f, true, accent)
+            ground(); line(tr("Şimdi çalan"), 14f, 10f, 13f, true, accent)
             val bottom = height - 42
             val size = minOf(bottom - 36, width * 0.34f, 90f).coerceAtLeast(24f).let { if (isSmall) minOf(it, 40f) else it }
             box(14f, 32f, size, size, alpha(accent, 0.25f)); image?.let { picture(it, 14f, 32f, size, size, fits = true) }
@@ -156,7 +159,7 @@ class PlayingWidget : Widget() {
 
 class ShortcutsWidget : Widget() {
     override suspend fun draw(app: OlcStreamApp, pen: Pen): Face = with(pen) {
-        val all = listOf(Triple("Canlı TV", "📺", "sekme:Live"), Triple("Filmler", "🎬", "sekme:Movie"), Triple("Diziler", "🍿", "sekme:Series"), Triple("Radyo", "📻", "sekme:Radio"), Triple("Hava", "⛅", "hava"), Triple("Spor", "⚽", "spor"), Triple("Keşfet", "🧭", "sekme:Discover"), Triple("Takvim", "📅", "takvim"))
+        val all = listOf(Triple(tr("Canlı TV"), "📺", "sekme:Live"), Triple(tr("Filmler"), "🎬", "sekme:Movie"), Triple(tr("Diziler"), "🍿", "sekme:Series"), Triple(tr("Radyo"), "📻", "sekme:Radio"), Triple(tr("Hava"), "⛅", "hava"), Triple(tr("Spor"), "⚽", "spor"), Triple(tr("Keşfet"), "🧭", "sekme:Discover"), Triple(tr("Takvim"), "📅", "takvim"))
         val columns = if (isSmall) 2 else 4
         val shown = all.take(if (isTall && !isSmall) 8 else 4)
         val lines = shown.size / columns
@@ -187,13 +190,13 @@ class CalendarWidget : Widget() {
         val entries = (episodes + reminders + own).filter { it.first >= today.toString() }.distinct().sortedBy { it.first }
         with(pen) {
             ground()
-            line(today.format(DateTimeFormatter.ofPattern("EEEE", turkish)).uppercase(turkish), 14f, 12f, 12f, true, accent)
-            var y = line(today.dayOfMonth.toString() + " " + today.format(DateTimeFormatter.ofPattern("MMMM", turkish)), 14f, 26f, 22f, true) + 4
-            if (entries.isEmpty()) block("Takvimindeki kayıtlar, takip ettiğin dizilerin yeni bölümleri ve kurduğun hatırlatmalar burada görünür.", 14f, y, 12f, width - 28, 4, color = faint)
+            line(today.format(DateTimeFormatter.ofPattern("EEEE", AppLanguage.locale)).uppercase(AppLanguage.locale), 14f, 12f, 12f, true, accent)
+            var y = line(today.dayOfMonth.toString() + " " + today.format(DateTimeFormatter.ofPattern("MMMM", AppLanguage.locale)), 14f, 26f, 22f, true) + 4
+            if (entries.isEmpty()) block(tr("Takvimindeki kayıtlar, takip ettiğin dizilerin yeni bölümleri ve kurduğun hatırlatmalar burada görünür."), 14f, y, 12f, width - 28, 4, color = faint)
             for ((day, name) in entries) {
                 if (y > height - 36) break
                 val date = LocalDate.parse(day)
-                line(if (date == today) "Bugün" else if (date == today.plusDays(1)) "Yarın" else date.format(DateTimeFormatter.ofPattern("d MMM EEE", turkish)), 14f, y, 10.5f, color = accent)
+                line(if (date == today) tr("Bugün") else if (date == today.plusDays(1)) tr("Yarın") else date.format(DateTimeFormatter.ofPattern("d MMM EEE", AppLanguage.locale)), 14f, y, 10.5f, color = accent)
                 y = line(name, 14f, y + 13, 13f, true) + 3
             }
         }
@@ -203,13 +206,13 @@ class CalendarWidget : Widget() {
 
 class TeamWidget : Widget() {
     override suspend fun draw(app: OlcStreamApp, pen: Pen): Face {
-        val team = app.sports.state.value.teams.firstOrNull() ?: return pen.empty("Favori takım", "Spor sayfasında takımını seçince maçları burada görünür.", "spor")
+        val team = app.sports.state.value.teams.firstOrNull() ?: return pen.empty(tr("Favori takım"), tr("Spor sayfasında takımını seçince maçları burada görünür."), "spor")
         app.sports.refresh(); app.sports.settle()
         val now = System.currentTimeMillis() / 1000
         val own = app.sports.state.value.matches.filter { it.home.id == team.id || it.away.id == team.id }.sortedBy { it.start }
         val next = own.firstOrNull { it.start > now - 2 * 3600 && it.home.score == null } ?: own.firstOrNull { it.start > now - 2 * 3600 }
         val last = own.lastOrNull { it.start < now && it.home.score != null && it !== next }
-        val match = next ?: last ?: return pen.empty(team.name, "Yakında maçı görünmüyor.", "spor")
+        val match = next ?: last ?: return pen.empty(team.name, tr("Yakında maçı görünmüyor."), "spor")
         val badges = images(app, listOf(match.home.badge, match.away.badge), 160)
         with(pen) {
             ground()
@@ -223,8 +226,8 @@ class TeamWidget : Widget() {
             }
             val moment = Instant.ofEpochSecond(match.start).atZone(ZoneId.systemDefault())
             line(if (match.home.score != null) "${match.home.score} - ${match.away.score}" else moment.format(DateTimeFormatter.ofPattern("HH:mm")), width / 2, y + size / 2 - 12, 19f, true, width = width * 0.3f, align = Paint.Align.CENTER)
-            line(moment.format(DateTimeFormatter.ofPattern("d MMMM EEEE", turkish)), width / 2, y + size + 23, 12f, color = faint, width = width - 24, align = Paint.Align.CENTER)
-            if (last != null && last !== match && height > y + size + 62) line("Son maç: ${last.home.name} ${last.home.score} - ${last.away.score} ${last.away.name}", width / 2, height - 26, 11.5f, color = faint, width = width - 24, align = Paint.Align.CENTER)
+            line(moment.format(DateTimeFormatter.ofPattern("d MMMM EEEE", AppLanguage.locale)), width / 2, y + size + 23, 12f, color = faint, width = width - 24, align = Paint.Align.CENTER)
+            if (last != null && last !== match && height > y + size + 62) line(tr("Son maç: {1} {2} - {3} {4}", last.home.name, last.home.score, last.away.score, last.away.name), width / 2, height - 26, 11.5f, color = faint, width = width - 24, align = Paint.Align.CENTER)
         }
         return Face(pen, Press.Open("spor"))
     }

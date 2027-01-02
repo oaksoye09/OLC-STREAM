@@ -1,4 +1,8 @@
 package com.olcayaksoy01.olcstream.ui
+
+import com.olcayaksoy01.olcstream.core.AppLanguage
+
+import com.olcayaksoy01.olcstream.core.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxScope
@@ -39,7 +43,7 @@ import kotlinx.coroutines.delay
 /** Sekmelerin üst düğmelerinin altına konacak satır. Yeri orası değilse boştur. */
 val LocalUnderBar = staticCompositionLocalOf<(@Composable () -> Unit)?> { null }
 
-private val date = DateTimeFormatter.ofPattern("d MMM EEE", Locale.forLanguageTag("tr"))
+private val date = DateTimeFormatter.ofPattern("d MMM EEE", AppLanguage.locale)
 private fun dateAndHour(look: Look, now: Long) = listOfNotNull(Instant.ofEpochSecond(now).atZone(ZoneId.systemDefault()).format(date).takeIf { look.date }, hour(now).takeIf { look.clock }).joinToString("  ")
 
 /** Şehir, hava, tarih ve saat. Basınca hava sayfası açılır. */
@@ -116,15 +120,15 @@ fun BoxScope.ConnectionBadge(state: PlayState) {
 @Composable
 fun ClockChoices(app: OlcStreamApp) {
     val look by app.library.look.collectAsStateWithLifecycle()
-    SwitchRow("Saati göster", look.clock) { on -> app.library.updateLook { it.copy(clock = on) } }
-    SwitchRow("Tarihi göster", look.date) { on -> app.library.updateLook { it.copy(date = on) } }
+    SwitchRow(tr("Saati göster"), look.clock) { on -> app.library.updateLook { it.copy(clock = on) } }
+    SwitchRow(tr("Tarihi göster"), look.date) { on -> app.library.updateLook { it.copy(date = on) } }
     val weather by app.weather.state.collectAsStateWithLifecycle()
-    SwitchRow("Hava durumunu göster", weather.isOn) { on -> app.weather.update { it.copy(isOn = on) } }
-    SwitchRow("İzlerken havayı göster", look.playerWeather) { on -> app.library.updateLook { it.copy(playerWeather = on) } }
-    Choices("Sayfalardaki yeri", PageSpot.entries, look.pageSpot, { it.title }) { spot -> app.library.updateLook { it.copy(pageSpot = spot) } }
-    Choices("İzlerken yeri", PlayerSpot.entries, look.playerSpot, { it.title }) { spot -> app.library.updateLook { it.copy(playerSpot = spot) } }
-    Hint("İzlerken düğmeler görününce yazı onlara yer açar.")
-    SwitchRow("Bağlantı bilgisini göster", look.connections) { on -> app.library.updateLook { it.copy(connections = on) } }
-    if (look.connections) Choices("Bağlantı bilgisi konumu", ConnectionSpot.entries, look.connectionSpot, { it.title }) { spot -> app.library.updateLook { it.copy(connectionSpot = spot) } }
-    Hint("İzlerken hesabın kullanılan ve izin verilen bağlantı sayısı seçtiğin köşede durur, yarım dakikada bir yenilenir. Sunucu bildirmiyorsa görünmez.")
+    SwitchRow(tr("Hava durumunu göster"), weather.isOn) { on -> app.weather.update { it.copy(isOn = on) } }
+    SwitchRow(tr("İzlerken havayı göster"), look.playerWeather) { on -> app.library.updateLook { it.copy(playerWeather = on) } }
+    Choices(tr("Sayfalardaki yeri"), PageSpot.entries, look.pageSpot, { it.title }) { spot -> app.library.updateLook { it.copy(pageSpot = spot) } }
+    Choices(tr("İzlerken yeri"), PlayerSpot.entries, look.playerSpot, { it.title }) { spot -> app.library.updateLook { it.copy(playerSpot = spot) } }
+    Hint(tr("İzlerken düğmeler görününce yazı onlara yer açar."))
+    SwitchRow(tr("Bağlantı bilgisini göster"), look.connections) { on -> app.library.updateLook { it.copy(connections = on) } }
+    if (look.connections) Choices(tr("Bağlantı bilgisi konumu"), ConnectionSpot.entries, look.connectionSpot, { it.title }) { spot -> app.library.updateLook { it.copy(connectionSpot = spot) } }
+    Hint(tr("İzlerken hesabın kullanılan ve izin verilen bağlantı sayısı seçtiğin köşede durur, yarım dakikada bir yenilenir. Sunucu bildirmiyorsa görünmez."))
 }

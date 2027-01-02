@@ -23,7 +23,7 @@ data class RadioCountry(val code: String, val stations: Int) {
 
     companion object {
         private val names = java.util.concurrent.ConcurrentHashMap<String, String>()
-        fun name(code: String) = names.getOrPut(code) { java.util.Locale.Builder().apply { try { setRegion(code) } catch (_: java.util.IllformedLocaleException) { } }.build().getDisplayCountry(java.util.Locale.forLanguageTag("tr")) }
+        fun name(code: String) = names.getOrPut(code) { java.util.Locale.Builder().apply { try { setRegion(code) } catch (_: java.util.IllformedLocaleException) { } }.build().getDisplayCountry(AppLanguage.locale) }
     }
 }
 
@@ -68,7 +68,7 @@ class RadioDirectory(private val fetcher: Fetcher = Http) {
 
     @OptIn(ExperimentalSerializationApi::class)
     private suspend fun records(path: String): List<JsonObject> {
-        var failure = SourceException("Radyo listesine ulaşılamadı.")
+        var failure = SourceException(tr("Radyo listesine ulaşılamadı."))
         // Gönüllülerin yürüttüğü sunucular. Yanıt vermeyen olursa sıradaki denenir.
         for (server in listOf("de1", "de2", "all")) {
             try {

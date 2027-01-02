@@ -35,7 +35,7 @@ data class PlaceWeather(val weather: Weather, val high: Double?, val low: Double
                 val daily = answer.child("daily")
                 PlaceWeather(answer.child("current")?.let(WeatherProvider::openMeteo) ?: return@mapNotNull null,
                     daily?.numbers("temperature_2m_max")?.firstOrNull(), daily?.numbers("temperature_2m_min")?.firstOrNull())
-            }.also { if (it.size != places.size) throw SourceException("Yerlerin havası okunamadı.") }
+            }.also { if (it.size != places.size) throw SourceException(tr("Yerlerin havası okunamadı.")) }
         }
     }
 }
@@ -53,8 +53,8 @@ data class WeatherPlace(val name: String, val latitude: Double, val longitude: D
 }
 
 enum class MoonPhase(val title: String, val symbol: String) {
-    New("Yeni ay", "🌑"), WaxingCrescent("Büyüyen hilal", "🌒"), FirstQuarter("İlk dördün", "🌓"), WaxingGibbous("Büyüyen şişkin ay", "🌔"),
-    Full("Dolunay", "🌕"), WaningGibbous("Küçülen şişkin ay", "🌖"), LastQuarter("Son dördün", "🌗"), WaningCrescent("Küçülen hilal", "🌘");
+    New(tr("Yeni ay"), "🌑"), WaxingCrescent(tr("Büyüyen hilal"), "🌒"), FirstQuarter(tr("İlk dördün"), "🌓"), WaxingGibbous(tr("Büyüyen şişkin ay"), "🌔"),
+    Full(tr("Dolunay"), "🌕"), WaningGibbous(tr("Küçülen şişkin ay"), "🌖"), LastQuarter(tr("Son dördün"), "🌗"), WaningCrescent(tr("Küçülen hilal"), "🌘");
 
     companion object {
         fun at(time: Long): MoonPhase {
@@ -238,7 +238,7 @@ data class ClimateMonth(val month: Int, val high: Double, val low: Double, val r
         }
 
         internal fun read(root: JsonObject): List<ClimateMonth> {
-            val daily = root.child("daily") ?: throw SourceException("İklim bilgisi okunamadı.")
+            val daily = root.child("daily") ?: throw SourceException(tr("İklim bilgisi okunamadı."))
             val times = (daily["time"] as? JsonArray)?.map { (it as JsonPrimitive).content }.orEmpty()
             val (highs, lows, rains, suns) = listOf("temperature_2m_max", "temperature_2m_min", "precipitation_sum", "sunshine_duration").map { daily.numbers(it) }
             return times.indices.groupBy { times[it].substring(5, 7).toInt() }.toSortedMap().mapNotNull { (month, days) ->

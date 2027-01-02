@@ -54,5 +54,5 @@ object M3u {
         return items.mapValues { (kind, list) -> RawCatalog(categories[kind].orEmpty().map { Category(it, it) }, list) }
     }
 
-    private fun notAPlaylist() = SourceException("Bu adreste kanal listesi bulunamadı.")
+    private fun notAPlaylist() = SourceException(tr("Bu adreste kanal listesi bulunamadı."))
 }

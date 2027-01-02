@@ -1,7 +1,7 @@
 package com.olcayaksoy01.olcstream.core
 
 /** Film ve dizi türü. Yalnızca hesabın verdiği tür veya kategori adından okunur, tahmin edilmez. */
-enum class Genre(val title: String, private vararg val stems: String) {
+enum class Genre(val turkish: String, private vararg val stems: String) {
     Horror("Korku", "korku", "horror"),
     Thriller("Gerilim", "gerilim", "thriller"),
     Action("Aksiyon", "aksiyon", "action"),
@@ -20,6 +20,9 @@ enum class Genre(val title: String, private vararg val stems: String) {
     History("Tarih", "tarih", "history"),
     Documentary("Belgesel", "belgesel", "documentary"),
     Music("Müzik", "muzik", "music");
+
+    /** [turkish] iPhone yedeğindeki addır, ekranda bu görünür. */
+    val title get() = tr(turkish)
 
     companion object {
         /** Kısa kökler başka kelimelerle karışmasın diye tam kelime aranır ("war" ile "warner"). */

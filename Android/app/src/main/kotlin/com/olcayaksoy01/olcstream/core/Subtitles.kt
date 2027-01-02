@@ -68,5 +68,5 @@ class SubtitleDirectory(private val fetcher: Fetcher = Http) {
     }
 
     suspend fun load(option: SubtitleOption): List<Cue> =
-        SubtitleFile.read(fetcher.fetch(option.url, InputStream::readBytes)).ifEmpty { throw SourceException("Altyazı okunamadı. Başka birini dene.") }
+        SubtitleFile.read(fetcher.fetch(option.url, InputStream::readBytes)).ifEmpty { throw SourceException(tr("Altyazı okunamadı. Başka birini dene.")) }
 }

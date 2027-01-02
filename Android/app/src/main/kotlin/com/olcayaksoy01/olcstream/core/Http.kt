@@ -82,12 +82,12 @@ object Http : Fetcher {
                 if (body != null || method != null) method(method ?: "POST", body?.toRequestBody("application/json".toMediaType()) ?: if (method == "GET" || method == "HEAD") null else ByteArray(0).toRequestBody())
             }.build()
         } catch (_: IllegalArgumentException) {
-            throw SourceException("Adres geçersiz.")
+            throw SourceException(tr("Adres geçersiz."))
         }
         try {
             client.newCall(request).execute().use { response ->
-                if (response.code == 401 || response.code == 403) throw SourceException("Sunucu girişi kabul etmedi (${response.code}). Kullanıcı adı ve parolayı kontrol et.")
-                if (!response.isSuccessful) throw SourceException("Sunucu hata verdi (${response.code}).")
+                if (response.code == 401 || response.code == 403) throw SourceException(tr("Sunucu girişi kabul etmedi ({1}). Kullanıcı adı ve parolayı kontrol et.", response.code))
+                if (!response.isSuccessful) throw SourceException(tr("Sunucu hata verdi ({1}).", response.code))
                 val folder = Pace.folder?.takeIf { isQuiet } ?: return@use read(response.body.byteStream())
                 val file = java.io.File.createTempFile("liste", null, folder)
                 try {
@@ -96,12 +96,12 @@ object Http : Fetcher {
                 } finally { file.delete() }
             }
         } catch (_: SSLException) {
-            throw SourceException("Güvenli bağlantı kurulamadı. Adresin başına http:// yazarak dene.")
+            throw SourceException(tr("Güvenli bağlantı kurulamadı. Adresin başına http:// yazarak dene."))
         } catch (error: java.io.InterruptedIOException) {
             if (Thread.interrupted()) throw InterruptedException()
-            throw SourceException("Sunucu zamanında yanıt vermedi.")
+            throw SourceException(tr("Sunucu zamanında yanıt vermedi."))
         } catch (_: IOException) {
-            throw SourceException("Sunucuya ulaşılamadı. Adresi ve internet bağlantını kontrol et.")
+            throw SourceException(tr("Sunucuya ulaşılamadı. Adresi ve internet bağlantını kontrol et."))
         }
     } } }
 }

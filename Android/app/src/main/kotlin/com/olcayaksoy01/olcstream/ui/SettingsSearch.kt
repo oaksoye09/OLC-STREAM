@@ -1,5 +1,9 @@
 package com.olcayaksoy01.olcstream.ui
 
+import com.olcayaksoy01.olcstream.core.AppLanguage
+
+import com.olcayaksoy01.olcstream.core.tr
+
 import com.olcayaksoy01.olcstream.core.searchKey
 
 /** Aranabilen bir ayar sayfası ve içindeki ayarlar. */
@@ -8,32 +12,33 @@ class SettingsEntry(val title: String, val page: Page, private val onTv: Boolean
 }
 
 private val settingsEntries = listOf(
-    SettingsEntry("Hesaplar", Page.Accounts, null, "Hesap ekle", "IPTV karşılaştırması", "Listeleri yenile", "Yayın akışını (EPG) yenile", "Şimdi güncelle", "Hesap girişinde kategori sor", "DNS sunucusu"),
-    SettingsEntry("Kategoriler", Page.Categories, null, "Kategori gizle", "Kategori sırası"),
-    SettingsEntry("Profiller", Page.Profiles, null, "Profil ekle", "Açılışta profil sor"),
-    SettingsEntry("Çocuk modu", Page.ChildSettings, null, "Ebeveyn şifresi", "Günlük süre sınırı", "Kategori kilidi"),
-    SettingsEntry("Eklentiler", Page.Addons, null, "Eklenti ekle"),
-    SettingsEntry("Oynatıcı", Page.Players, null, "ExoPlayer", "VLC", "mpv", "Film ve dizileri şununla aç", "Just Player"),
+    SettingsEntry(tr("Hesaplar"), Page.Accounts, null, tr("Hesap ekle"), tr("IPTV karşılaştırması"), tr("Listeleri yenile"), tr("Yayın akışını (EPG) yenile"), tr("Şimdi güncelle"), tr("Hesap girişinde kategori sor"), tr("DNS sunucusu")),
+    SettingsEntry(tr("Kategoriler"), Page.Categories, null, tr("Kategori gizle"), tr("Kategori sırası")),
+    SettingsEntry(tr("Profiller"), Page.Profiles, null, tr("Profil ekle"), tr("Açılışta profil sor")),
+    SettingsEntry(tr("Çocuk modu"), Page.ChildSettings, null, tr("Ebeveyn şifresi"), tr("Günlük süre sınırı"), tr("Kategori kilidi")),
+    SettingsEntry(tr("Eklentiler"), Page.Addons, null, tr("Eklenti ekle")),
+    SettingsEntry(tr("Oynatıcı"), Page.Players, null, "ExoPlayer", "VLC", "mpv", tr("Film ve dizileri şununla aç"), "Just Player"),
     SettingsEntry(
-        "Oynatma ve Canlı TV", Page.PlayerSettings, null, "Olc Enhance görüntü iyileştirme", "Küçük pencere (PiP)", "Ekran kilitliyken ses", "Oynatıcı düğmeleri", "Jeneriği / özeti atla düğmesi", "Sonraki bölüm",
-        "Atlama süresi", "Oynatıcıyı yatay başlat", "Ses dili", "Sessizde otomatik altyazı", "Türler menüsü", "Film bilgi barı", "Yayın akışı adresleri", "User-Agent", "Canlı TV açılışı", "Kanalı kendiliğinden başlat",
-        "Ön izleme", "Ön izlemelerin sesi", "Başlangıç tamponu (buffer)", "Temiz kanal açılışı", "Canlı yayın akış formatı", "Açılış animasyonu"),
-    SettingsEntry("Saat ve hava durumu", Page.WeatherSettings, null, "Saati göster", "Tarihi göster", "Hava durumunu göster", "İzlerken yeri", "Hava kaynağı", "Hava anahtarları", "Bağlantı bilgisini göster", "Bağlantı bilgisi konumu"),
-    SettingsEntry("Altyazı", Page.Subtitles, null, "Yazı boyutu", "Yazı rengi", "Yazı tipi", "Harf kenarı", "Konum", "Altyazıyı sesli oku", "Arama dili"),
-    SettingsEntry("Film bilgisi", Page.TitleSettings, null, "TMDB anahtarı"),
-    SettingsEntry("Listeler", Page.Lists, null, "Favorileri sırala", "Sporlar ve ligler", "Başlıkları sadeleştir", "Silinecek kelimeler"),
-    SettingsEntry("Trakt", Page.Trakt, null, "Trakt hesabı", "İzleme geçmişi eşitleme"),
-    SettingsEntry("Görünüm", Page.Appearance, null, "Arayüz", "Yeni", "Klasik", "Tema", "Arka plan rengi", "Ekran tasarımı", "Ana sayfa tasarımı", "Gece modu", "Yazı stili", "Yazı boyutu", "Afiş boyutu", "Dizi bölümleri", "Menü rengi"),
-    SettingsEntry("Ana sayfa", Page.HomeRows, null, "Sade ana sayfa", "Ana sayfa satırları", "Ana sayfaya kategori ekle", "Hesap durumu"),
-    SettingsEntry("Sekmeler", Page.Tabs, null, "Sekme çubuğu", "Sekme ekle", "Keşfet sekmesi", "Sekme sırası"),
-    SettingsEntry("Uygulama simgesi", Page.Icons, null, "Simge değişimi", "Otomatik simge"),
-    SettingsEntry("Simge menüsü", Page.IconMenuPage, false, "Simgeye basılı tutunca çıkan menü"),
-    SettingsEntry("Bildirimler", Page.Alerts, null, "Yaklaşan yağmur ve kar", "Şiddetli hava uyarıları", "Dizilerin yeni bölümleri", "Yeni eklenen filmler", "Maç bildirimleri"),
-    SettingsEntry("Erişilebilirlik", Page.Accessibility, null, "TalkBack", "Oynatıcı düğmeleri kalsın"),
-    SettingsEntry("Televizyon ve ekran koruyucu", Page.Television, true, "Ekran koruyucuyu şimdi aç", "Ekran koruyucunun resimleri"),
-    SettingsEntry("Widget'lar", Page.Widgets, false, "Widget ekle"),
-    SettingsEntry("Yedekle ve geri yükle", Page.Backup, null, "Yedek al", "Otomatik yedek", "Yedekten dön"),
-    SettingsEntry("Hakkında", Page.About, null, "Sürüm"))
+        tr("Oynatma ve Canlı TV"), Page.PlayerSettings, null, tr("Olc Enhance görüntü iyileştirme"), tr("Küçük pencere (PiP)"), tr("Ekran kilitliyken ses"), tr("Oynatıcı düğmeleri"), tr("Jeneriği / özeti atla düğmesi"), tr("Sonraki bölüm"),
+        tr("Atlama süresi"), tr("Oynatıcıyı yatay başlat"), tr("Ses dili"), tr("Sessizde otomatik altyazı"), tr("Türler menüsü"), tr("Film bilgi barı"), tr("Yayın akışı adresleri"), "User-Agent", tr("Canlı TV açılışı"), tr("Kanalı kendiliğinden başlat"),
+        tr("Ön izleme"), tr("Ön izlemelerin sesi"), tr("Başlangıç tamponu (buffer)"), tr("Temiz kanal açılışı"), tr("Canlı yayın akış formatı"), tr("Açılış animasyonu")),
+    SettingsEntry(tr("Saat ve hava durumu"), Page.WeatherSettings, null, tr("Saati göster"), tr("Tarihi göster"), tr("Hava durumunu göster"), tr("İzlerken yeri"), tr("Hava kaynağı"), tr("Hava anahtarları"), tr("Bağlantı bilgisini göster"), tr("Bağlantı bilgisi konumu")),
+    SettingsEntry(tr("Altyazı"), Page.Subtitles, null, tr("Yazı boyutu"), tr("Yazı rengi"), tr("Yazı tipi"), tr("Harf kenarı"), tr("Konum"), tr("Altyazıyı sesli oku"), tr("Arama dili")),
+    SettingsEntry(tr("Film bilgisi"), Page.TitleSettings, null, tr("TMDB anahtarı")),
+    SettingsEntry(tr("Listeler"), Page.Lists, null, tr("Favorileri sırala"), tr("Sporlar ve ligler"), tr("Başlıkları sadeleştir"), tr("Silinecek kelimeler")),
+    SettingsEntry("Trakt", Page.Trakt, null, tr("Trakt hesabı"), tr("İzleme geçmişi eşitleme")),
+    SettingsEntry(tr("Dil"), Page.Language, null, "Language", *AppLanguage.entries.map { it.title }.toTypedArray()),
+    SettingsEntry(tr("Görünüm"), Page.Appearance, null, tr("Arayüz"), tr("Yeni"), tr("Klasik"), tr("Tema"), tr("Arka plan rengi"), tr("Ekran tasarımı"), tr("Ana sayfa tasarımı"), tr("Gece modu"), tr("Yazı stili"), tr("Yazı boyutu"), tr("Afiş boyutu"), tr("Dizi bölümleri"), tr("Menü rengi")),
+    SettingsEntry(tr("Ana sayfa"), Page.HomeRows, null, tr("Sade ana sayfa"), tr("Ana sayfa satırları"), tr("Ana sayfaya kategori ekle"), tr("Hesap durumu")),
+    SettingsEntry(tr("Sekmeler"), Page.Tabs, null, tr("Sekme çubuğu"), tr("Sekme ekle"), tr("Keşfet sekmesi"), tr("Sekme sırası")),
+    SettingsEntry(tr("Uygulama simgesi"), Page.Icons, null, tr("Simge değişimi"), tr("Otomatik simge")),
+    SettingsEntry(tr("Simge menüsü"), Page.IconMenuPage, false, tr("Simgeye basılı tutunca çıkan menü")),
+    SettingsEntry(tr("Bildirimler"), Page.Alerts, null, tr("Yaklaşan yağmur ve kar"), tr("Şiddetli hava uyarıları"), tr("Dizilerin yeni bölümleri"), tr("Yeni eklenen filmler"), tr("Maç bildirimleri")),
+    SettingsEntry(tr("Erişilebilirlik"), Page.Accessibility, null, "TalkBack", tr("Oynatıcı düğmeleri kalsın")),
+    SettingsEntry(tr("Televizyon ve ekran koruyucu"), Page.Television, true, tr("Ekran koruyucuyu şimdi aç"), tr("Ekran koruyucunun resimleri")),
+    SettingsEntry(tr("Widget'lar"), Page.Widgets, false, tr("Widget ekle")),
+    SettingsEntry(tr("Yedekle ve geri yükle"), Page.Backup, null, tr("Yedek al"), tr("Otomatik yedek"), tr("Yedekten dön")),
+    SettingsEntry(tr("Hakkında"), Page.About, null, tr("Sürüm")))
 
 /** Yazılan sözlerin hepsini adında ya da bir ayarında taşıyan sayfalar, uyan ayarlarıyla. */
 fun foundSettings(query: String, isTv: Boolean): List<Pair<SettingsEntry, List<String>>> {

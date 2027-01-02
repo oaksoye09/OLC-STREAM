@@ -5,7 +5,7 @@ object Recents {
     /** Saat olarak seçenekler, iPhone'dakiyle aynı. En çok iki gün. */
     val hours = listOf(OFF, 1, 3, 6, 12, 24, 48)
     const val OFF = 0
-    fun title(hours: Int) = if (hours == OFF) "Kapalı" else if (hours < 24) "$hours saat sonra" else "${hours / 24} gün sonra"
+    fun title(hours: Int) = if (hours == OFF) tr("Kapalı") else if (hours < 24) tr("{1} saat sonra", hours) else tr("{1} gün sonra", hours / 24)
 
     /** Süresi dolmamış kanallar ve zamanları. Zamanı bilinmeyen ve şu an izlenen kanal `now` anında izlenmiş sayılır. */
     fun kept(channels: List<MediaItem>, times: Map<String, Long>, hours: Int, now: Long, playing: String? = null): Pair<List<MediaItem>, Map<String, Long>> {

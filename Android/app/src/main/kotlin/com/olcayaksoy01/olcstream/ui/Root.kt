@@ -1,4 +1,6 @@
 package com.olcayaksoy01.olcstream.ui
+
+import com.olcayaksoy01.olcstream.core.tr
 import android.Manifest
 import android.app.Activity
 import android.content.pm.ActivityInfo
@@ -196,7 +198,7 @@ fun Root(app: OlcStreamApp, navigator: Navigator, isInWindow: Boolean, openWindo
                     }
                     if (isSimple && !isTv && !isFull && !child.isOn && navigator.tab != Tab.Home && navigator.page == null) Box(
                         Modifier.align(Alignment.BottomStart).padding(16.dp).size(52.dp).background(MaterialTheme.colorScheme.primary, CircleShape).tap(CircleShape) { navigator.open(Tab.Home) }, Alignment.Center) {
-                        Icon(Tab.Home.icon, "Ana sayfa", tint = MaterialTheme.colorScheme.onPrimary)
+                        Icon(Tab.Home.icon, tr("Ana sayfa"), tint = MaterialTheme.colorScheme.onPrimary)
                     }
                 }
                 if (!isFull && !child.isOn && radio.station != null) RadioBar(app, radio, endsAtBottom = isWide)
@@ -317,6 +319,7 @@ private fun Content(app: OlcStreamApp, navigator: Navigator, holder: SaveableSta
             Page.Profiles -> ProfilesScreen(app, navigator)
             is Page.ProfileEdit -> ProfileEditScreen(app, navigator, page.profile)
             Page.Appearance -> AppearanceScreen(app, navigator)
+            Page.Language -> LanguageScreen(app, navigator)
             Page.Icons -> IconsScreen(app, navigator)
             Page.IconMenuPage -> IconMenuScreen(app, navigator)
             Page.SceneryKeys -> SceneryKeysScreen(app, navigator)
@@ -396,7 +399,7 @@ private fun OpenLink(app: OlcStreamApp, navigator: Navigator) {
             "radar" -> { navigator.pages.clear(); navigator.open(Page.Radar) }
             "ay" -> { navigator.pages.clear(); navigator.open(Page.Moon) }
             "spor" -> { navigator.pages.clear(); navigator.open(Page.Sports) }
-            "yeni" -> { navigator.pages.clear(); navigator.open(Page.Shelf(MediaKind.Movie, ShelfKind.Newest, "", "Yeni eklenenler")) }
+            "yeni" -> { navigator.pages.clear(); navigator.open(Page.Shelf(MediaKind.Movie, ShelfKind.Newest, "", tr("Yeni eklenenler"))) }
             "kitaplik" -> { navigator.pages.clear(); navigator.open(Page.Saved) }
             "takip" -> { navigator.pages.clear(); navigator.open(Page.Followed) }
             "oneri" -> { navigator.pages.clear(); navigator.open(Page.Discover(DiscoverPlace.Suggestions)) }

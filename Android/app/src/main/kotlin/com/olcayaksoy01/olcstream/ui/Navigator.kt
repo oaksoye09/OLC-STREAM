@@ -1,4 +1,6 @@
 package com.olcayaksoy01.olcstream.ui
+
+import com.olcayaksoy01.olcstream.core.tr
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Explore
 import androidx.compose.material.icons.outlined.Home
@@ -29,9 +31,9 @@ import com.olcayaksoy01.olcstream.core.WebVideoList
 import com.olcayaksoy01.olcstream.player.Playback
 
 enum class Tab(val title: String, val icon: ImageVector) {
-    Home("Ana sayfa", Icons.Outlined.Home), Live("Canlı", Icons.Outlined.Tv), Movie("Film", Icons.Outlined.Theaters),
-    Series("Dizi", Icons.Outlined.VideoLibrary), Discover("Keşfet", Icons.Outlined.Explore), Radio("Radyo", Icons.Outlined.Radio),
-    Cameras("Kamera", Icons.Outlined.Videocam), Sports("Spor", Icons.Outlined.SportsSoccer);
+    Home(tr("Ana sayfa"), Icons.Outlined.Home), Live(tr("Canlı"), Icons.Outlined.Tv), Movie(tr("Film"), Icons.Outlined.Theaters),
+    Series(tr("Dizi"), Icons.Outlined.VideoLibrary), Discover(tr("Keşfet"), Icons.Outlined.Explore), Radio(tr("Radyo"), Icons.Outlined.Radio),
+    Cameras(tr("Kamera"), Icons.Outlined.Videocam), Sports(tr("Spor"), Icons.Outlined.SportsSoccer);
 
     companion object {
         const val MOST = 8
@@ -120,6 +122,7 @@ sealed interface Page {
     data class ProfileEdit(val profile: Profile) : Page
     data object Backup : Page
     data object Appearance : Page
+    data object Language : Page
     data object Icons : Page
     data object IconMenuPage : Page
     data object SceneryKeys : Page
@@ -128,8 +131,8 @@ sealed interface Page {
 }
 
 enum class DiscoverPlace(val title: String) {
-    Films("Ücretsiz filmler"), Channels("Ücretsiz canlı TV"), Broadcasts("YouTube canlı yayınları"), Official("Resmî YouTube kanalları"), Cameras("Kameralar"),
-    Suggestions("Ne izlesem?"), Apps("Uygulamalarım"),
+    Films(tr("Ücretsiz filmler")), Channels(tr("Ücretsiz canlı TV")), Broadcasts(tr("YouTube canlı yayınları")), Official(tr("Resmî YouTube kanalları")), Cameras(tr("Kameralar")),
+    Suggestions(tr("Ne izlesem?")), Apps(tr("Uygulamalarım")),
 }
 
 enum class ShelfKind { Genre, Category, Newest, Favorites, History }
@@ -144,6 +147,32 @@ class Navigator(private val playback: Playback) {
     fun restore(name: String?) {
         tab = Tab.entries.firstOrNull { it.name == name && it != Tab.Live } ?: return
         hasStarted = true
+    }
+
+    /** YouTube'un uygulaması açılırken kalınan yer. Televizyonun belleği yetmeyince sistem Olc Stream'i kapatır, yeniden açılınca buraya dönülür. */
+    fun savedPlace(): String {
+        val format = com.olcayaksoy01.olcstream.core.lenientJson
+        return (listOf(tab.name) + pages.mapNotNull { page ->
+            when (page) {
+                is Page.Discover -> "kesfet:${page.place.name}"
+                is Page.Province -> "il:${page.name}"
+                is Page.Videos -> "liste:" + format.encodeToString(WebVideoList.serializer(), page.list)
+                else -> null
+            }
+        }).joinToString("\n")
+    }
+
+    fun openSaved(place: String) {
+        val lines = place.split('\n')
+        restore(lines.first())
+        for (line in lines.drop(1)) {
+            val value = line.substringAfter(':')
+            when (line.substringBefore(':')) {
+                "kesfet" -> DiscoverPlace.entries.firstOrNull { it.name == value }?.let { pages += Page.Discover(it) }
+                "il" -> pages += Page.Province(value)
+                "liste" -> try { pages += Page.Videos(com.olcayaksoy01.olcstream.core.lenientJson.decodeFromString(WebVideoList.serializer(), value)) } catch (_: kotlinx.serialization.SerializationException) { }
+            }
+        }
     }
 
     /** Açılış seçimi bir kez uygulanır. */

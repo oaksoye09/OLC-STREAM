@@ -1,4 +1,6 @@
 package com.olcayaksoy01.olcstream.ui
+
+import com.olcayaksoy01.olcstream.core.tr
 import android.content.ActivityNotFoundException
 import android.widget.FrameLayout
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -88,11 +90,11 @@ fun ScreensScreen(app: OlcStreamApp, navigator: Navigator) {
         onStopOrDispose { val channels = screens.cells.map { it.state.value.channel }; screens.close(); channels.forEachIndexed { index, channel -> screens.cells[index].keep(channel) } }
     }
     Column(Modifier.fillMaxSize()) {
-        TopBar("Çoklu ekran", navigator::back) {
+        TopBar(tr("Çoklu ekran"), navigator::back) {
             for (number in listOf(2, 4)) FilterChip(count == number, {
                 app.library.updateOptions { it.copy(screens = number) }
                 if (number == 2) { screens.cells.drop(2).forEach { it.close() }; if (active > 1) screens.select(0) }
-            }, { Text("$number kanal") }, Modifier.padding(end = 8.dp).tvFocus(ChipShape))
+            }, { Text(tr("{1} kanal", number)) }, Modifier.padding(end = 8.dp).tvFocus(ChipShape))
         }
         val columns = if (count == 4 || LocalConfiguration.current.screenWidthDp >= 600) 2 else 1
         Column(Modifier.fillMaxSize(), Arrangement.spacedBy(3.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
@@ -120,13 +122,13 @@ private fun ScreenCell(cell: Screens.Cell, isActive: Boolean, modifier: Modifier
             LaunchedEffect(state.status == Status.Playing) { if (state.status == Status.Playing) cell.leaveNotice(stills) { container?.picture() } }
         }
         when {
-            state.channel == null -> Column(horizontalAlignment = Alignment.CenterHorizontally) { Icon(Icons.Rounded.AddCircle, null, tint = Color.White); Text("Kanal seç", color = Color.White) }
+            state.channel == null -> Column(horizontalAlignment = Alignment.CenterHorizontally) { Icon(Icons.Rounded.AddCircle, null, tint = Color.White); Text(tr("Kanal seç"), color = Color.White) }
             state.status == Status.Loading -> CircularProgressIndicator(color = Color.White)
-            state.status == Status.Failed -> Text("Kanal açılamadı", color = Color.White)
+            state.status == Status.Failed -> Text(tr("Kanal açılamadı"), color = Color.White)
         }
         state.channel?.let { channel ->
             Row(Modifier.align(Alignment.TopStart).fillMaxWidth().background(Color.Black.copy(alpha = 0.45f)).padding(horizontal = 8.dp, vertical = 4.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
-                Icon(if (isActive) Icons.AutoMirrored.Rounded.VolumeUp else Icons.AutoMirrored.Rounded.VolumeOff, if (isActive) "Sesi açık" else "Sesi kapalı", Modifier.size(16.dp), tint = Color.White)
+                Icon(if (isActive) Icons.AutoMirrored.Rounded.VolumeUp else Icons.AutoMirrored.Rounded.VolumeOff, if (isActive) tr("Sesi açık") else tr("Sesi kapalı"), Modifier.size(16.dp), tint = Color.White)
                 Text(channel.shownName, color = Color.White, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
@@ -146,9 +148,9 @@ private fun ChannelPicker(app: OlcStreamApp, onClose: () -> Unit, remove: (() ->
         val focus = remember { PageFocus() }
         CompositionLocalProvider(LocalPageFocus provides focus) {
             Column(Modifier.padding(horizontal = 16.dp)) {
-                Field(query, { query = it }, "Kanal ara") { }
+                Field(query, { query = it }, tr("Kanal ara")) { }
                 LazyColumn(contentPadding = PaddingValues(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    if (remove != null) item("kapat") { FramedCard(onClick = remove) { Text("Bu ekranı kapat") } }
+                    if (remove != null) item("kapat") { FramedCard(onClick = remove) { Text(tr("Bu ekranı kapat")) } }
                     items(shown, key = { it.id }) { channel -> FramedCard(onClick = { pick(channel) }, first = channel.id == shown.first().id) { ChannelLogo(channel.artwork, channel.shownName); Text(channel.shownName, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis) } }
                 }
             }
@@ -163,25 +165,25 @@ fun SavedScreen(app: OlcStreamApp, navigator: Navigator) {
     var progress by remember { mutableStateOf<Map<String, Float?>>(emptyMap()) }
     var removing by remember { mutableStateOf<SavedVideo?>(null) }
     LaunchedEffect(videos) { while (true) { progress = app.downloads.progress(); delay(1_500) } }
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) app.downloads.add(uri, uri.lastPathSegment?.substringAfterLast('/')?.substringAfterLast(':') ?: "Video") }
-    SettingsPage("Videolarım", navigator) {
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) app.downloads.add(uri, uri.lastPathSegment?.substringAfterLast('/')?.substringAfterLast(':') ?: tr("Video")) }
+    SettingsPage(tr("Videolarım"), navigator) {
         for (video in videos) {
             val done = progress[video.id]
             FramedCard(onLongClick = { removing = video }, onClick = { if (done == 1f) app.playback.playFree(video.title, video.address, isLive = false) else removing = video }, first = video === videos.first()) {
                 Artwork(video.artwork, video.title, Modifier.width(54.dp).aspectRatio(2 / 3f), shape = CardShape)
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(video.title, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    Hint(listOfNotNull(video.detail, if (video.id in progress && done == null) "İndirilemedi" else if (done != null && done < 1f) "İndiriliyor, %${(done * 100).toInt()}" else null).joinToString("  ·  "))
+                    Hint(listOfNotNull(video.detail, if (video.id in progress && done == null) tr("İndirilemedi") else if (done != null && done < 1f) tr("İndiriliyor, %{1}", (done * 100).toInt()) else null).joinToString("  ·  "))
                     if (done != null && done < 1f) LinearProgressIndicator({ done }, Modifier.fillMaxWidth(), drawStopIndicator = {})
                 }
             }
         }
         HistoryChoices(app, MediaKind.entries)
-        CountRow("Cihazdan video ekle", null, first = videos.isEmpty()) { try { picker.launch(arrayOf("video/*")) } catch (_: ActivityNotFoundException) { } }
-        Hint("Kendi Jellyfin, Emby veya Plex sunucundaki film ve bölümleri sayfalarındaki İndir düğmesiyle indirebilirsin. Silmek için videoya basılı tut.")
+        CountRow(tr("Cihazdan video ekle"), null, first = videos.isEmpty()) { try { picker.launch(arrayOf("video/*")) } catch (_: ActivityNotFoundException) { } }
+        Hint(tr("Kendi Jellyfin, Emby veya Plex sunucundaki film ve bölümleri sayfalarındaki İndir düğmesiyle indirebilirsin. Silmek için videoya basılı tut."))
     }
     removing?.let { video ->
-        AlertDialog({ removing = null }, title = { Text("${video.title} silinsin mi?") }, confirmButton = { TextButton({ app.downloads.remove(video); removing = null }) { Text("Sil") } }, dismissButton = { TextButton({ removing = null }) { Text("Vazgeç") } })
+        AlertDialog({ removing = null }, title = { Text(tr("{1} silinsin mi?", video.title)) }, confirmButton = { TextButton({ app.downloads.remove(video); removing = null }) { Text(tr("Sil")) } }, dismissButton = { TextButton({ removing = null }) { Text(tr("Vazgeç")) } })
     }
 }
 
@@ -196,12 +198,12 @@ fun DownloadButton(app: OlcStreamApp, navigator: Navigator, item: MediaItem, sea
     val isSeries = item.kind == MediaKind.Series
     if (isSeries && season == null) return
     val isSaved = remember(videos) { !isSeries && app.downloads.find(item, null) != null }
-    OutlinedButton({ if (isSaved) navigator.open(Page.Saved) else if (isSeries) chooses = true else start(null) }, Modifier.fillMaxWidth().tvFocus(CircleShape)) { Text(if (isSaved) "Videolarım'da" else if (isSeries) "Bölüm indir" else "İndir") }
+    OutlinedButton({ if (isSaved) navigator.open(Page.Saved) else if (isSeries) chooses = true else start(null) }, Modifier.fillMaxWidth().tvFocus(CircleShape)) { Text(if (isSaved) tr("Videolarım'da") else if (isSeries) tr("Bölüm indir") else tr("İndir")) }
     problem?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-    if (chooses && season != null) AlertDialog({ chooses = false }, title = { Text("${season.number}. sezon") }, confirmButton = { TextButton({ chooses = false; navigator.open(Page.Saved) }) { Text("Videolarım") } }, text = {
+    if (chooses && season != null) AlertDialog({ chooses = false }, title = { Text(tr("{1}. sezon", season.number)) }, confirmButton = { TextButton({ chooses = false; navigator.open(Page.Saved) }) { Text(tr("Videolarım")) } }, text = {
         LazyColumn { items(season.episodes, key = { it.id }) { episode ->
             val has = remember(videos) { app.downloads.find(item, episode) != null }
-            TextButton({ start(episode) }, enabled = !has) { Text("${episode.number}. ${episode.title}" + if (has) "  (indirildi)" else "") }
+            TextButton({ start(episode) }, enabled = !has) { Text("${episode.number}. ${episode.title}" + if (has) tr("  (indirildi)") else "") }
         } }
     })
 }
@@ -212,8 +214,8 @@ fun CastOptions(app: OlcStreamApp, onClose: () -> Unit) {
     val targets by cast.targets.collectAsStateWithLifecycle()
     val target by app.playback.target.collectAsStateWithLifecycle()
     DisposableEffect(Unit) { cast.search(); onDispose { if (app.playback.target.value == null) cast.stop() } }
-    Option("Bu cihazda", target == null) { app.playback.sendTo(null); onClose() }
+    Option(tr("Bu cihazda"), target == null) { app.playback.sendTo(null); onClose() }
     for (item in targets) Option(item.displayName ?: item.name, item.name == target?.name) { app.playback.sendTo(item); onClose() }
-    if (targets.isEmpty()) Row(Modifier.padding(8.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) { CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp); Text("Televizyon aranıyor") }
-    Hint("Chromecast'i olan televizyonlar görünür. Telefon ve televizyon aynı Wi-Fi'de olmalı.")
+    if (targets.isEmpty()) Row(Modifier.padding(8.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) { CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp); Text(tr("Televizyon aranıyor")) }
+    Hint(tr("Chromecast'i olan televizyonlar görünür. Telefon ve televizyon aynı Wi-Fi'de olmalı."))
 }

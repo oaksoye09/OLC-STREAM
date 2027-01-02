@@ -14,9 +14,9 @@ data class Scene(val address: String, val title: String, val credit: String, val
 
 /** Resimlerin geldiği yerler. Hepsi ücretsizdir; `keyPage` olanlar kullanıcının kendi üyeliğinden aldığı anahtarı ister. */
 enum class ScenerySource(val title: String, val keyPage: String? = null) {
-    Landscapes("Dünyadan manzaralar"), Turkey("Türkiye"), Cities("Şehirler"), Animals("Hayvanlar"), Birds("Kuşlar"), Flowers("Çiçekler"), Underwater("Deniz altı"),
-    Bing("Bing günün resimleri"), Picsum("Unsplash seçmeleri"), Space("Uzay (NASA)"), Paintings("Cleveland Müzesi tabloları"), Chicago("Chicago Sanat Enstitüsü tabloları"),
-    Unsplash("Unsplash, her gün yeni", "unsplash.com/oauth/applications"), Pexels("Pexels", "pexels.com/api/key"), Pixabay("Pixabay", "pixabay.com/api/docs");
+    Landscapes(tr("Dünyadan manzaralar")), Turkey(tr("Türkiye")), Cities(tr("Şehirler")), Animals(tr("Hayvanlar")), Birds(tr("Kuşlar")), Flowers(tr("Çiçekler")), Underwater(tr("Deniz altı")),
+    Bing(tr("Bing günün resimleri")), Picsum(tr("Unsplash seçmeleri")), Space(tr("Uzay (NASA)")), Paintings(tr("Cleveland Müzesi tabloları")), Chicago(tr("Chicago Sanat Enstitüsü tabloları")),
+    Unsplash(tr("Unsplash, her gün yeni"), "unsplash.com/oauth/applications"), Pexels("Pexels", "pexels.com/api/key"), Pixabay("Pixabay", "pixabay.com/api/docs");
 
     /** O günün resimleri. Gün değişince başka resimler gelir. */
     suspend fun scenes(fetcher: Fetcher, day: Long, key: String = ""): List<Scene> {

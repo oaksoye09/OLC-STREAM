@@ -1,4 +1,6 @@
 package com.olcayaksoy01.olcstream.ui
+
+import com.olcayaksoy01.olcstream.core.tr
 import android.widget.FrameLayout
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -88,7 +90,8 @@ fun MixCards(app: OlcStreamApp, section: CardSection, title: String, items: List
     val options by app.library.options.collectAsStateWithLifecycle()
     val preview by app.preview.state.collectAsStateWithLifecycle()
     // Sıra sayfada kalındıkça değişmez, yoksa kart göz önünde yer değiştirir.
-    val cards = remember(items.map { it.id }) { app.preview.fresh(items).take(20) }
+    val isShuffled = options.isShuffled(section, isTv = false)
+    val cards = remember(items.map { it.id }, isShuffled) { app.preview.fresh(if (isShuffled) items.shuffled() else items).take(20) }
     if (cards.isEmpty()) return
     val pager = rememberPagerState { cards.size }
     var isHeld by rememberSaveable { mutableStateOf(false) }
@@ -110,9 +113,10 @@ fun MixCards(app: OlcStreamApp, section: CardSection, title: String, items: List
     Column {
         Row(Modifier.padding(end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.weight(1f)) { ShelfTitle(title, onMore) }
-            if (options.previews) BarButton(if (options.hasSound(section)) Icons.AutoMirrored.Rounded.VolumeUp else Icons.AutoMirrored.Rounded.VolumeOff, if (options.hasSound(section)) "Ön izlemenin sesini kapat" else "Ön izlemenin sesini aç") { app.library.updateOptions { it.withSound(section, !it.hasSound(section)) } }
+            if (options.previews) BarButton(if (options.hasSound(section)) Icons.AutoMirrored.Rounded.VolumeUp else Icons.AutoMirrored.Rounded.VolumeOff, if (options.hasSound(section)) tr("Ön izlemenin sesini kapat") else tr("Ön izlemenin sesini aç")) { app.library.updateOptions { it.withSound(section, !it.hasSound(section)) } }
+            ShuffleButton(app, section)
             PaceButton(app, section)
-            BarButton(if (isHeld) Icons.Rounded.PlayArrow else Icons.Rounded.Pause, if (isHeld) "Geçişi sürdür" else "Geçişi durdur") { isHeld = !isHeld }
+            BarButton(if (isHeld) Icons.Rounded.PlayArrow else Icons.Rounded.Pause, if (isHeld) tr("Geçişi sürdür") else tr("Geçişi durdur")) { isHeld = !isHeld }
         }
         HorizontalPager(pager, contentPadding = PaddingValues(horizontal = 16.dp), pageSpacing = 12.dp, key = { cards[it].id }) { page ->
             val item = cards[page]
@@ -123,8 +127,10 @@ fun MixCards(app: OlcStreamApp, section: CardSection, title: String, items: List
 
 /** Televizyondaki büyük kartlar. Üstünde durulan kart, kumanda menüdeyken sıradaki kart oynar. Aynı anda yalnızca biri açılır. */
 @Composable
-fun WideCards(app: OlcStreamApp, section: CardSection, title: String, items: List<MediaItem>, onMore: (() -> Unit)?, first: Boolean, onOpen: (MediaItem) -> Unit) {
+fun WideCards(app: OlcStreamApp, section: CardSection, title: String, all: List<MediaItem>, onMore: (() -> Unit)?, first: Boolean, onOpen: (MediaItem) -> Unit) {
     val options by app.library.options.collectAsStateWithLifecycle()
+    val isShuffled = options.isShuffled(section, isTv = true)
+    val items = remember(all, isShuffled) { if (isShuffled) all.shuffled() else all }
     val preview by app.preview.state.collectAsStateWithLifecycle()
     val menu = LocalMenuFocus.current
     val row = rememberLazyListState()
@@ -151,7 +157,7 @@ fun WideCards(app: OlcStreamApp, section: CardSection, title: String, items: Lis
         if (holds) runCatching { places.getValue(items[next].id).requestFocus() } else turn = next
     }
     Column {
-        ShelfHeader(title, onMore) { PaceButton(app, section) }
+        ShelfHeader(title, onMore) { ShuffleButton(app, section); PaceButton(app, section) }
         LazyRow(state = row, contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             itemsIndexed(items, key = { _, item -> item.id }) { index, item ->
                 val own = state?.takeIf { it.id == item.id }
@@ -183,7 +189,7 @@ private fun MixCard(app: OlcStreamApp, section: CardSection, item: MediaItem, en
         Column(
             Modifier.align(Alignment.BottomStart).fillMaxWidth().background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.85f))), LowerShape).padding(start = 16.dp, end = 16.dp, top = 36.dp, bottom = 12.dp)) {
             Text(info?.name ?: name.name, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            val facts = if (item.kind == MediaKind.Live) listOfNotNull(item.genre) else listOfNotNull(if (item.kind == MediaKind.Movie) "Film" else "Dizi", (info?.year ?: name.year)?.toString(), info?.rating?.let { "IMDb %.1f".format(it) }, info?.genres ?: item.genre)
+            val facts = if (item.kind == MediaKind.Live) listOfNotNull(item.genre) else listOfNotNull(if (item.kind == MediaKind.Movie) tr("Film") else tr("Dizi"), (info?.year ?: name.year)?.toString(), info?.rating?.let { "IMDb %.1f".format(it) }, info?.genres ?: item.genre)
             Text(facts.joinToString("  ·  "), color = Color.White.copy(alpha = 0.85f), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
@@ -203,9 +209,9 @@ fun NewEpisodesShelf(app: OlcStreamApp, navigator: Navigator, series: List<Media
     }
     if (entries.isEmpty()) return
     Column {
-        ShelfTitle("Yeni eklenen bölümler")
+        ShelfTitle(tr("Yeni eklenen bölümler"))
         LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            items(entries, key = { it.first.id }) { (item, episode) -> Poster(item, Modifier.width(LocalLook.current.posters.width.dp), subtitle = "${episode.season}. sezon ${episode.number}. bölüm") { navigator.open(item) } }
+            items(entries, key = { it.first.id }) { (item, episode) -> Poster(item, Modifier.width(LocalLook.current.posters.width.dp), subtitle = tr("{1}. sezon {2}. bölüm", episode.season, episode.number)) { navigator.open(item) } }
         }
     }
 }
@@ -243,10 +249,10 @@ fun OnAirScreen(app: OlcStreamApp, navigator: Navigator) {
     val others = channels.filter { it.id !in playing }
     val stars = favorites.mapTo(HashSet()) { it.id }
     Column(Modifier.fillMaxSize()) {
-        TopBar("Oynayan filmler", navigator::back) { if (!isDone && channels.isNotEmpty()) Busy() }
-        if (channels.isEmpty()) { Notice(Icons.Rounded.Movie, "Film kanalı bulunamadı", "Hesaplarında film ve dizi kanalı olunca burada çıkar.", Modifier.fillMaxSize()); return@Column }
+        TopBar(tr("Oynayan filmler"), navigator::back) { if (!isDone && channels.isNotEmpty()) Busy() }
+        if (channels.isEmpty()) { Notice(Icons.Rounded.Movie, tr("Film kanalı bulunamadı"), tr("Hesaplarında film ve dizi kanalı olunca burada çıkar."), Modifier.fillMaxSize()); return@Column }
         LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (films.isNotEmpty()) item("akis") { ListTitle("Yayın akışına göre") }
+            if (films.isNotEmpty()) item("akis") { ListTitle(tr("Yayın akışına göre")) }
             items(films, key = { "film" + it.first.id }) { (channel, programme) ->
                 FramedCard(onClick = { navigator.open(channel) }, first = channel.id == films.first().first.id) {
                     ChannelLogo(channel.artwork, channel.shownName)
@@ -256,7 +262,7 @@ fun OnAirScreen(app: OlcStreamApp, navigator: Navigator) {
                     }
                 }
             }
-            if (others.isNotEmpty()) item("hep") { ListTitle("Bütün gün film ve dizi") }
+            if (others.isNotEmpty()) item("hep") { ListTitle(tr("Bütün gün film ve dizi")) }
             items(others, key = { it.id }) { channel -> ChannelRow(app, channel, false, channel.id in stars, first = films.isEmpty() && channel.id == others.first().id) { navigator.open(channel) } }
         }
     }

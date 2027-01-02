@@ -1,4 +1,6 @@
 package com.olcayaksoy01.olcstream.ui
+
+import com.olcayaksoy01.olcstream.core.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -32,7 +34,7 @@ import com.olcayaksoy01.olcstream.core.FilmSeries
 import com.olcayaksoy01.olcstream.core.MediaKind
 
 private val shape = RoundedCornerShape(12.dp)
-fun seriesTitle(kind: MediaKind) = if (kind == MediaKind.Series) "Dizi serileri" else "Film serileri"
+fun seriesTitle(kind: MediaKind) = if (kind == MediaKind.Series) tr("Dizi serileri") else tr("Film serileri")
 
 /** Film sayfasında aynı serinin filmleri, Dizi sayfasında aynı evrenin dizileri. */
 @Composable
@@ -82,7 +84,7 @@ private fun SeriesCard(series: FilmSeries, modifier: Modifier = Modifier, first:
         }
         Text(series.title, Modifier.padding(start = 2.dp, top = 6.dp), fontSize = 13.sp, lineHeight = 16.sp, maxLines = 2, minLines = 2, overflow = TextOverflow.Ellipsis)
         Text(
-            "${series.films.size} ${if (series.films.first().kind == MediaKind.Series) "dizi" else "film"}", Modifier.padding(start = 2.dp, bottom = 4.dp), fontSize = 12.sp,
+            "${series.films.size} ${if (series.films.first().kind == MediaKind.Series) tr("dizi") else tr("film")}", Modifier.padding(start = 2.dp, bottom = 4.dp), fontSize = 12.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

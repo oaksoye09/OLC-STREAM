@@ -26,11 +26,11 @@ class Trakt(private val client: String, private val fetcher: Fetcher = Http) {
     private suspend fun login(path: String, vararg body: Pair<String, String>) = fetcher.jsonObject("$LOGIN/$path", headers(null), JsonObject((body.toMap() + ("client_id" to client)).mapValues { JsonPrimitive(it.value) }).toString())
     private suspend fun get(path: String, tokens: TraktTokens) = fetcher.json(API + path, headers(tokens))
     private suspend fun post(path: String, body: JsonObject, tokens: TraktTokens) { fetcher.send(API + path, headers(tokens), body.toString()) { it.readBytes() } }
-    private fun tokens(answer: JsonObject) = TraktTokens(answer.text("access_token") ?: throw SourceException("Trakt izin vermedi."), answer.text("refresh_token").orEmpty(), now() + (answer.integer("expires_in") ?: 0))
+    private fun tokens(answer: JsonObject) = TraktTokens(answer.text("access_token") ?: throw SourceException(tr("Trakt izin vermedi.")), answer.text("refresh_token").orEmpty(), now() + (answer.integer("expires_in") ?: 0))
 
     suspend fun code(): TraktCode {
-        val answer = try { login("device/code") } catch (error: SourceException) { throw SourceException("Trakt bu Client ID'yi tanımadı ya da ulaşılamadı. Eksiksiz kopyaladığından emin ol.") }
-        return TraktCode(answer.text("device_code").orEmpty(), answer.text("user_code").orEmpty(), answer.web("verification_url")?.takeIf { it.startsWith("https://") } ?: throw SourceException("Trakt'ın yanıtı okunamadı."),
+        val answer = try { login("device/code") } catch (error: SourceException) { throw SourceException(tr("Trakt bu Client ID'yi tanımadı ya da ulaşılamadı. Eksiksiz kopyaladığından emin ol.")) }
+        return TraktCode(answer.text("device_code").orEmpty(), answer.text("user_code").orEmpty(), answer.web("verification_url")?.takeIf { it.startsWith("https://") } ?: throw SourceException(tr("Trakt'ın yanıtı okunamadı.")),
             (answer.integer("interval") ?: 5).coerceAtLeast(1), now() + (answer.integer("expires_in") ?: 600))
     }
 
@@ -43,7 +43,7 @@ class Trakt(private val client: String, private val fetcher: Fetcher = Http) {
     suspend fun report(isStart: Boolean, title: TraktTitle, percent: Double, tokens: TraktTokens) {
         val body = buildJsonObject {
             if (title.episode == null) put("movie", ids(title.imdb)) else {
-                val found = (get("/shows/${title.imdb}/seasons/${title.season}/episodes/${title.episode}", tokens) as? JsonObject)?.child("ids")?.integer("trakt") ?: throw SourceException("Bölüm Trakt'ta yok.")
+                val found = (get("/shows/${title.imdb}/seasons/${title.season}/episodes/${title.episode}", tokens) as? JsonObject)?.child("ids")?.integer("trakt") ?: throw SourceException(tr("Bölüm Trakt'ta yok."))
                 put("episode", buildJsonObject { put("ids", buildJsonObject { put("trakt", found) }) })
             }
             put("progress", percent)

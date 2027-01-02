@@ -1,4 +1,6 @@
 package com.olcayaksoy01.olcstream.ui
+
+import com.olcayaksoy01.olcstream.core.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -142,13 +144,13 @@ fun HomeScreen(app: OlcStreamApp, navigator: Navigator) {
             when (row) {
                 HomeRow.Featured.name -> listOf(HomeBlock(row, HomeRow.Featured.title, picks.take(12), page = Page.Discover(DiscoverPlace.Suggestions)))
                 HomeRow.Platforms.name -> listOf(HomeBlock(row, HomeRow.Platforms.title, platforms = platforms, page = Page.Platforms))
-                HomeRow.Continue.name -> listOf(HomeBlock(row, "İzlemeye devam et", unfinished.map { it.item }.distinctBy { it.id }.take(12), page = Page.Saved))
-                HomeRow.Recents.name -> listOf(HomeBlock(row, "Son izlenen kanallar", recents.take(12), page = Page.Saved))
-                HomeRow.FavoriteChannels.name -> listOf(HomeBlock(row, "Favori kanallar", liked(MediaKind.Live).take(12), page = Page.Saved))
+                HomeRow.Continue.name -> listOf(HomeBlock(row, tr("İzlemeye devam et"), unfinished.map { it.item }.distinctBy { it.id }.take(12), page = Page.Saved))
+                HomeRow.Recents.name -> listOf(HomeBlock(row, tr("Son izlenen kanallar"), recents.take(12), page = Page.Saved))
+                HomeRow.FavoriteChannels.name -> listOf(HomeBlock(row, tr("Favori kanallar"), liked(MediaKind.Live).take(12), page = Page.Saved))
                 HomeRow.FavoriteMovies.name -> listOf(shelf(MediaKind.Movie, ShelfKind.Favorites, "", HomeRow.FavoriteMovies.title, liked(MediaKind.Movie)))
                 HomeRow.FavoriteSeries.name -> listOf(shelf(MediaKind.Series, ShelfKind.Favorites, "", HomeRow.FavoriteSeries.title, liked(MediaKind.Series)))
-                HomeRow.NewestMovies.name -> listOf(shelf(MediaKind.Movie, ShelfKind.Newest, "", "Yeni eklenen filmler", movies.newest))
-                HomeRow.NewestSeries.name -> listOf(shelf(MediaKind.Series, ShelfKind.Newest, "", "Yeni eklenen diziler", series.newest))
+                HomeRow.NewestMovies.name -> listOf(shelf(MediaKind.Movie, ShelfKind.Newest, "", tr("Yeni eklenen filmler"), movies.newest))
+                HomeRow.NewestSeries.name -> listOf(shelf(MediaKind.Series, ShelfKind.Newest, "", tr("Yeni eklenen diziler"), series.newest))
                 HomeRow.Popular.name -> listOf(HomeBlock(row, HomeRow.Popular.title, popular.take(20), page = Page.Popular))
                 HomeRow.MoviesOfToday.name -> listOf(HomeBlock(row, HomeRow.MoviesOfToday.title, titles = moviesOfToday, page = Page.InfoShelf(TitleShelf.moviesOfToday)))
                 HomeRow.SeriesOfToday.name -> listOf(HomeBlock(row, HomeRow.SeriesOfToday.title, titles = seriesOfToday, page = Page.InfoShelf(TitleShelf.seriesOfToday)))
@@ -168,16 +170,16 @@ fun HomeScreen(app: OlcStreamApp, navigator: Navigator) {
     val list = rememberLazyListState()
     val bar: @Composable () -> Unit = {
         // Telefonda düğmelere yer kalsın diye ad yazmaz, alttaki çubukta da yazıyor.
-        if (look.isClassic) ClassicHomeBar(app, navigator, isRefreshing, Tab.Discover !in Tab.shown(tabs)) else TopBar(if (LocalIsTv.current) "Ana sayfa" else "") {
+        if (look.isClassic) ClassicHomeBar(app, navigator, isRefreshing, Tab.Discover !in Tab.shown(tabs)) else TopBar(if (LocalIsTv.current) tr("Ana sayfa") else "") {
             if (isRefreshing) Busy()
-            else if (accounts.isNotEmpty()) BarButton(Icons.Rounded.Refresh, "Listeleri yenile") { library.refresh() }
-            BarButton(Icons.Rounded.AutoFixHigh, "Ne izlesem?") { navigator.open(Page.Discover(DiscoverPlace.Suggestions)) }
+            else if (accounts.isNotEmpty()) BarButton(Icons.Rounded.Refresh, tr("Listeleri yenile")) { library.refresh() }
+            BarButton(Icons.Rounded.AutoFixHigh, tr("Ne izlesem?")) { navigator.open(Page.Discover(DiscoverPlace.Suggestions)) }
             if (Tab.Discover !in Tab.shown(tabs)) BarButton(Tab.Discover.icon, Tab.Discover.title) { navigator.open(Tab.Discover) }
-            BarButton(Icons.Rounded.CalendarMonth, "Takvim") { navigator.open(Page.Calendar) }
-            BarButton(Icons.Rounded.Bookmarks, "Kitaplık") { navigator.open(Page.Saved) }
+            BarButton(Icons.Rounded.CalendarMonth, tr("Takvim")) { navigator.open(Page.Calendar) }
+            BarButton(Icons.Rounded.Bookmarks, tr("Kitaplık")) { navigator.open(Page.Saved) }
             AccountsButton(app, navigator)
-            BarButton(Icons.Rounded.Search, "Ara") { navigator.open(Page.Search) }
-            BarButton(Icons.Rounded.Settings, "Ayarlar") { navigator.open(Page.Settings) }
+            BarButton(Icons.Rounded.Search, tr("Ara")) { navigator.open(Page.Search) }
+            BarButton(Icons.Rounded.Settings, tr("Ayarlar")) { navigator.open(Page.Settings) }
         }
     }
     // Kapak'ta afiş ekranın tepesinden başlar, düğmeler üstünde kalır. Aşağı inilince arkaları dolar.
@@ -188,7 +190,7 @@ fun HomeScreen(app: OlcStreamApp, navigator: Navigator) {
         if (!isUnder) bar()
         // Listeler okunurken son açılıştaki yeniler, yarım kalanlar ve favoriler görünür.
         if (live.isEmpty && movies.newest.isEmpty() && series.newest.isEmpty() && movies.isEmpty && series.isEmpty) {
-            Box(Modifier.weight(1f)) { EmptyLibrary(app, navigator, "içerik") }
+            Box(Modifier.weight(1f)) { EmptyLibrary(app, navigator, tr("içerik")) }
             return@Column
         }
         // Aynı bilgi sayfanın kendi hava satırında varsa iki kez yazmaz.
@@ -198,7 +200,7 @@ fun HomeScreen(app: OlcStreamApp, navigator: Navigator) {
             for ((id, message) in problems) item("sorun$id") {
                 FramedCard(Modifier.padding(horizontal = 16.dp), onClick = { navigator.open(Page.AccountInfo(id)) }) {
                     Column {
-                        Text("${library.account(id)?.name ?: "Hesap"} yenilenemedi", fontSize = 15.sp)
+                        Text("${library.account(id)?.name ?: tr("Hesap")} yenilenemedi", fontSize = 15.sp)
                         Text(message, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
@@ -230,29 +232,29 @@ fun HomeScreen(app: OlcStreamApp, navigator: Navigator) {
                     var removed by remember { mutableStateOf<Progress?>(null) }
                     removed?.let { entry ->
                         AlertDialog(
-                            { removed = null }, title = { Text("Listeden çıkarılsın mı?") }, text = { Text("${entry.item.shownName} için kaldığın yer silinir.") },
-                            confirmButton = { TextButton({ removed = null; library.forget(entry) }) { Text("Çıkar") } }, dismissButton = { TextButton({ removed = null }) { Text("Vazgeç") } })
+                            { removed = null }, title = { Text(tr("Listeden çıkarılsın mı?")) }, text = { Text(tr("{1} için kaldığın yer silinir.", entry.item.shownName)) },
+                            confirmButton = { TextButton({ removed = null; library.forget(entry) }) { Text(tr("Çıkar")) } }, dismissButton = { TextButton({ removed = null }) { Text(tr("Vazgeç")) } })
                     }
                     Column {
-                        ShelfHeader("İzlemeye devam et") { HistoryButton(app, listOf(MediaKind.Movie, MediaKind.Series)) }
+                        ShelfHeader(tr("İzlemeye devam et")) { HistoryButton(app, listOf(MediaKind.Movie, MediaKind.Series)) }
                         LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             itemsIndexed(unfinished, key = { _, entry -> entry.item.id }) { index, entry ->
                                 Poster(
-                                    entry.item, Modifier.width(LocalLook.current.posters.width.dp), entry.fraction, entry.episode?.let { "${entry.season}. sezon $it. bölüm" } ?: "${clock(entry.duration - entry.position)} kaldı",
+                                    entry.item, Modifier.width(LocalLook.current.posters.width.dp), entry.fraction, entry.episode?.let { tr("{1}. sezon {2}. bölüm", entry.season, it) } ?: tr("{1} kaldı", clock(entry.duration - entry.position)),
                                     onLongClick = { removed = entry }, first = row == start && index == 0) { navigator.open(entry.item) }
                             }
                         }
                     }
                 }
-                HomeRow.Recents.name -> if (recents.isNotEmpty()) item("son") { ChannelShelf("Son izlenen kanallar", recents.take(10), row == start, action = { HistoryButton(app, listOf(MediaKind.Live)) }, onRemove = library::forgetRecent, onOpen = navigator::open) }
-                HomeRow.FavoriteChannels.name -> favorites.filter { it.kind == MediaKind.Live }.let { channels -> if (channels.isNotEmpty()) item("favoriKanal") { ChannelShelf("Favori kanallar", channels, row == start, onOpen = navigator::open) } }
+                HomeRow.Recents.name -> if (recents.isNotEmpty()) item("son") { ChannelShelf(tr("Son izlenen kanallar"), recents.take(10), row == start, action = { HistoryButton(app, listOf(MediaKind.Live)) }, onRemove = library::forgetRecent, onOpen = navigator::open) }
+                HomeRow.FavoriteChannels.name -> favorites.filter { it.kind == MediaKind.Live }.let { channels -> if (channels.isNotEmpty()) item("favoriKanal") { ChannelShelf(tr("Favori kanallar"), channels, row == start, onOpen = navigator::open) } }
                 HomeRow.FavoriteMovies.name, HomeRow.FavoriteSeries.name -> {
                     val (kind, title) = if (row == HomeRow.FavoriteMovies.name) MediaKind.Movie to HomeRow.FavoriteMovies.title else MediaKind.Series to HomeRow.FavoriteSeries.title
                     val titles = favorites.filter { it.kind == kind }
                     if (titles.isNotEmpty()) item(row) { PosterShelf(title, titles, { navigator.open(Page.Shelf(kind, ShelfKind.Favorites, "", title)) }, row == start, navigator::open) }
                 }
-                HomeRow.NewestMovies.name -> item("yeniFilm") { PosterShelf("Yeni eklenen filmler", movies.newest, { navigator.open(Page.Shelf(MediaKind.Movie, ShelfKind.Newest, "", "Yeni eklenen filmler")) }, row == start, navigator::open) }
-                HomeRow.NewestSeries.name -> item("yeniDizi") { PosterShelf("Yeni eklenen diziler", series.newest, { navigator.open(Page.Shelf(MediaKind.Series, ShelfKind.Newest, "", "Yeni eklenen diziler")) }, row == start, navigator::open) }
+                HomeRow.NewestMovies.name -> item("yeniFilm") { PosterShelf(tr("Yeni eklenen filmler"), movies.newest, { navigator.open(Page.Shelf(MediaKind.Movie, ShelfKind.Newest, "", tr("Yeni eklenen filmler"))) }, row == start, navigator::open) }
+                HomeRow.NewestSeries.name -> item("yeniDizi") { PosterShelf(tr("Yeni eklenen diziler"), series.newest, { navigator.open(Page.Shelf(MediaKind.Series, ShelfKind.Newest, "", tr("Yeni eklenen diziler"))) }, row == start, navigator::open) }
                 HomeRow.NewestEpisodes.name -> if (series.newest.isNotEmpty()) item("yeniBolum") { NewEpisodesShelf(app, navigator, series.newest) }
                 HomeRow.Genres.name -> for (genre in movies.genres.take(8)) item("tur${genre.id}") {
                     PosterShelf(genre.title, genre.items, { navigator.open(Page.Shelf(MediaKind.Movie, ShelfKind.Genre, genre.id, genre.title)) }, onOpen = navigator::open)
@@ -301,7 +303,7 @@ fun ChannelShelf(title: String, channels: List<MediaItem>, first: Boolean, onMor
                 ChannelCard(channel, first && index == 0, onOpen) {
                     // Kumandada küçük düğmeye gidilmez, orada silme süresi menüsü kullanılır.
                     if (onRemove != null && !isTv) Icon(
-                            Icons.Rounded.Close, "${channel.shownName} listeden sil", Modifier.align(Alignment.TopEnd).clip(CircleShape).clickable { onRemove(channel) }.padding(5.dp).size(18.dp).background(Color.Black.copy(alpha = 0.55f), CircleShape).padding(2.dp), Color.White)
+                            Icons.Rounded.Close, tr("{1} listeden sil", channel.shownName), Modifier.align(Alignment.TopEnd).clip(CircleShape).clickable { onRemove(channel) }.padding(5.dp).size(18.dp).background(Color.Black.copy(alpha = 0.55f), CircleShape).padding(2.dp), Color.White)
                 }
             }
         }

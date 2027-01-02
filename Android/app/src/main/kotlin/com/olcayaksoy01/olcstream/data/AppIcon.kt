@@ -1,5 +1,7 @@
 package com.olcayaksoy01.olcstream.data
 
+import com.olcayaksoy01.olcstream.core.tr
+
 import android.content.ComponentName
 import android.content.pm.PackageManager
 import com.olcayaksoy01.olcstream.OlcStreamApp
@@ -9,16 +11,16 @@ import com.olcayaksoy01.olcstream.ui.iconPictures
 /** Ana ekrandaki simge. Her simge manifestte ayrı bir girişdir, yalnızca seçileni açıktır. */
 object AppIcon {
     enum class Group(val id: String, val title: String, val icons: List<Pair<String, String>>) {
-        Art("sanat", "Sanat", listOf("ataturk" to "Atatürk", "fatih" to "Fatih Sultan Mehmet", "inci" to "İnci Küpeli Kız", "monalisa" to "Mona Lisa", "kaplumbaga" to "Kaplumbağa Terbiyecisi", "yildizli" to "Yıldızlı Gece", "vangogh" to "Van Gogh",
-            "aycicek" to "Ayçiçekleri", "kargalar" to "Buğday Tarlası", "dalga" to "Büyük Dalga", "gundogumu" to "Gün Doğumu", "semsiye" to "Şemsiyeli Kadın", "ciglik" to "Çığlık", "opucuk" to "Öpücük").themes),
-        Classic("klasik", "Klasik", listOf("ay" to "Ay", "gunes" to "Güneş", "yildizlar" to "Yıldızlar", "aydinlik" to "Aydınlık", "orman" to "Orman", "col" to "Çöl", "yelkenli" to "Yelkenli", "karli" to "Karlı köy").themes),
-        Moons("ay", "Ay ve yıldız", listOf("ayplay" to "Ay play", "ayyildiz" to "Ay yıldız", "ayplaymor" to "Mor ay play", "ayyildizmor" to "Mor ay yıldız", "hilal" to "Hilal").themes),
-        Views("manzara", "Manzaralar", listOf("kapadokya" to "Kapadokya", "bogaz" to "Boğaz", "kizkulesi" to "Kız Kulesi", "kutup" to "Kutup ışığı", "fener" to "Deniz feneri", "bahar" to "Bahar").themes),
-        Sky("gokyuzu", "Gökyüzü renkleri", listOf("seftali" to "Şeftali", "alev" to "Alev", "gecemoru" to "Gece moru", "yagmurmavisi" to "Yağmur mavisi", "bulutgrisi" to "Bulut grisi", "gunisigi" to "Gün ışığı", "bulutsu" to "Bulutsu",
-            "bulutsuisik" to "Bulutsu ışığı", "parlayangece" to "Parlayan gece", "kuzeymavisi" to "Kuzey mavisi").themes),
-        Screen("ekran", "Ekran ve müzik", listOf("perde" to "Perde", "misir" to "Mısır", "retrotv" to "Eski TV", "neon" to "Neon", "uzay" to "Uzay", "plak" to "Plak").themes),
-        Colors("renk", "Renkler", listOf("mor" to "Mor", "mavi" to "Mavi", "kirmizi" to "Kırmızı", "yesil" to "Yeşil", "turuncu" to "Turuncu", "pembe" to "Pembe", "altin" to "Altın", "turkuaz" to "Turkuaz", "lacivert" to "Lacivert",
-            "bordo" to "Bordo", "lila" to "Lila", "gumus" to "Gümüş", "siyah" to "Siyah")),
+        Art("sanat", tr("Sanat"), listOf("ataturk" to tr("Atatürk"), "fatih" to tr("Fatih Sultan Mehmet"), "inci" to tr("İnci Küpeli Kız"), "monalisa" to "Mona Lisa", "kaplumbaga" to tr("Kaplumbağa Terbiyecisi"), "yildizli" to tr("Yıldızlı Gece"), "vangogh" to "Van Gogh",
+            "aycicek" to tr("Ayçiçekleri"), "kargalar" to tr("Buğday Tarlası"), "dalga" to tr("Büyük Dalga"), "gundogumu" to tr("Gün Doğumu"), "semsiye" to tr("Şemsiyeli Kadın"), "ciglik" to tr("Çığlık"), "opucuk" to tr("Öpücük")).themes),
+        Classic("klasik", tr("Klasik"), listOf("ay" to tr("Ay"), "gunes" to tr("Güneş"), "yildizlar" to tr("Yıldızlar"), "aydinlik" to tr("Aydınlık"), "orman" to tr("Orman"), "col" to tr("Çöl"), "yelkenli" to tr("Yelkenli"), "karli" to tr("Karlı köy")).themes),
+        Moons("ay", tr("Ay ve yıldız"), listOf("ayplay" to tr("Ay play"), "ayyildiz" to tr("Ay yıldız"), "ayplaymor" to tr("Mor ay play"), "ayyildizmor" to tr("Mor ay yıldız"), "hilal" to tr("Hilal")).themes),
+        Views("manzara", tr("Manzaralar"), listOf("kapadokya" to tr("Kapadokya"), "bogaz" to tr("Boğaz"), "kizkulesi" to tr("Kız Kulesi"), "kutup" to tr("Kutup ışığı"), "fener" to tr("Deniz feneri"), "bahar" to tr("Bahar")).themes),
+        Sky("gokyuzu", tr("Gökyüzü renkleri"), listOf("seftali" to tr("Şeftali"), "alev" to tr("Alev"), "gecemoru" to tr("Gece moru"), "yagmurmavisi" to tr("Yağmur mavisi"), "bulutgrisi" to tr("Bulut grisi"), "gunisigi" to tr("Gün ışığı"), "bulutsu" to tr("Bulutsu"),
+            "bulutsuisik" to tr("Bulutsu ışığı"), "parlayangece" to tr("Parlayan gece"), "kuzeymavisi" to tr("Kuzey mavisi")).themes),
+        Screen("ekran", tr("Ekran ve müzik"), listOf("perde" to tr("Perde"), "misir" to tr("Mısır"), "retrotv" to tr("Eski TV"), "neon" to "Neon", "uzay" to tr("Uzay"), "plak" to tr("Plak")).themes),
+        Colors("renk", tr("Renkler"), listOf("mor" to tr("Mor"), "mavi" to tr("Mavi"), "kirmizi" to tr("Kırmızı"), "yesil" to tr("Yeşil"), "turuncu" to tr("Turuncu"), "pembe" to tr("Pembe"), "altin" to tr("Altın"), "turkuaz" to tr("Turkuaz"), "lacivert" to tr("Lacivert"),
+            "bordo" to tr("Bordo"), "lila" to tr("Lila"), "gumus" to tr("Gümüş"), "siyah" to tr("Siyah"))),
     }
 
     /** Uygulama ekrandayken simge değişmez, bazı cihazlar açık uygulamayı kapatır. */

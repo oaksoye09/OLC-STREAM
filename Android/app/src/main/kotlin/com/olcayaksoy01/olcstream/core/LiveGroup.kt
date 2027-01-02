@@ -1,9 +1,12 @@
 package com.olcayaksoy01.olcstream.core
 
 /** Canlı kanalların sade ana kategorileri. Hesabın kendi kategorileri bunların altında kalır. */
-enum class LiveGroup(val title: String) {
+enum class LiveGroup(val turkish: String) {
     National("Ulusal"), Sport("Spor"), News("Haber"), Movies("Film ve Dizi"), Documentary("Belgesel"), Kids("Çocuk"), Music("Müzik"),
     Religion("Dini"), Local("Yerel"), Radio("Radyo"), Abroad("Yurt Dışı");
+
+    /** [turkish] iPhone yedeğindeki addır, ekranda bu görünür. */
+    val title get() = tr(turkish)
 
     companion object {
         private val sportStems = listOf("spor", "futbol", "football", "soccer", "formula", "f1", "motogp")

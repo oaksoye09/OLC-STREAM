@@ -1,31 +1,33 @@
 package com.olcayaksoy01.olcstream.data
+
+import com.olcayaksoy01.olcstream.core.tr
 import com.olcayaksoy01.olcstream.core.CardPace
 import com.olcayaksoy01.olcstream.core.CardSection
 import com.olcayaksoy01.olcstream.core.Recents
 import com.olcayaksoy01.olcstream.player.Outside
 import kotlinx.serialization.Serializable
 
-enum class Stability(val title: String, val seconds: Int) { Low("Düşük gecikme", 1), Normal("Normal", 0), High("Yüksek (10 sn)", 10), Highest("En yüksek (30 sn)", 30) }
-enum class Decoder(val title: String) { Automatic("Otomatik (önerilen)"), Hardware("Donanım"), Software("Yazılım (VLC)") }
+enum class Stability(val title: String, val seconds: Int) { Low(tr("Düşük gecikme"), 1), Normal(tr("Normal"), 0), High(tr("Yüksek (10 sn)"), 10), Highest(tr("En yüksek (30 sn)"), 30) }
+enum class Decoder(val title: String) { Automatic(tr("Otomatik (önerilen)")), Hardware(tr("Donanım")), Software(tr("Yazılım (VLC)")) }
 /** Listeler kendiliğinden yenilenmez. */
 const val MANUAL_REFRESH = -1
 
-enum class LiveOpening(val id: String, val title: String) { Home("home", "Ana ekran"), LastCategory("lastCategory", "Son kategori"), FirstCategory("firstCategory", "İlk kategori"), LastChannel("lastChannel", "Son izlenen kanal"), Favorites("favorites", "Favoriler") }
+enum class LiveOpening(val id: String, val title: String) { Home("home", tr("Ana ekran")), LastCategory("lastCategory", tr("Son kategori")), FirstCategory("firstCategory", tr("İlk kategori")), LastChannel("lastChannel", tr("Son izlenen kanal")), Favorites("favorites", tr("Favoriler")) }
 
-enum class PictureColor(val title: String, val contrast: Float, val saturation: Float) { Off("Kapalı", 0f, 0f), Natural("Doğal", 0.05f, 0.15f), Dynamic("Dinamik", 0.08f, 0.28f), Cinema("Sinema", 0.06f, -0.05f) }
-enum class Strength(val title: String, val factor: Float) { Light("Hafif", 0.5f), Clear("Belirgin", 1f), Strong("Güçlü", 1.6f), Maximum("Maksimum", 2.2f) }
+enum class PictureColor(val title: String, val contrast: Float, val saturation: Float) { Off(tr("Kapalı"), 0f, 0f), Natural(tr("Doğal"), 0.05f, 0.15f), Dynamic(tr("Dinamik"), 0.08f, 0.28f), Cinema(tr("Sinema"), 0.06f, -0.05f) }
+enum class Strength(val title: String, val factor: Float) { Light(tr("Hafif"), 0.5f), Clear(tr("Belirgin"), 1f), Strong(tr("Güçlü"), 1.6f), Maximum(tr("Maksimum"), 2.2f) }
 
 /** Olc Enhance. Görüntü ExoPlayer'dayken ekran kartında işlenir. */
 @Serializable
 data class Enhance(val isOn: Boolean = false, val color: PictureColor = PictureColor.Natural, val colorStrength: Strength = Strength.Clear, val sharpens: Boolean = true, val sharpness: Strength = Strength.Light)
 
-enum class TextTint(val title: String, val color: Long) { White("Beyaz", 0xFFFFFFFF), Yellow("Sarı", 0xFFFFE34D), Green("Yeşil", 0xFF5DF08A), Cyan("Camgöbeği", 0xFF5DEBFF) }
-enum class TextGround(val title: String, val alpha: Float) { Clear("Yok", 0f), Light("Hafif", 0.25f), Translucent("Yarı saydam", 0.5f), Dark("Koyu", 0.75f), Solid("Siyah", 1f) }
-enum class TextSize(val title: String, val factor: Float) { Small("Küçük", 0.8f), Medium("Orta", 1f), Large("Büyük", 1.3f), Huge("Çok büyük", 1.65f) }
-enum class TextWeight(val title: String, val value: Int) { Light("İnce", 300), Regular("Normal", 400), Semibold("Kalın", 600), Heavy("Çok kalın", 800) }
-enum class TextFamily(val title: String) { Standard("Standart"), Rounded("Yuvarlak"), Serif("Kitap"), Monospaced("Daktilo") }
-enum class TextEdge(val title: String) { None("Yok"), Shadow("Gölge"), Outline("Çerçeve") }
-enum class TextPlace(val title: String, val bottom: Int) { Low("Altta", 24), Middle("Biraz yukarıda", 56), High("Yukarıda", 96) }
+enum class TextTint(val title: String, val color: Long) { White(tr("Beyaz"), 0xFFFFFFFF), Yellow(tr("Sarı"), 0xFFFFE34D), Green(tr("Yeşil"), 0xFF5DF08A), Cyan(tr("Camgöbeği"), 0xFF5DEBFF) }
+enum class TextGround(val title: String, val alpha: Float) { Clear(tr("Yok"), 0f), Light(tr("Hafif"), 0.25f), Translucent(tr("Yarı saydam"), 0.5f), Dark(tr("Koyu"), 0.75f), Solid(tr("Siyah"), 1f) }
+enum class TextSize(val title: String, val factor: Float) { Small(tr("Küçük"), 0.8f), Medium(tr("Orta"), 1f), Large(tr("Büyük"), 1.3f), Huge(tr("Çok büyük"), 1.65f) }
+enum class TextWeight(val title: String, val value: Int) { Light(tr("İnce"), 300), Regular(tr("Normal"), 400), Semibold(tr("Kalın"), 600), Heavy(tr("Çok kalın"), 800) }
+enum class TextFamily(val title: String) { Standard(tr("Standart")), Rounded(tr("Yuvarlak")), Serif(tr("Kitap")), Monospaced(tr("Daktilo")) }
+enum class TextEdge(val title: String) { None(tr("Yok")), Shadow(tr("Gölge")), Outline(tr("Çerçeve")) }
+enum class TextPlace(val title: String, val bottom: Int) { Low(tr("Altta"), 24), Middle(tr("Biraz yukarıda"), 56), High(tr("Yukarıda"), 96) }
 
 @Serializable
 data class SubtitleStyle(
@@ -43,13 +45,13 @@ data class SubtitleStyle(
     companion object {
         val sizeSteps = -5..10
         val heightSteps = -3..20
-        val languages = listOf("" to "Kapalı", "tur" to "Türkçe", "eng" to "İngilizce", "ger" to "Almanca", "spa" to "İspanyolca", "por" to "Portekizce", "rus" to "Rusça", "bul" to "Bulgarca", "ara" to "Arapça", "fre" to "Fransızca", "ita" to "İtalyanca")
+        val languages = listOf("" to tr("Kapalı"), "tur" to tr("Türkçe"), "eng" to tr("İngilizce"), "ger" to tr("Almanca"), "spa" to tr("İspanyolca"), "por" to tr("Portekizce"), "rus" to tr("Rusça"), "bul" to tr("Bulgarca"), "ara" to tr("Arapça"), "fre" to tr("Fransızca"), "ita" to tr("İtalyanca"))
     }
 }
 
 /** Oynatıcının ayrıntılı ayarları. */
 /** Tam ekrandaki kanal bilgisinin görünümü. */
-enum class InfoBar(val title: String) { Simple("Sade"), Flow("Akış"), Corner("Köşe"), Panel("Panel") }
+enum class InfoBar(val title: String) { Simple(tr("Sade")), Flow(tr("Akış")), Corner(tr("Köşe")), Panel(tr("Panel")) }
 
 @Serializable
 data class PlayOptions(
@@ -68,7 +70,7 @@ data class PlayOptions(
     val dns: String = "", val customDns: String = "", /** En iyi ölçülen hesap önce denenir. */ val picksBest: Boolean = true,
     /** Kanal değişirken ilk bozuk kareler gösterilmez. */ val cleanOpening: Boolean = true, /** Ses sıfıra inince altyazı açılır. */ val mutedText: Boolean = false,
     /** Oynatma düğmeleri ortada değil, alttaki çubukta durur. */ val barButtons: Boolean = false, /** Yayın akışının rengi, boşsa menü rengi. */ val guideColor: String = "", val infoBar: InfoBar = InfoBar.Flow,
-    val previews: Boolean = true, val previewSound: Boolean = false, val cameraSound: Boolean = false, /** Radyo sekmesine gelince son dinlenen çalar. */ val radioStarts: Boolean = true, /** Kartların geçiş süreleri, bölümün kimliğine göre. */ val cardPaces: Map<String, Int> = emptyMap(), val songs: Boolean = true,
+    val previews: Boolean = true, val previewSound: Boolean = false, val cameraSound: Boolean = false, /** Radyo sekmesine gelince son dinlenen çalar. */ val radioStarts: Boolean = true, /** Kartların geçiş süreleri, bölümün kimliğine göre. */ val cardPaces: Map<String, Int> = emptyMap(), /** Kartlar karışık gelir. Seçilmediyse yalnızca televizyonun radyosunda açıktır. */ val cardsShuffled: Boolean? = null, val songs: Boolean = true,
     /** Dizinin kimliği ve o dizide en son seçilen ses dili. */ val seriesAudio: Map<String, String> = emptyMap(),
     /** Ekran okuyucu açıkken oynatıcının düğmeleri gizlenmez. */ val spokenControls: Boolean = true, /** Hesap eklenince kategoriler sorulur. */ val asksCategories: Boolean = false,
     val screens: Int = 2, val enhance: Enhance = Enhance(), val subtitle: SubtitleStyle = SubtitleStyle(),
@@ -83,6 +85,8 @@ data class PlayOptions(
     /** Kameraların sesi ayrıdır, film ya da kanal kartını susturmak onları etkilemez. */
     fun hasSound(section: CardSection) = if (section == CardSection.Camera) cameraSound else previewSound
     fun withSound(section: CardSection, isOn: Boolean) = if (section == CardSection.Camera) copy(cameraSound = isOn) else copy(previewSound = isOn)
+
+    fun isShuffled(section: CardSection, isTv: Boolean) = cardsShuffled ?: (isTv && section == CardSection.Radio)
 
     fun pace(section: CardSection) = cardPaces[section.id] ?: CardPace.RANDOM
 
@@ -103,6 +107,7 @@ data class PlayOptions(
             showsNext = switch("sonrakiBolumDugmesi", showsNext), infoBar = InfoBar.entries.firstOrNull { it.name.equals(text("bilgiCubugu"), true) } ?: infoBar, guideShift = number("yayinAkisiKaydirma")?.coerceIn(-12, 12) ?: guideShift,
             refreshHours = number("yenilemeSaati")?.takeIf { it >= MANUAL_REFRESH } ?: refreshHours, guideHours = number("yayinAkisiYenileme")?.takeIf { it >= 0 } ?: guideHours,
             recentHours = number("sonKanallarSaati")?.takeIf { it in Recents.hours } ?: recentHours, filmHours = number("sonFilmlerSaati")?.takeIf { it in Recents.hours } ?: filmHours,
+            cardsShuffled = if ("kartlarKarisik" in settings) switch("kartlarKarisik", false) else cardsShuffled,
             cardPaces = cardPaces + CardPace.read(text("kartSureleri").orEmpty()),
             seriesHours = number("sonDizilerSaati")?.takeIf { it in Recents.hours } ?: seriesHours,
             cleanOpening = switch("temizAcilis", cleanOpening), mutedText = switch("sessizdeAltyazi", mutedText), previews = switch("filmOnIzleme", previews), previewSound = switch("onIzlemeSesi", previewSound), cameraSound = switch("kameraKartSesi", cameraSound), songs = switch("radyoSarkilari", songs),

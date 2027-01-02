@@ -2,15 +2,15 @@ package com.olcayaksoy01.olcstream.core
 
 /** Geçiş süresi ayrı ayrı seçilen bölümler. Kimlikler iPhone'dakiyle aynıdır. */
 enum class CardSection(val id: String, private val content: String) {
-    Home("home", "program"), Movie("movie", "film"), Series("series", "bölüm"), Discover("discover", "film"), Radio("radio", "şarkı"), Camera("camera", "");
+    Home("home", tr("program")), Movie("movie", tr("film")), Series("series", tr("bölüm")), Discover("discover", tr("film")), Radio("radio", tr("şarkı")), Camera("camera", "");
 
     /** Kamera yayını bitmez. */
     val choices get() = listOfNotNull(CardPace.OFF, CardPace.RANDOM, CardPace.UNTIL_END.takeIf { this != Camera }) + CardPace.seconds
 
     fun title(pace: Int) = when (pace) {
-        CardPace.OFF -> "Kapalı"
-        CardPace.RANDOM -> if (this == Camera) "Otomatik" else "Otomatik (rastgele)"
-        CardPace.UNTIL_END -> "Otomatik ($content bitince)"
+        CardPace.OFF -> tr("Kapalı")
+        CardPace.RANDOM -> if (this == Camera) tr("Otomatik") else tr("Otomatik (rastgele)")
+        CardPace.UNTIL_END -> tr("Otomatik ({1} bitince)", content)
         else -> CardPace.title(pace)
     }
 }
@@ -27,7 +27,7 @@ object CardPace {
     /** Uyku zamanlayıcısının süreleri, dakika. */
     val sleeps = listOf(15, 30, 45, 60, 120, 180, 240, 300, 480)
 
-    fun title(seconds: Int) = if (seconds >= 3600) "${seconds / 3600} saat" else if (seconds >= 60) "${seconds / 60} dakika" else "$seconds saniye"
+    fun title(seconds: Int) = if (seconds >= 3600) tr("{1} saat", seconds / 3600) else if (seconds >= 60) tr("{1} dakika", seconds / 60) else tr("{1} saniye", seconds)
 
     /** Saatlerce aynı kartta kalmak sık olmasın diye kısa süreler daha çok çıkar. */
     fun random() = (if ((0 until 100).random() < 85) short else long).random()

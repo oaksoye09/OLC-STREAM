@@ -1,4 +1,8 @@
 package com.olcayaksoy01.olcstream.ui
+
+import com.olcayaksoy01.olcstream.core.AppLanguage
+
+import com.olcayaksoy01.olcstream.core.tr
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
@@ -93,7 +97,7 @@ private val round = RoundedCornerShape(50)
 @Composable
 fun Rating(value: Double) = Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
     Text("IMDb", Modifier.clip(RoundedCornerShape(4.dp)).background(Color(0xFFF5C518)).padding(horizontal = 6.dp, vertical = 1.dp), Color.Black, fontSize = 12.sp, fontWeight = FontWeight.Black)
-    Text(String.format(Locale.forLanguageTag("tr"), "%.1f", value), fontWeight = FontWeight.Bold)
+    Text(String.format(AppLanguage.locale, "%.1f", value), fontWeight = FontWeight.Bold)
 }
 
 /** Film sayfasındaki oyuncular. Dokununca oyuncunun diğer yapımları açılır. */
@@ -101,7 +105,7 @@ fun Rating(value: Double) = Row(horizontalArrangement = Arrangement.spacedBy(6.d
 fun CastRow(app: OlcStreamApp, navigator: Navigator, names: List<String>) {
     LaunchedEffect(names) { app.extras.loadPhotos(names) }
     Column {
-        ShelfTitle("Oyuncular")
+        ShelfTitle(tr("Oyuncular"))
         LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             items(names, key = { it }) { name ->
                 Column(Modifier.width(88.dp).tap { navigator.open(Page.Actor(name)) }.padding(4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -156,13 +160,13 @@ fun ActorScreen(app: OlcStreamApp, navigator: Navigator, name: String) {
         LazyVerticalGrid(GridCells.Adaptive(104.dp), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             fun wide(key: String, content: @Composable () -> Unit) = item(key, { GridItemSpan(maxLineSpan) }) { content() }
             wide("resim") { Box(Modifier.fillMaxWidth(), Alignment.Center) { ActorPhoto(app, name, 130.dp) } }
-            if (owned.isNotEmpty()) wide("hesap") { ListTitle("Hesaplarında") }
+            if (owned.isNotEmpty()) wide("hesap") { ListTitle(tr("Hesaplarında")) }
             items(owned, key = { it.id }) { Poster(it, first = it.id == owned.first().id) { navigator.open(it) } }
-            if (others.isNotEmpty()) wide("diger") { ListTitle(if (owned.isEmpty()) "Film ve dizileri" else "Diğer film ve dizileri") }
+            if (others.isNotEmpty()) wide("diger") { ListTitle(if (owned.isEmpty()) tr("Film ve dizileri") else tr("Diğer film ve dizileri")) }
             items(others, key = { it.kind.name + it.id }) { InfoCard(it, first = owned.isEmpty() && it === others.first()) { navigator.open(Page.Info(it)) } }
             if (isLoading) wide("bekle") { Box(Modifier.fillMaxWidth().padding(24.dp), Alignment.Center) { CircularProgressIndicator() } }
-            else if (found.isEmpty()) wide("yok") { Text("Bu oyuncunun başka film veya dizisi bulunamadı.", Modifier.fillMaxWidth(), textAlign = TextAlign.Center) }
-            wide("kaynak") { Hint("Kaynak: TMDB, Vikiveri, Vikipedi, Wikimedia Commons") }
+            else if (found.isEmpty()) wide("yok") { Text(tr("Bu oyuncunun başka film veya dizisi bulunamadı."), Modifier.fillMaxWidth(), textAlign = TextAlign.Center) }
+            wide("kaynak") { Hint(tr("Kaynak: TMDB, Vikiveri, Vikipedi, Wikimedia Commons")) }
         }
     }
 }
@@ -209,7 +213,7 @@ fun InfoShelfScreen(app: OlcStreamApp, navigator: Navigator, shelf: TitleShelf) 
     }
     Column(Modifier.fillMaxSize()) {
         TopBar(shelf.title, navigator::back)
-        if (isDone && list.isEmpty()) Notice(Icons.Rounded.Movie, "Liste alınamadı", "Bağlantını denetleyip yeniden aç.")
+        if (isDone && list.isEmpty()) Notice(Icons.Rounded.Movie, tr("Liste alınamadı"), tr("Bağlantını denetleyip yeniden aç."))
         LazyVerticalGrid(GridCells.Adaptive(104.dp), state = grid, contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             items(list, key = { it.id }) { InfoCard(it, first = it.id == list.first().id) { navigator.open(Page.Info(it)) } }
         }
@@ -248,17 +252,17 @@ fun InfoScreen(app: OlcStreamApp, navigator: Navigator, title: TitleInfo) {
             if (found == null) item("ara") { Box(Modifier.fillMaxWidth(), Alignment.Center) { CircularProgressIndicator() } }
             else if (found.isEmpty()) item("yok") {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Hint("Hesaplarında bu adla bulunamadı. Listelerde başka bir adla kayıtlı olabilir.")
+                    Hint(tr("Hesaplarında bu adla bulunamadı. Listelerde başka bir adla kayıtlı olabilir."))
                     val waits = wishes.any { it.name == info.name && it.kind == info.kind }
-                    OutlinedButton({ if (waits) app.extras.toggleWish(info) else gate { app.extras.toggleWish(info) } }, Modifier.fillMaxWidth().tvFocus(round, first = true)) { Text(if (waits) "Gelince haber verilecek" else "Gelince haber ver") }
+                    OutlinedButton({ if (waits) app.extras.toggleWish(info) else gate { app.extras.toggleWish(info) } }, Modifier.fillMaxWidth().tvFocus(round, first = true)) { Text(if (waits) tr("Gelince haber verilecek") else tr("Gelince haber ver")) }
                 }
             }
             else items(found.take(8), key = { it.id }) { item ->
-                Button({ navigator.open(item) }, Modifier.fillMaxWidth().tvFocus(round, first = item.id == found.first().id)) { Text((if (item.kind == MediaKind.Series) "Bölümler" else "İzle") + (app.library.account(item.account)?.let { ": ${it.name}" } ?: ""), maxLines = 1) }
+                Button({ navigator.open(item) }, Modifier.fillMaxWidth().tvFocus(round, first = item.id == found.first().id)) { Text((if (item.kind == MediaKind.Series) tr("Bölümler") else tr("İzle")) + (app.library.account(item.account)?.let { ": ${it.name}" } ?: ""), maxLines = 1) }
             }
-            info.trailer?.let { trailer -> item("fragman") { OutlinedButton({ val video = WebVideo(trailer, "Fragman: ${info.name}"); navigator.video = video to WebVideoList("Fragman", listOf(video)) }, Modifier.fillMaxWidth().tvFocus(round)) { Text("Fragman") } } }
+            info.trailer?.let { trailer -> item("fragman") { OutlinedButton({ val video = WebVideo(trailer, tr("Fragman: {1}", info.name)); navigator.video = video to WebVideoList(tr("Fragman"), listOf(video)) }, Modifier.fillMaxWidth().tvFocus(round)) { Text(tr("Fragman")) } } }
             (plot ?: info.plot)?.let { item("konu") { Text(it, fontSize = 15.sp, lineHeight = 21.sp) } }
-            if (info.directors.isNotEmpty()) item("yonetmen") { Hint("Yönetmen: ${info.directors.joinToString()}") }
+            if (info.directors.isNotEmpty()) item("yonetmen") { Hint(tr("Yönetmen: {1}", info.directors.joinToString())) }
             if (info.cast.isNotEmpty()) item("oyuncular") { Box(Modifier.bleed(16.dp)) { CastRow(app, navigator, info.cast.take(15)) } }
         }
     }
@@ -274,15 +278,15 @@ fun PlatformScreen(app: OlcStreamApp, navigator: Navigator, platform: Platform) 
     Column(Modifier.fillMaxSize()) {
         TopBar(platform.title, navigator::back)
         if (lists.values.all { it.isNotEmpty() }) Row(Modifier.padding(horizontal = 16.dp), Arrangement.spacedBy(8.dp)) {
-            FilterChip(kind == MediaKind.Series, { kind = MediaKind.Series }, { Text("Diziler") }, Modifier.tvFocus(ChipShape))
-            FilterChip(kind == MediaKind.Movie, { kind = MediaKind.Movie }, { Text("Filmler") }, Modifier.tvFocus(ChipShape))
+            FilterChip(kind == MediaKind.Series, { kind = MediaKind.Series }, { Text(tr("Diziler")) }, Modifier.tvFocus(ChipShape))
+            FilterChip(kind == MediaKind.Movie, { kind = MediaKind.Movie }, { Text(tr("Filmler")) }, Modifier.tvFocus(ChipShape))
         }
-        if (shown.isEmpty() && (movies.isEmpty || series.isEmpty)) EmptyLibrary(app, navigator, "içerik") else PosterGrid(shown, navigator::open)
+        if (shown.isEmpty() && (movies.isEmpty || series.isEmpty)) EmptyLibrary(app, navigator, tr("içerik")) else PosterGrid(shown, navigator::open)
     }
 }
 
 /** "2 sa 5 dk" */
-private fun length(seconds: Double): String { val minutes = Math.round(seconds / 60).toInt(); return if (minutes < 60) "$minutes dk" else if (minutes % 60 == 0) "${minutes / 60} sa" else "${minutes / 60} sa ${minutes % 60} dk" }
+private fun length(seconds: Double): String { val minutes = Math.round(seconds / 60).toInt(); return if (minutes < 60) tr("{1} dk", minutes) else if (minutes % 60 == 0) tr("{1} sa", minutes / 60) else tr("{1} sa {2} dk", minutes / 60, minutes % 60) }
 
 /** Bir ayın özeti. Bilgi cihazdan çıkmaz. */
 @Composable
@@ -293,16 +297,16 @@ fun StatsScreen(app: OlcStreamApp, navigator: Navigator) {
     val month = remember(stats, isLast) { stats.month(YearMonth.now().minusMonths(if (isLast) 1 else 0)) }
     val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
     // Renk türe aittir, sıraya göre değişmez.
-    val kinds = listOf(Triple(MediaKind.Live, "Canlı", Color(if (isDark) 0xFF338CED else 0xFF257DE0)), Triple(MediaKind.Movie, "Film", Color(if (isDark) 0xFFE76624 else 0xFFF47230)), Triple(MediaKind.Series, "Dizi", Color(if (isDark) 0xFF00A888 else 0xFF00B894)))
-    SettingsPage("İzleme istatistiklerim", navigator) {
+    val kinds = listOf(Triple(MediaKind.Live, tr("Canlı"), Color(if (isDark) 0xFF338CED else 0xFF257DE0)), Triple(MediaKind.Movie, tr("Film"), Color(if (isDark) 0xFFE76624 else 0xFFF47230)), Triple(MediaKind.Series, tr("Dizi"), Color(if (isDark) 0xFF00A888 else 0xFF00B894)))
+    SettingsPage(tr("İzleme istatistiklerim"), navigator) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(!isLast, { isLast = false }, { Text("Bu ay") }, Modifier.tvFocus(ChipShape, first = true))
-            FilterChip(isLast, { isLast = true }, { Text("Geçen ay") }, Modifier.tvFocus(ChipShape))
+            FilterChip(!isLast, { isLast = false }, { Text(tr("Bu ay")) }, Modifier.tvFocus(ChipShape, first = true))
+            FilterChip(isLast, { isLast = true }, { Text(tr("Geçen ay")) }, Modifier.tvFocus(ChipShape))
         }
-        if (month.total == 0.0) { Notice(Icons.Rounded.BarChart, "Henüz kayıt yok", "Sen izledikçe burası dolar."); return@SettingsPage }
+        if (month.total == 0.0) { Notice(Icons.Rounded.BarChart, tr("Henüz kayıt yok"), tr("Sen izledikçe burası dolar.")); return@SettingsPage }
         FramedCard {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Toplam ${length(month.total)}", fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                Text(tr("Toplam {1}", length(month.total)), fontSize = 20.sp, fontWeight = FontWeight.Bold)
                 Row(Modifier.fillMaxWidth().height(12.dp), Arrangement.spacedBy(2.dp)) { for ((kind, _, color) in kinds) month.kinds[kind]?.takeIf { it > 0 }?.let { Box(Modifier.weight(it.toFloat()).fillMaxHeight().clip(RoundedCornerShape(3.dp)).background(color)) } }
                 for ((kind, name, color) in kinds) Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(10.dp).clip(CircleShape).background(color))
@@ -311,17 +315,17 @@ fun StatsScreen(app: OlcStreamApp, navigator: Navigator) {
                 }
             }
         }
-        for ((name, value) in listOf("İzlenen gün" to "${month.watchedDays}", "Günlük ortalama" to length(month.average), "En uzun seri" to "${month.longestStreak} gün", "İzlenen yayın" to "${month.titles.size}")) FramedCard { Text(name, Modifier.weight(1f)); Text(value, fontWeight = FontWeight.Bold) }
-        ListTitle("En çok izlediklerin")
+        for ((name, value) in listOf(tr("İzlenen gün") to "${month.watchedDays}", tr("Günlük ortalama") to length(month.average), tr("En uzun seri") to tr("{1} gün", month.longestStreak), tr("İzlenen yayın") to "${month.titles.size}")) FramedCard { Text(name, Modifier.weight(1f)); Text(value, fontWeight = FontWeight.Bold) }
+        ListTitle(tr("En çok izlediklerin"))
         month.titles.take(5).forEachIndexed { index, title -> FramedCard { Text("${index + 1}", fontWeight = FontWeight.Bold); Text(title.name, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis); Text(length(title.seconds), color = MaterialTheme.colorScheme.onSurfaceVariant) } }
-        ListTitle("Gün gün")
-        Bars(month.days.map { it.second }, kinds[0].third, { "${it + 1}" }, 7) { "${it + 1}. gün: ${length(month.days[it].second)}" }
-        ListTitle("Saat saat")
-        Bars(month.hours, kinds[0].third, { "$it" }, 6) { "Saat $it: ${length(month.hours[it])}" }
-        Hint("Bu bilgiler yalnızca bu cihazda durur.")
-        OutlinedButton({ asks = true }, Modifier.fillMaxWidth().tvFocus(round)) { Text("Sıfırla") }
+        ListTitle(tr("Gün gün"))
+        Bars(month.days.map { it.second }, kinds[0].third, { "${it + 1}" }, 7) { tr("{1}. gün: {2}", it + 1, length(month.days[it].second)) }
+        ListTitle(tr("Saat saat"))
+        Bars(month.hours, kinds[0].third, { "$it" }, 6) { tr("Saat {1}: {2}", it, length(month.hours[it])) }
+        Hint(tr("Bu bilgiler yalnızca bu cihazda durur."))
+        OutlinedButton({ asks = true }, Modifier.fillMaxWidth().tvFocus(round)) { Text(tr("Sıfırla")) }
     }
-    if (asks) AlertDialog({ asks = false }, title = { Text("Bütün istatistikler silinsin mi?") }, confirmButton = { TextButton({ asks = false; app.extras.resetStats() }) { Text("Sil") } }, dismissButton = { TextButton({ asks = false }) { Text("Vazgeç") } })
+    if (asks) AlertDialog({ asks = false }, title = { Text(tr("Bütün istatistikler silinsin mi?")) }, confirmButton = { TextButton({ asks = false; app.extras.resetStats() }) { Text(tr("Sil")) } }, dismissButton = { TextButton({ asks = false }) { Text(tr("Vazgeç")) } })
 }
 
 @Composable
@@ -330,7 +334,7 @@ private fun Bars(values: List<Double>, color: Color, label: (Int) -> String, ste
     val top = values.max().coerceAtLeast(1.0)
     FramedCard {
         Column {
-            Text(if (chosen in values.indices) note(chosen) else "En çok ${length(values.max())}", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(if (chosen in values.indices) note(chosen) else tr("En çok {1}", length(values.max())), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Row(Modifier.fillMaxWidth().height(130.dp).padding(top = 8.dp), Arrangement.spacedBy(2.dp), Alignment.Bottom) {
                 values.forEachIndexed { index, value ->
                     Box(Modifier.weight(1f).fillMaxHeight().pointerInput(values) { detectTapGestures { chosen = index } }, Alignment.BottomCenter) {
@@ -346,11 +350,11 @@ private fun Bars(values: List<Double>, color: Color, label: (Int) -> String, ste
 @Composable
 fun TitleSettingsScreen(app: OlcStreamApp, navigator: Navigator) {
     var key by remember { mutableStateOf(app.extras.tmdbKey) }
-    SettingsPage("Film bilgileri", navigator) {
-        Hint("Puan, fragman ve oyuncular anahtarsız gelir. Türkçe ad, konu ve afişler ile konu sıraları için kendi ücretsiz TMDB anahtarını ekleyebilirsin.")
-        Field(key, { key = it }, "TMDB anahtarı", onDone = { app.extras.setTmdbKey(key); navigator.back() })
-        Button({ app.extras.setTmdbKey(key); navigator.back() }, Modifier.fillMaxWidth().tvFocus(round)) { Text("Kaydet") }
-        Hint("Anahtar: themoviedb.org'da üye ol, Ayarlar > API bölümünden \"API Key\" al.")
+    SettingsPage(tr("Film bilgileri"), navigator) {
+        Hint(tr("Puan, fragman ve oyuncular anahtarsız gelir. Türkçe ad, konu ve afişler ile konu sıraları için kendi ücretsiz TMDB anahtarını ekleyebilirsin."))
+        Field(key, { key = it }, tr("TMDB anahtarı"), onDone = { app.extras.setTmdbKey(key); navigator.back() })
+        Button({ app.extras.setTmdbKey(key); navigator.back() }, Modifier.fillMaxWidth().tvFocus(round)) { Text(tr("Kaydet")) }
+        Hint(tr("Anahtar: themoviedb.org'da üye ol, Ayarlar > API bölümünden \"API Key\" al."))
         Hint("This product uses the TMDB API but is not endorsed or certified by TMDB.")
     }
 }
@@ -371,22 +375,22 @@ fun TraktScreen(app: OlcStreamApp, navigator: Navigator) {
     SettingsPage("Trakt", navigator) {
         val shown = code
         if (tokens != null) {
-            FramedCard { Text("Bağlı", Modifier.weight(1f), fontWeight = FontWeight.Medium); if (waiting.isNotEmpty()) Text("${waiting.size} işaret bekliyor") }
-            SwitchRow("İzlediklerimi Trakt'a gönder", sends) { sends = it; trakt.sends = it }
-            SwitchRow("Trakt'ta izlenenleri işaretle", takes) { takes = it; trakt.takes = it }
-            Hint("Bir film veya dizinin sayfasını açınca Trakt'ta izlenmiş olanlar burada da izlendi olur. IMDb kaydı bulunamayan içerik gönderilmez.")
-            OutlinedButton(trakt::disconnect, Modifier.fillMaxWidth().tvFocus(round)) { Text("Bağlantıyı kes") }
+            FramedCard { Text(tr("Bağlı"), Modifier.weight(1f), fontWeight = FontWeight.Medium); if (waiting.isNotEmpty()) Text(tr("{1} işaret bekliyor", waiting.size)) }
+            SwitchRow(tr("İzlediklerimi Trakt'a gönder"), sends) { sends = it; trakt.sends = it }
+            SwitchRow(tr("Trakt'ta izlenenleri işaretle"), takes) { takes = it; trakt.takes = it }
+            Hint(tr("Bir film veya dizinin sayfasını açınca Trakt'ta izlenmiş olanlar burada da izlendi olur. IMDb kaydı bulunamayan içerik gönderilmez."))
+            OutlinedButton(trakt::disconnect, Modifier.fillMaxWidth().tvFocus(round)) { Text(tr("Bağlantıyı kes")) }
         } else if (shown != null) {
             Text(shown.user, Modifier.fillMaxWidth().padding(12.dp), fontSize = 34.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-            if (isTv) QrCode(shown.page, Modifier.size(180.dp)) else Button({ browse(shown.page) }, Modifier.fillMaxWidth()) { Text("Trakt sayfasını aç") }
-            Hint("Açılan sayfada (${shown.page}) Trakt hesabına gir ve bu kodu yaz. Onaylayınca bağlantı kendiliğinden tamamlanır.")
-            OutlinedButton(trakt::cancel, Modifier.fillMaxWidth().tvFocus(round, first = true)) { Text("Vazgeç") }
+            if (isTv) QrCode(shown.page, Modifier.size(180.dp)) else Button({ browse(shown.page) }, Modifier.fillMaxWidth()) { Text(tr("Trakt sayfasını aç")) }
+            Hint(tr("Açılan sayfada ({1}) Trakt hesabına gir ve bu kodu yaz. Onaylayınca bağlantı kendiliğinden tamamlanır.", shown.page))
+            OutlinedButton(trakt::cancel, Modifier.fillMaxWidth().tvFocus(round, first = true)) { Text(tr("Vazgeç")) }
         } else {
             Field(id, { id = it }, "Client ID", onDone = { if (id.isNotBlank()) trakt.connect(id) })
-            Button({ trakt.connect(id) }, Modifier.fillMaxWidth().tvFocus(round), enabled = id.isNotBlank()) { Text("Trakt'a bağlan") }
-            ListTitle("Client ID nasıl alınır?")
-            Hint("1. developer.trakt.tv/apps sayfasını aç.\n2. GitHub hesabını bir kez bağla, sonra Create app'e dokun.\n3. Ada Olc Stream, Redirect URIs alanına ${Trakt.REDIRECT} yaz.\n4. Çıkan Client ID'yi yukarıya yapıştır. Ücretsizdir ve bir kez yapılır.")
-            if (!isTv) OutlinedButton({ browse("https://developer.trakt.tv/apps") }, Modifier.fillMaxWidth()) { Text("Trakt geliştirici sayfasını aç") }
+            Button({ trakt.connect(id) }, Modifier.fillMaxWidth().tvFocus(round), enabled = id.isNotBlank()) { Text(tr("Trakt'a bağlan")) }
+            ListTitle(tr("Client ID nasıl alınır?"))
+            Hint(tr("1. developer.trakt.tv/apps sayfasını aç.\n2. GitHub hesabını bir kez bağla, sonra Create app'e dokun.\n3. Ada Olc Stream, Redirect URIs alanına {1} yaz.\n4. Çıkan Client ID'yi yukarıya yapıştır. Ücretsizdir ve bir kez yapılır.", Trakt.REDIRECT))
+            if (!isTv) OutlinedButton({ browse("https://developer.trakt.tv/apps") }, Modifier.fillMaxWidth()) { Text(tr("Trakt geliştirici sayfasını aç")) }
         }
         problem?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         Hint("Olc Stream uses Trakt but is not endorsed or certified by Trakt.")
@@ -400,23 +404,23 @@ fun IconMenuScreen(app: OlcStreamApp, navigator: Navigator) {
     val chosen = IconMenu.of(look.iconMenu)
     var open by remember { mutableStateOf<IconMenu?>(null) }
     fun set(list: List<IconMenu>) = app.library.updateLook { it.copy(iconMenu = list.map { one -> one.id }) }
-    SettingsPage("Simge menüsü", navigator) {
-        ListTitle("Menüdekiler")
+    SettingsPage(tr("Simge menüsü"), navigator) {
+        ListTitle(tr("Menüdekiler"))
         for (entry in chosen) CountRow(entry.title, null) { open = entry }
-        Hint("Ana ekranda Olc Stream simgesine basılı tutunca listenin başındaki dört seçenek çıkar. Taşımak ya da çıkarmak için birine bas.")
+        Hint(tr("Ana ekranda Olc Stream simgesine basılı tutunca listenin başındaki dört seçenek çıkar. Taşımak ya da çıkarmak için birine bas."))
         val others = IconMenu.entries - chosen.toSet()
-        if (others.isNotEmpty()) ListTitle("Eklenebilecekler")
+        if (others.isNotEmpty()) ListTitle(tr("Eklenebilecekler"))
         for (entry in others) Option(entry.title, false) { set(chosen + entry) }
     }
     open?.let { entry ->
         val index = chosen.indexOf(entry)
         if (index < 0) return@let
         fun move(to: Int) { val list = (chosen - entry).toMutableList(); list.add(to.coerceIn(0, list.size), entry); set(list) }
-        AlertDialog({ open = null }, title = { Text(entry.title) }, confirmButton = { TextButton({ open = null }) { Text("Bitti") } }, text = {
+        AlertDialog({ open = null }, title = { Text(entry.title) }, confirmButton = { TextButton({ open = null }) { Text(tr("Bitti")) } }, text = {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Option("Yukarı al (${index + 1}. sırada)", false, first = true) { move(index - 1) }
-                Option("Aşağı al", false) { move(index + 1) }
-                Option("Çıkar", false) { open = null; set(chosen - entry) }
+                Option(tr("Yukarı al ({1}. sırada)", index + 1), false, first = true) { move(index - 1) }
+                Option(tr("Aşağı al"), false) { move(index + 1) }
+                Option(tr("Çıkar"), false) { open = null; set(chosen - entry) }
             }
         })
     }
@@ -430,42 +434,42 @@ fun HomeRowsScreen(app: OlcStreamApp, navigator: Navigator) {
     var open by remember { mutableStateOf<String?>(null) }
     var adding by remember { mutableStateOf<MediaKind?>(null) }
     fun name(row: String) = HomeRow.entries.firstOrNull { it.name == row }?.title
-        ?: MediaKind.entries.firstOrNull { it.name == row.substringBefore(':') }?.let { kind -> app.library.catalog(kind).value.sections.firstOrNull { it.id == row.substringAfter(':') }?.title } ?: "Bulunamayan kategori"
-    SettingsPage("Ana sayfa", navigator) {
+        ?: MediaKind.entries.firstOrNull { it.name == row.substringBefore(':') }?.let { kind -> app.library.catalog(kind).value.sections.firstOrNull { it.id == row.substringAfter(':') }?.title } ?: tr("Bulunamayan kategori")
+    SettingsPage(tr("Ana sayfa"), navigator) {
         val isSimple by app.extras.isSimple.collectAsStateWithLifecycle()
         val limit by app.extras.accountLimit.collectAsStateWithLifecycle()
-        SwitchRow("Sade ana sayfa", isSimple, true, app.extras::setSimple)
+        SwitchRow(tr("Sade ana sayfa"), isSimple, true, app.extras::setSimple)
         if (isSimple) {
             val keepsFavorites by app.extras.simpleFavorites.collectAsStateWithLifecycle()
-            SwitchRow("Sade ana sayfada favorileri göster", keepsFavorites, app.extras::setSimpleFavorites)
+            SwitchRow(tr("Sade ana sayfada favorileri göster"), keepsFavorites, app.extras::setSimpleFavorites)
         }
-        Hint("Yalnızca bölüm kutuları, son izlediklerin ve açıksa favorilerin görünür. " + if (LocalIsTv.current) "Menü kalkar, bölümlere kutulardan girilir, Geri tuşu geri getirir."
-            else "Alt çubuk kalkar, bölümlere kutulardan girilir, sol alttaki ev düğmesi geri getirir.")
+        Hint(tr("Yalnızca bölüm kutuları, son izlediklerin ve açıksa favorilerin görünür. ") + if (LocalIsTv.current) tr("Menü kalkar, bölümlere kutulardan girilir, Geri tuşu geri getirir.")
+            else tr("Alt çubuk kalkar, bölümlere kutulardan girilir, sol alttaki ev düğmesi geri getirir."))
         if (isSimple) return@SettingsPage
-        Hint("Satıra dokunup yerini değiştir veya gizle. İçeriği olmayan satır ana sayfada görünmez.")
+        Hint(tr("Satıra dokunup yerini değiştir veya gizle. İçeriği olmayan satır ana sayfada görünmez."))
         for (row in rows) FramedCard(onClick = { open = row }) {
             Column(Modifier.weight(1f)) { Text(name(row)); HomeRow.entries.firstOrNull { it.name == row }?.note?.let { Hint(it) } }
-            Text(if (row in hidden) "Gizli" else "Görünür", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(if (row in hidden) tr("Gizli") else tr("Görünür"), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        if (HomeRow.AccountState.name !in hidden) Choices("Gösterilecek hesap sayısı", (0..6).toList(), limit, { if (it == 0) "Hepsi" else "$it" }, app.extras::setAccountLimit)
-        ListTitle("Ana sayfaya kategori ekle")
-        for ((kind, title) in listOf(MediaKind.Live to "Canlı", MediaKind.Movie to "Film", MediaKind.Series to "Dizi")) CountRow(title, null) { adding = kind }
-        OutlinedButton(app.extras::resetRows, Modifier.fillMaxWidth().tvFocus(round)) { Text("İlk haline dön") }
+        if (HomeRow.AccountState.name !in hidden) Choices(tr("Gösterilecek hesap sayısı"), (0..6).toList(), limit, { if (it == 0) tr("Hepsi") else "$it" }, app.extras::setAccountLimit)
+        ListTitle(tr("Ana sayfaya kategori ekle"))
+        for ((kind, title) in listOf(MediaKind.Live to tr("Canlı"), MediaKind.Movie to tr("Film"), MediaKind.Series to tr("Dizi"))) CountRow(title, null) { adding = kind }
+        OutlinedButton(app.extras::resetRows, Modifier.fillMaxWidth().tvFocus(round)) { Text(tr("İlk haline dön")) }
     }
     open?.let { row ->
         val index = rows.indexOf(row)
         fun move(by: Int) { val list = rows.toMutableList(); list.removeAt(index); list.add((index + by).coerceIn(0, list.size), row); app.extras.setRows(list) }
-        AlertDialog({ open = null }, title = { Text(name(row)) }, confirmButton = { TextButton({ open = null }) { Text("Bitti") } }, text = {
+        AlertDialog({ open = null }, title = { Text(name(row)) }, confirmButton = { TextButton({ open = null }) { Text(tr("Bitti")) } }, text = {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Option("Yukarı al (${index + 1}. sırada)", false, first = true) { move(-1) }
-                Option("Aşağı al", false) { move(1) }
-                Option(if (row in hidden) "Göster" else "Gizle", false) { app.extras.toggleRow(row) }
-                if (':' in row) Option("Ana sayfadan çıkar", false) { app.extras.setRows(rows - row); open = null }
+                Option(tr("Yukarı al ({1}. sırada)", index + 1), false, first = true) { move(-1) }
+                Option(tr("Aşağı al"), false) { move(1) }
+                Option(if (row in hidden) tr("Göster") else tr("Gizle"), false) { app.extras.toggleRow(row) }
+                if (':' in row) Option(tr("Ana sayfadan çıkar"), false) { app.extras.setRows(rows - row); open = null }
             }
         })
     }
     adding?.let { kind ->
-        AlertDialog({ adding = null }, title = { Text("Kategori seç") }, confirmButton = { TextButton({ adding = null }) { Text("Bitti") } }, text = {
+        AlertDialog({ adding = null }, title = { Text(tr("Kategori seç")) }, confirmButton = { TextButton({ adding = null }) { Text(tr("Bitti")) } }, text = {
             LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 items(app.library.catalog(kind).value.sections, key = { it.id }) { section ->
                     val row = "${kind.name}:${section.id}"

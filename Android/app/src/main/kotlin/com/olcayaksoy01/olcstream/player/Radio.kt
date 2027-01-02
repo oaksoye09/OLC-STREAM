@@ -1,4 +1,6 @@
 package com.olcayaksoy01.olcstream.player
+
+import com.olcayaksoy01.olcstream.core.tr
 import android.app.PendingIntent
 import android.content.ComponentName
 import android.content.Context
@@ -58,8 +60,8 @@ class RadioService : MediaSessionService() {
             .build()
         val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         session = MediaSession.Builder(this, player).setSessionActivity(open).setCallback(Callback((application as OlcStreamApp).radio)).setCustomLayout(listOf(
-            CommandButton.Builder(CommandButton.ICON_PREVIOUS).setDisplayName("Önceki radyo").setSessionCommand(previous).build(),
-            CommandButton.Builder(CommandButton.ICON_NEXT).setDisplayName("Sonraki radyo").setSessionCommand(next).build())).build()
+            CommandButton.Builder(CommandButton.ICON_PREVIOUS).setDisplayName(tr("Önceki radyo")).setSessionCommand(previous).build(),
+            CommandButton.Builder(CommandButton.ICON_NEXT).setDisplayName(tr("Sonraki radyo")).setSessionCommand(next).build())).build()
     }
 
     /** Adres oynatıcıya ulaşana kadar yalnızca istek bilgisinde taşınır. */
@@ -127,7 +129,7 @@ class Radio(private val context: Context, private val scope: () -> CoroutineScop
 
     fun skip(step: Int) {
         val station = state.value.station ?: return
-        if (canSkip) play(queue[queue.indexOfFirst { it.id == station.id }.let { if (it < 0) 0 else (it + step).mod(queue.size) }])
+        if (canSkip) play(queue[queue.indexOfFirst { it.id == station.id }.let { if (it < 0) 0 else (it + step).mod(queue.size) }], isAutomatic)
     }
 
     fun play(station: RadioStation, isAutomatic: Boolean = false, queue: List<RadioStation>? = null) {

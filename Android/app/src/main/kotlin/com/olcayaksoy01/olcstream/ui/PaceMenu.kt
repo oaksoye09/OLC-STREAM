@@ -11,6 +11,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoDelete
 import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.DarkMode
+import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.LocalContentColor
@@ -34,6 +35,7 @@ import com.olcayaksoy01.olcstream.core.CardPace
 import com.olcayaksoy01.olcstream.core.CardSection
 import com.olcayaksoy01.olcstream.core.MediaKind
 import com.olcayaksoy01.olcstream.core.Recents
+import com.olcayaksoy01.olcstream.core.tr
 import com.olcayaksoy01.olcstream.data.PlayOptions
 import com.olcayaksoy01.olcstream.ui.isTelevision
 
@@ -49,7 +51,7 @@ fun <T> PickDialog(title: String, all: List<T>, selected: T, name: (T) -> String
                 items(all) { Option(name(it), it == selected, first = it == selected) { pick(it); onClose() } }
             }
         }
-    }, confirmButton = { TextButton(onClose) { Text("Kapat") } })
+    }, confirmButton = { TextButton(onClose) { Text(tr("Kapat")) } })
 }
 
 /** Çok seçenekli ayar: satırda seçili olan yazar, seçenekler basınca açılır. */
@@ -69,16 +71,27 @@ fun PaceButton(app: OlcStreamApp, section: CardSection) {
     val options by app.library.options.collectAsStateWithLifecycle()
     var isOpen by remember { mutableStateOf(false) }
     val pace = options.pace(section)
-    BarButton(Icons.Rounded.Timer, "Geçiş süresi: ${section.title(pace)}", tint = if (pace == CardPace.RANDOM) LocalContentColor.current else MaterialTheme.colorScheme.primary) { isOpen = true }
-    if (isOpen) PickDialog("Geçiş süresi", section.choices, pace, section::title, { isOpen = false }, extra = {
+    BarButton(Icons.Rounded.Timer, tr("Geçiş süresi: {1}", section.title(pace)), tint = if (pace == CardPace.RANDOM) LocalContentColor.current else MaterialTheme.colorScheme.primary) { isOpen = true }
+    if (isOpen) PickDialog(tr("Geçiş süresi"), section.choices, pace, section::title, { isOpen = false }, extra = {
         // Televizyonda küçük pencere ve kilit ekranı yoktur.
         if (!LocalContext.current.isTelevision()) Column {
-            ListTitle("Uygulamadan çıkınca")
-            SwitchRow("Ses sürsün", options.playsLocked) { on -> app.library.updateOptions { it.copy(playsLocked = on) } }
-            if (section != CardSection.Radio) SwitchRow("Küçük pencere açılsın", options.window) { on -> app.library.updateOptions { it.copy(window = on) } }
-            ListTitle("Geçiş süresi")
+            ListTitle(tr("Uygulamadan çıkınca"))
+            SwitchRow(tr("Ses sürsün"), options.playsLocked) { on -> app.library.updateOptions { it.copy(playsLocked = on) } }
+            if (section != CardSection.Radio) SwitchRow(tr("Küçük pencere açılsın"), options.window) { on -> app.library.updateOptions { it.copy(window = on) } }
+            ListTitle(tr("Geçiş süresi"))
         }
     }) { value -> app.library.updateOptions { it.copy(cardPaces = it.cardPaces + (section.id to value)) } }
+}
+
+/** Açıkken kartlar ve kendiliğinden geçen radyolar karışık gelir. */
+@Composable
+fun ShuffleButton(app: OlcStreamApp, section: CardSection) {
+    val options by app.library.options.collectAsStateWithLifecycle()
+    val isTv = LocalIsTv.current
+    val isOn = options.isShuffled(section, isTv)
+    BarButton(Icons.Rounded.Shuffle, tr("Karışık") + ": " + if (isOn) tr("Açık") else tr("Kapalı"), tint = if (isOn) MaterialTheme.colorScheme.primary else LocalContentColor.current) {
+        app.library.updateOptions { it.copy(cardsShuffled = !isOn) }
+    }
 }
 
 /** Seçilen süre dolunca radyo ve açık yayın kapanır. */
@@ -88,10 +101,10 @@ fun SleepButton(app: OlcStreamApp) {
     var isOpen by remember { mutableStateOf(false) }
     var chosen by remember { mutableStateOf<Int?>(null) }
     val clock = end?.takeIf { it > 0 }?.let { hour(it / 1000) }
-    BarButton(Icons.Rounded.Bedtime, "Uyku zamanlayıcısı: ${clock ?: "Kapalı"}", tint = if (clock == null) LocalContentColor.current else MaterialTheme.colorScheme.primary) { isOpen = true }
+    BarButton(Icons.Rounded.Bedtime, tr("Uyku zamanlayıcısı: {1}", clock ?: tr("Kapalı")), tint = if (clock == null) LocalContentColor.current else MaterialTheme.colorScheme.primary) { isOpen = true }
     if (isOpen) PickDialog(
-        if (clock == null) "Uyku zamanlayıcısı" else "Saat $clock olunca kapanacak", listOf<Int?>(null) + CardPace.sleeps, chosen.takeIf { clock != null },
-        { if (it == null) "Kapalı" else CardPace.title(it * 60) }, { isOpen = false }) { chosen = it; app.playback.sleepIn(it) }
+        if (clock == null) tr("Uyku zamanlayıcısı") else tr("Saat {1} olunca kapanacak", clock), listOf<Int?>(null) + CardPace.sleeps, chosen.takeIf { clock != null },
+        { if (it == null) tr("Kapalı") else CardPace.title(it * 60) }, { isOpen = false }) { chosen = it; app.playback.sleepIn(it) }
 }
 
 /** Radyo çalarken ekranı simsiyah yapar, radyo sürer. Bir tuş veya dokunuş geri getirir. */
@@ -99,7 +112,7 @@ fun SleepButton(app: OlcStreamApp) {
 fun DarkButton(app: OlcStreamApp) {
     val radio by app.radio.state.collectAsStateWithLifecycle()
     val activity = LocalContext.current as? MainActivity ?: return
-    if (radio.station != null) BarButton(Icons.Rounded.DarkMode, "Ekranı karart") { activity.rest(isDark = true) }
+    if (radio.station != null) BarButton(Icons.Rounded.DarkMode, tr("Ekranı karart")) { activity.rest(isDark = true) }
 }
 
 /** İzlenenlerin ne kadar sonra silineceği, `kinds` için birer satır. */
@@ -108,9 +121,9 @@ fun HistoryChoices(app: OlcStreamApp, kinds: List<MediaKind>) {
     val options by app.library.options.collectAsStateWithLifecycle()
     fun set(change: PlayOptions.() -> PlayOptions) { app.library.updateOptions { it.change() }; app.library.expireRecents() }
     for (kind in kinds) when (kind) {
-        MediaKind.Live -> Choices("Son izlenen kanalları sil", Recents.hours, options.recentHours, Recents::title) { set { copy(recentHours = it) } }
-        MediaKind.Movie -> Choices("Son izlenen filmleri sil", Recents.hours, options.filmHours, Recents::title) { set { copy(filmHours = it) } }
-        MediaKind.Series -> Choices("Son izlenen dizileri sil", Recents.hours, options.seriesHours, Recents::title) { set { copy(seriesHours = it) } }
+        MediaKind.Live -> Choices(tr("Son izlenen kanalları sil"), Recents.hours, options.recentHours, Recents::title) { set { copy(recentHours = it) } }
+        MediaKind.Movie -> Choices(tr("Son izlenen filmleri sil"), Recents.hours, options.filmHours, Recents::title) { set { copy(filmHours = it) } }
+        MediaKind.Series -> Choices(tr("Son izlenen dizileri sil"), Recents.hours, options.seriesHours, Recents::title) { set { copy(seriesHours = it) } }
     }
 }
 
@@ -119,7 +132,7 @@ fun HistoryChoices(app: OlcStreamApp, kinds: List<MediaKind>) {
 fun HistoryRows(app: OlcStreamApp) {
     val options by app.library.options.collectAsStateWithLifecycle()
     var open by remember { mutableStateOf<MediaKind?>(null) }
-    fun title(kind: MediaKind) = when (kind) { MediaKind.Live -> "Son izlenen kanalları sil"; MediaKind.Movie -> "Son izlenen filmleri sil"; MediaKind.Series -> "Son izlenen dizileri sil" }
+    fun title(kind: MediaKind) = when (kind) { MediaKind.Live -> tr("Son izlenen kanalları sil"); MediaKind.Movie -> tr("Son izlenen filmleri sil"); MediaKind.Series -> tr("Son izlenen dizileri sil") }
     fun hours(kind: MediaKind) = when (kind) { MediaKind.Live -> options.recentHours; MediaKind.Movie -> options.filmHours; MediaKind.Series -> options.seriesHours }
     for (kind in MediaKind.entries) CountRow("${title(kind)}: ${Recents.title(hours(kind))}", null) { open = kind }
     open?.let { kind ->
@@ -134,13 +147,13 @@ fun HistoryRows(app: OlcStreamApp) {
 @Composable
 fun HistoryButton(app: OlcStreamApp, kinds: List<MediaKind>) {
     var isOpen by remember { mutableStateOf(false) }
-    BarButton(Icons.Rounded.AutoDelete, "Silme süresi") { isOpen = true }
-    if (isOpen) AlertDialog({ isOpen = false }, title = { Text("Silme süresi") }, text = {
+    BarButton(Icons.Rounded.AutoDelete, tr("Silme süresi")) { isOpen = true }
+    if (isOpen) AlertDialog({ isOpen = false }, title = { Text(tr("Silme süresi")) }, text = {
         CompositionLocalProvider(LocalPageFocus provides remember { PageFocus() }, LocalMenuFocus provides remember { MenuFocus() }) {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 HistoryChoices(app, kinds)
-                if (kinds != listOf(MediaKind.Live)) Hint("Silinen film veya dizide kaldığın yer de gider.")
+                if (kinds != listOf(MediaKind.Live)) Hint(tr("Silinen film veya dizide kaldığın yer de gider."))
             }
         }
-    }, confirmButton = { TextButton({ isOpen = false }) { Text("Kapat") } })
+    }, confirmButton = { TextButton({ isOpen = false }) { Text(tr("Kapat")) } })
 }

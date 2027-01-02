@@ -1,4 +1,6 @@
 package com.olcayaksoy01.olcstream.ui
+
+import com.olcayaksoy01.olcstream.core.tr
 import android.app.Activity
 import android.app.KeyguardManager
 import android.content.Context
@@ -48,7 +50,7 @@ import com.olcayaksoy01.olcstream.core.isChildCategory
 import com.olcayaksoy01.olcstream.data.shownTitle
 import kotlinx.coroutines.delay
 
-internal fun title(kind: MediaKind) = when (kind) { MediaKind.Live -> "Canlı"; MediaKind.Movie -> "Film"; MediaKind.Series -> "Dizi" }
+internal fun title(kind: MediaKind) = when (kind) { MediaKind.Live -> tr("Canlı"); MediaKind.Movie -> tr("Film"); MediaKind.Series -> tr("Dizi") }
 
 /** Ayarlar > Çocuk modu: görünecek kategoriler ve başlatma düğmesi. */
 @Composable
@@ -64,23 +66,23 @@ fun ChildSettingsScreen(app: OlcStreamApp, navigator: Navigator) {
     fun start() { app.radio.stop(); navigator.pages.clear(); library.updateChild { it.copy(isOn = true) } }
 
     Column(Modifier.fillMaxSize()) {
-        TopBar("Çocuk modu", navigator::back)
+        TopBar(tr("Çocuk modu"), navigator::back)
         LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             item("baslat") {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button({ if (child.hasCode) start() else asksCode = true }, Modifier.fillMaxWidth().tvFocus(CardShape, first = true), enabled = child.categories.values.any { it.isNotEmpty() }) { Text("Çocuk modunu başlat") }
+                    Button({ if (child.hasCode) start() else asksCode = true }, Modifier.fillMaxWidth().tvFocus(CardShape, first = true), enabled = child.categories.values.any { it.isNotEmpty() }) { Text(tr("Çocuk modunu başlat")) }
                     Text(
-                        "Yalnızca aşağıda seçtiğin kategoriler görünür. Ayarlar, arama ve öteki sekmeler kapanır. Çıkmak için şifre gerekir.",
+                        tr("Yalnızca aşağıda seçtiğin kategoriler görünür. Ayarlar, arama ve öteki sekmeler kapanır. Çıkmak için şifre gerekir."),
                         color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
-                    StepRow("Günlük süre sınırı", ChildTime.name(child.minutes), child.minutes, 0..ChildTime.MOST, ChildTime.STEP) { limit -> library.updateChild { it.copy(minutes = limit) } }
-                    Hint("Uygulama çocuk modunda açık kaldıkça sayılır. Süre bitince yayın kapanır, ertesi gün baştan başlar.")
+                    StepRow(tr("Günlük süre sınırı"), ChildTime.name(child.minutes), child.minutes, 0..ChildTime.MOST, ChildTime.STEP) { limit -> library.updateChild { it.copy(minutes = limit) } }
+                    Hint(tr("Uygulama çocuk modunda açık kaldıkça sayılır. Süre bitince yayın kapanır, ertesi gün baştan başlar."))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         for (choice in MediaKind.entries) FilterChip(kind == choice, { kind = choice }, { Text(title(choice)) }, Modifier.tvFocus(ChipShape))
                     }
-                    OutlinedButton({ choose(chosen + all.filter { it.title.isChildCategory }.map { it.id }) }, Modifier.fillMaxWidth().tvFocus(CardShape)) { Text("Adında çocuk geçenleri seç") }
+                    OutlinedButton({ choose(chosen + all.filter { it.title.isChildCategory }.map { it.id }) }, Modifier.fillMaxWidth().tvFocus(CardShape)) { Text(tr("Adında çocuk geçenleri seç")) }
                 }
             }
-            item("sayi") { ListTitle(if (all.isEmpty()) "Bu bölümde kategori yok" else "${chosen.size} kategori seçili") }
+            item("sayi") { ListTitle(if (all.isEmpty()) tr("Bu bölümde kategori yok") else tr("{1} kategori seçili", chosen.size)) }
             items(all, key = { it.id }) { section ->
                 FramedCard(onClick = { choose(if (section.id in chosen) chosen - section.id else chosen + section.id) }) {
                     Text(section.shownTitle, Modifier.weight(1f))
@@ -89,7 +91,7 @@ fun ChildSettingsScreen(app: OlcStreamApp, navigator: Navigator) {
             }
         }
     }
-    if (asksCode) CodeDialog("Şifre belirle", "Çocuk modundan bu şifreyle çıkılır.", "En az 4 rakam", "Başlat", { asksCode = false }) { code ->
+    if (asksCode) CodeDialog(tr("Şifre belirle"), tr("Çocuk modundan bu şifreyle çıkılır."), tr("En az 4 rakam"), tr("Başlat"), { asksCode = false }) { code ->
         if (code.length < 4) false else { library.updateChild { it.withCode(code) }; start(); true }
     }
 }
@@ -107,12 +109,12 @@ fun CodeDialog(title: String, text: String, label: String, button: String, onClo
                 OutlinedTextField(
                     code, { code = it.filter(Char::isDigit).take(12); isWrong = false }, Modifier.leavesWithArrows(), label = { Text(label) }, singleLine = true, isError = isWrong,
                     visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword))
-                if (isWrong) Text(if (code.length < 4) "En az 4 rakam yaz." else "Şifre yanlış.", color = MaterialTheme.colorScheme.error)
-                if (forgot != null) TextButton(forgot) { Text("Şifremi unuttum") }
+                if (isWrong) Text(if (code.length < 4) tr("En az 4 rakam yaz.") else tr("Şifre yanlış."), color = MaterialTheme.colorScheme.error)
+                if (forgot != null) TextButton(forgot) { Text(tr("Şifremi unuttum")) }
             }
         },
         confirmButton = { TextButton({ if (!accept(code)) isWrong = true }) { Text(button) } },
-        dismissButton = { TextButton(onClose) { Text("Vazgeç") } })
+        dismissButton = { TextButton(onClose) { Text(tr("Vazgeç")) } })
 }
 
 /** Çocuk modu açıkken uygulamanın tamamı: yalnızca seçilen kategoriler. */
@@ -130,10 +132,10 @@ fun ChildHome(app: OlcStreamApp, navigator: Navigator) {
     val child by library.child.collectAsStateWithLifecycle()
     val isOver = time.isOver(child.minutes, java.time.LocalDate.now().toString())
     Column(Modifier.fillMaxSize()) {
-        TopBar("Çocuk modu") { BarButton(Icons.Rounded.Lock, "Çocuk modundan çık") { asks = true } }
+        TopBar(tr("Çocuk modu")) { BarButton(Icons.Rounded.Lock, tr("Çocuk modundan çık")) { asks = true } }
         val sections = catalogs.flatMap { (kind, catalog) -> catalog.sections.map { kind to it } }
-        if (isOver) Notice(Icons.Rounded.Bedtime, "Bugünkü süre bitti", "Yarın yeniden izleyebilirsin.", Modifier.fillMaxSize(), "Çocuk modundan çık") { asks = true }
-        else if (sections.isEmpty()) Notice(Icons.Rounded.ChildCare, "Burada içerik yok", "Seçilen kategoriler boş ya da listeler henüz alınmadı.", Modifier.fillMaxSize())
+        if (isOver) Notice(Icons.Rounded.Bedtime, tr("Bugünkü süre bitti"), tr("Yarın yeniden izleyebilirsin."), Modifier.fillMaxSize(), tr("Çocuk modundan çık")) { asks = true }
+        else if (sections.isEmpty()) Notice(Icons.Rounded.ChildCare, tr("Burada içerik yok"), tr("Seçilen kategoriler boş ya da listeler henüz alınmadı."), Modifier.fillMaxSize())
         else LazyColumn(contentPadding = PaddingValues(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             items(sections, key = { (kind, section) -> kind.name + section.id }) { (kind, section) ->
                 val first = section === sections.first().second
@@ -144,17 +146,17 @@ fun ChildHome(app: OlcStreamApp, navigator: Navigator) {
         }
     }
     if (asks) CodeDialog(
-        "Şifreyi gir", "Çocuk modundan çıkmak için.", "Şifre", "Çık", { asks = false },
+        tr("Şifreyi gir"), tr("Çocuk modundan çıkmak için."), tr("Şifre"), tr("Çık"), { asks = false },
         forgot = {
             // Şifre unutulduysa cihazın kendi kilidiyle çıkılır.
             @Suppress("DEPRECATION")
-            val intent = (context.getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager).createConfirmDeviceCredentialIntent("Çocuk modu", "Çocuk modundan çıkmak için")
+            val intent = (context.getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager).createConfirmDeviceCredentialIntent(tr("Çocuk modu"), tr("Çocuk modundan çıkmak için"))
             if (intent != null) owner.launch(intent) else isForgotten = true
         }) { code -> library.child.value.opens(code).also { if (it) leave() } }
     if (isForgotten) AlertDialog(
-        { isForgotten = false }, title = { Text("Cihazın kilidi yok") },
-        text = { Text("Bu cihazda ekran kilidi bulunmadığı için şifresiz çıkılamaz. Cihazın ayarlarından Olc Stream'in verilerini silersen hesaplarını yeniden eklemen gerekir.") },
-        confirmButton = { TextButton({ isForgotten = false }) { Text("Tamam") } })
+        { isForgotten = false }, title = { Text(tr("Cihazın kilidi yok")) },
+        text = { Text(tr("Bu cihazda ekran kilidi bulunmadığı için şifresiz çıkılamaz. Cihazın ayarlarından Olc Stream'in verilerini silersen hesaplarını yeniden eklemen gerekir.")) },
+        confirmButton = { TextButton({ isForgotten = false }) { Text(tr("Tamam")) } })
 }
 
 /** Çocuk modu ekrandayken süreyi sayar, bitince açık olanı kapatır. */

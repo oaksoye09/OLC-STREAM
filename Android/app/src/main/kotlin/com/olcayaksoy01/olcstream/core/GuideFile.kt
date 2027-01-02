@@ -58,7 +58,7 @@ class GuideFile(val programmes: Map<String, List<Programme>>) {
                 }
             }
             try { SAXParserFactory.newInstance().newSAXParser().parse(if (isPacked) GZIPInputStream(input) else input, handler) } catch (_: SAXException) {
-                if (found.isEmpty()) throw SourceException("Bu adresteki dosya yayın akışı (XMLTV) değil.")
+                if (found.isEmpty()) throw SourceException(tr("Bu adresteki dosya yayın akışı (XMLTV) değil."))
             }
             val result = HashMap<String, List<Programme>>()
             for ((id, list) in found) { val sorted = list.sortedBy { it.start }; for (name in names[id].orEmpty() + id) result.getOrPut(key(name)) { sorted } }

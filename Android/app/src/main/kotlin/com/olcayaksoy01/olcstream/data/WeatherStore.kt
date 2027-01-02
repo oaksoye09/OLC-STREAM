@@ -1,5 +1,7 @@
 package com.olcayaksoy01.olcstream.data
 
+import com.olcayaksoy01.olcstream.core.tr
+
 import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Context
@@ -35,7 +37,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.builtins.ListSerializer
 
 /** Saatlik tahminin altında yazan ek bilgi. */
-enum class HourExtra(val title: String) { None("Yok"), Wind("Rüzgâr"), Gust("Ani rüzgâr"), Feels("Hissedilen"), Uv("UV"), Rain("Yağış miktarı"), Air("Hava kalitesi") }
+enum class HourExtra(val title: String) { None(tr("Yok")), Wind(tr("Rüzgâr")), Gust(tr("Ani rüzgâr")), Feels(tr("Hissedilen")), Uv(tr("UV")), Rain(tr("Yağış miktarı")), Air(tr("Hava kalitesi")) }
 
 data class WeatherState(
     val isOn: Boolean = true, val place: WeatherPlace? = null, val places: List<WeatherPlace> = emptyList(), val chosen: WeatherProvider? = null,
@@ -94,11 +96,11 @@ class WeatherStore(private val context: Context, private val scope: CoroutineSco
             mutableState.update { it.copy(isLoading = true, problem = null) }
             val asked = state.value
             val spot = asked.place?.let { it.latitude to it.longitude } ?: locate()
-            if (spot == null) { mutableState.update { it.copy(isLoading = false, problem = "Konum bulunamadı. Yerini elle yazabilirsin.") }; return@launch }
+            if (spot == null) { mutableState.update { it.copy(isLoading = false, problem = tr("Konum bulunamadı. Yerini elle yazabilirsin.")) }; return@launch }
             preferences.edit().putString("sonYer", "${(spot.first * 10).whole() / 10.0},${(spot.second * 10).whole() / 10.0}").apply()
             val report = WeatherProvider.current(spot.first, spot.second, asked.chosen, asked.keys)
             if (report == null) {
-                mutableState.update { it.copy(isLoading = false, problem = if (asked.chosen?.needsKey == true) "${asked.chosen.title} yanıt vermedi. Anahtarını kontrol et." else "Hava alınamadı. İnternet bağlantını kontrol et.") }
+                mutableState.update { it.copy(isLoading = false, problem = if (asked.chosen?.needsKey == true) tr("{1} yanıt vermedi. Anahtarını kontrol et.", asked.chosen.title) else tr("Hava alınamadı. İnternet bağlantını kontrol et.")) }
                 return@launch
             }
             val now = System.currentTimeMillis()

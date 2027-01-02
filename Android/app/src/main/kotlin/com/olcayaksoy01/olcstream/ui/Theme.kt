@@ -1,4 +1,6 @@
 package com.olcayaksoy01.olcstream.ui
+
+import com.olcayaksoy01.olcstream.core.tr
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
@@ -25,11 +27,11 @@ import com.olcayaksoy01.olcstream.data.ThemeMode
 
 /** Menü renkleri, iPhone sürümündekilerle aynı. */
 enum class Tint(val id: String, val title: String, val light: Long, val dark: Long) {
-    Purple("mor", "Mor", 0xFF7B3FF2, 0xFFA98CFF), Blue("mavi", "Mavi", 0xFF0A66E0, 0xFF5AB0FF), Red("kirmizi", "Kırmızı", 0xFFD0182B, 0xFFFF6B74),
-    Green("yesil", "Yeşil", 0xFF0B7D43, 0xFF3FDC85), Orange("turuncu", "Turuncu", 0xFFB84A00, 0xFFFFA040), Pink("pembe", "Pembe", 0xFFCB1478, 0xFFFF77BE),
-    Gold("altin", "Altın", 0xFF8A6100, 0xFFF5CC4A), Turquoise("turkuaz", "Turkuaz", 0xFF007A78, 0xFF3FE0D4), Navy("lacivert", "Lacivert", 0xFF1B3A9E, 0xFF8FA8FF),
-    Burgundy("bordo", "Bordo", 0xFF8E0F2E, 0xFFFF7A99), Lilac("lila", "Lila", 0xFF7A4BC8, 0xFFD3B5FF), Silver("gumus", "Gümüş", 0xFF5A6272, 0xFFC9CFDB),
-    Black("siyah", "Siyah", 0xFF1C1C1E, 0xFFF2F2F7), Cyan("camgobegi", "Camgöbeği", 0xFF00788C, 0xFF4FD8EB), Slate("arduvaz", "Arduvaz mavisi", 0xFF475A78, 0xFF9DB2D3), Mono("siyahBeyaz", "Siyah beyaz", 0xFF1C1C1E, 0xFFF2F2F7);
+    Purple("mor", tr("Mor"), 0xFF7B3FF2, 0xFFA98CFF), Blue("mavi", tr("Mavi"), 0xFF0A66E0, 0xFF5AB0FF), Red("kirmizi", tr("Kırmızı"), 0xFFD0182B, 0xFFFF6B74),
+    Green("yesil", tr("Yeşil"), 0xFF0B7D43, 0xFF3FDC85), Orange("turuncu", tr("Turuncu"), 0xFFB84A00, 0xFFFFA040), Pink("pembe", tr("Pembe"), 0xFFCB1478, 0xFFFF77BE),
+    Gold("altin", tr("Altın"), 0xFF8A6100, 0xFFF5CC4A), Turquoise("turkuaz", tr("Turkuaz"), 0xFF007A78, 0xFF3FE0D4), Navy("lacivert", tr("Lacivert"), 0xFF1B3A9E, 0xFF8FA8FF),
+    Burgundy("bordo", tr("Bordo"), 0xFF8E0F2E, 0xFFFF7A99), Lilac("lila", tr("Lila"), 0xFF7A4BC8, 0xFFD3B5FF), Silver("gumus", tr("Gümüş"), 0xFF5A6272, 0xFFC9CFDB),
+    Black("siyah", tr("Siyah"), 0xFF1C1C1E, 0xFFF2F2F7), Cyan("camgobegi", tr("Camgöbeği"), 0xFF00788C, 0xFF4FD8EB), Slate("arduvaz", tr("Arduvaz mavisi"), 0xFF475A78, 0xFF9DB2D3), Mono("siyahBeyaz", tr("Siyah beyaz"), 0xFF1C1C1E, 0xFFF2F2F7);
 
     companion object {
         /** Renk seçilmediyse simgenin rengi. */

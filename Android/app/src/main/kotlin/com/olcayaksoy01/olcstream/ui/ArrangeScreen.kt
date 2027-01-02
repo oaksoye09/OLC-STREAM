@@ -1,4 +1,6 @@
 package com.olcayaksoy01.olcstream.ui
+
+import com.olcayaksoy01.olcstream.core.tr
 import android.content.ClipData
 import android.content.ClipboardManager
 import androidx.compose.foundation.layout.Arrangement
@@ -55,20 +57,20 @@ fun ArrangeScreen(app: OlcStreamApp, navigator: Navigator, sectionId: String) {
     Column(Modifier.fillMaxSize()) {
         val clipboard = LocalContext.current.getSystemService(ClipboardManager::class.java)
         var copied by remember(chosen) { mutableStateOf(false) }
-        TopBar("Kendi sıram", navigator::back) {
+        TopBar(tr("Kendi sıram"), navigator::back) {
             if (chosen.isNotEmpty() && !LocalIsTv.current) TextButton({
-                clipboard.setPrimaryClip(ClipData.newPlainText("Kendi sıram", chosen.withIndex().joinToString("\n") { "${it.index + 1}. ${it.value.shownName}" }))
+                clipboard.setPrimaryClip(ClipData.newPlainText(tr("Kendi sıram"), chosen.withIndex().joinToString("\n") { "${it.index + 1}. ${it.value.shownName}" }))
                 copied = true
-            }) { Text(if (copied) "Kopyalandı" else "Listeyi kopyala") }
+            }) { Text(if (copied) tr("Kopyalandı") else tr("Listeyi kopyala")) }
         }
         LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            item("ust") { ListTitle("En üstte") }
-            if (chosen.isEmpty()) item("bos") { Text("Aşağıdan seçtiğin kanallar buraya gelir.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            item("ust") { ListTitle(tr("En üstte")) }
+            if (chosen.isEmpty()) item("bos") { Text(tr("Aşağıdan seçtiğin kanallar buraya gelir."), color = MaterialTheme.colorScheme.onSurfaceVariant) }
             itemsIndexed(chosen, key = { _, item -> "secili" + item.id }) { index, channel ->
                 Row(app, channel, "${index + 1}", index == 0) { moving = channel }
             }
-            item("hepsi") { ListTitle("Bütün kanallar") }
-            item("ara") { OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth().leavesWithArrows(), label = { Text("Kanal ara") }, singleLine = true, shape = CardShape) }
+            item("hepsi") { ListTitle(tr("Bütün kanallar")) }
+            item("ara") { OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth().leavesWithArrows(), label = { Text(tr("Kanal ara")) }, singleLine = true, shape = CardShape) }
             items(others, key = { it.id }) { channel ->
                 Row(app, channel, null, chosen.isEmpty() && channel.id == others.first().id) { save(chosen + channel) }
             }
@@ -82,14 +84,14 @@ fun ArrangeScreen(app: OlcStreamApp, navigator: Navigator, sectionId: String) {
             text = {
                 Column {
                     // Pencere açık kalır, kanal istenen yere kadar üst üste basarak taşınır.
-                    TextButton({ move(index - 1) }, enabled = index > 0) { Text("Yukarı taşı") }
-                    TextButton({ move(index + 1) }, enabled = index in 0 until chosen.lastIndex) { Text("Aşağı taşı") }
-                    TextButton({ move(0) }, enabled = index > 0) { Text("En başa al") }
-                    TextButton({ moving = null; save(chosen.filter { it.id != channel.id }, channel.id) }) { Text("Çıkar", color = MaterialTheme.colorScheme.error) }
-                    if (index >= 0) Text("Şu an ${index + 1}. sırada", Modifier.padding(top = 8.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    TextButton({ move(index - 1) }, enabled = index > 0) { Text(tr("Yukarı taşı")) }
+                    TextButton({ move(index + 1) }, enabled = index in 0 until chosen.lastIndex) { Text(tr("Aşağı taşı")) }
+                    TextButton({ move(0) }, enabled = index > 0) { Text(tr("En başa al")) }
+                    TextButton({ moving = null; save(chosen.filter { it.id != channel.id }, channel.id) }) { Text(tr("Çıkar"), color = MaterialTheme.colorScheme.error) }
+                    if (index >= 0) Text(tr("Şu an {1}. sırada", index + 1), Modifier.padding(top = 8.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             },
-            confirmButton = { TextButton({ moving = null }) { Text("Bitti") } })
+            confirmButton = { TextButton({ moving = null }) { Text(tr("Bitti")) } })
     }
 }
 
@@ -101,6 +103,6 @@ private fun Row(app: OlcStreamApp, channel: MediaItem, place: String?, first: Bo
             Text(channel.shownName, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(app.library.account(channel.account)?.name.orEmpty(), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
         }
-        Icon(if (place == null) Icons.Rounded.AddCircle else Icons.Rounded.SwapVert, if (place == null) "Başa al" else "Taşı", tint = MaterialTheme.colorScheme.primary)
+        Icon(if (place == null) Icons.Rounded.AddCircle else Icons.Rounded.SwapVert, if (place == null) tr("Başa al") else tr("Taşı"), tint = MaterialTheme.colorScheme.primary)
     }
 }

@@ -1,4 +1,6 @@
 package com.olcayaksoy01.olcstream.ui
+
+import com.olcayaksoy01.olcstream.core.tr
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
@@ -272,12 +274,12 @@ private fun CoverButtons(app: OlcStreamApp, navigator: Navigator, item: MediaIte
                 (if (isTv) Modifier.width(210.dp) else Modifier.weight(1f, fill = false).widthIn(max = 420.dp).fillMaxWidth()).height(48.dp).background(Color.White, CircleShape).tap(CircleShape, first = isTv) { start() },
                 Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally), Alignment.CenterVertically) {
                 Icon(if (isMovie) Icons.Rounded.PlayArrow else Icons.Rounded.Info, null, Modifier.size(22.dp), Color.Black)
-                Text(if (isMovie) "Oynat" else "Detaylar", color = Color.Black, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                Text(if (isMovie) tr("Oynat") else tr("Detaylar"), color = Color.Black, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
             }
-            CoverButton(if (isFavorite) Icons.Rounded.Check else Icons.Rounded.Add, if (isFavorite) "Favorilerden çıkar" else "Favorilere ekle") { app.library.toggleFavorite(item) }
+            CoverButton(if (isFavorite) Icons.Rounded.Check else Icons.Rounded.Add, if (isFavorite) tr("Favorilerden çıkar") else tr("Favorilere ekle")) { app.library.toggleFavorite(item) }
             if (onNext != null) {
-                if (isMovie) CoverButton(Icons.Rounded.Info, "Detaylar") { navigator.open(item) }
-                CoverButton(Icons.AutoMirrored.Rounded.KeyboardArrowRight, "Sıradaki afiş", onNext)
+                if (isMovie) CoverButton(Icons.Rounded.Info, tr("Detaylar")) { navigator.open(item) }
+                CoverButton(Icons.AutoMirrored.Rounded.KeyboardArrowRight, tr("Sıradaki afiş"), onNext)
             }
         }
     }
@@ -343,7 +345,7 @@ private fun AccountRing(app: OlcStreamApp, account: Account, size: Dp) {
             Text(
                 statusText(result), color = if (result != null && status == null) colors.error else colors.onSurface, fontSize = if (size > 50.dp) 21.sp else if (size > 40.dp) 16.sp else 15.sp,
                 lineHeight = if (size > 50.dp) 25.sp else 19.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            status?.devices?.let { Text("İzleyen cihaz $it", color = colors.onSurfaceVariant, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+            status?.devices?.let { Text(tr("İzleyen cihaz {1}", it), color = colors.onSurfaceVariant, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
         }
     }
 }
@@ -378,7 +380,7 @@ private fun BoardBox(app: OlcStreamApp, navigator: Navigator, block: HomeBlock, 
             Modifier.fillMaxWidth().tap(SmallShape, first = first) { navigator.open(block.page) }.heightIn(min = 44.dp).padding(horizontal = 6.dp),
             Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
             Text(block.title, Modifier.weight(1f), text, fontSize = 17.sp, lineHeight = 21.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            if (block.isWide) Text("${block.count} içerik", color = text.copy(alpha = 0.6f), fontSize = 12.sp, maxLines = 1)
+            if (block.isWide) Text(tr("{1} içerik", block.count), color = text.copy(alpha = 0.6f), fontSize = 12.sp, maxLines = 1)
         }
         @Composable fun Picture(item: MediaItem, modifier: Modifier) = BlockPicture(item, modifier.aspectRatio(2 / 3f).tap(SmallShape) { navigator.open(item) }, SmallShape)
         val inside = Modifier.padding(horizontal = 6.dp)
@@ -443,7 +445,7 @@ private fun Pages(app: OlcStreamApp, navigator: Navigator, blocks: List<HomeBloc
             items(count) { place ->
                 val isShown = place == index
                 Text(
-                    blocks.getOrNull(place)?.title ?: "Öneriler",
+                    blocks.getOrNull(place)?.title ?: tr("Öneriler"),
                     Modifier.tap(SmallShape, first = place == 0) { if (isTv) chosen = place else scope.launch { pager.animateScrollToPage(place) } }
                         .semantics { selected = isShown }.padding(horizontal = 8.dp, vertical = 5.dp),
                     color = Color.White.copy(alpha = if (isShown) 1f else 0.35f), fontSize = 28.sp, lineHeight = 36.sp, fontWeight = FontWeight.Bold, maxLines = 1)
@@ -477,7 +479,7 @@ private fun BigShelf(app: OlcStreamApp, navigator: Navigator, block: HomeBlock, 
         if (block.platforms.isEmpty() && shown == block.items.size) item(span = { GridItemSpan(maxLineSpan) }) {
             Box(Modifier.padding(top = 10.dp), Alignment.Center) {
                 Text(
-                    "Tümünü gör", Modifier.background(Color.White.copy(alpha = 0.14f), CircleShape).tap(CircleShape) { navigator.open(block.page) }.padding(horizontal = 20.dp, vertical = 11.dp),
+                    tr("Tümünü gör"), Modifier.background(Color.White.copy(alpha = 0.14f), CircleShape).tap(CircleShape) { navigator.open(block.page) }.padding(horizontal = 20.dp, vertical = 11.dp),
                     fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
             }
         }
@@ -521,7 +523,7 @@ private fun Strip(app: OlcStreamApp, navigator: Navigator, blocks: List<HomeBloc
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(block.title, Modifier.weight(1f), tint, fontSize = if (isOpen) 22.sp else 15.sp, fontWeight = if (isOpen) FontWeight.Bold else FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text("${block.count}", color = if (isOpen) tint else MaterialTheme.colorScheme.onSurfaceVariant, fontSize = if (isOpen) 15.sp else 12.sp)
-                        if (isOpen) Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, "Tümünü gör", Modifier.size(20.dp), tint)
+                        if (isOpen) Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, tr("Tümünü gör"), Modifier.size(20.dp), tint)
                     }
                     if (!isOpen) ThinPictures(app, block)
                 }
@@ -575,8 +577,8 @@ fun PlatformsScreen(app: OlcStreamApp, navigator: Navigator) {
     val series by app.library.catalog(MediaKind.Series).collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { app.platformIcons.refresh() }
     Column(Modifier.fillMaxSize()) {
-        TopBar("Platformlar", navigator::back)
-        BigShelf(app, navigator, HomeBlock("platformlar", "Platformlar", platforms = (movies.platforms.keys + series.platforms.keys).sortedBy { it.ordinal }, page = Page.Platforms), Modifier.weight(1f))
+        TopBar(tr("Platformlar"), navigator::back)
+        BigShelf(app, navigator, HomeBlock("platformlar", tr("Platformlar"), platforms = (movies.platforms.keys + series.platforms.keys).sortedBy { it.ordinal }, page = Page.Platforms), Modifier.weight(1f))
     }
 }
 
@@ -589,7 +591,7 @@ internal val Orange = Brush.verticalGradient(listOf(Color(0xFF521C33), Color(0xF
 fun HomeDesignScreen(app: OlcStreamApp, navigator: Navigator) {
     val look by app.library.look.collectAsStateWithLifecycle()
     DesignPicker(
-        "Ana sayfa tasarımı", "Rafların hangileri olacağını ve sırasını Görünüm > Ana sayfa düzeni'nden seçersin. Bütün tasarımlar ona uyar.",
+        tr("Ana sayfa tasarımı"), tr("Rafların hangileri olacağını ve sırasını Görünüm > Ana sayfa düzeni'nden seçersin. Bütün tasarımlar ona uyar."),
         HomeDesign.entries, look.home, { it.title }, { it.note }, navigator, { design -> app.library.updateLook { it.copy(home = design) } }) { HomeSketch(it) }
 }
 
@@ -606,7 +608,7 @@ fun <T> DesignPicker(title: String, footer: String, designs: List<T>, chosen: T,
                 Column(Modifier.tap(BoxShape, first = index == 0) { choose(design) }.semantics { selected = isChosen }.padding(4.dp), Arrangement.spacedBy(5.dp)) {
                     Box(Modifier.fillMaxWidth().aspectRatio(1.1f).clip(RoundedCornerShape(18.dp)).border(if (isChosen) 3.dp else 1.dp, if (isChosen) colors.primary else colors.outlineVariant, RoundedCornerShape(18.dp))) { sketch(design) }
                     Row(Modifier.padding(start = 8.dp, top = 4.dp, end = 8.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
-                        if (isChosen) Icon(Icons.Rounded.CheckCircle, "Seçili", Modifier.size(20.dp), tint = colors.primary)
+                        if (isChosen) Icon(Icons.Rounded.CheckCircle, tr("Seçili"), Modifier.size(20.dp), tint = colors.primary)
                         Text(name(design), fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
                     }
                     Text(note(design), Modifier.padding(start = 8.dp, end = 8.dp, bottom = 8.dp), fontSize = 14.sp, lineHeight = 18.sp, color = colors.onSurfaceVariant)

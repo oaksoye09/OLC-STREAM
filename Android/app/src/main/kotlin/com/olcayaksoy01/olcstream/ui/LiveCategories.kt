@@ -1,4 +1,6 @@
 package com.olcayaksoy01.olcstream.ui
+
+import com.olcayaksoy01.olcstream.core.tr
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
@@ -43,7 +45,7 @@ import com.olcayaksoy01.olcstream.core.searchKey
 @Composable
 fun AllCategoriesButton(navigator: Navigator, chips: List<ScreenChip>, selected: String?, onRefresh: () -> Unit, choose: (String) -> Unit) {
     var isOpen by remember { mutableStateOf(false) }
-    BarButton(Icons.AutoMirrored.Rounded.FormatListBulleted, "Bütün kategoriler") { isOpen = true }
+    BarButton(Icons.AutoMirrored.Rounded.FormatListBulleted, tr("Bütün kategoriler")) { isOpen = true }
     if (!isOpen) return
     val close = { isOpen = false }
     var query by remember { mutableStateOf("") }
@@ -54,16 +56,16 @@ fun AllCategoriesButton(navigator: Navigator, chips: List<ScreenChip>, selected:
         // Odak önce buraya gelir, yoksa klavye kendiliğinden açılıp sayfayı örter.
         Spacer(Modifier.focusRequester(quiet).focusable())
         LaunchedEffect(Unit) { runCatching { quiet.requestFocus() } }
-        OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth().padding(horizontal = 16.dp), singleLine = true, placeholder = { Text("Kategori ara") }, leadingIcon = { Icon(Icons.Rounded.Search, null) })
+        OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth().padding(horizontal = 16.dp), singleLine = true, placeholder = { Text(tr("Kategori ara")) }, leadingIcon = { Icon(Icons.Rounded.Search, null) })
         LazyColumn(contentPadding = PaddingValues(top = 8.dp, bottom = 24.dp)) {
             if (key.isEmpty()) {
-                item { SheetLine("Çoklu ekran", icon = Icons.Rounded.GridView) { close(); navigator.open(Page.Screens) } }
-                item { SheetLine("TV rehberi", icon = Icons.Rounded.CalendarViewDay) { close(); navigator.open(Page.Guide) } }
-                item { SheetLine("Ara", icon = Icons.Rounded.Search) { close(); navigator.open(Page.Search) } }
-                item { SheetLine("Listeleri yenile", icon = Icons.Rounded.Refresh) { close(); onRefresh() } }
+                item { SheetLine(tr("Çoklu ekran"), icon = Icons.Rounded.GridView) { close(); navigator.open(Page.Screens) } }
+                item { SheetLine(tr("TV rehberi"), icon = Icons.Rounded.CalendarViewDay) { close(); navigator.open(Page.Guide) } }
+                item { SheetLine(tr("Ara"), icon = Icons.Rounded.Search) { close(); navigator.open(Page.Search) } }
+                item { SheetLine(tr("Listeleri yenile"), icon = Icons.Rounded.Refresh) { close(); onRefresh() } }
                 item { HorizontalDivider(Modifier.padding(vertical = 6.dp)) }
             }
-            if (found.isEmpty()) item { Text("Bu adla kategori yok", Modifier.padding(24.dp), MaterialTheme.colorScheme.onSurfaceVariant) }
+            if (found.isEmpty()) item { Text(tr("Bu adla kategori yok"), Modifier.padding(24.dp), MaterialTheme.colorScheme.onSurfaceVariant) }
             items(found, key = { it.id }) { chip -> SheetLine(chip.title, chip.count, chip.id == selected) { close(); if (chip.id != selected) choose(chip.id) } }
         }
     }

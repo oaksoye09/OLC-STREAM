@@ -40,7 +40,7 @@ data class AppBackup(
         fun isBackup(data: ByteArray) = data.size > 33 && data.copyOf(5).contentEquals(signature)
 
         fun open(data: ByteArray, password: String): AppBackup {
-            if (!isBackup(data)) throw SourceException("Bu dosya bir Olc Stream yedeği değil.")
+            if (!isBackup(data)) throw SourceException(tr("Bu dosya bir Olc Stream yedeği değil."))
             val plain = try {
                 Cipher.getInstance("AES/GCM/NoPadding").run {
                     init(Cipher.DECRYPT_MODE, SecretKeySpec(PhoneBackup.key(password, data.copyOfRange(5, 21)), "AES"), GCMParameterSpec(128, data, 21, 12))
@@ -48,9 +48,9 @@ data class AppBackup(
                     doFinal(data, 33, data.size - 33)
                 }
             } catch (_: GeneralSecurityException) {
-                throw SourceException("Yedek parolası yanlış.")
+                throw SourceException(tr("Yedek parolası yanlış."))
             }
-            return try { lenientJson.decodeFromString(serializer(), plain.toString(Charsets.UTF_8)) } catch (_: SerializationException) { throw SourceException("Yedek okunamadı.") }
+            return try { lenientJson.decodeFromString(serializer(), plain.toString(Charsets.UTF_8)) } catch (_: SerializationException) { throw SourceException(tr("Yedek okunamadı.")) }
         }
     }
 }

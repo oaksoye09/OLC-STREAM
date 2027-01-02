@@ -1,4 +1,6 @@
 package com.olcayaksoy01.olcstream.ui
+
+import com.olcayaksoy01.olcstream.core.tr
 import android.content.Context
 import android.media.AudioManager
 import androidx.compose.foundation.background
@@ -78,7 +80,7 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 
-private enum class RadioPart(val title: String) { Countries("Ülkeler"), Genres("Türler"), Account("IPTV"), Favorites("Favoriler") }
+private enum class RadioPart(val title: String) { Countries(tr("Ülkeler")), Genres(tr("Türler")), Account(tr("IPTV")), Favorites(tr("Favoriler")) }
 
 /** Radyo listesinin geldiği yer. */
 sealed interface RadioSource {
@@ -135,10 +137,10 @@ fun RadioScreen(app: OlcStreamApp, navigator: Navigator) {
     Column(Modifier.fillMaxSize()) {
         // Kumanda yazı kutusuna gelince klavye açılır, düğmeler onun üstünde kalırsa onlara gidilemez.
         val isTv = LocalIsTv.current
-        TopBar("Radyo") { if (!isTv) { DarkButton(app); SleepButton(app); PaceButton(app, CardSection.Radio) } }
-        RadioSearch("Radyo ya da ülke ara", query) { query = it }
+        TopBar(tr("Radyo")) { if (!isTv) { DarkButton(app); SleepButton(app); ShuffleButton(app, CardSection.Radio); PaceButton(app, CardSection.Radio) } }
+        RadioSearch(tr("Radyo ya da ülke ara"), query) { query = it }
         LazyRow(contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (isTv) item("sureler") { Row { SleepButton(app); PaceButton(app, CardSection.Radio); DarkButton(app) } }
+            if (isTv) item("sureler") { Row { SleepButton(app); ShuffleButton(app, CardSection.Radio); PaceButton(app, CardSection.Radio); DarkButton(app) } }
             items(RadioPart.entries) { FilterChip(it == part && query.isBlank(), { query = ""; part = it }, { Text(it.title) }, Modifier.tvFocus(ChipShape, first = it == part)) }
         }
         val countries = loaded("ulkeler", RadioShelf.countries) { RadioDirectory().countries().also { RadioShelf.countries = it } }
@@ -146,28 +148,28 @@ fun RadioScreen(app: OlcStreamApp, navigator: Navigator) {
             val words = query.trim()
             val found = loaded("ara:$words", null) { delay(400); RadioDirectory().named(words) }
             val places = countries.value.orEmpty().filter { words.searchKey in it.name.searchKey }
-            StationRows(app, found.value, "ara:$words", found.problem, found.retry, empty = "Sonuç yok") {
+            StationRows(app, found.value, "ara:$words", found.problem, found.retry, empty = tr("Sonuç yok")) {
                 items(places, key = { "ulke:${it.code}" }) { country -> CountRow(country.name, country.stations) { navigator.open(Page.Stations(RadioSource.Country(country.code))) } }
             }
             return@Column
         }
         when (part) {
-            RadioPart.Favorites -> StationRows(app, favorites, "favoriler", empty = "Favori radyon yok", hint = "Radyonun yanındaki yıldıza basınca buraya gelir.")
-            RadioPart.Countries -> if (countries.problem != null) Notice(Icons.Rounded.Radio, "Ülkeler gelmedi", countries.problem, button = "Yeniden dene", onClick = countries.retry) else LazyColumn(contentPadding = RowPadding, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                item("kartlar") { StationCards(app, "Türkiye'de çok dinlenenler", cards) }
+            RadioPart.Favorites -> StationRows(app, favorites, "favoriler", empty = tr("Favori radyon yok"), hint = tr("Radyonun yanındaki yıldıza basınca buraya gelir."))
+            RadioPart.Countries -> if (countries.problem != null) Notice(Icons.Rounded.Radio, tr("Ülkeler gelmedi"), countries.problem, button = tr("Yeniden dene"), onClick = countries.retry) else LazyColumn(contentPadding = RowPadding, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                item("kartlar") { StationCards(app, tr("Türkiye'de çok dinlenenler"), cards) }
                 val all = countries.value
                 if (all == null) item("bekle") { Box(Modifier.fillMaxWidth().padding(24.dp), Alignment.Center) { CircularProgressIndicator() } }
                 else items(all, key = { it.code }) { country -> CountRow(country.name, country.stations) { navigator.open(Page.Stations(RadioSource.Country(country.code))) } }
             }
             RadioPart.Genres -> LazyColumn(contentPadding = RowPadding, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                item("kartlar") { StationCards(app, "Dünyada çok dinlenenler", cards) }
-                for ((title, genres) in listOf("Dünya radyoları" to RadioGenre.general, "Ülke müzikleri" to RadioGenre.ofCountries)) {
+                item("kartlar") { StationCards(app, tr("Dünyada çok dinlenenler"), cards) }
+                for ((title, genres) in listOf(tr("Dünya radyoları") to RadioGenre.general, tr("Ülke müzikleri") to RadioGenre.ofCountries)) {
                     item(title) { Text(title, Modifier.padding(start = 4.dp, top = 8.dp), fontWeight = FontWeight.SemiBold, fontSize = 18.sp) }
                     items(genres, key = { it.name }) { genre -> CountRow(genre.title, null) { navigator.open(Page.Stations(RadioSource.Genre(genre))) } }
                 }
             }
-            RadioPart.Account -> if (accounts.isEmpty()) Notice(Icons.Rounded.Radio, "IPTV radyosu yok", "Hesaplarında radyo kategorisi bulunamadı.") else LazyColumn(contentPadding = RowPadding, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                item("kartlar") { StationCards(app, "Hesaplarındaki radyolar", cards) }
+            RadioPart.Account -> if (accounts.isEmpty()) Notice(Icons.Rounded.Radio, tr("IPTV radyosu yok"), tr("Hesaplarında radyo kategorisi bulunamadı.")) else LazyColumn(contentPadding = RowPadding, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                item("kartlar") { StationCards(app, tr("Hesaplarındaki radyolar"), cards) }
                 items(accounts, key = { it.id }) { section -> CountRow(section.title, section.items.size) { navigator.open(Page.Stations(RadioSource.Account(section.id, section.title))) } }
             }
         }
@@ -181,7 +183,9 @@ private val RowPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 4.dp, b
 private fun RadioStarts(app: OlcStreamApp, cards: List<RadioStation>?) {
     val playing by app.radio.state.collectAsStateWithLifecycle()
     val options by app.library.options.collectAsStateWithLifecycle()
-    val queue by rememberUpdatedState(cards.orEmpty())
+    val isShuffled = options.isShuffled(CardSection.Radio, LocalIsTv.current)
+    val ordered = remember(cards, isShuffled) { cards.orEmpty().let { if (isShuffled) it.shuffled() else it } }
+    val queue by rememberUpdatedState(ordered)
     LaunchedEffect(Unit) {
         // Hızla geçilen sekmede ve başka bir ses varken radyo açılmaz.
         delay(900)
@@ -190,7 +194,7 @@ private fun RadioStarts(app: OlcStreamApp, cards: List<RadioStation>?) {
         val station = app.radio.last ?: snapshotFlow { queue.firstOrNull() }.filterNotNull().first()
         if (isQuiet()) app.radio.play(station, isAutomatic = true, queue = queue)
     }
-    LaunchedEffect(cards, playing.station?.id) { app.radio.offer(cards.orEmpty()) }
+    LaunchedEffect(ordered, playing.station?.id) { app.radio.offer(ordered) }
     val pace = options.pace(CardSection.Radio)
     LaunchedEffect(playing.station?.id, pace) {
         val station = app.radio.state.value.station ?: return@LaunchedEffect
@@ -218,14 +222,15 @@ private fun RadioStarts(app: OlcStreamApp, cards: List<RadioStation>?) {
 @Composable
 private fun RadioSearch(hint: String, query: String, onChange: (String) -> Unit) {
     val isTv = LocalIsTv.current
-    var isTyping by rememberSaveable { mutableStateOf(false) }
+    // Saklanmaz, yoksa sekmeye dönünce klavye kendiliğinden açılır.
+    var isTyping by remember { mutableStateOf(false) }
     val box = remember { FocusRequester() }
     if (isTv && !isTyping && query.isEmpty()) Box(
         Modifier.fillMaxWidth().padding(horizontal = 16.dp).tap(CardShape) { isTyping = true }.border(1.dp, MaterialTheme.colorScheme.outline, CardShape).height(56.dp).padding(horizontal = 16.dp), Alignment.CenterStart) {
         Text(hint, color = MaterialTheme.colorScheme.onSurfaceVariant)
     } else OutlinedTextField(
         query, onChange, Modifier.fillMaxWidth().padding(horizontal = 16.dp).focusRequester(box).leavesWithArrows(), placeholder = { Text(hint) }, singleLine = true, shape = CardShape,
-        trailingIcon = { if (query.isNotEmpty()) BarButton(Icons.Rounded.Clear, "Temizle") { onChange("") } })
+        trailingIcon = { if (query.isNotEmpty()) BarButton(Icons.Rounded.Clear, tr("Temizle")) { onChange("") } })
     if (isTv && isTyping) LaunchedEffect(Unit) { box.requestFocus() }
 }
 
@@ -257,12 +262,12 @@ fun StationsScreen(app: OlcStreamApp, navigator: Navigator, source: RadioSource)
     }
     Column(Modifier.fillMaxSize()) {
         TopBar(source.title, navigator::back)
-        RadioSearch("Radyo ara", query) { query = it }
+        RadioSearch(tr("Radyo ara"), query) { query = it }
         if (byGenre.isNotEmpty()) LazyRow(contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            item("tumu") { FilterChip(genre == null, { genre = null }, { Text("Tümü") }, Modifier.tvFocus(ChipShape)) }
+            item("tumu") { FilterChip(genre == null, { genre = null }, { Text(tr("Tümü")) }, Modifier.tvFocus(ChipShape)) }
             items(RadioGenre.entries.filter { it in byGenre }) { FilterChip(it == genre, { genre = it }, { Text(it.title) }, Modifier.tvFocus(ChipShape)) }
         }
-        StationRows(app, shown, source to genre, list.problem, list.retry, empty = if (source is RadioSource.Genre && query.isBlank()) "Bu türde radyo bulunamadı" else "Sonuç yok", showsCountry = source is RadioSource.Genre)
+        StationRows(app, shown, source to genre, list.problem, list.retry, empty = if (source is RadioSource.Genre && query.isBlank()) tr("Bu türde radyo bulunamadı") else tr("Sonuç yok"), showsCountry = source is RadioSource.Genre)
     }
 }
 
@@ -281,7 +286,7 @@ private fun StationCards(app: OlcStreamApp, title: String, stations: List<RadioS
                     Arrangement.spacedBy(6.dp), Alignment.CenterHorizontally) {
                     ChannelLogo(station.logo, station.name, 64.dp)
                     Text(station.name, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(if (isOn) playing.song ?: "Çalıyor" else if (station.accountItem != null) "IPTV" else RadioCountry.name(station.country), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(if (isOn) playing.song ?: tr("Çalıyor") else if (station.accountItem != null) tr("IPTV") else RadioCountry.name(station.country), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         }
@@ -301,7 +306,7 @@ private fun StationRows(
     fun item(station: RadioStation) = station.accountItem?.let { app.library.catalog(MediaKind.Live).value.item(it) }
     fun toggle(station: RadioStation) { if (station.accountItem == null) app.library.toggleFavorite(station) else item(station)?.let(app.library::toggleFavorite) }
     when {
-        problem != null -> Notice(Icons.Rounded.Radio, "Radyolar gelmedi", problem, button = "Yeniden dene", onClick = retry)
+        problem != null -> Notice(Icons.Rounded.Radio, tr("Radyolar gelmedi"), problem, button = tr("Yeniden dene"), onClick = retry)
         shown == null -> Box(Modifier.fillMaxSize(), Alignment.Center) { CircularProgressIndicator() }
         else -> {
             val place = rememberLazyListState()
@@ -321,9 +326,9 @@ private fun StationRows(
                             val line = song ?: if (showsCountry && station.country.isNotEmpty()) RadioCountry.name(station.country) else null
                             if (line != null) Text(line, fontSize = 13.sp, color = if (song != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
-                        if (isTv) { if (isFavorite) Icon(Icons.Rounded.Star, "Favori", tint = MaterialTheme.colorScheme.primary) }
+                        if (isTv) { if (isFavorite) Icon(Icons.Rounded.Star, tr("Favori"), tint = MaterialTheme.colorScheme.primary) }
                         else BarButton(
-                            if (isFavorite) Icons.Rounded.Star else Icons.Rounded.StarBorder, if (isFavorite) "Favorilerden çıkar" else "Favorilere ekle",
+                            if (isFavorite) Icons.Rounded.Star else Icons.Rounded.StarBorder, if (isFavorite) tr("Favorilerden çıkar") else tr("Favorilere ekle"),
                             tint = if (isFavorite) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant) { toggle(station) }
                     }
                 }
@@ -344,15 +349,15 @@ fun RadioBar(app: OlcStreamApp, state: RadioState, endsAtBottom: Boolean) {
             Column(Modifier.weight(1f)) {
                 Text(station.name, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(
-                    if (state.hasFailed) "Bu radyo şu an açılmıyor" else state.song ?: if (state.isLoading) "Bağlanıyor" else if (state.isPlaying) "Çalıyor" else "Durdu",
+                    if (state.hasFailed) tr("Bu radyo şu an açılmıyor") else state.song ?: if (state.isLoading) tr("Bağlanıyor") else if (state.isPlaying) tr("Çalıyor") else tr("Durdu"),
                     fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            if (app.radio.canSkip) BarButton(Icons.Rounded.SkipPrevious, "Önceki radyo") { app.radio.skip(-1) }
+            if (app.radio.canSkip) BarButton(Icons.Rounded.SkipPrevious, tr("Önceki radyo")) { app.radio.skip(-1) }
             if (state.isLoading) Busy()
-            else BarButton(if (state.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, if (state.isPlaying) "Durdur" else "Çal", onClick = app.radio::toggle)
-            if (app.radio.canSkip) BarButton(Icons.Rounded.SkipNext, "Sonraki radyo") { app.radio.skip(1) }
+            else BarButton(if (state.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, if (state.isPlaying) tr("Durdur") else tr("Çal"), onClick = app.radio::toggle)
+            if (app.radio.canSkip) BarButton(Icons.Rounded.SkipNext, tr("Sonraki radyo")) { app.radio.skip(1) }
             if (LocalIsTv.current) DarkButton(app)
-            BarButton(Icons.Rounded.Close, "Radyoyu kapat", onClick = app.radio::stop)
+            BarButton(Icons.Rounded.Close, tr("Radyoyu kapat"), onClick = app.radio::stop)
         }
     }
 }

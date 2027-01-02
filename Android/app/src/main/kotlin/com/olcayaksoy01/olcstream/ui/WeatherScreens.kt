@@ -1,4 +1,8 @@
 package com.olcayaksoy01.olcstream.ui
+
+import com.olcayaksoy01.olcstream.core.AppLanguage
+
+import com.olcayaksoy01.olcstream.core.tr
 import android.Manifest
 import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -127,12 +131,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
-private val dayName = DateTimeFormatter.ofPattern("EEEE", turkish)
-private val dayMonth = DateTimeFormatter.ofPattern("d MMMM", turkish)
+private val dayName = DateTimeFormatter.ofPattern("EEEE", AppLanguage.locale)
+private val dayMonth = DateTimeFormatter.ofPattern("d MMMM", AppLanguage.locale)
 private val clock = DateTimeFormatter.ofPattern("HH:mm")
 private fun Long.at(zone: ZoneId) = Instant.ofEpochSecond(this).atZone(zone)
 private fun Long?.clock(zone: ZoneId) = this?.at(zone)?.format(clock) ?: "yok"
-private fun Long.dayTitle(zone: ZoneId) = at(zone).toLocalDate().let { if (it == LocalDate.now(zone)) "Bugün" else it.format(dayName).replaceFirstChar { letter -> letter.uppercase(turkish) } }
+private fun Long.dayTitle(zone: ZoneId) = at(zone).toLocalDate().let { if (it == LocalDate.now(zone)) tr("Bugün") else it.format(dayName).replaceFirstChar { letter -> letter.uppercase(AppLanguage.locale) } }
 
 /** Ana sayfadaki küçük hava satırı. */
 @Composable
@@ -144,13 +148,13 @@ fun WeatherStrip(app: OlcStreamApp, navigator: Navigator) {
         val weather = state.weather
         if (weather == null) {
             Text("🌤️", fontSize = 24.sp)
-            Text(if (app.weather.needsPlace) "Hava durumu için yerini seç" else state.problem ?: "Hava alınıyor", Modifier.weight(1f))
+            Text(if (app.weather.needsPlace) tr("Hava durumu için yerini seç") else state.problem ?: tr("Hava alınıyor"), Modifier.weight(1f))
         } else {
             Text(weather.symbol, fontSize = 30.sp)
             Column(Modifier.weight(1f)) {
                 Text("${state.temperatureText} ${weather.summary}", fontWeight = FontWeight.Medium)
                 val warning = state.details?.warnings?.firstOrNull()?.takeIf { state.showsWarnings }?.kind?.title
-                Text(listOfNotNull(state.city, warning ?: state.rainChance?.takeIf { it >= 20 }?.let { "Yağış %$it" }).joinToString(" · "), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(listOfNotNull(state.city, warning ?: state.rainChance?.takeIf { it >= 20 }?.let { tr("Yağış %{1}", it) }).joinToString(" · "), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             state.details?.days?.firstOrNull()?.let { Text("${it.high.whole()}° / ${it.low.whole()}°", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
@@ -177,27 +181,27 @@ fun WeatherScreen(app: OlcStreamApp, navigator: Navigator) {
     val weather = state.weather
     val details = state.details
     val sky = remember(weather, state.spot, now() / 300) { weather?.sky(state.spot).orEmpty() }
-    WeatherSky(sky) { WeatherPage("Hava", navigator::back, {
-        if (weather != null) BarButton(Icons.Rounded.Share, "Paylaş") {
-            val text = "${state.city ?: "Hava"}: ${weather.temperatureText} ${weather.summary}" + (details?.days?.firstOrNull()?.let { ", en yüksek ${it.high.whole()}°, en düşük ${it.low.whole()}°" } ?: "")
+    WeatherSky(sky) { WeatherPage(tr("Hava"), navigator::back, {
+        if (weather != null) BarButton(Icons.Rounded.Share, tr("Paylaş")) {
+            val text = "${state.city ?: tr("Hava")}: ${weather.temperatureText} ${weather.summary}" + (details?.days?.firstOrNull()?.let { tr(", en yüksek {1}°, en düşük {2}°", it.high.whole(), it.low.whole()) } ?: "")
             context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), null))
         }
-        BarButton(Icons.Rounded.Place, "Yerler") { navigator.open(Page.WeatherPlaces) }
+        BarButton(Icons.Rounded.Place, tr("Yerler")) { navigator.open(Page.WeatherPlaces) }
     }) {
         if (weather == null) {
             item("bos") {
                 if (state.isLoading) Box(Modifier.fillMaxWidth().padding(40.dp), Alignment.Center) { CircularProgressIndicator() }
                 else if (app.weather.needsPlace) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Small("Hava için yaklaşık konumuna izin ver veya yerini elle yaz. Tam konumun hiçbir yere gönderilmez.")
-                    CountRow("Konumumu kullan", null, first = true) { permission.launch(Manifest.permission.ACCESS_COARSE_LOCATION) }
-                    CountRow("Yerini yaz", null) { navigator.open(Page.WeatherPlaces) }
-                } else Notice(Icons.Rounded.CloudOff, "Hava alınamadı", state.problem, button = "Yeniden dene") { app.weather.refresh(force = true) }
+                    Small(tr("Hava için yaklaşık konumuna izin ver veya yerini elle yaz. Tam konumun hiçbir yere gönderilmez."))
+                    CountRow(tr("Konumumu kullan"), null, first = true) { permission.launch(Manifest.permission.ACCESS_COARSE_LOCATION) }
+                    CountRow(tr("Yerini yaz"), null) { navigator.open(Page.WeatherPlaces) }
+                } else Notice(Icons.Rounded.CloudOff, tr("Hava alınamadı"), state.problem, button = tr("Yeniden dene")) { app.weather.refresh(force = true) }
             }
-            item("ayar") { CountRow("Hava ayarları", null) { navigator.open(Page.WeatherSettings) } }
+            item("ayar") { CountRow(tr("Hava ayarları"), null) { navigator.open(Page.WeatherSettings) } }
             return@WeatherPage
         }
         item("simdi") { Now(state) }
-        if (details == null) { item("bekle") { Small("Tahmin alınıyor") }; return@WeatherPage }
+        if (details == null) { item("bekle") { Small(tr("Tahmin alınıyor")) }; return@WeatherPage }
         val zone = details.zone
         if (state.showsWarnings) items(details.warnings, { "uyari${it.kind}" }) { warning ->
             FramedCard {
@@ -211,17 +215,17 @@ fun WeatherScreen(app: OlcStreamApp, navigator: Navigator) {
         if (details.isRainNear) item("yagmur") { RainCard(details.rainRates) }
         item("saatlik") { Hourly(details, state) }
         item("gunler") { Days(details, state.feels) }
-        item("ruzgar") { Column { WindCard(details) { navigator.open(Page.WeatherChart("Rüzgâr")) } } }
+        item("ruzgar") { Column { WindCard(details) { navigator.open(Page.WeatherChart(tr("Rüzgâr"))) } } }
         item("ay") { Column { MoonCard(details, state.spot) { navigator.open(Page.Moon) } } }
         item("gunes") { Column { SunCard(details, state.spot) } }
         item("kartlar") { Cards(details) { navigator.open(Page.WeatherChart(it)) } }
         item("deniz") { state.spot?.let { TideCard(it, zone) } }
-        item("radar") { CountRow("Hava radarı", null) { navigator.open(Page.Radar) } }
-        item("iklim") { CountRow("Aylık ortalamalar", null) { navigator.open(Page.Climate) } }
+        item("radar") { CountRow(tr("Hava radarı"), null) { navigator.open(Page.Radar) } }
+        item("iklim") { CountRow(tr("Aylık ortalamalar"), null) { navigator.open(Page.Climate) } }
         item("kasirga") { Storms() }
-        item("ayar") { CountRow("Hava ayarları", null) { navigator.open(Page.WeatherSettings) } }
+        item("ayar") { CountRow(tr("Hava ayarları"), null) { navigator.open(Page.WeatherSettings) } }
         item("kaynak") {
-            Small("Kaynak: ${WeatherProvider.names(details.providers)}." + (state.station?.let { " Derece, ${it.distance} km uzaktaki ${it.name} ölçümüne göre düzeltildi." } ?: ""))
+            Small(tr("Kaynak: {1}.", WeatherProvider.names(details.providers)) + (state.station?.let { tr(" Derece, {1} km uzaktaki {2} ölçümüne göre düzeltildi.", it.distance, it.name) } ?: ""))
         }
     } }
 }
@@ -229,14 +233,14 @@ fun WeatherScreen(app: OlcStreamApp, navigator: Navigator) {
 @Composable
 private fun Now(state: WeatherState) = Column(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
     val weather = state.weather ?: return@Column
-    Text(state.city ?: "Bulunduğun yer", fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
+    Text(state.city ?: tr("Bulunduğun yer"), fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
     Text(state.temperatureText.orEmpty(), fontSize = 88.sp, lineHeight = 96.sp, fontWeight = FontWeight.Bold)
     Text(weather.summary, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
     val details = state.details ?: return@Column
-    (if (state.feels) "Gerçek ${weather.temperatureText}" else details.feelsLike?.let { "Hissedilen ${it.whole()}°" })?.let { Text(it, fontSize = 15.sp) }
-    details.days.firstOrNull()?.let { Text("En yüksek ${it.high.whole()}° · En düşük ${it.low.whole()}°", fontSize = 15.sp) }
+    (if (state.feels) tr("Gerçek {1}", weather.temperatureText) else details.feelsLike?.let { tr("Hissedilen {1}°", it.whole()) })?.let { Text(it, fontSize = 15.sp) }
+    details.days.firstOrNull()?.let { Text(tr("En yüksek {1}° · En düşük {2}°", it.high.whole(), it.low.whole()), fontSize = 15.sp) }
     // Nem, rüzgâr, hava kalitesi ve UV, tek bakışta.
-    val facts = listOfNotNull(details.humidity?.let { "Nem" to "%$it" }, details.wind?.let { "Rüzgâr" to "${it.whole()} km/sa" }, details.airQuality?.let { "Hava" to "$it" }, details.uv?.let { "UV" to "${it.whole()}" })
+    val facts = listOfNotNull(details.humidity?.let { tr("Nem") to "%$it" }, details.wind?.let { tr("Rüzgâr") to tr("{1} km/sa", it.whole()) }, details.airQuality?.let { tr("Hava") to "$it" }, details.uv?.let { tr("UV") to "${it.whole()}" })
     Box(Modifier.padding(top = 14.dp, bottom = 10.dp).fillMaxWidth().height(1.5.dp).background(Color.White.copy(alpha = 0.35f)))
     Row(Modifier.fillMaxWidth()) {
         for ((name, value) in facts) Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -252,7 +256,7 @@ private fun RainCard(rates: List<Double>) = FramedCard {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         val first = rates.indexOfFirst { it >= 0.1 }
         val minutes = first * 60 / rates.size
-        Text(if (first == 0) "Şu an yağış var" else "$minutes dakika sonra yağış başlıyor", fontWeight = FontWeight.SemiBold)
+        Text(if (first == 0) tr("Şu an yağış var") else tr("{1} dakika sonra yağış başlıyor", minutes), fontWeight = FontWeight.SemiBold)
         Canvas(Modifier.fillMaxWidth().height(50.dp)) {
             val top = max(2.5, rates.max())
             val width = size.width / rates.size
@@ -261,29 +265,29 @@ private fun RainCard(rates: List<Double>) = FramedCard {
                 drawRect(color, Offset(index * width, size.height - height), androidx.compose.ui.geometry.Size(width * 0.8f, height))
             }
         }
-        Row { Small("Şimdi", Modifier.weight(1f)); Small("1 saat") }
+        Row { Small(tr("Şimdi"), Modifier.weight(1f)); Small(tr("1 saat")) }
     }
 }
 
 @Composable
 private fun Hourly(details: WeatherDetails, state: WeatherState) = Column {
-    ListTitle("Saatlik tahmin")
+    ListTitle(tr("Saatlik tahmin"))
     LazyRow(Modifier.bleed(16.dp), contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         items(details.hours, { it.start }) { hour ->
             Column(
                 Modifier.clip(CardShape).background(MaterialTheme.colorScheme.surfaceContainer).tap {}.padding(horizontal = 12.dp, vertical = 10.dp).width(54.dp),
                 Arrangement.spacedBy(4.dp), Alignment.CenterHorizontally) {
-                Small(if (hour === details.hours[0]) "Şimdi" else hour.start.clock(details.zone))
+                Small(if (hour === details.hours[0]) tr("Şimdi") else hour.start.clock(details.zone))
                 Text(hour.weather.symbol, fontSize = 24.sp)
                 Text("${(hour.feelsLike.takeIf { state.feels } ?: hour.weather.temperature).whole()}°", fontWeight = FontWeight.SemiBold)
                 Text(hour.chance?.takeIf { it >= 10 }?.let { "%$it" }.orEmpty(), fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
                 val extra = when (state.extra) {
                     HourExtra.None -> null
-                    HourExtra.Wind -> hour.weather.wind?.let { "${it.whole()} km" }
-                    HourExtra.Gust -> hour.gust?.let { "${it.whole()} km" }
+                    HourExtra.Wind -> hour.weather.wind?.let { tr("{1} km", it.whole()) }
+                    HourExtra.Gust -> hour.gust?.let { tr("{1} km", it.whole()) }
                     HourExtra.Feels -> hour.feelsLike?.let { "${it.whole()}°" }
                     HourExtra.Uv -> hour.uv?.let { "UV ${it.whole()}" }
-                    HourExtra.Rain -> hour.rain?.let { String.format(turkish, "%.1f mm", it) }
+                    HourExtra.Rain -> hour.rain?.let { String.format(AppLanguage.locale, "%.1f mm", it) }
                     HourExtra.Air -> hour.airQuality?.toString()
                 }
                 if (state.extra != HourExtra.None) Text(extra.orEmpty(), fontSize = 11.sp, maxLines = 1, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -304,7 +308,7 @@ private fun Days(details: WeatherDetails, feels: Boolean) {
     val top = days.maxOf(::high)
     val span = max(1.0, top - days.minOf(::low))
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        ListTitle("10 günlük tahmin")
+        ListTitle(tr("10 günlük tahmin"))
         Box(Modifier.fillMaxWidth().clip(CardShape).background(colors.surfaceContainer).padding(vertical = 10.dp, horizontal = 6.dp).pointerInput(days.size) { detectHorizontalDragGestures { change, _ -> chosen = (change.position.x / size.width * days.size).toInt().coerceIn(days.indices) } }) {
             Row {
                 days.forEachIndexed { index, day ->
@@ -316,7 +320,7 @@ private fun Days(details: WeatherDetails, feels: Boolean) {
                         Text("${high(day).whole()}°", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                         Box(Modifier.height(DAY_LINES.dp))
                         Text("${low(day).whole()}°", fontSize = 14.sp, color = colors.onSurfaceVariant)
-                        Text(if (index == 0) "Bgn" else day.start.at(details.zone).format(shortDay), fontSize = 12.sp, maxLines = 1, color = if (isChosen) colors.onSurface else colors.onSurfaceVariant, fontWeight = if (isChosen) FontWeight.Bold else FontWeight.Normal)
+                        Text(if (index == 0) tr("Bgn") else day.start.at(details.zone).format(shortDay), fontSize = 12.sp, maxLines = 1, color = if (isChosen) colors.onSurface else colors.onSurfaceVariant, fontWeight = if (isChosen) FontWeight.Bold else FontWeight.Normal)
                     }
                 }
             }
@@ -349,7 +353,7 @@ private fun ChosenDay(details: WeatherDetails, day: WeatherDetails.Day, feels: B
             Text(day.weather.symbol, fontSize = 34.sp)
             Column(Modifier.weight(1f)) {
                 val date = day.start.at(zone)
-                Text((if (date.toLocalDate() == LocalDate.now(zone)) "Bugün, " else "") + date.format(fullDay), fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                Text((if (date.toLocalDate() == LocalDate.now(zone)) tr("Bugün, ") else "") + date.format(fullDay), fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
                 Small(day.weather.summary)
             }
         }
@@ -365,28 +369,28 @@ private fun ChosenDay(details: WeatherDetails, day: WeatherDetails.Day, feels: B
         }
         val others = if (feels) day.low to day.high else if (day.feelsLow != null && day.feelsHigh != null) day.feelsLow to day.feelsHigh else null
         for ((title, value) in listOfNotNull(
-            others?.let { (if (feels) "Gerçek" else "Hissedilen") to "${it.first.whole()}° / ${it.second.whole()}°" }, day.chance?.let { "Yağış olasılığı" to "%$it" },
-            day.rain?.let { "Yağış" to String.format(turkish, "%.1f mm", it) }, day.gust?.let { "Ani rüzgâr" to "${it.whole()} km/sa" }, day.uv?.let { "En yüksek UV" to "${it.whole()} (${WeatherDetails.uvLevel(it)})" },
-            day.sunrise?.let { "Gün doğumu" to it.clock(zone) }, day.sunset?.let { "Gün batımı" to it.clock(zone) }, (day.start + 12 * 3600).let { "Ay" to "${MoonPhase.at(it).symbol} ${MoonPhase.at(it).title}" }))
+            others?.let { (if (feels) tr("Gerçek") else tr("Hissedilen")) to "${it.first.whole()}° / ${it.second.whole()}°" }, day.chance?.let { tr("Yağış olasılığı") to "%$it" },
+            day.rain?.let { tr("Yağış") to String.format(AppLanguage.locale, "%.1f mm", it) }, day.gust?.let { tr("Ani rüzgâr") to tr("{1} km/sa", it.whole()) }, day.uv?.let { tr("En yüksek UV") to "${it.whole()} (${WeatherDetails.uvLevel(it)})" },
+            day.sunrise?.let { tr("Gün doğumu") to it.clock(zone) }, day.sunset?.let { tr("Gün batımı") to it.clock(zone) }, (day.start + 12 * 3600).let { tr("Ay") to "${MoonPhase.at(it).symbol} ${MoonPhase.at(it).title}" }))
             Row { Text(title, Modifier.weight(1f), fontSize = 16.sp, color = colors.onSurfaceVariant); Text(value, fontSize = 16.sp) }
     }
 }
 
-private val fullDay = DateTimeFormatter.ofPattern("d MMMM EEEE", turkish)
+private val fullDay = DateTimeFormatter.ofPattern("d MMMM EEEE", AppLanguage.locale)
 private const val DAY_LINES = 84
 private val DayShape = RoundedCornerShape(12.dp)
-private val shortDay = DateTimeFormatter.ofPattern("EEE", turkish)
+private val shortDay = DateTimeFormatter.ofPattern("EEE", AppLanguage.locale)
 
 /** Rüzgârın geldiği yönü yuvarlak uç, gittiği yönü ok gösterir. */
 @Composable
 private fun WindCard(details: WeatherDetails, onClick: () -> Unit) {
     val wind = details.wind ?: return
     val direction = details.direction
-    ListTitle("Rüzgâr")
+    ListTitle(tr("Rüzgâr"))
     FactCard(onClick, {
-        Fact("Rüzgâr", "${wind.whole()} km/sa", isLast = details.gust == null && direction == null)
-        details.gust?.let { Fact("Ani rüzgâr", "${it.whole()} km/sa", isLast = direction == null) }
-        if (direction != null) Fact("Yön", "${direction.whole()}° ${WeatherDetails.compassPoint(direction)}", isLast = true)
+        Fact(tr("Rüzgâr"), tr("{1} km/sa", wind.whole()), isLast = details.gust == null && direction == null)
+        details.gust?.let { Fact(tr("Ani rüzgâr"), tr("{1} km/sa", it.whole()), isLast = direction == null) }
+        if (direction != null) Fact(tr("Yön"), "${direction.whole()}° ${WeatherDetails.compassPoint(direction)}", isLast = true)
     }) {
         if (direction != null) Box(Modifier.size(136.dp), Alignment.Center) {
             Canvas(Modifier.matchParentSize()) {
@@ -412,7 +416,7 @@ private fun WindCard(details: WeatherDetails, onClick: () -> Unit) {
                 Text(letter, Modifier.align(place), fontSize = 12.sp, lineHeight = 14.sp, fontWeight = FontWeight.Bold, color = Color.White.copy(alpha = 0.72f))
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text("${wind.whole()}", fontSize = 22.sp, lineHeight = 24.sp, fontWeight = FontWeight.Bold)
-                Text("km/sa", fontSize = 12.sp, lineHeight = 14.sp)
+                Text(tr("km/sa"), fontSize = 12.sp, lineHeight = 14.sp)
             }
         }
     }
@@ -427,12 +431,12 @@ private fun MoonCard(details: WeatherDetails, spot: Pair<Double, Double>?, onCli
         spot?.let { (latitude, longitude) -> LocalDate.now(zone).let { day -> MoonSky.moonCrossings(day, zone, latitude, longitude).rise ?: MoonSky.moonCrossings(day.plusDays(1), zone, latitude, longitude).rise } }
     }
     val days = remember(time / 3600) { ((MoonSky.next(180.0, time) - time) / 86_400.0).whole() }
-    ListTitle("Ay")
+    ListTitle(tr("Ay"))
     FactCard(onClick, {
         Text(MoonPhase.at(time).title, Modifier.padding(bottom = 4.dp), fontWeight = FontWeight.SemiBold)
-        Fact("Aydınlık", "%${MoonSky.light(time)}")
-        if (rise != null) Fact("Doğuşu", rise.clock(zone))
-        Fact("Dolunay", if (days == 0) "Bugün" else "$days gün sonra", isLast = true)
+        Fact(tr("Aydınlık"), "%${MoonSky.light(time)}")
+        if (rise != null) Fact(tr("Doğuşu"), rise.clock(zone))
+        Fact(tr("Dolunay"), if (days == 0) tr("Bugün") else tr("{1} gün sonra", days), isLast = true)
     }) { MoonPicture(time, spot, Modifier.size(128.dp)) }
 }
 
@@ -447,7 +451,7 @@ private fun SunCard(details: WeatherDetails, spot: Pair<Double, Double>?) {
     val time = now()
     val start = LocalDate.now(zone).atStartOfDay(zone).toEpochSecond()
     val light = remember(spot, time / 3600) { spot?.let { MoonSky.sunCrossings(LocalDate.now(zone), zone, it.first, it.second, -6.0) } }
-    ListTitle("Güneş")
+    ListTitle(tr("Güneş"))
     Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer, CardShape).tap(CardShape) {}.padding(14.dp), Arrangement.spacedBy(10.dp)) {
         Canvas(Modifier.fillMaxWidth().height(90.dp)) {
             val noon = (sunrise + sunset) / 2.0 - start
@@ -460,10 +464,10 @@ private fun SunCard(details: WeatherDetails, spot: Pair<Double, Double>?) {
             drawCircle(if (time in sunrise..sunset) SunColor else Color(0xFFB8BCC4), 7.dp.toPx(), point((time - start).coerceIn(0, 86_400).toDouble()))
         }
         val minutes = (sunset - sunrise) / 60
-        Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) { Text("↑ ${sunrise.clock(zone)}", fontSize = 15.sp); Small("${minutes / 60} sa ${minutes % 60} dk gündüz"); Text("↓ ${sunset.clock(zone)}", fontSize = 15.sp) }
+        Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) { Text("↑ ${sunrise.clock(zone)}", fontSize = 15.sp); Small(tr("{1} sa {2} dk gündüz", minutes / 60, minutes % 60)); Text("↓ ${sunset.clock(zone)}", fontSize = 15.sp) }
         if (light != null) Column {
-            light.rise?.let { Fact("İlk ışıklar", it.clock(zone), isLast = light.set == null) }
-            light.set?.let { Fact("Son ışıklar", it.clock(zone), isLast = true) }
+            light.rise?.let { Fact(tr("İlk ışıklar"), it.clock(zone), isLast = light.set == null) }
+            light.set?.let { Fact(tr("Son ışıklar"), it.clock(zone), isLast = true) }
         }
     }
 }
@@ -490,22 +494,22 @@ private fun Fact(title: String, value: String, isLast: Boolean = false) {
 }
 
 /** Saatlik tahmini de gelen ölçüler. */
-private val hourlyFacts = setOf("Hissedilen", "UV", "Hava kalitesi", "Bugünkü yağış")
+private val hourlyFacts = setOf(tr("Hissedilen"), tr("UV"), tr("Hava kalitesi"), tr("Bugünkü yağış"))
 
 /** `onOpen`: ölçünün saatlik çizgisi. */
 @Composable
 private fun Cards(details: WeatherDetails, onOpen: (String) -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-    ListTitle("Ayrıntılar")
+    ListTitle(tr("Ayrıntılar"))
     val cards = listOfNotNull<Triple<String, String, String?>>(
-        details.uv?.let { Triple("UV", "${it.whole()}", WeatherDetails.uvLevel(it)) },
-        details.feelsLike?.let { Triple("Hissedilen", "${it.whole()}°", details.feelsReason) },
-        details.days.firstOrNull()?.rain?.let { Triple("Bugünkü yağış", String.format(turkish, "%.1f mm", it), null) },
-        details.visibility?.let { Triple("Görüş", "${it.whole()} km", null) },
-        details.humidity?.let { Triple("Nem", "%$it", null) },
-        details.pressure?.let { Triple("Basınç", "$it hPa", null) },
-        details.airQuality?.let { Triple("Hava kalitesi", "$it", WeatherDetails.airLevel(it)) },
-        details.dewPoint?.let { Triple("Çiy noktası", "${it.whole()}°", null) },
-        details.clouds?.let { Triple("Bulutluluk", "%$it", null) },
+        details.uv?.let { Triple(tr("UV"), "${it.whole()}", WeatherDetails.uvLevel(it)) },
+        details.feelsLike?.let { Triple(tr("Hissedilen"), "${it.whole()}°", details.feelsReason) },
+        details.days.firstOrNull()?.rain?.let { Triple(tr("Bugünkü yağış"), String.format(AppLanguage.locale, "%.1f mm", it), null) },
+        details.visibility?.let { Triple(tr("Görüş"), tr("{1} km", it.whole()), null) },
+        details.humidity?.let { Triple(tr("Nem"), "%$it", null) },
+        details.pressure?.let { Triple(tr("Basınç"), tr("{1} hPa", it), null) },
+        details.airQuality?.let { Triple(tr("Hava kalitesi"), "$it", WeatherDetails.airLevel(it)) },
+        details.dewPoint?.let { Triple(tr("Çiy noktası"), "${it.whole()}°", null) },
+        details.clouds?.let { Triple(tr("Bulutluluk"), "%$it", null) },
     )
     for (pair in cards.chunked(2)) Row(Modifier.height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         for ((title, value, note) in pair) Column(
@@ -516,7 +520,7 @@ private fun Cards(details: WeatherDetails, onOpen: (String) -> Unit) = Column(ve
         }
         if (pair.size == 1) Box(Modifier.weight(1f))
     }
-    Small("Hissedilen, UV, hava kalitesi ve yağışın saatlik çizgisi için seç.", Modifier.padding(start = 4.dp))
+    Small(tr("Hissedilen, UV, hava kalitesi ve yağışın saatlik çizgisi için seç."), Modifier.padding(start = 4.dp))
 }
 
 @Composable
@@ -548,14 +552,14 @@ private fun TideCard(spot: Pair<Double, Double>, zone: ZoneId) {
     val time = now()
     val shown = sea.points.filter { it.time in time - 3600..time + 24 * 3600 }.ifEmpty { return }
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        ListTitle("Deniz seviyesi")
+        ListTitle(tr("Deniz seviyesi"))
         FramedCard {
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 val next = sea.turns.firstOrNull { it.time > time }
-                Text(next?.let { (if (it.isHigh) "Yükseliyor" else "Alçalıyor") + ", ${it.time.clock(zone)} saatine kadar" } ?: "Deniz durgun", fontWeight = FontWeight.SemiBold)
+                Text(next?.let { (if (it.isHigh) tr("Yükseliyor") else tr("Alçalıyor")) + tr(", {1} saatine kadar", it.time.clock(zone)) } ?: tr("Deniz durgun"), fontWeight = FontWeight.SemiBold)
                 Curve(shown.map { it.height }, Modifier.fillMaxWidth().height(60.dp))
                 Small(sea.turns.filter { it.time > time }.take(4).joinToString(" · ") { "${if (it.isHigh) "↑" else "↓"} ${it.time.clock(zone)} ${(it.height * 100).whole()} cm" })
-                Small("En yakın deniz ${sea.distance.whole()} km uzakta. Denizcilik için kullanılmaz.")
+                Small(tr("En yakın deniz {1} km uzakta. Denizcilik için kullanılmaz.", sea.distance.whole()))
             }
         }
     }
@@ -566,12 +570,12 @@ private fun Storms() {
     val storms by produceState(emptyList<Storm>()) { value = quietly { Storm.latest() }.orEmpty() }
     if (storms.isEmpty()) return
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        ListTitle("Dünyadaki kasırgalar")
+        ListTitle(tr("Dünyadaki kasırgalar"))
         for (storm in storms.take(5)) FramedCard {
             Text("🌀", fontSize = 24.sp)
             Column(Modifier.weight(1f)) {
                 Text(storm.name, fontWeight = FontWeight.Medium)
-                Small((if (storm.isActive) "Sürüyor" else "Bitti") + (storm.wind?.let { ", en yüksek rüzgâr saatte ${it.whole()} km" } ?: ""))
+                Small((if (storm.isActive) tr("Sürüyor") else tr("Bitti")) + (storm.wind?.let { tr(", en yüksek rüzgâr saatte {1} km", it.whole()) } ?: ""))
             }
         }
     }
@@ -586,29 +590,29 @@ fun WeatherPlacesScreen(app: OlcStreamApp, navigator: Navigator) {
     val answers by produceState(emptyMap<WeatherPlace, PlaceWeather>(), state.places) {
         value = quietly { state.places.zip(PlaceWeather.load(state.places.map { it.latitude to it.longitude })).toMap() }.orEmpty()
     }
-    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { if (it) { app.weather.choose(null); app.weather.refresh(force = true); navigator.back() } else note = "Konum izni verilmedi." }
+    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { if (it) { app.weather.choose(null); app.weather.refresh(force = true); navigator.back() } else note = tr("Konum izni verilmedi.") }
     LaunchedEffect(text) {
         note = null
         if (text.length < 2) { results = emptyList(); return@LaunchedEffect }
         delay(500)
-        try { results = app.weather.search(text); if (results.isEmpty()) note = "Bu yer bulunamadı. İlle birlikte yazmayı dene, örneğin: Kadıköy, İstanbul." }
+        try { results = app.weather.search(text); if (results.isEmpty()) note = tr("Bu yer bulunamadı. İlle birlikte yazmayı dene, örneğin: Kadıköy, İstanbul.") }
         catch (error: SourceException) { note = error.message }
     }
-    WeatherPage("Yerler", navigator::back) {
-        item("ara") { OutlinedTextField(text, { text = it }, Modifier.fillMaxWidth().leavesWithArrows(), label = { Text("İl veya ilçe ekle") }, singleLine = true, shape = CardShape) }
+    WeatherPage(tr("Yerler"), navigator::back) {
+        item("ara") { OutlinedTextField(text, { text = it }, Modifier.fillMaxWidth().leavesWithArrows(), label = { Text(tr("İl veya ilçe ekle")) }, singleLine = true, shape = CardShape) }
         note?.let { item("not") { Small(it) } }
         items(results, { "sonuc${it.first}" }) { (place, area) ->
             FramedCard(onClick = { app.weather.choose(place); navigator.back() }) {
                 Column(Modifier.weight(1f)) { Text(place.name); Small(area) }
-                androidx.compose.material3.Icon(Icons.Rounded.Add, "Ekle")
+                androidx.compose.material3.Icon(Icons.Rounded.Add, tr("Ekle"))
             }
         }
         if (text.isEmpty()) {
             item("konum") {
                 FramedCard(onClick = { if (app.weather.isAllowed) { app.weather.choose(null); navigator.back() } else permission.launch(Manifest.permission.ACCESS_COARSE_LOCATION) }) {
                     androidx.compose.material3.Icon(Icons.Rounded.LocationOn, null)
-                    Text("Mevcut konum", Modifier.weight(1f))
-                    if (state.place == null && app.weather.isAllowed) Small("Seçili")
+                    Text(tr("Mevcut konum"), Modifier.weight(1f))
+                    if (state.place == null && app.weather.isAllowed) Small(tr("Seçili"))
                 }
             }
             items(state.places, { "yer$it" }) { place ->
@@ -622,7 +626,7 @@ fun WeatherPlacesScreen(app: OlcStreamApp, navigator: Navigator) {
                         }
                         Text(answer?.weather?.temperatureText.orEmpty(), fontSize = 22.sp)
                     }
-                    BarButton(Icons.Rounded.Delete, "${place.name} yerini sil") { app.weather.remove(place) }
+                    BarButton(Icons.Rounded.Delete, tr("{1} yerini sil", place.name)) { app.weather.remove(place) }
                 }
             }
         }
@@ -633,33 +637,33 @@ fun WeatherPlacesScreen(app: OlcStreamApp, navigator: Navigator) {
 @Composable
 fun WeatherSettingsScreen(app: OlcStreamApp, navigator: Navigator) {
     val state by app.weather.state.collectAsStateWithLifecycle()
-    WeatherPage("Saat ve hava durumu", navigator::back) {
-        item("sayfa") { CountRow("Hava durumu sayfasını aç", null, first = true) { navigator.open(Page.Weather) } }
+    WeatherPage(tr("Saat ve hava durumu"), navigator::back) {
+        item("sayfa") { CountRow(tr("Hava durumu sayfasını aç"), null, first = true) { navigator.open(Page.Weather) } }
         item("yer") { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { ClockChoices(app) } }
         item("kaynak") {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                ListTitle("Kaynak")
-                Option("Dinamik (kaynakların ortalaması)", state.chosen == null) { app.weather.update { it.copy(chosen = null) } }
+                ListTitle(tr("Kaynak"))
+                Option(tr("Dinamik (kaynakların ortalaması)"), state.chosen == null) { app.weather.update { it.copy(chosen = null) } }
                 for (provider in WeatherProvider.entries) if (!provider.needsKey || !state.keys[provider].isNullOrBlank()) Option(provider.title, state.chosen == provider) { app.weather.update { it.copy(chosen = provider) } }
             }
         }
         item("anahtar") {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                ListTitle("Kendi anahtarların")
-                Small("Yalnızca elindekileri ekle, boş olanlar kullanılmaz. Anahtarlar servislerin kendi sitesinden ücretsiz alınır ve bu cihazda kalır.")
+                ListTitle(tr("Kendi anahtarların"))
+                Small(tr("Yalnızca elindekileri ekle, boş olanlar kullanılmaz. Anahtarlar servislerin kendi sitesinden ücretsiz alınır ve bu cihazda kalır."))
                 for (provider in WeatherProvider.entries.filter { it.needsKey }) {
                     var key by remember(provider) { mutableStateOf(state.keys[provider].orEmpty()) }
                     LaunchedEffect(key) { delay(1_200); if (key.trim() != app.weather.state.value.keys[provider]) app.weather.update { it.copy(keys = it.keys + (provider to key.trim())) } }
-                    OutlinedTextField(key, { key = it }, Modifier.fillMaxWidth().leavesWithArrows(), label = { Text("${provider.title} anahtarı") }, singleLine = true, shape = CardShape,
-                        supportingText = if (key.isBlank()) null else ({ Text(if (provider in state.providers) "Çalışıyor" else if (state.isLoading) "Deneniyor" else "Yanıt vermedi") }))
+                    OutlinedTextField(key, { key = it }, Modifier.fillMaxWidth().leavesWithArrows(), label = { Text(tr("{1} anahtarı", provider.title)) }, singleLine = true, shape = CardShape,
+                        supportingText = if (key.isBlank()) null else ({ Text(if (provider in state.providers) tr("Çalışıyor") else if (state.isLoading) tr("Deneniyor") else tr("Yanıt vermedi")) }))
                 }
             }
         }
-        item("uyari") { SwitchRow("Uyarıları göster", state.showsWarnings) { on -> app.weather.update { it.copy(showsWarnings = on) } } }
-        item("his") { SwitchRow("Hissedilen sıcaklığı göster", state.feels) { on -> app.weather.update { it.copy(feels = on) } } }
+        item("uyari") { SwitchRow(tr("Uyarıları göster"), state.showsWarnings) { on -> app.weather.update { it.copy(showsWarnings = on) } } }
+        item("his") { SwitchRow(tr("Hissedilen sıcaklığı göster"), state.feels) { on -> app.weather.update { it.copy(feels = on) } } }
         item("ek") {
             Column {
-                ListTitle("Saatlik ek bilgi")
+                ListTitle(tr("Saatlik ek bilgi"))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     for (extra in HourExtra.entries) FilterChip(state.extra == extra, { app.weather.update { it.copy(extra = extra) } }, { Text(extra.title) }, Modifier.tvFocus(ChipShape))
                 }
@@ -674,24 +678,24 @@ fun WeatherChartScreen(app: OlcStreamApp, navigator: Navigator, measure: String)
     val state by app.weather.state.collectAsStateWithLifecycle()
     val details = state.details ?: return
     val measures = listOf<Triple<String, String, (WeatherDetails.Hour) -> Double?>>(
-        Triple("Sıcaklık", "°") { it.weather.temperature }, Triple("Hissedilen", "°") { it.feelsLike }, Triple("Yağış", " mm") { it.rain }, Triple("Yağış olasılığı", "%") { it.chance?.toDouble() },
-        Triple("Rüzgâr", " km/sa") { it.weather.wind }, Triple("UV", "") { it.uv }, Triple("Hava kalitesi", "") { it.airQuality?.toDouble() })
-    var chosen by remember { mutableIntStateOf(measures.indexOfFirst { it.first == if (measure == "Bugünkü yağış") "Yağış" else measure }.coerceAtLeast(0)) }
+        Triple(tr("Sıcaklık"), "°") { it.weather.temperature }, Triple(tr("Hissedilen"), "°") { it.feelsLike }, Triple(tr("Yağış"), " mm") { it.rain }, Triple(tr("Yağış olasılığı"), "%") { it.chance?.toDouble() },
+        Triple(tr("Rüzgâr"), " km/sa") { it.weather.wind }, Triple(tr("UV"), "") { it.uv }, Triple(tr("Hava kalitesi"), "") { it.airQuality?.toDouble() })
+    var chosen by remember { mutableIntStateOf(measures.indexOfFirst { it.first == if (measure == tr("Bugünkü yağış")) tr("Yağış") else measure }.coerceAtLeast(0)) }
     val (title, unit, read) = measures[chosen]
     val values = details.hours.mapNotNull(read)
-    WeatherPage("Saatlik çizgiler", navigator::back) {
+    WeatherPage(tr("Saatlik çizgiler"), navigator::back) {
         item("olcu") {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { measures.forEachIndexed { index, it -> FilterChip(index == chosen, { chosen = index }, { Text(it.first) }, Modifier.tvFocus(ChipShape)) } }
         }
         item("cizgi") {
             FramedCard {
                 Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (values.size < 2) { Small("$title bilgisi gelmedi."); return@Column }
-                    fun text(value: Double) = if (unit == " mm") String.format(turkish, "%.1f mm", value) else if (unit == "%") "%${value.whole()}" else "${value.whole()}$unit"
-                    Text("En düşük ${text(values.min())}, en yüksek ${text(values.max())}", fontWeight = FontWeight.SemiBold)
-                    Curve(values, Modifier.fillMaxWidth().height(180.dp), if (title == "Rüzgâr") details.hours.map { it.gust } else emptyList())
+                    if (values.size < 2) { Small(tr("{1} bilgisi gelmedi.", title)); return@Column }
+                    fun text(value: Double) = if (unit == " mm") String.format(AppLanguage.locale, "%.1f mm", value) else if (unit == "%") "%${value.whole()}" else "${value.whole()}$unit"
+                    Text(tr("En düşük {1}, en yüksek {2}", text(values.min()), text(values.max())), fontWeight = FontWeight.SemiBold)
+                    Curve(values, Modifier.fillMaxWidth().height(180.dp), if (title == tr("Rüzgâr")) details.hours.map { it.gust } else emptyList())
                     Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) { for (index in listOf(0, 6, 12, 18, 24)) details.hours.getOrNull(index)?.let { Small(it.start.clock(details.zone)) } }
-                    if (title == "Rüzgâr") Small("Düz çizgi rüzgâr, kesikli çizgi ani rüzgâr.")
+                    if (title == tr("Rüzgâr")) Small(tr("Düz çizgi rüzgâr, kesikli çizgi ani rüzgâr."))
                 }
             }
         }
@@ -708,23 +712,23 @@ fun ClimateScreen(app: OlcStreamApp, navigator: Navigator) {
     val other = remember(state.places, state.place) { state.places.filter { it != state.place } }
     var compared by remember { mutableStateOf<WeatherPlace?>(null) }
     val otherMonths by produceState(emptyList<ClimateMonth>(), compared) { value = compared?.let { place -> quietly { ClimateMonth.load(place.latitude, place.longitude) } }.orEmpty() }
-    WeatherPage("Aylık ortalamalar", navigator::back) {
-        if (problem != null) item("hata") { Notice(Icons.Rounded.CloudOff, "Ortalamalar alınamadı", problem, button = "Yeniden dene") { attempt++ } }
+    WeatherPage(tr("Aylık ortalamalar"), navigator::back) {
+        if (problem != null) item("hata") { Notice(Icons.Rounded.CloudOff, tr("Ortalamalar alınamadı"), problem, button = tr("Yeniden dene")) { attempt++ } }
         else if (months.isEmpty()) item("bekle") { Box(Modifier.fillMaxWidth().padding(40.dp), Alignment.Center) { CircularProgressIndicator() } }
         if (other.isNotEmpty() && months.isNotEmpty()) item("kiyas") {
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { items(other) { place -> FilterChip(compared == place, { compared = if (compared == place) null else place }, { Text("${place.name} ile karşılaştır") }, Modifier.tvFocus(ChipShape)) } }
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { items(other) { place -> FilterChip(compared == place, { compared = if (compared == place) null else place }, { Text(tr("{1} ile karşılaştır", place.name)) }, Modifier.tvFocus(ChipShape)) } }
         }
         items(months, { it.month }) { month ->
             FramedCard(onClick = {}) {
-                Text(java.time.Month.of(month.month).getDisplayName(java.time.format.TextStyle.FULL_STANDALONE, turkish).replaceFirstChar { it.uppercase(turkish) }, Modifier.width(76.dp), fontWeight = FontWeight.Medium)
+                Text(java.time.Month.of(month.month).getDisplayName(java.time.format.TextStyle.FULL_STANDALONE, AppLanguage.locale).replaceFirstChar { it.uppercase(AppLanguage.locale) }, Modifier.width(76.dp), fontWeight = FontWeight.Medium)
                 Column(Modifier.weight(1f)) {
-                    fun line(it: ClimateMonth) = "${it.high.whole()}° / ${it.low.whole()}°, ${it.rain.whole()} mm, günde ${it.sun.whole()} sa. güneş"
+                    fun line(it: ClimateMonth) = tr("{1}° / {2}°, {3} mm, günde {4} sa. güneş", it.high.whole(), it.low.whole(), it.rain.whole(), it.sun.whole())
                     Small(line(month))
                     otherMonths.firstOrNull { it.month == month.month }?.let { Text("${compared?.name}: ${line(it)}", fontSize = 13.sp, color = MaterialTheme.colorScheme.primary) }
                 }
             }
         }
-        item("not") { Small("Son beş yılın ölçümlerinden, Open-Meteo arşivi.") }
+        item("not") { Small(tr("Son beş yılın ölçümlerinden, Open-Meteo arşivi.")) }
     }
 }
 
@@ -745,7 +749,7 @@ private fun RadarNotes(weather: Weather?, details: WeatherDetails?, isDry: Boole
     val zone = details?.zone ?: ZoneId.systemDefault()
     val notes = remember(weather, details, isDry) {
         val now = System.currentTimeMillis() / 1000
-        RadarNote.list(weather, details, isDry, now) { (if (it.at(zone).toLocalDate() == now.at(zone).toLocalDate()) "" else "yarın ") + it.clock(zone) }
+        RadarNote.list(weather, details, isDry, now) { (if (it.at(zone).toLocalDate() == now.at(zone).toLocalDate()) "" else tr("yarın ")) + it.clock(zone) }
     }
     if (notes.isEmpty()) return
     var isOpen by remember { mutableStateOf(true) }
@@ -759,7 +763,7 @@ private fun RadarNotes(weather: Weather?, details: WeatherDetails?, isDry: Boole
                 Text(note.text, fontSize = 15.sp, fontWeight = if (note.isWarning) FontWeight.Bold else FontWeight.Medium)
             }
         }
-        Icon(if (isOpen) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, if (isOpen) "Kısalt" else "Hepsini göster", Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        Icon(if (isOpen) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, if (isOpen) tr("Kısalt") else tr("Hepsini göster"), Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -785,11 +789,11 @@ fun RadarScreen(app: OlcStreamApp, navigator: Navigator) {
     val scale = 2.0.pow(zoom)
     val side = 256.dp
     Column(Modifier.fillMaxSize()) {
-        TopBar("Hava radarı", navigator::back) {
-            BarButton(Icons.Rounded.Remove, "Uzaklaş") { zoom = (zoom - 1).coerceAtLeast(4) }
-            BarButton(Icons.Rounded.Add, "Yakınlaş") { zoom = (zoom + 1).coerceAtMost(RadarFrame.DEEPEST) }
+        TopBar(tr("Hava radarı"), navigator::back) {
+            BarButton(Icons.Rounded.Remove, tr("Uzaklaş")) { zoom = (zoom - 1).coerceAtLeast(4) }
+            BarButton(Icons.Rounded.Add, tr("Yakınlaş")) { zoom = (zoom + 1).coerceAtMost(RadarFrame.DEEPEST) }
         }
-        if (problem != null) { Notice(Icons.Rounded.CloudOff, "Radar alınamadı", problem, button = "Yeniden dene") { attempt++ }; return@Column }
+        if (problem != null) { Notice(Icons.Rounded.CloudOff, tr("Radar alınamadı"), problem, button = tr("Yeniden dene")) { attempt++ }; return@Column }
         val pixels = with(LocalDensity.current) { side.toPx() }
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().clipToBounds().pointerInput(zoom) { detectDragGestures { change, drag -> change.consume(); x -= drag.x / pixels / scale; y = (y - drag.y / pixels / scale).coerceIn(0.05, 0.95) } }) {
             val left = x * scale - maxWidth / side / 2
@@ -809,8 +813,8 @@ fun RadarScreen(app: OlcStreamApp, navigator: Navigator) {
             RadarNotes(state.weather, state.details, isDry, Modifier.align(Alignment.TopCenter))
         }
         Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            BarButton(if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, if (isPlaying) "Durdur" else "Oynat") { isPlaying = !isPlaying }
-            Small("Mavi hafif, sarı ve kırmızı kuvvetli yağış. Radar: RainViewer, harita: © OpenStreetMap katkıcıları.", Modifier.weight(1f))
+            BarButton(if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, if (isPlaying) tr("Durdur") else tr("Oynat")) { isPlaying = !isPlaying }
+            Small(tr("Mavi hafif, sarı ve kırmızı kuvvetli yağış. Radar: RainViewer, harita: © OpenStreetMap katkıcıları."), Modifier.weight(1f))
             Text(frames.getOrNull(index)?.time?.clock(ZoneId.systemDefault()).orEmpty(), fontWeight = FontWeight.SemiBold)
         }
     }

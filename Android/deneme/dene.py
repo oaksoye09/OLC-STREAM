@@ -226,6 +226,23 @@ def name_steps():
     alive("adlar"); print("✓ adlar ve akıllı liste")
 
 
+def language_steps():
+    """Dil ayarlardan değişir, uygulama o dilde yeniden açılır."""
+    def choose(row, name, settings):
+        tap(row); open_row(r"^.+: (Sistem dili|System language|Türkçe|English|العربية)$"); open_row(f"^{name}$"); time.sleep(8); find(settings, 30); time.sleep(3); alive("dil: " + name)
+    tap("^Ana sayfa$"); choose("^Ayarlar$", "English", "^Settings$"); shot("dil-en"); tap("^Settings$"); time.sleep(1); shot("dil-en-ayarlar"); back()
+    for tab in ("^Live$", "^Films$", "^Discover$"):
+        if [n for n in nodes() if re.search(tab, n[0]) or re.search(tab, n[1])]: tap(tab); time.sleep(3); shot("dil-en-" + tab[1:-1])
+    tap("^Home$"); choose("^Settings$", "العربية", "^الإعدادات$"); shot("dil-ar"); tap("^الإعدادات$"); time.sleep(1); shot("dil-ar-ayarlar"); back()
+    choose("^الإعدادات$", "Türkçe", "^Ayarlar$"); print("✓ dil değişti ve Türkçeye döndü")
+
+
+def reset_steps():
+    """Ayarlar ilk haline döner, hesaplar kalır."""
+    tap("^Ana sayfa$"); tap("^Ayarlar$"); open_row("^Tüm ayarları sıfırla$"); shot("sifirla"); tap("^Sıfırla$"); time.sleep(8)
+    find("^Ayarlar$", 30); tap("^Ayarlar$"); open_row("^Hesaplar"); find("^Ev$", 10); shot("sifirlandi"); alive("ayarları sıfırlama"); print("✓ ayarlar sıfırlandı, hesap duruyor")
+
+
 def player_steps():
     """Ayarlardan seçilen her oynatıcı kanalı gerçekten açar. Yedeği devreye girerse adı değişir."""
     for choice, name in (("^mpv$", "mpv"), ("^Android'in oynatıcısı$", "Android"), ("^VLC$", "VLC")):
@@ -807,6 +824,13 @@ def simple_on_tv():
     alive("sade")
 
 
+def tv_speaks():
+    """Televizyon İngilizceyken uygulama da İngilizce açılır."""
+    shell("settings", "put", "global", "olcstream_dil", "en"); restart()
+    try: find("^Settings$", 30); time.sleep(4); shot("tv-dil-en"); alive("İngilizce"); print("✓ İngilizce açıldı")
+    finally: shell("settings", "put", "global", "olcstream_dil", "tr"); restart()
+
+
 def tv_steps():
     tv_account()
     shot("tv-ana-sayfa")
@@ -846,10 +870,12 @@ def tv_steps():
     for part in range(4): shot(f"tv-acilis-{part + 1}"); time.sleep(0.3)
     shell("settings", "put", "global", "animator_duration_scale", "0")
     find("Ne izlemeli", 10); shot("tv-yeniden"); alive("yeniden açılış"); print("✓ yeniden açıldı")
-    tv_parts(discover_stays, settings_keep, simple_on_tv, paces_open, designs_open, sports_open, screens_open, new_arrives, idle_shows, phone_sends, home_fills, saver_shows)
+    tv_parts(discover_stays, settings_keep, simple_on_tv, paces_open, designs_open, sports_open, screens_open, new_arrives, idle_shows, phone_sends, home_fills, tv_speaks, saver_shows)
 
 
 adb("install", "-r", sys.argv[1])
+# Sanal cihazlar İngilizcedir, uygulama Türkçe denenir.
+shell("settings", "put", "global", "olcstream_dil", "tr")
 adb("logcat", "-c")
 # Sanal telefonun kendi pencereleri (tam ekran açıklaması, yanıt vermeyen ana ekran) denemenin önüne geçmesin.
 shell("settings", "put", "secure", "immersive_mode_confirmations", "confirmed")
@@ -865,7 +891,7 @@ try:
         # Bölümler birbirine bağlı değildir: biri kalsa da ötekiler denenir.
         failed = []
         only = [name for name in os.environ.get("BOLUMLER", "").split() if name]
-        for part in (film_steps, series_steps, home_steps, window_steps, settings_steps, discover_steps, live_steps, sound_steps, still_steps, screen_steps, *((saver_shows,) if int(shell("getprop", "ro.build.version.sdk")) < 29 else ()), player_steps, design_steps, classic_steps, look_steps, profile_steps, name_steps, weather_steps, widget_steps, backup_steps, phone_backup_steps, opening_steps, wide_steps):
+        for part in (film_steps, series_steps, home_steps, window_steps, settings_steps, discover_steps, live_steps, sound_steps, still_steps, screen_steps, *((saver_shows,) if int(shell("getprop", "ro.build.version.sdk")) < 29 else ()), player_steps, design_steps, classic_steps, look_steps, profile_steps, name_steps, weather_steps, widget_steps, backup_steps, phone_backup_steps, opening_steps, wide_steps, language_steps, reset_steps):
             if only and part.__name__ not in only: continue
             restart()
             try: part()

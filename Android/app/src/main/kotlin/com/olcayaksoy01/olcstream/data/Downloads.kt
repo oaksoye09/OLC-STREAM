@@ -1,5 +1,7 @@
 package com.olcayaksoy01.olcstream.data
 
+import com.olcayaksoy01.olcstream.core.tr
+
 import android.app.DownloadManager
 import android.content.Context
 import android.content.Intent
@@ -42,22 +44,22 @@ class Downloads(private val context: Context, private val library: Library) {
 
     suspend fun start(item: MediaItem, episode: Episode?) {
         if (find(item, episode) != null) return
-        val url = library.server(item.account)?.streams(item, episode)?.firstOrNull() ?: throw SourceException("Sunucu indirme adresi vermedi.")
+        val url = library.server(item.account)?.streams(item, episode)?.firstOrNull() ?: throw SourceException(tr("Sunucu indirme adresi vermedi."))
         val extension = Uri.parse(url).lastPathSegment?.substringAfterLast('.', "")?.takeIf { it.length in 2..4 } ?: "mp4"
-        val folder = context.getExternalFilesDir(Environment.DIRECTORY_MOVIES) ?: throw SourceException("Cihazın depolaması kullanılamıyor.")
+        val folder = context.getExternalFilesDir(Environment.DIRECTORY_MOVIES) ?: throw SourceException(tr("Cihazın depolaması kullanılamıyor."))
         val file = File(folder, "${System.currentTimeMillis()}.$extension")
         val title = ProviderTitle.of(item.name).name
-        val detail = episode?.let { "${it.season}. sezon ${it.number}. bölüm" }
+        val detail = episode?.let { tr("{1}. sezon {2}. bölüm", it.season, it.number) }
         val job = try {
             manager.enqueue(DownloadManager.Request(Uri.parse(url)).setTitle(listOfNotNull(title, detail).joinToString(", ")).setDestinationUri(Uri.fromFile(file))
                 .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED))
-        } catch (_: IllegalArgumentException) { throw SourceException("Android'in indirme yöneticisi kapalı.") }
+        } catch (_: IllegalArgumentException) { throw SourceException(tr("Android'in indirme yöneticisi kapalı.")) }
         change { it + SavedVideo(id(item, episode), title, detail, item.artwork, Uri.fromFile(file).toString(), job) }
     }
 
     fun add(uri: Uri, name: String) {
         try { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: SecurityException) { }
-        change { list -> list.filter { it.id != uri.toString() } + SavedVideo(uri.toString(), name, "Cihazdaki video", address = uri.toString()) }
+        change { list -> list.filter { it.id != uri.toString() } + SavedVideo(uri.toString(), name, tr("Cihazdaki video"), address = uri.toString()) }
     }
 
     fun remove(video: SavedVideo) {

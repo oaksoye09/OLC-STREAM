@@ -1,4 +1,6 @@
 package com.olcayaksoy01.olcstream.ui
+
+import com.olcayaksoy01.olcstream.core.tr
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -71,7 +73,7 @@ fun ChannelBar(app: OlcStreamApp, channel: MediaItem, programmes: List<Programme
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Line(current.title, 15, FontWeight.SemiBold, Modifier.weight(1f))
                     Line(current.hours(), 13, alpha = 0.7f)
-                    Line("${((current.end - now) / 60).coerceAtLeast(1)} dk", 13, FontWeight.SemiBold)
+                    Line(tr("{1} dk", ((current.end - now) / 60).coerceAtLeast(1)), 13, FontWeight.SemiBold)
                 }
                 if (style != InfoBar.Corner) Canvas(Modifier.fillMaxWidth().height(4.dp)) {
                     drawRoundRect(Color.White.copy(alpha = 0.25f), cornerRadius = androidx.compose.ui.geometry.CornerRadius(size.height))
@@ -104,15 +106,15 @@ fun InfoBarScreen(app: OlcStreamApp, navigator: Navigator) {
     val channel = remember { MediaItem("ornek", "", MediaKind.Live, "Olc Stream", category = "") }
     val programmes = remember {
         val start = System.currentTimeMillis() / 1000 - 50 * 60
-        listOf(Programme("Film", start, start + 90 * 60), Programme("Haberler", start + 90 * 60, start + 135 * 60), Programme("Dizi", start + 135 * 60, start + 195 * 60))
+        listOf(Programme(tr("Film"), start, start + 90 * 60), Programme(tr("Haberler"), start + 90 * 60, start + 135 * 60), Programme(tr("Dizi"), start + 135 * 60, start + 195 * 60))
     }
-    SettingsPage("Canlı TV bilgi barı", navigator) {
+    SettingsPage(tr("Canlı TV bilgi barı"), navigator) {
         for (style in InfoBar.entries) {
             Option(style.title, options.infoBar == style, first = options.infoBar == style) { app.library.updateOptions { it.copy(infoBar = style) } }
             Box(Modifier.fillMaxWidth().widthIn(max = 640.dp).aspectRatio(3.2f).background(Brush.verticalGradient(listOf(Color(0xFF4C667F), Color(0xFF14211C))), CardShape).padding(12.dp), Alignment.BottomStart) {
                 ChannelBar(app, channel, programmes, style)
             }
         }
-        Hint("Kanal tam ekranda açılınca altta kısa süre görünür. Akış'ta programlar yan yana dizilir, Köşe'de programın ne kadarının geçtiğini resmin çevresindeki halka gösterir.")
+        Hint(tr("Kanal tam ekranda açılınca altta kısa süre görünür. Akış'ta programlar yan yana dizilir, Köşe'de programın ne kadarının geçtiğini resmin çevresindeki halka gösterir."))
     }
 }

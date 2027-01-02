@@ -1,4 +1,8 @@
 package com.olcayaksoy01.olcstream.ui
+
+import com.olcayaksoy01.olcstream.core.AppLanguage
+
+import com.olcayaksoy01.olcstream.core.tr
 import android.content.ActivityNotFoundException
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -135,7 +139,7 @@ fun PasswordField(value: String, change: (String) -> Unit, label: String, onDone
         visualTransformation = if (isVisible) VisualTransformation.None else PasswordVisualTransformation(),
         keyboardOptions = KeyboardOptions(KeyboardCapitalization.None, false, KeyboardType.Password, ImeAction.Done),
         keyboardActions = doneActions(onDone),
-        trailingIcon = { BarButton(if (isVisible) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility, if (isVisible) "Gizle" else "Göster") { isVisible = !isVisible } })
+        trailingIcon = { BarButton(if (isVisible) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility, if (isVisible) tr("Gizle") else tr("Göster")) { isVisible = !isVisible } })
 }
 
 @Composable
@@ -172,7 +176,7 @@ fun AddAccountScreen(app: OlcStreamApp, navigator: Navigator, editing: String?) 
         scope.launch {
             try {
                 val id = old?.id ?: app.library.newId()
-                val title = name.trim().ifEmpty { "Hesap ${app.library.accounts.value.size + 1}" }
+                val title = name.trim().ifEmpty { tr("Hesap {1}", app.library.accounts.value.size + 1) }
                 // Sağlayıcının verdiği liste bağlantısında hesap da yazar, film ve diziler de gelsin diye Xtream olarak eklenir.
                 val typed = when (type) {
                     AccountType.Stalker -> Stalker.account(id, title, server, username)
@@ -216,7 +220,7 @@ fun AddAccountScreen(app: OlcStreamApp, navigator: Navigator, editing: String?) 
             while (true) {
                 delay(3_000)
                 val found = com.olcayaksoy01.olcstream.core.quietly { Plex.accounts(asked, app.library::newId) } ?: continue
-                if (found.isEmpty()) { problem = "Plex hesabında sunucu bulunamadı."; break }
+                if (found.isEmpty()) { problem = tr("Plex hesabında sunucu bulunamadı."); break }
                 isWorking = true
                 for (account in found) try { app.library.add(account) } catch (error: SourceException) { problem = "${account.name}: ${error.message}" }
                 isWorking = false
@@ -229,40 +233,40 @@ fun AddAccountScreen(app: OlcStreamApp, navigator: Navigator, editing: String?) 
         else if (type == AccountType.Media) server.isNotBlank() && username.isNotBlank() else if (isPlaylist) playlist.isNotBlank() else server.isNotBlank() && username.isNotBlank() && password.isNotBlank()
     fun submit() { if (isReady && !isWorking) save() }
 
-    SettingsPage(if (old == null) "Hesap ekle" else "Hesabı düzenle", navigator) {
+    SettingsPage(if (old == null) tr("Hesap ekle") else tr("Hesabı düzenle"), navigator) {
         if (old == null) @OptIn(ExperimentalLayoutApi::class) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FilterChip(!isPlaylist && type == null, { isPlaylist = false; type = null }, { Text("Xtream") }, Modifier.tvFocus(ChipShape, first = true))
-            FilterChip(isPlaylist, { isPlaylist = true; type = null }, { Text("M3U bağlantısı") }, Modifier.tvFocus(ChipShape))
+            FilterChip(isPlaylist, { isPlaylist = true; type = null }, { Text(tr("M3U bağlantısı")) }, Modifier.tvFocus(ChipShape))
             for (each in AccountType.entries) FilterChip(type == each, { isPlaylist = false; type = each; problem = null }, { Text(each.title) }, Modifier.tvFocus(ChipShape))
         }
         if (type == AccountType.Plex) {
             val address = pin?.page
             val context = LocalContext.current
             if (address != null) {
-                Hint("Plex'in kendi sayfasında giriş yapıp onayla. Parolanı uygulama görmez, sunucuların kendiliğinden eklenir." + if (LocalIsTv.current) " Kodu telefonunun kamerasıyla okut." else "")
-                if (LocalIsTv.current) QrCode(address, Modifier.size(190.dp)) else OutlinedButton({ context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(address))) }, Modifier.fillMaxWidth()) { Text("Plex sayfasını aç") }
-            } else if (problem == null) Hint("Plex'e bağlanılıyor")
-            if (isWorking) Hint("Kitaplıkların alınıyor")
+                Hint(tr("Plex'in kendi sayfasında giriş yapıp onayla. Parolanı uygulama görmez, sunucuların kendiliğinden eklenir.") + if (LocalIsTv.current) tr(" Kodu telefonunun kamerasıyla okut.") else "")
+                if (LocalIsTv.current) QrCode(address, Modifier.size(190.dp)) else OutlinedButton({ context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(address))) }, Modifier.fillMaxWidth()) { Text(tr("Plex sayfasını aç")) }
+            } else if (problem == null) Hint(tr("Plex'e bağlanılıyor"))
+            if (isWorking) Hint(tr("Kitaplıkların alınıyor"))
             problem?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             return@SettingsPage
         }
-        Field(name, { name = it }, "Hesaba vereceğin ad", placeholder = "Örneğin: Ev")
+        Field(name, { name = it }, tr("Hesaba vereceğin ad"), placeholder = tr("Örneğin: Ev"))
         if (isPlaylist) {
-            Field(playlist, { playlist = it }, "Liste bağlantısı", KeyboardType.Uri, "http://sunucu.com/liste.m3u", ::submit)
+            Field(playlist, { playlist = it }, tr("Liste bağlantısı"), KeyboardType.Uri, "http://sunucu.com/liste.m3u", ::submit)
         } else if (type == AccountType.Addon) {
-            Field(server, { server = it }, "Eklenti adresi", KeyboardType.Uri, "https://ornek.com/manifest.json", ::submit)
+            Field(server, { server = it }, tr("Eklenti adresi"), KeyboardType.Uri, "https://ornek.com/manifest.json", ::submit)
         } else if (type == AccountType.Stalker) {
-            Field(server, { server = it }, "Portal adresi", KeyboardType.Uri, "http://sunucu.com:8080/c")
-            Field(username, { username = it }, "MAC adresi", placeholder = "00:1A:79:12:34:56", onDone = ::submit)
+            Field(server, { server = it }, tr("Portal adresi"), KeyboardType.Uri, "http://sunucu.com:8080/c")
+            Field(username, { username = it }, tr("MAC adresi"), placeholder = "00:1A:79:12:34:56", onDone = ::submit)
         } else {
-            Field(server, { server = it }, "Sunucu adresi", KeyboardType.Uri, if (type == AccountType.Media) "192.168.1.10:8096" else "http://sunucu.com:8080")
-            Field(username, { username = it }, "Kullanıcı adı")
-            PasswordField(password, { password = it }, "Parola", ::submit)
+            Field(server, { server = it }, tr("Sunucu adresi"), KeyboardType.Uri, if (type == AccountType.Media) "192.168.1.10:8096" else "http://sunucu.com:8080")
+            Field(username, { username = it }, tr("Kullanıcı adı"))
+            PasswordField(password, { password = it }, tr("Parola"), ::submit)
         }
         problem?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-        WorkButton("Kaydet", isWorking, isReady, ::save)
-        if (isWorking) Hint("Hesap denetleniyor ve listeler alınıyor. Büyük hesaplarda bir dakikayı bulabilir.")
-        Hint("Bilgiler yalnızca bu cihazda, şifreli saklanır. Birden fazla hesap ekleyebilirsin, kategorileri birleşir.")
+        WorkButton(tr("Kaydet"), isWorking, isReady, ::save)
+        if (isWorking) Hint(tr("Hesap denetleniyor ve listeler alınıyor. Büyük hesaplarda bir dakikayı bulabilir."))
+        Hint(tr("Bilgiler yalnızca bu cihazda, şifreli saklanır. Birden fazla hesap ekleyebilirsin, kategorileri birleşir."))
     }
 }
 
@@ -282,31 +286,31 @@ fun AccountScreen(app: OlcStreamApp, navigator: Navigator, id: String) {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(account.typeTitle, fontWeight = FontWeight.Medium)
                 status?.let { found ->
-                    Text("Bitiş: " + (found.expiresAt?.let { SimpleDateFormat("d MMMM yyyy", Locale.forLanguageTag("tr")).format(Date(it * 1000)) } ?: "bildirilmemiş"))
-                    found.maxConnections?.let { Text("Aynı anda $it cihaz, şu an ${found.activeConnections ?: 0} açık") }
-                    found.delay?.let { Text("Yanıt süresi: $it ms") }
+                    Text(tr("Bitiş: ") + (found.expiresAt?.let { SimpleDateFormat("d MMMM yyyy", AppLanguage.locale).format(Date(it * 1000)) } ?: tr("bildirilmemiş")))
+                    found.maxConnections?.let { Text(tr("Aynı anda {1} cihaz, şu an {2} açık", it, found.activeConnections ?: 0)) }
+                    found.delay?.let { Text(tr("Yanıt süresi: {1} ms", it)) }
                 }
                 val counts = MediaKind.entries.associateWith { kind -> app.library.count(account, kind) }
-                Hint("${counts[MediaKind.Live]} kanal, ${counts[MediaKind.Movie]} film, ${counts[MediaKind.Series]} dizi")
+                Hint(tr("{1} kanal, {2} film, {3} dizi", counts[MediaKind.Live], counts[MediaKind.Movie], counts[MediaKind.Series]))
                 problem?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             }
         }
         val options by app.library.options.collectAsStateWithLifecycle()
         var agent by remember { mutableStateOf(options.agents[id].orEmpty()) }
-        Field(agent, { text -> agent = text.filter { it in ' '..'~' }; app.library.updateOptions { it.copy(agents = if (agent.isBlank()) it.agents - id else it.agents + (id to agent.trim())) } }, "Bu hesaba özel oynatıcı adı (User-Agent)", placeholder = "Boşsa ayarlardaki") { }
-        SwitchRow("Listelerde göster", !account.isHidden) { app.library.setHidden(account, !it) }
+        Field(agent, { text -> agent = text.filter { it in ' '..'~' }; app.library.updateOptions { it.copy(agents = if (agent.isBlank()) it.agents - id else it.agents + (id to agent.trim())) } }, tr("Bu hesaba özel oynatıcı adı (User-Agent)"), placeholder = tr("Boşsa ayarlardaki")) { }
+        SwitchRow(tr("Listelerde göster"), !account.isHidden) { app.library.setHidden(account, !it) }
         if (accounts.size > 1) {
-            if (account !== accounts.first()) CountRow("Yukarı taşı", null) { app.library.move(account, -1) }
-            if (account !== accounts.last()) CountRow("Aşağı taşı", null) { app.library.move(account, 1) }
-            Hint("Aynı içerik birkaç hesapta varsa önce üstteki hesaptan açılır.")
+            if (account !== accounts.first()) CountRow(tr("Yukarı taşı"), null) { app.library.move(account, -1) }
+            if (account !== accounts.last()) CountRow(tr("Aşağı taşı"), null) { app.library.move(account, 1) }
+            Hint(tr("Aynı içerik birkaç hesapta varsa önce üstteki hesaptan açılır."))
         }
-        if (account.type == null || account.type == AccountType.Stalker) CountRow("Bilgilerini düzenle", null) { navigator.open(Page.AddAccount(id)) }
-        OutlinedButton({ asks = true }, Modifier.fillMaxWidth().tvFocus(CircleShape)) { Text("Hesabı sil", color = MaterialTheme.colorScheme.error) }
+        if (account.type == null || account.type == AccountType.Stalker) CountRow(tr("Bilgilerini düzenle"), null) { navigator.open(Page.AddAccount(id)) }
+        OutlinedButton({ asks = true }, Modifier.fillMaxWidth().tvFocus(CircleShape)) { Text(tr("Hesabı sil"), color = MaterialTheme.colorScheme.error) }
     }
     if (asks) AlertDialog(
-        { asks = false }, title = { Text("${account.name} silinsin mi?") }, text = { Text("Bu hesabın favorileri ve kaldığın yerler de silinir.") },
-        confirmButton = { TextButton({ asks = false; navigator.back(); app.library.remove(account) }) { Text("Sil") } },
-        dismissButton = { TextButton({ asks = false }) { Text("Vazgeç") } })
+        { asks = false }, title = { Text(tr("{1} silinsin mi?", account.name)) }, text = { Text(tr("Bu hesabın favorileri ve kaldığın yerler de silinir.")) },
+        confirmButton = { TextButton({ asks = false; navigator.back(); app.library.remove(account) }) { Text(tr("Sil")) } },
+        dismissButton = { TextButton({ asks = false }) { Text(tr("Vazgeç")) } })
 }
 
 /** iPhone'daki yedek dosyasını alır. Dosya bu cihazdan seçilir ya da telefonun tarayıcısından Wi-Fi ile gönderilir. */
@@ -331,7 +335,7 @@ fun ImportScreen(app: OlcStreamApp, navigator: Navigator) {
         if (uri != null) scope.launch {
             message = null
             data = withContext(Dispatchers.IO) { try { context.contentResolver.openInputStream(uri)?.use { it.readBytes() } } catch (_: IOException) { null } }
-            if (data == null) message = "Dosya açılamadı."
+            if (data == null) message = tr("Dosya açılamadı.")
         }
     }
     fun load() {
@@ -350,41 +354,41 @@ fun ImportScreen(app: OlcStreamApp, navigator: Navigator) {
                 val added = app.library.restore(backup).also { app.weather.restore(backup.settings); app.sports.restore(backup.settings); app.extras.restore(backup.settings); app.radio.restore(backup.settings); app.notifier.restore(backup.settings) }
                 password = ""
                 listOfNotNull(
-                    "Yedek yüklendi.", if (added > 0) "$added hesap eklendi." else "Hesapların zaten ekliydi.",
-                    if (backup.skipped > 0) "${backup.skipped} hesabın türü burada henüz açılmıyor." else null).joinToString(" ")
+                    tr("Yedek yüklendi."), if (added > 0) tr("{1} hesap eklendi.", added) else tr("Hesapların zaten ekliydi."),
+                    if (backup.skipped > 0) tr("{1} hesabın türü burada henüz açılmıyor.", backup.skipped) else null).joinToString(" ")
             } catch (error: SourceException) {
                 error.message
             } catch (_: IOException) {
-                "Yedek cihaza yazılamadı."
+                tr("Yedek cihaza yazılamadı.")
             } finally {
                 isWorking = false
             }
         }
     }
-    SettingsPage("Yedeği yükle", navigator) {
-        Hint("iPhone yedeği buradakilere eklenir. Android yedeği ise buradaki hesap ve ayarların yerine geçer, ardından uygulama yeniden açılır.")
-        Hint("iPhone'daki Olc Stream'de Ayarlar'dan yedek dosyası oluştur. Hesapların, favorilerin, kaldığın yerler ve kanal sıran alınır.")
+    SettingsPage(tr("Yedeği yükle"), navigator) {
+        Hint(tr("iPhone yedeği buradakilere eklenir. Android yedeği ise buradaki hesap ve ayarların yerine geçer, ardından uygulama yeniden açılır."))
+        Hint(tr("iPhone'daki Olc Stream'de Ayarlar'dan yedek dosyası oluştur. Hesapların, favorilerin, kaldığın yerler ve kanal sıran alınır."))
         val address = receiver?.address
         if (data == null && listens) FramedCard {
-            if (address == null) Text("Bu cihaz Wi-Fi'ye bağlı değil.")
+            if (address == null) Text(tr("Bu cihaz Wi-Fi'ye bağlı değil."))
             else {
                 QrCode(address, Modifier.size(150.dp))
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("iPhone'unun kamerasını koda tut ya da Safari'de bu adresi aç, sonra yedek dosyanı seç:")
+                    Text(tr("iPhone'unun kamerasını koda tut ya da Safari'de bu adresi aç, sonra yedek dosyanı seç:"))
                     Text(address, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                    Hint("İki cihaz aynı Wi-Fi'de olmalı. Dosya şifreli gider, adres bu sayfa kapanınca geçersiz olur.")
+                    Hint(tr("İki cihaz aynı Wi-Fi'de olmalı. Dosya şifreli gider, adres bu sayfa kapanınca geçersiz olur."))
                 }
             }
         }
-        if (!listens) OutlinedButton({ listens = true }, Modifier.fillMaxWidth().tvFocus(CircleShape)) { Text("Başka telefondan Wi-Fi ile gönder") }
+        if (!listens) OutlinedButton({ listens = true }, Modifier.fillMaxWidth().tvFocus(CircleShape)) { Text(tr("Başka telefondan Wi-Fi ile gönder")) }
         OutlinedButton({
             // Televizyonların çoğunda dosya seçme ekranı yoktur.
-            try { picker.launch(arrayOf("*/*")) } catch (_: ActivityNotFoundException) { message = "Bu cihazda dosya seçme ekranı yok. Dosyayı yukarıdaki adresten gönder."; listens = true }
-        }, Modifier.fillMaxWidth().tvFocus(CircleShape, first = true)) { Text(if (data == null) "Bu cihazdaki dosyayı seç" else "Yedek alındı, değiştir") }
+            try { picker.launch(arrayOf("*/*")) } catch (_: ActivityNotFoundException) { message = tr("Bu cihazda dosya seçme ekranı yok. Dosyayı yukarıdaki adresten gönder."); listens = true }
+        }, Modifier.fillMaxWidth().tvFocus(CircleShape, first = true)) { Text(if (data == null) tr("Bu cihazdaki dosyayı seç") else tr("Yedek alındı, değiştir")) }
         if (data != null) {
-            PasswordField(password, { password = it }, "Yedeğin parolası") { if (password.isNotEmpty() && !isWorking) load() }
-            WorkButton("Yedeği yükle", isWorking, password.isNotEmpty(), ::load)
-            if (isWorking) Hint("Yedek açılıyor ve listeler alınıyor. Birkaç dakika sürebilir.")
+            PasswordField(password, { password = it }, tr("Yedeğin parolası")) { if (password.isNotEmpty() && !isWorking) load() }
+            WorkButton(tr("Yedeği yükle"), isWorking, password.isNotEmpty(), ::load)
+            if (isWorking) Hint(tr("Yedek açılıyor ve listeler alınıyor. Birkaç dakika sürebilir."))
         }
         message?.let { Text(it) }
     }

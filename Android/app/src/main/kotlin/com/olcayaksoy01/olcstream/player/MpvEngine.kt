@@ -1,5 +1,7 @@
 package com.olcayaksoy01.olcstream.player
 
+import com.olcayaksoy01.olcstream.core.tr
+
 import android.content.Context
 import android.net.Uri
 import android.os.Build
@@ -183,7 +185,7 @@ class MpvEngine(private val context: Context, private val listener: Engine.Liste
     private fun tracks(type: String): List<Track> {
         if (!isOpen) return emptyList()
         return (0 until (mpv.getPropertyInt("track-list/count") ?: 0)).filter { mpv.getPropertyString("track-list/$it/type") == type }.mapIndexed { index, track ->
-            val label = languageName(mpv.getPropertyString("track-list/$track/lang")) ?: mpv.getPropertyString("track-list/$track/title")?.ifEmpty { null } ?: "${index + 1}. seçenek"
+            val label = languageName(mpv.getPropertyString("track-list/$track/lang")) ?: mpv.getPropertyString("track-list/$track/title")?.ifEmpty { null } ?: tr("{1}. seçenek", index + 1)
             Track("${mpv.getPropertyInt("track-list/$track/id") ?: 0}", label, mpv.getPropertyBoolean("track-list/$track/selected") == true)
         }
     }

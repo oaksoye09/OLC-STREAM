@@ -1,4 +1,6 @@
 package com.olcayaksoy01.olcstream.ui
+
+import com.olcayaksoy01.olcstream.core.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -45,14 +47,14 @@ import com.olcayaksoy01.olcstream.data.SportsState
 import com.olcayaksoy01.olcstream.data.shownName
 
 @Composable
-fun ListsScreen(navigator: Navigator) = SettingsPage("Listeler", navigator) {
-    ListTitle("Düzenleme")
-    CountRow("Favorileri sırala", null, first = true) { navigator.open(Page.FavoriteOrder) }
-    CountRow("Sporlar ve ligler", null) { navigator.open(Page.Leagues) }
-    ListTitle("Adlar")
-    SwitchRow("Başlıkları sadeleştir", Names.isPlain, Names::plain)
-    Hint("Kanal ve film adlarında TR:, |US|, 4K, FHD gibi etiketler yazmaz.")
-    CountRow("Silinecek kelimeler", Names.words.size) { navigator.open(Page.HiddenWords) }
+fun ListsScreen(navigator: Navigator) = SettingsPage(tr("Listeler"), navigator) {
+    ListTitle(tr("Düzenleme"))
+    CountRow(tr("Favorileri sırala"), null, first = true) { navigator.open(Page.FavoriteOrder) }
+    CountRow(tr("Sporlar ve ligler"), null) { navigator.open(Page.Leagues) }
+    ListTitle(tr("Adlar"))
+    SwitchRow(tr("Başlıkları sadeleştir"), Names.isPlain, Names::plain)
+    Hint(tr("Kanal ve film adlarında TR:, |US|, 4K, FHD gibi etiketler yazmaz."))
+    CountRow(tr("Silinecek kelimeler"), Names.words.size) { navigator.open(Page.HiddenWords) }
 }
 
 /** Favorilerin sırası her türde ayrıdır. */
@@ -60,10 +62,10 @@ fun ListsScreen(navigator: Navigator) = SettingsPage("Listeler", navigator) {
 fun FavoriteOrderScreen(app: OlcStreamApp, navigator: Navigator) {
     val favorites by app.library.favorites.collectAsStateWithLifecycle()
     var moving by remember { mutableStateOf<MediaItem?>(null) }
-    SettingsPage("Favorileri sırala", navigator) {
-        if (favorites.isEmpty()) Hint("Henüz favorin yok. Kanal, film ve dizilerde yıldıza dokununca buraya gelir.")
-        else Hint("Dokunup yerini değiştir veya favorilerden çıkar.")
-        for ((kind, title) in listOf(MediaKind.Live to "Kanallar", MediaKind.Movie to "Filmler", MediaKind.Series to "Diziler")) {
+    SettingsPage(tr("Favorileri sırala"), navigator) {
+        if (favorites.isEmpty()) Hint(tr("Henüz favorin yok. Kanal, film ve dizilerde yıldıza dokununca buraya gelir."))
+        else Hint(tr("Dokunup yerini değiştir veya favorilerden çıkar."))
+        for ((kind, title) in listOf(MediaKind.Live to tr("Kanallar"), MediaKind.Movie to tr("Filmler"), MediaKind.Series to tr("Diziler"))) {
             val list = favorites.filter { it.kind == kind }.ifEmpty { null } ?: continue
             ListTitle(title)
             for ((index, item) in list.withIndex()) key(item.id) {
@@ -76,12 +78,12 @@ fun FavoriteOrderScreen(app: OlcStreamApp, navigator: Navigator) {
         val index = list.indexOfFirst { it.id == item.id }
         if (index < 0) return@let
         fun move(to: Int) = app.library.arrangeFavorites(list.toMutableList().apply { removeAt(index); add(to.coerceIn(0, size), item) })
-        AlertDialog({ moving = null }, title = { Text(item.shownName) }, confirmButton = { TextButton({ moving = null }) { Text("Bitti") } }, text = {
+        AlertDialog({ moving = null }, title = { Text(item.shownName) }, confirmButton = { TextButton({ moving = null }) { Text(tr("Bitti")) } }, text = {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Option("En üste al (${index + 1}. sırada)", false, first = true) { move(0) }
-                Option("Yukarı al", false) { move(index - 1) }
-                Option("Aşağı al", false) { move(index + 1) }
-                Option("Favorilerden çıkar", false) { moving = null; app.library.toggleFavorite(item) }
+                Option(tr("En üste al ({1}. sırada)", index + 1), false, first = true) { move(0) }
+                Option(tr("Yukarı al"), false) { move(index - 1) }
+                Option(tr("Aşağı al"), false) { move(index + 1) }
+                Option(tr("Favorilerden çıkar"), false) { moving = null; app.library.toggleFavorite(item) }
             }
         })
     }
@@ -90,7 +92,7 @@ fun FavoriteOrderScreen(app: OlcStreamApp, navigator: Navigator) {
 @Composable
 fun LeaguesScreen(app: OlcStreamApp, navigator: Navigator) {
     val state by app.sports.state.collectAsStateWithLifecycle()
-    SportsPageFrame("Sporlar ve ligler", navigator) { leagues(app, state) }
+    SportsPageFrame(tr("Sporlar ve ligler"), navigator) { leagues(app, state) }
 }
 
 /** Gösterilen ligler. Spor dalının başlığındaki düğme o dalın bütün liglerini açıp kapatır. */
@@ -98,7 +100,7 @@ fun LeaguesScreen(app: OlcStreamApp, navigator: Navigator) {
 fun LazyListScope.leagues(app: OlcStreamApp, state: SportsState) {
     item("ligler") {
         Column {
-            ListTitle("Gösterilen ligler")
+            ListTitle(tr("Gösterilen ligler"))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { for ((name, list) in SportsLeague.presets) FilterChip(state.leagues.toSet() == list.toSet(), { app.sports.setLeagues(list) }, { Text(name) }, Modifier.tvFocus(ChipShape)) }
         }
     }

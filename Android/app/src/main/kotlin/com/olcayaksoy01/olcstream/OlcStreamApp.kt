@@ -20,6 +20,7 @@ import com.olcayaksoy01.olcstream.core.ProviderTitle
 import com.olcayaksoy01.olcstream.data.BackupStore
 import com.olcayaksoy01.olcstream.data.Downloads
 import com.olcayaksoy01.olcstream.data.Extras
+import com.olcayaksoy01.olcstream.data.LanguageStore
 import com.olcayaksoy01.olcstream.data.Library
 import com.olcayaksoy01.olcstream.data.Notifier
 import com.olcayaksoy01.olcstream.data.OpeningFilm
@@ -101,6 +102,17 @@ class OlcStreamApp : Application(), SingletonImageLoader.Factory {
     val isScreensaver by lazy { (getSystemService(ACTIVITY_SERVICE) as android.app.ActivityManager).runningAppProcesses.orEmpty().any { it.pid == android.os.Process.myPid() && it.processName.endsWith(Screensaver.PROCESS) } }
     val scenery by lazy { SceneryStore(this) }
 
+    /** YouTube'un uygulamasına geçerken kalınan yer, üç saat saklanır. */
+    var leftPlace: String?
+        get() = getSharedPreferences("acilis", MODE_PRIVATE).let { saved -> saved.getString("kalinanYer", null)?.takeIf { System.currentTimeMillis() - saved.getLong("kalinanSaat", 0) in 0..3 * 3_600_000L } }
+        set(value) = getSharedPreferences("acilis", MODE_PRIVATE).edit().putString("kalinanYer", value).putLong("kalinanSaat", System.currentTimeMillis()).apply()
+
+    /** Dil, adları sabit duran hiçbir tür okunmadan önce belli olmalıdır. */
+    override fun attachBaseContext(base: Context) {
+        super.attachBaseContext(base)
+        com.olcayaksoy01.olcstream.data.LanguageStore.start(this)
+    }
+
     override fun onCreate() {
         super.onCreate()
         if (isScreensaver) return
@@ -111,6 +123,7 @@ class OlcStreamApp : Application(), SingletonImageLoader.Factory {
         library.playingChannel = { playback.state.value.takeIf { it.isOn && it.isLive }?.item?.id }
         library.isWatching = { playback.state.value.isOn }
         // Televizyonda ana ekrana widget eklenemez.
+        if (!isTelevision() && LanguageStore.isWidgetStale(this)) Widget.refreshSoon(this)
         // Keşfet ve Kamera listeleri ilk girişte sayfayı bekletmesin.
         library.scope.launch(Dispatchers.IO) { library.isReady.first { it }; free }
         if (!isTelevision()) library.scope.launch { radio.state.map { Triple(it.station?.id, it.isPlaying, it.song) }.distinctUntilChanged().drop(1).collect { Widget.refresh(this@OlcStreamApp, RadioWidget(), PlayingWidget()) } }

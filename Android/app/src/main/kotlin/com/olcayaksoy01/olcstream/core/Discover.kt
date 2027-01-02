@@ -188,7 +188,7 @@ enum class CameraRegion(val title: String, private val address: String) {
         val found = if (this == HongKong) fetcher.fetch(address) { hongKong(it.reader().readText()) }
         else fetcher.fetch(address) { stream -> read(lenientJson.decodeFromStream<JsonElement>(stream)) }
         found.distinctBy { it.id }.sortedWith(compareBy({ it.place.searchKey }, { it.name.searchKey }, { it.id }))
-    } catch (_: SerializationException) { throw SourceException("Kamera listesi okunamadı.") }
+    } catch (_: SerializationException) { throw SourceException(tr("Kamera listesi okunamadı.")) }
 
     internal fun read(root: JsonElement): List<TrafficCamera> = when (this) {
         Delaware -> root.at("videoCameras").objects().mapNotNull { record ->

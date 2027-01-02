@@ -1,4 +1,8 @@
 package com.olcayaksoy01.olcstream.ui
+
+import com.olcayaksoy01.olcstream.core.AppLanguage
+
+import com.olcayaksoy01.olcstream.core.tr
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -75,19 +79,18 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
-internal val turkish = Locale.forLanguageTag("tr")
 private val clock = DateTimeFormatter.ofPattern("HH:mm")
 private fun Long.local() = Instant.ofEpochSecond(this).atZone(ZoneId.systemDefault())
 internal fun SportsMatch.dayTitle(): String = start.local().toLocalDate().let {
-    when (it) { LocalDate.now() -> "Bugün"; LocalDate.now().plusDays(1) -> "Yarın"; LocalDate.now().minusDays(1) -> "Dün"; else -> it.format(DateTimeFormatter.ofPattern("d MMMM EEEE", turkish)) }
+    when (it) { LocalDate.now() -> tr("Bugün"); LocalDate.now().plusDays(1) -> tr("Yarın"); LocalDate.now().minusDays(1) -> tr("Dün"); else -> it.format(DateTimeFormatter.ofPattern("d MMMM EEEE", AppLanguage.locale)) }
 }
 /** Karttaki kısa tarih: "15 Oca Cum 20:00", "Bugün 20:00". */
 internal fun SportsMatch.shortTime(): String {
     val day = start.local().toLocalDate()
-    val name = when (day) { LocalDate.now() -> "Bugün"; LocalDate.now().plusDays(1) -> "Yarın"; LocalDate.now().minusDays(1) -> "Dün"; else -> day.format(DateTimeFormatter.ofPattern("d MMM EEE", turkish)) }
-    return when { state() == State.Postponed -> "Ertelendi"; state() == State.Finished || !hasClock -> name; else -> "$name ${clockText()}" }
+    val name = when (day) { LocalDate.now() -> tr("Bugün"); LocalDate.now().plusDays(1) -> tr("Yarın"); LocalDate.now().minusDays(1) -> tr("Dün"); else -> day.format(DateTimeFormatter.ofPattern("d MMM EEE", AppLanguage.locale)) }
+    return when { state() == State.Postponed -> tr("Ertelendi"); state() == State.Finished || !hasClock -> name; else -> "$name ${clockText()}" }
 }
-internal fun SportsMatch.clockText(): String = if (hasClock) start.local().format(clock) else "Saati belli değil"
+internal fun SportsMatch.clockText(): String = if (hasClock) start.local().format(clock) else tr("Saati belli değil")
 
 @Composable
 internal fun Small(text: String, modifier: Modifier = Modifier, color: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.onSurfaceVariant) = Text(text, modifier, color, fontSize = 13.sp, lineHeight = 18.sp)
@@ -108,9 +111,9 @@ internal fun MatchRow(match: SportsMatch, channel: String?, first: Boolean = fal
         Row {
             Small("${match.league} · ${match.dayTitle()}", Modifier.weight(1f))
             when (state) {
-                State.Playing -> Small("Sürüyor", color = MaterialTheme.colorScheme.error)
-                State.Postponed -> Small("Ertelendi")
-                State.Finished -> Small("Bitti")
+                State.Playing -> Small(tr("Sürüyor"), color = MaterialTheme.colorScheme.error)
+                State.Postponed -> Small(tr("Ertelendi"))
+                State.Finished -> Small(tr("Bitti"))
                 State.Waiting -> {}
             }
         }
@@ -140,43 +143,43 @@ fun SportsSettingsScreen(app: OlcStreamApp, navigator: Navigator) {
         results = emptyList()
         if (text.trim().length < 3) return@LaunchedEffect
         delay(700)
-        try { results = app.sports.search(text.trim()); if (results.isEmpty()) note = "Takım bulunamadı. Aşağıdan ligini seçerek de bulabilirsin." } catch (error: SourceException) { note = error.message }
+        try { results = app.sports.search(text.trim()); if (results.isEmpty()) note = tr("Takım bulunamadı. Aşağıdan ligini seçerek de bulabilirsin.") } catch (error: SourceException) { note = error.message }
     }
     LaunchedEffect(league) { league?.let { app.sports.load(it) } }
     LaunchedEffect(key) { delay(1_000); if (key.trim() != app.sports.state.value.key) app.sports.setKey(key) }
-    SportsPageFrame("Takımlar ve ligler", navigator) {
-        item("ara") { OutlinedTextField(text, { text = it }, Modifier.fillMaxWidth().leavesWithArrows(), label = { Text("Takım ara") }, singleLine = true, shape = CardShape) }
+    SportsPageFrame(tr("Takımlar ve ligler"), navigator) {
+        item("ara") { OutlinedTextField(text, { text = it }, Modifier.fillMaxWidth().leavesWithArrows(), label = { Text(tr("Takım ara")) }, singleLine = true, shape = CardShape) }
         note?.let { item("not") { Small(it) } }
         fun teams(list: List<SportsTeam>, prefix: String) = items(list, { prefix + it.id }) { team ->
             FramedCard(onClick = { app.sports.toggle(team) }) {
                 Badge(team.badge)
                 Column(Modifier.weight(1f)) { Text(team.name); Small(team.leagues.mapNotNull { SportsLeague.known(it)?.name }.joinToString()) }
-                Icon(if (state.isFavorite(team.id)) Icons.Rounded.Star else Icons.Rounded.StarBorder, if (state.isFavorite(team.id)) "Takımlarımdan çıkar" else "Takımlarıma ekle", tint = MaterialTheme.colorScheme.primary)
+                Icon(if (state.isFavorite(team.id)) Icons.Rounded.Star else Icons.Rounded.StarBorder, if (state.isFavorite(team.id)) tr("Takımlarımdan çıkar") else tr("Takımlarıma ekle"), tint = MaterialTheme.colorScheme.primary)
             }
         }
         teams(results, "sonuc")
         if (text.isEmpty()) {
-            if (state.teams.isNotEmpty()) { item("benim") { ListTitle("Takımlarım") }; teams(state.teams, "benim") }
+            if (state.teams.isNotEmpty()) { item("benim") { ListTitle(tr("Takımlarım")) }; teams(state.teams, "benim") }
             item("lig") {
                 Column {
-                    ListTitle("Ligden takım seç")
+                    ListTitle(tr("Ligden takım seç"))
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { items(SportsLeague.all.filter { it.hasTeams }) { FilterChip(league == it.id, { league = if (league == it.id) null else it.id }, { Text(it.name) }, Modifier.tvFocus(ChipShape)) } }
                 }
             }
-            league?.let { id -> val list = app.sports.teams(id).filter { !state.isFavorite(it.id) }; if (list.isEmpty()) item("bekle") { Small("Takımlar alınıyor") } else teams(list, "lig") }
+            league?.let { id -> val list = app.sports.teams(id).filter { !state.isFavorite(it.id) }; if (list.isEmpty()) item("bekle") { Small(tr("Takımlar alınıyor")) } else teams(list, "lig") }
             leagues(app, state)
             item("anahtar") {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    ListTitle("Maç merkezi")
-                    OutlinedTextField(key, { key = it }, Modifier.fillMaxWidth().leavesWithArrows(), label = { Text("Highlightly anahtarı") }, singleLine = true, shape = CardShape)
-                    Small("Canlı skor, istatistik, tablo ve kadrolar Highlightly'den gelir. Ücretsiz anahtarını highlightly.net adresinden alıp bir kez eklemen yeterli.")
+                    ListTitle(tr("Maç merkezi"))
+                    OutlinedTextField(key, { key = it }, Modifier.fillMaxWidth().leavesWithArrows(), label = { Text(tr("Highlightly anahtarı")) }, singleLine = true, shape = CardShape)
+                    Small(tr("Canlı skor, istatistik, tablo ve kadrolar Highlightly'den gelir. Ücretsiz anahtarını highlightly.net adresinden alıp bir kez eklemen yeterli."))
                 }
             }
         }
     }
 }
 
-private enum class MatchPart(val title: String) { Channels("Kanallar"), Statistics("İstatistik"), Table("Tablolar"), Today("Bugün"), Lineups("Kadrolar") }
+private enum class MatchPart(val title: String) { Channels(tr("Kanallar")), Statistics(tr("İstatistik")), Table(tr("Tablolar")), Today(tr("Bugün")), Lineups(tr("Kadrolar")) }
 
 @Composable
 fun MatchScreen(app: OlcStreamApp, navigator: Navigator, match: SportsMatch) {
@@ -198,7 +201,7 @@ fun MatchScreen(app: OlcStreamApp, navigator: Navigator, match: SportsMatch) {
         val client = MatchCenter.Client(key)
         try {
             val id = client.find(match)
-            if (id == null) { problem = "Bu maçın canlı bilgisi yok."; return@LaunchedEffect }
+            if (id == null) { problem = tr("Bu maçın canlı bilgisi yok."); return@LaunchedEffect }
             // Günlük hak sınırlı olduğu için yalnızca maç sürerken iki dakikada bir yenilenir.
             while (true) { center = client.center(id); if (center?.isOver == true || match.state() != State.Playing) break; delay(120_000) }
         } catch (error: SourceException) { problem = error.message }
@@ -213,11 +216,11 @@ fun MatchScreen(app: OlcStreamApp, navigator: Navigator, match: SportsMatch) {
                     Text(center?.score ?: match.score?.takeIf { match.state() != State.Waiting } ?: if (match.hasSides) match.clockText() else match.title, fontSize = 28.sp, fontWeight = FontWeight.Bold)
                     if (match.hasSides) Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) { Badge(match.away.badge, 64); Text(match.away.name, textAlign = TextAlign.Center) }
                 }
-                Small(listOfNotNull("${match.dayTitle()} ${match.clockText()}", center?.let { stateName(it.state) + (it.minute?.takeIf { _ -> !center!!.isOver }?.let { minute -> " $minute'" } ?: "") }, center?.penalties?.let { "Penaltılar $it" }).joinToString(" · "))
+                Small(listOfNotNull("${match.dayTitle()} ${match.clockText()}", center?.let { stateName(it.state) + (it.minute?.takeIf { _ -> !center!!.isOver }?.let { minute -> " $minute'" } ?: "") }, center?.penalties?.let { tr("Penaltılar {1}", it) }).joinToString(" · "))
             }
         }
         if (match.start > now()) item("hatirlat") {
-            OutlinedButton({ gate { app.notifier.toggle(match) } }, Modifier.fillMaxWidth().tvFocus(CircleShape)) { Text(if (reminded.any { it.id == match.id }) "Hatırlatılacak" else "Hatırlat") }
+            OutlinedButton({ gate { app.notifier.toggle(match) } }, Modifier.fillMaxWidth().tvFocus(CircleShape)) { Text(if (reminded.any { it.id == match.id }) tr("Hatırlatılacak") else tr("Hatırlat")) }
         }
         item("bolum") { LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { items(MatchPart.entries) { FilterChip(part == it, { part = it }, { Text(it.title) }, Modifier.tvFocus(ChipShape, first = it == MatchPart.Channels)) } } }
         if (part == MatchPart.Channels) {
@@ -225,70 +228,70 @@ fun MatchScreen(app: OlcStreamApp, navigator: Navigator, match: SportsMatch) {
             val programmes = state.channels[match.id].orEmpty().associate { it.first.id to it.second.title }
             val certain = state.certain(match)
             val named = (match.broadcasters.map { it.name } + state.listed[match.id]?.first.orEmpty().map { it.name } + match.foreignBroadcasters.map { it.name }).distinct()
-            if (named.isNotEmpty()) item("yayincilar") { Column { ListTitle("Eşleşen yayıncılar"); Small(named.joinToString(" · "), Modifier.padding(horizontal = 4.dp)) } }
-            if (certain.isNotEmpty()) item("kesin") { ListTitle("Maçı gösteren kanallar: ${certain.size}") }
+            if (named.isNotEmpty()) item("yayincilar") { Column { ListTitle(tr("Eşleşen yayıncılar")); Small(named.joinToString(" · "), Modifier.padding(horizontal = 4.dp)) } }
+            if (certain.isNotEmpty()) item("kesin") { ListTitle(tr("Maçı gösteren kanallar: {1}", certain.size)) }
             items(certain, { "k${it.id}" }) { channel ->
                 val isAdded = state.added[match.id].orEmpty().any { it.id == channel.id }
-                MatchChannel(app, channel, programmes[channel.id] ?: if (isAdded) "Sen ekledin" else null, if (isAdded) ({ app.sports.toggle(channel, match) }) else null) { play(channel) }
+                MatchChannel(app, channel, programmes[channel.id] ?: if (isAdded) tr("Sen ekledin") else null, if (isAdded) ({ app.sports.toggle(channel, match) }) else null) { play(channel) }
             }
             val likely = state.likely[match.leagueId].orEmpty().filter { channel -> certain.none { it.id == channel.id } }.take(30)
-            if (match.broadcasters.isNotEmpty() || likely.isNotEmpty()) item("olasi") { ListTitle(if (likely.isEmpty()) "Olası kanal hesabında yok" else "Olası kanallar: ${likely.size}") }
+            if (match.broadcasters.isNotEmpty() || likely.isNotEmpty()) item("olasi") { ListTitle(if (likely.isEmpty()) tr("Olası kanal hesabında yok") else tr("Olası kanallar: {1}", likely.size)) }
             items(likely, { "o${it.id}" }) { channel -> MatchChannel(app, channel, null, null) { play(channel) } }
-            if (certain.isEmpty() && likely.isEmpty()) item("yok") { Small("Hesaplarında bu maçı gösteren kanal bulunamadı. Yayın akışı maça az kala dolar.") }
+            if (certain.isEmpty() && likely.isEmpty()) item("yok") { Small(tr("Hesaplarında bu maçı gösteren kanal bulunamadı. Yayın akışı maça az kala dolar.")) }
             if (match.state() != State.Finished) {
-                item("ekle") { OutlinedButton({ adds = !adds }, Modifier.fillMaxWidth().tvFocus(CircleShape)) { Text(if (adds) "Kanal eklemeyi kapat" else "Kanal ekle") } }
+                item("ekle") { OutlinedButton({ adds = !adds }, Modifier.fillMaxWidth().tvFocus(CircleShape)) { Text(if (adds) tr("Kanal eklemeyi kapat") else tr("Kanal ekle")) } }
                 if (adds) {
-                    item("eklenecek") { OutlinedTextField(wanted, { wanted = it }, Modifier.fillMaxWidth().leavesWithArrows(), label = { Text("Kanal ara") }, singleLine = true, shape = CardShape) }
-                    items(offered, { "e${it.id}" }) { channel -> MatchChannel(app, channel, if (certain.any { it.id == channel.id }) "Eklendi" else "Eklemek için dokun", null) { app.sports.toggle(channel, match) } }
+                    item("eklenecek") { OutlinedTextField(wanted, { wanted = it }, Modifier.fillMaxWidth().leavesWithArrows(), label = { Text(tr("Kanal ara")) }, singleLine = true, shape = CardShape) }
+                    items(offered, { "e${it.id}" }) { channel -> MatchChannel(app, channel, if (certain.any { it.id == channel.id }) tr("Eklendi") else tr("Eklemek için dokun"), null) { app.sports.toggle(channel, match) } }
                 }
             }
         } else if (part == MatchPart.Today) {
             val day = match.dayTitle()
             items(state.matches.filter { (it.leagueId in state.leagues || it.leagueId == match.leagueId || it.id == match.id) && it.dayTitle() == day }.sortedBy { it.start }, { "g${it.id}" }) { one -> DayRow(one, one.id == match.id) { if (one.id != match.id) navigator.open(Page.Match(one)) } }
-            item("gunNotu") { Small("Spor ayarlarında seçtiğin liglerin o günkü maçları.") }
-        } else if (key.isEmpty()) item("anahtar") { CountRow("Ücretsiz anahtar ekle", null) { navigator.open(Page.SportsSettings) } }
-        else if (center == null) item("bekle") { Small(problem ?: "Maç bilgisi alınıyor") }
+            item("gunNotu") { Small(tr("Spor ayarlarında seçtiğin liglerin o günkü maçları.")) }
+        } else if (key.isEmpty()) item("anahtar") { CountRow(tr("Ücretsiz anahtar ekle"), null) { navigator.open(Page.SportsSettings) } }
+        else if (center == null) item("bekle") { Small(problem ?: tr("Maç bilgisi alınıyor")) }
         else when (part) {
             MatchPart.Statistics -> {
-                if (center!!.statistics.isEmpty()) item("yok") { Small("İstatistikler maç başlayınca gelir.") }
+                if (center!!.statistics.isEmpty()) item("yok") { Small(tr("İstatistikler maç başlayınca gelir.")) }
                 items(center!!.statistics) { StatisticRow(it) }
-                item("olaylar") { ListTitle("Olay akışı") }
-                if (center!!.events.isEmpty()) item("yok") { Small("Henüz olay yok.") }
+                item("olaylar") { ListTitle(tr("Olay akışı")) }
+                if (center!!.events.isEmpty()) item("yok") { Small(tr("Henüz olay yok.")) }
                 items(center!!.events) { event ->
                     FramedCard {
                         Text("${event.minute}'", Modifier.width(44.dp), fontWeight = FontWeight.Bold)
                         Column(Modifier.weight(1f)) {
                             Text("${eventName(event.kind)}${event.player?.let { ", $it" } ?: ""}")
-                            Small((if (event.isHome) match.home.name else match.away.name) + (event.other?.let { if (event.kind == "Substitution") ", çıkan $it" else ", asist $it" } ?: ""))
+                            Small((if (event.isHome) match.home.name else match.away.name) + (event.other?.let { if (event.kind == "Substitution") tr(", çıkan {1}", it) else tr(", asist {1}", it) } ?: ""))
                         }
                     }
                 }
                 val next = state.matches.filter { it.leagueId == match.leagueId && it.id != match.id && it.state() == State.Waiting }.take(6)
-                if (next.isNotEmpty()) item("siradaki") { ListTitle("Sıradaki") }
+                if (next.isNotEmpty()) item("siradaki") { ListTitle(tr("Sıradaki")) }
                 items(next, { "s${it.id}" }) { one -> MatchRow(one, one.broadcasters.firstOrNull()?.name) { navigator.open(Page.Match(one)) } }
             }
             MatchPart.Table -> {
-                if (table.isEmpty()) item("yok") { Small("Puan tablosu alınıyor veya bu kupada tablo yok.") }
+                if (table.isEmpty()) item("yok") { Small(tr("Puan tablosu alınıyor veya bu kupada tablo yok.")) }
                 for ((name, rows) in table) {
                     item("t$name") { ListTitle(name) }
                     items(rows, { "$name${it.team}" }) { row ->
                         FramedCard {
                             Text("${row.position}", Modifier.width(26.dp))
                             Text(row.name, Modifier.weight(1f), fontWeight = if (row.team == center!!.homeId || row.team == center!!.awayId) FontWeight.Bold else FontWeight.Normal)
-                            Small("${row.played} maç, averaj ${row.difference}")
+                            Small(tr("{1} maç, averaj {2}", row.played, row.difference))
                             Text("${row.points}", fontWeight = FontWeight.Bold)
                         }
                     }
                 }
             }
             MatchPart.Lineups -> {
-                if (lineups.isNullOrEmpty()) item("yok") { Small(if (lineups == null) "Kadrolar alınıyor" else "Kadrolar maça yaklaşık bir saat kala açıklanır.") }
+                if (lineups.isNullOrEmpty()) item("yok") { Small(if (lineups == null) tr("Kadrolar alınıyor") else tr("Kadrolar maça yaklaşık bir saat kala açıklanır.")) }
                 items(lineups.orEmpty()) { team ->
                     FramedCard {
                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text("${team.team} ${team.formation}", fontWeight = FontWeight.Bold)
                             if (team.rows.size > 1) Pitch(team.rows) else Text(team.starters.joinToString("\n"), fontSize = 14.sp)
-                            if (team.substitutes.isNotEmpty()) Small("Yedekler: ${team.substitutes.joinToString()}")
+                            if (team.substitutes.isNotEmpty()) Small(tr("Yedekler: {1}", team.substitutes.joinToString()))
                         }
                     }
                 }
@@ -330,13 +333,13 @@ private fun MatchChannel(app: OlcStreamApp, channel: MediaItem, note: String?, o
             if (places.isNotEmpty()) Small(places.joinToString(" · "), color = MaterialTheme.colorScheme.primary)
             note?.let { Small(it) }
         }
-        if (onRemove != null) BarButton(Icons.Rounded.Close, "Kanalı çıkar", onClick = onRemove)
+        if (onRemove != null) BarButton(Icons.Rounded.Close, tr("Kanalı çıkar"), onClick = onRemove)
     }
 }
 
 @Composable
 private fun StatisticRow(it: MatchCenter.Statistic) = Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-    fun text(value: Double) = if (it.isShare) "%${(value * 100).whole()}" else if (value % 1 == 0.0) "${value.toInt()}" else String.format(turkish, "%.2f", value)
+    fun text(value: Double) = if (it.isShare) "%${(value * 100).whole()}" else if (value % 1 == 0.0) "${value.toInt()}" else String.format(AppLanguage.locale, "%.2f", value)
     Row { Text(text(it.home), fontWeight = FontWeight.Bold); Text(statisticName(it.name), Modifier.weight(1f), textAlign = TextAlign.Center, fontSize = 14.sp); Text(text(it.away), fontWeight = FontWeight.Bold) }
     val (first, second) = MaterialTheme.colorScheme.primary to MaterialTheme.colorScheme.tertiary
     Canvas(Modifier.fillMaxWidth().height(6.dp)) {
@@ -348,36 +351,36 @@ private fun StatisticRow(it: MatchCenter.Statistic) = Column(Modifier.fillMaxWid
 }
 
 private val statisticNames = mapOf(
-    "possession" to "Topla oynama", "ball possession" to "Topla oynama", "total shots" to "Şut", "shots total" to "Şut", "shots" to "Şut",
-    "shots on target" to "İsabetli şut", "shots off target" to "İsabetsiz şut", "blocked shots" to "Engellenen şut", "shots accuracy" to "Şut isabeti", "shots within penalty area" to "Ceza sahası içinden şut",
-    "shots outside penalty area" to "Ceza sahası dışından şut", "corners" to "Korner", "corner kicks" to "Korner", "offsides" to "Ofsayt", "fouls" to "Faul",
-    "yellow cards" to "Sarı kart", "red cards" to "Kırmızı kart", "goalkeeper saves" to "Kurtarış", "saves" to "Kurtarış", "total passes" to "Pas",
-    "passes total" to "Pas", "successful passes" to "İsabetli pas", "passes accuracy" to "Pas isabeti", "pass accuracy" to "Pas isabeti", "expected goals" to "Gol beklentisi",
-    "big chances" to "Net pozisyon", "free kicks" to "Serbest vuruş", "throw-ins" to "Taç", "goal kicks" to "Aut", "crosses" to "Orta",
-    "tackles" to "Top kapma", "interceptions" to "Pas arası",
+    "possession" to tr("Topla oynama"), "ball possession" to tr("Topla oynama"), "total shots" to tr("Şut"), "shots total" to tr("Şut"), "shots" to tr("Şut"),
+    "shots on target" to tr("İsabetli şut"), "shots off target" to tr("İsabetsiz şut"), "blocked shots" to tr("Engellenen şut"), "shots accuracy" to tr("Şut isabeti"), "shots within penalty area" to tr("Ceza sahası içinden şut"),
+    "shots outside penalty area" to tr("Ceza sahası dışından şut"), "corners" to tr("Korner"), "corner kicks" to tr("Korner"), "offsides" to tr("Ofsayt"), "fouls" to tr("Faul"),
+    "yellow cards" to tr("Sarı kart"), "red cards" to tr("Kırmızı kart"), "goalkeeper saves" to tr("Kurtarış"), "saves" to tr("Kurtarış"), "total passes" to tr("Pas"),
+    "passes total" to tr("Pas"), "successful passes" to tr("İsabetli pas"), "passes accuracy" to tr("Pas isabeti"), "pass accuracy" to tr("Pas isabeti"), "expected goals" to tr("Gol beklentisi"),
+    "big chances" to tr("Net pozisyon"), "free kicks" to tr("Serbest vuruş"), "throw-ins" to tr("Taç"), "goal kicks" to tr("Aut"), "crosses" to tr("Orta"),
+    "tackles" to tr("Top kapma"), "interceptions" to tr("Pas arası"),
 )
 private fun statisticName(name: String) = statisticNames[name.lowercase(Locale.ROOT)] ?: name
 
 private val eventNames = mapOf(
-    "Goal" to "Gol", "Own Goal" to "Kendi kalesine", "Penalty" to "Penaltı golü", "Missed Penalty" to "Kaçan penaltı", "Yellow Card" to "Sarı kart",
-    "Red Card" to "Kırmızı kart", "Substitution" to "Oyuncu değişikliği", "VAR Goal Confirmed" to "VAR: Gol geçerli", "VAR Goal Cancelled" to "VAR: Gol iptal", "VAR Goal Cancelled - Offside" to "VAR: Ofsayt, gol iptal",
-    "VAR Penalty" to "VAR: Penaltı", "VAR Penalty Cancelled" to "VAR: Penaltı iptal",
+    "Goal" to tr("Gol"), "Own Goal" to tr("Kendi kalesine"), "Penalty" to tr("Penaltı golü"), "Missed Penalty" to tr("Kaçan penaltı"), "Yellow Card" to tr("Sarı kart"),
+    "Red Card" to tr("Kırmızı kart"), "Substitution" to tr("Oyuncu değişikliği"), "VAR Goal Confirmed" to tr("VAR: Gol geçerli"), "VAR Goal Cancelled" to tr("VAR: Gol iptal"), "VAR Goal Cancelled - Offside" to tr("VAR: Ofsayt, gol iptal"),
+    "VAR Penalty" to tr("VAR: Penaltı"), "VAR Penalty Cancelled" to tr("VAR: Penaltı iptal"),
 )
 private fun eventName(name: String) = eventNames[name] ?: name
 
 private fun stateName(state: String) = when (state) {
-    "Not started" -> "Başlamadı"
-    "First half" -> "İlk yarı"
-    "Half time" -> "Devre arası"
-    "Second half" -> "İkinci yarı"
-    "Extra time" -> "Uzatmalar"
-    "Break time" -> "Ara"
-    "Penalties" -> "Penaltılar"
-    "Finished", "Finished after penalties", "Finished after extra time" -> "Bitti"
-    "Postponed" -> "Ertelendi"
-    "Cancelled" -> "İptal edildi"
-    "Abandoned" -> "Yarıda kaldı"
-    "Awarded" -> "Hükmen"
-    "Suspended", "Interrupted" -> "Durdu"
+    "Not started" -> tr("Başlamadı")
+    "First half" -> tr("İlk yarı")
+    "Half time" -> tr("Devre arası")
+    "Second half" -> tr("İkinci yarı")
+    "Extra time" -> tr("Uzatmalar")
+    "Break time" -> tr("Ara")
+    "Penalties" -> tr("Penaltılar")
+    "Finished", "Finished after penalties", "Finished after extra time" -> tr("Bitti")
+    "Postponed" -> tr("Ertelendi")
+    "Cancelled" -> tr("İptal edildi")
+    "Abandoned" -> tr("Yarıda kaldı")
+    "Awarded" -> tr("Hükmen")
+    "Suspended", "Interrupted" -> tr("Durdu")
     else -> state
 }

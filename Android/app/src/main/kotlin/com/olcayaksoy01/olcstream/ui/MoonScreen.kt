@@ -1,5 +1,9 @@
 package com.olcayaksoy01.olcstream.ui
 
+import com.olcayaksoy01.olcstream.core.AppLanguage
+
+import com.olcayaksoy01.olcstream.core.tr
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -44,9 +48,9 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.roundToInt
 
-private val moment = DateTimeFormatter.ofPattern("d MMMM EEEE HH:mm", turkish)
-private val shortDay = DateTimeFormatter.ofPattern("d MMMM EEE", turkish)
-private val monthName = DateTimeFormatter.ofPattern("LLLL yyyy", turkish)
+private val moment = DateTimeFormatter.ofPattern("d MMMM EEEE HH:mm", AppLanguage.locale)
+private val shortDay = DateTimeFormatter.ofPattern("d MMMM EEE", AppLanguage.locale)
+private val monthName = DateTimeFormatter.ofPattern("LLLL yyyy", AppLanguage.locale)
 private val hours = DateTimeFormatter.ofPattern("HH:mm")
 
 /** Ayın o anki görüntüsü. Resimler NASA'nın ay haritasından ve yükseklik ölçümünden, altı derece arayla hazırlandı. Yer bilinirse ay oradan göründüğü gibi eğik durur. */
@@ -70,33 +74,33 @@ fun MoonScreen(app: OlcStreamApp, navigator: Navigator) {
     val time = base + offset * 3600L
     val spot = state.spot
     val isTv = LocalIsTv.current
-    SettingsPage("Ay", navigator) {
+    SettingsPage(tr("Ay"), navigator) {
         Column(Modifier.fillMaxWidth().background(Color.Black, CardShape).padding(16.dp), Arrangement.spacedBy(10.dp), Alignment.CenterHorizontally) {
             MoonPicture(time, spot, Modifier.size(220.dp))
             Text(MoonPhase.at(time).title, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
             Text(time.at().format(moment), color = Color.White.copy(alpha = 0.7f), fontSize = 15.sp)
             // Kumandayla kaydırıcı zor ayarlanır, saat düğmeyle değişir.
             if (isTv) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                for ((title, step) in listOf("− 6 saat" to -6, "− 1 saat" to -1, "+ 1 saat" to 1, "+ 6 saat" to 6))
+                for ((title, step) in listOf(tr("− 6 saat") to -6, tr("− 1 saat") to -1, tr("+ 1 saat") to 1, tr("+ 6 saat") to 6))
                     OutlinedButton({ offset = (offset + step).coerceIn(-72, 72) }, Modifier.tvFocus(CircleShape, first = step == 1)) { Text(title) }
             } else Slider(offset.toFloat(), { offset = it.roundToInt() }, Modifier.widthIn(max = 480.dp), valueRange = -72f..72f)
-            if (offset != 0 || kotlin.math.abs(base - now()) >= 3600) OutlinedButton({ base = now(); offset = 0; month = YearMonth.now(zone) }, Modifier.tvFocus(CircleShape)) { Text("Şimdiye dön") }
+            if (offset != 0 || kotlin.math.abs(base - now()) >= 3600) OutlinedButton({ base = now(); offset = 0; month = YearMonth.now(zone) }, Modifier.tvFocus(CircleShape)) { Text(tr("Şimdiye dön")) }
         }
-        Fact("Aydınlık bölümü", "%${MoonSky.light(time)}")
+        Fact(tr("Aydınlık bölümü"), "%${MoonSky.light(time)}")
         if (spot != null) {
             val moon = remember(time.at().toLocalDate(), spot) { MoonSky.moonCrossings(time.at().toLocalDate(), zone, spot.first, spot.second) }
-            Fact("Doğuşu", moon.rise?.at()?.format(hours) ?: "Bugün doğmuyor")
-            Fact("Batışı", moon.set?.at()?.format(hours) ?: "Bugün batmıyor")
+            Fact(tr("Doğuşu"), moon.rise?.at()?.format(hours) ?: tr("Bugün doğmuyor"))
+            Fact(tr("Batışı"), moon.set?.at()?.format(hours) ?: tr("Bugün batmıyor"))
         }
-        Fact("Uzaklığı", "${String.format(turkish, "%,d", MoonSky.distance(time).roundToInt())} km")
+        Fact(tr("Uzaklığı"), tr("{1} km", String.format(AppLanguage.locale, "%,d", MoonSky.distance(time).roundToInt())))
 
-        ListTitle("Takvim")
+        ListTitle(tr("Takvim"))
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            BarButton(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, "Önceki ay") { month = month.minusMonths(1) }
-            Text(month.format(monthName).replaceFirstChar { it.uppercase(turkish) }, Modifier.weight(1f), fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
-            BarButton(Icons.AutoMirrored.Rounded.KeyboardArrowRight, "Sonraki ay") { month = month.plusMonths(1) }
+            BarButton(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, tr("Önceki ay")) { month = month.minusMonths(1) }
+            Text(month.format(monthName).replaceFirstChar { it.uppercase(AppLanguage.locale) }, Modifier.weight(1f), fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
+            BarButton(Icons.AutoMirrored.Rounded.KeyboardArrowRight, tr("Sonraki ay")) { month = month.plusMonths(1) }
         }
-        Row { for (name in listOf("P", "S", "Ç", "P", "C", "C", "P")) Text(name, Modifier.weight(1f), fontSize = 12.sp, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        Row { for (name in AppLanguage.weekdays(java.time.format.TextStyle.NARROW_STANDALONE)) Text(name, Modifier.weight(1f), fontSize = 12.sp, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         val empty = month.atDay(1).dayOfWeek.value - 1
         for (week in (List(empty) { null } + (1..month.lengthOfMonth())).chunked(7)) Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             for (place in 0 until 7) {
@@ -113,9 +117,9 @@ fun MoonScreen(app: OlcStreamApp, navigator: Navigator) {
             }
         }
 
-        ListTitle("Sıradakiler")
-        for ((name, next) in listOf("Yeni ay" to 0.0, "İlk dördün" to 90.0, "Dolunay" to 180.0, "Son dördün" to 270.0)) Fact(name, MoonSky.next(next, time).at().format(shortDay))
-        Hint("Aydınlık bölümü, ayın bize bakan yüzünün ne kadarını güneşin aydınlattığıdır. Hava bulutluyken de değişmez. Görüntü: NASA.")
+        ListTitle(tr("Sıradakiler"))
+        for ((name, next) in listOf(tr("Yeni ay") to 0.0, tr("İlk dördün") to 90.0, tr("Dolunay") to 180.0, tr("Son dördün") to 270.0)) Fact(name, MoonSky.next(next, time).at().format(shortDay))
+        Hint(tr("Aydınlık bölümü, ayın bize bakan yüzünün ne kadarını güneşin aydınlattığıdır. Hava bulutluyken de değişmez. Görüntü: NASA."))
     }
 }
 

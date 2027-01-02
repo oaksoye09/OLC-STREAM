@@ -1,4 +1,6 @@
 package com.olcayaksoy01.olcstream.ui
+
+import com.olcayaksoy01.olcstream.core.tr
 import android.annotation.SuppressLint
 import android.content.ActivityNotFoundException
 import android.content.Intent
@@ -60,7 +62,7 @@ private fun android.content.Context.openYouTube(video: WebVideo): Boolean {
     val chrome = runCatching { Regex("Chrome/(\\d+)").find(android.webkit.WebSettings.getDefaultUserAgent(this))?.groupValues?.get(1)?.toInt() }.getOrNull() ?: return false
     if (chrome >= 71) return false
     return listOf("com.google.android.youtube.tv", "com.google.android.youtube").any { name ->
-        try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(video.page)).setPackage(name).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); true } catch (_: ActivityNotFoundException) { false }
+        try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(video.page)).setPackage(name).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); android.widget.Toast.makeText(this, tr("YouTube'da açılıyor. Olc Stream'i yeniden açınca bu sayfaya dönersin."), android.widget.Toast.LENGTH_LONG).show(); true } catch (_: ActivityNotFoundException) { false }
     }
 }
 
@@ -73,7 +75,7 @@ fun WebPlayerScreen(navigator: Navigator, video: WebVideo, list: WebVideoList) {
     var isOutside by remember { mutableStateOf(isTv) }
     LaunchedEffect(Unit) {
         context.app.radio.stop(); context.app.playback.stop()
-        if (isTv && FilmFeed.videoId.matches(video.id) && context.openYouTube(video)) navigator.video = null else isOutside = false
+        if (isTv && FilmFeed.videoId.matches(video.id) && context.openYouTube(video)) { context.app.leftPlace = navigator.savedPlace(); navigator.video = null } else isOutside = false
     }
     if (isOutside) { Box(Modifier.fillMaxSize().background(Color.Black)); return }
     val isFull = LocalIsTv.current || LocalConfiguration.current.let { it.screenWidthDp > it.screenHeightDp }
@@ -81,14 +83,14 @@ fun WebPlayerScreen(navigator: Navigator, video: WebVideo, list: WebVideoList) {
         Box(modifier.background(Color.Black), Alignment.Center) {
             if (!hasFailed) YouTubePlayer(video, showsControls = !list.isLive) { hasFailed = true }
             if (hasFailed) Column(Modifier.fillMaxSize().background(Color.Black), Arrangement.spacedBy(12.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
-                Text("Bu video burada açılmıyor.", color = Color.White)
-                Button({ context.openOutside(video.page) }, Modifier.tvFocus(CardShape, first = true)) { Text("YouTube'da aç") }
+                Text(tr("Bu video burada açılmıyor."), color = Color.White)
+                Button({ context.openOutside(video.page) }, Modifier.tvFocus(CardShape, first = true)) { Text(tr("YouTube'da aç")) }
             }
         }
     }
     if (isFull) { player(Modifier.fillMaxSize()); return }
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-        TopBar(video.name, { navigator.video = null }) { BarButton(Icons.AutoMirrored.Rounded.OpenInNew, "YouTube'da aç") { context.openOutside(video.page) } }
+        TopBar(video.name, { navigator.video = null }) { BarButton(Icons.AutoMirrored.Rounded.OpenInNew, tr("YouTube'da aç")) { context.openOutside(video.page) } }
         player(Modifier.fillMaxWidth().aspectRatio(16 / 9f))
         LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(list.videos, key = { it.id }) { other ->
@@ -217,7 +219,7 @@ fun SiteScreen(navigator: Navigator, title: String, address: String) {
     DisposableEffect(Unit) { onDispose { chrome.onHideCustomView(); view.stopLoading(); view.destroy() } }
     BackHandler { if (full != null) chrome.onHideCustomView() else if (view.canGoBack()) view.goBack() else navigator.back() }
     Column(Modifier.fillMaxSize()) {
-        TopBar(title, navigator::back) { BarButton(Icons.AutoMirrored.Rounded.OpenInNew, "Tarayıcıda aç") { context.openOutside(address) } }
+        TopBar(title, navigator::back) { BarButton(Icons.AutoMirrored.Rounded.OpenInNew, tr("Tarayıcıda aç")) { context.openOutside(address) } }
         AndroidView({ view }, Modifier.weight(1f).fillMaxWidth())
     }
 }

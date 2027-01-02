@@ -1,5 +1,9 @@
 package com.olcayaksoy01.olcstream.widget
 
+import com.olcayaksoy01.olcstream.core.AppLanguage
+
+import com.olcayaksoy01.olcstream.core.tr
+
 import android.graphics.Paint
 import com.olcayaksoy01.olcstream.OlcStreamApp
 import com.olcayaksoy01.olcstream.core.MoonPhase
@@ -22,7 +26,7 @@ import kotlin.math.asinh
 import kotlin.math.floor
 import kotlin.math.tan
 
-private fun Long.text(pattern: String, zone: ZoneId = ZoneId.systemDefault()) = Instant.ofEpochSecond(this).atZone(zone).format(DateTimeFormatter.ofPattern(pattern, turkish))
+private fun Long.text(pattern: String, zone: ZoneId = ZoneId.systemDefault()) = Instant.ofEpochSecond(this).atZone(zone).format(DateTimeFormatter.ofPattern(pattern, AppLanguage.locale))
 private val now get() = System.currentTimeMillis() / 1000
 private val center = Paint.Align.CENTER
 
@@ -36,7 +40,7 @@ private fun Pen.sky(weather: Weather?) = when {
 
 private fun Pen.ask(title: String): Face {
     sky(null); line(title, 14f, 12f, 13f, true)
-    block("Uygulamada hava sayfasını açıp yerini seç ya da konum izni ver.", 14f, 34f, 13f, width - 28, 4, color = faint)
+    block(tr("Uygulamada hava sayfasını açıp yerini seç ya da konum izni ver."), 14f, 34f, 13f, width - 28, 4, color = faint)
     return Face(this, Press.Open("hava"))
 }
 
@@ -61,7 +65,7 @@ private fun Pen.hourLine(hours: List<WeatherDetails.Hour>, zone: ZoneId, y: Floa
     if (bottom - top > 30) curve(places, 0xFFFFD35C.toInt(), fillTo = bottom)
     shown.forEachIndexed { index, hour ->
         val (x, place) = places[index]
-        line(if (index == 0) "Şimdi" else hour.start.text("HH", zone), x, y, 11f, color = faint, width = step, align = center)
+        line(if (index == 0) tr("Şimdi") else hour.start.text("HH", zone), x, y, 11f, color = faint, width = step, align = center)
         line(hour.weather.symbol, x, y + 13, 16f, width = step + 8, align = center)
         line(hour.weather.temperatureText, x, (if (bottom - top > 30) place - 18 else y + 34), 12.5f, true, width = step + 4, align = center)
         extra?.invoke(hour)?.let { line(it, x, y + height - 16, 10.5f, color = faint, width = step + 2, align = center) }
@@ -74,7 +78,7 @@ private fun Pen.dayRows(days: List<WeatherDetails.Day>, zone: ZoneId, y: Float, 
     val row = height / shown.size
     shown.forEachIndexed { index, day ->
         val top = y + index * row + row / 2 - 9
-        line(if (index == 0 && startsToday) "Bugün" else day.start.text("EEE", zone), 14f, top, 13f, true, width = 50f)
+        line(if (index == 0 && startsToday) tr("Bugün") else day.start.text("EEE", zone), 14f, top, 13f, true, width = 50f)
         line(day.weather.symbol, 66f, top - 1, 15f, width = 24f)
         line("${day.low.whole()}°", width - (if (isSmall) 46 else 140), top, 13f, color = faint, width = 34f, align = Paint.Align.RIGHT)
         line("${day.high.whole()}°", width - 14, top, 13f, true, width = 34f, align = Paint.Align.RIGHT)
@@ -90,11 +94,11 @@ private fun Pen.dayRows(days: List<WeatherDetails.Day>, zone: ZoneId, y: Float, 
 /** Küçükte şimdiki hava, ortada saatler, büyükte günler de görünür. */
 class WeatherWidget : Widget() {
     override suspend fun draw(app: OlcStreamApp, pen: Pen): Face {
-        val state = app.air() ?: return pen.ask("Hava durumu")
+        val state = app.air() ?: return pen.ask(tr("Hava durumu"))
         val weather = state.weather!!
         with(pen) {
             sky(weather)
-            line(state.city ?: "Bulunduğun yer", 14f, 12f, 14f, true, width = width - 60)
+            line(state.city ?: tr("Bulunduğun yer"), 14f, 12f, 14f, true, width = width - 60)
             line(weather.symbol, width - 14, 10f, 26f, width = 44f, align = Paint.Align.RIGHT)
             line(state.temperatureText.orEmpty(), 14f, 28f, 38f, width = width - 70)
             val today = state.details?.days?.firstOrNull()
@@ -115,12 +119,12 @@ class WeatherWidget : Widget() {
 /** Saatlik tahmin. Altındaki ek bilgi uygulamadaki seçimle aynıdır. */
 class HoursWidget : Widget() {
     override suspend fun draw(app: OlcStreamApp, pen: Pen): Face {
-        val state = app.air() ?: return pen.ask("Saatlik tahmin")
-        val details = state.details ?: return pen.ask("Saatlik tahmin")
+        val state = app.air() ?: return pen.ask(tr("Saatlik tahmin"))
+        val details = state.details ?: return pen.ask(tr("Saatlik tahmin"))
         with(pen) {
             sky(state.weather)
-            line("Saatlik tahmin", 14f, 11f, 13f, true, width = width * 0.6f)
-            line("Yağış %", width - 14, 12f, 11f, color = faint, width = 60f, align = Paint.Align.RIGHT)
+            line(tr("Saatlik tahmin"), 14f, 11f, 13f, true, width = width * 0.6f)
+            line(tr("Yağış %"), width - 14, 12f, 11f, color = faint, width = 60f, align = Paint.Align.RIGHT)
             hourLine(details.ahead(), details.zone, 34f, height - 42) { hour -> hour.chance?.let { "%$it" } }
         }
         return Face(pen, Press.Open("hava"))
@@ -129,20 +133,20 @@ class HoursWidget : Widget() {
 
 class DaysWidget : Widget() {
     override suspend fun draw(app: OlcStreamApp, pen: Pen): Face {
-        val state = app.air() ?: return pen.ask("Günlük tahmin")
-        val details = state.details ?: return pen.ask("Günlük tahmin")
-        with(pen) { sky(state.weather); line("${state.city ?: "Günlük tahmin"}  ${state.temperatureText}", 14f, 11f, 13f, true); dayRows(details.days, details.zone, 32f, height - 40) }
+        val state = app.air() ?: return pen.ask(tr("Günlük tahmin"))
+        val details = state.details ?: return pen.ask(tr("Günlük tahmin"))
+        with(pen) { sky(state.weather); line("${state.city ?: tr("Günlük tahmin")}  ${state.temperatureText}", 14f, 11f, 13f, true); dayRows(details.days, details.zone, 32f, height - 40) }
         return Face(pen, Press.Open("hava"))
     }
 }
 
 class FactsWidget : Widget() {
     override suspend fun draw(app: OlcStreamApp, pen: Pen): Face {
-        val state = app.air() ?: return pen.ask("Hava ayrıntıları")
-        val details = state.details ?: return pen.ask("Hava ayrıntıları")
+        val state = app.air() ?: return pen.ask(tr("Hava ayrıntıları"))
+        val details = state.details ?: return pen.ask(tr("Hava ayrıntıları"))
         val facts = listOfNotNull(
-            details.feelsLike?.let { "Hissedilen" to "${it.whole()}°" }, state.rainChance?.let { "Yağış" to "%$it" }, details.wind?.let { "Rüzgâr" to "${it.whole()} km/sa" }, details.humidity?.let { "Nem" to "%$it" },
-            details.uv?.let { "UV" to "${it.whole()} ${WeatherDetails.uvLevel(it)}" }, details.airQuality?.let { "Hava kalitesi" to "$it" }, details.pressure?.let { "Basınç" to "$it hPa" }, details.visibility?.let { "Görüş" to "${(if (it > 1000) it / 1000 else it).whole()} km" })
+            details.feelsLike?.let { tr("Hissedilen") to "${it.whole()}°" }, state.rainChance?.let { tr("Yağış") to "%$it" }, details.wind?.let { tr("Rüzgâr") to tr("{1} km/sa", it.whole()) }, details.humidity?.let { tr("Nem") to "%$it" },
+            details.uv?.let { tr("UV") to "${it.whole()} ${WeatherDetails.uvLevel(it)}" }, details.airQuality?.let { tr("Hava kalitesi") to "$it" }, details.pressure?.let { tr("Basınç") to tr("{1} hPa", it) }, details.visibility?.let { tr("Görüş") to tr("{1} km", (if (it > 1000) it / 1000 else it).whole()) })
         with(pen) {
             sky(state.weather)
             line("${state.temperatureText}  ${state.weather!!.summary}", 14f, 11f, 15f, true)
@@ -162,12 +166,12 @@ class FactsWidget : Widget() {
 /** Şimdiki hava ve önümüzdeki saatler, büyük boyda sonraki beş gün. */
 class SkyWidget : Widget() {
     override suspend fun draw(app: OlcStreamApp, pen: Pen): Face {
-        val state = app.air() ?: return pen.ask("Hava tahmini")
-        val details = state.details ?: return pen.ask("Hava tahmini")
+        val state = app.air() ?: return pen.ask(tr("Hava tahmini"))
+        val details = state.details ?: return pen.ask(tr("Hava tahmini"))
         val weather = state.weather!!
         with(pen) {
             sky(weather)
-            line(state.city ?: "Bulunduğun yer", 14f, 10f, 13.5f, true, width = width * 0.55f)
+            line(state.city ?: tr("Bulunduğun yer"), 14f, 10f, 13.5f, true, width = width * 0.55f)
             line(state.temperatureText.orEmpty(), 14f, 25f, 32f, width = width / 2)
             val right = Paint.Align.RIGHT
             line(weather.symbol, width - 14, 9f, 16f, width = 40f, align = right)
@@ -190,11 +194,11 @@ class SkyWidget : Widget() {
 /** Büyük yazıyla sıcaklık ve hava. */
 class NowWidget : Widget() {
     override suspend fun draw(app: OlcStreamApp, pen: Pen): Face {
-        val state = app.air() ?: return pen.ask("Mevcut hava")
+        val state = app.air() ?: return pen.ask(tr("Mevcut hava"))
         val weather = state.weather!!
         with(pen) {
             sky(weather)
-            line(state.city ?: "Bulunduğun yer", 14f, 12f, 13f, true)
+            line(state.city ?: tr("Bulunduğun yer"), 14f, 12f, 13f, true)
             line(state.temperatureText.orEmpty(), 14f, height / 2 - 34, 54f, width = width - 24)
             line("${weather.symbol} ${weather.summary}", 14f, height - 30, 14f, true)
         }
@@ -205,8 +209,8 @@ class NowWidget : Widget() {
 /** Şimdiki sıcaklık ve sonraki dört gün. */
 class DayListWidget : Widget() {
     override suspend fun draw(app: OlcStreamApp, pen: Pen): Face {
-        val state = app.air() ?: return pen.ask("Gün listesi")
-        val details = state.details ?: return pen.ask("Gün listesi")
+        val state = app.air() ?: return pen.ask(tr("Gün listesi"))
+        val details = state.details ?: return pen.ask(tr("Gün listesi"))
         with(pen) {
             sky(state.weather)
             line(state.temperatureText.orEmpty(), 14f, 8f, 28f, width = width / 2)
@@ -220,13 +224,13 @@ class DayListWidget : Widget() {
 /** Üstündeki başlığa basınca saatlik ve günlük tahmin arasında geçer. */
 class ForecastWidget : Widget() {
     override suspend fun draw(app: OlcStreamApp, pen: Pen): Face {
-        val state = app.air() ?: return pen.ask("Saatlik ve günlük tahmin")
-        val details = state.details ?: return pen.ask("Saatlik ve günlük tahmin")
+        val state = app.air() ?: return pen.ask(tr("Saatlik ve günlük tahmin"))
+        val details = state.details ?: return pen.ask(tr("Saatlik ve günlük tahmin"))
         val isDaily = turns(app).getInt("tahmin", 0) == 1
         with(pen) {
             sky(state.weather)
             val room = (width - 20) / 2
-            listOf("Saatlik", "Günlük").forEachIndexed { index, title ->
+            listOf(tr("Saatlik"), tr("Günlük")).forEachIndexed { index, title ->
                 val isOn = isDaily == (index == 1)
                 if (isOn) box(10 + index * room, 6f, room, 22f, alpha(-1, 0.28f), 11f)
                 line(title, 10 + room * (index + 0.5f), 10f, 12f, isOn, color = if (isOn) ink else faint, width = room - 8, align = center)
@@ -240,13 +244,13 @@ class ForecastWidget : Widget() {
 /** Sıcaklık çizgisinin altında yağış, UV veya rüzgâr. Başlığa basınca sıradakine geçer. */
 class HourFactsWidget : Widget() {
     override suspend fun draw(app: OlcStreamApp, pen: Pen): Face {
-        val state = app.air() ?: return pen.ask("Saatlik tahmin ve ayrıntı")
-        val details = state.details ?: return pen.ask("Saatlik tahmin ve ayrıntı")
+        val state = app.air() ?: return pen.ask(tr("Saatlik tahmin ve ayrıntı"))
+        val details = state.details ?: return pen.ask(tr("Saatlik tahmin ve ayrıntı"))
         val kind = turns(app).getInt("ayrinti", 0).coerceIn(0, 2)
         with(pen) {
             sky(state.weather)
-            line("Saatlik tahmin", 14f, 11f, 13f, true, width = width * 0.5f)
-            line(listOf("Yağış %", "UV", "Ani rüzgâr km/sa")[kind] + " ›", width - 14, 12f, 11.5f, true, width = width * 0.42f, align = Paint.Align.RIGHT)
+            line(tr("Saatlik tahmin"), 14f, 11f, 13f, true, width = width * 0.5f)
+            line(listOf(tr("Yağış %"), tr("UV"), tr("Ani rüzgâr km/sa"))[kind] + " ›", width - 14, 12f, 11.5f, true, width = width * 0.42f, align = Paint.Align.RIGHT)
             hourLine(details.ahead(), details.zone, 34f, height - 42) { hour -> when (kind) { 0 -> hour.chance?.let { "%$it" }; 1 -> hour.uv?.let { "${it.whole()}" }; else -> hour.gust?.let { "${it.whole()}" } } }
         }
         return Face(pen, Press.Turn("ayrinti", (kind + 1) % 3), listOf(Press.Open("hava")), hasTitle = true)
@@ -255,21 +259,21 @@ class HourFactsWidget : Widget() {
 
 class RainWidget : Widget() {
     override suspend fun draw(app: OlcStreamApp, pen: Pen): Face {
-        val spot = app.weather.lastSpot ?: return pen.ask("Yağmura kalan süre")
+        val spot = app.weather.lastSpot ?: return pen.ask(tr("Yağmura kalan süre"))
         val forecast = quietly { RainForecast.load(spot.first, spot.second, 168) }
         val spell = forecast?.spell(now)
         with(pen) {
             ground(0xFF3D6C9E.toInt(), 0xFF203F66.toInt(), -1)
-            val name = if (spell?.isSnow == true) "Kar" else "Yağmur"
+            val name = if (spell?.isSnow == true) tr("Kar") else tr("Yağmur")
             line(if (spell?.isSnow == true) "❄️" else "🌧️", 14f, 12f, 26f, width = 40f)
             when {
-                forecast == null -> block("Yağış tahmini alınamadı.", 14f, 52f, 14f, width - 28, 3)
-                spell == null -> block("Yedi gün içinde yağış görünmüyor.", 14f, 52f, 15f, width - 28, 3, true)
+                forecast == null -> block(tr("Yağış tahmini alınamadı."), 14f, 52f, 14f, width - 28, 3)
+                spell == null -> block(tr("Yedi gün içinde yağış görünmüyor."), 14f, 52f, 15f, width - 28, 3, true)
                 else -> {
                     val isOn = spell.start <= now
-                    line(if (isOn) "$name sürüyor, bitmesine" else if (spell.isSnow) "Kara kalan" else "Yağmura kalan", 14f, 48f, 13f, color = faint)
+                    line(if (isOn) tr("{1} sürüyor, bitmesine", name) else if (spell.isSnow) tr("Kara kalan") else tr("Yağmura kalan"), 14f, 48f, 13f, color = faint)
                     line(RainForecast.wait(now, if (isOn) spell.end else spell.start), 14f, 64f, 26f, true)
-                    line("Olasılık %${spell.chance}", 14f, height - 42, 12.5f)
+                    line(tr("Olasılık %{1}", spell.chance), 14f, height - 42, 12.5f)
                     line(spell.start.text("EEEE HH:mm"), 14f, height - 25, 12f, color = faint)
                 }
             }
@@ -280,7 +284,7 @@ class RainWidget : Widget() {
 
 class RadarWidget : Widget() {
     override suspend fun draw(app: OlcStreamApp, pen: Pen): Face {
-        val spot = app.weather.lastSpot ?: return pen.ask("Hava radarı")
+        val spot = app.weather.lastSpot ?: return pen.ask(tr("Hava radarı"))
         val frame = quietly { RadarFrame.load() }?.lastOrNull()
         val zoom = 6
         val all = 1 shl zoom
@@ -299,7 +303,7 @@ class RadarWidget : Widget() {
             canvas.restore()
             dot(width / 2, height / 2, 7f, -1); dot(width / 2, height / 2, 4.5f, accent)
             box(8f, 8f, 108f, 22f, 0xCCFFFFFF.toInt(), 11f)
-            line(if (frame == null) "Radar alınamadı" else "Radar  ${frame.time.text("HH:mm")}", 16f, 12f, 11.5f, true, width = 96f)
+            line(if (frame == null) tr("Radar alınamadı") else tr("Radar  {1}", frame.time.text("HH:mm")), 16f, 12f, 11.5f, true, width = 96f)
             line("RainViewer, © OpenStreetMap", width - 8, height - 15, 8f, width = width - 20, align = Paint.Align.RIGHT)
         }
         return Face(pen, Press.Open("radar"))
@@ -308,7 +312,7 @@ class RadarWidget : Widget() {
 
 class SunWidget : Widget() {
     override suspend fun draw(app: OlcStreamApp, pen: Pen): Face {
-        val spot = app.weather.lastSpot ?: return pen.ask("Gün doğumu ve batımı")
+        val spot = app.weather.lastSpot ?: return pen.ask(tr("Gün doğumu ve batımı"))
         val zone = ZoneId.systemDefault()
         val today = Instant.ofEpochSecond(now).atZone(zone).toLocalDate()
         fun at(day: Long) = MoonSky.sunCrossings(today.plusDays(day), zone, spot.first, spot.second)
@@ -318,7 +322,7 @@ class SunWidget : Widget() {
         val rises = next == first.rise || next == second.rise
         with(pen) {
             if (isDay) ground(0xFF4C9BE0.toInt(), 0xFFF0A35E.toInt(), -1) else ground(0xFF1C2347.toInt(), 0xFF3B2C55.toInt(), -1)
-            line(if (rises) "Gün doğumu" else "Gün batımı", 14f, 12f, 13f, true)
+            line(if (rises) tr("Gün doğumu") else tr("Gün batımı"), 14f, 12f, 13f, true)
             line(next?.text("HH:mm") ?: "–", 14f, 28f, 28f, true)
             val start = today.atStartOfDay(zone).toEpochSecond()
             val horizon = height * 0.74f
@@ -346,16 +350,16 @@ class MoonWidget : Widget() {
             moon(x, if (isSmall) 16 + radius else area / 2, radius, MoonSky.elongation(now))
             val phase = MoonPhase.at(now)
             val crossings = app.weather.lastSpot?.let { MoonSky.moonCrossings(today, zone, it.first, it.second) }
-            val times = crossings?.let { "Doğuş ${it.rise?.text("HH:mm") ?: "–"}  Batış ${it.set?.text("HH:mm") ?: "–"}" }
+            val times = crossings?.let { tr("Doğuş {1}  Batış {2}", it.rise?.text("HH:mm") ?: "–", it.set?.text("HH:mm") ?: "–") }
             if (isSmall) {
                 line(phase.title, width / 2, 24 + radius * 2, 14f, true, width = width - 20, align = center)
-                line("%${MoonSky.light(now)} aydınlık", width / 2, 42 + radius * 2, 12f, color = faint, width = width - 20, align = center)
+                line(tr("%{1} aydınlık", MoonSky.light(now)), width / 2, 42 + radius * 2, 12f, color = faint, width = width - 20, align = center)
             } else {
                 val left = x + radius + 18
                 var y = line(phase.title, left, area / 2 - 42, 17f, true)
-                y = line("%${MoonSky.light(now)} aydınlık", left, y, 13f, color = faint)
+                y = line(tr("%{1} aydınlık", MoonSky.light(now)), left, y, 13f, color = faint)
                 times?.let { y = line(it, left, y, 12.5f) }
-                line("Dolunay ${MoonSky.next(180.0, now).text("d MMMM")}", left, y, 12.5f)
+                line(tr("Dolunay {1}", MoonSky.next(180.0, now).text("d MMMM")), left, y, 12.5f)
             }
             if (isTall) {
                 val columns = 7
@@ -375,15 +379,15 @@ class MoonWidget : Widget() {
 
 class TideWidget : Widget() {
     override suspend fun draw(app: OlcStreamApp, pen: Pen): Face {
-        val spot = app.weather.lastSpot ?: return pen.ask("Gelgit")
+        val spot = app.weather.lastSpot ?: return pen.ask(tr("Gelgit"))
         val tide = quietly { Tide.load(spot.first, spot.second) }
         with(pen) {
             ground(0xFF1B6C8F.toInt(), 0xFF0B3550.toInt(), -1)
-            line("Gelgit", 14f, 12f, 13f, true)
-            if (tide == null) { block("Yakınında deniz yok ya da bilgi alınamadı.", 14f, 36f, 13f, width - 28, 4, color = faint); return Face(this, Press.Open("hava")) }
+            line(tr("Gelgit"), 14f, 12f, 13f, true)
+            if (tide == null) { block(tr("Yakınında deniz yok ya da bilgi alınamadı."), 14f, 36f, 13f, width - 28, 4, color = faint); return Face(this, Press.Open("hava")) }
             val points = tide.points.filter { it.time in now - 6 * 3600..now + 18 * 3600 }
             val current = points.minByOrNull { kotlin.math.abs(it.time - now) }
-            line(current?.let { "%+d cm".format((it.height * 100).whole()) } ?: "–", 14f, 28f, 24f, true)
+            line(current?.let { tr("%+d cm").format((it.height * 100).whole()) } ?: "–", 14f, 28f, 24f, true)
             val (low, high) = (points.minOfOrNull { it.height } ?: 0.0) to (points.maxOfOrNull { it.height } ?: 1.0)
             val (top, bottom) = 66f to height - 46
             fun place(point: Tide.Point) = 10 + (point.time - points.first().time) / (24 * 3600f) * (width - 20) to bottom - ((point.height - low) / (high - low).coerceAtLeast(0.01)).toFloat() * (bottom - top).coerceAtLeast(4f)
@@ -392,7 +396,7 @@ class TideWidget : Widget() {
             val turns = tide.turns.filter { it.time > now }.take(if (isSmall) 2 else 3)
             turns.forEachIndexed { index, turn ->
                 val x = 14 + index * (width - 20) / turns.size
-                line(if (turn.isHigh) "Yükselir" else "Alçalır", x, height - 36, 10.5f, color = faint, width = width / turns.size - 10)
+                line(if (turn.isHigh) tr("Yükselir") else tr("Alçalır"), x, height - 36, 10.5f, color = faint, width = width / turns.size - 10)
                 line(turn.time.text("HH:mm"), x, height - 23, 12.5f, true, width = width / turns.size - 10)
             }
         }
@@ -405,16 +409,16 @@ class StormWidget : Widget() {
         val storms = quietly { Storm.latest() }
         with(pen) {
             ground(0xFF4B4F6B.toInt(), 0xFF1F2236.toInt(), -1)
-            line("Fırtına takibi", 14f, 12f, 13f, true)
+            line(tr("Fırtına takibi"), 14f, 12f, 13f, true)
             val storm = storms?.firstOrNull()
-            if (storm == null) { block(if (storms == null) "Fırtına bilgisi alınamadı." else "Son bir ayda kasırga yok.", 14f, 36f, 13f, width - 28, 3, color = faint); return Face(this, Press.Open("hava")) }
+            if (storm == null) { block(if (storms == null) tr("Fırtına bilgisi alınamadı.") else tr("Son bir ayda kasırga yok."), 14f, 36f, 13f, width - 28, 3, color = faint); return Face(this, Press.Open("hava")) }
             line("🌀", width - 14, 10f, 26f, width = 40f, align = Paint.Align.RIGHT)
             var y = line(storm.name, 14f, 34f, 22f, true, width = width - 60)
-            y = line(if (storm.isActive) "Şu an sürüyor" else "Bitti" + (storm.end?.let { ", ${it.text("d MMMM")}" } ?: ""), 14f, y, 13f, color = if (storm.isActive) 0xFFFFB86B.toInt() else faint)
-            storm.wind?.let { y = line("Rüzgâr saatte ${it.whole()} km", 14f, y + 2, 13f) }
+            y = line(if (storm.isActive) tr("Şu an sürüyor") else tr("Bitti") + (storm.end?.let { ", ${it.text("d MMMM")}" } ?: ""), 14f, y, 13f, color = if (storm.isActive) 0xFFFFB86B.toInt() else faint)
+            storm.wind?.let { y = line(tr("Rüzgâr saatte {1} km", it.whole()), 14f, y + 2, 13f) }
             line("%.1f° %s, %.1f° %s".format(kotlin.math.abs(storm.latitude), if (storm.latitude >= 0) "K" else "G", kotlin.math.abs(storm.longitude), if (storm.longitude >= 0) "D" else "B"), 14f, y, 12f, color = faint)
-            if (isTall) storms.drop(1).take(((height - y - 30) / 20).toInt().coerceAtLeast(0)).forEachIndexed { index, other -> line("${other.name}  ${other.wind?.let { "${it.whole()} km/sa" }.orEmpty()}", 14f, y + 28 + index * 20, 12.5f) }
-            line("Kaynak: GDACS", width - 12, height - 17, 9f, color = faint, width = width - 24, align = Paint.Align.RIGHT)
+            if (isTall) storms.drop(1).take(((height - y - 30) / 20).toInt().coerceAtLeast(0)).forEachIndexed { index, other -> line("${other.name}  ${other.wind?.let { tr("{1} km/sa", it.whole()) }.orEmpty()}", 14f, y + 28 + index * 20, 12.5f) }
+            line(tr("Kaynak: GDACS"), width - 12, height - 17, 9f, color = faint, width = width - 24, align = Paint.Align.RIGHT)
         }
         return Face(pen, Press.Open("hava"))
     }

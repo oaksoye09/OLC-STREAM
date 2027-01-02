@@ -1,4 +1,6 @@
 package com.olcayaksoy01.olcstream.data
+
+import com.olcayaksoy01.olcstream.core.tr
 import android.content.Context
 import android.content.SharedPreferences
 import android.net.ConnectivityManager
@@ -97,11 +99,11 @@ data class Progress(
 private data class Mark(val key: String, val at: Long)
 fun markKey(item: MediaItem, season: Int?, episode: Int?) = if (episode == null) item.id else "${item.id}#${season}x$episode"
 
-enum class PlayerChoice(val title: String) { Automatic("Otomatik"), Exo("ExoPlayer"), Vlc("VLC"), Mpv("mpv"), System("Android'in oynatıcısı") }
-enum class ThemeMode(val title: String, val phone: String) { System("Cihazdaki gibi", "telefon"), Night("23:00-06:00 arası koyu", "gece"), Light("Açık", "acik"), Dark("Koyu", "koyu") }
-enum class TextStyle(val title: String, val phone: String) { Standard("Standart", "standart"), Rounded("Yuvarlak", "yuvarlak"), Serif("Klasik", "klasik"), Mono("Daktilo", "daktilo") }
-enum class TextScale(val title: String, val phone: String, val factor: Float) { Small("Küçük", "kucuk", 0.88f), Medium("Orta", "orta", 1f), Large("Büyük", "buyuk", 1.16f) }
-enum class PosterSize(val title: String, val phone: String, val width: Int) { Small("Küçük", "kucuk", 108), Medium("Normal", "orta", 136), Large("Büyük", "buyuk", 172) }
+enum class PlayerChoice(val title: String) { Automatic(tr("Otomatik")), Exo("ExoPlayer"), Vlc("VLC"), Mpv("mpv"), System(tr("Android'in oynatıcısı")) }
+enum class ThemeMode(val title: String, val phone: String) { System(tr("Cihazdaki gibi"), "telefon"), Night(tr("23:00-06:00 arası koyu"), "gece"), Light(tr("Açık"), "acik"), Dark(tr("Koyu"), "koyu") }
+enum class TextStyle(val title: String, val phone: String) { Standard(tr("Standart"), "standart"), Rounded(tr("Yuvarlak"), "yuvarlak"), Serif(tr("Klasik"), "klasik"), Mono(tr("Daktilo"), "daktilo") }
+enum class TextScale(val title: String, val phone: String, val factor: Float) { Small(tr("Küçük"), "kucuk", 0.88f), Medium(tr("Orta"), "orta", 1f), Large(tr("Büyük"), "buyuk", 1.16f) }
+enum class PosterSize(val title: String, val phone: String, val width: Int) { Small(tr("Küçük"), "kucuk", 108), Medium(tr("Normal"), "orta", 136), Large(tr("Büyük"), "buyuk", 172) }
 
 /** Görünüm ayarlarının sonradan eklenenleri. Simge adları `iconPictures` içindekilerdir. */
 @Serializable
@@ -156,7 +158,7 @@ data class Settings(
     val isTv: Boolean? = null,
 )
 
-enum class OrderMode(val title: String) { Own("Kendi sıram"), Accounts("İPTV sırası"), Mixed("Karışık") }
+enum class OrderMode(val title: String) { Own(tr("Kendi sıram")), Accounts(tr("İPTV sırası")), Mixed(tr("Karışık")) }
 
 /** Canlı'daki kategorilerde kanalların sırası. `first`: başa alınan kanallar, kullanıcının sırasıyla. Her kategori içinden kendininkileri alır. */
 @Serializable
@@ -429,7 +431,7 @@ class Library private constructor(context: Context) {
         val isKnown = mutableAccounts.value.any {
             it.id != account.id && it.server == account.server && it.username == account.username && it.playlist == account.playlist
         }
-        if (isKnown) throw SourceException("Bu hesap zaten ekli.")
+        if (isKnown) throw SourceException(tr("Bu hesap zaten ekli."))
         if (account.isXtream) Xtream(account).authenticate() else MediaServer.open(account)?.check()
         download(account)
         mutableAccounts.update { list -> list.filter { it.id != account.id } + account }
@@ -502,6 +504,8 @@ class Library private constructor(context: Context) {
         if (hidden.isNotEmpty() || locked.isNotEmpty()) updateRules { old -> old.copy(hidden = MediaKind.entries.associateWith { old.hidden[it].orEmpty() + hidden[it].orEmpty() + locked[it].orEmpty() }) }
 
         updateOptions { it.restored(backup.settings) }
+        // Uygulama bir sonraki açılışta bu dile geçer.
+        (backup.settings[com.olcayaksoy01.olcstream.core.AppLanguage.KEY] as? String)?.let { preferences.edit().putString(com.olcayaksoy01.olcstream.core.AppLanguage.KEY, com.olcayaksoy01.olcstream.core.AppLanguage.of(it).code).apply() }
         (backup.settings["cocukGunlukSure"] as? Number)?.toInt()?.takeIf { it in 0..ChildTime.MOST }?.let { limit -> updateChild { it.copy(minutes = limit) } }
         updateLook { it.restored(backup.settings) }
         update { old ->
@@ -513,7 +517,7 @@ class Library private constructor(context: Context) {
         val modes = (backup.settings["kanalSiralari"] as? Map<*, *>).orEmpty().entries.mapNotNull { (section, mode) ->
             val chosen = when (mode) { "own" -> OrderMode.Own; "accounts" -> OrderMode.Accounts; "mixed" -> OrderMode.Mixed; else -> return@mapNotNull null }
             // Ortak kategorilerin kimliği iPhone'da Türkçe adıdır.
-            (LiveGroup.entries.firstOrNull { it.title == section }?.name ?: section.toString()) to chosen
+            (LiveGroup.entries.firstOrNull { it.turkish == section }?.name ?: section.toString()) to chosen
         }
         val first = (backup.settings["filmKanallariBasta"] as? List<*>).orEmpty().mapNotNull { (it as? String)?.let(PhoneBackup::localId)?.let(::id) }
         arrange { it.copy(modes = modes.toMap() + it.modes, first = (it.first + first).distinct()) }
@@ -630,7 +634,7 @@ class Library private constructor(context: Context) {
     private suspend fun download(account: Account) = withContext(Dispatchers.IO) {
         if (account.playlist != null) {
             val lists = if (account.playlist.startsWith(PhoneBackup.LOCAL_PLAYLIST)) {
-                try { playlistFile(account.id).inputStream().use { M3u.read(account.id, it) } } catch (_: IOException) { throw SourceException("Liste dosyası bulunamadı.") }
+                try { playlistFile(account.id).inputStream().use { M3u.read(account.id, it) } } catch (_: IOException) { throw SourceException(tr("Liste dosyası bulunamadı.")) }
             } else Http.fetch(account.playlist) { M3u.read(account.id, it) }
             for (kind in MediaKind.entries) keep(account, kind, lists[kind] ?: RawCatalog(emptyList(), emptyList()))
             return@withContext

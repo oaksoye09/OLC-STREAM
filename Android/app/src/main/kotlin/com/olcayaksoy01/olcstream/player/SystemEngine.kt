@@ -1,5 +1,7 @@
 package com.olcayaksoy01.olcstream.player
 
+import com.olcayaksoy01.olcstream.core.tr
+
 import android.content.Context
 import android.media.AudioAttributes
 import android.media.MediaPlayer
@@ -147,7 +149,7 @@ class SystemEngine(private val context: Context, private val listener: Engine.Li
         if (!isPrepared) return emptyList()
         val info = try { player!!.trackInfo } catch (_: RuntimeException) { return emptyList() }
         val selected = types.map { try { player!!.getSelectedTrack(it) } catch (_: RuntimeException) { -1 } }
-        return info.withIndex().filter { it.value.trackType in types }.mapIndexed { number, (index, track) -> Track("$index", languageName(track.language) ?: "${number + 1}. seçenek", index in selected) }
+        return info.withIndex().filter { it.value.trackType in types }.mapIndexed { number, (index, track) -> Track("$index", languageName(track.language) ?: tr("{1}. seçenek", number + 1), index in selected) }
     }
 
     override val audioTracks get() = tracks(MediaPlayer.TrackInfo.MEDIA_TRACK_TYPE_AUDIO)

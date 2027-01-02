@@ -50,7 +50,7 @@ object PhoneBackup {
 
     fun open(data: ByteArray, password: String): Result {
         val header = signature.size + SALT + NONCE
-        if (data.size <= header || !isBackup(data)) throw SourceException("Bu dosya bir Olc Stream yedeği değil.")
+        if (data.size <= header || !isBackup(data)) throw SourceException(tr("Bu dosya bir Olc Stream yedeği değil."))
         val salt = data.copyOfRange(signature.size, signature.size + SALT)
         val plain = try {
             Cipher.getInstance("AES/GCM/NoPadding").run {
@@ -59,9 +59,9 @@ object PhoneBackup {
                 doFinal(data, header, data.size - header)
             }
         } catch (_: GeneralSecurityException) {
-            throw SourceException("Yedek parolası yanlış.")
+            throw SourceException(tr("Yedek parolası yanlış."))
         }
-        return try { read(lenientJson.parseToJsonElement(plain.toString(Charsets.UTF_8))) } catch (_: SerializationException) { throw SourceException("Yedek okunamadı.") }
+        return try { read(lenientJson.parseToJsonElement(plain.toString(Charsets.UTF_8))) } catch (_: SerializationException) { throw SourceException(tr("Yedek okunamadı.")) }
     }
 
     /** PBKDF2-HMAC-SHA256, tek blok (32 bayt). Android 7'de hazır sınıfı yoktur. */
@@ -84,7 +84,7 @@ object PhoneBackup {
         val playlists = HashMap<String, ByteArray>()
         val accounts = entries.mapNotNull { entry ->
             val source = (entry as? JsonObject)?.get("source") as? JsonObject ?: return@mapNotNull null
-            val (id, name) = (source.text("id") ?: return@mapNotNull null) to (source.text("name") ?: "Hesap")
+            val (id, name) = (source.text("id") ?: return@mapNotNull null) to (source.text("name") ?: tr("Hesap"))
             val secret = entry["secret"] as? JsonObject
             val xtream = (secret?.get("xtream") as? JsonObject)?.get("_0") as? JsonObject
             val playlist = ((secret?.get("playlist") as? JsonObject)?.get("_0") as? JsonPrimitive)?.contentOrNull

@@ -1,4 +1,6 @@
 package com.olcayaksoy01.olcstream.ui
+
+import com.olcayaksoy01.olcstream.core.tr
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.LinearGradient
@@ -97,7 +99,7 @@ fun OpeningScene(app: OlcStreamApp, onEnd: () -> Unit) {
             .onPreviewKeyEvent { onEnd(); true }.focusable().pointerInput(Unit) { detectTapGestures { onEnd() } }
             .drawBehind { drawIntoCanvas { pen.canvas = it.nativeCanvas; scene.draw(pen, size.width.toDouble(), size.height.toDouble(), time.toDouble()) } },
         Alignment.BottomEnd) {
-        Text("Atla", Modifier.safeDrawingPadding().padding(20.dp).background(Color.White.copy(alpha = 0.14f), CircleShape).padding(horizontal = 16.dp, vertical = 8.dp), color = Color.White.copy(alpha = 0.85f), fontSize = 15.sp)
+        Text(tr("Atla"), Modifier.safeDrawingPadding().padding(20.dp).background(Color.White.copy(alpha = 0.14f), CircleShape).padding(horizontal = 16.dp, vertical = 8.dp), color = Color.White.copy(alpha = 0.85f), fontSize = 15.sp)
     }
 }
 

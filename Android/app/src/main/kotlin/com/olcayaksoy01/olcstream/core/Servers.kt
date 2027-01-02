@@ -28,7 +28,7 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 /** Xtream ve M3U dışındaki hesap türleri. */
 enum class AccountType(val id: String, val title: String) {
-    Stalker("stalker", "Stalker portalı"), Media("media", "Jellyfin veya Emby"), Plex("plex", "Plex"), Addon("addon", "Eklenti");
+    Stalker("stalker", tr("Stalker portalı")), Media("media", tr("Jellyfin veya Emby")), Plex("plex", "Plex"), Addon("addon", tr("Eklenti"));
     companion object { fun of(id: String?) = entries.firstOrNull { it.id == id } }
 }
 
@@ -59,7 +59,7 @@ interface MediaServer {
     }
 }
 
-private fun minutes(value: Long?) = value?.let { "${max(it, 1)} dk" }
+private fun minutes(value: Long?) = value?.let { tr("{1} dk", max(it, 1)) }
 private fun List<String>.text(limit: Int = Int.MAX_VALUE) = take(limit).joinToString().ifEmpty { null }
 private fun JsonElement?.texts(key: String? = null): List<String> = when (this) {
     is JsonArray -> mapNotNull { if (key == null) (it as? JsonPrimitive)?.contentOrNull else (it as? JsonObject)?.text(key) }
@@ -92,19 +92,19 @@ class Jellyfin(private val account: Account, private val fetcher: Fetcher = Http
                 records.mapNotNullTo(items) { record ->
                     val id = record.text("Id") ?: return@mapNotNullTo null
                     // Saniyenin kesri sunucuya göre değişir, yalnızca ilk 19 harf okunur.
-                    account.item(kind, id, record.text("Name") ?: "Adsız içerik", "${account.server}/Items/$id/Images/Primary?maxWidth=400", library, record["Genres"].texts().text(),
+                    account.item(kind, id, record.text("Name") ?: tr("Adsız içerik"), "${account.server}/Items/$id/Images/Primary?maxWidth=400", library, record["Genres"].texts().text(),
                         record.text("DateCreated")?.let { "${it.take(19)}Z".seconds() } ?: 0)
                 }
                 start += records.size
                 if (records.isEmpty() || start >= (page.integer("TotalRecordCount") ?: 0)) break
             }
-            if (start > 0) filled += Category(library, view.text("Name") ?: "Kitaplık")
+            if (start > 0) filled += Category(library, view.text("Name") ?: tr("Kitaplık"))
         }
         return RawCatalog(filled, items)
     }
 
     private suspend fun record(id: String) = fetch(address("/Items", "UserId" to user, "Ids" to id, "Fields" to "Overview,Genres,People,MediaSources"))["Items"].objects().firstOrNull()
-        ?: throw SourceException("Bu içerik sunucuda bulunamadı.")
+        ?: throw SourceException(tr("Bu içerik sunucuda bulunamadı."))
 
     override suspend fun details(item: MediaItem): Details {
         val id = item.direct ?: return Details()
@@ -112,7 +112,7 @@ class Jellyfin(private val account: Account, private val fetcher: Fetcher = Http
         var number = 0
         val seasons = if (item.kind != MediaKind.Series) emptyList() else fetch(address("/Shows/$id/Episodes", "UserId" to user, "Fields" to "Overview"))["Items"].objects()
             .groupBy { it.integer("ParentIndexNumber")?.toInt() ?: 0 }.toSortedMap().map { (season, list) ->
-                Season(season, list.map { Episode(++number, season, it.integer("IndexNumber")?.toInt() ?: 0, it.text("Name") ?: "Bölüm", "", minutes(it.integer("RunTimeTicks")?.div(600_000_000)), it.text("Overview"), it.text("Id")) })
+                Season(season, list.map { Episode(++number, season, it.integer("IndexNumber")?.toInt() ?: 0, it.text("Name") ?: tr("Bölüm"), "", minutes(it.integer("RunTimeTicks")?.div(600_000_000)), it.text("Overview"), it.text("Id")) })
             }
         return Details(record.text("Overview"), record["Genres"].texts().text(), record.text("ProductionYear"), minutes(record.integer("RunTimeTicks")?.div(600_000_000)),
             record["People"].objects().filter { it.text("Type") == "Actor" }.mapNotNull { it.text("Name") }.text(12), record["People"].objects().firstOrNull { it.text("Type") == "Director" }?.text("Name"), seasons)
@@ -135,7 +135,7 @@ class Jellyfin(private val account: Account, private val fetcher: Fetcher = Http
     override suspend fun skips(item: MediaItem, episode: Episode?): List<SkipSpan> {
         val id = (if (episode != null) episode.remote else item.direct) ?: return emptyList()
         return quietly { fetch("/MediaSegments/$id") }?.get("Items").objects().mapNotNull {
-            val title = when (it.text("Type")) { "Intro" -> "Jeneriği atla"; "Recap" -> "Özeti atla"; "Outro" -> "Bitişi atla"; else -> return@mapNotNull null }
+            val title = when (it.text("Type")) { "Intro" -> tr("Jeneriği atla"); "Recap" -> tr("Özeti atla"); "Outro" -> tr("Bitişi atla"); else -> return@mapNotNull null }
             SkipSpan(title, (it.integer("StartTicks") ?: 0) / 10_000, (it.integer("EndTicks") ?: 0) / 10_000)
         }
     }
@@ -149,12 +149,12 @@ class Jellyfin(private val account: Account, private val fetcher: Fetcher = Http
         /** Ev ağındaki sunucular çoğunlukla şifresizdir, yazılmamışsa http varsayılır. */
         suspend fun signIn(id: String, name: String, server: String, username: String, password: String, fetcher: Fetcher = Http): Account {
             val base = server.trim().trimEnd('/').let { if ("://" in it) it else "http://$it" }
-            if (base.toHttpUrlOrNull() == null) throw SourceException("Sunucu adresi geçersiz. Örnek: 192.168.1.10:8096")
+            if (base.toHttpUrlOrNull() == null) throw SourceException(tr("Sunucu adresi geçersiz. Örnek: 192.168.1.10:8096"))
             val device = UUID.randomUUID().toString()
             val body = buildJsonObject { put("Username", username); put("Pw", password) }.toString()
             val answer = fetcher.jsonObject("$base/Users/AuthenticateByName", headers(device, null), body)
-            return Account(id, name, base, answer.child("User")?.text("Id") ?: throw SourceException("Bu adreste Jellyfin veya Emby bulunamadı."),
-                answer.text("AccessToken") ?: throw SourceException("Sunucu izin vermedi."), kind = AccountType.Media.id, extra = device)
+            return Account(id, name, base, answer.child("User")?.text("Id") ?: throw SourceException(tr("Bu adreste Jellyfin veya Emby bulunamadı.")),
+                answer.text("AccessToken") ?: throw SourceException(tr("Sunucu izin vermedi.")), kind = AccountType.Media.id, extra = device)
         }
     }
 }
@@ -167,7 +167,7 @@ class Plex(private val account: Account, private val fetcher: Fetcher = Http) : 
 
     private suspend fun connect(): Connection = lock.withLock {
         connection ?: run {
-            val resource = resources(account.password, account.extra, fetcher).firstOrNull { it.text("clientIdentifier") == account.username } ?: throw SourceException("Plex sunucusu kapalı veya hesapta yok.")
+            val resource = resources(account.password, account.extra, fetcher).firstOrNull { it.text("clientIdentifier") == account.username } ?: throw SourceException(tr("Plex sunucusu kapalı veya hesapta yok."))
             val token = resource.text("accessToken") ?: account.password
             // Yakındaki adres hızlıysa o kullanılır, Plex'in aracı sunucusu en son denenir.
             @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
@@ -177,7 +177,7 @@ class Plex(private val account: Account, private val fetcher: Fetcher = Http) : 
                     val uri = record.web("uri")
                     emit(uri?.takeIf { quietly { container(fetcher.jsonObject("$it/identity", headers(account.extra, token))).text("machineIdentifier") } == account.username })
                 }
-            }.filterNotNull().firstOrNull() ?: throw SourceException("Plex sunucusuna ulaşılamadı. Sunucunun açık olduğunu kontrol et.")
+            }.filterNotNull().firstOrNull() ?: throw SourceException(tr("Plex sunucusuna ulaşılamadı. Sunucunun açık olduğunu kontrol et."))
             server.toHttpUrlOrNull()?.let { artworkTokens["${it.host}:${it.port}"] = token }
             Connection(server, token).also { connection = it }
         }
@@ -201,19 +201,19 @@ class Plex(private val account: Account, private val fetcher: Fetcher = Http) : 
             while (true) {
                 val page = fetch("/library/sections/$key/all", mapOf("X-Plex-Container-Start" to "$start", "X-Plex-Container-Size" to "500"))
                 val records = page["Metadata"].objects()
-                records.mapNotNullTo(items) { account.item(kind, it.text("ratingKey") ?: return@mapNotNullTo null, it.text("title") ?: "Adsız içerik", it.text("thumb")?.let { thumb -> server + thumb }, key, it["Genre"].texts("tag").text(), it.integer("addedAt") ?: 0) }
+                records.mapNotNullTo(items) { account.item(kind, it.text("ratingKey") ?: return@mapNotNullTo null, it.text("title") ?: tr("Adsız içerik"), it.text("thumb")?.let { thumb -> server + thumb }, key, it["Genre"].texts("tag").text(), it.integer("addedAt") ?: 0) }
                 start += records.size
                 if (records.isEmpty() || start >= (page.integer("totalSize") ?: 0)) break
             }
         }
-        return RawCatalog(sections.map { Category(it.text("key").orEmpty(), it.text("title") ?: "Kitaplık") }, items)
+        return RawCatalog(sections.map { Category(it.text("key").orEmpty(), it.text("title") ?: tr("Kitaplık")) }, items)
     }
 
     override suspend fun details(item: MediaItem): Details {
         val id = item.direct ?: return Details()
-        val record = fetch("/library/metadata/$id")["Metadata"].objects().firstOrNull() ?: throw SourceException("Bu içerik sunucuda bulunamadı.")
+        val record = fetch("/library/metadata/$id")["Metadata"].objects().firstOrNull() ?: throw SourceException(tr("Bu içerik sunucuda bulunamadı."))
         val seasons = if (item.kind != MediaKind.Series) emptyList() else fetch("/library/metadata/$id/allLeaves")["Metadata"].objects().groupBy { it.integer("parentIndex")?.toInt() ?: 0 }.toSortedMap().map { (season, list) ->
-            Season(season, list.mapNotNull { Episode(it.integer("ratingKey")?.toInt() ?: return@mapNotNull null, season, it.integer("index")?.toInt() ?: 0, it.text("title") ?: "Bölüm", "", minutes(it.integer("duration")?.div(60_000)), it.text("summary"), it.text("ratingKey")) })
+            Season(season, list.mapNotNull { Episode(it.integer("ratingKey")?.toInt() ?: return@mapNotNull null, season, it.integer("index")?.toInt() ?: 0, it.text("title") ?: tr("Bölüm"), "", minutes(it.integer("duration")?.div(60_000)), it.text("summary"), it.text("ratingKey")) })
         }
         return Details(record.text("summary"), record["Genre"].texts("tag").text(), record.text("year"), minutes(record.integer("duration")?.div(60_000)), record["Role"].texts("tag").text(12), record["Director"].texts("tag").firstOrNull(), seasons)
     }
@@ -234,7 +234,7 @@ class Plex(private val account: Account, private val fetcher: Fetcher = Http) : 
     override suspend fun skips(item: MediaItem, episode: Episode?): List<SkipSpan> {
         val id = (if (episode != null) episode.remote else item.direct) ?: return emptyList()
         return quietly { fetch("/library/metadata/$id?includeMarkers=1") }?.get("Metadata").objects().flatMap { it["Marker"].objects() }.mapNotNull {
-            val title = when (it.text("type")) { "intro" -> "Jeneriği atla"; "credits" -> "Bitişi atla"; else -> return@mapNotNull null }
+            val title = when (it.text("type")) { "intro" -> tr("Jeneriği atla"); "credits" -> tr("Bitişi atla"); else -> return@mapNotNull null }
             SkipSpan(title, it.integer("startTimeOffset") ?: 0, it.integer("endTimeOffset") ?: 0)
         }
     }
@@ -244,7 +244,7 @@ class Plex(private val account: Account, private val fetcher: Fetcher = Http) : 
         val artworkTokens = ConcurrentHashMap<String, String>()
         private fun device(id: String) = mapOf("X-Plex-Client-Identifier" to id, "X-Plex-Product" to "Olc Stream", "X-Plex-Platform" to "Android", "X-Plex-Device" to "Android")
         private fun headers(device: String, token: String?) = device(device) + ("Accept" to "application/json") + if (token != null) mapOf("X-Plex-Token" to token) else emptyMap()
-        private fun container(root: JsonObject) = root.child("MediaContainer") ?: throw SourceException("Plex'in yanıtı okunamadı.")
+        private fun container(root: JsonObject) = root.child("MediaContainer") ?: throw SourceException(tr("Plex'in yanıtı okunamadı."))
 
         private suspend fun resources(token: String, device: String, fetcher: Fetcher) =
             fetcher.json("https://clients.plex.tv/api/v2/resources?includeHttps=1&includeRelay=1", headers(device, token)).objects().filter { "server" in it.text("provides").orEmpty().split(',') }
@@ -256,7 +256,7 @@ class Plex(private val account: Account, private val fetcher: Fetcher = Http) : 
         suspend fun pin(fetcher: Fetcher = Http): Pin {
             val device = UUID.randomUUID().toString()
             val answer = fetcher.jsonObject("https://plex.tv/api/v2/pins?strong=true", headers(device, null), method = "POST")
-            return Pin(device, answer.integer("id") ?: throw SourceException("Plex yanıt vermedi."), answer.text("code") ?: throw SourceException("Plex yanıt vermedi."))
+            return Pin(device, answer.integer("id") ?: throw SourceException(tr("Plex yanıt vermedi.")), answer.text("code") ?: throw SourceException(tr("Plex yanıt vermedi.")))
         }
 
         /** Kullanıcı Plex sayfasında onayladıysa sunucuları, onaylamadıysa `null`. */
@@ -296,7 +296,7 @@ class Stalker(private val account: Account, private val fetcher: Fetcher = Http)
                 val token = (send(endpoint, "", "stb", "handshake", arrayOf("token" to "")) as? JsonObject)?.text("token") ?: continue
                 return@run (endpoint to token).also { session = it }
             } catch (error: SourceException) { failure = error }
-            throw failure ?: SourceException("Bu adreste Stalker portalı bulunamadı.")
+            throw failure ?: SourceException(tr("Bu adreste Stalker portalı bulunamadı."))
         }
     }
 
@@ -306,17 +306,17 @@ class Stalker(private val account: Account, private val fetcher: Fetcher = Http)
         // Anahtarın süresi dolduğunda portal JSON yerine düz yazı döndürür. Bir kez yenilenir.
         if (session == current) session = null
         val fresh = connect()
-        return send(fresh.first, fresh.second, type, action, parameters) ?: throw SourceException("Portal bu MAC adresini kabul etmedi.")
+        return send(fresh.first, fresh.second, type, action, parameters) ?: throw SourceException(tr("Portal bu MAC adresini kabul etmedi."))
     }
 
     /** Liste ya doğrudan ya da `data` alanında gelir. */
     private fun JsonElement.list() = ((this as? JsonObject)?.get("data") ?: this).objects()
     private suspend fun categories(type: String) = ask(type, if (type == "itv") "get_genres" else "get_categories").list().filter { it.text("id") != "*" }
-        .mapNotNull { Category(it.text("id") ?: return@mapNotNull null, it.text("title") ?: it.text("name") ?: "Adsız kategori") }
+        .mapNotNull { Category(it.text("id") ?: return@mapNotNull null, it.text("title") ?: it.text("name") ?: tr("Adsız kategori")) }
 
     override suspend fun check() {
-        (ask("stb", "get_profile", "hd" to 1, "auth_second_step" to 1) as? JsonObject)?.text("block_msg")?.let { throw SourceException("Hesap etkin değil ($it).") }
-        if (categories("itv").isEmpty()) throw SourceException("Portal bu MAC adresini kabul etmedi.")
+        (ask("stb", "get_profile", "hd" to 1, "auth_second_step" to 1) as? JsonObject)?.text("block_msg")?.let { throw SourceException(tr("Hesap etkin değil ({1}).", it)) }
+        if (categories("itv").isEmpty()) throw SourceException(tr("Portal bu MAC adresini kabul etmedi."))
     }
 
     override suspend fun catalog(kind: MediaKind): RawCatalog = coroutineScope {
@@ -360,7 +360,7 @@ class Stalker(private val account: Account, private val fetcher: Fetcher = Http)
         val key = "${kind.name}-$id"
         if (isSecret) commands[key] = command
         if (kind != MediaKind.Live) records[key] = record
-        return account.item(kind, id, record.text("name") ?: "Adsız yayın", artwork, category ?: record.text("tv_genre_id") ?: UNCATEGORIZED, record.text("genres_str"), remoteId = if (kind == MediaKind.Live) id.toIntOrNull() ?: 0 else 0,
+        return account.item(kind, id, record.text("name") ?: tr("Adsız yayın"), artwork, category ?: record.text("tv_genre_id") ?: UNCATEGORIZED, record.text("genres_str"), remoteId = if (kind == MediaKind.Live) id.toIntOrNull() ?: 0 else 0,
             direct = if (kind == MediaKind.Series) id else if (isSecret) "#$key" else command)
     }
 
@@ -369,7 +369,7 @@ class Stalker(private val account: Account, private val fetcher: Fetcher = Http)
             val command = record.text("cmd") ?: return@mapIndexedNotNull null
             val number = Regex("\\d+").find(record.text("name").orEmpty())?.value?.toIntOrNull() ?: (index + 1)
             val episodes = (record["series"] as? JsonArray).orEmpty().mapNotNull { (it as? JsonPrimitive)?.contentOrNull?.toIntOrNull() }.sorted().ifEmpty { return@mapIndexedNotNull null }
-            Season(number, episodes.map { Episode(number * 10_000 + it, number, it, "$it. bölüm", "", null, null, command) })
+            Season(number, episodes.map { Episode(number * 10_000 + it, number, it, tr("{1}. bölüm", it), "", null, null, command) })
         }.sortedBy { it.number }
         val record = records[item.id.substringAfter('/')]
         return Details(record?.text("description"), record?.text("genres_str"), record?.text("year"), minutes(record?.integer("time")), record?.text("actors"), record?.text("director"), seasons)
@@ -390,7 +390,7 @@ class Stalker(private val account: Account, private val fetcher: Fetcher = Http)
         }
         val answer = ask(if (item.kind == MediaKind.Live) "itv" else "vod", "create_link", "cmd" to command, "series" to (episode?.number ?: 0), "forced_storage" to 0, "disable_ad" to 0) as? JsonObject
         val url = answer?.text("cmd")?.let(::address)?.takeIf { it.toHttpUrlOrNull()?.host != "localhost" }
-        return listOf(url ?: throw SourceException("Portal yayın adresi vermedi${answer?.text("error")?.let { " ($it)" } ?: ""}."))
+        return listOf(url ?: throw SourceException(tr("Portal yayın adresi vermedi{1}.", answer?.text("error")?.let { " ($it)" } ?: "")))
     }
 
     companion object {
@@ -400,7 +400,7 @@ class Stalker(private val account: Account, private val fetcher: Fetcher = Http)
         fun account(id: String, name: String, portal: String, mac: String): Account {
             val server = Account.normalizedServer(portal).let { address -> listOf("/index.html", "/portal.php", "/server/load.php").fold(address) { text, page -> text.removeSuffix(page) } }.trimEnd('/')
             val digits = mac.uppercase(Locale.ROOT).filter { !it.isWhitespace() && it !in ":-." }
-            if (digits.length != 12 || digits.any { it !in "0123456789ABCDEF" }) throw SourceException("MAC adresi geçersiz. Örnek: 00:1A:79:12:34:56")
+            if (digits.length != 12 || digits.any { it !in "0123456789ABCDEF" }) throw SourceException(tr("MAC adresi geçersiz. Örnek: 00:1A:79:12:34:56"))
             return Account(id, name, server, digits.chunked(2).joinToString(":"), kind = AccountType.Stalker.id)
         }
     }
@@ -420,8 +420,8 @@ class Addon(private val account: Account, private val fetcher: Fetcher = Http) :
     private val MediaKind.addonType get() = when (this) { MediaKind.Live -> "tv"; MediaKind.Movie -> "movie"; MediaKind.Series -> "series" }
 
     private suspend fun manifest(): JsonObject = manifest ?: fetcher.jsonObject(account.server).also {
-        if (it.text("id") == null || it.text("name") == null) throw SourceException("Bu adres bir eklenti değil.")
-        if (it.child("behaviorHints")?.text("configurationRequired") == "true") throw SourceException("Bu eklenti önce kendi sayfasında ayarlanmalı. Ayarlayınca verdiği adresi yapıştır.")
+        if (it.text("id") == null || it.text("name") == null) throw SourceException(tr("Bu adres bir eklenti değil."))
+        if (it.child("behaviorHints")?.text("configurationRequired") == "true") throw SourceException(tr("Bu eklenti önce kendi sayfasında ayarlanmalı. Ayarlayınca verdiği adresi yapıştır."))
         manifest = it
     }
 
@@ -433,8 +433,8 @@ class Addon(private val account: Account, private val fetcher: Fetcher = Http) :
             required.filter { it != "genre" || genre == null }, genre)
     }.filter { it.required.isEmpty() && (it.type == kind.addonType || it.isMixed && kind != MediaKind.Live) }
 
-    override suspend fun check() { if (MediaKind.entries.all { lists(it).isEmpty() }) throw SourceException("Bu eklentide gösterilecek liste yok.") }
-    suspend fun name() = manifest().text("name") ?: "Eklenti"
+    override suspend fun check() { if (MediaKind.entries.all { lists(it).isEmpty() }) throw SourceException(tr("Bu eklentide gösterilecek liste yok.")) }
+    suspend fun name() = manifest().text("name") ?: tr("Eklenti")
 
     private suspend fun fetch(vararg path: String?) = fetcher.jsonObject(base + path.filterNotNull().joinToString("/") + ".json")
 
@@ -442,7 +442,7 @@ class Addon(private val account: Account, private val fetcher: Fetcher = Http) :
     override suspend fun catalog(kind: MediaKind): RawCatalog = coroutineScope {
         val lists = lists(kind)
         val loaded = lists.map { list -> async { quietly { items(list, kind) } } }.awaitAll()
-        if (lists.isNotEmpty() && loaded.all { it == null }) throw SourceException("Eklenti yanıt vermedi.")
+        if (lists.isNotEmpty() && loaded.all { it == null }) throw SourceException(tr("Eklenti yanıt vermedi."))
         RawCatalog(lists.zip(loaded).filter { !it.second.isNullOrEmpty() }.map { Category(it.first.category, it.first.title ?: account.name) }, loaded.filterNotNull().flatten())
     }
 
@@ -457,7 +457,7 @@ class Addon(private val account: Account, private val fetcher: Fetcher = Http) :
             fresh.filter { !list.isMixed || it.text("type") == kind.addonType }.mapTo(items) { meta ->
                 val id = meta.text("id")!!
                 // Aynı film eklentinin birden fazla listesinde bulunabilir.
-                account.item(kind, "${list.category}/$id", meta.text("name") ?: "Adsız içerik", meta.web("poster"), list.category, meta["genres"].texts().ifEmpty { meta["genre"].texts() }.text(), direct = id, rating = meta.text("imdbRating"))
+                account.item(kind, "${list.category}/$id", meta.text("name") ?: tr("Adsız içerik"), meta.web("poster"), list.category, meta["genres"].texts().ifEmpty { meta["genre"].texts() }.text(), direct = id, rating = meta.text("imdbRating"))
             }
             if (fresh.isEmpty() || !list.supportsPaging) break
         }
@@ -470,17 +470,17 @@ class Addon(private val account: Account, private val fetcher: Fetcher = Http) :
         val seasons = meta["videos"].objects().withIndex().groupBy { it.value.integer("season")?.toInt() ?: 1 }.toSortedMap(compareBy { if (it == 0) Int.MAX_VALUE else it }).map { (season, videos) ->
             Season(season, videos.mapIndexedNotNull { position, (index, video) ->
                 val number = (video.integer("episode") ?: video.integer("number"))?.toInt() ?: (position + 1)
-                Episode(index, season, number, video.text("title") ?: video.text("name") ?: "$number. bölüm", "", video.text("runtime"), video.text("overview"), video.text("id") ?: return@mapIndexedNotNull null)
+                Episode(index, season, number, video.text("title") ?: video.text("name") ?: tr("{1}. bölüm", number), "", video.text("runtime"), video.text("overview"), video.text("id") ?: return@mapIndexedNotNull null)
             }.sortedBy { it.number })
         }
         return Details(meta.text("description"), meta["genres"].texts().ifEmpty { meta["genre"].texts() }.text(), meta.text("releaseInfo"), meta.text("runtime"), meta["cast"].texts().text(), meta["director"].texts().text(), if (item.kind == MediaKind.Series) seasons else emptyList())
     }
 
     override suspend fun streams(item: MediaItem, episode: Episode?): List<String> {
-        if (manifest()["resources"].let { list -> "stream" !in list.texts() + list.texts("name") }) throw SourceException("Bu eklenti yalnızca liste veriyor, içerik hesaplarında bulunamadı.")
+        if (manifest()["resources"].let { list -> "stream" !in list.texts() + list.texts("name") }) throw SourceException(tr("Bu eklenti yalnızca liste veriyor, içerik hesaplarında bulunamadı."))
         val streams = fetch("stream", item.kind.addonType, ((if (episode != null) episode.remote else item.direct) ?: return emptyList()).encoded)["streams"].objects()
         return streams.filter { it.child("behaviorHints")?.child("proxyHeaders")?.child("request").isNullOrEmpty() }.mapNotNull { it.web("url") }.ifEmpty {
-            throw SourceException(if (streams.any { "infoHash" in it }) "Bu eklenti yalnızca torrent veriyor, uygulama torrent açmaz." else if (streams.isEmpty()) "Eklentide bu içeriğin yayını yok." else "Bu yayın yalnızca kendi sayfasında izlenebilir.")
+            throw SourceException(if (streams.any { "infoHash" in it }) tr("Bu eklenti yalnızca torrent veriyor, uygulama torrent açmaz.") else if (streams.isEmpty()) tr("Eklentide bu içeriğin yayını yok.") else tr("Bu yayın yalnızca kendi sayfasında izlenebilir."))
         }
     }
 
@@ -488,7 +488,7 @@ class Addon(private val account: Account, private val fetcher: Fetcher = Http) :
         /** `stremio://` adreslerini ve sonunda `manifest.json` olmayan adresleri de kabul eder. */
         suspend fun account(id: String, name: String, address: String): Account {
             val text = address.trim().let { if (it.startsWith("stremio://", true)) "https://" + it.drop(10) else if ("://" in it) it else "https://$it" }.substringBefore('?').substringBefore('#').trimEnd('/')
-            if (text.toHttpUrlOrNull() == null) throw SourceException("Eklenti adresi geçersiz.")
+            if (text.toHttpUrlOrNull() == null) throw SourceException(tr("Eklenti adresi geçersiz."))
             val account = Account(id, name, if (text.endsWith("/manifest.json")) text else "$text/manifest.json", kind = AccountType.Addon.id)
             return if (name.isEmpty()) account.copy(name = Addon(account).name()) else account
         }

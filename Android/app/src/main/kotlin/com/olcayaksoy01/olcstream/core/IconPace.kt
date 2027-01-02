@@ -6,10 +6,10 @@ import java.time.temporal.ChronoUnit
 
 /** Uygulama simgesinin kendiliğinden değişmesi. Adlar ve süreler iPhone'dakiyle aynıdır. */
 object IconPace {
-    enum class Mode(val title: String, val phone: String) { InOrder("Otomatik (sırayla)", "sirayla"), Random("Otomatik (rastgele)", "rastgele") }
+    enum class Mode(val title: String, val phone: String) { InOrder(tr("Otomatik (sırayla)"), "sirayla"), Random(tr("Otomatik (rastgele)"), "rastgele") }
 
     val hours = listOf(1, 3, 6, 8, 12, 24, 48)
-    fun title(hours: Int) = if (hours < 24) "$hours saat" else "$hours saat (${hours / 24} gün)"
+    fun title(hours: Int) = if (hours < 24) tr("{1} saat", hours) else tr("{1} saat ({2} gün)", hours, hours / 24)
 
     /** 12 saate kadar geçen süreye, 1 ve 2 günde takvim gününe bakılır. `changedAt`: son değiştiği an, milisaniye. Saat geri alındıysa beklemez. */
     fun isDue(hours: Int, changedAt: Long, now: Long, zone: ZoneId = ZoneId.systemDefault()): Boolean {

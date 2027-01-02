@@ -1,4 +1,6 @@
 package com.olcayaksoy01.olcstream.ui
+
+import com.olcayaksoy01.olcstream.core.tr
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
@@ -100,8 +102,8 @@ fun LiveScreen(app: OlcStreamApp, navigator: Navigator, isFull: Boolean, openWin
     val own = remember(favorites) { favorites.filter { it.kind == MediaKind.Live } }
     val chips = remember(catalog, own, recents) {
         buildList {
-            if (own.isNotEmpty()) add(Catalog.Section(FAVORITES, "Favoriler", own))
-            if (recents.isNotEmpty()) add(Catalog.Section(RECENTS, "Son izlenenler", recents))
+            if (own.isNotEmpty()) add(Catalog.Section(FAVORITES, tr("Favoriler"), own))
+            if (recents.isNotEmpty()) add(Catalog.Section(RECENTS, tr("Son izlenenler"), recents))
             addAll(catalog.liveSections)
         }
     }
@@ -143,7 +145,7 @@ fun LiveScreen(app: OlcStreamApp, navigator: Navigator, isFull: Boolean, openWin
         if (!app.stills.watch(app.playback, app.playback.hasOtherSource)) return@LaunchedEffect
         if (app.playback.skipSource()) return@LaunchedEffect
         if (!app.stills.found(channel.id)) return@LaunchedEffect
-        Toast.makeText(app, "${channel.shownName} duran bir görüntü gösteriyor, sıradakine geçildi. Kalmak için ona yeniden gir.", Toast.LENGTH_LONG).show()
+        Toast.makeText(app, tr("{1} duran bir görüntü gösteriyor, sıradakine geçildi. Kalmak için ona yeniden gir.", channel.shownName), Toast.LENGTH_LONG).show()
         step(direction[0])
     }
     val now = rememberSeconds()
@@ -205,12 +207,12 @@ fun LiveScreen(app: OlcStreamApp, navigator: Navigator, isFull: Boolean, openWin
     val chipCount = growing(chips.size, 3, isReturning = false)
     val list: @Composable (Modifier, Boolean) -> Unit = { modifier, showsPlayer ->
         Column(modifier) {
-            if (!showsPlayer) TopBar("Canlı", if (LocalLook.current.isClassic) ({ navigator.openFolders() }) else null) {
+            if (!showsPlayer) TopBar(tr("Canlı"), if (LocalLook.current.isClassic) ({ navigator.openFolders() }) else null) {
                 if (isRefreshing) Busy()
-                else BarButton(Icons.Rounded.Refresh, "Listeleri yenile") { library.refresh() }
-                BarButton(Icons.Rounded.GridView, "Çoklu ekran") { navigator.open(Page.Screens) }
-                BarButton(Icons.Rounded.CalendarViewDay, "TV rehberi") { navigator.open(Page.Guide) }
-                BarButton(Icons.Rounded.Search, "Ara") { navigator.open(Page.Search) }
+                else BarButton(Icons.Rounded.Refresh, tr("Listeleri yenile")) { library.refresh() }
+                BarButton(Icons.Rounded.GridView, tr("Çoklu ekran")) { navigator.open(Page.Screens) }
+                BarButton(Icons.Rounded.CalendarViewDay, tr("TV rehberi")) { navigator.open(Page.Guide) }
+                BarButton(Icons.Rounded.Search, tr("Ara")) { navigator.open(Page.Search) }
             }
             if (showsPlayer && isWide && !isStage) LiveTitle(design, now)
             // Televizyonda açık kanala bir daha basınca tam ekran olur.
@@ -304,12 +306,12 @@ fun ChannelRow(app: OlcStreamApp, channel: MediaItem, isPlaying: Boolean, isFavo
             val count = remember(channel.id) { app.library.catalog(MediaKind.Live).value.variants(channel).size }
             val account = app.library.account(channel.account)?.name.orEmpty()
             Text(
-                if (count > 1) "$account +${count - 1} yayın" else account, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (count > 1) tr("{1} +{2} yayın", account, count - 1) else account, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         // Kumandayla satırın içindeki düğmeye gidilemez, orada basılı tutmak favoriye ekler.
-        if (LocalIsTv.current) { if (isFavorite) Icon(Icons.Rounded.Star, "Favori", tint = MaterialTheme.colorScheme.primary) }
+        if (LocalIsTv.current) { if (isFavorite) Icon(Icons.Rounded.Star, tr("Favori"), tint = MaterialTheme.colorScheme.primary) }
         else BarButton(
-            if (isFavorite) Icons.Rounded.Star else Icons.Rounded.StarBorder, if (isFavorite) "Favorilerden çıkar" else "Favorilere ekle",
+            if (isFavorite) Icons.Rounded.Star else Icons.Rounded.StarBorder, if (isFavorite) tr("Favorilerden çıkar") else tr("Favorilere ekle"),
             tint = if (isFavorite) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant) { app.library.toggleFavorite(channel) }
     }
 }
@@ -326,18 +328,18 @@ private fun ProgrammeCard(app: OlcStreamApp, channel: MediaItem?, programmes: Li
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Text(channel.shownName, fontWeight = FontWeight.Bold, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(
-                current?.let { "${hour(it.start)} – ${hour(it.end)}  ${it.title}" } ?: "Yayın akışı yok", fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                current?.let { "${hour(it.start)} – ${hour(it.end)}  ${it.title}" } ?: tr("Yayın akışı yok"), fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 color = if (current != null) guideColor ?: MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant)
             if (current != null) LinearProgressIndicator(
                 { ((now - current.start).toFloat() / (current.end - current.start)).coerceIn(0f, 1f) }, Modifier.fillMaxWidth().height(3.dp), color = guideColor ?: MaterialTheme.colorScheme.primary, drawStopIndicator = {})
             if (current != null || next != null) Text(
-                if (next == null) "" else "Sonra ${hour(next.start)}  ${next.title}", fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (next == null) "" else tr("Sonra {1}  {2}", hour(next.start), next.title), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         var renames by remember { mutableStateOf(false) }
         if (renames) RenameDialog(channel.shownName, { renames = false }) { Names.rename(app.library.catalog(MediaKind.Live).value.variants(channel), it) }
-        BarButton(Icons.Rounded.Edit, "Yeniden adlandır") { renames = true }
+        BarButton(Icons.Rounded.Edit, tr("Yeniden adlandır")) { renames = true }
         BarButton(
-            if (isFavorite) Icons.Rounded.Star else Icons.Rounded.StarBorder, if (isFavorite) "Favorilerden çıkar" else "Favorilere ekle",
+            if (isFavorite) Icons.Rounded.Star else Icons.Rounded.StarBorder, if (isFavorite) tr("Favorilerden çıkar") else tr("Favorilere ekle"),
             tint = MaterialTheme.colorScheme.primary) { app.library.toggleFavorite(channel) }
     }
 }
@@ -360,8 +362,8 @@ fun EmptyLibrary(app: OlcStreamApp, navigator: Navigator, thing: String) {
     when {
         !isReady || (isRefreshing && accounts.isNotEmpty()) -> Box(Modifier.fillMaxSize(), Alignment.Center) { CircularProgressIndicator() }
         accounts.isEmpty() -> Notice(
-            Icons.Rounded.LiveTv, "Hesabını ekle", "Uygulama boş gelir. Kendi Xtream hesabını veya M3U bağlantını ekleyince kanallar, filmler ve diziler burada görünür.",
-            Modifier.fillMaxSize(), "Hesap ekle") { navigator.open(Page.AddAccount()) }
-        else -> Notice(Icons.Rounded.LiveTv, "Burada $thing yok", "Hesaplarında $thing bulunamadı ya da liste alınamadı.", Modifier.fillMaxSize(), "Listeleri yenile") { app.library.refresh() }
+            Icons.Rounded.LiveTv, tr("Hesabını ekle"), tr("Uygulama boş gelir. Kendi Xtream hesabını veya M3U bağlantını ekleyince kanallar, filmler ve diziler burada görünür."),
+            Modifier.fillMaxSize(), tr("Hesap ekle")) { navigator.open(Page.AddAccount()) }
+        else -> Notice(Icons.Rounded.LiveTv, tr("Burada {1} yok", thing), tr("Hesaplarında {1} bulunamadı ya da liste alınamadı.", thing), Modifier.fillMaxSize(), tr("Listeleri yenile")) { app.library.refresh() }
     }
 }

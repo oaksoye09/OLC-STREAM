@@ -1,4 +1,8 @@
 package com.olcayaksoy01.olcstream.player
+
+import com.olcayaksoy01.olcstream.core.AppLanguage
+
+import com.olcayaksoy01.olcstream.core.tr
 import android.content.Context
 import android.media.AudioManager
 import android.widget.FrameLayout
@@ -185,7 +189,7 @@ class Playback(private val context: Context, private val library: Library, find:
             ?.takeIf { options.showsRecap && startAt == 0L && last != null && System.currentTimeMillis() - last.watchedAt > RECAP_AFTER && !it.plot.isNullOrBlank() }
         startAnywhere(
             PlayState(
-                item = series, recap = recap, subtitle = "${episode.season}. sezon ${episode.number}. bölüm", episode = episode,
+                item = series, recap = recap, subtitle = tr("{1}. sezon {2}. bölüm", episode.season, episode.number), episode = episode,
                 sources = listOf(Source("${series.id}/${episode.id}", account.name, if (account.type != null) Plan.pending(account) else listOf(account.episode(episode.id, episode.extension))))),
             startAt, player, details)
     }
@@ -302,7 +306,7 @@ class Playback(private val context: Context, private val library: Library, find:
         mutableState.update {
             it.copy(
                 status = Status.Failed,
-                message = if (it.sources.isEmpty()) "Bu içeriğin hesabı artık ekli değil." else if (problem != null) problem else if (mutableTarget.value == null && it.sources.all { source -> source.id in tooBig }) "Bu yayın 4K, bu cihaz onu açamıyor." else if (it.isLive) "Bu kanal şu an açılmıyor." else "Bu video açılmadı.")
+                message = if (it.sources.isEmpty()) tr("Bu içeriğin hesabı artık ekli değil.") else if (problem != null) problem else if (mutableTarget.value == null && it.sources.all { source -> source.id in tooBig }) tr("Bu yayın 4K, bu cihaz onu açamıyor.") else if (it.isLive) tr("Bu kanal şu an açılmıyor.") else tr("Bu video açılmadı."))
         }
     }
 
@@ -599,7 +603,7 @@ class Playback(private val context: Context, private val library: Library, find:
                 val waited = now() - waitingSince
                 if (waitingSince > 0 && !state.value.isLive && waited > 8_000 && ticks % 4 == 0) {
                     val speed = (received() - countedBytes) * 8 / 1000.0 / waited
-                    mutableState.update { it.copy(slow = if (speed > 0.1) "İnternet bu video için yavaş: %.1f Mbit/sn".format(java.util.Locale.forLanguageTag("tr"), speed) else "Sunucudan veri gelmiyor") }
+                    mutableState.update { it.copy(slow = if (speed > 0.1) tr("İnternet bu video için yavaş: %.1f Mbit/sn").format(AppLanguage.locale, speed) else tr("Sunucudan veri gelmiyor")) }
                 }
                 // Veri geldiği sürece oynatıcı değişmez, yoksa inen kısım atılır ve film hiç açılmaz.
                 if (waitingSince > 0 && waited > limit && !state.value.isLive && received() - countedBytes > 500_000 && patienceLeft > 0) {

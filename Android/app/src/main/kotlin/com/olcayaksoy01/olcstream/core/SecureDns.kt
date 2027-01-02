@@ -14,7 +14,7 @@ enum class SecureDns(val id: String, private val server: String?, private val pa
     System("", null), AdGuard("unfiltered.adguard-dns.com", "94.140.14.140"), ControlD("freedns.controld.com", "76.76.2.0", "p0"), DnsSB("doh.dns.sb", "185.222.222.222"),
     Cloudflare("cloudflare-dns.com", "1.1.1.1"), Google("dns.google", "8.8.8.8"), Quad9("dns.quad9.net", "9.9.9.9"), Custom("ozel", null);
 
-    val title get() = when (this) { System -> "Cihazın DNS'i"; Custom -> "Özel DoH"; else -> id }
+    val title get() = when (this) { System -> tr("Cihazın DNS'i"); Custom -> tr("Özel DoH"); else -> id }
 
     fun resolver(custom: String): Dns {
         val url = when (this) { System -> return Dns.SYSTEM; Custom -> address(custom) ?: return Dns.SYSTEM; else -> "https://$id/$path".toHttpUrl() }

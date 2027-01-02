@@ -1,4 +1,8 @@
 package com.olcayaksoy01.olcstream.ui
+
+import com.olcayaksoy01.olcstream.core.AppLanguage
+
+import com.olcayaksoy01.olcstream.core.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
@@ -125,7 +129,7 @@ fun ScreenDesigned(app: OlcStreamApp, design: ScreenDesign, chips: List<ScreenCh
     Column(modifier) {
         if (onSearch == null) ScreenChips(chips, page.id, choose = choose) else Row(verticalAlignment = Alignment.CenterVertically) {
             ScreenChips(chips, page.id, Modifier.weight(1f), choose)
-            BarButton(Icons.Rounded.Search, "Ara", onClick = onSearch)
+            BarButton(Icons.Rounded.Search, tr("Ara"), onClick = onSearch)
             all?.invoke()
         }
         // Başka kategoriye geçince liste baştan başlar.
@@ -163,8 +167,8 @@ fun FilmDesigned(app: OlcStreamApp, design: ScreenDesign, kind: MediaKind, catal
     var chosen by rememberSaveable(kind) { mutableStateOf("") }
     val chips = remember(catalog, favorites.isEmpty(), showsGenres) {
         buildList {
-            if (catalog.newest.isNotEmpty()) add(ScreenChip("yeni", "Yeni eklenenler"))
-            if (favorites.isNotEmpty()) add(ScreenChip("favoriler", "Favoriler"))
+            if (catalog.newest.isNotEmpty()) add(ScreenChip("yeni", tr("Yeni eklenenler")))
+            if (favorites.isNotEmpty()) add(ScreenChip("favoriler", tr("Favoriler")))
             for (section in catalog.sections) if (section.items.isNotEmpty()) add(ScreenChip("k-" + section.id, section.shownTitle, section.items.size))
             if (showsGenres) for (genre in catalog.genres) add(ScreenChip("t-" + genre.id, genre.title, genre.items.size))
         }
@@ -201,7 +205,7 @@ internal fun PageList(page: ScreenPage, modifier: Modifier = Modifier, padding: 
 }
 
 @Composable
-internal fun Starred(page: ScreenPage, item: MediaItem) { if (item.id in page.stars) Icon(Icons.Rounded.Star, "Favori", Modifier.size(18.dp), LocalContentColor.current) }
+internal fun Starred(page: ScreenPage, item: MediaItem) { if (item.id in page.stars) Icon(Icons.Rounded.Star, tr("Favori"), Modifier.size(18.dp), LocalContentColor.current) }
 
 // Sahne: her afiş bütün ekranı kaplar. Kanallar LiveDesigns.kt'tedir.
 
@@ -241,7 +245,7 @@ private fun StageTitle(item: MediaItem, modifier: Modifier, size: Int) = Column(
     item.genre?.takeIf { it.isNotBlank() }?.let { Text(it, color = Color.White.copy(alpha = 0.75f), fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
     Row(Modifier.background(Color.White, CircleShape).padding(horizontal = 28.dp, vertical = 11.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
         Icon(Icons.Rounded.PlayArrow, null, Modifier.size(22.dp), Color.Black)
-        Text("Aç", color = Color.Black, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+        Text(tr("Aç"), color = Color.Black, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
     }
 }
 
@@ -269,7 +273,7 @@ private fun MagazineCover(page: ScreenPage, item: MediaItem) {
     val open = Modifier.padding(bottom = 14.dp).tap(RowShape, { page.star(item) }, first = true) { page.onOpen(item) }
     val title: @Composable (Modifier) -> Unit = { modifier ->
         Column(modifier, Arrangement.spacedBy(10.dp)) {
-            MagazineLabel("Öne çıkan")
+            MagazineLabel(tr("Öne çıkan"))
             Text(cleanName(item.name), fontFamily = FontFamily.Serif, fontSize = 28.sp, lineHeight = 33.sp, fontWeight = FontWeight.Bold, maxLines = 3, overflow = TextOverflow.Ellipsis)
         }
     }
@@ -291,7 +295,7 @@ private fun MagazineRow(page: ScreenPage, index: Int, item: MediaItem) {
         Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
         Text("${index + 1}", Modifier.widthIn(min = 34.dp), color = if (isOpen) MagazineRed else Color(0xFF6B655A), fontFamily = FontFamily.Serif, fontSize = 20.sp)
         Column(Modifier.weight(1f), Arrangement.spacedBy(4.dp)) {
-            if (isOpen) MagazineLabel("Şimdi açık")
+            if (isOpen) MagazineLabel(tr("Şimdi açık"))
             Text(shownName(item), color = Color.Black, fontFamily = FontFamily.Serif, fontSize = 17.sp, lineHeight = 21.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
         Starred(page, item)
@@ -316,9 +320,9 @@ private fun TimeFilms(page: ScreenPage) {
             }.padding(start = 24.dp, bottom = 14.dp)) {
                 PosterShelf(
                     when (day.date) {
-                        null -> "Eklenme tarihi bilinmiyor"
-                        today -> "Bugün eklendi"
-                        today.minusDays(1) -> "Dün eklendi"
+                        null -> tr("Eklenme tarihi bilinmiyor")
+                        today -> tr("Bugün eklendi")
+                        today.minusDays(1) -> tr("Dün eklendi")
                         else -> day.date.format(dayFormat)
                     }, day.items, first = index == 0, onOpen = page.onOpen)
             }
@@ -326,7 +330,7 @@ private fun TimeFilms(page: ScreenPage) {
     }
 }
 
-private val dayFormat = DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.forLanguageTag("tr"))
+private val dayFormat = DateTimeFormatter.ofPattern("d MMMM yyyy", AppLanguage.locale)
 
 // Masa: solda kategoriler, sağda sık liste.
 
@@ -358,7 +362,7 @@ private fun Desk(page: ScreenPage) {
                 .semantics { selected = isOpen }.heightIn(min = 44.dp).padding(horizontal = 8.dp, vertical = 3.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
             TilePicture(item, Modifier.size(30.dp, if (item.kind == MediaKind.Live) 30.dp else 40.dp), RoundedCornerShape(4.dp))
             Text(shownName(item), Modifier.weight(1f), color = if (isOpen) colors.onPrimary else colors.onSurface, fontSize = 14.sp, lineHeight = 17.sp, fontWeight = if (isOpen) FontWeight.Bold else FontWeight.Normal, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            if (item.id in page.stars) Icon(Icons.Rounded.Star, "Favori", Modifier.size(16.dp), if (isOpen) colors.onPrimary else colors.primary)
+            if (item.id in page.stars) Icon(Icons.Rounded.Star, tr("Favori"), Modifier.size(16.dp), if (isOpen) colors.onPrimary else colors.primary)
         }
     }
 }
@@ -395,7 +399,7 @@ private fun MosaicTile(page: ScreenPage, index: Int, item: MediaItem) {
         Text(
             shownName(item), Modifier.fillMaxWidth().padding(start = 12.dp, top = 12.dp, end = if (isLive) 12.dp else 70.dp), color = Color.White, fontSize = 16.sp, lineHeight = 19.sp,
             fontWeight = FontWeight.SemiBold, maxLines = if (isLive) 2 else 5, overflow = TextOverflow.Ellipsis)
-        if (item.id in page.stars) Icon(Icons.Rounded.Star, "Favori", Modifier.align(Alignment.BottomStart).padding(12.dp).size(18.dp), Color.White)
+        if (item.id in page.stars) Icon(Icons.Rounded.Star, tr("Favori"), Modifier.align(Alignment.BottomStart).padding(12.dp).size(18.dp), Color.White)
     }
 }
 
@@ -403,7 +407,7 @@ private fun MosaicTile(page: ScreenPage, index: Int, item: MediaItem) {
 fun ScreenDesignScreen(app: OlcStreamApp, navigator: Navigator) {
     val look by app.library.look.collectAsStateWithLifecycle()
     DesignPicker(
-        "Ekran tasarımı", "Canlı TV, Film ve Dizi ekranlarının görünümü. Seçtiğin hemen uygulanır, istediğin zaman Standart'a dönebilirsin.",
+        tr("Ekran tasarımı"), tr("Canlı TV, Film ve Dizi ekranlarının görünümü. Seçtiğin hemen uygulanır, istediğin zaman Standart'a dönebilirsin."),
         ScreenDesign.entries, look.screen, { it.title }, { it.note }, navigator, { design -> app.library.updateLook { it.copy(screen = design) } }) { ScreenSketch(it) }
 }
 
@@ -423,7 +427,7 @@ private fun ScreenSketch(design: ScreenDesign) {
             Spacer(Modifier.align(Alignment.BottomStart).padding(10.dp).size(52.dp, 12.dp).background(Color.White, CircleShape))
         }
         ScreenDesign.Magazine -> Column(Modifier.fillMaxSize().background(Paper).padding(10.dp), Arrangement.spacedBy(7.dp)) {
-            Text("Dergi", color = Color.Black, fontFamily = FontFamily.Serif, fontSize = 20.sp, fontWeight = FontWeight.Black)
+            Text(tr("Dergi"), color = Color.Black, fontFamily = FontFamily.Serif, fontSize = 20.sp, fontWeight = FontWeight.Black)
             Row(Modifier.weight(1f), Arrangement.spacedBy(8.dp)) {
                 Column(Modifier.weight(1f), Arrangement.spacedBy(6.dp)) { Spacer(Modifier.fillMaxWidth().weight(1f).background(Blue)); Spacer(Modifier.size(30.dp, 7.dp).background(MagazineRed)) }
                 Bars(6, Color.Black.copy(alpha = 0.3f), Modifier.width(48.dp), 4)

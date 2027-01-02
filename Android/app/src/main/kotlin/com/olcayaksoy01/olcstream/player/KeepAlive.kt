@@ -1,5 +1,7 @@
 package com.olcayaksoy01.olcstream.player
 
+import com.olcayaksoy01.olcstream.core.tr
+
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -28,11 +30,11 @@ class KeepAlive : Service() {
         }
         val state = playback.state.value
         val manager = getSystemService(NotificationManager::class.java)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) manager.createNotificationChannel(NotificationChannel(CHANNEL, "Arkada çalan yayın", NotificationManager.IMPORTANCE_LOW))
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) manager.createNotificationChannel(NotificationChannel(CHANNEL, tr("Arkada çalan yayın"), NotificationManager.IMPORTANCE_LOW))
         fun action(name: String) = PendingIntent.getService(this, name.hashCode(), Intent(this, KeepAlive::class.java).setAction(name), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val notice = NotificationCompat.Builder(this, CHANNEL).setSmallIcon(R.drawable.bildirim).setContentTitle(state.item?.name ?: "Olc Stream").setContentText(state.subtitle)
             .setOngoing(true).setContentIntent(PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE))
-            .addAction(0, if (state.status == Status.Paused) "Oynat" else "Duraklat", action(PAUSE)).addAction(0, "Kapat", action(STOP)).build()
+            .addAction(0, if (state.status == Status.Paused) tr("Oynat") else tr("Duraklat"), action(PAUSE)).addAction(0, tr("Kapat"), action(STOP)).build()
         ServiceCompat.startForeground(this, 77, notice, if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK else 0)
         if (!state.isOn) { ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE); stopSelf() }
         return START_NOT_STICKY

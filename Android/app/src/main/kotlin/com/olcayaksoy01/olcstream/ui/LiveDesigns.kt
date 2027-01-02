@@ -1,5 +1,9 @@
 package com.olcayaksoy01.olcstream.ui
 
+import com.olcayaksoy01.olcstream.core.AppLanguage
+
+import com.olcayaksoy01.olcstream.core.tr
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -75,7 +79,7 @@ import kotlinx.coroutines.delay
 
 private val DeskBlue = Color(0xFF0A84FF)
 private val TimeGreen = Color(0xFF40CC9E)
-private val magazineDate = DateTimeFormatter.ofPattern("d MMMM EEEE", Locale.forLanguageTag("tr"))
+private val magazineDate = DateTimeFormatter.ofPattern("d MMMM EEEE", AppLanguage.locale)
 
 /** Zaman'da ekrana sığan süre, şu andan önce görünen bölüm ve bir okun atladığı süre, saniye. */
 private const val SPAN = 105 * 60L
@@ -129,11 +133,11 @@ private fun Line(text: String, size: TextUnit, modifier: Modifier = Modifier, co
 /** Tasarımın en üstteki başlığı: Dergi'de günün vakti ve tarih, Mozaik'te bölümün adı. */
 @Composable
 fun LiveTitle(design: ScreenDesign, now: Long) {
-    if (design == ScreenDesign.Mosaic) Line("Canlı TV", 30.sp, Modifier.padding(horizontal = 16.dp, vertical = 4.dp), weight = FontWeight.Bold)
+    if (design == ScreenDesign.Mosaic) Line(tr("Canlı TV"), 30.sp, Modifier.padding(horizontal = 16.dp, vertical = 4.dp), weight = FontWeight.Bold)
     if (design != ScreenDesign.Magazine) return
     val time = remember(now / 60) { LocalDateTime.now() }
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), verticalAlignment = Alignment.Bottom) {
-        Line(when (time.hour) { in 5..10 -> "Bu sabah"; in 11..16 -> "Bugün"; in 17..21 -> "Bu akşam"; else -> "Bu gece" }, 33.sp, Modifier.weight(1f).alignByBaseline(), weight = FontWeight.Black, family = FontFamily.Serif)
+        Line(when (time.hour) { in 5..10 -> tr("Bu sabah"); in 11..16 -> tr("Bugün"); in 17..21 -> tr("Bu akşam"); else -> tr("Bu gece") }, 33.sp, Modifier.weight(1f).alignByBaseline(), weight = FontWeight.Black, family = FontFamily.Serif)
         Line(time.format(magazineDate), 13.sp, Modifier.alignByBaseline(), MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
@@ -151,28 +155,28 @@ fun DesignedNow(design: ScreenDesign, item: MediaItem, programmes: List<Programm
         Column(Modifier.weight(1f), Arrangement.spacedBy(if (design == ScreenDesign.Magazine) 8.dp else 3.dp)) {
             when (design) {
                 ScreenDesign.Stage -> {
-                    if (current != null) Line("${item.shownName} · ${current.minutesLeft(now)} dk kaldı", 12.sp, color = soft)
+                    if (current != null) Line(tr("{1} · {2} dk kaldı", item.shownName, current.minutesLeft(now)), 12.sp, color = soft)
                     Line(title, 22.sp, weight = FontWeight.Bold)
                     if (current != null) ElapsedLine(current, now, Color.White)
-                    if (next != null) Line("Sonra: ${hour(next.start)} ${next.title}", 12.sp, color = soft)
+                    if (next != null) Line(tr("Sonra: {1} {2}", hour(next.start), next.title), 12.sp, color = soft)
                 }
                 ScreenDesign.Magazine -> {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        MagazineLabel("Canlı")
+                        MagazineLabel(tr("Canlı"))
                         Line(listOfNotNull(item.shownName, current?.let { "${hour(it.start)} – ${hour(it.end)}" }).joinToString(", "), 12.sp, color = soft)
                     }
                     Line(title, 22.sp, weight = FontWeight.Bold, family = FontFamily.Serif, lines = 2)
                 }
                 else -> {
                     Line(title, 17.sp, weight = FontWeight.SemiBold)
-                    val detail = if (design == ScreenDesign.Desk) next?.let { "Sonra: ${hour(it.start)} ${it.title}" } else current?.let { "${it.minutesLeft(now)} dk kaldı" }
+                    val detail = if (design == ScreenDesign.Desk) next?.let { tr("Sonra: {1} {2}", hour(it.start), it.title) } else current?.let { tr("{1} dk kaldı", it.minutesLeft(now)) }
                     val parts = listOfNotNull(item.shownName.takeIf { current != null }, detail)
                     if (parts.isNotEmpty()) Line(parts.joinToString(", "), 12.sp, color = soft)
                 }
             }
         }
-        NowButton(if (isFavorite) Icons.Rounded.Star else Icons.Rounded.StarBorder, if (isFavorite) "Favorilerden çıkar" else "Favorilere ekle", onStar)
-        NowButton(Icons.Rounded.OpenInFull, "Tam ekran", onFull)
+        NowButton(if (isFavorite) Icons.Rounded.Star else Icons.Rounded.StarBorder, if (isFavorite) tr("Favorilerden çıkar") else tr("Favorilere ekle"), onStar)
+        NowButton(Icons.Rounded.OpenInFull, tr("Tam ekran"), onFull)
     }
 }
 
@@ -192,11 +196,11 @@ fun BoxScope.DesignedFoot(design: ScreenDesign, item: MediaItem?, programmes: Li
         Arrangement.spacedBy(12.dp), Alignment.Bottom) {
         Column(Modifier.weight(1f)) {
             Line(current?.title ?: item.shownName, 17.sp, color = Color.White, weight = FontWeight.SemiBold)
-            if (current != null) Line("${item.shownName}, ${current.minutesLeft(now)} dk kaldı", 12.sp, color = Color.White)
+            if (current != null) Line(tr("{1}, {2} dk kaldı", item.shownName, current.minutesLeft(now)), 12.sp, color = Color.White)
         }
         // Televizyonda açık kanala bir daha basınca tam ekran olur.
         if (!LocalIsTv.current) Box(Modifier.size(44.dp).background(Color.White, RoundedCornerShape(12.dp)).tap(RoundedCornerShape(12.dp), onClick = onFull), Alignment.Center) {
-            Icon(Icons.Rounded.OpenInFull, "Tam ekran", Modifier.size(21.dp), Color.Black)
+            Icon(Icons.Rounded.OpenInFull, tr("Tam ekran"), Modifier.size(21.dp), Color.Black)
         }
     }
 }
@@ -287,7 +291,7 @@ internal fun MosaicChannel(app: OlcStreamApp, page: ScreenPage, index: Int, item
             .then(if (item.id == page.open) Modifier.border(3.dp, Color.White, shape) else Modifier).opens(page, index, item, shape).padding(12.dp)) {
         Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
             DesignLogo(item, 36.dp)
-            if (item.id in page.stars) Icon(Icons.Rounded.Star, "Favori", Modifier.size(18.dp), Color.White)
+            if (item.id in page.stars) Icon(Icons.Rounded.Star, tr("Favori"), Modifier.size(18.dp), Color.White)
         }
         Spacer(Modifier.weight(1f))
         Line(current?.title ?: item.shownName, 15.sp, color = Color.White, weight = FontWeight.Bold)
@@ -309,7 +313,7 @@ internal fun TimeChannels(app: OlcStreamApp, page: ScreenPage) {
         fun place(time: Long) = wide * ((time - start).toFloat() / SPAN)
         Column {
             Row(Modifier.fillMaxWidth().height(40.dp), verticalAlignment = Alignment.CenterVertically) {
-                TimeArrow(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, "Önceki saatler", step > 0) { step-- }
+                TimeArrow(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, tr("Önceki saatler"), step > 0) { step-- }
                 Box(Modifier.weight(1f).fillMaxHeight(), Alignment.CenterStart) {
                     for (mark in ((start + 1799) / 1800 * 1800) until start + SPAN step 1800) {
                         val x = place(mark)
@@ -318,7 +322,7 @@ internal fun TimeChannels(app: OlcStreamApp, page: ScreenPage) {
                     }
                     if (step == 0) Line(hour(now), 12.sp, Modifier.background(Color.Red, RoundedCornerShape(6.dp)).padding(horizontal = 7.dp, vertical = 3.dp), Color.White, FontWeight.Bold)
                 }
-                TimeArrow(Icons.AutoMirrored.Rounded.KeyboardArrowRight, "Sonraki saatler", step < 7) { step++ }
+                TimeArrow(Icons.AutoMirrored.Rounded.KeyboardArrowRight, tr("Sonraki saatler"), step < 7) { step++ }
             }
             PageList(
                 page, Modifier.weight(1f).drawWithContent {
@@ -331,13 +335,13 @@ internal fun TimeChannels(app: OlcStreamApp, page: ScreenPage) {
                 val isOpen = item.id == page.open
                 Row(Modifier.fillMaxWidth().opens(page, index, item, RoundedCornerShape(8.dp)).semantics { contentDescription = item.shownName }, verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.width(LOGOS)) { DesignLogo(item, 40.dp) }
-                    if (blocks.none { it.programme != null }) TimeBar(item.shownName, "Yayın akışı yok", if (isOpen) 0.3f else 0.08f, wide)
+                    if (blocks.none { it.programme != null }) TimeBar(item.shownName, tr("Yayın akışı yok"), if (isOpen) 0.3f else 0.08f, wide)
                     else for (block in blocks) {
                         val width = wide * (block.seconds.toFloat() / SPAN)
                         val programme = block.programme
                         if (programme == null) { Spacer(Modifier.width(width)); continue }
                         val isNow = now in programme.start until programme.end
-                        TimeBar(programme.title, if (isNow) "Bitiş ${hour(programme.end)}" else hour(programme.start), if (isNow) { if (isOpen) 0.5f else 0.28f } else 0.12f, width)
+                        TimeBar(programme.title, if (isNow) tr("Bitiş {1}", hour(programme.end)) else hour(programme.start), if (isNow) { if (isOpen) 0.5f else 0.28f } else 0.12f, width)
                     }
                 }
             }

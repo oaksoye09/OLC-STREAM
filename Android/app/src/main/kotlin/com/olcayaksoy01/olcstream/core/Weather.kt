@@ -37,10 +37,10 @@ internal fun address(base: String, vararg items: Pair<String, Any>) =
 @OptIn(ExperimentalSerializationApi::class)
 internal suspend fun Fetcher.json(url: String, headers: Map<String, String> = emptyMap(), body: String? = null, method: String? = null): JsonElement = try {
     send(url, headers, body, method) { lenientJson.decodeFromStream<JsonElement>(it) }
-} catch (_: SerializationException) { throw SourceException("Sunucunun yanıtı okunamadı.") }
+} catch (_: SerializationException) { throw SourceException(tr("Sunucunun yanıtı okunamadı.")) }
 
 internal suspend fun Fetcher.jsonObject(url: String, headers: Map<String, String> = emptyMap(), body: String? = null, method: String? = null): JsonObject =
-    json(url, headers, body, method) as? JsonObject ?: throw SourceException("Sunucunun yanıtı okunamadı.")
+    json(url, headers, body, method) as? JsonObject ?: throw SourceException(tr("Sunucunun yanıtı okunamadı."))
 
 internal suspend fun <T> quietly(work: suspend () -> T?): T? = try { work() } catch (_: SourceException) { null }
 
@@ -59,33 +59,33 @@ data class Weather(val temperature: Double, val code: Int, val isDay: Boolean, v
         val wind = wind ?: 0.0
         val isSnow = code in 71..77 || code == 85 || code == 86
         // Türkiye'de fırtına uyarısı 8 Beaufort'tan (saatte 62 km) başlar, 6 Beaufort (39 km) kuvvetli rüzgârdır.
-        if (isSnow && wind >= 39) return "Tipi" to "🌬️"
-        if (wind >= 62 && code < 95) return "Fırtına" to "💨"
+        if (isSnow && wind >= 39) return tr("Tipi") to "🌬️"
+        if (wind >= 62 && code < 95) return tr("Fırtına") to "💨"
         if (code in 0..3) {
-            if (wind >= 39) return "Rüzgârlı" to "💨"
-            if (temperature <= -5) return "Ayaz" to "🥶"
+            if (wind >= 39) return tr("Rüzgârlı") to "💨"
+            if (temperature <= -5) return tr("Ayaz") to "🥶"
         }
         return when (code) {
-            0 -> if (isDay) "Güneşli" to "☀️" else "Açık" to "🌙"
-            1 -> "Az bulutlu" to if (isDay) "🌤️" else "☁️"
-            2 -> "Parçalı bulutlu" to if (isDay) "⛅" else "☁️"
-            3 -> "Kapalı" to "☁️"
-            7 -> "Tozlu" to "🌫️"
-            18 -> "Fırtına" to "💨"
-            19 -> "Hortum" to "🌪️"
-            45 -> "Sisli" to "🌫️"
-            48 -> "Kırağılı sis" to "🌫️"
-            56, 57, 66, 67 -> "Buzlu yağmur" to "🌨️"
-            in 51..55 -> "Çisenti" to "🌦️"
-            65 -> "Kuvvetli yağmur" to "🌧️"
-            in 61..64 -> "Yağmurlu" to "🌧️"
-            68, 69, 83, 84 -> "Sulu kar" to "🌨️"
-            75 -> "Yoğun kar" to "❄️"
-            in 71..77 -> "Karlı" to "🌨️"
-            in 80..82 -> "Sağanak yağışlı" to "🌧️"
-            85, 86 -> "Kar sağanağı" to "🌨️"
-            96, 99 -> "Dolu" to "⛈️"
-            in 95..98 -> "Gök gürültülü" to "⛈️"
+            0 -> if (isDay) tr("Güneşli") to "☀️" else tr("Açık") to "🌙"
+            1 -> tr("Az bulutlu") to if (isDay) "🌤️" else "☁️"
+            2 -> tr("Parçalı bulutlu") to if (isDay) "⛅" else "☁️"
+            3 -> tr("Kapalı") to "☁️"
+            7 -> tr("Tozlu") to "🌫️"
+            18 -> tr("Fırtına") to "💨"
+            19 -> tr("Hortum") to "🌪️"
+            45 -> tr("Sisli") to "🌫️"
+            48 -> tr("Kırağılı sis") to "🌫️"
+            56, 57, 66, 67 -> tr("Buzlu yağmur") to "🌨️"
+            in 51..55 -> tr("Çisenti") to "🌦️"
+            65 -> tr("Kuvvetli yağmur") to "🌧️"
+            in 61..64 -> tr("Yağmurlu") to "🌧️"
+            68, 69, 83, 84 -> tr("Sulu kar") to "🌨️"
+            75 -> tr("Yoğun kar") to "❄️"
+            in 71..77 -> tr("Karlı") to "🌨️"
+            in 80..82 -> tr("Sağanak yağışlı") to "🌧️"
+            85, 86 -> tr("Kar sağanağı") to "🌨️"
+            96, 99 -> tr("Dolu") to "⛈️"
+            in 95..98 -> tr("Gök gürültülü") to "⛈️"
             else -> "" to "☁️"
         }
     }
@@ -114,7 +114,7 @@ object Sun {
 
 /** Hava durumunu veren servisler. Anahtar isteyenlere kullanıcının kendi ücretsiz anahtarıyla sorulur. */
 enum class WeatherProvider(val id: String, val title: String) {
-    OpenMeteo("openMeteo", "Open-Meteo"), MetNorway("metNorway", "MET Norveç"), OpenWeather("openWeather", "OpenWeather"), Foreca("foreca", "Foreca"),
+    OpenMeteo("openMeteo", "Open-Meteo"), MetNorway("metNorway", tr("MET Norveç")), OpenWeather("openWeather", "OpenWeather"), Foreca("foreca", "Foreca"),
     WeatherApi("weatherAPI", "WeatherAPI"), PirateWeather("pirateWeather", "Pirate Weather"), Tomorrow("tomorrow", "Tomorrow.io"),
     VisualCrossing("visualCrossing", "Visual Crossing"), Weatherbit("weatherbit", "Weatherbit");
 
@@ -180,7 +180,7 @@ enum class WeatherProvider(val id: String, val title: String) {
         fun of(id: String?) = entries.firstOrNull { it.id == id }
 
         /** "Open-Meteo, MET Norveç ortalaması" */
-        fun names(list: List<WeatherProvider>) = list.joinToString { it.title } + if (list.size > 1) " ortalaması" else ""
+        fun names(list: List<WeatherProvider>) = list.joinToString { it.title } + if (list.size > 1) tr(" ortalaması") else ""
 
         /** Konum yaklaşık iki kilometreye yuvarlanır, tam yer gönderilmez. */
         internal fun snapped(degrees: Double) = (degrees * 50).roundToInt() / 50.0
@@ -461,7 +461,7 @@ data class WeatherStation(val name: String, val distance: Int, val latitude: Dou
             val distance = sqrt(north * north + east * east)
             val time = metar.number("obsTime")?.toLong() ?: return@mapNotNull null
             if (distance >= REACH || abs(at - time) >= OLDEST) return@mapNotNull null
-            val name = metar.text("name").orEmpty().substringBefore(',').split(' ').filter { it !in setOf("Arpt", "Intl", "Airport") }.joinToString(" ") + " Havalimanı"
+            val name = metar.text("name").orEmpty().substringBefore(',').split(' ').filter { it !in setOf("Arpt", "Intl", "Airport") }.joinToString(" ") + tr(" Havalimanı")
             WeatherStation(name, distance.whole(), lat, lon, metar.number("elev") ?: return@mapNotNull null, metar.number("temp") ?: return@mapNotNull null, time)
         }.sortedBy { it.distance }.take(3)
 

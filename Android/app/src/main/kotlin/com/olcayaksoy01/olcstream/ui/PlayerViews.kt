@@ -105,11 +105,13 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -121,6 +123,7 @@ import com.olcayaksoy01.olcstream.core.ProviderTitle
 import com.olcayaksoy01.olcstream.core.SkipSpan
 import com.olcayaksoy01.olcstream.core.TitleInfo
 import com.olcayaksoy01.olcstream.core.quietly
+import com.olcayaksoy01.olcstream.core.tr
 import com.olcayaksoy01.olcstream.data.PlayOptions
 import com.olcayaksoy01.olcstream.data.SubtitleStyle
 import com.olcayaksoy01.olcstream.data.TextEdge
@@ -164,6 +167,15 @@ fun PlayerFrame(
     onResize: (() -> Unit)? = null, onStep: ((Int) -> Unit)? = null, programme: String? = null, programmes: List<Programme> = emptyList(),
     /** Görüntünün, başka parçaların kapladığı kenarları. Düğmeler ve yazılar kalan yerde durur. */ inset: PaddingValues = PaddingValues(0.dp),
     /** Küçük görüntüde düğmeler gizliyken alt kenarda durur. */ foot: (@Composable BoxScope.() -> Unit)? = null,
+) = CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+    // Oynatma düğmeleri ve süre çizgisi sağdan sola yazılan dillerde de soldan sağadır.
+    PlayerBox(playback, modifier, isFull, openWindow, onClose, onResize, onStep, programme, programmes, inset, foot)
+}
+
+@Composable
+private fun PlayerBox(
+    playback: Playback, modifier: Modifier, isFull: Boolean, openWindow: (() -> Unit)?, onClose: () -> Unit, onResize: (() -> Unit)?, onStep: ((Int) -> Unit)?,
+    programme: String?, programmes: List<Programme>, inset: PaddingValues, foot: (@Composable BoxScope.() -> Unit)?,
 ) {
     val state by playback.state.collectAsStateWithLifecycle()
     val app = LocalContext.current.app
@@ -282,7 +294,7 @@ fun PlayerFrame(
         state.recap?.takeIf { isFull }?.let { recap ->
             LaunchedEffect(recap.id, state.hasStarted) { if (state.hasStarted) { delay(12_000); playback.closeRecap() } }
             Column(Modifier.align(Alignment.TopStart).padding(start = 32.dp, top = 84.dp).widthIn(max = 420.dp).clip(CardShape).background(Color.Black.copy(alpha = 0.7f)).clickable(onClick = playback::closeRecap).padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("Önceki bölümlerde", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                Text(tr("Önceki bölümlerde"), color = Color.White, fontWeight = FontWeight.Bold, fontSize = 17.sp)
                 Text(recap.title, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(recap.plot.orEmpty(), color = Color.White, fontSize = 13.sp, lineHeight = 17.sp, maxLines = 5, overflow = TextOverflow.Ellipsis)
             }
@@ -302,15 +314,15 @@ fun PlayerFrame(
         }
         if (isFull && options.pauseInfo && state.status == Status.Paused && !isInControls) PauseInfo(app, state, programme, Modifier.align(Alignment.CenterStart))
         val target by playback.target.collectAsStateWithLifecycle()
-        target?.let { Text("${it.displayName ?: it.name} üzerinde oynuyor", Modifier.padding(top = 120.dp), color = Color.White) }
+        target?.let { Text(tr("{1} üzerinde oynuyor", it.displayName ?: it.name), Modifier.padding(top = 120.dp), color = Color.White) }
         if (state.status == Status.Loading) {
             CircularProgressIndicator(Modifier.padding(inset), color = Color.White)
-            state.slow?.let { Text(if (state.sources.size > 1) "$it\nSeçeneklerden başka sürümünü deneyebilirsin." else it, Modifier.padding(top = 110.dp), color = Color.White, fontSize = 14.sp, textAlign = TextAlign.Center) }
+            state.slow?.let { Text(if (state.sources.size > 1) tr("{1}\nSeçeneklerden başka sürümünü deneyebilirsin.", it) else it, Modifier.padding(top = 110.dp), color = Color.White, fontSize = 14.sp, textAlign = TextAlign.Center) }
         }
         if (state.status == Status.Failed) Column(
             Modifier.padding(inset).padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(state.message.orEmpty(), color = Color.White, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
-            Button(playback::retry, Modifier.tvFocus(CircleShape)) { Text("Yeniden dene") }
+            Button(playback::retry, Modifier.tvFocus(CircleShape)) { Text(tr("Yeniden dene")) }
         }
         if (isFull && !state.isLive) SkipButton(playback, state, options, Modifier.align(Alignment.BottomEnd).padding(end = 32.dp, bottom = 84.dp))
         if (isFull && !showsControls && state.status != Status.Failed) { PlacedClock(); ConnectionBadge(state) }
@@ -333,24 +345,24 @@ private fun Controls(
     val buttons: @Composable (Boolean) -> Unit = buttons@{ isLarge ->
             if (state.status == Status.Failed) return@buttons
             // Küçük hâlde alttaki liste yeter, kanal düğmeleri yalnızca tam ekranda durur.
-            if (isFull && onStep != null) PlayerButton(Icons.Rounded.SkipPrevious, "Önceki kanal", large = isLarge) { touch(); onStep(-1) }
-            if (!state.isLive) PlayerButton(when (skip) { 5 -> Icons.Rounded.Replay5; 10 -> Icons.Rounded.Replay10; 30 -> Icons.Rounded.Replay30; else -> Icons.Rounded.FastRewind }, "$skip saniye geri", large = isLarge) { touch(); playback.skip(skip * -1000L) }
+            if (isFull && onStep != null) PlayerButton(Icons.Rounded.SkipPrevious, tr("Önceki kanal"), large = isLarge) { touch(); onStep(-1) }
+            if (!state.isLive) PlayerButton(when (skip) { 5 -> Icons.Rounded.Replay5; 10 -> Icons.Rounded.Replay10; 30 -> Icons.Rounded.Replay30; else -> Icons.Rounded.FastRewind }, tr("{1} saniye geri", skip), large = isLarge) { touch(); playback.skip(skip * -1000L) }
             // Yüklenirken simgesi görünmez ama yeri durur, yoksa kumanda boşta kalır.
             val isLoading = state.status == Status.Loading
             PlayerButton(
                 if (state.status == Status.Paused) Icons.Rounded.PlayArrow else Icons.Rounded.Pause,
-                if (state.status == Status.Paused) "Oynat" else "Duraklat", large = isLarge,
+                if (state.status == Status.Paused) tr("Oynat") else tr("Duraklat"), large = isLarge,
                 Modifier.focusRequester(pauseFocus).alpha(if (isLoading) 0f else 1f)) { touch(); if (!isLoading) playback.togglePause() }
-            if (!state.isLive) PlayerButton(when (skip) { 5 -> Icons.Rounded.Forward5; 10 -> Icons.Rounded.Forward10; 30 -> Icons.Rounded.Forward30; else -> Icons.Rounded.FastForward }, "$skip saniye ileri", large = isLarge) { touch(); playback.skip(skip * 1000L) }
-            if (isFull && onStep != null) PlayerButton(Icons.Rounded.SkipNext, "Sonraki kanal", large = isLarge) { touch(); onStep(1) }
-            if (!state.isLive && playback.nextEpisode != null) PlayerButton(Icons.Rounded.SkipNext, "Sonraki bölüm", large = isLarge, onClick = playback::playNextEpisode)
+            if (!state.isLive) PlayerButton(when (skip) { 5 -> Icons.Rounded.Forward5; 10 -> Icons.Rounded.Forward10; 30 -> Icons.Rounded.Forward30; else -> Icons.Rounded.FastForward }, tr("{1} saniye ileri", skip), large = isLarge) { touch(); playback.skip(skip * 1000L) }
+            if (isFull && onStep != null) PlayerButton(Icons.Rounded.SkipNext, tr("Sonraki kanal"), large = isLarge) { touch(); onStep(1) }
+            if (!state.isLive && playback.nextEpisode != null) PlayerButton(Icons.Rounded.SkipNext, tr("Sonraki bölüm"), large = isLarge, onClick = playback::playNextEpisode)
     }
     Column(
         Modifier.fillMaxSize().background(Brush.verticalGradient(0f to shade, 0.35f to Color.Transparent, 0.65f to Color.Transparent, 1f to shade))
             .then(if (isFull) Modifier.windowInsetsPadding(WindowInsets.displayCutout).padding(horizontal = if (LocalIsTv.current) 32.dp else 12.dp, vertical = if (LocalIsTv.current) 20.dp else 8.dp) else Modifier.padding(inset).padding(4.dp)),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            if (isFull) PlayerButton(Icons.AutoMirrored.Rounded.ArrowBack, "Kapat") { if (onResize != null) onResize() else onClose() }
+            if (isFull) PlayerButton(Icons.AutoMirrored.Rounded.ArrowBack, tr("Kapat")) { if (onResize != null) onResize() else onClose() }
             Column(Modifier.weight(1f).padding(horizontal = 8.dp)) {
                 if (isFull) {
                     val name = state.item?.shownName.orEmpty()
@@ -362,12 +374,12 @@ private fun Controls(
                 }
             }
             if (isFull) ClockBadge(Modifier.padding(horizontal = 8.dp))
-            if (openWindow != null && state.status != Status.Failed) PlayerButton(Icons.Rounded.PictureInPictureAlt, "Küçük pencere", openWindow)
-            PlayerButton(Icons.Rounded.AspectRatio, "Görüntü oranı: ${state.fit.title}") {
+            if (openWindow != null && state.status != Status.Failed) PlayerButton(Icons.Rounded.PictureInPictureAlt, tr("Küçük pencere"), openWindow)
+            PlayerButton(Icons.Rounded.AspectRatio, tr("Görüntü oranı: {1}", state.fit.title)) {
                 touch()
                 playback.setFit(state.fit.next)
             }
-            PlayerButton(Icons.Rounded.Tune, "Seçenekler", openOptions)
+            PlayerButton(Icons.Rounded.Tune, tr("Seçenekler"), openOptions)
         }
         val isInBar = app.library.options.collectAsStateWithLifecycle().value.barButtons && isFull
         if (isInBar) Box(Modifier.weight(1f)) else Row(Modifier.weight(1f).fillMaxWidth(), Arrangement.spacedBy(28.dp, Alignment.CenterHorizontally), Alignment.CenterVertically) { buttons(true) }
@@ -384,12 +396,12 @@ private fun Controls(
             } else {
                 TimeLine(playback, Modifier.weight(1f), touch)
             }
-            if (onResize != null) PlayerButton(if (isFull) Icons.Rounded.FullscreenExit else Icons.Rounded.Fullscreen, if (isFull) "Küçült" else "Tam ekran", onClick = onResize)
+            if (onResize != null) PlayerButton(if (isFull) Icons.Rounded.FullscreenExit else Icons.Rounded.Fullscreen, if (isFull) tr("Küçült") else tr("Tam ekran"), onClick = onResize)
         }
     }
 }
 
-private fun List<SkipSpan>.shown(options: PlayOptions) = filter { if (it.title.contains("önceki", ignoreCase = true) || it.title.contains("özet", ignoreCase = true)) options.showsRecap else options.showsSkip }
+private fun List<SkipSpan>.shown(options: PlayOptions) = filter { if (it.title == tr("Özeti atla")) options.showsRecap else options.showsSkip }
 
 /** Jellyfin ve Plex'in bildirdiği jenerik ve özetin üstünde, bölümün son yarım dakikasında da sonraki bölüm için çıkar. */
 @Composable
@@ -397,7 +409,7 @@ private fun SkipButton(playback: Playback, state: PlayState, options: PlayOption
     val (position, duration) = playback.time.collectAsStateWithLifecycle().value
     val span = state.skips.shown(options).firstOrNull { position in it.start until it.end - 1_000 }
     if (span != null) Button({ playback.seek(span.end) }, modifier.tvFocus(CircleShape)) { Text(span.title) }
-    else if (options.showsNext && duration > 300_000 && duration - position < 30_000 && playback.nextEpisode != null) Button(playback::playNextEpisode, modifier.tvFocus(CircleShape)) { Text("Sonraki bölüm") }
+    else if (options.showsNext && duration > 300_000 && duration - position < 30_000 && playback.nextEpisode != null) Button(playback::playNextEpisode, modifier.tvFocus(CircleShape)) { Text(tr("Sonraki bölüm")) }
 }
 
 /** İnternetten veya dosyadan gelen altyazı. Videonun kendi altyazısını oynatıcı çizer. */
@@ -487,7 +499,7 @@ private fun Modifier.playerFocus() = composed {
 fun Option(title: String, isSelected: Boolean, first: Boolean = false, onClick: () -> Unit) {
     FramedCard(isSelected = isSelected, onClick = onClick, first = first) {
         Text(title, Modifier.weight(1f))
-        if (isSelected) Icon(Icons.Rounded.Check, "Seçili", tint = MaterialTheme.colorScheme.primary)
+        if (isSelected) Icon(Icons.Rounded.Check, tr("Seçili"), tint = MaterialTheme.colorScheme.primary)
     }
 }
 

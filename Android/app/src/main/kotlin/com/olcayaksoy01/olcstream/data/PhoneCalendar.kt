@@ -1,5 +1,7 @@
 package com.olcayaksoy01.olcstream.data
 
+import com.olcayaksoy01.olcstream.core.tr
+
 import android.Manifest
 import android.content.ContentUris
 import android.content.ContentValues
@@ -67,7 +69,7 @@ class PhoneCalendar(private val context: Context) {
                     val last = maxOf(first, Instant.ofEpochMilli(maxOf(row.getLong(4) - 1, row.getLong(3))).atZone(place).toLocalDate())
                     var day = maxOf(first, from)
                     while (day <= last && day < until) {
-                        found += Entry(row.getString(0)?.ifBlank { null } ?: "Adsız", row.getString(1).orEmpty(), row.getInt(2), day, begin.takeIf { !isAllDay && day == first })
+                        found += Entry(row.getString(0)?.ifBlank { null } ?: tr("Adsız"), row.getString(1).orEmpty(), row.getInt(2), day, begin.takeIf { !isAllDay && day == first })
                         day = day.plusDays(1)
                     }
                 }

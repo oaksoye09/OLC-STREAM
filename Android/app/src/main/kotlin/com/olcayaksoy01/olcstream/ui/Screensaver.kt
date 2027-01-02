@@ -1,4 +1,8 @@
 package com.olcayaksoy01.olcstream.ui
+
+import com.olcayaksoy01.olcstream.core.AppLanguage
+
+import com.olcayaksoy01.olcstream.core.tr
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.Dialog
@@ -65,11 +69,10 @@ class SceneryView(private val app: OlcStreamApp, context: Context) : FrameLayout
 
     private fun tell() {
         val now = Date()
-        val turkish = Locale.forLanguageTag("tr")
         clock.text = SimpleDateFormat("HH:mm", Locale.ROOT).format(now)
         val state = app.weather.state.value
         val weather = state.weather?.takeIf { state.isOn }?.let { "${it.symbol} ${state.temperatureText}  ${it.summary}" }
-        date.text = listOfNotNull(SimpleDateFormat("d MMMM EEEE", turkish).format(now), weather).joinToString("   ")
+        date.text = listOfNotNull(SimpleDateFormat("d MMMM EEEE", AppLanguage.locale).format(now), weather).joinToString("   ")
     }
 
     private suspend fun show() {
@@ -142,7 +145,7 @@ class IdleScreen(activity: Activity, app: OlcStreamApp, isDark: Boolean = false,
     private val scope = MainScope()
 
     init {
-        setContentView(scenery ?: View(activity).apply { setBackgroundColor(Color.BLACK); contentDescription = "Karartılmış ekran" })
+        setContentView(scenery ?: darkView(activity))
         setOnDismissListener { scenery?.close(); scope.cancel(); onClose() }
         scenery?.start()
         if (isDark) window?.let { window ->
@@ -154,6 +157,23 @@ class IdleScreen(activity: Activity, app: OlcStreamApp, isDark: Boolean = false,
             }
         }
     }
+
+    /** Simsiyah ekran. Nasıl açılacağı baştaki birkaç saniye yazar. */
+    private fun darkView(activity: Activity) = android.widget.FrameLayout(activity).apply {
+        setBackgroundColor(Color.BLACK)
+        contentDescription = tr("Karartılmış ekran")
+        val note = android.widget.TextView(activity).apply {
+            text = if (activity.isTelevision()) tr("Açmak için Exit tuşuna bas") else tr("Açmak için ekrana dokun")
+            setTextColor(Color.GRAY)
+            textSize = 20f
+            gravity = android.view.Gravity.CENTER
+        }
+        addView(note)
+        note.animate().alpha(0f).setStartDelay(4_000).setDuration(1_000).withEndAction { removeView(note) }.start()
+    }
+
+    /** Exit bazı kumandalarda Geri sayılır ve buraya tuş olarak düşmez. */
+    @Deprecated("Deprecated in Java") override fun onBackPressed() = dismiss()
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (event.keyCode in listOf(KeyEvent.KEYCODE_VOLUME_UP, KeyEvent.KEYCODE_VOLUME_DOWN, KeyEvent.KEYCODE_VOLUME_MUTE)) return super.dispatchKeyEvent(event)

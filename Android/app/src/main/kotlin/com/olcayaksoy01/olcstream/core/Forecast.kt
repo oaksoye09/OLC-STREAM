@@ -32,25 +32,25 @@ data class WeatherDetails(
     ) { val weather get() = Weather(high, code, true) }
 
     enum class Kind(val title: String, val symbol: String, val advice: String) {
-        Storm("Fırtına", "🌪️", "Mümkünse dışarı çıkma, balkondaki eşyaları içeri al."),
-        Hail("Dolu", "⛈️", "Aracını kapalı yere al, dışarıda kalma."),
-        Thunder("Gök gürültülü fırtına", "⛈️", "Açık alanda ve ağaç altında durma."),
-        Downpour("Şiddetli yağmur", "🌧️", "Su baskını olabilir, alt geçitlerden ve dere kenarından uzak dur."),
-        Snow("Yoğun kar", "❄️", "Yollar kapanabilir, zincirsiz yola çıkma."),
-        Ice("Buzlu yağmur", "🌨️", "Yollar çok kaygan olabilir."),
-        Wind("Kuvvetli rüzgâr", "💨", "Ağaç altında ve tabela yakınında durma."),
-        Heat("Aşırı sıcak", "🥵", "Öğle saatlerinde güneşte kalma, bol su iç."),
-        Frost("Don", "🥶", "Yollarda buzlanma olabilir."),
-        Fog("Sis", "🌫️", "Araç kullanıyorsan yavaş git."),
+        Storm(tr("Fırtına"), "🌪️", tr("Mümkünse dışarı çıkma, balkondaki eşyaları içeri al.")),
+        Hail(tr("Dolu"), "⛈️", tr("Aracını kapalı yere al, dışarıda kalma.")),
+        Thunder(tr("Gök gürültülü fırtına"), "⛈️", tr("Açık alanda ve ağaç altında durma.")),
+        Downpour(tr("Şiddetli yağmur"), "🌧️", tr("Su baskını olabilir, alt geçitlerden ve dere kenarından uzak dur.")),
+        Snow(tr("Yoğun kar"), "❄️", tr("Yollar kapanabilir, zincirsiz yola çıkma.")),
+        Ice(tr("Buzlu yağmur"), "🌨️", tr("Yollar çok kaygan olabilir.")),
+        Wind(tr("Kuvvetli rüzgâr"), "💨", tr("Ağaç altında ve tabela yakınında durma.")),
+        Heat(tr("Aşırı sıcak"), "🥵", tr("Öğle saatlerinde güneşte kalma, bol su iç.")),
+        Frost(tr("Don"), "🥶", tr("Yollarda buzlanma olabilir.")),
+        Fog(tr("Sis"), "🌫️", tr("Araç kullanıyorsan yavaş git.")),
     }
 
     data class Warning(val kind: Kind, val start: Long, val value: Int?) {
         val measure get() = value?.let {
             when (kind) {
-                Kind.Storm, Kind.Wind -> "Hamle saatte $it km"
-                Kind.Downpour -> "Saatte $it mm"
-                Kind.Heat -> "En yüksek $it°"
-                Kind.Frost -> "En düşük $it°"
+                Kind.Storm, Kind.Wind -> tr("Hamle saatte {1} km", it)
+                Kind.Downpour -> tr("Saatte {1} mm", it)
+                Kind.Heat -> tr("En yüksek {1}°", it)
+                Kind.Frost -> tr("En düşük {1}°", it)
                 else -> null
             }
         }
@@ -85,9 +85,9 @@ data class WeatherDetails(
     val feelsReason: String? get() {
         val difference = (feelsLike ?: return null) - (hours.firstOrNull()?.weather?.temperature ?: return null)
         return when {
-            difference <= -2 -> if ((wind ?: 0.0) >= 10) "Rüzgâr daha serin hissettiriyor" else "Olduğundan serin hissettiriyor"
-            difference >= 2 -> if ((humidity ?: 0) >= 60) "Nem daha sıcak hissettiriyor" else "Olduğundan sıcak hissettiriyor"
-            else -> "Gerçek sıcaklığa yakın"
+            difference <= -2 -> if ((wind ?: 0.0) >= 10) tr("Rüzgâr daha serin hissettiriyor") else tr("Olduğundan serin hissettiriyor")
+            difference >= 2 -> if ((humidity ?: 0) >= 60) tr("Nem daha sıcak hissettiriyor") else tr("Olduğundan sıcak hissettiriyor")
+            else -> tr("Gerçek sıcaklığa yakın")
         }
     }
 
@@ -240,14 +240,14 @@ data class WeatherDetails(
         }
 
         fun compassPoint(direction: Double) = listOf("K", "KKD", "KD", "DKD", "D", "DGD", "GD", "GGD", "G", "GGB", "GB", "BGB", "B", "BKB", "KB", "KKB")[Math.floorMod((direction / 22.5).whole(), 16)]
-        fun uvLevel(uv: Double) = when (uv.whole()) { in Int.MIN_VALUE..2 -> "Düşük"; in 3..5 -> "Orta"; in 6..7 -> "Yüksek"; in 8..10 -> "Çok yüksek"; else -> "Aşırı" }
+        fun uvLevel(uv: Double) = when (uv.whole()) { in Int.MIN_VALUE..2 -> tr("Düşük"); in 3..5 -> tr("Orta"); in 6..7 -> tr("Yüksek"); in 8..10 -> tr("Çok yüksek"); else -> tr("Aşırı") }
         fun airLevel(value: Int) = when {
-            value <= 20 -> "Çok iyi"
-            value <= 40 -> "İyi"
-            value <= 60 -> "Orta"
-            value <= 80 -> "Kötü"
-            value <= 100 -> "Çok kötü"
-            else -> "Tehlikeli"
+            value <= 20 -> tr("Çok iyi")
+            value <= 40 -> tr("İyi")
+            value <= 60 -> tr("Orta")
+            value <= 80 -> tr("Kötü")
+            value <= 100 -> tr("Çok kötü")
+            else -> tr("Tehlikeli")
         }
     }
 }
@@ -269,9 +269,9 @@ class RainForecast(val spells: List<Spell>, private val known: List<Spell>, val 
         /** "3 sa." veya "2 gün 4 sa." Bir saatten azı beşer dakika söylenir, tahmin saatliktir. */
         fun wait(from: Long, to: Long): String {
             val minutes = max(0L, to - from) / 60.0
-            if (minutes < 58) return "${max(5, ceil(minutes / 5).toInt() * 5)} dk"
+            if (minutes < 58) return tr("{1} dk", max(5, ceil(minutes / 5).toInt() * 5))
             val hours = (minutes / 60).whole()
-            return if (hours < 24) "$hours sa." else if (hours % 24 == 0) "${hours / 24} gün" else "${hours / 24} gün ${hours % 24} sa."
+            return if (hours < 24) tr("{1} sa.", hours) else if (hours % 24 == 0) tr("{1} gün", hours / 24) else tr("{1} gün {2} sa.", hours / 24, hours % 24)
         }
 
         /** Konum onda bir dereceye (yaklaşık on kilometre) yuvarlanır. */
@@ -288,7 +288,7 @@ class RainForecast(val spells: List<Spell>, private val known: List<Spell>, val 
         }
 
         internal fun read(root: JsonObject, other: Map<Long, Boolean>, at: Long): RainForecast {
-            val hourly = root.child("hourly") ?: throw SourceException("Yağış tahmini okunamadı.")
+            val hourly = root.child("hourly") ?: throw SourceException(tr("Yağış tahmini okunamadı."))
             val times = hourly.numbers("time").map { it?.toLong() ?: 0 }
             val (rain, chances, codes) = listOf("precipitation", "precipitation_probability", "weather_code").map { hourly.numbers(it) }
             /** Bildirim yalnızca belirgin yağış içindir, kalan süre çisentiyi ve düşük olasılığı da sayar. */
@@ -336,7 +336,7 @@ data class RadarFrame(val time: Long, private val base: String) {
 
         suspend fun load(fetcher: Fetcher = Http): List<RadarFrame> = read(fetcher.jsonObject("https://api.rainviewer.com/public/weather-maps.json"))
         internal fun read(root: JsonObject): List<RadarFrame> {
-            val host = root.text("host")?.takeIf { it.startsWith("https://") } ?: throw SourceException("Radar okunamadı.")
+            val host = root.text("host")?.takeIf { it.startsWith("https://") } ?: throw SourceException(tr("Radar okunamadı."))
             return root.child("radar")?.get("past").objects().mapNotNull { RadarFrame(it.integer("time") ?: return@mapNotNull null, host + (it.text("path") ?: return@mapNotNull null)) }.sortedBy { it.time }
         }
     }

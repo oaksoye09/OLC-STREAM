@@ -1,5 +1,7 @@
 package com.olcayaksoy01.olcstream.data
 
+import com.olcayaksoy01.olcstream.core.tr
+
 import android.content.ContentUris
 import android.content.ContentValues
 import android.content.pm.PackageManager
@@ -49,10 +51,10 @@ class TvHome(private val app: OlcStreamApp) {
         if (library.child.value.isOn || !library.look.value.fillsHome) return emptyList()
         fun MediaItem.isShown() = library.catalog(kind).value.item(id) != null
         val begun = library.progress.value.filter { !it.isFinished && it.item.isShown() }.take(8)
-            .map { Card(it.item, if (it.episode != null) "Kaldığın yer: ${it.season ?: 1}. sezon ${it.episode}. bölüm" else "Kaldığın yerden devam et", it) }
-        val channels = (library.favorites.value.filter { it.kind == MediaKind.Live }.map { Card(it, "Favori kanal") } + library.recentChannels.value.map { Card(it, "Son izlenen kanal") }).filter { it.item.isShown() }.take(10)
-        val films = library.catalog(MediaKind.Movie).value.newest.take(12).map { Card(it, "Yeni eklenen film") }
-        val series = library.catalog(MediaKind.Series).value.newest.take(8).map { Card(it, "Yeni eklenen dizi") }
+            .map { Card(it.item, if (it.episode != null) tr("Kaldığın yer: {1}. sezon {2}. bölüm", it.season ?: 1, it.episode) else tr("Kaldığın yerden devam et"), it) }
+        val channels = (library.favorites.value.filter { it.kind == MediaKind.Live }.map { Card(it, tr("Favori kanal")) } + library.recentChannels.value.map { Card(it, tr("Son izlenen kanal")) }).filter { it.item.isShown() }.take(10)
+        val films = library.catalog(MediaKind.Movie).value.newest.take(12).map { Card(it, tr("Yeni eklenen film")) }
+        val series = library.catalog(MediaKind.Series).value.newest.take(8).map { Card(it, tr("Yeni eklenen dizi")) }
         return (begun + channels + films + series).distinctBy { it.item.id }
     }
 

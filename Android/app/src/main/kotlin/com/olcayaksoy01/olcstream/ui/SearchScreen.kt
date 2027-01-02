@@ -1,5 +1,7 @@
 package com.olcayaksoy01.olcstream.ui
 
+import com.olcayaksoy01.olcstream.core.tr
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -46,17 +48,17 @@ fun SearchScreen(app: OlcStreamApp, navigator: Navigator) {
         results = withContext(Dispatchers.Default) { MediaKind.entries.associateWith { app.library.catalog(it).value.search(query, 40) } }
     }
     Column(Modifier.fillMaxSize()) {
-        TopBar("Ara", navigator::back)
+        TopBar(tr("Ara"), navigator::back)
         OutlinedTextField(
-            query, { query = it }, Modifier.fillMaxWidth().padding(horizontal = 16.dp).focusRequester(focus).leavesWithArrows(), placeholder = { Text("Kanal, film veya dizi") }, singleLine = true,
-            shape = CardShape, trailingIcon = { if (query.isNotEmpty()) BarButton(Icons.Rounded.Clear, "Temizle") { query = "" } })
+            query, { query = it }, Modifier.fillMaxWidth().padding(horizontal = 16.dp).focusRequester(focus).leavesWithArrows(), placeholder = { Text(tr("Kanal, film veya dizi")) }, singleLine = true,
+            shape = CardShape, trailingIcon = { if (query.isNotEmpty()) BarButton(Icons.Rounded.Clear, tr("Temizle")) { query = "" } })
         val found = results ?: return@Column
-        if (found.values.all { it.isEmpty() }) { Notice(Icons.Rounded.Search, "Sonuç yok", "“$query” hesaplarında bulunamadı."); return@Column }
+        if (found.values.all { it.isEmpty() }) { Notice(Icons.Rounded.Search, tr("Sonuç yok"), tr("“{1}” hesaplarında bulunamadı.", query)); return@Column }
         LazyColumn(contentPadding = PaddingValues(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            item("film") { PosterShelf("Filmler", found[MediaKind.Movie].orEmpty(), onOpen = navigator::open) }
-            item("dizi") { PosterShelf("Diziler", found[MediaKind.Series].orEmpty(), onOpen = navigator::open) }
+            item("film") { PosterShelf(tr("Filmler"), found[MediaKind.Movie].orEmpty(), onOpen = navigator::open) }
+            item("dizi") { PosterShelf(tr("Diziler"), found[MediaKind.Series].orEmpty(), onOpen = navigator::open) }
             val channels = found[MediaKind.Live].orEmpty()
-            if (channels.isNotEmpty()) item("kanal") { ShelfTitle("Kanallar") }
+            if (channels.isNotEmpty()) item("kanal") { ShelfTitle(tr("Kanallar")) }
             items(channels, key = { it.id }) { channel ->
                 Column(Modifier.padding(horizontal = 12.dp)) { ChannelRow(app, channel, false, favorites.any { it.id == channel.id }) { navigator.open(channel) } }
             }

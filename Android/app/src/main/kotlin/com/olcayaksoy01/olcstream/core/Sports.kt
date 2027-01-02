@@ -18,7 +18,7 @@ import kotlinx.serialization.json.JsonObject
 @Serializable
 data class SportsTeam(val id: String, val name: String, val badge: String? = null, val color: String? = null, val leagues: List<String> = emptyList())
 
-enum class SportsKind(val title: String) { Football("Futbol"), Basketball("Basketbol"), Motor("Motor sporları"), Tennis("Tenis") }
+enum class SportsKind(val title: String) { Football(tr("Futbol")), Basketball(tr("Basketbol")), Motor(tr("Motor sporları")), Tennis(tr("Tenis")) }
 
 data class SportsLeague(val id: String, val name: String, val group: String, val kind: SportsKind = SportsKind.Football) {
     /** Yarış ve teniste favori olacak takım yoktur. */
@@ -27,21 +27,21 @@ data class SportsLeague(val id: String, val name: String, val group: String, val
     companion object {
         private fun group(title: String, kind: SportsKind, vararg leagues: Pair<String, String>) = leagues.map { SportsLeague(it.first, it.second, title, kind) }
 
-        val all = group("Türkiye", SportsKind.Football, "4339" to "Süper Lig", "4960" to "Türkiye Kupası", "4676" to "1. Lig") +
-            group("Avrupa kupaları ve milli takımlar", SportsKind.Football, "4480" to "Şampiyonlar Ligi", "4481" to "Avrupa Ligi", "5071" to "Konferans Ligi", "4490" to "Uluslar Ligi", "4429" to "Dünya Kupası") +
-            group("Büyük ligler", SportsKind.Football, "4328" to "Premier Lig", "4335" to "La Liga", "4331" to "Bundesliga", "4332" to "Serie A", "4334" to "Ligue 1", "4482" to "İngiltere Federasyon Kupası", "4483" to "İspanya Kral Kupası") +
-            group("Diğer ligler", SportsKind.Football, "4337" to "Eredivisie", "4344" to "Portekiz Ligi", "4338" to "Belçika Ligi", "4330" to "İskoçya Ligi", "4336" to "Yunanistan Ligi", "4668" to "Suudi Arabistan Ligi",
-                "4351" to "Brezilya Ligi", "4406" to "Arjantin Ligi", "4346" to "MLS", "4329" to "Championship") +
-            group("Basketbol", SportsKind.Basketball, "4475" to "Basketbol Süper Ligi", "4546" to "EuroLeague", "4387" to "NBA") +
-            group("Motor sporları", SportsKind.Motor, "4370" to "Formula 1", "4407" to "MotoGP") +
-            group("Tenis", SportsKind.Tennis, "4464" to "ATP (erkekler)", "4517" to "WTA (kadınlar)")
+        val all = group(tr("Türkiye"), SportsKind.Football, "4339" to tr("Süper Lig"), "4960" to tr("Türkiye Kupası"), "4676" to "1. Lig") +
+            group(tr("Avrupa kupaları ve milli takımlar"), SportsKind.Football, "4480" to tr("Şampiyonlar Ligi"), "4481" to tr("Avrupa Ligi"), "5071" to tr("Konferans Ligi"), "4490" to tr("Uluslar Ligi"), "4429" to tr("Dünya Kupası")) +
+            group(tr("Büyük ligler"), SportsKind.Football, "4328" to tr("Premier Lig"), "4335" to "La Liga", "4331" to "Bundesliga", "4332" to "Serie A", "4334" to "Ligue 1", "4482" to tr("İngiltere Federasyon Kupası"), "4483" to tr("İspanya Kral Kupası")) +
+            group(tr("Diğer ligler"), SportsKind.Football, "4337" to "Eredivisie", "4344" to tr("Portekiz Ligi"), "4338" to tr("Belçika Ligi"), "4330" to tr("İskoçya Ligi"), "4336" to tr("Yunanistan Ligi"), "4668" to tr("Suudi Arabistan Ligi"),
+                "4351" to tr("Brezilya Ligi"), "4406" to tr("Arjantin Ligi"), "4346" to "MLS", "4329" to "Championship") +
+            group(tr("Basketbol"), SportsKind.Basketball, "4475" to tr("Basketbol Süper Ligi"), "4546" to "EuroLeague", "4387" to "NBA") +
+            group(tr("Motor sporları"), SportsKind.Motor, "4370" to "Formula 1", "4407" to "MotoGP") +
+            group(tr("Tenis"), SportsKind.Tennis, "4464" to tr("ATP (erkekler)"), "4517" to tr("WTA (kadınlar)"))
 
         val standard = listOf("4339", "4480", "4328", "4546")
         /** Tek dokunuşla seçilenler. */
         val presets = listOf(
-            "Hepsi" to all.map { it.id },
-            "Büyük ligler" to all.filter { it.group in setOf("Türkiye", "Avrupa kupaları ve milli takımlar", "Büyük ligler", "Basketbol") }.map { it.id },
-            "Yalnız Türkiye" to all.filter { it.group == "Türkiye" }.map { it.id } + "4475")
+            tr("Hepsi") to all.map { it.id },
+            tr("Büyük ligler") to all.filter { it.group in setOf(tr("Türkiye"), tr("Avrupa kupaları ve milli takımlar"), tr("Büyük ligler"), tr("Basketbol")) }.map { it.id },
+            tr("Yalnız Türkiye") to all.filter { it.group == tr("Türkiye") }.map { it.id } + "4475")
         fun known(id: String) = all.firstOrNull { it.id == id }
     }
 }
@@ -288,7 +288,7 @@ data class MatchCenter(
             return null
         }
 
-        suspend fun center(id: Int): MatchCenter = read(get("matches/$id").one() ?: throw SourceException("Maç bilgisi okunamadı.")) ?: throw SourceException("Maç bilgisi okunamadı.")
+        suspend fun center(id: Int): MatchCenter = read(get("matches/$id").one() ?: throw SourceException(tr("Maç bilgisi okunamadı."))) ?: throw SourceException(tr("Maç bilgisi okunamadı."))
 
         suspend fun standings(league: Int, season: Int): List<Pair<String, List<Row>>> = (get("standings", "leagueId" to league, "season" to season) as? JsonObject)?.get("groups").objects().map { group ->
             group.text("name").orEmpty() to group["standings"].objects().mapNotNull { row ->

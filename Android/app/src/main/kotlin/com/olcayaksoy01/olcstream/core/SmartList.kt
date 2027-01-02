@@ -17,7 +17,7 @@ data class SmartList(
     val firstYear: Int? = null, val lastYear: Int? = null, val onlyUltraHD: Boolean = false, /** Son kaç günde eklenenler. Sıfırsa eklenme gününe bakılmaz. */ val days: Int = 0,
     /** Adında geçmesi gereken söz. */ val word: String = "", val order: Order = Order.Newest,
 ) {
-    enum class Order(val title: String) { Newest("Yeni eklenen"), Rating("Puan"), Year("Yapım yılı"), Name("Ad") }
+    enum class Order(val turkish: String) { Newest("Yeni eklenen"), Rating("Puan"), Year("Yapım yılı"), Name("Ad"); val title get() = tr(turkish) }
 
     /** Kurallara uyanlar. Hesabın bildirmediği bilgi istenmişse o yapım listeye girmez. */
     fun items(catalog: Catalog, now: Long = System.currentTimeMillis() / 1000): List<MediaItem> {
@@ -51,9 +51,9 @@ data class SmartList(
             fun number(key: String) = record.text(key)?.toDoubleOrNull()
             return SmartList(
                 record.text("id") ?: return null, record.text("name") ?: return null, MediaKind.entries.firstOrNull { it.name.equals(record.text("kind"), true) } ?: return null, number("minimumRating") ?: 0.0,
-                (record["genres"] as? JsonArray).orEmpty().mapNotNull { value -> Genre.entries.firstOrNull { it.title == (value as? JsonPrimitive)?.contentOrNull } },
+                (record["genres"] as? JsonArray).orEmpty().mapNotNull { value -> Genre.entries.firstOrNull { it.turkish == (value as? JsonPrimitive)?.contentOrNull } },
                 number("firstYear")?.toInt(), number("lastYear")?.toInt(), record.text("onlyUltraHD") == "true", number("addedWithinDays")?.toInt() ?: 0, record.text("word").orEmpty(),
-                Order.entries.firstOrNull { it.title == record.text("order") } ?: Order.Newest)
+                Order.entries.firstOrNull { it.turkish == record.text("order") } ?: Order.Newest)
         }
     }
 }

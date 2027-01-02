@@ -63,7 +63,7 @@ class TitleGuide(private val fetcher: Fetcher = Http) {
         return info(match.id, kind)
     }
 
-    suspend fun info(id: String, kind: MediaKind): TitleInfo = fetcher.jsonObject("$BASE/meta/${type(kind)}/${id.encoded}.json").child("meta")?.let { read(it, kind) } ?: throw SourceException("Tanıtım bilgisi bulunamadı.")
+    suspend fun info(id: String, kind: MediaKind): TitleInfo = fetcher.jsonObject("$BASE/meta/${type(kind)}/${id.encoded}.json").child("meta")?.let { read(it, kind) } ?: throw SourceException(tr("Tanıtım bilgisi bulunamadı."))
 
     /** Dizinin yayın tarihi bilinen bölümleri. */
     suspend fun episodeDates(id: String): List<EpisodeDate> = fetcher.jsonObject("$BASE/meta/series/${id.encoded}.json").child("meta")?.get("videos").objects().mapNotNull { video ->
@@ -76,14 +76,14 @@ class TitleGuide(private val fetcher: Fetcher = Http) {
     private fun read(record: JsonObject, kind: MediaKind): TitleInfo? = TitleInfo(
         record.text("id") ?: return null, kind, record.text("name") ?: return null, (record.text("releaseInfo") ?: record.text("year"))?.take(4)?.toIntOrNull(), record.web("poster"), record.web("background"),
         record.text("imdbRating")?.toDoubleOrNull(), record.text("description"), Genre.all(record.list("genres").ifEmpty { record.list("genre") }.joinToString()).joinToString { it.title }.ifEmpty { null },
-        record.list("cast"), record.text("runtime")?.replace("min", "dk"), record.integer("moviedb_id")?.toInt(), record["trailers"].objects().firstOrNull()?.text("source"), directors = record.list("director"))
+        record.list("cast"), record.text("runtime")?.replace("min", tr("dk")), record.integer("moviedb_id")?.toInt(), record["trailers"].objects().firstOrNull()?.text("source"), directors = record.list("director"))
 
     private companion object {
         const val BASE = "https://v3-cinemeta.strem.io"
         /** Kataloğun kullandığı İngilizce adlar. */
         val names = mapOf(
             Genre.Horror to "Horror", Genre.Thriller to "Thriller", Genre.Action to "Action", Genre.Comedy to "Comedy", Genre.Drama to "Drama", Genre.Romance to "Romance", Genre.Family to "Family", Genre.Animation to "Animation",
-            Genre.Adventure to "Adventure", Genre.ScienceFiction to "Sci-Fi", Genre.Fantasy to "Fantasy", Genre.Crime to "Crime", Genre.Mystery to "Mystery", Genre.War to "War", Genre.Western to "Western", Genre.History to "History", Genre.Documentary to "Documentary")
+            Genre.Adventure to "Adventure", Genre.ScienceFiction to "Sci-Fi", Genre.Fantasy to "Fantasy", Genre.Crime to "Crime", Genre.Mystery to "Mystery", Genre.War to "War", Genre.Western to tr("Western"), Genre.History to "History", Genre.Documentary to "Documentary")
     }
 }
 
@@ -173,11 +173,11 @@ data class TitleShelf(val emoji: String, val title: String, val kind: MediaKind,
         fun all(hasKey: Boolean, year: Int): List<TitleShelf> = buildList {
             for (kind in listOf(MediaKind.Movie, MediaKind.Series)) {
                 val word = if (kind == MediaKind.Movie) "filmler" else "diziler"
-                add(TitleShelf("🔥", "Popüler $word", kind, Content.Popular))
+                add(TitleShelf("🔥", tr("Popüler {1}", word), kind, Content.Popular))
                 // Anahtarsız katalogdaki liste puana göre sıralı değildir.
-                add(TitleShelf("⭐️", if (hasKey) "En yüksek puanlı $word" else "Öne çıkan $word", kind, Content.TopRated))
-                add(TitleShelf("🎬", "Yeni çıkan $word", kind, Content.New(year)))
-                if (hasKey) add(TitleShelf("🇹🇷", "Yerli $word", kind, Content.Turkish))
+                add(TitleShelf("⭐️", if (hasKey) tr("En yüksek puanlı {1}", word) else tr("Öne çıkan {1}", word), kind, Content.TopRated))
+                add(TitleShelf("🎬", tr("Yeni çıkan {1}", word), kind, Content.New(year)))
+                if (hasKey) add(TitleShelf("🇹🇷", tr("Yerli {1}", word), kind, Content.Turkish))
             }
             for ((emoji, genre) in genres) if (hasKey || genre != Genre.Music) add(TitleShelf(emoji, genre.title, MediaKind.Movie, Content.Of(genre)))
             if (hasKey) for ((emoji, title, word) in topics) add(TitleShelf(emoji, title, MediaKind.Movie, Content.Topic(word)))
@@ -186,11 +186,11 @@ data class TitleShelf(val emoji: String, val title: String, val kind: MediaKind,
         private val genres = listOf("💥" to Genre.Action, "😂" to Genre.Comedy, "🎭" to Genre.Drama, "👻" to Genre.Horror, "🕵️" to Genre.Mystery, "❤️" to Genre.Romance, "🚀" to Genre.ScienceFiction, "🧙" to Genre.Fantasy, "😱" to Genre.Thriller,
             "🎨" to Genre.Animation, "👨‍👩‍👧" to Genre.Family, "🗺️" to Genre.Adventure, "🚔" to Genre.Crime, "⚔️" to Genre.War, "🤠" to Genre.Western, "🎥" to Genre.Documentary, "🎵" to Genre.Music, "📜" to Genre.History)
         private val topics = listOf(
-            Triple("🧟", "Zombi", "zombie"), Triple("🎯", "Gerçek hikâyeler", "based on true story"), Triple("👽", "Uzaylılar", "alien"), Triple("⏳", "Zaman yolculuğu", "time travel"), Triple("🌌", "Paralel evrenler", "parallel universe"),
-            Triple("🤖", "Yapay zekâ", "artificial intelligence (a.i.)"), Triple("💻", "Sanal gerçeklik", "virtual reality"), Triple("🌑", "Kıyamet sonrası", "post-apocalyptic future"), Triple("🦠", "Salgın", "pandemic"), Triple("🧛", "Vampir", "vampire"),
-            Triple("😈", "Şeytan", "demon"), Triple("🔮", "Lanet", "curse"), Triple("🧙‍♀️", "Cadılar", "witch"), Triple("👹", "Canavarlar", "monster"), Triple("🦸", "Süper kahramanlar", "superhero"), Triple("🏕️", "Hayatta kalma", "survival"),
-            Triple("🧠", "Hafıza kaybı", "amnesia"), Triple("🌋", "Doğal afetler", "natural disaster"), Triple("✈️", "Uçak kazaları", "airplane crash"), Triple("💰", "Soygun", "heist"), Triple("🕴️", "Mafya", "mafia"), Triple("🔪", "Seri katiller", "serial killer"),
-            Triple("🔒", "Hapishane", "prison"), Triple("🥷", "Suikastçılar", "assassin"), Triple("🕶️", "Casuslar", "spy"))
+            Triple("🧟", tr("Zombi"), "zombie"), Triple("🎯", tr("Gerçek hikâyeler"), "based on true story"), Triple("👽", tr("Uzaylılar"), "alien"), Triple("⏳", tr("Zaman yolculuğu"), "time travel"), Triple("🌌", tr("Paralel evrenler"), "parallel universe"),
+            Triple("🤖", tr("Yapay zekâ"), "artificial intelligence (a.i.)"), Triple("💻", tr("Sanal gerçeklik"), "virtual reality"), Triple("🌑", tr("Kıyamet sonrası"), "post-apocalyptic future"), Triple("🦠", tr("Salgın"), "pandemic"), Triple("🧛", tr("Vampir"), "vampire"),
+            Triple("😈", tr("Şeytan"), "demon"), Triple("🔮", tr("Lanet"), "curse"), Triple("🧙‍♀️", tr("Cadılar"), "witch"), Triple("👹", tr("Canavarlar"), "monster"), Triple("🦸", tr("Süper kahramanlar"), "superhero"), Triple("🏕️", tr("Hayatta kalma"), "survival"),
+            Triple("🧠", tr("Hafıza kaybı"), "amnesia"), Triple("🌋", tr("Doğal afetler"), "natural disaster"), Triple("✈️", tr("Uçak kazaları"), "airplane crash"), Triple("💰", tr("Soygun"), "heist"), Triple("🕴️", tr("Mafya"), "mafia"), Triple("🔪", tr("Seri katiller"), "serial killer"),
+            Triple("🔒", tr("Hapishane"), "prison"), Triple("🥷", tr("Suikastçılar"), "assassin"), Triple("🕶️", tr("Casuslar"), "spy"))
     }
 }
 
@@ -301,15 +301,15 @@ class ActorPhotos(private val fetcher: Fetcher = Http) {
 
 /** Ana sayfadaki satırlar. Kullanıcının eklediği kategoriler "Movie:kimlik" biçiminde saklanır. */
 enum class HomeRow(val title: String, /** Ayarlarda adının altında yazar. */ val note: String? = null, /** Başlangıçta kapalıdır. */ val isOptional: Boolean = note != null) {
-    Featured("Ne izlemeli?"), Platforms("Platformlar"), Continue("İzlemeye devam et"), Recents("Son izlenen kanallar"),
-    NewestMovies("Yeni eklenen filmler"), NewestSeries("Yeni eklenen diziler"), NewestEpisodes("Yeni eklenen bölümler"),
-    FavoriteChannels("Favori kanallar"), FavoriteMovies("Favori filmler"), FavoriteSeries("Favori diziler"),
-    Popular("Popüler", "Şu an çok izlenenlerden hesabında bulunanlar", false), MoviesOfToday("Bugünün popüler filmleri"), SeriesOfToday("Bugünün popüler dizileri"), Genres("Film türleri"),
+    Featured(tr("Ne izlemeli?")), Platforms(tr("Platformlar")), Continue(tr("İzlemeye devam et")), Recents(tr("Son izlenen kanallar")),
+    NewestMovies(tr("Yeni eklenen filmler")), NewestSeries(tr("Yeni eklenen diziler")), NewestEpisodes(tr("Yeni eklenen bölümler")),
+    FavoriteChannels(tr("Favori kanallar")), FavoriteMovies(tr("Favori filmler")), FavoriteSeries(tr("Favori diziler")),
+    Popular(tr("Popüler"), tr("Şu an çok izlenenlerden hesabında bulunanlar"), false), MoviesOfToday(tr("Bugünün popüler filmleri")), SeriesOfToday(tr("Bugünün popüler dizileri")), Genres(tr("Film türleri")),
     // Sonradan eklenenler, seçilene kadar kapalıdır.
-    SmartLists("Akıllı listeler", "Film ve Dizi'de kurduğun listeler"),
-    Wishes("Beklediklerin", "Gelince haber verilmesini istediğin film ve diziler"), Reminders("Hatırlatıcılar", "Kurduğun program hatırlatmaları"),
-    RecentRadio("Son dinlenen radyolar", "Dokununca çalmaya başlar. Hesabındaki radyolar burada görünmez."), FavoriteRadio("Favori radyolar", "Dokununca çalmaya başlar. Hesabındaki radyolar burada görünmez."),
-    AccountState("Hesap durumu", "Bitiş tarihi, kalan gün ve izleyen cihaz sayısı");
+    SmartLists(tr("Akıllı listeler"), tr("Film ve Dizi'de kurduğun listeler")),
+    Wishes(tr("Beklediklerin"), tr("Gelince haber verilmesini istediğin film ve diziler")), Reminders(tr("Hatırlatıcılar"), tr("Kurduğun program hatırlatmaları")),
+    RecentRadio(tr("Son dinlenen radyolar"), tr("Dokununca çalmaya başlar. Hesabındaki radyolar burada görünmez.")), FavoriteRadio(tr("Favori radyolar"), tr("Dokununca çalmaya başlar. Hesabındaki radyolar burada görünmez.")),
+    AccountState(tr("Hesap durumu"), tr("Bitiş tarihi, kalan gün ve izleyen cihaz sayısı"));
     companion object {
         private val phone = mapOf(
             "gorsel" to Featured, "platformSirasi" to Platforms, "devam" to Continue, "yeniFilm" to NewestMovies, "yeniDizi" to NewestSeries, "yeniBolum" to NewestEpisodes,

@@ -1,4 +1,8 @@
 package com.olcayaksoy01.olcstream.ui
+
+import com.olcayaksoy01.olcstream.core.AppLanguage
+
+import com.olcayaksoy01.olcstream.core.tr
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
@@ -118,9 +122,9 @@ fun SportsScreen(app: OlcStreamApp, navigator: Navigator) {
     // Kartlar ağırdır, televizyonda bölümler birer birer kurulur.
     val shown = growing(10, 2, isReturning = list.firstVisibleItemIndex > 0)
     Column(Modifier.fillMaxSize()) {
-        TopBar("Spor radarı", navigator::back) {
-            if (state.isLoading) Busy() else BarButton(Icons.Rounded.Refresh, "Yenile") { app.sports.refresh(isForced = true) }
-            BarButton(Icons.Rounded.Tune, "Spor ayarları") { navigator.open(Page.SportsSettings) }
+        TopBar(tr("Spor radarı"), navigator::back) {
+            if (state.isLoading) Busy() else BarButton(Icons.Rounded.Refresh, tr("Yenile")) { app.sports.refresh(isForced = true) }
+            BarButton(Icons.Rounded.Tune, tr("Spor ayarları")) { navigator.open(Page.SportsSettings) }
         }
         LazyColumn(state = list, contentPadding = PaddingValues(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             var count = 0
@@ -138,25 +142,25 @@ fun SportsScreen(app: OlcStreamApp, navigator: Navigator) {
             else if (state.teams.isEmpty()) part("sec") {
                 FramedCard(Modifier.padding(horizontal = 16.dp), onClick = { navigator.open(Page.SportsSettings) }, first = true) {
                     Icon(Icons.Rounded.SportsSoccer, null, Modifier.size(36.dp), MaterialTheme.colorScheme.primary)
-                    Column { Text("Favori takımını seç", fontWeight = FontWeight.Bold); Small("Sıradaki maçları ve son sonuçları burada görünür.") }
+                    Column { Text(tr("Favori takımını seç"), fontWeight = FontWeight.Bold); Small(tr("Sıradaki maçları ve son sonuçları burada görünür.")) }
                 }
             }
             part("takimlar") {
                 Column {
-                    ShelfTitle("Favori takımlar")
+                    ShelfTitle(tr("Favori takımlar"))
                     LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        item { TeamCircle("Takım ekle", { navigator.open(Page.SportsSettings) }) { Icon(Icons.Rounded.Add, null, tint = MaterialTheme.colorScheme.primary) } }
+                        item { TeamCircle(tr("Takım ekle"), { navigator.open(Page.SportsSettings) }) { Icon(Icons.Rounded.Add, null, tint = MaterialTheme.colorScheme.primary) } }
                         items(state.teams, { it.id }) { team -> TeamCircle(team.name, { navigator.open(Page.Matches(team = team)) }) { Badge(team.badge, 46) } }
                     }
                 }
             }
-            row("sonuc", "Son sonuçlar", lists.results) { match -> Tile(app, navigator, state, match, 176.dp) { SmallCard(state, match) } }
+            row("sonuc", tr("Son sonuçlar"), lists.results) { match -> Tile(app, navigator, state, match, 176.dp) { SmallCard(state, match) } }
             part("dal") {
                 Column {
-                    ShelfTitle("Spora göre göz at")
+                    ShelfTitle(tr("Spora göre göz at"))
                     LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        item { FilterChip(false, { navigator.open(Page.SportsSettings) }, { Text("Sporlar ve ligler") }, Modifier.tvFocus(ChipShape)) }
-                        item { FilterChip(kind == null, { kind = null }, { Text("Hepsi") }, Modifier.tvFocus(ChipShape)) }
+                        item { FilterChip(false, { navigator.open(Page.SportsSettings) }, { Text(tr("Sporlar ve ligler")) }, Modifier.tvFocus(ChipShape)) }
+                        item { FilterChip(kind == null, { kind = null }, { Text(tr("Hepsi")) }, Modifier.tvFocus(ChipShape)) }
                         items(kinds) { chip ->
                             Row(Modifier.tap(ChipShape) { kind = chip }.background(chip.color.copy(alpha = if (kind == chip) 1f else 0.45f), ChipShape).height(34.dp).padding(horizontal = 12.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
                                 Icon(chip.icon, null, Modifier.size(16.dp), Color.White)
@@ -166,14 +170,14 @@ fun SportsScreen(app: OlcStreamApp, navigator: Navigator) {
                     }
                 }
             }
-            row("simdi", "Şu an canlı", lists.playing) { match -> Tile(app, navigator, state, match, 250.dp, isLive = true) { BigCard(state, match) } }
-            row("bugun", "Bugün canlıda", lists.today) { match -> Tile(app, navigator, state, match, 230.dp) { TodayCard(match) } }
-            row("sonra", "Kaçırma", lists.later) { match -> Tile(app, navigator, state, match, 176.dp) { SmallCard(state, match) } }
-            if (lists.count > 0) part("hepsi") { CountRow("Diğer maçlar", lists.count, Modifier.padding(horizontal = 16.dp)) { navigator.open(Page.Matches()) } }
-            else if (state.matches.isEmpty()) part("bos") { Small(state.problem ?: if (state.isLoading) "Maçlar alınıyor" else "Seçtiğin liglerde yakında maç yok.", Modifier.padding(horizontal = 16.dp)) }
+            row("simdi", tr("Şu an canlı"), lists.playing) { match -> Tile(app, navigator, state, match, 250.dp, isLive = true) { BigCard(state, match) } }
+            row("bugun", tr("Bugün canlıda"), lists.today) { match -> Tile(app, navigator, state, match, 230.dp) { TodayCard(match) } }
+            row("sonra", tr("Kaçırma"), lists.later) { match -> Tile(app, navigator, state, match, 176.dp) { SmallCard(state, match) } }
+            if (lists.count > 0) part("hepsi") { CountRow(tr("Diğer maçlar"), lists.count, Modifier.padding(horizontal = 16.dp)) { navigator.open(Page.Matches()) } }
+            else if (state.matches.isEmpty()) part("bos") { Small(state.problem ?: if (state.isLoading) tr("Maçlar alınıyor") else tr("Seçtiğin liglerde yakında maç yok."), Modifier.padding(horizontal = 16.dp)) }
             part("lig") {
                 Column {
-                    ShelfTitle("Lige göre göz at")
+                    ShelfTitle(tr("Lige göre göz at"))
                     LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         items(state.leagues.mapNotNull(SportsLeague::known), { it.id }) { league ->
                             Row(Modifier.tap(CircleShape) { navigator.open(Page.Matches(league)) }.background(league.kind.color, CircleShape).height(40.dp).padding(horizontal = 14.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
@@ -185,7 +189,7 @@ fun SportsScreen(app: OlcStreamApp, navigator: Navigator) {
                 }
             }
             if (!isTv) part("takvim") { CalendarMatches(app, state.teams) }
-            part("kaynak") { Small("Maçlar TheSportsDB'den gelir, skor canlı değildir. Yayıncı bilgisi 2026-2027 sezonuna göredir.", Modifier.padding(horizontal = 16.dp)) }
+            part("kaynak") { Small(tr("Maçlar TheSportsDB'den gelir, skor canlı değildir. Yayıncı bilgisi 2026-2027 sezonuna göredir."), Modifier.padding(horizontal = 16.dp)) }
         }
     }
 }
@@ -202,17 +206,17 @@ private fun CalendarMatches(app: OlcStreamApp, teams: List<SportsTeam>) {
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { isAllowed = phone.isAllowed; isRefused = !isAllowed; visit++ }
     val matches by produceState(emptyList<PhoneCalendar.Entry>(), teams, isAllowed, visit) { value = if (isAllowed) phone.matches(teams) else emptyList() }
     Column {
-        ShelfTitle("Takvimindeki maçlar")
+        ShelfTitle(tr("Takvimindeki maçlar"))
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).background(MaterialTheme.colorScheme.surfaceContainer, MatchShape).padding(14.dp), Arrangement.spacedBy(12.dp)) {
             when {
-                isAllowed && matches.isEmpty() -> Small("Önümüzdeki iki ayda takviminde maç yok.")
+                isAllowed && matches.isEmpty() -> Small(tr("Önümüzdeki iki ayda takviminde maç yok."))
                 isAllowed -> for (match in matches.take(15)) Column {
                     Text(match.title, fontWeight = FontWeight.SemiBold)
                     val time = match.start?.atZone(ZoneId.systemDefault())?.format(DateTimeFormatter.ofPattern(" HH:mm")).orEmpty()
-                    Small(listOf(match.day.format(DateTimeFormatter.ofPattern("d MMMM EEEE", turkish)) + time, match.calendar).filter { it.isNotEmpty() }.joinToString(" · "))
+                    Small(listOf(match.day.format(DateTimeFormatter.ofPattern("d MMMM EEEE", AppLanguage.locale)) + time, match.calendar).filter { it.isNotEmpty() }.joinToString(" · "))
                 }
-                !isRefused -> OutlinedButton({ ask.launch(PhoneCalendar.PERMISSIONS) }) { Text("Telefonun takvimine izin ver") }
-                else -> OutlinedButton({ runCatching { context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}"))) } }) { Text("Takvim iznini aç") }
+                !isRefused -> OutlinedButton({ ask.launch(PhoneCalendar.PERMISSIONS) }) { Text(tr("Telefonun takvimine izin ver")) }
+                else -> OutlinedButton({ runCatching { context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}"))) } }) { Text(tr("Takvim iznini aç")) }
             }
         }
     }
@@ -228,20 +232,20 @@ private fun Tile(app: OlcStreamApp, navigator: Navigator, state: SportsState, ma
     Box(Modifier.tap(MatchShape, onClick = open)) { card() }
     val certain = state.certain(match)
     when {
-        match.state() == State.Finished || match.state() == State.Postponed -> if (match.broadcasters.isNotEmpty()) Small("Yayıncı: ${match.broadcasters.joinToString { it.name }}")
+        match.state() == State.Finished || match.state() == State.Postponed -> if (match.broadcasters.isNotEmpty()) Small(tr("Yayıncı: {1}", match.broadcasters.joinToString { it.name }))
         certain.isNotEmpty() && isLive -> {
             val accounts by app.library.accounts.collectAsStateWithLifecycle()
-            Text("${certain.size} kanal mevcut", color = Found, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            Text(tr("{1} kanal mevcut", certain.size), color = Found, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
             for (channel in certain.take(2)) ChannelLine(channel, listOfNotNull(channel.shownName, accounts.firstOrNull { it.id == channel.account }?.name).joinToString(" · "), true) { play(channel) }
         }
         certain.isNotEmpty() -> ChannelLine(certain[0], if (certain.size > 1) "${certain[0].name}  +${certain.size - 1}" else certain[0].name, true) { play(certain[0]) }
         else -> {
             val likely = state.likely[match.leagueId].orEmpty().size
-            if (likely > 0) Text("$likely olası kanal", color = Maybe, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            if (likely > 0) Text(tr("{1} olası kanal", likely), color = Maybe, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
             for (broadcaster in match.broadcasters) {
             val channel = state.first[broadcaster.name]
             val isDirect = channel != null && !broadcaster.hasManyChannels
-            ChannelLine(channel, "Olası: ${broadcaster.name}", isDirect) { if (isDirect) play(channel!!) else open() }
+            ChannelLine(channel, tr("Olası: {1}", broadcaster.name), isDirect) { if (isDirect) play(channel!!) else open() }
             }
         }
     }
@@ -252,7 +256,7 @@ private fun ChannelLine(channel: MediaItem?, text: String, plays: Boolean, onCli
     Modifier.fillMaxWidth().tap(LineShape, onClick = onClick).background(MaterialTheme.colorScheme.surfaceContainer, LineShape).height(38.dp).padding(horizontal = 8.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
     if (channel != null) ChannelLogo(channel.artwork, channel.shownName, 24.dp) else Icon(Icons.Rounded.Tv, null, Modifier.size(20.dp), MaterialTheme.colorScheme.onSurfaceVariant)
     Text(text, Modifier.weight(1f), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-    Icon(if (plays) Icons.Rounded.PlayArrow else Icons.AutoMirrored.Rounded.KeyboardArrowRight, if (plays) "Kanalı aç" else "Olası kanallar", Modifier.size(20.dp), MaterialTheme.colorScheme.primary)
+    Icon(if (plays) Icons.Rounded.PlayArrow else Icons.AutoMirrored.Rounded.KeyboardArrowRight, if (plays) tr("Kanalı aç") else tr("Olası kanallar"), Modifier.size(20.dp), MaterialTheme.colorScheme.primary)
 }
 
 @Composable
@@ -294,7 +298,7 @@ private fun TodayCard(match: SportsMatch) = Column(Modifier.fillMaxWidth().backg
         if (match.state() == State.Playing) Pill("CANLI", Live) else Pill(match.clockText())
     }
     Text(match.title, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, color = text)
-    Text(if (match.round in 1..99) "${match.league} · ${match.round}. hafta" else match.league, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Text(if (match.round in 1..99) tr("{1} · {2}. hafta", match.league, match.round) else match.league, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 @Composable
@@ -324,13 +328,13 @@ fun MatchesScreen(app: OlcStreamApp, navigator: Navigator, page: Page.Matches) {
         val all = when { page.team != null -> state.matches.filter { it.hasTeam(page.team.id) }; page.league != null -> state.matches.filter { it.leagueId == page.league.id }; else -> state.others }
         all.filter { it.state() != State.Finished } to (if (page == Page.Matches()) emptyList() else all.filter { it.state() == State.Finished }.reversed())
     }
-    SportsPageFrame(page.team?.name ?: page.league?.name ?: "Diğer maçlar", navigator) {
+    SportsPageFrame(page.team?.name ?: page.league?.name ?: tr("Diğer maçlar"), navigator) {
         page.team?.let { team ->
             val isFavorite = state.isFavorite(team.id)
             item("takim") {
                 FramedCard(onClick = { app.sports.toggle(team) }, first = true) {
                     Badge(team.badge, 46)
-                    Text(if (isFavorite) "Favorilerden çıkar" else "Favorilere ekle", Modifier.weight(1f))
+                    Text(if (isFavorite) tr("Favorilerden çıkar") else tr("Favorilere ekle"), Modifier.weight(1f))
                     Icon(if (isFavorite) Icons.Rounded.Star else Icons.Rounded.StarBorder, null, tint = MaterialTheme.colorScheme.primary)
                 }
             }
@@ -338,10 +342,10 @@ fun MatchesScreen(app: OlcStreamApp, navigator: Navigator, page: Page.Matches) {
         fun part(title: String, matches: List<SportsMatch>) {
             if (matches.isEmpty()) return
             item("b$title") { ListTitle(title) }
-            items(matches, { it.id }) { match -> MatchRow(match, state.certain(match).firstOrNull()?.name ?: match.broadcasters.joinToString { it.name }.ifEmpty { null }?.let { "Olası: $it" }) { navigator.open(Page.Match(match)) } }
+            items(matches, { it.id }) { match -> MatchRow(match, state.certain(match).firstOrNull()?.name ?: match.broadcasters.joinToString { it.name }.ifEmpty { null }?.let { tr("Olası: {1}", it) }) { navigator.open(Page.Match(match)) } }
         }
-        part("Sıradaki maçlar", next)
-        part("Sonuçlar", over)
-        if (next.isEmpty() && over.isEmpty()) item("bos") { Small(if (isLoading) "Maçlar alınıyor" else "Maç bulunamadı.") }
+        part(tr("Sıradaki maçlar"), next)
+        part(tr("Sonuçlar"), over)
+        if (next.isEmpty() && over.isEmpty()) item("bos") { Small(if (isLoading) tr("Maçlar alınıyor") else tr("Maç bulunamadı.")) }
     }
 }

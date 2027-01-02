@@ -1,4 +1,8 @@
 package com.olcayaksoy01.olcstream.ui
+
+import com.olcayaksoy01.olcstream.core.AppLanguage
+
+import com.olcayaksoy01.olcstream.core.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -55,7 +59,6 @@ import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-private val turkishLocale = Locale.forLanguageTag("tr")
 
 /** Ana sayfanın başlangıçta kapalı gelen satırları. İçeriği olmayan satır görünmez. */
 @Composable
@@ -131,7 +134,7 @@ fun PopularScreen(app: OlcStreamApp, navigator: Navigator) {
         TopBar(HomeRow.Popular.title, navigator::back)
         when {
             list == null -> Box(Modifier.fillMaxSize(), Alignment.Center) { CircularProgressIndicator() }
-            list.isEmpty() -> Box(Modifier.padding(16.dp)) { Hint("Popüler yapımlardan hesaplarında bulunan yok.") }
+            list.isEmpty() -> Box(Modifier.padding(16.dp)) { Hint(tr("Popüler yapımlardan hesaplarında bulunan yok.")) }
             else -> PosterGrid(list, navigator::open)
         }
     }
@@ -156,10 +159,10 @@ private fun ReminderShelf(app: OlcStreamApp, navigator: Navigator) {
             Column(
                 Modifier.width(210.dp).background(MaterialTheme.colorScheme.surfaceContainer, CardShape).tap(CardShape) { navigator.link = reminder.open }.padding(12.dp), Arrangement.spacedBy(4.dp)) {
                 // Haber, yayından iki dakika önce verilir.
-                Text(SimpleDateFormat("EEEE HH:mm", turkishLocale).format(Date((reminder.at + 120) * 1000)), fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
+                Text(SimpleDateFormat("EEEE HH:mm", AppLanguage.locale).format(Date((reminder.at + 120) * 1000)), fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
                 Text(reminder.title, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(reminder.text.removeSuffix(" kanalında başlıyor."), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text("Kaldır", Modifier.tap(ChipShape) { app.notifier.forget(reminder) }.padding(vertical = 4.dp), fontSize = 13.sp, color = MaterialTheme.colorScheme.primary)
+                Text(reminder.text.removeSuffix(tr(" kanalında başlıyor.")), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(tr("Kaldır"), Modifier.tap(ChipShape) { app.notifier.forget(reminder) }.padding(vertical = 4.dp), fontSize = 13.sp, color = MaterialTheme.colorScheme.primary)
             }
         }
     }
@@ -175,7 +178,7 @@ private fun StationShelf(app: OlcStreamApp, title: String, stations: List<RadioS
             Column(Modifier.width(104.dp).tap { if (isOn) app.radio.stop() else app.radio.play(station, queue = stations) }.padding(6.dp), Arrangement.spacedBy(6.dp), Alignment.CenterHorizontally) {
                 ChannelLogo(station.logo, station.name, 76.dp)
                 Text(station.name, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(if (isOn) "Çalıyor" else "", fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
+                Text(if (isOn) tr("Çalıyor") else "", fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
             }
         }
     }
@@ -197,9 +200,9 @@ fun accountStatus(app: OlcStreamApp, account: Account): Result<AccountStatus>? =
 val AccountStatus.daysLeft get() = expiresAt?.let { Math.floorDiv(it - System.currentTimeMillis() / 1000, 86_400L) }
 
 fun statusText(result: Result<AccountStatus>?): String {
-    if (result == null) return "Bakılıyor"
-    val days = (result.getOrNull() ?: return "Yanıt vermiyor").daysLeft
-    return if (days == null) "Süresiz" else if (days < 0) "Süresi doldu" else "$days gün kaldı"
+    if (result == null) return tr("Bakılıyor")
+    val days = (result.getOrNull() ?: return tr("Yanıt vermiyor")).daysLeft
+    return if (days == null) tr("Süresiz") else if (days < 0) tr("Süresi doldu") else tr("{1} gün kaldı", days)
 }
 
 /** `limit` sıfırsa bütün Xtream hesapları. */
@@ -227,8 +230,8 @@ private fun AccountShelf(app: OlcStreamApp, navigator: Navigator) {
                 Text(
                     statusText(result),
                     fontSize = 14.sp, color = if (isOver || (result != null && status == null)) colors.error else if (days != null && days < 7) Color(0xFFFF9500) else colors.onSurface)
-                Text(status?.expiresAt?.let { "Bitiş " + SimpleDateFormat("d MMM yyyy", turkishLocale).format(Date(it * 1000)) }.orEmpty(), fontSize = 12.sp, color = colors.onSurfaceVariant)
-                Text(status?.devices?.let { "İzleyen cihaz $it" }.orEmpty(), fontSize = 12.sp, color = colors.onSurfaceVariant)
+                Text(status?.expiresAt?.let { tr("Bitiş ") + SimpleDateFormat("d MMM yyyy", AppLanguage.locale).format(Date(it * 1000)) }.orEmpty(), fontSize = 12.sp, color = colors.onSurfaceVariant)
+                Text(status?.devices?.let { tr("İzleyen cihaz {1}", it) }.orEmpty(), fontSize = 12.sp, color = colors.onSurfaceVariant)
             }
         }
     }

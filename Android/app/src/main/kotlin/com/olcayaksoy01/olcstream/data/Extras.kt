@@ -1,4 +1,6 @@
 package com.olcayaksoy01.olcstream.data
+
+import com.olcayaksoy01.olcstream.core.tr
 import android.content.Context
 import com.olcayaksoy01.olcstream.core.ActorPhotos
 import com.olcayaksoy01.olcstream.core.HomeRow
@@ -222,7 +224,7 @@ class Extras(context: Context, private val library: Library) {
                         code.value = null
                         return@launch
                     }
-                    problem.value = "Kodun süresi doldu. Yeniden bağlan."
+                    problem.value = tr("Kodun süresi doldu. Yeniden bağlan.")
                 } catch (error: SourceException) { problem.value = error.message }
                 code.value = null
             }

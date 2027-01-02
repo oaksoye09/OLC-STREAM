@@ -25,7 +25,7 @@ data class Account(
     val type get() = AccountType.of(kind)
     val isXtream get() = playlist == null && kind == null
     val isAddon get() = type == AccountType.Addon
-    val typeTitle get() = type?.title ?: if (isXtream) "Xtream hesabı" else "M3U listesi"
+    val typeTitle get() = type?.title ?: if (isXtream) tr("Xtream hesabı") else tr("M3U listesi")
 
     /** Parolanın günlüklere düşmesini önler. */
     override fun toString() = "Account(gizli)"
@@ -45,7 +45,7 @@ data class Account(
         /** `http://` veya `https://` yazılmamışsa güvenli bağlantı varsayılır. */
         fun normalizedServer(address: String): String {
             val text = address.trim().let { if ("://" in it) it else "https://$it" }
-            val url = text.takeIf { ' ' !in it }?.toHttpUrlOrNull() ?: throw SourceException("Sunucu adresi geçersiz. Örnek: http://sunucu.com:8080")
+            val url = text.takeIf { ' ' !in it }?.toHttpUrlOrNull() ?: throw SourceException(tr("Sunucu adresi geçersiz. Örnek: http://sunucu.com:8080"))
             val path = url.encodedPath.removeSuffix("/player_api.php").removeSuffix("/get.php").removeSuffix("/xmltv.php").trimEnd('/')
             val hasPort = Regex("://[^/?#]*:\\d+").containsMatchIn(text)
             val host = if (':' in url.host) "[${url.host}]" else url.host

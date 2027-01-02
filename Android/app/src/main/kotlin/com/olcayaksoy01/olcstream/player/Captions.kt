@@ -1,5 +1,7 @@
 package com.olcayaksoy01.olcstream.player
 
+import com.olcayaksoy01.olcstream.core.tr
+
 import android.content.Context
 import android.speech.tts.TextToSpeech
 import com.olcayaksoy01.olcstream.core.Cue
@@ -45,10 +47,10 @@ class Captions(private val context: Context, private val scope: CoroutineScope, 
         mutableState.value = CaptionState(isLoading = true)
         work = scope.launch {
             val imdb = quietly { find(item) }?.id?.takeIf { it.startsWith("tt") }
-            if (imdb == null) { mutableState.value = CaptionState(message = "Bu içeriğin hangi film veya dizi olduğu bulunamadı."); return@launch }
+            if (imdb == null) { mutableState.value = CaptionState(message = tr("Bu içeriğin hangi film veya dizi olduğu bulunamadı.")); return@launch }
             try {
                 val found = directory.options(imdb, season, episode)
-                mutableState.update { it.copy(options = found, isLoading = false, message = if (found.isEmpty()) "Altyazı bulunamadı." else null) }
+                mutableState.update { it.copy(options = found, isLoading = false, message = if (found.isEmpty()) tr("Altyazı bulunamadı.") else null) }
                 found.firstOrNull { it.language == wanted }?.let { load(it) }
             } catch (error: SourceException) { mutableState.update { it.copy(isLoading = false, message = error.message) } }
         }
@@ -65,14 +67,14 @@ class Captions(private val context: Context, private val scope: CoroutineScope, 
     private suspend fun load(option: SubtitleOption) {
         mutableState.update { it.copy(selected = option, isLoading = true) }
         try { directory.load(option).let { cues -> mutableState.update { it.copy(cues = cues, isLoading = false) } } } catch (error: SourceException) {
-            mutableState.update { it.copy(selected = null, isLoading = false, message = "Altyazı indirilemedi. Başka birini dene.") }
+            mutableState.update { it.copy(selected = null, isLoading = false, message = tr("Altyazı indirilemedi. Başka birini dene.")) }
         }
     }
 
     fun load(name: String, data: ByteArray) {
         val cues = SubtitleFile.read(data)
         work?.cancel()
-        mutableState.update { if (cues.isEmpty()) it.copy(message = "Bu dosya okunamadı. SRT veya VTT seç.") else it.copy(selected = null, cues = cues, file = name, delay = 0, isLoading = false, message = null) }
+        mutableState.update { if (cues.isEmpty()) it.copy(message = tr("Bu dosya okunamadı. SRT veya VTT seç.")) else it.copy(selected = null, cues = cues, file = name, delay = 0, isLoading = false, message = null) }
     }
 
     fun setDelay(value: Long) = mutableState.update { it.copy(delay = value.coerceIn(-60_000, 60_000)) }

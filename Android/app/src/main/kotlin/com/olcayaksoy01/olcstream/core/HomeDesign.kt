@@ -2,11 +2,11 @@ package com.olcayaksoy01.olcstream.core
 
 /** Ana sayfanın görünümü. Satırların sırası ve gizlenenler hepsinde aynıdır. `phone`: iPhone yedeğindeki adı. */
 enum class HomeDesign(val phone: String, val title: String, val note: String) {
-    Standard("standart", "Standart", "Şimdiki görünüm"),
-    Cover("kapak", "Kapak", "Büyük afiş, sayfa onun renginde"),
-    Board("pano", "Pano", "Her raf renkli bir kutu"),
-    Pages("sayfa", "Sayfa", "Her sayfada tek raf, büyük büyük"),
-    Strip("serit", "Şerit", "İnce raflar, dokunduğun büyür");
+    Standard("standart", tr("Standart"), tr("Şimdiki görünüm")),
+    Cover("kapak", tr("Kapak"), tr("Büyük afiş, sayfa onun renginde")),
+    Board("pano", tr("Pano"), tr("Her raf renkli bir kutu")),
+    Pages("sayfa", tr("Sayfa"), tr("Her sayfada tek raf, büyük büyük")),
+    Strip("serit", tr("Şerit"), tr("İnce raflar, dokunduğun büyür"));
 
     /** Kapak, Sayfa ve Şerit hep koyu, Pano hep açık renktir. Boşsa temaya uyar. */
     val isDark: Boolean? get() = when (this) { Standard -> null; Board -> false; else -> true }

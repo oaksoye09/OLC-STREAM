@@ -1,4 +1,6 @@
 package com.olcayaksoy01.olcstream.ui
+
+import com.olcayaksoy01.olcstream.core.tr
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -97,33 +99,33 @@ private fun LazyListScope.note(text: String) = item("not$text") {
 fun DiscoverScreen(app: OlcStreamApp, navigator: Navigator) {
     val newFilms by app.library.newFilms.collectAsStateWithLifecycle()
     val chosen by app.library.apps.collectAsStateWithLifecycle()
-    val featured = remember { WebVideoList("Bugünün ücretsiz filmleri", app.free.featured().map { it.video }) }
+    val featured = remember { WebVideoList(tr("Bugünün ücretsiz filmleri"), app.free.featured().map { it.video }) }
     LaunchedEffect(Unit) { app.library.refreshFilms(app.free.films.mapTo(HashSet()) { it.id }) }
     fun open(place: DiscoverPlace) = navigator.open(Page.Discover(place))
     val channels = remember { (FreeContent.turkey + FreeContent.world).map { freeCard(it.address, it.name, it.address) } }
-    RowPage("Keşfet", null) {
-        item("kartlar") { FreeCards(app, CardSection.Discover, "Canlı kanallarda ne var?", channels) }
+    RowPage(tr("Keşfet"), null) {
+        item("kartlar") { FreeCards(app, CardSection.Discover, tr("Canlı kanallarda ne var?"), channels) }
         item("film") { Box(Modifier.bleed(16.dp)) { VideoShelf(featured, navigator, first = true) } }
-        if (newFilms.isNotEmpty()) item("yeni") { Box(Modifier.bleed(16.dp)) { VideoShelf(WebVideoList("Yeni eklenenler", newFilms.map { WebVideo(it.id, it.title) }), navigator) } }
-        title("Sana özel")
+        if (newFilms.isNotEmpty()) item("yeni") { Box(Modifier.bleed(16.dp)) { VideoShelf(WebVideoList(tr("Yeni eklenenler"), newFilms.map { WebVideo(it.id, it.title) }), navigator) } }
+        title(tr("Sana özel"))
         row(DiscoverPlace.Suggestions.title) { open(DiscoverPlace.Suggestions) }
-        row("İzleme istatistiklerim") { navigator.open(Page.Stats) }
-        row("Takip ettiklerim") { navigator.open(Page.Followed) }
-        row("Takvim") { navigator.open(Page.Calendar) }
-        row("Spor radarı") { navigator.open(Page.Sports) }
-        row("Hava durumu") { navigator.open(Page.Weather) }
-        row("TV rehberi") { navigator.open(Page.Guide) }
-        title("İzle")
+        row(tr("İzleme istatistiklerim")) { navigator.open(Page.Stats) }
+        row(tr("Takip ettiklerim")) { navigator.open(Page.Followed) }
+        row(tr("Takvim")) { navigator.open(Page.Calendar) }
+        row(tr("Spor radarı")) { navigator.open(Page.Sports) }
+        row(tr("Hava durumu")) { navigator.open(Page.Weather) }
+        row(tr("TV rehberi")) { navigator.open(Page.Guide) }
+        title(tr("İzle"))
         row(DiscoverPlace.Films.title, app.free.films.size) { open(DiscoverPlace.Films) }
         row(DiscoverPlace.Channels.title, FreeContent.turkey.size + FreeContent.world.size) { open(DiscoverPlace.Channels) }
         row(DiscoverPlace.Broadcasts.title) { open(DiscoverPlace.Broadcasts) }
         row(DiscoverPlace.Official.title, app.free.official.size) { open(DiscoverPlace.Official) }
-        title("Dinle ve gez")
-        row("Radyo") { navigator.open(Tab.Radio) }
+        title(tr("Dinle ve gez"))
+        row(tr("Radyo")) { navigator.open(Tab.Radio) }
         row(DiscoverPlace.Cameras.title) { open(DiscoverPlace.Cameras) }
-        title("Uygulamalarım")
+        title(tr("Uygulamalarım"))
         for (service in FreeContent.services) if (service.name in chosen) row(service.name) { navigator.open(Page.Site(service.name, service.address)) }
-        row(if (chosen.isEmpty()) "Netflix, Disney+, tabii gibi uygulamalarını seç" else "Düzenle") { open(DiscoverPlace.Apps) }
+        row(if (chosen.isEmpty()) tr("Netflix, Disney+, tabii gibi uygulamalarını seç") else tr("Düzenle")) { open(DiscoverPlace.Apps) }
     }
 }
 
@@ -139,33 +141,33 @@ fun DiscoverPageScreen(app: OlcStreamApp, navigator: Navigator, place: DiscoverP
         when (place) {
             DiscoverPlace.Films -> free.genres.forEachIndexed { index, (genre, films) -> row(genre, films.size, index == 0) { navigator.open(Page.Films(genre)) } }
             DiscoverPlace.Channels -> {
-                title("Türkiye")
+                title(tr("Türkiye"))
                 FreeContent.turkey.forEachIndexed { index, it -> row(it.name, first = index == 0) { app.playback.playFree(it.name, it.address) } }
-                title("Dünya")
+                title(tr("Dünya"))
                 for (channel in FreeContent.world) row(channel.name) { app.playback.playFree(channel.name, channel.address) }
-                title("Yalnızca kendi sitesinde")
+                title(tr("Yalnızca kendi sitesinde"))
                 for (site in FreeContent.onlyOnSite) item("site" + site.name) { CountRow(site.name, null) { navigator.open(Page.Site(site.name, site.address)) } }
-                note("Kanallar yayıncının kendi adresinden açılır. Hesap eklemen gerekmez. TRT'nin bazı kanalları yalnızca Türkiye'den açılır.")
+                note(tr("Kanallar yayıncının kendi adresinden açılır. Hesap eklemen gerekmez. TRT'nin bazı kanalları yalnızca Türkiye'den açılır."))
             }
             DiscoverPlace.Broadcasts -> {
                 free.broadcasts.forEachIndexed { index, it -> row(it.title, it.videos.size, index == 0) { navigator.open(Page.Videos(it)) } }
-                note("Yayınlar sahiplerinin kendi YouTube kanalından açılır.")
+                note(tr("Yayınlar sahiplerinin kendi YouTube kanalından açılır."))
             }
             DiscoverPlace.Official -> free.official.forEachIndexed { index, it -> row(it.name, first = index == 0) { navigator.open(Page.Official(it)) } }
             DiscoverPlace.Cameras -> {
                 item("kartlar") {
                     val cards = remember(own) { own.asSequence().flatMap { it.items }.take(12).toList() + free.provinces.flatMap { it.direct }.mapNotNull { camera -> camera.stream?.let { freeCard(camera.id, camera.name, it, camera.place, camera.picture) } } }
-                    FreeCards(app, CardSection.Camera, "Kameralarda ne var?", cards, navigator::open)
+                    FreeCards(app, CardSection.Camera, tr("Kameralarda ne var?"), cards, navigator::open)
                 }
-                if (own.isNotEmpty()) title("IPTV kameraları")
+                if (own.isNotEmpty()) title(tr("IPTV kameraları"))
                 for (section in own) item("iptv" + section.id) { CountRow(section.shownTitle, section.items.size) { navigator.open(Page.Shelf(MediaKind.Live, ShelfKind.Category, section.id, section.shownTitle)) } }
-                title("Türkiye, illere göre")
+                title(tr("Türkiye, illere göre"))
                 free.provinces.forEachIndexed { index, it -> row(it.name, it.count, index == 0) { navigator.open(Page.Province(it.name)) } }
-                title("Yurt dışı")
+                title(tr("Yurt dışı"))
                 for (region in CameraRegion.entries) row(region.title) { navigator.open(Page.Region(region)) }
-                title("Yurt dışı, YouTube'dan")
+                title(tr("Yurt dışı, YouTube'dan"))
                 for (list in free.abroad) item("yt" + list.title) { CountRow(list.title, list.videos.size) { navigator.open(Page.Videos(list)) } }
-                note("Ülke kameraları yol idarelerinin kendi adresindendir: Caltrans, DelDOT, Iowa DOT, data.gov.hk, Vegagerðin, NZ Transport Agency. Powered by TfL Open Data.")
+                note(tr("Ülke kameraları yol idarelerinin kendi adresindendir: Caltrans, DelDOT, Iowa DOT, data.gov.hk, Vegagerðin, NZ Transport Agency. Powered by TfL Open Data."))
             }
             DiscoverPlace.Apps -> {
                 items(FreeContent.services, key = { it.name }) { service ->
@@ -174,7 +176,7 @@ fun DiscoverPageScreen(app: OlcStreamApp, navigator: Navigator, place: DiscoverP
                         Switch(service.name in chosen, null)
                     }
                 }
-                note("Seçtiklerin Keşfet'te görünür. Platformun resmî sitesi açılır, hesabına orada giriş yaparsın. Korumalı videolar sitede oynamayabilir, o zaman platformun kendi uygulamasını kullan.")
+                note(tr("Seçtiklerin Keşfet'te görünür. Platformun resmî sitesi açılır, hesabına orada giriş yaparsın. Korumalı videolar sitede oynamayabilir, o zaman platformun kendi uygulamasını kullan."))
             }
             DiscoverPlace.Suggestions -> Unit
         }
@@ -238,7 +240,7 @@ private fun VideoGrid(videos: List<WebVideo>, note: (WebVideo) -> String? = { nu
 @Composable
 fun FreeFilmsScreen(app: OlcStreamApp, navigator: Navigator, genre: String) {
     val films = remember(genre) { app.free.genres.first { it.first == genre }.second }
-    val notes = remember(films) { films.associate { it.id to "${it.minutes} dk · ${it.owner}" } }
+    val notes = remember(films) { films.associate { it.id to tr("{1} dk · {2}", it.minutes, it.owner) } }
     val list = remember(films) { WebVideoList(genre, films.map { it.video }) }
     Column(Modifier.fillMaxSize()) {
         TopBar(genre, navigator::back)
@@ -253,7 +255,7 @@ fun VideoListScreen(app: OlcStreamApp, navigator: Navigator, list: WebVideoList)
     Column(Modifier.fillMaxSize()) {
         TopBar(list.title, navigator::back)
         if (list.videos.size > 12) OutlinedTextField(
-            query, { query = it }, Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 10.dp).leavesWithArrows(), label = { Text("Ara") }, singleLine = true, shape = CardShape)
+            query, { query = it }, Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 10.dp).leavesWithArrows(), label = { Text(tr("Ara")) }, singleLine = true, shape = CardShape)
         VideoGrid(shown) { navigator.video = it to list }
     }
 }
@@ -263,11 +265,11 @@ fun VideoListScreen(app: OlcStreamApp, navigator: Navigator, list: WebVideoList)
 fun OfficialChannelScreen(app: OlcStreamApp, navigator: Navigator, channel: OfficialChannel) {
     var recent by remember { mutableStateOf<WebVideoList?>(null) }
     LaunchedEffect(channel) {
-        try { recent = WebVideoList("Yeni videolar", FilmFeed().videos(channel.channel).map { WebVideo(it.id, it.title) }).takeIf { it.videos.isNotEmpty() } } catch (_: SourceException) {}
+        try { recent = WebVideoList(tr("Yeni videolar"), FilmFeed().videos(channel.channel).map { WebVideo(it.id, it.title) }).takeIf { it.videos.isNotEmpty() } } catch (_: SourceException) {}
     }
     val lists = listOfNotNull(app.free.films(channel), recent) + channel.lists
     RowPage(channel.name, navigator::back) {
-        if (lists.isEmpty()) item("bos") { Notice(Icons.Rounded.WifiOff, "Videolar alınamadı", "İnternet bağlantını kontrol edip yeniden dene.") }
+        if (lists.isEmpty()) item("bos") { Notice(Icons.Rounded.WifiOff, tr("Videolar alınamadı"), tr("İnternet bağlantını kontrol edip yeniden dene.")) }
         lists.forEachIndexed { index, list -> item("$index" + list.title) { CountRow(list.title, list.videos.size, first = index == 0) { navigator.open(Page.Videos(list)) } } }
     }
 }
@@ -298,7 +300,7 @@ fun ProvinceScreen(app: OlcStreamApp, navigator: Navigator, name: String) {
     val direct = province.direct.filter { checked[it.id] != false }
     val list = remember { WebVideoList(name, province.videos, true) }
     RowPage(name, navigator::back) {
-        if (direct.isEmpty() && list.videos.isEmpty()) item("bos") { Notice(Icons.Rounded.VideocamOff, "Şu an açık kamera yok", null) }
+        if (direct.isEmpty() && list.videos.isEmpty()) item("bos") { Notice(Icons.Rounded.VideocamOff, tr("Şu an açık kamera yok"), null) }
         items(direct, key = { it.id }) { camera -> TestedRow(camera, checked) { CameraRow(camera.copy(place = ""), camera === direct.first(), app, navigator) } }
         items(list.videos, key = { it.id }) { video ->
             FramedCard(onClick = { navigator.video = video to list }, first = direct.isEmpty() && video === list.videos.first()) {
@@ -322,10 +324,10 @@ fun RegionScreen(app: OlcStreamApp, navigator: Navigator, region: CameraRegion) 
     Column(Modifier.fillMaxSize()) {
         TopBar(region.title, navigator::back)
         when {
-            failure != null -> Notice(Icons.Rounded.WifiOff, "Kameralar alınamadı", failure, Modifier.fillMaxSize(), "Yeniden dene") { attempt++ }
+            failure != null -> Notice(Icons.Rounded.WifiOff, tr("Kameralar alınamadı"), failure, Modifier.fillMaxSize(), tr("Yeniden dene")) { attempt++ }
             cameras == null -> Box(Modifier.fillMaxSize(), Alignment.Center) { CircularProgressIndicator() }
             else -> LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                item("ara") { OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth().leavesWithArrows(), label = { Text("Semt veya yol ara") }, singleLine = true, shape = CardShape) }
+                item("ara") { OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth().leavesWithArrows(), label = { Text(tr("Semt veya yol ara")) }, singleLine = true, shape = CardShape) }
                 items(shown, key = { it.id }) { camera -> TestedRow(camera, checked) { CameraRow(camera, camera === shown.first(), app, navigator) } }
             }
         }
@@ -338,7 +340,7 @@ fun CameraPictureScreen(navigator: Navigator, camera: TrafficCamera) {
     var round by remember { mutableIntStateOf(0) }
     LaunchedEffect(Unit) { while (true) { delay(20_000); round++ } }
     Column(Modifier.fillMaxSize()) {
-        TopBar(camera.name, navigator::back) { BarButton(Icons.Rounded.Refresh, "Yenile") { round++ } }
+        TopBar(camera.name, navigator::back) { BarButton(Icons.Rounded.Refresh, tr("Yenile")) { round++ } }
         val address = camera.picture.orEmpty().let { it + (if ('?' in it) "&" else "?") + "t=$round" }
         // Yenisi gelene kadar önceki fotoğraf altta durur.
         Box(Modifier.fillMaxWidth().weight(1f).padding(16.dp)) {
@@ -361,17 +363,17 @@ private fun SuggestionsScreen(app: OlcStreamApp, navigator: Navigator) {
         all.without(watched).mixed().let { list -> list.asSequence().filter { it.artwork != null }.take(12).toList().ifEmpty { list.take(12) } }
     }
     Column(Modifier.fillMaxSize()) {
-        TopBar("Ne izlesem?", navigator::back)
+        TopBar(tr("Ne izlesem?"), navigator::back)
         Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            FilterChip(kind == MediaKind.Movie, { kind = MediaKind.Movie; genre = null }, { Text("Film") }, Modifier.tvFocus(ChipShape))
-            FilterChip(kind == MediaKind.Series, { kind = MediaKind.Series; genre = null }, { Text("Dizi") }, Modifier.tvFocus(ChipShape))
-            Button({ round++ }, Modifier.tvFocus(CardShape)) { Text("Başka öner") }
+            FilterChip(kind == MediaKind.Movie, { kind = MediaKind.Movie; genre = null }, { Text(tr("Film")) }, Modifier.tvFocus(ChipShape))
+            FilterChip(kind == MediaKind.Series, { kind = MediaKind.Series; genre = null }, { Text(tr("Dizi")) }, Modifier.tvFocus(ChipShape))
+            Button({ round++ }, Modifier.tvFocus(CardShape)) { Text(tr("Başka öner")) }
         }
         LazyRow(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            item("hepsi") { FilterChip(genre == null, { genre = null }, { Text("Hepsi") }, Modifier.tvFocus(ChipShape)) }
+            item("hepsi") { FilterChip(genre == null, { genre = null }, { Text(tr("Hepsi")) }, Modifier.tvFocus(ChipShape)) }
             items(catalog.genres, key = { it.id }) { FilterChip(genre == it.id, { genre = it.id }, { Text(it.title) }, Modifier.tvFocus(ChipShape)) }
         }
-        if (picks.isEmpty()) Notice(Icons.Rounded.Movie, "Öneri bulunamadı", "Bir IPTV hesabı ekle veya başka bir tür seç.", Modifier.fillMaxSize())
+        if (picks.isEmpty()) Notice(Icons.Rounded.Movie, tr("Öneri bulunamadı"), tr("Bir IPTV hesabı ekle veya başka bir tür seç."), Modifier.fillMaxSize())
         else LazyVerticalGrid(
             GridCells.Adaptive(104.dp), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {

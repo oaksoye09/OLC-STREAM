@@ -1,4 +1,8 @@
 package com.olcayaksoy01.olcstream.player
+
+import com.olcayaksoy01.olcstream.core.AppLanguage
+
+import com.olcayaksoy01.olcstream.core.tr
 import android.content.Context
 import com.olcayaksoy01.olcstream.isSmall
 import android.graphics.Typeface
@@ -221,7 +225,7 @@ class ExoEngine(private val context: Context, private val listener: Engine.Liste
             val format = group.getTrackFormat(track)
             Track("$index:$track", languageName(format.language) ?: format.label ?: "", group.isTrackSelected(track))
         }
-    }.mapIndexed { index, track -> if (track.label.isEmpty()) track.copy(label = "${index + 1}. seçenek") else track }
+    }.mapIndexed { index, track -> if (track.label.isEmpty()) track.copy(label = tr("{1}. seçenek", index + 1)) else track }
 
     override val audioTracks get() = tracks(C.TRACK_TYPE_AUDIO)
     override val textTracks get() = tracks(C.TRACK_TYPE_TEXT)
@@ -258,13 +262,11 @@ internal fun SubtitleStyle.typeface(): Typeface {
     return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) Typeface.create(base, weight.value, false) else Typeface.create(base, if (weight.value >= 600) Typeface.BOLD else Typeface.NORMAL)
 }
 
-private val turkish: Locale = Locale.forLanguageTag("tr")
-
 /** "tur" → "Türkçe". */
 internal fun languageName(code: String?): String? {
     if (code.isNullOrBlank() || code == "und") return null
-    return Locale.forLanguageTag(code).getDisplayLanguage(turkish).takeIf { it.isNotEmpty() && it != code }?.replaceFirstChar { it.titlecase(turkish) } ?: code
+    return Locale.forLanguageTag(code).getDisplayLanguage(AppLanguage.locale).takeIf { it.isNotEmpty() && it != code }?.replaceFirstChar { it.titlecase(AppLanguage.locale) } ?: code
 }
 
 /** "Türkçe" → "tr". Adı dil olmayan seçenekte boştur. */
-internal fun languageCode(name: String): String? = listOf("tr", "en", "de", "fr", "es", "it", "ru", "ar").firstOrNull { name.contains(Locale.forLanguageTag(it).getDisplayLanguage(turkish), ignoreCase = true) || name.contains(Locale.forLanguageTag(it).getDisplayLanguage(Locale.ENGLISH), ignoreCase = true) }
+internal fun languageCode(name: String): String? = listOf("tr", "en", "de", "fr", "es", "it", "ru", "ar").firstOrNull { code -> listOf(AppLanguage.locale, Locale.forLanguageTag("tr"), Locale.ENGLISH).any { name.contains(Locale.forLanguageTag(code).getDisplayLanguage(it), ignoreCase = true) } }

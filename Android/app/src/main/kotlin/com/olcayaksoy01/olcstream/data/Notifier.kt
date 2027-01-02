@@ -1,4 +1,6 @@
 package com.olcayaksoy01.olcstream.data
+
+import com.olcayaksoy01.olcstream.core.tr
 import android.Manifest
 import android.app.AlarmManager
 import android.app.Notification
@@ -126,7 +128,7 @@ class Notifier(private val app: OlcStreamApp) {
         if (!isAllowed) return
         val channel = if (reminder.isSilent) "sessiz" else "genel"
         if (Build.VERSION.SDK_INT >= 26) (app.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).createNotificationChannel(
-            NotificationChannel(channel, if (reminder.isSilent) "Gece bildirimleri (sessiz)" else "Bildirimler", if (reminder.isSilent) NotificationManager.IMPORTANCE_LOW else NotificationManager.IMPORTANCE_DEFAULT))
+            NotificationChannel(channel, if (reminder.isSilent) tr("Gece bildirimleri (sessiz)") else tr("Bildirimler"), if (reminder.isSilent) NotificationManager.IMPORTANCE_LOW else NotificationManager.IMPORTANCE_DEFAULT))
         val open = PendingIntent.getActivity(app, reminder.id.hashCode(), link(app, reminder.open), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val notification: Notification = NotificationCompat.Builder(app, channel).setSmallIcon(R.drawable.bildirim).setContentTitle(reminder.title).setContentText(reminder.text)
             .setStyle(NotificationCompat.BigTextStyle().bigText(reminder.text)).setContentIntent(open).setAutoCancel(true).build()
@@ -155,7 +157,7 @@ class Notifier(private val app: OlcStreamApp) {
 
     /** İki dakika önce haber verir. */
     fun toggle(channel: MediaItem, programme: Programme) = programmeId(channel, programme).let { id ->
-        plan(id) { old -> if (old.isNotEmpty() || programme.start <= now()) emptyList() else listOf(Reminder(id, programme.start - 120, programme.title, "${channel.name} kanalında başlıyor.", linkTo(channel))) }
+        plan(id) { old -> if (old.isNotEmpty() || programme.start <= now()) emptyList() else listOf(Reminder(id, programme.start - 120, programme.title, tr("{1} kanalında başlıyor.", channel.name), linkTo(channel))) }
     }
 
     fun toggle(match: SportsMatch) {
@@ -250,10 +252,10 @@ class Notifier(private val app: OlcStreamApp) {
     private suspend fun announce(kind: MediaKind) {
         val catalog = library.catalog(kind).value
         val newest = catalog.newest.firstOrNull()?.addedAt ?: 0
-        val word = if (kind == MediaKind.Movie) "film" else "dizi"
+        val word = if (kind == MediaKind.Movie) tr("film") else tr("dizi")
         val wishes = app.extras.wishes.value.filter { it.kind == kind }
         if (wishes.isNotEmpty()) for ((wish, item) in withContext(Dispatchers.Default) { wishes.mapNotNull { wish -> catalog.find(wish)?.let { wish to it } } }) {
-            send("geldi-${wish.id}", "${wish.name} geldi", "Beklediğin $word artık hesabında. Açmak için dokun.", item)
+            send("geldi-${wish.id}", tr("{1} geldi", wish.name), tr("Beklediğin {1} artık hesabında. Açmak için dokun.", word), item)
             app.extras.toggleWish(wish)
         }
         val key = "sonGorulen-${kind.name}"
@@ -272,8 +274,8 @@ class Notifier(private val app: OlcStreamApp) {
             // Tek bildirimde toplanır, sevilen türler başta yazar.
             val ordered = (liked.flatMap { it.second } + new).distinctBy { it.id }
             val count = if (new.size == catalog.newest.size) "${new.size}+" else "${new.size}"
-            send("yeni-filmler", if (new.size == 1) "Yeni film eklendi" else "$count yeni film eklendi", names(ordered), ordered[0])
-        } else for ((genre, items) in liked) send("yeni-${kind.name}-$genre", "$genre: ${items.size} yeni $word", names(items), items[0])
+            send("yeni-filmler", if (new.size == 1) tr("Yeni film eklendi") else tr("{1} yeni film eklendi", count), names(ordered), ordered[0])
+        } else for ((genre, items) in liked) send("yeni-${kind.name}-$genre", tr("{1}: {2} yeni {3}", genre, items.size, word), names(items), items[0])
     }
 
     /** Takip edilen diziler: favoriler, yarım kalanlar ve bölümü izlenmiş olanlar. */
@@ -306,7 +308,7 @@ class Notifier(private val app: OlcStreamApp) {
     /** iPhone yedeğindeki ayarlar. Bildirim izni burada ayrıca istenir, o yüzden kapalı gelir. */
     fun restore(settings: Map<String, Any?>) {
         val followed = (settings["takipEdilenler"] as? List<*>)?.filterIsInstance<String>().orEmpty()
-        val genres = (settings["bildirimTurleri"] as? List<*>)?.mapNotNull { title -> Genre.entries.firstOrNull { it.title == title } }.orEmpty()
+        val genres = (settings["bildirimTurleri"] as? List<*>)?.mapNotNull { title -> Genre.entries.firstOrNull { it.turkish == title } }.orEmpty()
         fun flag(key: String, old: Boolean) = settings[key] as? Boolean ?: old
         update {
             it.copy(films = flag("filmBildirimi", it.films), genres = it.genres + genres, episodes = flag("bolumBildirimi", it.episodes), rain = flag("yagmurBildirimi", it.rain), rainLead = Lead.of(settings["yagmurKacDakikaOnce"]) ?: it.rainLead,

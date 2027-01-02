@@ -1,5 +1,7 @@
 package com.olcayaksoy01.olcstream.data
 
+import com.olcayaksoy01.olcstream.core.tr
+
 import com.olcayaksoy01.olcstream.core.AppBackup
 import com.olcayaksoy01.olcstream.core.PhoneBackup
 import java.io.BufferedInputStream
@@ -49,15 +51,15 @@ class PhoneReceiver(private val onFile: (ByteArray) -> Unit) {
         }
         val isOurs = request.getOrNull(1)?.trim('/') == code
         // Adresteki sayıyı deneyerek bulmaya çalışana kapanır.
-        if (!isOurs) { if (request.getOrNull(1) != "/favicon.ico" && ++misses > 20) close(); return reply(socket, "404 Not Found", "Adres yanlış. Televizyondaki adresi olduğu gibi yaz.") }
+        if (!isOurs) { if (request.getOrNull(1) != "/favicon.ico" && ++misses > 20) close(); return reply(socket, "404 Not Found", tr("Adres yanlış. Televizyondaki adresi olduğu gibi yaz.")) }
         if (request[0] != "POST") return reply(socket, "200 OK", page, "text/html")
-        if (length !in 1..MAX) return reply(socket, "413 Payload Too Large", "Dosya boş ya da çok büyük.")
+        if (length !in 1..MAX) return reply(socket, "413 Payload Too Large", tr("Dosya boş ya da çok büyük."))
         val data = ByteArray(length)
         var read = 0
         while (read < length) { val count = input.read(data, read, length - read); if (count < 0) return; read += count }
-        if (!PhoneBackup.isBackup(data) && !AppBackup.isBackup(data)) return reply(socket, "400 Bad Request", "Bu dosya bir Olc Stream yedeği değil.")
+        if (!PhoneBackup.isBackup(data) && !AppBackup.isBackup(data)) return reply(socket, "400 Bad Request", tr("Bu dosya bir Olc Stream yedeği değil."))
         onFile(data)
-        reply(socket, "200 OK", "Yedek gönderildi. Şimdi öteki ekranda yedeğin parolasını yaz.")
+        reply(socket, "200 OK", tr("Yedek gönderildi. Şimdi öteki ekranda yedeğin parolasını yaz."))
     }
 
     private fun line(input: InputStream): String {

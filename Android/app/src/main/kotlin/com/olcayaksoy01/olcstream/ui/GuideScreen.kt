@@ -1,4 +1,6 @@
 package com.olcayaksoy01.olcstream.ui
+
+import com.olcayaksoy01.olcstream.core.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -48,7 +50,7 @@ fun GuideScreen(app: OlcStreamApp, navigator: Navigator) {
     val order by app.library.order.collectAsStateWithLifecycle()
     val sections = remember(catalog, favorites) {
         val own = favorites.filter { it.kind == MediaKind.Live }
-        (if (own.isEmpty()) emptyList() else listOf(Catalog.Section("favoriler", "Favoriler", own))) + catalog.liveSections.filter { it.id != LiveGroup.Radio.name }
+        (if (own.isEmpty()) emptyList() else listOf(Catalog.Section("favoriler", tr("Favoriler"), own))) + catalog.liveSections.filter { it.id != LiveGroup.Radio.name }
     }
     var chosen by rememberSaveable { mutableStateOf(navigator.liveSection) }
     val section = sections.firstOrNull { it.id == chosen } ?: sections.firstOrNull()
@@ -56,7 +58,7 @@ fun GuideScreen(app: OlcStreamApp, navigator: Navigator) {
     val reminders by app.notifier.reminders.collectAsStateWithLifecycle()
     val gate = rememberAlertGate(app)
     Column(Modifier.fillMaxSize()) {
-        TopBar("TV rehberi", navigator::back)
+        TopBar(tr("TV rehberi"), navigator::back)
         if (section == null) { EmptyLibrary(app, navigator, "kanal"); return@Column }
         LazyRow(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             items(sections, key = { it.id }) { FilterChip(it.id == section.id, { chosen = it.id }, { Text(it.shownTitle, maxLines = 1) }, Modifier.tvFocus(ChipShape)) }
@@ -81,7 +83,7 @@ private fun GuideRow(app: OlcStreamApp, channel: MediaItem, now: Long, first: Bo
         // Yayın akışı sonradan gelince liste kaymasın diye boyu sabittir.
         Box(Modifier.height(76.dp), Alignment.CenterStart) {
             if (left.isEmpty()) Text(
-                if (programmes == null) "Yükleniyor" else "Yayın akışı yok", Modifier.padding(horizontal = 20.dp), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (programmes == null) tr("Yükleniyor") else tr("Yayın akışı yok"), Modifier.padding(horizontal = 20.dp), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             else LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 items(left) { programme -> ProgrammeCell(programme, now, app.notifier.reminds(reminders, channel, programme), if (programme.start > now) ({ gate { app.notifier.toggle(channel, programme) } }) else onOpen) }
             }

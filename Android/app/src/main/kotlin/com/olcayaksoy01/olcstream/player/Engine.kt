@@ -1,10 +1,12 @@
 package com.olcayaksoy01.olcstream.player
 
+import com.olcayaksoy01.olcstream.core.tr
+
 import android.widget.FrameLayout
 import com.olcayaksoy01.olcstream.data.PlayOptions
 
 enum class PictureFit(val title: String) {
-    Fit("Otomatik"), Crop("Sığdır"), Stretch("Uzat"), Square("4:3"), Wide("16:9"), Cinema("21:9");
+    Fit(tr("Otomatik")), Crop(tr("Sığdır")), Stretch(tr("Uzat")), Square("4:3"), Wide("16:9"), Cinema("21:9");
 
     val next get() = entries[(ordinal + 1) % entries.size]
     /** Parmakları açıp kapatmak yalnızca ilk üçü arasında büyütüp küçültür. */

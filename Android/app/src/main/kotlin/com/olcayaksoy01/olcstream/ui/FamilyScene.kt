@@ -1,5 +1,7 @@
 package com.olcayaksoy01.olcstream.ui
 
+import com.olcayaksoy01.olcstream.core.tr
+
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
@@ -131,20 +133,21 @@ internal class FamilyScene(
     /** "Olc" sözcüğünün c harfi mor kutu içinde beyaz ay yıldızdır. */
     private fun Pen.name() {
         val before = width("Ol", 38.0)
-        var x = 200 - (before + 32 + width(" Stream", 38.0)) / 2
+        var x = 200 - (before + 33 + width(" Stream", 38.0)) / 2
         text("Ol", 38.0, WHITE, x, 565.0, false)
         x += before + 2.5
-        box(x, 555.0, 27.0, 27.0, 6.5, 0x9744F0)
-        val (middleX, middleY) = x + 13.5 to 568.5
-        oval(middleX, middleY, 10.0, 10.0, WHITE)
-        oval(middleX + 3.4, middleY, 8.1, 8.1, 0x9744F0)
+        // Kutunun üstü ve altı S harfininkiyle aynı hizadadır.
+        box(x, 551.0, 28.0, 28.0, 6.7, 0x9744F0)
+        val (middleX, middleY) = x + 14.0 to 565.0
+        oval(middleX, middleY, 10.4, 10.4, WHITE)
+        oval(middleX + 3.5, middleY, 8.4, 8.4, 0x9744F0)
         shape(WHITE, 1.0, *DoubleArray(20) { index ->
             val corner = index / 2
             val angle = -PI / 2 + corner * PI / 5
-            val distance = if (corner % 2 == 0) 5.0 else 1.91
-            if (index % 2 == 0) middleX + 4.4 + distance * cos(angle) else middleY + distance * sin(angle)
+            val distance = if (corner % 2 == 0) 5.2 else 1.99
+            if (index % 2 == 0) middleX + 4.6 + distance * cos(angle) else middleY + distance * sin(angle)
         })
-        text(" Stream", 38.0, WHITE, x + 29.5, 565.0, false)
+        text(" Stream", 38.0, WHITE, x + 30.5, 565.0, false)
     }
 
     private fun Pen.window(x: Double, hasSun: Boolean) {
@@ -331,7 +334,7 @@ internal class FamilyScene(
             val left = 120 + width
             val label = if (film.scenes.isEmpty()) 118.0 else 158.0
             box(left, label, 52.0, 13.0, 6.5, 0xE23B3B)
-            text("YENİ FİLM", 8.0, WHITE, left + 26, label + 6.5, true)
+            text(tr("YENİ FİLM"), 8.0, WHITE, left + 26, label + 6.5, true)
             paragraph(film.name, 12.0, left, label + 17, 291 - left, if (film.scenes.isEmpty()) 4 else 2)
         }
     }

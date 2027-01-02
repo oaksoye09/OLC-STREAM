@@ -1,5 +1,7 @@
 package com.olcayaksoy01.olcstream.data
 
+import com.olcayaksoy01.olcstream.core.tr
+
 import android.content.ComponentName
 import android.content.Intent
 import androidx.core.content.pm.ShortcutInfoCompat
@@ -14,14 +16,14 @@ import com.olcayaksoy01.olcstream.ui.isTelevision
 
 /** Uygulamanın simgesine basılı tutunca çıkabilen seçenekler. Kimlikler iPhone yedeğindekilerle aynıdır. */
 enum class IconMenu(val id: String, val title: String, private val icon: Int, internal val link: String? = null) {
-    Continue("devamEt", "İzlemeye devam et", R.mipmap.ikon_tema_perde), Newest("yeniEklenenler", "Yeni eklenenler", R.mipmap.ikon_tema_yildizlar, "yeni"),
-    Live("canli", "Canlı TV", R.mipmap.ikon_tema_retrotv, "sekme:Live"), Movies("filmler", "Filmler", R.mipmap.ikon_tema_misir, "sekme:Movie"),
-    Series("diziler", "Diziler", R.mipmap.ikon_tema_perde, "sekme:Series"), Radio("radyo", "Radyo", R.mipmap.ikon_tema_plak, "sekme:Radio"),
-    LastChannel("sonKanal", "Son kanal", R.mipmap.ikon_tema_retrotv), Calendar("takvim", "Takvim", R.mipmap.ikon_tema_gundogumu, "takvim"),
-    Library("kitaplik", "Kitaplık", R.mipmap.ikon_tema_inci, "kitaplik"), Favorites("favoriKanallar", "Favori kanallar", R.mipmap.ikon_tema_yildizlar),
-    Cameras("kameralar", "Kameralar", R.mipmap.ikon_tema_bogaz, "sekme:Cameras"), Suggestions("neIzlesem", "Ne izlesem?", R.mipmap.ikon_tema_neon, "oneri"),
-    Followed("takip", "Takip ettiklerim", R.mipmap.ikon_tema_ay, "takip"), Weather("hava", "Hava durumu", R.mipmap.ikon_tema_gunes, "hava"),
-    Radar("radar", "Hava radarı", R.mipmap.ikon_tema_yagmurmavisi, "radar"), Sports("spor", "Spor radarı", R.mipmap.ikon_tema_orman, "sekme:Sports");
+    Continue("devamEt", tr("İzlemeye devam et"), R.mipmap.ikon_tema_perde), Newest("yeniEklenenler", tr("Yeni eklenenler"), R.mipmap.ikon_tema_yildizlar, "yeni"),
+    Live("canli", tr("Canlı TV"), R.mipmap.ikon_tema_retrotv, "sekme:Live"), Movies("filmler", tr("Filmler"), R.mipmap.ikon_tema_misir, "sekme:Movie"),
+    Series("diziler", tr("Diziler"), R.mipmap.ikon_tema_perde, "sekme:Series"), Radio("radyo", tr("Radyo"), R.mipmap.ikon_tema_plak, "sekme:Radio"),
+    LastChannel("sonKanal", tr("Son kanal"), R.mipmap.ikon_tema_retrotv), Calendar("takvim", tr("Takvim"), R.mipmap.ikon_tema_gundogumu, "takvim"),
+    Library("kitaplik", tr("Kitaplık"), R.mipmap.ikon_tema_inci, "kitaplik"), Favorites("favoriKanallar", tr("Favori kanallar"), R.mipmap.ikon_tema_yildizlar),
+    Cameras("kameralar", tr("Kameralar"), R.mipmap.ikon_tema_bogaz, "sekme:Cameras"), Suggestions("neIzlesem", tr("Ne izlesem?"), R.mipmap.ikon_tema_neon, "oneri"),
+    Followed("takip", tr("Takip ettiklerim"), R.mipmap.ikon_tema_ay, "takip"), Weather("hava", tr("Hava durumu"), R.mipmap.ikon_tema_gunes, "hava"),
+    Radar("radar", tr("Hava radarı"), R.mipmap.ikon_tema_yagmurmavisi, "radar"), Sports("spor", tr("Spor radarı"), R.mipmap.ikon_tema_orman, "sekme:Sports");
 
     companion object {
         /** Android'in çoğu ana ekranı en çok dördünü gösterir. */

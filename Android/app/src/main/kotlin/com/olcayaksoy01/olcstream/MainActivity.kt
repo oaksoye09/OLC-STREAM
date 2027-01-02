@@ -1,4 +1,8 @@
 package com.olcayaksoy01.olcstream
+
+import com.olcayaksoy01.olcstream.core.tr
+
+import com.olcayaksoy01.olcstream.core.AppLanguage
 import android.app.PictureInPictureParams
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -66,8 +70,12 @@ class MainActivity : ComponentActivity() {
         // Ekran dönünce yerinde duran bellekteki sayfa bozulmaz.
         if (savedInstanceState != null && !wasOpened) navigator.restore(savedInstanceState.getString(TAB))
         if (savedInstanceState == null) intent.getStringExtra(Notifier.LINK)?.let { navigator.link = it }
+        // YouTube'dayken kapanmışsa kamera sayfasına dönülür, animasyon beklenmez.
+        val left = (application as OlcStreamApp).leftPlace?.takeIf { navigator.link == null && !wasOpened }
+        left?.let(navigator::openSaved)
+        if (com.olcayaksoy01.olcstream.data.Reset.wasDone(this)) android.widget.Toast.makeText(this, tr("Ayarlar ilk haline döndü."), android.widget.Toast.LENGTH_LONG).show()
         // Bildirimden gelen beklemez, cihazda animasyonlar kapalıysa da gösterilmez.
-        showsOpening = savedInstanceState == null && !wasOpened && navigator.link == null && app.library.look.value.opensWithFilm &&
+        showsOpening = left == null && savedInstanceState == null && !wasOpened && navigator.link == null && app.library.look.value.opensWithFilm &&
             android.provider.Settings.Global.getFloat(contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0
         wasOpened = true
         if (app.library.settings.value.isTv ?: isTelevision) lifecycleScope.launch { repeatOnLifecycle(Lifecycle.State.RESUMED) { watchIdle() } }
@@ -83,7 +91,10 @@ class MainActivity : ComponentActivity() {
             }
             OlcTheme(settings, look, isDark) {
                 // Kaydırılan her liste bunu sorar, yanıtı her seferinde sistemden sorulup bulunuyordu.
-                CompositionLocalProvider(LocalIsTv provides (settings.isTv ?: isTelevision), LocalBringIntoViewSpec provides LocalBringIntoViewSpec.current) {
+                // Arapça sağdan sola dizilir. Televizyonda kumandanın sağ ve sol tuşları şaşmasın diye yerleşim değişmez.
+                val isTv = settings.isTv ?: isTelevision
+                val direction = if (AppLanguage.current.isRightToLeft && !isTv) androidx.compose.ui.unit.LayoutDirection.Rtl else androidx.compose.ui.unit.LayoutDirection.Ltr
+                CompositionLocalProvider(androidx.compose.ui.platform.LocalLayoutDirection provides direction, LocalIsTv provides isTv, LocalBringIntoViewSpec provides LocalBringIntoViewSpec.current) {
                     Root(app, navigator, isInWindow, if (hasPictureInPicture) ::enterWindow else null)
                     if (showsOpening) OpeningScene(app) { showsOpening = false }
                 }

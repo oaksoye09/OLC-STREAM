@@ -1,5 +1,7 @@
 package com.olcayaksoy01.olcstream.data
 
+import com.olcayaksoy01.olcstream.core.tr
+
 import android.content.Context
 import com.olcayaksoy01.olcstream.core.GuideFile
 import com.olcayaksoy01.olcstream.core.Http
@@ -55,8 +57,8 @@ class OwnGuide(context: Context, private val library: Library) {
                         file.inputStream().use { GuideFile.read(it) }
                     }
                     guides[address] = guide
-                    notes.update { it + (address to "${guide.programmes.size} kanal adı") }
-                } catch (error: SourceException) { notes.update { it + (address to error.message.orEmpty()) } } catch (_: IOException) { notes.update { it + (address to "Yayın akışı okunamadı.") } }
+                    notes.update { it + (address to tr("{1} kanal adı", guide.programmes.size)) }
+                } catch (error: SourceException) { notes.update { it + (address to error.message.orEmpty()) } } catch (_: IOException) { notes.update { it + (address to tr("Yayın akışı okunamadı.")) } }
             }
         }
     }

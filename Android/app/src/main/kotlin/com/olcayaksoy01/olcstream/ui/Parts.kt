@@ -1,4 +1,6 @@
 package com.olcayaksoy01.olcstream.ui
+
+import com.olcayaksoy01.olcstream.core.tr
 import android.graphics.Bitmap
 import android.graphics.BitmapShader
 import android.graphics.Matrix
@@ -123,7 +125,7 @@ fun FramedCard(
 @Composable
 fun CountRow(title: String, count: Int?, modifier: Modifier = Modifier, first: Boolean = false, onClick: () -> Unit) {
     FramedCard(modifier, onClick = onClick, first = first) {
-        Text(title, Modifier.weight(1f), fontSize = 16.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Text(tr(title), Modifier.weight(1f), fontSize = 16.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
         if (count != null) Text("$count", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 15.sp)
         Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
@@ -172,7 +174,7 @@ fun ChannelLogo(url: String?, name: String, size: Dp = 46.dp) =
 /** Arkada iş sürüyor. Televizyonda durur: dönen halka zayıf işlemciye bütün ekranı sürekli yeniden çizdirir. */
 @Composable
 fun Busy() {
-    if (LocalIsTv.current) Icon(Icons.Rounded.HourglassTop, "Yenileniyor", Modifier.padding(12.dp).size(22.dp), MaterialTheme.colorScheme.onSurfaceVariant)
+    if (LocalIsTv.current) Icon(Icons.Rounded.HourglassTop, tr("Yenileniyor"), Modifier.padding(12.dp).size(22.dp), MaterialTheme.colorScheme.onSurfaceVariant)
     else CircularProgressIndicator(Modifier.padding(12.dp).size(22.dp), strokeWidth = 2.dp)
 }
 
@@ -207,7 +209,8 @@ fun ShelfTitle(title: String, onMore: (() -> Unit)? = null) {
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 16.dp).then(if (onMore != null) Modifier.tap(RoundedCornerShape(8.dp), onClick = onMore) else Modifier).padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically) {
-        Text(title, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+        // Hazır listelerin adı ("Kameralar") Türkçe saklanır, burada çevrilir.
+        Text(tr(title), fontSize = 19.sp, fontWeight = FontWeight.Bold)
         if (onMore != null) Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
@@ -262,8 +265,8 @@ fun TopBar(title: String, onBack: (() -> Unit)? = null, actions: @Composable Row
     Row(
         Modifier.fillMaxWidth().statusBarsPadding().heightIn(min = 56.dp).padding(start = if (onBack == null) 16.dp else 4.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically) {
-        if (onBack != null) BarButton(Icons.AutoMirrored.Rounded.ArrowBack, "Geri", onClick = onBack)
-        Text(title, Modifier.weight(1f).padding(vertical = 8.dp), fontSize = if (onBack == null) 26.sp else 19.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (onBack != null) BarButton(Icons.AutoMirrored.Rounded.ArrowBack, tr("Geri"), onClick = onBack)
+        Text(tr(title), Modifier.weight(1f).padding(vertical = 8.dp), fontSize = if (onBack == null) 26.sp else 19.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
         actions()
     }
     if (onBack == null) LocalUnderBar.current?.invoke()

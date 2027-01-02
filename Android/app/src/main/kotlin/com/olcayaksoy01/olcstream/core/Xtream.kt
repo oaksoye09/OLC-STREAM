@@ -41,11 +41,11 @@ class Xtream(private val account: Account, private val fetcher: Fetcher = Http) 
         val start = System.nanoTime()
         val root = fetch(account.api()) as? JsonObject
         val delay = (System.nanoTime() - start) / 1_000_000
-        if (root == null || "user_info" !in root) throw SourceException("Bu adreste Xtream sunucusu bulunamadı.")
+        if (root == null || "user_info" !in root) throw SourceException(tr("Bu adreste Xtream sunucusu bulunamadı."))
         val user = root["user_info"] as? JsonObject
-        if (user == null || user.integer("auth") != 1L) throw SourceException("Kullanıcı adı veya parola yanlış.")
+        if (user == null || user.integer("auth") != 1L) throw SourceException(tr("Kullanıcı adı veya parola yanlış."))
         val status = user.text("status")
-        if (status != null && status.lowercase() !in setOf("active", "trial")) throw SourceException("Hesap etkin değil ($status).")
+        if (status != null && status.lowercase() !in setOf("active", "trial")) throw SourceException(tr("Hesap etkin değil ({1}).", status))
         return AccountStatus(user.integer("exp_date"), user.integer("max_connections")?.toInt(), user.integer("active_cons")?.toInt(), delay)
     }
 
@@ -56,7 +56,7 @@ class Xtream(private val account: Account, private val fetcher: Fetcher = Http) 
             MediaKind.Series -> "get_series_categories" to "get_series"
         }
         val categories = fetch(account.api(categoryAction)).objects().mapNotNull { record ->
-            record.text("category_id")?.let { Category(it, record.text("category_name") ?: "Adsız kategori") }
+            record.text("category_id")?.let { Category(it, record.text("category_name") ?: tr("Adsız kategori")) }
         }
         val known = categories.mapTo(HashSet()) { it.id }
         fun items(read: ((JsonObject) -> Unit) -> Unit) = Packer(account.id).apply { read { record -> item(record, kind, known)?.let(::add) } }.packed()
@@ -84,7 +84,7 @@ class Xtream(private val account: Account, private val fetcher: Fetcher = Http) 
                 }
             } else lenientJson.decodeFromStream<JsonElement>(input).objects().forEach(use)
         } catch (_: SerializationException) {
-            throw SourceException("Sunucunun yanıtı anlaşılamadı.")
+            throw SourceException(tr("Sunucunun yanıtı anlaşılamadı."))
         }
     }
 
@@ -98,7 +98,7 @@ class Xtream(private val account: Account, private val fetcher: Fetcher = Http) 
             id = "${account.id}/${kind.name}-$id",
             account = account.id,
             kind = kind,
-            name = record.text("name") ?: "Adsız yayın",
+            name = record.text("name") ?: tr("Adsız yayın"),
             artwork = record.web("stream_icon") ?: record.web("cover"),
             category = category ?: UNCATEGORIZED,
             remoteId = id,
@@ -131,7 +131,7 @@ class Xtream(private val account: Account, private val fetcher: Fetcher = Http) 
                 val number = record.integer("episode_num")?.toInt() ?: (index + 1)
                 Episode(
                     id = record.integer("id")?.toInt() ?: return@mapIndexedNotNull null, season = season, number = number,
-                    title = record.text("title") ?: "$number. bölüm", extension = record.text("container_extension") ?: "mp4",
+                    title = record.text("title") ?: tr("{1}. bölüm", number), extension = record.text("container_extension") ?: "mp4",
                     duration = more?.text("duration"), plot = more?.text("plot") ?: more?.text("overview"),
                 )
             })
