@@ -9,6 +9,8 @@ enum LiveSettings {
     static let format = "yayinBicimi"
     static let lastCategory = "sonKategori"
     static let refreshHours = "yenilemeSaati"
+    /// "Elle": listeler kendiliğinden yenilenmez.
+    static let manualRefresh = -1
     static let buffer = "tamponSaniyesi"
     static let controlSeconds = "bilgiSuresi"
     static let floating = "kucukPencereKendiliginden"

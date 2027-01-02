@@ -285,13 +285,15 @@ struct LiveSettingsView: View {
 struct RefreshPicker: View {
     let title: String
     @Binding var hours: Int
+    var allowsManual = false
 
     var body: some View {
         Picker(title, selection: $hours) {
             Text("Her açılışta").tag(0)
             Text("Her saat").tag(1)
-            ForEach([2, 3, 6, 12], id: \.self) { Text("\($0) saatte bir").tag($0) }
+            ForEach([2, 3, 4, 6, 8, 12], id: \.self) { Text("\($0) saatte bir").tag($0) }
             Text("Günde bir").tag(24)
+            if allowsManual { Text("Elle").tag(LiveSettings.manualRefresh) }
         }
     }
 }
@@ -305,7 +307,7 @@ struct UpdateSection: View {
 
     var body: some View {
         Section {
-            RefreshPicker(title: "Listeleri yenile", hours: $hours)
+            RefreshPicker(title: "Listeleri yenile", hours: $hours, allowsManual: true)
             RefreshPicker(title: "Yayın akışını (EPG) yenile", hours: $guideHours)
             Button {
                 isUpdating = true
@@ -334,7 +336,7 @@ struct UpdateSection: View {
         } header: {
             Text("Güncelleme")
         } footer: {
-            Text("Uygulama tamamen kapanıp açıldığında listeler her zaman yenilenir. Her açılışta seçeneği, arkadan öne her gelişinde de yeniler. Yayın akışı kanal açılınca alınır ve seçtiğin süre boyunca saklanır. Şimdi güncelle ikisini de yeniler.")
+            Text("Her açılışta seçeneği, arkadan öne her gelişinde de yeniler. Elle seçersen listeler yalnızca Şimdi güncelle'ye basınca ya da listeyi aşağı çekince yenilenir. Yayın akışı kanal açılınca alınır ve seçtiğin süre boyunca saklanır. Şimdi güncelle ikisini de yeniler.")
         }
     }
 }

@@ -7,24 +7,25 @@ import SwiftUI
 struct HomeShortcuts: View {
     var body: some View {
         LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
-            ForEach(MediaKind.allCases, id: \.self) { kind in
-                box(kind.title, kind.symbol) { AppLinks.shared.requestedTab = kind }
-            }
-            box("Radyo", "radio") { AppLinks.shared.requestsRadio = true }
+            box(.live, 0x3B6FD6) { AppLinks.shared.requestedTab = .live }
+            box(.movie, 0xB98A2F) { AppLinks.shared.requestedTab = .movie }
+            box(.series, 0x8A3FC0) { AppLinks.shared.requestedTab = .series }
+            box(.sports, 0x4F9A4A) { AppLinks.shared.requestsSports = true }
+            box(.radio, 0xB5454F) { AppLinks.shared.requestsRadio = true }
+            box(.discover, 0x3C93A3) { AppLinks.shared.requestsDiscover = true }
         }
         .padding(.horizontal)
     }
 
-    private func box(_ title: String, _ symbol: String, action: @escaping @MainActor () -> Void) -> some View {
+    private func box(_ tab: MainTab, _ color: UInt32, action: @escaping @MainActor () -> Void) -> some View {
         Button(action: action) {
-            HStack(spacing: 10) {
-                Image(systemName: symbol).font(.title3).foregroundStyle(.tint)
-                Text(title).font(.headline).foregroundStyle(Color.primary).lineLimit(1)
-                Spacer(minLength: 0)
+            VStack(spacing: 8) {
+                Image(systemName: tab.symbol).font(.title)
+                Text(tab.title).font(.headline).lineLimit(1)
             }
-            .padding(.horizontal, 16)
-            .frame(minHeight: 64)
-            .background(Color(.secondarySystemBackground))
+            .foregroundStyle(.white)
+            .frame(maxWidth: .infinity, minHeight: 100)
+            .background(Color(uiColor: UIColor(rgb: color)).gradient)
             .cardShape(20)
         }
         .buttonStyle(.card)
