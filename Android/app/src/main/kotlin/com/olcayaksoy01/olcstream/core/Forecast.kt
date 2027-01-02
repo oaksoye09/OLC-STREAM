@@ -239,7 +239,7 @@ data class WeatherDetails(
                 zone = zone, providers = listOf(WeatherProvider.Foreca), rainRates = minutes.mapNotNull { it.number("precipRate") })
         }
 
-        fun windName(direction: Double) = listOf("Kuzey", "Kuzeydoğu", "Doğu", "Güneydoğu", "Güney", "Güneybatı", "Batı", "Kuzeybatı")[(direction / 45).whole().mod(8)]
+        fun compassPoint(direction: Double) = listOf("K", "KKD", "KD", "DKD", "D", "DGD", "GD", "GGD", "G", "GGB", "GB", "BGB", "B", "BKB", "KB", "KKB")[Math.floorMod((direction / 22.5).whole(), 16)]
         fun uvLevel(uv: Double) = when (uv.whole()) { in Int.MIN_VALUE..2 -> "Düşük"; in 3..5 -> "Orta"; in 6..7 -> "Yüksek"; in 8..10 -> "Çok yüksek"; else -> "Aşırı" }
         fun airLevel(value: Int) = when {
             value <= 20 -> "Çok iyi"

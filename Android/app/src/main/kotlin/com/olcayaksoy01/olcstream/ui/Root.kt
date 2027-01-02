@@ -238,7 +238,7 @@ private fun Content(app: OlcStreamApp, navigator: Navigator, holder: SaveableSta
             Page.Weather -> WeatherScreen(app, navigator)
             Page.WeatherPlaces -> WeatherPlacesScreen(app, navigator)
             Page.WeatherSettings -> WeatherSettingsScreen(app, navigator)
-            Page.WeatherChart -> WeatherChartScreen(app, navigator)
+            is Page.WeatherChart -> WeatherChartScreen(app, navigator, page.measure)
             Page.Climate -> ClimateScreen(app, navigator)
             Page.Moon -> MoonScreen(app, navigator)
             Page.Radar -> RadarScreen(app, navigator)

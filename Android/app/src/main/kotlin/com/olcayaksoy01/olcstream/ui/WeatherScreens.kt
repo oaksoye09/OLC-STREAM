@@ -65,6 +65,8 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -93,6 +95,7 @@ import com.olcayaksoy01.olcstream.core.WeatherPlace
 import com.olcayaksoy01.olcstream.core.WeatherProvider
 import com.olcayaksoy01.olcstream.core.now
 import com.olcayaksoy01.olcstream.core.quietly
+import com.olcayaksoy01.olcstream.core.sky
 import com.olcayaksoy01.olcstream.core.whole
 import com.olcayaksoy01.olcstream.data.HourExtra
 import com.olcayaksoy01.olcstream.data.WeatherState
@@ -102,10 +105,13 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.asinh
+import kotlin.math.cos
 import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.pow
+import kotlin.math.sin
 import kotlin.math.tan
 import kotlinx.coroutines.delay
 
@@ -158,7 +164,8 @@ fun WeatherScreen(app: OlcStreamApp, navigator: Navigator) {
     LaunchedEffect(Unit) { app.weather.refresh() }
     val weather = state.weather
     val details = state.details
-    WeatherPage(state.city ?: "Hava", navigator::back, {
+    val sky = remember(weather, state.spot, now() / 300) { weather?.sky(state.spot).orEmpty() }
+    WeatherSky(sky) { WeatherPage("Hava", navigator::back, {
         if (weather != null) BarButton(Icons.Rounded.Share, "Paylaş") {
             val text = "${state.city ?: "Hava"}: ${weather.temperatureText} ${weather.summary}" + (details?.days?.firstOrNull()?.let { ", en yüksek ${it.high.whole()}°, en düşük ${it.low.whole()}°" } ?: "")
             context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), null))
@@ -191,32 +198,40 @@ fun WeatherScreen(app: OlcStreamApp, navigator: Navigator) {
         }
         if (details.isRainNear) item("yagmur") { RainCard(details.rainRates) }
         item("saatlik") { Hourly(details, state) }
-        item("grafik") { CountRow("Saatlik çizgiler", null) { navigator.open(Page.WeatherChart) } }
         item("gunler") { Days(details, state.feels) }
-        item("kartlar") { Cards(details, state) }
+        item("ruzgar") { Column { WindCard(details) { navigator.open(Page.WeatherChart("Rüzgâr")) } } }
+        item("ay") { Column { MoonCard(details, state.spot) { navigator.open(Page.Moon) } } }
+        item("gunes") { Column { SunCard(details, state.spot) } }
+        item("kartlar") { Cards(details) { navigator.open(Page.WeatherChart(it)) } }
         item("deniz") { state.spot?.let { TideCard(it, zone) } }
         item("radar") { CountRow("Hava radarı", null) { navigator.open(Page.Radar) } }
         item("iklim") { CountRow("Aylık ortalamalar", null) { navigator.open(Page.Climate) } }
-        item("ay") { CountRow("Ay takvimi", null) { navigator.open(Page.Moon) } }
         item("kasirga") { Storms() }
         item("ayar") { CountRow("Hava ayarları", null) { navigator.open(Page.WeatherSettings) } }
         item("kaynak") {
             Small("Kaynak: ${WeatherProvider.names(details.providers)}." + (state.station?.let { " Derece, ${it.distance} km uzaktaki ${it.name} ölçümüne göre düzeltildi." } ?: ""))
         }
-    }
+    } }
 }
 
 @Composable
-private fun Now(state: WeatherState) = Column(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+private fun Now(state: WeatherState) = Column(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
     val weather = state.weather ?: return@Column
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(weather.symbol, fontSize = 56.sp)
-        Text(state.temperatureText.orEmpty(), fontSize = 68.sp, fontWeight = FontWeight.Light)
-    }
-    Text(weather.summary, fontSize = 20.sp, fontWeight = FontWeight.Medium)
+    Text(state.city ?: "Bulunduğun yer", fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
+    Text(state.temperatureText.orEmpty(), fontSize = 88.sp, lineHeight = 96.sp, fontWeight = FontWeight.Bold)
+    Text(weather.summary, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
     val details = state.details ?: return@Column
-    val today = details.days.firstOrNull()
-    Small(listOfNotNull(today?.let { "En yüksek ${it.high.whole()}°, en düşük ${it.low.whole()}°" }, if (state.feels) "Gerçek ${weather.temperatureText}" else details.feelsLike?.let { "Hissedilen ${it.whole()}°" }).joinToString(" · "))
+    (if (state.feels) "Gerçek ${weather.temperatureText}" else details.feelsLike?.let { "Hissedilen ${it.whole()}°" })?.let { Text(it, fontSize = 15.sp) }
+    details.days.firstOrNull()?.let { Text("En yüksek ${it.high.whole()}° · En düşük ${it.low.whole()}°", fontSize = 15.sp) }
+    // Nem, rüzgâr, hava kalitesi ve UV, tek bakışta.
+    val facts = listOfNotNull(details.humidity?.let { "Nem" to "%$it" }, details.wind?.let { "Rüzgâr" to "${it.whole()} km/sa" }, details.airQuality?.let { "Hava" to "$it" }, details.uv?.let { "UV" to "${it.whole()}" })
+    Box(Modifier.padding(top = 14.dp, bottom = 10.dp).fillMaxWidth().height(1.5.dp).background(Color.White.copy(alpha = 0.35f)))
+    Row(Modifier.fillMaxWidth()) {
+        for ((name, value) in facts) Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(name, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+            Text(value, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        }
+    }
 }
 
 @Composable
@@ -350,41 +365,146 @@ private const val DAY_LINES = 84
 private val DayShape = RoundedCornerShape(12.dp)
 private val shortDay = DateTimeFormatter.ofPattern("EEE", turkish)
 
-@OptIn(ExperimentalLayoutApi::class)
+/** Rüzgârın geldiği yönü yuvarlak uç, gittiği yönü ok gösterir. */
 @Composable
-private fun Cards(details: WeatherDetails, state: WeatherState) = Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-    ListTitle("Ayrıntılar")
+private fun WindCard(details: WeatherDetails, onClick: () -> Unit) {
+    val wind = details.wind ?: return
+    val direction = details.direction
+    ListTitle("Rüzgâr")
+    FactCard(onClick, {
+        Fact("Rüzgâr", "${wind.whole()} km/sa", isLast = details.gust == null && direction == null)
+        details.gust?.let { Fact("Ani rüzgâr", "${it.whole()} km/sa", isLast = direction == null) }
+        if (direction != null) Fact("Yön", "${direction.whole()}° ${WeatherDetails.compassPoint(direction)}", isLast = true)
+    }) {
+        if (direction != null) Box(Modifier.size(136.dp), Alignment.Center) {
+            Canvas(Modifier.matchParentSize()) {
+                for (step in 0 until 120) {
+                    val degrees = step * 3.0
+                    // Harflerin yeri boş kalır.
+                    if (abs(degrees % 90 - 45) > 34) continue
+                    val isStrong = step % 10 == 0
+                    val turn = degrees * PI / 180
+                    fun point(inset: Float) = (size.width / 2 - inset.dp.toPx()).let { Offset(center.x + (sin(turn) * it).toFloat(), center.y - (cos(turn) * it).toFloat()) }
+                    drawLine(Color.White.copy(alpha = if (isStrong) 0.55f else 0.25f), point(2f), point(13f), (if (isStrong) 1.5f else 1f).dp.toPx())
+                }
+                rotate(direction.toFloat()) {
+                    val middle = center.x
+                    val bottom = size.height
+                    drawCircle(Color.White, 6.dp.toPx(), Offset(middle, 6.dp.toPx()))
+                    drawLine(Color.White, Offset(middle, 12.dp.toPx()), Offset(middle, 32.dp.toPx()), 2.5.dp.toPx())
+                    drawLine(Color.White, Offset(middle, bottom - 30.dp.toPx()), Offset(middle, bottom - 11.dp.toPx()), 2.5.dp.toPx())
+                    drawPath(Path().apply { moveTo(middle - 7.dp.toPx(), bottom - 12.dp.toPx()); lineTo(middle + 7.dp.toPx(), bottom - 12.dp.toPx()); lineTo(middle, bottom); close() }, Color.White)
+                }
+            }
+            for ((letter, place) in listOf("K" to Alignment.TopCenter, "D" to Alignment.CenterEnd, "G" to Alignment.BottomCenter, "B" to Alignment.CenterStart))
+                Text(letter, Modifier.align(place), fontSize = 12.sp, lineHeight = 14.sp, fontWeight = FontWeight.Bold, color = Color.White.copy(alpha = 0.72f))
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text("${wind.whole()}", fontSize = 22.sp, lineHeight = 24.sp, fontWeight = FontWeight.Bold)
+                Text("km/sa", fontSize = 12.sp, lineHeight = 14.sp)
+            }
+        }
+    }
+}
+
+@Composable
+private fun MoonCard(details: WeatherDetails, spot: Pair<Double, Double>?, onClick: () -> Unit) {
+    val time = now()
+    val zone = details.zone
+    // Bugün doğuyorsa doğduğu, yoksa yarın doğacağı an.
+    val rise = remember(spot, time / 3600) {
+        spot?.let { (latitude, longitude) -> LocalDate.now(zone).let { day -> MoonSky.moonCrossings(day, zone, latitude, longitude).rise ?: MoonSky.moonCrossings(day.plusDays(1), zone, latitude, longitude).rise } }
+    }
+    val days = remember(time / 3600) { ((MoonSky.next(180.0, time) - time) / 86_400.0).whole() }
+    ListTitle("Ay")
+    FactCard(onClick, {
+        Text(MoonPhase.at(time).title, Modifier.padding(bottom = 4.dp), fontWeight = FontWeight.SemiBold)
+        Fact("Aydınlık", "%${MoonSky.light(time)}")
+        if (rise != null) Fact("Doğuşu", rise.clock(zone))
+        Fact("Dolunay", if (days == 0) "Bugün" else "$days gün sonra", isLast = true)
+    }) { MoonPicture(time, spot, Modifier.size(128.dp)) }
+}
+
+/** Güneşin gün boyunca ufka göre yolu ve şimdiki yeri. */
+@Composable
+private fun SunCard(details: WeatherDetails, spot: Pair<Double, Double>?) {
+    val day = details.days.firstOrNull() ?: return
+    val sunrise = day.sunrise ?: return
+    val sunset = day.sunset ?: return
+    if (sunrise >= sunset) return
     val zone = details.zone
     val time = now()
-    val today = details.days.firstOrNull()
-    val spot = state.spot ?: (41.0 to 29.0)
-    val moon = remember(spot, time / 3600) { MoonSky.moonCrossings(LocalDate.now(zone), zone, spot.first, spot.second) }
-    val light = remember(spot, time / 3600) { MoonSky.sunCrossings(LocalDate.now(zone), zone, spot.first, spot.second, -6.0) }
+    val start = LocalDate.now(zone).atStartOfDay(zone).toEpochSecond()
+    val light = remember(spot, time / 3600) { spot?.let { MoonSky.sunCrossings(LocalDate.now(zone), zone, it.first, it.second, -6.0) } }
+    ListTitle("Güneş")
+    Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer, CardShape).tap(CardShape) {}.padding(14.dp), Arrangement.spacedBy(10.dp)) {
+        Canvas(Modifier.fillMaxWidth().height(90.dp)) {
+            val noon = (sunrise + sunset) / 2.0 - start
+            fun point(seconds: Double) = Offset((seconds / 86_400 * size.width).toFloat(), (8.dp.toPx() + (1 - cos((seconds - noon) / 86_400 * 2 * PI)) / 2 * (size.height - 16.dp.toPx())).toFloat())
+            val path = Path().apply { point(0.0).let { moveTo(it.x, it.y) }; for (step in 1..96) point(step / 96.0 * 86_400).let { lineTo(it.x, it.y) } }
+            val horizon = point((sunrise - start).toDouble()).y
+            clipRect(bottom = horizon) { drawPath(path, SunColor, style = Stroke(3.dp.toPx())) }
+            clipRect(top = horizon) { drawPath(path, Color.White.copy(alpha = 0.3f), style = Stroke(3.dp.toPx())) }
+            drawLine(Color.White.copy(alpha = 0.4f), Offset(0f, horizon), Offset(size.width, horizon), 1.dp.toPx())
+            drawCircle(if (time in sunrise..sunset) SunColor else Color(0xFFB8BCC4), 7.dp.toPx(), point((time - start).coerceIn(0, 86_400).toDouble()))
+        }
+        val minutes = (sunset - sunrise) / 60
+        Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) { Text("↑ ${sunrise.clock(zone)}", fontSize = 15.sp); Small("${minutes / 60} sa ${minutes % 60} dk gündüz"); Text("↓ ${sunset.clock(zone)}", fontSize = 15.sp) }
+        if (light != null) Column {
+            light.rise?.let { Fact("İlk ışıklar", it.clock(zone), isLast = light.set == null) }
+            light.set?.let { Fact("Son ışıklar", it.clock(zone), isLast = true) }
+        }
+    }
+}
+
+private val SunColor = Color(0xFFFFA726)
+
+/** Solda bilgi satırları, sağda resim. */
+@Composable
+private fun FactCard(onClick: () -> Unit, facts: @Composable () -> Unit, picture: @Composable () -> Unit) =
+    Row(
+        Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer, CardShape).tap(CardShape, onClick = onClick).padding(14.dp),
+        Arrangement.spacedBy(20.dp), Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) { facts() }
+        picture()
+    }
+
+@Composable
+private fun Fact(title: String, value: String, isLast: Boolean = false) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), Arrangement.SpaceBetween) {
+        Text(title, fontSize = 15.sp)
+        Text(value, fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+    if (!isLast) Box(Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = 0.2f)))
+}
+
+/** Saatlik tahmini de gelen ölçüler. */
+private val hourlyFacts = setOf("Hissedilen", "UV", "Hava kalitesi", "Bugünkü yağış")
+
+/** `onOpen`: ölçünün saatlik çizgisi. */
+@Composable
+private fun Cards(details: WeatherDetails, onOpen: (String) -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    ListTitle("Ayrıntılar")
     val cards = listOfNotNull<Triple<String, String, String?>>(
-        details.wind?.let { Triple("Rüzgâr", "${it.whole()} km/sa", listOfNotNull(details.direction?.let(WeatherDetails::windName), details.gust?.let { gust -> "hamle ${gust.whole()}" }).joinToString(", ")) },
         details.feelsLike?.let { Triple("Hissedilen", "${it.whole()}°", details.feelsReason) },
-        details.humidity?.let { Triple("Nem", "%$it", details.dewPoint?.let { dew -> "Çiy noktası ${dew.whole()}°" }) },
-        today?.let { Triple("Güneş", "${it.sunrise.clock(zone)} - ${it.sunset.clock(zone)}", "İlk ışık ${light.rise.clock(zone)}, son ışık ${light.set.clock(zone)}") },
-        Triple("Ay", MoonPhase.at(time).let { "${it.symbol} %${MoonSky.light(time)}" }, "${MoonPhase.at(time).title}. Doğuş ${moon.rise.clock(zone)}, batış ${moon.set.clock(zone)}"),
+        details.humidity?.let { Triple("Nem", "%$it", null) },
+        details.dewPoint?.let { Triple("Çiy noktası", "${it.whole()}°", null) },
         details.uv?.let { Triple("UV", "${it.whole()}", WeatherDetails.uvLevel(it)) },
         details.airQuality?.let { Triple("Hava kalitesi", "$it", WeatherDetails.airLevel(it)) },
-        today?.rain?.let { Triple("Bugünkü yağış", String.format(turkish, "%.1f mm", it), today.chance?.let { chance -> "Olasılık %$chance" }) },
-        details.visibility?.let { Triple("Görüş", "${it.whole()} km", null) },
-        details.pressure?.let { Triple("Basınç", "$it hPa", null) },
         details.clouds?.let { Triple("Bulutluluk", "%$it", null) },
+        details.days.firstOrNull()?.rain?.let { Triple("Bugünkü yağış", String.format(turkish, "%.1f mm", it), null) },
+        details.pressure?.let { Triple("Basınç", "$it hPa", null) },
+        details.visibility?.let { Triple("Görüş", "${it.whole()} km", null) },
     )
     for (pair in cards.chunked(2)) Row(Modifier.height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         for ((title, value, note) in pair) Column(
-            Modifier.weight(1f).fillMaxHeight().clip(CardShape).background(MaterialTheme.colorScheme.surfaceContainer).tap {}.padding(14.dp), Arrangement.spacedBy(4.dp)) {
+            Modifier.weight(1f).fillMaxHeight().background(MaterialTheme.colorScheme.surfaceContainer, CardShape).tap(CardShape) { if (title in hourlyFacts) onOpen(title) }.padding(14.dp), Arrangement.spacedBy(4.dp)) {
             Small(title)
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(value, Modifier.weight(1f), fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
-                if (title == "Rüzgâr" && details.direction != null) Text("↓", Modifier.rotate(details.direction.toFloat()), fontSize = 22.sp, color = MaterialTheme.colorScheme.primary)
-            }
+            Text(value, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
             if (!note.isNullOrEmpty()) Small(note)
         }
         if (pair.size == 1) Box(Modifier.weight(1f))
     }
+    Small("Hissedilen, UV, hava kalitesi ve yağışın saatlik çizgisi için seç.", Modifier.padding(start = 4.dp))
 }
 
 @Composable
@@ -538,13 +658,13 @@ fun WeatherSettingsScreen(app: OlcStreamApp, navigator: Navigator) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun WeatherChartScreen(app: OlcStreamApp, navigator: Navigator) {
+fun WeatherChartScreen(app: OlcStreamApp, navigator: Navigator, measure: String) {
     val state by app.weather.state.collectAsStateWithLifecycle()
     val details = state.details ?: return
     val measures = listOf<Triple<String, String, (WeatherDetails.Hour) -> Double?>>(
         Triple("Sıcaklık", "°") { it.weather.temperature }, Triple("Hissedilen", "°") { it.feelsLike }, Triple("Yağış", " mm") { it.rain }, Triple("Yağış olasılığı", "%") { it.chance?.toDouble() },
         Triple("Rüzgâr", " km/sa") { it.weather.wind }, Triple("UV", "") { it.uv }, Triple("Hava kalitesi", "") { it.airQuality?.toDouble() })
-    var chosen by remember { mutableIntStateOf(0) }
+    var chosen by remember { mutableIntStateOf(measures.indexOfFirst { it.first == if (measure == "Bugünkü yağış") "Yağış" else measure }.coerceAtLeast(0)) }
     val (title, unit, read) = measures[chosen]
     val values = details.hours.mapNotNull(read)
     WeatherPage("Saatlik çizgiler", navigator::back) {

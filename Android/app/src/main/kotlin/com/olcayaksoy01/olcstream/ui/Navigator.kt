@@ -57,7 +57,8 @@ sealed interface Page {
     data object Weather : Page
     data object WeatherPlaces : Page
     data object WeatherSettings : Page
-    data object WeatherChart : Page
+    /** `measure`: ilk açılan ölçü. */
+    data class WeatherChart(val measure: String = "") : Page
     data object Climate : Page
     data object Moon : Page
     data object Radar : Page

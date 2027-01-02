@@ -296,7 +296,7 @@ def weather_steps():
     tap("^Keşfet$"); open_row("^Hava durumu"); open_row("^Yerini yaz"); write(0, "Ankara"); time.sleep(4); shot("hava-ara")
     shell("input", "tap", *map(str, [center(n[2]) for n in nodes() if n[0] == "Ankara" and n[3] != "android.widget.EditText"][0])); time.sleep(6)
     restart(); tap("^Keşfet$"); open_row("^Hava durumu"); time.sleep(6)
-    for part in range(4):
+    for part in range(6):
         shot(f"hava-{part + 1}"); shell("input", "swipe", "500", "1700", "500", "400", "400"); time.sleep(2)
     alive("hava"); print("✓ hava sayfası")
     open_row("^Hava radarı$"); time.sleep(8); shot("hava-radari"); alive("radar")
