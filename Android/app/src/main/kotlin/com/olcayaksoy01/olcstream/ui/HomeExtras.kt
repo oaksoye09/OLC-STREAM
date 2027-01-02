@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.olcayaksoy01.olcstream.OlcStreamApp
+import com.olcayaksoy01.olcstream.core.Account
 import com.olcayaksoy01.olcstream.core.AccountStatus
 import com.olcayaksoy01.olcstream.core.HomeRow
 import com.olcayaksoy01.olcstream.core.MediaItem
@@ -102,7 +103,7 @@ fun SectionButtons(navigator: Navigator) = Column(Modifier.padding(horizontal = 
 
 /** Şu an çok izlenen film ve dizilerden hesaplarda bulunanlar, sırayla. Hesaplanana kadar `null`. */
 @Composable
-private fun popularHere(app: OlcStreamApp): List<MediaItem>? {
+fun popularHere(app: OlcStreamApp): List<MediaItem>? {
     val titles by app.extras.titles.collectAsStateWithLifecycle()
     val movies by app.library.catalog(MediaKind.Movie).collectAsStateWithLifecycle()
     val series by app.library.catalog(MediaKind.Series).collectAsStateWithLifecycle()
@@ -180,18 +181,42 @@ private fun StationShelf(app: OlcStreamApp, title: String, stations: List<RadioS
     }
 }
 
+private val statuses = mutableMapOf<String, Pair<AccountStatus, Long>>()
+
+/** Hesabın durumu, sorulana kadar `null`. Her kaydırışta yeniden sorulmasın diye yanıt on dakika saklanır. */
+@Composable
+fun accountStatus(app: OlcStreamApp, account: Account): Result<AccountStatus>? = produceState(statuses[account.id]?.let { Result.success(it.first) }, account.id) {
+    val known = statuses[account.id]
+    if (known != null && System.currentTimeMillis() - known.second < 600_000) { value = Result.success(known.first); return@produceState }
+    val found = quietly { app.library.status(account) }
+    if (found != null) statuses[account.id] = found to System.currentTimeMillis()
+    value = if (found != null) Result.success(found) else Result.failure(IllegalStateException())
+}.value
+
+/** Kalan tam gün, süresi dolduysa eksi, süresizse `null`. */
+val AccountStatus.daysLeft get() = expiresAt?.let { Math.floorDiv(it - System.currentTimeMillis() / 1000, 86_400L) }
+
+fun statusText(result: Result<AccountStatus>?): String {
+    if (result == null) return "Bakılıyor"
+    val days = (result.getOrNull() ?: return "Yanıt vermiyor").daysLeft
+    return if (days == null) "Süresiz" else if (days < 0) "Süresi doldu" else "$days gün kaldı"
+}
+
+/** `limit` sıfırsa bütün Xtream hesapları. */
+fun List<Account>.reporting(limit: Int) = filter { it.isXtream && !it.isHidden }.let { if (limit == 0) it else it.take(limit) }
+
 /** Hesapların bitiş tarihi ve izleyen cihaz sayısı. Yalnızca Xtream hesapları bunu bildirir. */
 @Composable
 private fun AccountShelf(app: OlcStreamApp, navigator: Navigator) {
     val all by app.library.accounts.collectAsStateWithLifecycle()
     val limit by app.extras.accountLimit.collectAsStateWithLifecycle()
-    val accounts = all.filter { it.isXtream && !it.isHidden }.let { if (limit == 0) it else it.take(limit) }
+    val accounts = all.reporting(limit)
     if (accounts.isEmpty()) return
     Shelf(HomeRow.AccountState.title, { navigator.open(Page.Accounts) }) {
         items(accounts, key = { it.id }) { account ->
-            val result by produceState<Result<AccountStatus>?>(null, account.id) { value = quietly { app.library.status(account) }?.let { Result.success(it) } ?: Result.failure(IllegalStateException()) }
+            val result = accountStatus(app, account)
             val status = result?.getOrNull()
-            val days = status?.expiresAt?.let { Math.floorDiv(it - System.currentTimeMillis() / 1000, 86_400L) }
+            val days = status?.daysLeft
             val isOver = days != null && days < 0
             val colors = MaterialTheme.colorScheme
             Column(Modifier.width(190.dp).background(colors.surfaceContainer, CardShape).tap(CardShape) { navigator.open(Page.AccountInfo(account.id)) }.padding(12.dp), Arrangement.spacedBy(4.dp)) {
@@ -200,7 +225,7 @@ private fun AccountShelf(app: OlcStreamApp, navigator: Navigator) {
                     Text(account.name, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 Text(
-                    when { result == null -> "Bakılıyor"; status == null -> "Yanıt vermiyor"; days == null -> "Süresiz"; isOver -> "Süresi doldu"; else -> "$days gün kaldı" },
+                    statusText(result),
                     fontSize = 14.sp, color = if (isOver || (result != null && status == null)) colors.error else if (days != null && days < 7) Color(0xFFFF9500) else colors.onSurface)
                 Text(status?.expiresAt?.let { "Bitiş " + SimpleDateFormat("d MMM yyyy", turkishLocale).format(Date(it * 1000)) }.orEmpty(), fontSize = 12.sp, color = colors.onSurfaceVariant)
                 Text(status?.devices?.let { "İzleyen cihaz $it" }.orEmpty(), fontSize = 12.sp, color = colors.onSurfaceVariant)

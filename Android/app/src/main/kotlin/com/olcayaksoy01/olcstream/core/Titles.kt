@@ -317,8 +317,10 @@ enum class HomeRow(val title: String, /** Ayarlarda adının altında yazar. */ 
             "sonKanal" to Recents, "populer" to Popular, "gununFilmleri" to MoviesOfToday, "gununDizileri" to SeriesOfToday, "akilliListe" to SmartLists, "beklenen" to Wishes, "hatirlatici" to Reminders, "sonRadyo" to RecentRadio,
             "favoriRadyo" to FavoriteRadio, "hesapDurumu" to AccountState)
         val optional = entries.filter { it.isOptional }.map { it.name }.toSet()
-        /** Kendi çizimi olan satırlar. Seçilen tasarımın kutusuna sığmaz, öteki tasarımlarda en altta durur. */
+        /** Kendi çizimi olan satırlar. `boxed` dışındakiler seçilen tasarımda en altta durur. */
         val loose = optional + listOf(Popular, MoviesOfToday, SeriesOfToday).map { it.name }
+        /** Kendi çizimi olanlardan tasarımların kutusuna sığanlar. */
+        val boxed = setOf(Popular, MoviesOfToday, SeriesOfToday, AccountState).map { it.name }.toSet()
         /** Sade ana sayfada kalanlar. */
         fun simple(favorites: Boolean) = (listOf(Recents, Continue) + if (favorites) listOf(FavoriteChannels, FavoriteMovies, FavoriteSeries) else emptyList()).map { it.name }
         /** Görünmeyen satırlar. Kapalı başlayanlar ancak açılmışsa görünür. */

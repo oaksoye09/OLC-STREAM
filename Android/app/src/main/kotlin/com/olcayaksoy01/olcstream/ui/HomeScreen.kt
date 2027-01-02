@@ -3,9 +3,11 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -16,6 +18,7 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -36,8 +39,10 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -61,7 +66,9 @@ import com.olcayaksoy01.olcstream.core.MediaItem
 import com.olcayaksoy01.olcstream.core.MediaKind
 import com.olcayaksoy01.olcstream.core.PageSpot
 import com.olcayaksoy01.olcstream.core.Platform
+import com.olcayaksoy01.olcstream.core.TitleInfo
 import com.olcayaksoy01.olcstream.core.TitleShelf
+import com.olcayaksoy01.olcstream.core.quietly
 import com.olcayaksoy01.olcstream.data.Names
 import com.olcayaksoy01.olcstream.data.Progress
 import com.olcayaksoy01.olcstream.data.shownName
@@ -120,8 +127,16 @@ fun HomeScreen(app: OlcStreamApp, navigator: Navigator) {
     val look = LocalLook.current
     // Sade ana sayfa kendi düzeniyle çizilir.
     val design = if (simple) HomeDesign.Standard else look.home
-    val blocks = if (design == HomeDesign.Standard) emptyList() else remember(order, hidden, picks, platforms, unfinished, recents, favorites, live, movies, series) {
-        fun shelf(kind: MediaKind, shelf: ShelfKind, id: String, title: String, items: List<MediaItem>) = HomeBlock("$shelf$kind$id", title, items.take(12), page = Page.Shelf(kind, shelf, id, title))
+    // Kapak'ta satırlar kendi içeriğini kendisi ister.
+    fun boxed(row: HomeRow) = design != HomeDesign.Standard && design != HomeDesign.Cover && row.name in order && row.name !in hidden
+    @Composable fun today(row: HomeRow, shelf: TitleShelf) =
+        if (boxed(row)) produceState(emptyList<TitleInfo>(), titles) { value = quietly { titles.titles(shelf) }.orEmpty().take(10) }.value else emptyList()
+    val popular = if (boxed(HomeRow.Popular)) popularHere(app).orEmpty() else emptyList()
+    val moviesOfToday = today(HomeRow.MoviesOfToday, TitleShelf.moviesOfToday)
+    val seriesOfToday = today(HomeRow.SeriesOfToday, TitleShelf.seriesOfToday)
+    val accountLimit by app.extras.accountLimit.collectAsStateWithLifecycle()
+    val blocks = if (design == HomeDesign.Standard) emptyList() else remember(order, hidden, picks, platforms, unfinished, recents, favorites, live, movies, series, popular, moviesOfToday, seriesOfToday, accounts, accountLimit) {
+        fun shelf(kind: MediaKind, shelf: ShelfKind, id: String, title: String, items: List<MediaItem>) = HomeBlock("$shelf$kind$id", title, items.take(20), page = Page.Shelf(kind, shelf, id, title))
         fun liked(kind: MediaKind) = favorites.filter { it.kind == kind }
         order.filter { it !in hidden }.flatMap { row ->
             when (row) {
@@ -134,19 +149,24 @@ fun HomeScreen(app: OlcStreamApp, navigator: Navigator) {
                 HomeRow.FavoriteSeries.name -> listOf(shelf(MediaKind.Series, ShelfKind.Favorites, "", HomeRow.FavoriteSeries.title, liked(MediaKind.Series)))
                 HomeRow.NewestMovies.name -> listOf(shelf(MediaKind.Movie, ShelfKind.Newest, "", "Yeni eklenen filmler", movies.newest))
                 HomeRow.NewestSeries.name -> listOf(shelf(MediaKind.Series, ShelfKind.Newest, "", "Yeni eklenen diziler", series.newest))
+                HomeRow.Popular.name -> listOf(HomeBlock(row, HomeRow.Popular.title, popular.take(20), page = Page.Popular))
+                HomeRow.MoviesOfToday.name -> listOf(HomeBlock(row, HomeRow.MoviesOfToday.title, titles = moviesOfToday, page = Page.InfoShelf(TitleShelf.moviesOfToday)))
+                HomeRow.SeriesOfToday.name -> listOf(HomeBlock(row, HomeRow.SeriesOfToday.title, titles = seriesOfToday, page = Page.InfoShelf(TitleShelf.seriesOfToday)))
+                HomeRow.AccountState.name -> listOf(HomeBlock(row, HomeRow.AccountState.title, accounts = accounts.reporting(accountLimit), page = Page.Accounts))
                 HomeRow.NewestEpisodes.name, in HomeRow.loose -> emptyList()
-                HomeRow.Genres.name -> movies.genres.take(8).map { shelf(MediaKind.Movie, ShelfKind.Genre, it.id, it.title, it.items) }
+                HomeRow.Genres.name -> movies.genres.take(8).map { HomeBlock("tur-${it.id}", it.title, it.items.take(12), isGenre = true, page = Page.Shelf(MediaKind.Movie, ShelfKind.Genre, it.id, it.title)) }
                 else -> {
                     val kind = MediaKind.entries.firstOrNull { it.name == row.substringBefore(':') }
                     val section = kind?.let { mapOf(MediaKind.Live to live, MediaKind.Movie to movies, MediaKind.Series to series).getValue(it) }?.sections?.firstOrNull { it.id == row.substringAfter(':') }
                     listOfNotNull(if (kind == null || section == null) null else shelf(kind, ShelfKind.Category, section.id, section.shownTitle, section.items))
                 }
             }
-        }.filter { it.items.isNotEmpty() || it.platforms.isNotEmpty() }
+        }.filter { it.count > 0 }
     }
     DesignTheme(design, settings, look) {
     val ground = rememberGround(design)
-    Column(Modifier.fillMaxSize().then(if (design == HomeDesign.Standard) Modifier else Modifier.background(ground.value))) {
+    val list = rememberLazyListState()
+    val bar: @Composable () -> Unit = {
         // Telefonda düğmelere yer kalsın diye ad yazmaz, alttaki çubukta da yazıyor.
         if (look.isClassic) ClassicHomeBar(app, navigator, isRefreshing, Tab.Discover !in Tab.shown(tabs)) else TopBar(if (LocalIsTv.current) "Ana sayfa" else "") {
             if (isRefreshing) Busy()
@@ -159,6 +179,13 @@ fun HomeScreen(app: OlcStreamApp, navigator: Navigator) {
             BarButton(Icons.Rounded.Search, "Ara") { navigator.open(Page.Search) }
             BarButton(Icons.Rounded.Settings, "Ayarlar") { navigator.open(Page.Settings) }
         }
+    }
+    // Kapak'ta afiş ekranın tepesinden başlar, düğmeler üstünde kalır. Aşağı inilince arkaları dolar.
+    val isUnder = design == HomeDesign.Cover && !LocalIsTv.current && coversOf(blocks).isNotEmpty()
+    val isScrolled by remember { derivedStateOf { list.firstVisibleItemIndex > 0 || list.firstVisibleItemScrollOffset > 200 } }
+    Box(Modifier.fillMaxSize().then(if (design == HomeDesign.Standard) Modifier else Modifier.background(ground.value))) {
+    Column(Modifier.fillMaxSize()) {
+        if (!isUnder) bar()
         // Listeler okunurken son açılıştaki yeniler, yarım kalanlar ve favoriler görünür.
         if (live.isEmpty && movies.newest.isEmpty() && series.newest.isEmpty() && movies.isEmpty && series.isEmpty) {
             Box(Modifier.weight(1f)) { EmptyLibrary(app, navigator, "içerik") }
@@ -240,8 +267,8 @@ fun HomeScreen(app: OlcStreamApp, navigator: Navigator) {
                 }
             }
         }
-        // Öteki tasarımlarda sonradan eklenen satırlar en altta durur.
-        val added = if (design == HomeDesign.Standard || design == HomeDesign.Cover) emptyList() else order.filter { it in HomeRow.loose && it !in hidden }
+        // Öteki tasarımlarda kutuya sığmayan satırlar en altta durur.
+        val added = if (design == HomeDesign.Standard || design == HomeDesign.Cover) emptyList() else order.filter { it in HomeRow.loose && it !in HomeRow.boxed && it !in hidden }
         val hasShelves = titles.hasKey || accounts.any { it.type == AccountType.Addon && !it.isHidden }
         val hasExtra = hasShelves || added.isNotEmpty()
         val addedRows = rows(added, null)
@@ -256,8 +283,10 @@ fun HomeScreen(app: OlcStreamApp, navigator: Navigator) {
         } else {
             // Kapak'taki büyük afişler önerilerdendir, aşağıda yinelenmez.
             val rest = rows(order - HomeRow.Featured.name, null)
-            HomeDesigned(app, navigator, design, blocks, ground, hasExtra, top, { top(); rest() }, extra, Modifier.weight(1f))
+            HomeDesigned(app, navigator, design, blocks, ground, hasExtra, top, { top(); rest() }, extra, list, Modifier.weight(1f))
         }
+    }
+    if (isUnder) Column(Modifier.fillMaxWidth().background(ground.value.copy(alpha = if (isScrolled) 0.95f else 0f))) { bar() }
     }
     }
 }
@@ -269,16 +298,23 @@ fun ChannelShelf(title: String, channels: List<MediaItem>, first: Boolean, onMor
         ShelfHeader(title, onMore, action)
         LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             itemsIndexed(channels, key = { _, channel -> channel.id }) { index, channel ->
-                Column(Modifier.width(104.dp).tap(first = first && index == 0) { onOpen(channel) }, horizontalAlignment = Alignment.CenterHorizontally) {
-                    Box {
-                        Artwork(channel.artwork, channel.shownName, Modifier.width(104.dp).height(70.dp), ContentScale.Fit, shape = CardShape)
-                        // Kumandada küçük düğmeye gidilmez, orada silme süresi menüsü kullanılır.
-                        if (onRemove != null && !isTv) Icon(
+                ChannelCard(channel, first && index == 0, onOpen) {
+                    // Kumandada küçük düğmeye gidilmez, orada silme süresi menüsü kullanılır.
+                    if (onRemove != null && !isTv) Icon(
                             Icons.Rounded.Close, "${channel.shownName} listeden sil", Modifier.align(Alignment.TopEnd).clip(CircleShape).clickable { onRemove(channel) }.padding(5.dp).size(18.dp).background(Color.Black.copy(alpha = 0.55f), CircleShape).padding(2.dp), Color.White)
-                    }
-                    Text(channel.shownName, Modifier.padding(4.dp), fontSize = 12.sp, lineHeight = 15.sp, maxLines = 2, minLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
                 }
             }
         }
+    }
+}
+
+@Composable
+fun ChannelCard(channel: MediaItem, first: Boolean = false, onOpen: (MediaItem) -> Unit, corner: @Composable BoxScope.() -> Unit = {}) {
+    Column(Modifier.width(104.dp).tap(first = first) { onOpen(channel) }, horizontalAlignment = Alignment.CenterHorizontally) {
+        Box {
+            Artwork(channel.artwork, channel.shownName, Modifier.width(104.dp).height(70.dp), ContentScale.Fit, shape = CardShape)
+            corner()
+        }
+        Text(channel.shownName, Modifier.padding(4.dp), fontSize = 12.sp, lineHeight = 15.sp, maxLines = 2, minLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
     }
 }

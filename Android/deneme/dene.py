@@ -262,7 +262,7 @@ def design_steps():
     def appearance(): tap("^Ana sayfa$"); tap("^Ayarlar$"); open_row("^Görünüm$")
     for name in ("Kapak", "Pano", "Sayfa", "Şerit"):
         appearance(); open_row("^Ana sayfa tasarımı"); open_row(f"^{name}$"); time.sleep(0.5); shot("tasarim-secim"); back(); back(); back(); time.sleep(4); shot("tasarim-" + name); alive("tasarım " + name)
-        if name == "Şerit": tap("^Yeni eklenen filmler$"); find("^Tümü$", 5); shot("tasarim-serit-acik")
+        if name == "Şerit": tap("^Yeni eklenen filmler$"); find("^Tümünü gör$", 5); shot("tasarim-serit-acik")
         print("✓ tasarım:", name)
     appearance(); open_row("^Ana sayfa tasarımı"); open_row("^Standart$"); back(); open_row("^Arka plan rengi"); open_row("^Mürdüm$"); shot("arka-plan"); back(); back(); back(); time.sleep(3); shot("tema-murdum")
     appearance(); tap("^Açık$"); time.sleep(0.5); shot("tema-acik"); tap("^Carbon"); alive("temalar"); print("✓ temalar")

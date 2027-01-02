@@ -90,7 +90,7 @@ private fun List<Programme>.after(now: Long) = filter { it.start > now }.minByOr
 
 /** Satırın yayın akışı. Hızla kaydırılırken geçilen kanallar için sorulmaz, süren program bitmeden yeniden sorulmaz. */
 @Composable
-private fun rowProgrammes(app: OlcStreamApp, item: MediaItem, now: Long): List<Programme> {
+internal fun rowProgrammes(app: OlcStreamApp, item: MediaItem, now: Long): List<Programme> {
     var programmes by remember(item.id) { mutableStateOf<List<Programme>>(emptyList()) }
     val time by rememberUpdatedState(now)
     LaunchedEffect(item.id) {
