@@ -29,6 +29,8 @@ final class AppLinks {
     var destination: Destination?
     /// Geçilmesi istenen sekme.
     var requestedTab: MediaKind?
+    /// Ayarlar kapanıp ana sayfanın başı görünsün.
+    var requestsHome = false
     var requestsDiscover = false
     var requestsCameras = false
     var requestsWeather = false

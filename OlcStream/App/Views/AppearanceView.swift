@@ -51,6 +51,8 @@ struct AppearanceView: View {
             }
         }
         .modifier(MenuTint())
+        // Yeni görünüm hemen ana sayfada görülür.
+        .onChange(of: interface) { AppLinks.shared.requestsHome = true }
         .navigationTitle(tr("Görünüm"))
         .navigationBarTitleDisplayMode(.inline)
     }

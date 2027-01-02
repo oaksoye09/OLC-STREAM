@@ -192,6 +192,14 @@ struct HomeView: View {
         }
         .transformEnvironment(\.isTabVisible) { if showsSettings || showsAccounts || showsAddAccount { $0 = false } }
         .sheet(isPresented: $showsSettings) { AccountsView() }
+        .task(id: AppLinks.shared.requestsHome) {
+            guard AppLinks.shared.requestsHome else { return }
+            // Seçim menüsü kapanmadan pencere kapatılamaz.
+            try? await Task.sleep(for: .seconds(0.35))
+            path = NavigationPath()
+            showsSettings = false
+            AppLinks.shared.requestsHome = false
+        }
         .sheet(isPresented: $showsAddAccount) { AddSourceView() }
         .sheet(isPresented: $showsAccounts) {
             NavigationStack {
