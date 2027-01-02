@@ -23,7 +23,8 @@ final class VLCPlayback: NSObject, EmbeddedPlayback {
     @ObservationIgnored private let remote: VLCRemote
     private var player: VLCMediaPlayer { remote.player }
     @ObservationIgnored private var isStopped = false
-    @ObservationIgnored private let isSilent: Bool
+    /// Ses hiç açılmadı, sonradan açmak için yayın yeniden açılır.
+    @ObservationIgnored let isSilent: Bool
     @ObservationIgnored var isMuted = false {
         didSet { player.audio?.isMuted = isMuted }
     }

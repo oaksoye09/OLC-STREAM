@@ -36,11 +36,17 @@ struct YouTubePlayer: UIViewRepresentable {
         view.scrollView.isScrollEnabled = false
         view.scrollView.contentInsetAdjustmentBehavior = .never
         context.coordinator.video = video
+        context.coordinator.isMuted = isMuted
         view.loadHTMLString(Self.page.replacing("MUTED", with: isMuted ? "1" : "0").replacing("CONTROLS", with: showsControls ? "1" : "0").replacing("STARTS", with: startsAt > 0 ? "&start=\(startsAt)" : ""), baseURL: Coordinator.origin)
         return view
     }
 
     func updateUIView(_ view: WKWebView, context: Context) {
+        if context.coordinator.isMuted != isMuted {
+            context.coordinator.isMuted = isMuted
+            if !isMuted { try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .moviePlayback) }
+            context.coordinator.applySound(in: view)
+        }
         guard context.coordinator.video != video else { return }
         context.coordinator.video = video
         context.coordinator.play(in: view)
@@ -62,6 +68,7 @@ struct YouTubePlayer: UIViewRepresentable {
         private let openPage: (URL) -> Void
         private let onEnd: () -> Void
         private let onPlaying: () -> Void
+        var isMuted = false
         private var isLoaded = false
 
         init(onFailure: @escaping () -> Void, openPage: @escaping (URL) -> Void, onEnd: @escaping () -> Void, onPlaying: @escaping () -> Void) {
@@ -71,6 +78,11 @@ struct YouTubePlayer: UIViewRepresentable {
             self.onPlaying = onPlaying
         }
 
+        /// Video yeniden yüklenmeden sesi açılır ya da kapanır.
+        func applySound(in view: WKWebView) {
+            view.evaluateJavaScript("sound(\(isMuted ? 1 : 0))", completionHandler: nil)
+        }
+
         func play(in view: WKWebView) {
             guard isLoaded, let video else { return }
             view.evaluateJavaScript("play('\(video.id)', '\(video.channel ?? "")')", completionHandler: nil)
@@ -78,6 +90,7 @@ struct YouTubePlayer: UIViewRepresentable {
 
         func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
             isLoaded = true
+            applySound(in: webView)
             play(in: webView)
         }
 
@@ -118,7 +131,13 @@ struct YouTubePlayer: UIViewRepresentable {
         <body>
         <div id="box"></div>
         <script>
-        var player = null, ready = false, wanted = "", channel = "";
+        var player = null, ready = false, wanted = "", channel = "", muted = MUTED;
+
+        function sound(isMuted) {
+            muted = isMuted;
+            if (!player || !ready) return;
+            if (muted) player.mute(); else player.unMute();
+        }
 
         function play(id, channelID) {
             wanted = id;
@@ -131,10 +150,11 @@ struct YouTubePlayer: UIViewRepresentable {
             ready = false;
             var started = wanted;
             document.getElementById("box").innerHTML = '<iframe id="p" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>';
-            document.getElementById("p").src = address + "enablejsapi=1&playsinline=1&autoplay=1&mute=MUTED&controls=CONTROLS&rel=0STARTS&origin=" + encodeURIComponent(location.origin);
+            document.getElementById("p").src = address + "enablejsapi=1&playsinline=1&autoplay=1&mute=" + muted + "&controls=CONTROLS&rel=0STARTS&origin=" + encodeURIComponent(location.origin);
             player = new YT.Player("p", { events: {
                 onReady: function (event) {
                     ready = true;
+                    sound(muted);
                     if (started !== wanted) event.target.loadVideoById(wanted);
                     else event.target.playVideo();
                 },

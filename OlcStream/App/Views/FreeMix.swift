@@ -178,7 +178,7 @@ private struct FreeMixCard: View {
             }
             .overlay {
                 if isPlaying {
-                    FreePlayer(card: card, hasSound: hasSound && !card.isSilent, openPage: openPage).id("\(card.id)-\(hasSound)")
+                    FreePlayer(card: card, hasSound: hasSound && !card.isSilent, openPage: openPage).id(card.id)
                 }
             }
             link {
