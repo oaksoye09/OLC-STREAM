@@ -22,6 +22,13 @@ extension Error {
         case .wrongPassword: return tr("Yedek açılamadı. Parola yanlış veya dosya bozuk.")
         case nil: break
         }
+        switch self as? PCloudError {
+        case .denied: return tr("pCloud'da izin verilmedi.")
+        case .signedOut: return tr("pCloud bağlantısı sona ermiş. Yeniden bağlan.")
+        case .full: return tr("pCloud'da yer kalmamış.")
+        case .refused(let code): return tr("Sunucu isteği reddetti (kod \(code)).")
+        case nil: break
+        }
         switch self as? AddonError {
         case .notAnAddon: return tr("Bu adreste çalışan bir eklenti bulunamadı. Adres genelde manifest.json ile biter.")
         case .needsConfiguration:

@@ -160,6 +160,7 @@ struct DemoRoot: View {
         case "akilli-liste": SmartListEditor(list: SmartList(name: "8 puan ve üstü", kind: .movie), isNew: true)
         case "listeler": NavigationStack { ListSettingsView() }
         case "akis-ulke": NavigationStack { GuideCountryPage() }
+        case "pcloud": NavigationStack { PCloudView() }
         case "ligler": NavigationStack { LeaguePicker() }
         case "kelimeler": NavigationStack { HiddenWordsView() }
         case "profiller": NavigationStack { ProfilesView() }

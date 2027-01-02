@@ -59,6 +59,7 @@ struct OlcStreamApp: App {
             guard phase == .background else { return }
             AppColor.shuffleIcon()
             autoBackup.runInBackground(model)
+            PCloudBackup.shared.runInBackground(model)
             notifier.planRefresh()
         }
         .backgroundTask(.appRefresh(Notifier.refreshTask)) {

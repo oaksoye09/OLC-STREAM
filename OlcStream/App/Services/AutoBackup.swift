@@ -3,6 +3,15 @@ import CryptoKit
 import Foundation
 import UIKit
 
+extension Backup {
+    /// İçerik değişmediyse aynı kalır, boşuna yeniden yazılmaz.
+    func digest() throws -> Data {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .sortedKeys
+        return Data(SHA256.hash(data: try encoder.encode(self)))
+    }
+}
+
 /// Seçilen yedek dosyasını, içerik değiştikçe uygulamadan çıkarken yeniler.
 @MainActor
 @Observable
@@ -78,9 +87,7 @@ final class AutoBackup {
         do {
             guard let password = try secrets.text(for: Self.passwordID) else { throw StorageError() }
             let backup = try model.makeBackup()
-            let encoder = JSONEncoder()
-            encoder.outputFormatting = .sortedKeys
-            let digest = Data(SHA256.hash(data: try encoder.encode(backup)))
+            let digest = try backup.digest()
             guard digest != defaults.data(forKey: Self.digestKey) else { return }
             let data = try await BackupCipher.seal(backup, password: password)
             if let renewed = try await Self.write(data, to: bookmark) {

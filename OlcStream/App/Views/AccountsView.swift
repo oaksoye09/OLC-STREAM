@@ -91,7 +91,7 @@ struct AccountsView: View {
                     NavigationLink { BackupView() } label: {
                         Label(tr("Yedekle ve geri yükle"), systemImage: "externaldrive")
                     }
-                    if autoBackup.hasFailed {
+                    if autoBackup.hasFailed || PCloudBackup.shared.problem != nil {
                         Text(tr("Otomatik yedek yazılamadı.")).font(.footnote).foregroundStyle(.red)
                     }
                     HistoryTimers()
