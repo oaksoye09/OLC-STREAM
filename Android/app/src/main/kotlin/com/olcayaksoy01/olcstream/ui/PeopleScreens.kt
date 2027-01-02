@@ -26,6 +26,7 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -167,22 +168,25 @@ fun ActorScreen(app: OlcStreamApp, navigator: Navigator, name: String) {
 }
 
 @Composable
-fun InfoCard(title: TitleInfo, modifier: Modifier = Modifier, first: Boolean = false, onClick: () -> Unit) = Column(modifier.tap(RoundedCornerShape(12.dp), first = first, onClick = onClick)) {
-    Artwork(title.poster, title.name, Modifier.fillMaxWidth().aspectRatio(2 / 3f), showsName = true, shape = RoundedCornerShape(12.dp))
+fun InfoCard(title: TitleInfo, modifier: Modifier = Modifier, first: Boolean = false, /** Listedeki sırası, afişin üstünde büyük yazar. */ number: Int? = null, onClick: () -> Unit) = Column(modifier.tap(RoundedCornerShape(12.dp), first = first, onClick = onClick)) {
+    Box {
+        Artwork(title.poster, title.name, Modifier.fillMaxWidth().aspectRatio(2 / 3f), showsName = true, shape = RoundedCornerShape(12.dp))
+        number?.let { Text("$it", Modifier.padding(start = 10.dp), Color.White, fontSize = 44.sp, fontWeight = FontWeight.Black, style = androidx.compose.ui.text.TextStyle(shadow = androidx.compose.ui.graphics.Shadow(Color.Black.copy(alpha = 0.7f), blurRadius = 12f))) }
+    }
     Text(title.name, Modifier.padding(start = 2.dp, top = 6.dp), fontSize = 13.sp, lineHeight = 16.sp, maxLines = 2, minLines = 2, overflow = TextOverflow.Ellipsis)
     Text(title.year?.toString().orEmpty(), Modifier.padding(start = 2.dp, bottom = 4.dp), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 /** Ana sayfadaki tanıtım sırası. Ekrana gelince yüklenir. */
 @Composable
-fun InfoRow(app: OlcStreamApp, navigator: Navigator, shelf: TitleShelf) {
+fun InfoRow(app: OlcStreamApp, navigator: Navigator, shelf: TitleShelf, /** İlk on yapım sıra numarasıyla. */ isNumbered: Boolean = false) {
     val catalog by app.extras.titles.collectAsStateWithLifecycle()
     val list by produceState<List<TitleInfo>?>(null, shelf, catalog) { value = quietly { catalog.titles(shelf) }.orEmpty() }
     if (list?.isEmpty() == true) return
     Column {
-        ShelfTitle("${shelf.emoji} ${shelf.title}") { navigator.open(Page.InfoShelf(shelf)) }
+        ShelfTitle(if (isNumbered) shelf.title else "${shelf.emoji} ${shelf.title}") { navigator.open(Page.InfoShelf(shelf)) }
         LazyRow(Modifier.heightIn(min = 220.dp), contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            items(list.orEmpty(), key = { it.id }) { InfoCard(it, Modifier.width(LocalLook.current.posters.width.dp)) { navigator.open(Page.Info(it)) } }
+            itemsIndexed(list.orEmpty().let { if (isNumbered) it.take(10) else it }, key = { _, it -> it.id }) { place, it -> InfoCard(it, Modifier.width(LocalLook.current.posters.width.dp), number = if (isNumbered) place + 1 else null) { navigator.open(Page.Info(it)) } }
         }
     }
 }

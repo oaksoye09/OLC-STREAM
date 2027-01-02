@@ -15,6 +15,6 @@ class PlainNameTest {
     @Test fun rows() {
         assertEquals("Popular", HomeRow.fromPhone("populer"))
         assertEquals("Recents", HomeRow.fromPhone("sonKanal"))
-        assertEquals(HomeRow.optional + "Genres" - "Popular", HomeRow.closed(setOf("Genres"), setOf("Popular")))
+        assertEquals(HomeRow.optional + "Popular" - "Wishes", HomeRow.closed(setOf("Popular"), setOf("Wishes")))
     }
 }

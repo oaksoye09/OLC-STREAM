@@ -42,7 +42,7 @@ class TitleGuide(private val fetcher: Fetcher = Http) {
 
     suspend fun titles(content: TitleShelf.Content, kind: MediaKind, page: Int): List<TitleInfo> {
         val (catalog, genre) = when (content) {
-            TitleShelf.Content.Popular -> "top" to null
+            TitleShelf.Content.Popular, TitleShelf.Content.Today -> "top" to null
             TitleShelf.Content.TopRated -> "imdbRating" to null
             is TitleShelf.Content.New -> "year" to "${content.year}"
             is TitleShelf.Content.Of -> "top" to (names[content.genre] ?: return emptyList())
@@ -111,6 +111,7 @@ class Tmdb(private val key: String, private val fetcher: Fetcher = Http) {
         val popular = "sort_by" to "popularity.desc"
         val answer = when (content) {
             TitleShelf.Content.Popular -> get("$type/popular", *shared)
+            TitleShelf.Content.Today -> get("trending/$type/day", *shared)
             TitleShelf.Content.TopRated -> get("$type/top_rated", *shared)
             is TitleShelf.Content.New -> get("discover/$type", *shared, popular, (if (kind == MediaKind.Series) "first_air_date_year" else "primary_release_year") to content.year)
             TitleShelf.Content.Turkish -> get("discover/$type", *shared, popular, "with_original_language" to "tr")
@@ -153,6 +154,8 @@ private fun Genre.tmdbId(kind: MediaKind): Int? {
 data class TitleShelf(val emoji: String, val title: String, val kind: MediaKind, val content: Content) {
     sealed interface Content {
         data object Popular : Content
+        /** Günün en çok bakılanları. */
+        data object Today : Content
         data object TopRated : Content
         data class New(val year: Int) : Content
         data object Turkish : Content
@@ -163,6 +166,9 @@ data class TitleShelf(val emoji: String, val title: String, val kind: MediaKind,
     val id get() = "${kind.name}-$title"
 
     companion object {
+        val moviesOfToday = TitleShelf("🔥", HomeRow.MoviesOfToday.title, MediaKind.Movie, Content.Today)
+        val seriesOfToday = TitleShelf("🔥", HomeRow.SeriesOfToday.title, MediaKind.Series, Content.Today)
+
         /** Anahtarsız katalog konuları ve yerli yapımları ayırmaz. */
         fun all(hasKey: Boolean, year: Int): List<TitleShelf> = buildList {
             for (kind in listOf(MediaKind.Movie, MediaKind.Series)) {
@@ -294,11 +300,13 @@ class ActorPhotos(private val fetcher: Fetcher = Http) {
 }
 
 /** Ana sayfadaki satırlar. Kullanıcının eklediği kategoriler "Movie:kimlik" biçiminde saklanır. */
-enum class HomeRow(val title: String, /** Doluysa satır başlangıçta kapalıdır. */ val note: String? = null) {
-    Featured("Ne izlemeli?"), Platforms("Platformlar"), Continue("İzlemeye devam et"), Recents("Son izlenen kanallar"), FavoriteChannels("Favori kanallar"), FavoriteMovies("Favori filmler"), FavoriteSeries("Favori diziler"),
-    NewestMovies("Yeni eklenen filmler"), NewestSeries("Yeni eklenen diziler"), NewestEpisodes("Yeni eklenen bölümler"), Genres("Film türleri"),
+enum class HomeRow(val title: String, /** Ayarlarda adının altında yazar. */ val note: String? = null, /** Başlangıçta kapalıdır. */ val isOptional: Boolean = note != null) {
+    Featured("Ne izlemeli?"), Platforms("Platformlar"), Continue("İzlemeye devam et"), Recents("Son izlenen kanallar"),
+    NewestMovies("Yeni eklenen filmler"), NewestSeries("Yeni eklenen diziler"), NewestEpisodes("Yeni eklenen bölümler"),
+    FavoriteChannels("Favori kanallar"), FavoriteMovies("Favori filmler"), FavoriteSeries("Favori diziler"),
+    Popular("Popüler", "Şu an çok izlenenlerden hesabında bulunanlar", false), MoviesOfToday("Bugünün popüler filmleri"), SeriesOfToday("Bugünün popüler dizileri"), Genres("Film türleri"),
     // Sonradan eklenenler, seçilene kadar kapalıdır.
-    Popular("Kütüphanede popüler", "Şu an çok izlenenlerden hesabında bulunanlar"), SmartLists("Akıllı listeler", "Film ve Dizi'de kurduğun listeler"),
+    SmartLists("Akıllı listeler", "Film ve Dizi'de kurduğun listeler"),
     Wishes("Beklediklerin", "Gelince haber verilmesini istediğin film ve diziler"), Reminders("Hatırlatıcılar", "Kurduğun program hatırlatmaları"),
     RecentRadio("Son dinlenen radyolar", "Dokununca çalmaya başlar. Hesabındaki radyolar burada görünmez."), FavoriteRadio("Favori radyolar", "Dokununca çalmaya başlar. Hesabındaki radyolar burada görünmez."),
     AccountState("Hesap durumu", "Bitiş tarihi, kalan gün ve izleyen cihaz sayısı");
@@ -306,9 +314,11 @@ enum class HomeRow(val title: String, /** Doluysa satır başlangıçta kapalıd
         private val phone = mapOf(
             "gorsel" to Featured, "platformSirasi" to Platforms, "devam" to Continue, "yeniFilm" to NewestMovies, "yeniDizi" to NewestSeries, "yeniBolum" to NewestEpisodes,
             "favoriKanal" to FavoriteChannels, "favoriFilm" to FavoriteMovies, "favoriDizi" to FavoriteSeries, "turler" to Genres,
-            "sonKanal" to Recents, "populer" to Popular, "akilliListe" to SmartLists, "beklenen" to Wishes, "hatirlatici" to Reminders, "sonRadyo" to RecentRadio,
+            "sonKanal" to Recents, "populer" to Popular, "gununFilmleri" to MoviesOfToday, "gununDizileri" to SeriesOfToday, "akilliListe" to SmartLists, "beklenen" to Wishes, "hatirlatici" to Reminders, "sonRadyo" to RecentRadio,
             "favoriRadyo" to FavoriteRadio, "hesapDurumu" to AccountState)
-        val optional = entries.filter { it.note != null }.map { it.name }.toSet()
+        val optional = entries.filter { it.isOptional }.map { it.name }.toSet()
+        /** Kendi çizimi olan satırlar. Seçilen tasarımın kutusuna sığmaz, öteki tasarımlarda en altta durur. */
+        val loose = optional + listOf(Popular, MoviesOfToday, SeriesOfToday).map { it.name }
         /** Sade ana sayfada kalanlar. */
         fun simple(favorites: Boolean) = (listOf(Recents, Continue) + if (favorites) listOf(FavoriteChannels, FavoriteMovies, FavoriteSeries) else emptyList()).map { it.name }
         /** Görünmeyen satırlar. Kapalı başlayanlar ancak açılmışsa görünür. */

@@ -311,6 +311,7 @@ private fun Content(app: OlcStreamApp, navigator: Navigator, holder: SaveableSta
             Page.FavoriteOrder -> FavoriteOrderScreen(app, navigator)
             Page.Leagues -> LeaguesScreen(app, navigator)
             is Page.MatchFix -> MatchFixScreen(app, navigator, page.item)
+            Page.Popular -> PopularScreen(app, navigator)
             is Page.Smart -> SmartListScreen(app, navigator, page.id)
             is Page.SmartEdit -> SmartEditScreen(navigator, page.list)
             Page.Profiles -> ProfilesScreen(app, navigator)

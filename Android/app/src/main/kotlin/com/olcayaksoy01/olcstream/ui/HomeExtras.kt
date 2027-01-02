@@ -16,6 +16,7 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -60,6 +61,8 @@ private val turkishLocale = Locale.forLanguageTag("tr")
 fun HomeExtra(app: OlcStreamApp, navigator: Navigator, row: HomeRow) {
     when (row) {
         HomeRow.Popular -> PopularShelf(app, navigator)
+        HomeRow.MoviesOfToday -> InfoRow(app, navigator, TitleShelf.moviesOfToday, isNumbered = true)
+        HomeRow.SeriesOfToday -> InfoRow(app, navigator, TitleShelf.seriesOfToday, isNumbered = true)
         HomeRow.Wishes -> {
             val wishes by app.extras.wishes.collectAsStateWithLifecycle()
             if (wishes.isNotEmpty()) Shelf(row.title) { items(wishes, key = { it.id }) { InfoCard(it, Modifier.width(LocalLook.current.posters.width.dp)) { navigator.open(Page.Info(it)) } } }
@@ -97,22 +100,40 @@ fun SectionButtons(navigator: Navigator) = Column(Modifier.padding(horizontal = 
     }
 }
 
-/** Şu an çok izlenen film ve dizilerden hesaplarda bulunanlar, sırayla. */
+/** Şu an çok izlenen film ve dizilerden hesaplarda bulunanlar, sırayla. Hesaplanana kadar `null`. */
 @Composable
-private fun PopularShelf(app: OlcStreamApp, navigator: Navigator) {
+private fun popularHere(app: OlcStreamApp): List<MediaItem>? {
     val titles by app.extras.titles.collectAsStateWithLifecycle()
     val movies by app.library.catalog(MediaKind.Movie).collectAsStateWithLifecycle()
     val series by app.library.catalog(MediaKind.Series).collectAsStateWithLifecycle()
-    val popular by produceState(emptyList<List<TitleInfo>>(), titles) {
+    val popular by produceState<List<List<TitleInfo>>?>(null, titles) {
         value = TitleShelf.all(titles.hasKey, LocalDate.now().year).filter { it.content == TitleShelf.Content.Popular }.map { quietly { titles.titles(it) }.orEmpty() }
     }
-    val found by produceState(emptyList<MediaItem>(), popular, movies, series) {
+    return produceState<List<MediaItem>?>(null, popular, movies, series) {
+        val lists = popular ?: return@produceState
         value = withContext(Dispatchers.Default) {
-            val lists = popular.zip(listOf(movies, series)) { list, catalog -> TitleIndex(catalog).let { index -> list.mapNotNull(index::item) } }
-            (0 until (lists.maxOfOrNull { it.size } ?: 0)).flatMap { place -> lists.mapNotNull { it.getOrNull(place) } }.distinctBy { it.id }
+            val here = lists.zip(listOf(movies, series)) { list, catalog -> TitleIndex(catalog).let { index -> list.mapNotNull(index::item) } }
+            (0 until (here.maxOfOrNull { it.size } ?: 0)).flatMap { place -> here.mapNotNull { it.getOrNull(place) } }.distinctBy { it.id }
+        }
+    }.value
+}
+
+@Composable
+private fun PopularShelf(app: OlcStreamApp, navigator: Navigator) {
+    PosterShelf(HomeRow.Popular.title, popularHere(app).orEmpty().take(20), { navigator.open(Page.Popular) }, onOpen = navigator::open)
+}
+
+@Composable
+fun PopularScreen(app: OlcStreamApp, navigator: Navigator) {
+    val list = popularHere(app)
+    Column(Modifier.fillMaxSize()) {
+        TopBar(HomeRow.Popular.title, navigator::back)
+        when {
+            list == null -> Box(Modifier.fillMaxSize(), Alignment.Center) { CircularProgressIndicator() }
+            list.isEmpty() -> Box(Modifier.padding(16.dp)) { Hint("Popüler yapımlardan hesaplarında bulunan yok.") }
+            else -> PosterGrid(list, navigator::open)
         }
     }
-    PosterShelf("Kütüphanende popüler", found, onOpen = navigator::open)
 }
 
 /** Bir akıllı listenin ilk yapımları. */

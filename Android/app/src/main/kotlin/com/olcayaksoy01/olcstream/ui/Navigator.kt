@@ -110,6 +110,7 @@ sealed interface Page {
     data object Profiles : Page
     data object HiddenWords : Page
     data object Lists : Page
+    data object Popular : Page
     data object FavoriteOrder : Page
     data object Leagues : Page
     data object InfoBars : Page

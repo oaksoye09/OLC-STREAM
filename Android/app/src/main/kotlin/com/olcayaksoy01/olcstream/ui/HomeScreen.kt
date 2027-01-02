@@ -134,7 +134,7 @@ fun HomeScreen(app: OlcStreamApp, navigator: Navigator) {
                 HomeRow.FavoriteSeries.name -> listOf(shelf(MediaKind.Series, ShelfKind.Favorites, "", HomeRow.FavoriteSeries.title, liked(MediaKind.Series)))
                 HomeRow.NewestMovies.name -> listOf(shelf(MediaKind.Movie, ShelfKind.Newest, "", "Yeni eklenen filmler", movies.newest))
                 HomeRow.NewestSeries.name -> listOf(shelf(MediaKind.Series, ShelfKind.Newest, "", "Yeni eklenen diziler", series.newest))
-                HomeRow.NewestEpisodes.name, in HomeRow.optional -> emptyList()
+                HomeRow.NewestEpisodes.name, in HomeRow.loose -> emptyList()
                 HomeRow.Genres.name -> movies.genres.take(8).map { shelf(MediaKind.Movie, ShelfKind.Genre, it.id, it.title, it.items) }
                 else -> {
                     val kind = MediaKind.entries.firstOrNull { it.name == row.substringBefore(':') }
@@ -231,7 +231,7 @@ fun HomeScreen(app: OlcStreamApp, navigator: Navigator) {
                     PosterShelf(genre.title, genre.items, { navigator.open(Page.Shelf(MediaKind.Movie, ShelfKind.Genre, genre.id, genre.title)) }, onOpen = navigator::open)
                 }
                 HomeRow.SmartLists.name -> items(Names.lists, key = { "akilli" + it.id }) { SmartShelf(app, navigator, it) }
-                in HomeRow.optional -> item(row) { HomeExtra(app, navigator, HomeRow.valueOf(row)) }
+                in HomeRow.loose -> item(row) { HomeExtra(app, navigator, HomeRow.valueOf(row)) }
                 else -> {
                     val kind = MediaKind.entries.firstOrNull { it.name == row.substringBefore(':') }
                     val section = kind?.let { mapOf(MediaKind.Live to live, MediaKind.Movie to movies, MediaKind.Series to series).getValue(it) }?.sections?.firstOrNull { it.id == row.substringAfter(':') }
@@ -241,7 +241,7 @@ fun HomeScreen(app: OlcStreamApp, navigator: Navigator) {
             }
         }
         // Öteki tasarımlarda sonradan eklenen satırlar en altta durur.
-        val added = if (design == HomeDesign.Standard || design == HomeDesign.Cover) emptyList() else order.filter { it in HomeRow.optional && it !in hidden }
+        val added = if (design == HomeDesign.Standard || design == HomeDesign.Cover) emptyList() else order.filter { it in HomeRow.loose && it !in hidden }
         val hasShelves = titles.hasKey || accounts.any { it.type == AccountType.Addon && !it.isHidden }
         val hasExtra = hasShelves || added.isNotEmpty()
         val addedRows = rows(added, null)
