@@ -326,10 +326,10 @@ struct UpdateSection: View {
             }
             .disabled(isUpdating || model.sources.isEmpty)
             if let date = model.lastRefresh {
-                LabeledContent(tr("Son güncelleme"), value: date.formatted(date: .omitted, time: .shortened))
+                LabeledContent(tr("Son güncelleme"), value: date.formatted(Date.FormatStyle(date: .omitted, time: .shortened, locale: AppLanguage.locale)))
             }
             if let date = model.lastGuideRefresh {
-                LabeledContent(tr("Son EPG güncellemesi"), value: date.formatted(date: .omitted, time: .shortened))
+                LabeledContent(tr("Son EPG güncellemesi"), value: date.formatted(Date.FormatStyle(date: .omitted, time: .shortened, locale: AppLanguage.locale)))
             }
             ForEach(model.allFailureMessages, id: \.self) { message in
                 Label(message, systemImage: "exclamationmark.triangle").font(.footnote)

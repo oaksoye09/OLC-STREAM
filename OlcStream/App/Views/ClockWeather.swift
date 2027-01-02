@@ -431,7 +431,7 @@ private struct DateClock: View {
         if showsDate || showsClock {
             TimelineView(.everyMinute) { context in
                 HStack(spacing: 8) {
-                    if showsDate { Text(context.date, format: .dateTime.day().month(.abbreviated).weekday(.abbreviated)) }
+                    if showsDate { Text(context.date, format: .dateTime.day().month(.abbreviated).weekday(.abbreviated).locale(AppLanguage.locale)) }
                     if showsClock { Text(context.date, format: .dateTime.hour().minute()) }
                 }
             }

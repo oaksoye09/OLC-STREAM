@@ -37,7 +37,7 @@ struct BackupView: View {
                 Section(tr("Otomatik yedek açık")) {
                     LabeledContent(tr("Dosya"), value: fileName)
                     if let date = autoBackup.lastDate {
-                        LabeledContent(tr("Son yedek"), value: date.formatted(date: .abbreviated, time: .shortened))
+                        LabeledContent(tr("Son yedek"), value: date.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened, locale: AppLanguage.locale)))
                     }
                     if autoBackup.hasFailed {
                         Text(tr("Son yedek yazılamadı. Dosya silinmiş veya taşınmış olabilir. Aşağıdan yeniden yedek al."))

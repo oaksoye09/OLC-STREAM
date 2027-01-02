@@ -35,7 +35,7 @@ struct FollowedProgrammesView: View {
                         NavigationLink(value: match.channel) {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(match.programme.title)
-                                Text("\(match.programme.start.formatted(date: .abbreviated, time: .shortened)) · \(match.channel.name)")
+                                Text("\(match.programme.start.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened, locale: AppLanguage.locale))) · \(match.channel.name)")
                                     .font(.caption)
                                     .foregroundStyle(.secondary)
                             }

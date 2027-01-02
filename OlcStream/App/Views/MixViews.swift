@@ -504,7 +504,7 @@ struct SleepMenu: View {
         .accessibilityValue(end ?? tr("Kapalı"))
     }
 
-    private var end: String? { radio.sleepsAt?.formatted(date: .omitted, time: .shortened) }
+    private var end: String? { radio.sleepsAt?.formatted(Date.FormatStyle(date: .omitted, time: .shortened, locale: AppLanguage.locale)) }
 }
 
 /// Seçili süreyi gösteren saat simgeli menü. Süre seçiliyken renkli kalır.

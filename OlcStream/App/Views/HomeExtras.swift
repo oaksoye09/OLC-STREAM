@@ -301,7 +301,7 @@ private struct AccountCard: View {
             Text(expiry < .now ? tr("Süresi doldu") : tr("\(days) gün kaldı"))
                 .font(isLarge ? .largeTitle.bold() : .title3.bold())
                 .foregroundStyle(days < 7 ? Color.orange : Color.primary)
-            Text(tr("Bitiş \(expiry.formatted(date: .numeric, time: .omitted))")).font(isLarge ? .subheadline : .caption).foregroundStyle(.secondary)
+            Text(tr("Bitiş \(expiry.formatted(Date.FormatStyle(date: .numeric, time: .omitted, locale: AppLanguage.locale)))")).font(isLarge ? .subheadline : .caption).foregroundStyle(.secondary)
         } else {
             Text(tr("Süresiz")).font(isLarge ? .largeTitle.bold() : .title3.bold())
         }

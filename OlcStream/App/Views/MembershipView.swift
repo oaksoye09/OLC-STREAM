@@ -51,7 +51,7 @@ struct MembershipView: View {
     private func member(_ email: String) -> some View {
         Section {
             LabeledContent(tr("Mail"), value: email)
-            LabeledContent(tr("Son eşitleme"), value: account.lastDate?.formatted(date: .abbreviated, time: .shortened) ?? tr("Henüz yok"))
+            LabeledContent(tr("Son eşitleme"), value: account.lastDate?.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened, locale: AppLanguage.locale)) ?? tr("Henüz yok"))
             if let problem = account.problem { Text(problem).foregroundStyle(.red) }
             Button(tr("Şimdi eşitle"), systemImage: "arrow.triangle.2.circlepath") { Task { await sync() } }.disabled(account.isRunning)
         } footer: {
