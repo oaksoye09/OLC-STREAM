@@ -552,7 +552,13 @@ struct HomeView: View {
     @ViewBuilder
     private func recentShelf(_ kind: MediaKind) -> some View {
         let items = Array(model.recentlyWatched(kind).prefix(12))
-        if !items.isEmpty { Shelf(title: recentTitle(kind)) { posters(items) } }
+        if !items.isEmpty {
+            Shelf(title: recentTitle(kind)) {
+                NavigationLink(tr("Tümü"), value: Page.recent(kind))
+            } content: {
+                posters(items)
+            }
+        }
     }
 
     @ViewBuilder
