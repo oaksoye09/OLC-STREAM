@@ -1069,10 +1069,10 @@ struct SongCarousel: View {
                     if isAudible {
                         hasSound = false
                         // Kullanıcının seçtiği radyo da susar.
-                        radio.stop()
+                        radio.silence()
                     } else {
                         hasSound = true
-                        radio.resumeTour()
+                        radio.unsilence()
                     }
                 }
                 .glassButton(isLit: isAudible)

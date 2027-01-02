@@ -58,6 +58,8 @@ final class RadioPlayer {
     private(set) var isHeld = false
     /// Kullanıcı kartların sesini her istediğinde artar.
     private(set) var tourRequests = 0
+    /// Hoparlör düğmesiyle susturulan, kullanıcının seçtiği radyo. Ses açılınca kartların radyosu değil, yine o çalar.
+    @ObservationIgnored private var silenced: (station: RadioStation, list: [RadioStation])?
     /// Geçişler sürerken bu radyoda kalınıyor.
     private(set) var isPinned = false
     @ObservationIgnored private var scanning: Task<Void, Never>?
@@ -258,6 +260,7 @@ final class RadioPlayer {
 
     /// Kartına dokunulan radyo. Kart tam değişirken dokunulduysa duyulan, yani bir önceki radyo istenmiştir.
     func choose(_ station: RadioStation, in list: [RadioStation]) {
+        silenced = nil
         if isTouring, self.station?.id == station.id, let lastTour, lastTour.leftAt.timeIntervalSinceNow > -1 {
             return play(lastTour.station, in: list)
         }
@@ -285,6 +288,19 @@ final class RadioPlayer {
     /// Çalan radyo yokken sayfaya veya başka bölüme gelinince kartlar yeniden sesli gezer.
     func releaseIfIdle() {
         if !isOn { isHeld = false }
+    }
+
+    /// Kartların hoparlörü kapatıldı.
+    func silence() {
+        silenced = isHeld && isOn ? station.map { ($0, list) } : nil
+        stop()
+    }
+
+    /// Kartların hoparlörü açıldı.
+    func unsilence() {
+        guard let last = silenced else { return resumeTour() }
+        silenced = nil
+        play(last.station, in: last.list)
     }
 
     func resumeTour() {
