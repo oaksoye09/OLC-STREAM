@@ -725,6 +725,10 @@ struct LivePlayerView: View {
                     .padding(.vertical, isFullscreen && isUpright ? 56 : 0)
                     .padding(.top, stageTop)
                     .padding(.bottom, stageBottom)
+                ConnectionBadge(sourceID: stream.sourceID, model: model, sideSpace: isUpright ? 12 : 60)
+                    .padding(.vertical, isFullscreen && isUpright ? 56 : 0)
+                    .padding(.top, stageTop)
+                    .padding(.bottom, stageBottom)
             }
         }
         .overlay(alignment: isStage ? .bottom : .center) {

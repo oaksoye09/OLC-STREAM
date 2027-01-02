@@ -8,6 +8,7 @@ struct HomeSettingsView: View {
     @AppStorage(HomeRow.hiddenKey) private var savedHidden = ""
     @AppStorage(HomeRow.openedKey) private var savedOpened = ""
     @AppStorage(HomeRow.simpleKey) private var isSimple = false
+    @AppStorage(HomeRow.simpleFavoritesKey) private var simpleFavorites = true
     @AppStorage(HomeRow.accountLimitKey) private var accountLimit = 0
 
     var body: some View {
@@ -16,8 +17,9 @@ struct HomeSettingsView: View {
         List {
             Section {
                 Toggle("Sade ana sayfa", isOn: $isSimple)
+                if isSimple { Toggle("Sade ana sayfada favorileri göster", isOn: $simpleFavorites) }
             } footer: {
-                Text("Yalnızca bölüm düğmeleri, son izlediklerin ve favorilerin görünür.")
+                Text("Yalnızca bölüm kutuları, son izlediklerin ve açıksa favorilerin görünür. Alt çubuk kalkar, bölümlere kutulardan girilir, sol alttaki ev düğmesi geri getirir.")
             }
             Section {
                 ForEach(rows) { row in

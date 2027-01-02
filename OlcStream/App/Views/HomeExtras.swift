@@ -7,12 +7,12 @@ import SwiftUI
 struct HomeShortcuts: View {
     var body: some View {
         LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
-            box(.live, 0x3B6FD6) { AppLinks.shared.requestedTab = .live }
-            box(.movie, 0xB98A2F) { AppLinks.shared.requestedTab = .movie }
-            box(.series, 0x8A3FC0) { AppLinks.shared.requestedTab = .series }
-            box(.sports, 0x4F9A4A) { AppLinks.shared.requestsSports = true }
-            box(.radio, 0xB5454F) { AppLinks.shared.requestsRadio = true }
-            box(.discover, 0x3C93A3) { AppLinks.shared.requestsDiscover = true }
+            box(.live, 0x0A6FC2) { AppLinks.shared.requestedTab = .live }
+            box(.movie, 0xC0762B) { AppLinks.shared.requestedTab = .movie }
+            box(.series, 0x8E2FB0) { AppLinks.shared.requestedTab = .series }
+            box(.sports, 0x2E9B45) { AppLinks.shared.requestsSports = true }
+            box(.radio, 0xB8324F) { AppLinks.shared.requestsRadio = true }
+            box(.discover, 0x10909B) { AppLinks.shared.requestsDiscover = true }
         }
         .padding(.horizontal)
     }

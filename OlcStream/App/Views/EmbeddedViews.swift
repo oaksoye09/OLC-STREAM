@@ -38,6 +38,7 @@ private struct PlainSurface: UIViewRepresentable {
 
 /// Film ve bölümler için gömülü oynatıcı ekranı: durdurma, sarma, ses ve altyazı seçimi.
 struct EmbeddedScreen: View {
+    @Environment(AppModel.self) private var model
     let playback: any EmbeddedPlayback
     let about: PlayingTitle
     let toggleFloating: () -> Void
@@ -68,6 +69,7 @@ struct EmbeddedScreen: View {
             if showsControls { controls.transition(.opacity) }
         }
         .overlay { PlacedClockWeather(usual: .top, isUsualOnly: showsControls) }
+        .overlay { if !showsControls { ConnectionBadge(sourceID: about.item?.sourceID, model: model) } }
         .playerBar(showsBar: showsControls)
         .sheet(item: $choosing) { trackPage($0) }
         .contentShape(.rect)
