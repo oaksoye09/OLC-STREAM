@@ -16,6 +16,8 @@ final class FloatingTour {
     private(set) var owner: UUID?
     /// Penceresi açılamayan kart sırası.
     var failedOwner: UUID?
+    /// Pencere hiç açılmadı, yayınlar denenmedi bile.
+    private(set) var failedBeforeStreams = false
 
     /// Uygulamadan çıkınca kart kendiliğinden küçük pencereye geçsin.
     static let opensItselfKey = "cikincaPencere"
@@ -240,7 +242,7 @@ final class FloatingTour {
     private func run(from first: Int, ordered: [LockTrack], isOpen: Bool = false) async {
         if !isOpen {
             guard await showWaiting() else {
-                if !Task.isCancelled { fail() }
+                if !Task.isCancelled { fail(beforeStreams: true) }
                 return
             }
         }
@@ -275,8 +277,9 @@ final class FloatingTour {
         if !Task.isCancelled { fail() }
     }
 
-    private func fail() {
+    private func fail(beforeStreams: Bool = false) {
         let failed = owner
+        failedBeforeStreams = beforeStreams
         stop()
         failedOwner = failed
     }
@@ -326,14 +329,21 @@ final class FloatingTour {
         guard let controller else { return false }
         if controller.isPictureInPictureActive, waiting != nil, player.currentItem === waiting { return true }
         guard let url = Bundle.main.url(forResource: "siradaki-gecis", withExtension: "mp4") else { return false }
-        let item = AVPlayerItem(url: url)
-        waiting = item
-        player.replaceCurrentItem(with: item)
-        player.playImmediately(atRate: 1)
-        if controller.isPictureInPictureActive { return true }
-        guard await waits(3, for: { item.status == .readyToPlay && controller.isPictureInPicturePossible }, orUntil: { false }) else { return false }
-        controller.startPictureInPicture()
-        return await waits(3, for: { controller.isPictureInPictureActive }, orUntil: { false })
+        // Yavaş telefonda ilk istek boşa düşebilir, pencere açılana kadar birkaç kez istenir.
+        for attempt in 0..<3 {
+            let item = AVPlayerItem(url: url)
+            waiting = item
+            player.replaceCurrentItem(with: item)
+            player.playImmediately(atRate: 1)
+            if controller.isPictureInPictureActive { return true }
+            if attempt > 0 { PreviewSound.activate() }
+            if await waits(4, for: { item.status == .readyToPlay && controller.isPictureInPicturePossible }, orUntil: { item.status == .failed }) {
+                controller.startPictureInPicture()
+                if await waits(3, for: { controller.isPictureInPictureActive }, orUntil: { false }) { return true }
+            }
+            guard !Task.isCancelled else { return false }
+        }
+        return false
     }
 
     /// Süre yalnızca görüntü akarken işler. Durdurulunca sıra ilerlemez.
@@ -461,7 +471,10 @@ struct FloatingButton: View {
             .alert(tr("Küçük pencere açılamadı"), isPresented: Binding { floating.failedOwner == owner } set: { _ in floating.failedOwner = nil }) {
                 Button(tr("Tamam")) {}
             } message: {
-                Text(tr("Bu yayınlar küçük pencerede oynamıyor. Biraz sonra yeniden deneyebilirsin."))
+                Text(
+                    floating.failedBeforeStreams
+                        ? tr("iPhone pencereyi açmadı. Birkaç saniye sonra yeniden dene.")
+                        : tr("Bu yayınlar küçük pencerede oynamıyor. Biraz sonra yeniden deneyebilirsin."))
             }
         }
     }

@@ -42,7 +42,7 @@ struct RadarProvider: AppIntentTimelineProvider {
         Timeline(entries: [await entry(for: choice, size: context.displaySize)], policy: .after(.now.addingTimeInterval(20 * 60)))
     }
 
-    private func entry(for choice: RadarChoice, size: CGSize) async -> RadarEntry {
+    func entry(for choice: RadarChoice, size: CGSize) async -> RadarEntry {
         await inTime(or: RadarEntry(date: .now)) { await load(choice, size: size) }
     }
 
@@ -112,7 +112,7 @@ private enum RadarPicture {
     }
 }
 
-private struct RadarWidgetView: View {
+struct RadarWidgetView: View {
     let entry: RadarEntry
 
     var body: some View {

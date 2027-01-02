@@ -14,7 +14,7 @@ struct OlcStreamWidgets: WidgetBundle {
     }
 
     var body: some Widget {
-        // Ekleme listesinde de bu sırayla durur: film ve dizi, hava, radyo, takvim ve kısayollar, en sonda maç.
+        // Ekleme listesinde de bu sırayla durur: film ve dizi, hava, radyo, takvim ve kısayollar, maç, en sonda ayarsızlar.
         AccountFilmsWidget()
         AccountSeriesWidget()
         ContinueWidget()
@@ -24,6 +24,7 @@ struct OlcStreamWidgets: WidgetBundle {
         WeatherWidgets().body
         MoreWeatherWidgets().body
         LockScreenWidgets().body
+        PlainWidgets().body
     }
 }
 

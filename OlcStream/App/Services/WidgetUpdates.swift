@@ -173,7 +173,7 @@ final class WidgetUpdates {
         listed = []
         (feed.movies, feed.series, feed.watching, feed.picks) = (movies, series, watching, picks)
         feed.channels = channels
-        for kind in ["kanallarim", "sonFilmler", "sonDiziler", "devamEt", "neIzlemeli"] { WidgetCenter.shared.reloadTimelines(ofKind: kind) }
+        for kind in ["kanallarim", "sonFilmler", "sonDiziler", "devamEt", "neIzlemeli", "sonFilmlerAyarsiz", "sonDizilerAyarsiz"] { WidgetCenter.shared.reloadTimelines(ofKind: kind) }
     }
 
     /// Rastgele türlerden rastgele film ve diziler.
@@ -193,7 +193,7 @@ final class WidgetUpdates {
 
     private static let weatherKinds = [
         "hava", "havaYalnizSimdi", "havaGenel", "havaAyrinti", "havaGunler", "havaSimdi", "havaSaatlik", "havaGunluk",
-        "havaSaatlikAyrinti", "havaTahmin", "yagmur", "radar",
+        "havaSaatlikAyrinti", "havaTahmin", "yagmur", "radar", "havaAyarsiz", "radarAyarsiz",
     ]
 
     /// Hava widget'ları uygulamadaki dereceyi göstersin. Uygulamada başka bir yer seçiliyse `weather` boştur.
