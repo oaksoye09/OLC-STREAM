@@ -95,6 +95,15 @@ public struct WatchProgress: Codable, Equatable, Sendable {
             .map(\.item)
     }
 
+    /// Son izlenen filmler ya da diziler, bitenler de içinde. Sıradan elle çıkarılanlar görünmez.
+    public func recent(_ kind: MediaKind) -> [MediaItem] {
+        Dictionary(grouping: entries.values.filter { $0.item.kind == kind }, by: \.item.id).values
+            .compactMap { $0.max { $0.date < $1.date } }
+            .filter { !dismissed.contains($0.item.id) }
+            .sorted { $0.date > $1.date }
+            .map(\.item)
+    }
+
     public mutating func dismiss(_ item: MediaItem) {
         dismissed.insert(item.id)
     }

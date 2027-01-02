@@ -962,6 +962,7 @@ final class AppModel {
     var recents: [MediaItem] { allRecents.filter(isAllowed) }
     var continueWatching: [WatchProgress.Entry] { progress.continueWatching.filter { isAllowed($0.item) } }
     var watched: [MediaItem] { progress.watched.filter(isAllowed) }
+    func recentlyWatched(_ kind: MediaKind) -> [MediaItem] { progress.recent(kind).filter(isAllowed) }
 
     /// Şifresi olmayan kilit açılamayacağı için uygulanmaz.
     var isLocked: Bool { categoryRules.hasLocks && hasLockCode && !isUnlocked }

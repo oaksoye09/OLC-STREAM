@@ -133,7 +133,7 @@ private enum SettingsPage: CaseIterable {
         case .language: [tr("Uygulama dili"), "Language", "English", "Deutsch", "Español", "Русский", "العربية", "Português", "Български"]
         case .appearance:
             [tr("Arayüz"), tr("Yeni"), tr("Klasik"), tr("Tema"), tr("Arka plan rengi"), tr("Ekran tasarımı"), tr("Ana sayfa tasarımı"), tr("Gece modu"), tr("Yazı stili"), tr("Yazı boyutu"), tr("Afiş boyutu"), tr("Dizi bölümleri"), tr("Menü rengi")]
-        case .home: [tr("Sade ana sayfa"), tr("Ana sayfa satırları"), tr("Ana sayfaya kategori ekle"), tr("Hesap durumu")]
+        case .home: [tr("Sade ana sayfa"), tr("Ana sayfa satırları"), tr("Ana sayfaya kategori ekle"), tr("Hesap durumu"), tr("Hesap kapsülleri")]
         case .tabs: [tr("Sekme ekle"), tr("Keşfet sekmesi"), tr("Sekme sırası")]
         case .icon: [tr("Simge değişimi"), tr("Otomatik simge")]
         case .iconMenu: [tr("Simgeye basılı tutunca çıkan menü")]

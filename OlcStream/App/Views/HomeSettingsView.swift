@@ -9,6 +9,7 @@ struct HomeSettingsView: View {
     @AppStorage(HomeRow.openedKey) private var savedOpened = ""
     @AppStorage(HomeRow.simpleKey) private var isSimple = false
     @AppStorage(HomeRow.simpleFavoritesKey) private var simpleFavorites = true
+    @AppStorage(HomeRow.capsulesKey) private var showsCapsules = false
     @AppStorage(HomeRow.accountLimitKey) private var accountLimit = 0
 
     var body: some View {
@@ -18,8 +19,12 @@ struct HomeSettingsView: View {
             Section {
                 Toggle(tr("Sade ana sayfa"), isOn: $isSimple)
                 if isSimple { Toggle(tr("Sade ana sayfada favorileri göster"), isOn: $simpleFavorites) }
+                Toggle(tr("Hesap kapsülleri"), isOn: $showsCapsules)
             } footer: {
-                Text(tr("Yalnızca bölüm kutuları, son izlediklerin ve açıksa favorilerin görünür. Alt çubuk kalkar, bölümlere kutulardan girilir, sol alttaki ev düğmesi geri getirir."))
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(tr("Yalnızca bölüm kutuları, son izlediklerin ve açıksa favorilerin görünür. Alt çubuk kalkar, bölümlere kutulardan girilir, sol alttaki ev düğmesi geri getirir."))
+                    Text(tr("Hesap kapsülleri ana sayfanın üstünde durur. Dokununca o hesabın içeriği listelerde görünür ya da gizlenir."))
+                }
             }
             Section {
                 ForEach(rows) { row in
@@ -36,6 +41,8 @@ struct HomeSettingsView: View {
                     left.remove(atOffsets: offsets)
                     savedRows = HomeRow.save(left.map(\.id))
                 }
+            } header: {
+                Text(tr("Kutular ve sıra"))
             } footer: {
                 Text(tr("Sağdaki çizgilerden tutup sırala. İçeriği olmayan satır ana sayfada görünmez."))
             }
@@ -59,8 +66,9 @@ struct HomeSettingsView: View {
                     savedHidden = ""
                     savedOpened = ""
                     isSimple = false
+                    showsCapsules = false
                 }
-                .disabled(savedRows.isEmpty && savedHidden.isEmpty && savedOpened.isEmpty && !isSimple)
+                .disabled(savedRows.isEmpty && savedHidden.isEmpty && savedOpened.isEmpty && !isSimple && !showsCapsules)
             }
         }
         .environment(\.editMode, .constant(.active))
