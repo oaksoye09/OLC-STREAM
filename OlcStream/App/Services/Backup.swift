@@ -44,6 +44,20 @@ enum BackupSettings {
         TraktAccount.clientKey, TraktAccount.reportsKey, TraktAccount.readsKey, MatchCenterModel.keyName,
     ] + EnhancementPlan.keys + LockSection.allCases.map(\.key) + WeatherModel.keyedProviders.map { WeatherModel.keyName($0) }
 
+    /// Ayar değil, kullanıcının kendi ekledikleri: ayarlar sıfırlanınca da kalır.
+    private static let kept: Set<String> = Set([
+        Names.channelsKey, Names.categoriesKey, Names.wordsKey, Names.matchesKey, Names.listsKey, AppModel.tmdbKey, AppModel.hiddenKey,
+        RadioPlayer.favoritesKey, Notifier.wishesKey, Notifier.followedKey, SportsModel.teamsKey, WeatherModel.placeKey, WeatherModel.placesKey,
+        "platformlar", SecureDNS.customKey, FilmChannelOrder.storageKey, FilmChannelOrder.firstKey, CategoryRules.hiddenKey, CategoryRules.childKey, ChildTime.limitKey,
+        StreamIdentity.accountsKey, TraktAccount.clientKey, MatchCenterModel.keyName,
+    ]).union(WeatherModel.keyedProviders.map { WeatherModel.keyName($0) })
+
+    /// Ayarları uygulamanın ilk hâline döndürür.
+    static func reset() {
+        for key in keys where !kept.contains(key) { UserDefaults.standard.removeObject(forKey: key) }
+        LanguageChoice.choose(.system)
+    }
+
     static func read() throws -> Data {
         let values = UserDefaults.standard.dictionaryRepresentation().filter { keys.contains($0.key) }
         return try PropertyListSerialization.data(fromPropertyList: values, format: .xml, options: 0)

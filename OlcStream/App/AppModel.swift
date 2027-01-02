@@ -421,6 +421,18 @@ final class AppModel {
         save()
     }
 
+    /// Yalnızca ayarları ilk haline döndürür, hesaplar ve kullanıcının ekledikleri kalır.
+    func resetSettings() {
+        BackupSettings.reset()
+        Names.shared.reload()
+        SecureDNS.apply()
+        remergeAll()
+        Task {
+            await AppColor.applyIcon()
+            for kind in requested.union([.live]) { await load(kind) }
+        }
+    }
+
     /// Hesapları, listeleri ve ayarları siler, uygulamayı kapatır. Sonraki açılış ilk kurulum gibidir.
     func resetEverything() {
         secrets.deleteAll()

@@ -148,12 +148,32 @@ private struct CountLabel: View {
 }
 
 /// Hesaplar ve listelerinin güncellenmesi.
-/// Uygulamayı ilk kurulduğu hale döndürür.
+/// Yalnızca ayarları ya da uygulamanın tamamını ilk haline döndürür.
 private struct ResetSection: View {
     @Environment(AppModel.self) private var model
     @State private var asks = false
+    @State private var asksSettings = false
+    @Environment(Notifier.self) private var notifier
+    @State private var isDone = false
 
     var body: some View {
+        Section {
+            Button(tr("Tüm ayarları sıfırla"), systemImage: "arrow.counterclockwise") { asksSettings = true }
+                .confirmationDialog(tr("Ayarlar ilk haline dönsün mü?"), isPresented: $asksSettings, titleVisibility: .visible) {
+                    Button(tr("Sıfırla"), role: .destructive) {
+                        model.resetSettings()
+                        Task {
+                            await notifier.setEnabled(false)
+                            await notifier.reload()
+                        }
+                        isDone = true
+                    }
+                } message: {
+                    Text(tr("Görünüm, oynatma, bildirim, dil ve öteki ayarlar ilk kurulduğu gibi olur. Hesapların, favorilerin, izlediklerin, profillerin, kilitlerin ve anahtarların kalır."))
+                }
+        } footer: {
+            if isDone { Text(tr("Ayarlar ilk haline döndü.")) }
+        }
         Section {
             Button(tr("Her şeyi sıfırla"), systemImage: "trash", role: .destructive) { asks = true }
                 .confirmationDialog(tr("Her şey silinsin mi?"), isPresented: $asks, titleVisibility: .visible) {
