@@ -67,7 +67,6 @@ struct ListSettingsView: View {
         List {
             Section(tr("Düzenleme")) {
                 NavigationLink { FavoriteOrderView() } label: { Label(tr("Favorileri sırala"), systemImage: "star") }
-                NavigationLink { LeaguePicker() } label: { Label(tr("Sporlar ve ligler"), systemImage: "sportscourt") }
             }
             Section(tr("Adlar")) {
                 Toggle(isOn: Binding(get: { names.isPlain }, set: { names.setPlain($0) })) {

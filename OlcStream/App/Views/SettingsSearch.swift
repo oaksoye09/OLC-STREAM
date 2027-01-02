@@ -128,7 +128,7 @@ private enum SettingsPage: CaseIterable {
         case .clock: [tr("Saati göster"), tr("Tarihi göster"), tr("Hava durumunu göster"), tr("İzlerken yeri"), tr("Hava kaynağı"), tr("Bağlantı bilgisini göster"), tr("Bağlantı bilgisi konumu")]
         case .subtitles: [tr("Yazı boyutu"), tr("Yazı rengi"), tr("Yazı tipi"), tr("Harf kenarı"), tr("Konum"), tr("Altyazıyı sesli oku"), tr("Altyazı")]
         case .titles: [tr("TMDB anahtarı")]
-        case .lists: [tr("Favorileri sırala"), tr("Sporlar ve ligler"), tr("Başlıkları sadeleştir"), tr("Silinecek kelimeler")]
+        case .lists: [tr("Favorileri sırala"), tr("Başlıkları sadeleştir"), tr("Silinecek kelimeler")]
         case .trakt: [tr("Trakt hesabı"), tr("İzleme geçmişi eşitleme")]
         case .language: [tr("Uygulama dili"), "Language", "English", "Deutsch", "Español", "Русский", "العربية", "Português", "Български"]
         case .appearance:
