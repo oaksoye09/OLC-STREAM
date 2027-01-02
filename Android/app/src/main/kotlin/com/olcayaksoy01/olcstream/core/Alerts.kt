@@ -32,7 +32,7 @@ data class FoundProgramme(val channel: MediaItem, val title: String, val start: 
 object AlertPlan {
     /** Gece uyandırmaz, sessizce görünür. */
     fun isNight(at: Long, zone: ZoneId = ZoneId.systemDefault()) = Instant.ofEpochSecond(at).atZone(zone).hour !in 7..22
-    private fun clock(at: Long, zone: ZoneId) = "%02d:%02d".format(Instant.ofEpochSecond(at).atZone(zone).hour, Instant.ofEpochSecond(at).atZone(zone).minute)
+    private fun clock(at: Long, zone: ZoneId) = String.format(AppLanguage.locale, "%02d:%02d", Instant.ofEpochSecond(at).atZone(zone).hour, Instant.ofEpochSecond(at).atZone(zone).minute)
 
     /** `wasAlerted`: son saatlerde haber verildiyse az kalan yağmur için yeniden uyarmaz. */
     fun rain(spells: List<RainForecast.Spell>, lead: Lead, wasAlerted: Boolean, now: Long, zone: ZoneId = ZoneId.systemDefault()) = spells.mapNotNull { spell ->

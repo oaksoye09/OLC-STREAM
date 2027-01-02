@@ -416,7 +416,7 @@ class StormWidget : Widget() {
             var y = line(storm.name, 14f, 34f, 22f, true, width = width - 60)
             y = line(if (storm.isActive) tr("Şu an sürüyor") else tr("Bitti") + (storm.end?.let { ", ${it.text("d MMMM")}" } ?: ""), 14f, y, 13f, color = if (storm.isActive) 0xFFFFB86B.toInt() else faint)
             storm.wind?.let { y = line(tr("Rüzgâr saatte {1} km", it.whole()), 14f, y + 2, 13f) }
-            line("%.1f° %s, %.1f° %s".format(kotlin.math.abs(storm.latitude), if (storm.latitude >= 0) "K" else "G", kotlin.math.abs(storm.longitude), if (storm.longitude >= 0) "D" else "B"), 14f, y, 12f, color = faint)
+            line(String.format(AppLanguage.locale, "%.1f° %s, %.1f° %s", kotlin.math.abs(storm.latitude), if (storm.latitude >= 0) tr("Kuzey") else tr("Güney"), kotlin.math.abs(storm.longitude), if (storm.longitude >= 0) tr("Doğu") else tr("Batı")), 14f, y, 12f, color = faint)
             if (isTall) storms.drop(1).take(((height - y - 30) / 20).toInt().coerceAtLeast(0)).forEachIndexed { index, other -> line("${other.name}  ${other.wind?.let { tr("{1} km/sa", it.whole()) }.orEmpty()}", 14f, y + 28 + index * 20, 12.5f) }
             line(tr("Kaynak: GDACS"), width - 12, height - 17, 9f, color = faint, width = width - 24, align = Paint.Align.RIGHT)
         }

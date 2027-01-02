@@ -1,4 +1,5 @@
 package com.olcayaksoy01.olcstream.ui
+import com.olcayaksoy01.olcstream.core.AppLanguage
 import android.content.pm.ActivityInfo
 import android.media.AudioManager
 import android.widget.FrameLayout
@@ -148,7 +149,7 @@ fun VideoSurface(playback: Playback, modifier: Modifier) {
 internal fun clock(milliseconds: Long): String {
     val seconds = milliseconds / 1000
     val (hours, minutes) = seconds / 3600 to seconds / 60 % 60
-    return if (hours > 0) "%d:%02d:%02d".format(hours, minutes, seconds % 60) else "%d:%02d".format(minutes, seconds % 60)
+    return if (hours > 0) String.format(AppLanguage.locale, "%d:%02d:%02d", hours, minutes, seconds % 60) else String.format(AppLanguage.locale, "%d:%02d", minutes, seconds % 60)
 }
 
 /** Film ve bölümler hep tam ekran oynar. */

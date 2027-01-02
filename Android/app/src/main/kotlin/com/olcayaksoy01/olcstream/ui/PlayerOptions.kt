@@ -1,5 +1,6 @@
 package com.olcayaksoy01.olcstream.ui
 
+import com.olcayaksoy01.olcstream.core.AppLanguage
 import com.olcayaksoy01.olcstream.core.tr
 import android.content.ActivityNotFoundException
 import android.content.Intent
@@ -408,7 +409,7 @@ fun CompareScreen(app: OlcStreamApp, navigator: Navigator) {
                         if (measured > 1 && index == 0) Text(tr("En iyisi"), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold) else if (!record.isMeasured) Hint(tr("Ölçülüyor"))
                     }
                     Row {
-                        for ((title, value) in listOf(tr("Açılış") to record.seconds?.let { "%.1f sn".format(it) }, tr("Görüntü") to record.picture, tr("Takılma") to record.stalls.takeIf { record.opened > 0 }?.toString(), tr("Açılmayan") to record.failures.takeIf { record.opened + record.failures > 0 }?.toString()))
+                        for ((title, value) in listOf(tr("Açılış") to record.seconds?.let { tr("{1} sn", String.format(AppLanguage.locale, "%.1f", it)) }, tr("Görüntü") to record.picture, tr("Takılma") to record.stalls.takeIf { record.opened > 0 }?.toString(), tr("Açılmayan") to record.failures.takeIf { record.opened + record.failures > 0 }?.toString()))
                             Column(Modifier.weight(1f)) { Hint(title); Text(value ?: "–", Modifier.padding(horizontal = 4.dp), fontWeight = FontWeight.Medium) }
                     }
                 }
