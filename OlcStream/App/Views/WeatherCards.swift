@@ -10,29 +10,29 @@ struct WeatherCards: View {
 
     var body: some View {
         if let wind = details.wind {
-            Section("Rüzgâr") {
+            Section(tr("Rüzgâr")) {
                 Button(action: openWind) { windRow(wind).contentShape(.rect) }.buttonStyle(.plain)
             }
         }
-        Section("Ay") {
+        Section(tr("Ay")) {
             Button(action: openMoon) { moonRow.contentShape(.rect) }.buttonStyle(.plain)
         }
         if let day = details.days.first, let sunrise = day.sunrise, let sunset = day.sunset, sunrise < sunset {
-            Section("Güneş") { sunRow(start: day.start, sunrise: sunrise, sunset: sunset) }
+            Section(tr("Güneş")) { sunRow(start: day.start, sunrise: sunrise, sunset: sunset) }
         }
     }
 
     private func windRow(_ wind: Double) -> some View {
         HStack(spacing: 20) {
             VStack(spacing: 10) {
-                LabeledContent("Rüzgâr", value: speed(wind))
+                LabeledContent(tr("Rüzgâr"), value: speed(wind))
                 Divider().overlay(.white.opacity(0.2))
                 if let gust = details.gust { 
-                    LabeledContent("Ani rüzgâr", value: speed(gust))
+                    LabeledContent(tr("Ani rüzgâr"), value: speed(gust))
                     Divider().overlay(.white.opacity(0.2))
                 }
                 if let direction = details.direction {
-                    LabeledContent("Yön", value: "\(Int(direction.rounded()))° \(WeatherDetails.compassPoint(direction))")
+                    LabeledContent(tr("Yön"), value: "\(Int(direction.rounded()))° \(WeatherDetails.compassPoint(direction))")
                 }
             }
             if let direction = details.direction { WindCompass(direction: direction, speed: wind) }
@@ -57,8 +57,8 @@ struct WeatherCards: View {
             if let spot {
                 let light = MoonSky.sunCrossings(on: DateInterval(start: start, duration: 86_400), spot: spot, degrees: -6)
                 Divider().overlay(.white.opacity(0.2))
-                if let first = light.rise { LabeledContent("İlk ışıklar", value: clock(first)) }
-                if let last = light.set { LabeledContent("Son ışıklar", value: clock(last)) }
+                if let first = light.rise { LabeledContent(tr("İlk ışıklar"), value: clock(first)) }
+                if let last = light.set { LabeledContent(tr("Son ışıklar"), value: clock(last)) }
             }
         }
         .padding(.vertical, 8)
@@ -71,13 +71,13 @@ struct WeatherCards: View {
         return HStack(spacing: 20) {
             VStack(spacing: 10) {
                 Text(moon.fullTitle).font(.headline).frame(maxWidth: .infinity, alignment: .leading)
-                LabeledContent("Aydınlık", value: "%\(MoonPhase.light(at: .now))")
+                LabeledContent(tr("Aydınlık"), value: "%\(MoonPhase.light(at: .now))")
                 Divider().overlay(.white.opacity(0.2))
                 if let rise = moonrise {
-                    LabeledContent("Doğuşu", value: clock(rise))
+                    LabeledContent(tr("Doğuşu"), value: clock(rise))
                     Divider().overlay(.white.opacity(0.2))
                 }
-                LabeledContent("Dolunay", value: days == 0 ? "Bugün" : "\(days) gün sonra")
+                LabeledContent(tr("Dolunay"), value: days == 0 ? tr("Bugün") : tr("\(days) gün sonra"))
             }
             MoonPicture(date: .now, spot: spot).frame(width: 128, height: 128)
         }
@@ -95,16 +95,16 @@ struct WeatherCards: View {
             ?? MoonSky.moonCrossings(on: DateInterval(start: start.addingTimeInterval(86_400), duration: 86_400), spot: spot).rise
     }
 
-    private func speed(_ value: Double) -> String { "\(Int(value.rounded())) km/sa" }
+    private func speed(_ value: Double) -> String { tr("\(Int(value.rounded())) km/sa") }
 
     private func clock(_ date: Date) -> String {
-        let style = Date.FormatStyle(locale: Locale(identifier: "tr_TR"), timeZone: details.timeZone)
+        let style = Date.FormatStyle(locale: AppLanguage.locale, timeZone: details.timeZone)
         return date.formatted(style.hour(.twoDigits(amPM: .omitted)).minute(.twoDigits))
     }
 
     private func length(_ seconds: TimeInterval) -> String {
         let minutes = Int((seconds / 60).rounded())
-        return "\(minutes / 60) sa \(minutes % 60) dk gündüz"
+        return tr("\(minutes / 60) sa \(minutes % 60) dk gündüz")
     }
 }
 
@@ -130,7 +130,7 @@ private struct WindCompass: View {
             arrow.rotationEffect(.degrees(direction))
             VStack(spacing: -2) {
                 Text("\(Int(speed.rounded()))").font(.title2.weight(.bold).monospacedDigit())
-                Text("km/sa").font(.caption)
+                Text(tr("km/sa")).font(.caption)
             }
         }
         .frame(width: size, height: size)
@@ -237,30 +237,30 @@ struct WeatherPlacesView: View {
                 .onDelete { model.removePlaces(at: $0) }
                 .onMove { model.movePlaces(from: $0, to: $1) }
             } footer: {
-                Text("Seçtiğin şehir, uygulamadaki hava satırında ve hava bildirimlerinde de kullanılır. Silmek için sola kaydır.")
+                Text(tr("Seçtiğin şehir, uygulamadaki hava satırında ve hava bildirimlerinde de kullanılır. Silmek için sola kaydır."))
             }
             Section {
                 HStack {
-                    TextField("İl veya ilçe yaz", text: $text).autocorrectionDisabled().onSubmit(add)
+                    TextField(tr("İl veya ilçe yaz"), text: $text).autocorrectionDisabled().onSubmit(add)
                     if isSearching {
                         ProgressView()
                     } else {
-                        Button("Ekle", action: add).disabled(text.trimmingCharacters(in: .whitespaces).isEmpty)
+                        Button(tr("Ekle"), action: add).disabled(text.trimmingCharacters(in: .whitespaces).isEmpty)
                     }
                 }
                 if notFound {
-                    Text("Bu yer bulunamadı. İlle birlikte yazmayı dene, örneğin: Kadıköy, İstanbul.").font(.footnote).foregroundStyle(.red)
+                    Text(tr("Bu yer bulunamadı. İlle birlikte yazmayı dene, örneğin: Kadıköy, İstanbul.")).font(.footnote).foregroundStyle(.red)
                 }
             }
         }
-        .navigationTitle("Şehirler")
+        .navigationTitle(tr("Şehirler"))
         .navigationBarTitleDisplayMode(.inline)
         .task(id: model.places.count) { known = await model.placeWeather() }
     }
 
     private var currentRow: some View {
         HStack(spacing: 12) {
-            Label("Mevcut konum", systemImage: "location.fill").foregroundStyle(Color.primary)
+            Label(tr("Mevcut konum"), systemImage: "location.fill").foregroundStyle(Color.primary)
             Spacer()
             if model.place == nil {
                 if let weather = model.weather { Text(weather.temperatureText).font(.title2).foregroundStyle(Color.primary) }
@@ -289,7 +289,7 @@ struct WeatherPlacesView: View {
     }
 
     private var check: some View {
-        Image(systemName: "checkmark").accessibilityLabel("Seçili")
+        Image(systemName: "checkmark").accessibilityLabel(tr("Seçili"))
     }
 
     private func summary(_ now: PlaceWeather) -> String {

@@ -1,3 +1,4 @@
+import StreamCore
 import AVKit
 import Accelerate
 import Observation
@@ -29,7 +30,7 @@ final class FrameWindow {
         remote.changed = { [weak self] in self?.changed(to: $0) }
         remote.failed = { [weak self] reason in
             self?.changed(to: false)
-            FloatNotice.shared.show("Küçük pencere açılmadı: \(reason)")
+            FloatNotice.shared.show(tr("Küçük pencere açılmadı: \(reason)"))
         }
     }
 
@@ -52,13 +53,13 @@ final class FrameWindow {
 
     func open() async -> Bool {
         guard let controller else {
-            FloatNotice.shared.show("Görüntü henüz hazır değil, küçük pencere açılamadı")
+            FloatNotice.shared.show(tr("Görüntü henüz hazır değil, küçük pencere açılamadı"))
             return false
         }
         setFeeding(true)
         guard await waits(4, for: { controller.isPictureInPicturePossible }) else {
             if !isOpen { setFeeding(false) }
-            if !isClosed { FloatNotice.shared.show("iPhone bu yayında küçük pencereye izin vermedi") }
+            if !isClosed { FloatNotice.shared.show(tr("iPhone bu yayında küçük pencereye izin vermedi")) }
             return false
         }
         controller.startPictureInPicture()

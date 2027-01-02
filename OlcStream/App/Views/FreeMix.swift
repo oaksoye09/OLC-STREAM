@@ -25,7 +25,7 @@ struct FreeCard: Identifiable, Hashable {
     init(_ film: FreeFilm) {
         id = film.id
         title = film.title
-        facts = "\(film.minutes) dk · \(film.owner)"
+        facts = tr("\(film.minutes) dk · \(film.owner)")
         picture = film.backdrop
         source = .youTube(film.video, startsAt: film.minutes * 60 * 15 / 100)
     }
@@ -263,7 +263,7 @@ extension FreeCard {
             + WebVideoList.cameras.filter { $0.title != "Kameralar: Türkiye" }.flatMap(cards))
 
     static let openChannels = unique(
-        OpenChannelGroup.allCases.flatMap { group in group.channels.map { FreeCard($0, facts: group.rawValue) } })
+        OpenChannelGroup.allCases.flatMap { group in group.channels.map { FreeCard($0, facts: group.shownValue) } })
 
     static func cards(_ list: WebVideoList) -> [FreeCard] {
         let isCamera = list.videos.allSatisfy { cameraIDs.contains($0.id) }

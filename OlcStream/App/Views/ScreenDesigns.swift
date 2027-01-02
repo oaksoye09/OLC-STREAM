@@ -93,10 +93,10 @@ struct FilmDesigned: View {
 
     private func chips(_ favorites: [MediaItem]) -> [Chip] {
         var chips: [Chip] = []
-        if !catalog.newest.isEmpty { chips.append(Chip(id: Self.newID, title: "Yeni eklenenler", symbol: "sparkles")) }
-        if !favorites.isEmpty { chips.append(Chip(id: Self.favoritesID, title: "Favoriler", symbol: "star.fill")) }
+        if !catalog.newest.isEmpty { chips.append(Chip(id: Self.newID, title: tr("Yeni eklenenler"), symbol: "sparkles")) }
+        if !favorites.isEmpty { chips.append(Chip(id: Self.favoritesID, title: tr("Favoriler"), symbol: "star.fill")) }
         chips += sections.filter { !$0.items.isEmpty }.map { Chip(id: $0.id, title: $0.category.shownName, count: $0.items.count) }
-        return chips + genres.map { Chip(id: "tur-\($0.genre.rawValue)", title: $0.genre.rawValue, count: $0.items.count) }
+        return chips + genres.map { Chip(id: "tur-\($0.genre.rawValue)", title: $0.genre.shownValue, count: $0.items.count) }
     }
 
     private func items(_ id: String, _ favorites: [MediaItem]) -> [MediaItem] {
@@ -164,7 +164,7 @@ private struct StageFilms: View {
                 VStack(alignment: .leading, spacing: 12) {
                     Text(item.shownName).font(.largeTitle.bold()).lineLimit(3).minimumScaleFactor(0.6).foregroundStyle(.white)
                     SourceLabel(item: item)
-                    Label("Aç", systemImage: "play.fill")
+                    Label(tr("Aç"), systemImage: "play.fill")
                         .font(.headline)
                         .foregroundStyle(.black)
                         .frame(width: 130, height: 46)
@@ -220,7 +220,7 @@ private struct MagazinePage: View {
         MediaLink(item: item) {
             VStack(alignment: .leading, spacing: 10) {
                 Color.clear.aspectRatio(1, contentMode: .fit).overlay { Artwork(item: item) }.clipped()
-                label("Öne çıkan")
+                label(tr("Öne çıkan"))
                 Text(item.shownName).font(.system(.title, design: .serif, weight: .bold)).lineLimit(3).multilineTextAlignment(.leading)
             }
             .padding(.bottom, 16)
@@ -240,7 +240,7 @@ private struct MagazinePage: View {
                         .foregroundStyle(isOpen ? Self.red : .secondary)
                         .frame(minWidth: 34, alignment: .leading)
                     VStack(alignment: .leading, spacing: 4) {
-                        if isOpen { label("Şimdi açık") }
+                        if isOpen { label(tr("Şimdi açık")) }
                         Text(entry.item.shownName)
                             .font(.system(.headline, design: .serif))
                             .lineLimit(2)
@@ -310,10 +310,10 @@ private struct TimeFilms: View {
     }
 
     private func name(of day: Day) -> String {
-        guard let date = day.date else { return "Eklenme tarihi bilinmiyor" }
-        if Calendar.current.isDateInToday(date) { return "Bugün eklendi" }
-        if Calendar.current.isDateInYesterday(date) { return "Dün eklendi" }
-        return date.formatted(.dateTime.day().month(.wide).year().locale(Locale(identifier: "tr_TR")))
+        guard let date = day.date else { return tr("Eklenme tarihi bilinmiyor") }
+        if Calendar.current.isDateInToday(date) { return tr("Bugün eklendi") }
+        if Calendar.current.isDateInYesterday(date) { return tr("Dün eklendi") }
+        return date.formatted(.dateTime.day().month(.wide).year().locale(AppLanguage.locale))
     }
 
     nonisolated private static func grouped(_ items: [MediaItem]) -> [Day] {
@@ -348,8 +348,8 @@ private struct DeskCategories: View {
             }
             Divider()
             HStack(spacing: 12) {
-                Button("Sırala", systemImage: "arrow.up.arrow.down", action: arrange)
-                if let openMultiScreen { Button("Çoklu ekran", systemImage: "rectangle.split.2x2", action: openMultiScreen) }
+                Button(tr("Sırala"), systemImage: "arrow.up.arrow.down", action: arrange)
+                if let openMultiScreen { Button(tr("Çoklu ekran"), systemImage: "rectangle.split.2x2", action: openMultiScreen) }
                 CategoryLockButton()
             }
             .labelStyle(.iconOnly)
@@ -509,8 +509,8 @@ struct ScreenDesignPicker: View {
 
     var body: some View {
         DesignPicker(
-            title: "Ekran tasarımı",
-            footer: "Canlı TV, Film ve Dizi ekranlarının görünümü. Seçtiğin hemen uygulanır, istediğin zaman Standart'a dönebilirsin.",
+            title: tr("Ekran tasarımı"),
+            footer: tr("Canlı TV, Film ve Dizi ekranlarının görünümü. Seçtiğin hemen uygulanır, istediğin zaman Standart'a dönebilirsin."),
             designs: ScreenDesign.allCases, name: { $0.name }, note: { $0.note }, selection: $design
         ) { ScreenSketch(design: $0) }
     }
@@ -561,7 +561,7 @@ private struct ScreenSketch: View {
 
     private var magazine: some View {
         VStack(alignment: .leading, spacing: 7) {
-            Text("Dergi").font(.system(size: 22, weight: .black, design: .serif)).foregroundStyle(.black)
+            Text(tr("Dergi")).font(.system(size: 22, weight: .black, design: .serif)).foregroundStyle(.black)
             HStack(alignment: .top, spacing: 8) {
                 VStack(alignment: .leading, spacing: 6) {
                     Rectangle().fill(SketchColor.blue)

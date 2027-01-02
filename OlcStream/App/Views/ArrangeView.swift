@@ -26,7 +26,7 @@ struct ArrangeView: View {
         self.kind = kind
         let groups = kind == .live
             ? catalog.liveSections.map { Row(id: $0.id, name: $0.title) }
-            : catalog.genres.map { Row(id: $0.genre.rawValue, name: $0.genre.rawValue) }
+            : catalog.genres.map { Row(id: $0.genre.rawValue, name: $0.genre.shownValue) }
         let categories = catalog.sections.map { Row(id: $0.category.id, name: $0.category.shownName) }
         _groups = State(initialValue: groups.arranged(by: model.order(of: .groups, in: kind), id: \.id))
         _categories = State(initialValue: categories.arranged(by: model.order(of: .categories, in: kind), id: \.id))
@@ -35,10 +35,10 @@ struct ArrangeView: View {
     var body: some View {
         NavigationStack {
             List {
-                section(kind == .live ? "Ana kategoriler" : "Türler", rows: $groups, level: .groups)
-                section("Hesabının kategorileri", rows: $categories, level: .categories)
+                section(kind == .live ? tr("Ana kategoriler") : tr("Türler"), rows: $groups, level: .groups)
+                section(tr("Hesabının kategorileri"), rows: $categories, level: .categories)
                 Section {
-                    Button("İlk sıraya dön", role: .destructive) {
+                    Button(tr("İlk sıraya dön"), role: .destructive) {
                         model.setOrder([], of: .groups, in: kind)
                         model.setOrder([], of: .categories, in: kind)
                         dismiss()
@@ -46,9 +46,9 @@ struct ArrangeView: View {
                 }
             }
             .environment(\.editMode, .constant(.active))
-            .navigationTitle("Sırala")
+            .navigationTitle(tr("Sırala"))
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { Button("Bitti") { dismiss() } }
+            .toolbar { Button(tr("Bitti")) { dismiss() } }
         }
     }
 
@@ -60,10 +60,10 @@ struct ArrangeView: View {
                     HStack {
                         Text(row.name)
                         Spacer()
-                        Button("En üste taşı", systemImage: "arrow.up.to.line") {
+                        Button(tr("En üste taşı"), systemImage: "arrow.up.to.line") {
                             move(row, in: rows, level: level, toTop: true)
                         }
-                        Button("En alta taşı", systemImage: "arrow.down.to.line") {
+                        Button(tr("En alta taşı"), systemImage: "arrow.down.to.line") {
                             move(row, in: rows, level: level, toTop: false)
                         }
                     }
@@ -78,7 +78,7 @@ struct ArrangeView: View {
                 Text(title)
             } footer: {
                 if level == .groups {
-                    Text("Sağdaki çizgilerden tutup sürükle. Oklar satırı en üste veya en alta taşır.")
+                    Text(tr("Sağdaki çizgilerden tutup sürükle. Oklar satırı en üste veya en alta taşır."))
                 }
             }
         }

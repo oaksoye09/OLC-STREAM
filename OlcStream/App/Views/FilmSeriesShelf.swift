@@ -12,7 +12,7 @@ struct FilmSeriesShelf: View {
         let series = model.series(of: kind)
         if !series.isEmpty {
             Shelf(title: kind.seriesTitle) {
-                NavigationLink("Tümü", value: FilmSeriesList(title: kind.seriesTitle, series: series))
+                NavigationLink(tr("Tümü"), value: FilmSeriesList(title: kind.seriesTitle, series: series))
             } content: {
                 ForEach(series.prefix(Self.limit)) { SeriesCard(series: $0).posterWidth() }
             }
@@ -21,7 +21,7 @@ struct FilmSeriesShelf: View {
 }
 
 extension MediaKind {
-    fileprivate var seriesTitle: String { self == .series ? "Dizi serileri" : "Film serileri" }
+    fileprivate var seriesTitle: String { self == .series ? tr("Dizi serileri") : tr("Film serileri") }
 }
 
 struct FilmSeriesList: Hashable {
@@ -64,7 +64,7 @@ private struct SeriesCard: View {
                     .font(.caption)
                     .multilineTextAlignment(.leading)
                     .lineLimit(2)
-                Text("\(series.films.count) \(series.films.first?.kind == .series ? "dizi" : "film")").font(.caption2).foregroundStyle(.secondary)
+                Text("\(series.films.count) \(series.films.first?.kind == .series ? tr("dizi") : tr("film"))").font(.caption2).foregroundStyle(.secondary)
             }
         }
         .buttonStyle(.card)

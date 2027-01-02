@@ -13,10 +13,10 @@ enum PageWeatherSpot: String, CaseIterable, Identifiable {
 
     var name: String {
         switch self {
-        case .aboveBar: "En üstte"
-        case .top: "Üst düğmelerin altında"
-        case .bottom: "En altta"
-        case .hidden: "Kapalı"
+        case .aboveBar: tr("En üstte")
+        case .top: tr("Üst düğmelerin altında")
+        case .bottom: tr("En altta")
+        case .hidden: tr("Kapalı")
         }
     }
 }
@@ -31,14 +31,14 @@ enum PlayerWeatherSpot: String, CaseIterable, Identifiable {
 
     var name: String {
         switch self {
-        case .automatic: "Kendiliğinden"
-        case .topLeading: "Sol üst"
-        case .top: "Üst orta"
-        case .topTrailing: "Sağ üst"
-        case .bottomLeading: "Sol alt"
-        case .bottom: "Alt orta"
-        case .bottomTrailing: "Sağ alt"
-        case .hidden: "Kapalı"
+        case .automatic: tr("Kendiliğinden")
+        case .topLeading: tr("Sol üst")
+        case .top: tr("Üst orta")
+        case .topTrailing: tr("Sağ üst")
+        case .bottomLeading: tr("Sol alt")
+        case .bottom: tr("Alt orta")
+        case .bottomTrailing: tr("Sağ alt")
+        case .hidden: tr("Kapalı")
         }
     }
 
@@ -112,7 +112,7 @@ struct ClockWeatherBadge: View {
             if spot != .hidden, showsWeather, let weather = model.weather {
                 let temperature = model.temperatureText(feels: feels) ?? weather.temperatureText
                 Label(temperature, systemImage: weather.symbol)
-                    .accessibilityLabel("Hava: \(temperature), \(weather.summary)")
+                    .accessibilityLabel(tr("Hava: \(temperature), \(weather.summary)"))
             }
             if spot != .hidden { DateClock(showsDate: showsDate, showsClock: showsClock) }
         }
@@ -276,13 +276,13 @@ struct ClockWeatherRow: View {
                             Label("%\(chance)", systemImage: "umbrella.fill")
                                 .foregroundStyle(.secondary)
                                 .fixedSize()
-                                .accessibilityLabel("Yağış olasılığı yüzde \(chance)")
+                                .accessibilityLabel(tr("Yağış olasılığı yüzde \(chance)"))
                         }
                     }
                     if showsWeather, !hidesWarnings, let warning = model.details?.warnings.first {
                         Image(systemName: "exclamationmark.triangle.fill")
                             .foregroundStyle(.orange)
-                            .accessibilityLabel("Uyarı: \(warning.kind.title)")
+                            .accessibilityLabel(tr("Uyarı: \(warning.kind.title)"))
                     }
                     Spacer()
                     DateClock(showsDate: showsDate, showsClock: showsClock).fontWeight(.semibold).monospacedDigit().layoutPriority(1)
@@ -296,15 +296,15 @@ struct ClockWeatherRow: View {
                 .contentShape(.capsule)
                 .onTapGesture { if showsWeather { AppLinks.shared.open(.weather) } }
                 .accessibilityAddTraits(showsWeather ? .isButton : [])
-                .accessibilityHint(showsWeather ? "Hava sayfasını açar" : "")
+                .accessibilityHint(showsWeather ? tr("Hava sayfasını açar") : "")
                 .contextMenu {
                     Group {
-                        Toggle("Saat", isOn: $showsClock)
-                        Toggle("Tarih", isOn: $showsDate)
-                        Toggle("Hava durumu", isOn: $showsWeather)
+                        Toggle(tr("Saat"), isOn: $showsClock)
+                        Toggle(tr("Tarih"), isOn: $showsDate)
+                        Toggle(tr("Hava durumu"), isOn: $showsWeather)
                     }
                     .toggleStyle(.automatic)
-                    Picker("Yeri", selection: $spot) {
+                    Picker(tr("Yeri"), selection: $spot) {
                         ForEach(PageWeatherSpot.allCases) { Text($0.name).tag($0) }
                     }
                 }
@@ -339,40 +339,40 @@ struct ClockWeatherSettings: View {
         Section {
             if showsClockRows {
                 // Sayfalardaki satır kapalıyken de hava sayfasına buradan girilir.
-                Button("Hava durumu sayfasını aç", systemImage: "cloud.sun") { showsPage = true }
+                Button(tr("Hava durumu sayfasını aç"), systemImage: "cloud.sun") { showsPage = true }
                     .fullScreenCover(isPresented: $showsPage) { WeatherView() }
-                Toggle("Saati göster", isOn: $showsClock)
-                Toggle("Tarihi göster", isOn: $showsDate)
+                Toggle(tr("Saati göster"), isOn: $showsClock)
+                Toggle(tr("Tarihi göster"), isOn: $showsDate)
             }
-            Toggle("Hava durumunu göster", isOn: $showsWeather)
-            Picker("Sayfalardaki yeri", selection: $pageSpot) {
+            Toggle(tr("Hava durumunu göster"), isOn: $showsWeather)
+            Picker(tr("Sayfalardaki yeri"), selection: $pageSpot) {
                 ForEach(PageWeatherSpot.allCases) { Text($0.name).tag($0) }
             }
-            Picker("İzlerken yeri", selection: $playerSpot) {
+            Picker(tr("İzlerken yeri"), selection: $playerSpot) {
                 ForEach(PlayerWeatherSpot.allCases) { Text($0.name).tag($0) }
             }
             if showsWeather {
-                Picker("Hava kaynağı", selection: $provider) {
-                    Text("Dinamik").tag("")
+                Picker(tr("Hava kaynağı"), selection: $provider) {
+                    Text(tr("Dinamik")).tag("")
                     ForEach(WeatherProvider.allCases) { Text($0.name).tag($0.rawValue) }
                 }
                 NavigationLink { WeatherKeysView() } label: {
-                    LabeledContent("Hava anahtarları", value: "\(keyCount) / \(WeatherModel.keyedProviders.count)")
+                    LabeledContent(tr("Hava anahtarları"), value: "\(keyCount) / \(WeatherModel.keyedProviders.count)")
                 }
                 if !model.providers.isEmpty {
-                    LabeledContent("Şu an gösterilen", value: WeatherProvider.names(model.providers))
+                    LabeledContent(tr("Şu an gösterilen"), value: WeatherProvider.names(model.providers))
                 }
                 if let station = model.station {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("En yakın istasyon")
-                        Text("\(station.name), \(station.distance) km").font(.subheadline).foregroundStyle(.secondary)
+                        Text(tr("En yakın istasyon"))
+                        Text(tr("\(station.name), \(station.distance) km")).font(.subheadline).foregroundStyle(.secondary)
                     }
                     .accessibilityElement(children: .combine)
                 }
             }
             if showsWeather { place }
         } footer: {
-            Text("Sayfalardaki satıra basılı tutunca da açılıp kapanır ve yeri değişir. İzlerken düğmeler görününce yazı onlara yer açar. YouTube yayınlarında görüntünün üstüne konmaz. Dinamik, bütün kaynakların ortalamasını alır ve 80 kilometreden yakın havalimanı varsa oradaki gerçek ölçümle düzeltir. Widget'lar anahtar istemeyen iki kaynağın ortalamasını gösterir. Hava anahtarları sayfasına başka sitelerin anahtarını eklersen onlar da ortalamaya girer. Yerini elle eklersen konum izni gerekmez. Konumun yaklaşık iki kilometreye yuvarlanıp sorulan kaynağa gönderilir, şehir adını Apple bulur.")
+            Text(tr("Sayfalardaki satıra basılı tutunca da açılıp kapanır ve yeri değişir. İzlerken düğmeler görününce yazı onlara yer açar. YouTube yayınlarında görüntünün üstüne konmaz. Dinamik, bütün kaynakların ortalamasını alır ve 80 kilometreden yakın havalimanı varsa oradaki gerçek ölçümle düzeltir. Widget'lar anahtar istemeyen iki kaynağın ortalamasını gösterir. Hava anahtarları sayfasına başka sitelerin anahtarını eklersen onlar da ortalamaya girer. Yerini elle eklersen konum izni gerekmez. Konumun yaklaşık iki kilometreye yuvarlanıp sorulan kaynağa gönderilir, şehir adını Apple bulur."))
         }
         .onChange(of: provider) { model.reload() }
         .onAppear { keyCount = WeatherModel.savedKeys.values.filter { !$0.isEmpty }.count }
@@ -380,30 +380,30 @@ struct ClockWeatherSettings: View {
 
     @ViewBuilder
     private var place: some View {
-        LabeledContent("Konum", value: model.place?.name ?? model.city ?? "Mevcut konum")
+        LabeledContent(tr("Konum"), value: model.place?.name ?? model.city ?? tr("Mevcut konum"))
         if model.place == nil, model.isDenied {
-            Link("Konum iznini aç", destination: URL(string: UIApplication.openSettingsURLString)!)
+            Link(tr("Konum iznini aç"), destination: URL(string: UIApplication.openSettingsURLString)!)
         } else {
             Button { model.useCurrentLocation() } label: {
                 HStack {
-                    Label("Mevcut konumu kullan", systemImage: "location")
+                    Label(tr("Mevcut konumu kullan"), systemImage: "location")
                     Spacer()
-                    if model.place == nil { Image(systemName: "checkmark").accessibilityLabel("Seçili") }
+                    if model.place == nil { Image(systemName: "checkmark").accessibilityLabel(tr("Seçili")) }
                 }
             }
         }
         HStack {
-            TextField("İl veya ilçe yaz", text: $placeText)
+            TextField(tr("İl veya ilçe yaz"), text: $placeText)
                 .autocorrectionDisabled()
                 .onSubmit(search)
             if isSearching {
                 ProgressView()
             } else {
-                Button("Ekle", action: search).disabled(placeText.trimmingCharacters(in: .whitespaces).isEmpty)
+                Button(tr("Ekle"), action: search).disabled(placeText.trimmingCharacters(in: .whitespaces).isEmpty)
             }
         }
         if placeNotFound {
-            Text("Bu yer bulunamadı. İlle birlikte yazmayı dene, örneğin: Kadıköy, İstanbul.")
+            Text(tr("Bu yer bulunamadı. İlle birlikte yazmayı dene, örneğin: Kadıköy, İstanbul."))
                 .font(.footnote)
                 .foregroundStyle(.red)
         }

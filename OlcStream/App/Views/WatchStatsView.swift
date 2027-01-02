@@ -13,9 +13,9 @@ struct WatchStatsView: View {
 
     /// Renk türe aittir, sıraya göre değişmez.
     private static let kinds: [(kind: MediaKind, name: String, color: Color)] = [
-        (.live, "Canlı", .chart(light: 0x257DE0, dark: 0x338CED)),
-        (.movie, "Film", .chart(light: 0xF47230, dark: 0xE76624)),
-        (.series, "Dizi", .chart(light: 0x00B894, dark: 0x00A888)),
+        (.live, tr("Canlı"), .chart(light: 0x257DE0, dark: 0x338CED)),
+        (.movie, tr("Film"), .chart(light: 0xF47230, dark: 0xE76624)),
+        (.series, tr("Dizi"), .chart(light: 0x00B894, dark: 0x00A888)),
     ]
 
     var body: some View {
@@ -24,44 +24,44 @@ struct WatchStatsView: View {
         let month = counter.stats.month(of: date)
         ScrollView {
             VStack(spacing: 16) {
-                Picker("Ay", selection: $isLastMonth) {
-                    Text("Bu ay").tag(false)
-                    Text("Geçen ay").tag(true)
+                Picker(tr("Ay"), selection: $isLastMonth) {
+                    Text(tr("Bu ay")).tag(false)
+                    Text(tr("Geçen ay")).tag(true)
                 }
                 .pickerStyle(.segmented)
                 if month.total == 0 {
                     ContentUnavailableView(
-                        "Henüz kayıt yok", systemImage: "chart.bar",
-                        description: Text("Sen izledikçe burası dolar. Sayım bu sürümle başladı."))
+                        tr("Henüz kayıt yok"), systemImage: "chart.bar",
+                        description: Text(tr("Sen izledikçe burası dolar. Sayım bu sürümle başladı.")))
                 } else {
                     totals(month)
                     LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
-                        tile("İzlenen gün", "\(month.watchedDays)")
-                        tile("Günlük ortalama", Self.text(month.average))
-                        tile("En uzun seri", "\(month.longestStreak) gün")
-                        tile("İzlenen yayın", "\(month.titles.count)")
+                        tile(tr("İzlenen gün"), "\(month.watchedDays)")
+                        tile(tr("Günlük ortalama"), Self.text(month.average))
+                        tile(tr("En uzun seri"), tr("\(month.longestStreak) gün"))
+                        tile(tr("İzlenen yayın"), "\(month.titles.count)")
                     }
                     titles(month)
                     days(month)
                     hours(month)
                 }
-                Text("Bu bilgiler yalnızca telefonunda durur.").font(.footnote).foregroundStyle(.secondary)
+                Text(tr("Bu bilgiler yalnızca telefonunda durur.")).font(.footnote).foregroundStyle(.secondary)
             }
             .padding()
         }
-        .navigationTitle("İzleme istatistiklerim")
+        .navigationTitle(tr("İzleme istatistiklerim"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            Button("Sıfırla", systemImage: "trash") { asksReset = true }
+            Button(tr("Sıfırla"), systemImage: "trash") { asksReset = true }
         }
-        .confirmationDialog("Bütün istatistikler silinsin mi?", isPresented: $asksReset, titleVisibility: .visible) {
-            Button("Sil", role: .destructive) { counter.reset() }
+        .confirmationDialog(tr("Bütün istatistikler silinsin mi?"), isPresented: $asksReset, titleVisibility: .visible) {
+            Button(tr("Sil"), role: .destructive) { counter.reset() }
         }
         .onChange(of: isLastMonth) { selectedDay = nil }
     }
 
     private func totals(_ month: WatchStats.Month) -> some View {
-        box("Toplam süre") {
+        box(tr("Toplam süre")) {
             HStack(spacing: 20) {
                 Chart(Self.kinds, id: \.kind) { entry in
                     SectorMark(
@@ -90,7 +90,7 @@ struct WatchStatsView: View {
     }
 
     private func titles(_ month: WatchStats.Month) -> some View {
-        box("En çok izlediklerin") {
+        box(tr("En çok izlediklerin")) {
             VStack(spacing: 10) {
                 ForEach(Array(month.titles.prefix(5).enumerated()), id: \.element.id) { index, title in
                     HStack(spacing: 12) {
@@ -111,7 +111,7 @@ struct WatchStatsView: View {
             month.days.first { Calendar.current.isDate($0.date, inSameDayAs: date) }
         }
         let note = selected.map { "\($0.date.formatted(.dateTime.day().month(.wide))): \(Self.text($0.seconds))" }
-        return box("Gün gün", note: note) {
+        return box(tr("Gün gün"), note: note) {
             Chart(month.days) { day in
                 BarMark(x: .value("Gün", day.date, unit: .day), y: .value("Dakika", day.seconds / 60), width: .ratio(0.7))
                     .cornerRadius(4)
@@ -126,9 +126,9 @@ struct WatchStatsView: View {
 
     private func hours(_ month: WatchStats.Month) -> some View {
         let note = selectedHour.flatMap { hour in
-            month.hours.indices.contains(hour) ? "Saat \(hour): \(Self.text(month.hours[hour]))" : nil
+            month.hours.indices.contains(hour) ? tr("Saat \(hour): \(Self.text(month.hours[hour]))") : nil
         }
-        return box("Saat saat", note: note) {
+        return box(tr("Saat saat"), note: note) {
             Chart(Array(month.hours.enumerated()), id: \.offset) { hour, seconds in
                 BarMark(x: .value("Saat", hour), y: .value("Dakika", seconds / 60), width: .ratio(0.7))
                     .cornerRadius(4)
@@ -176,8 +176,8 @@ struct WatchStatsView: View {
     /// "2 sa 5 dk"
     private static func text(_ seconds: Double) -> String {
         let minutes = Int((seconds / 60).rounded())
-        guard minutes >= 60 else { return "\(minutes) dk" }
-        return minutes % 60 == 0 ? "\(minutes / 60) sa" : "\(minutes / 60) sa \(minutes % 60) dk"
+        guard minutes >= 60 else { return tr("\(minutes) dk") }
+        return minutes % 60 == 0 ? tr("\(minutes / 60) sa") : tr("\(minutes / 60) sa \(minutes % 60) dk")
     }
 }
 

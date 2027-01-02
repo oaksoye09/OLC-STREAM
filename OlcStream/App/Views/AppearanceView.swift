@@ -22,41 +22,41 @@ struct AppearanceView: View {
     var body: some View {
         List {
             Section {
-                NavigationLink { ThemePicker() } label: { LabeledContent("Tema", value: themeName) }
-                NavigationLink { BackgroundPicker() } label: { LabeledContent("Arka plan rengi", value: backgroundName) }
+                NavigationLink { ThemePicker() } label: { LabeledContent(tr("Tema"), value: themeName) }
+                NavigationLink { BackgroundPicker() } label: { LabeledContent(tr("Arka plan rengi"), value: backgroundName) }
             }
-            Section("Ekran") {
-                Picker("Arayüz", selection: $interface) { ForEach(Interface.allCases) { Text($0.name).tag($0) } }
-                NavigationLink { HomeDesignPicker() } label: { LabeledContent("Ana sayfa tasarımı", value: homeDesign.name) }
-                NavigationLink { ScreenDesignPicker() } label: { LabeledContent("Ekran tasarımı", value: screenDesign.name) }
+            Section(tr("Ekran")) {
+                Picker(tr("Arayüz"), selection: $interface) { ForEach(Interface.allCases) { Text($0.name).tag($0) } }
+                NavigationLink { HomeDesignPicker() } label: { LabeledContent(tr("Ana sayfa tasarımı"), value: homeDesign.name) }
+                NavigationLink { ScreenDesignPicker() } label: { LabeledContent(tr("Ekran tasarımı"), value: screenDesign.name) }
                     .disabled(interface == .classic)
-                NavigationLink("Sekme çubuğu") { TabBarSettings() }
-                Picker("Gece modu", selection: $mode) { ForEach(ColorMode.allCases) { Text($0.name).tag($0) } }
-                Picker("Yazı stili", selection: $textStyle) { ForEach(TextStyle.allCases) { Text($0.name).tag($0) } }
-                Picker("Yazı boyutu", selection: $textScale) { ForEach(TextScale.allCases) { Text($0.name).tag($0) } }
-                Picker("Afiş boyutu", selection: $posterSize) { ForEach(PosterSize.allCases) { Text($0.name).tag($0) } }
-                Picker("Dizi bölümleri", selection: $episodes) { ForEach(EpisodeLayout.allCases) { Text($0.name).tag($0) } }
+                NavigationLink(tr("Sekme çubuğu")) { TabBarSettings() }
+                Picker(tr("Gece modu"), selection: $mode) { ForEach(ColorMode.allCases) { Text($0.name).tag($0) } }
+                Picker(tr("Yazı stili"), selection: $textStyle) { ForEach(TextStyle.allCases) { Text($0.name).tag($0) } }
+                Picker(tr("Yazı boyutu"), selection: $textScale) { ForEach(TextScale.allCases) { Text($0.name).tag($0) } }
+                Picker(tr("Afiş boyutu"), selection: $posterSize) { ForEach(PosterSize.allCases) { Text($0.name).tag($0) } }
+                Picker(tr("Dizi bölümleri"), selection: $episodes) { ForEach(EpisodeLayout.allCases) { Text($0.name).tag($0) } }
             }
             Section {
-                NavigationLink { AppIconView() } label: { LabeledContent("Uygulama simgesi", value: changes ? change.name : iconName) }
+                NavigationLink { AppIconView() } label: { LabeledContent(tr("Uygulama simgesi"), value: changes ? change.name : iconName) }
             }
             Section {
-                Picker("Menü rengi", selection: $menu) {
-                    Text(Palette.find(palette).accent == nil ? "Simge rengiyle aynı" : "Temayla aynı").tag("")
+                Picker(tr("Menü rengi"), selection: $menu) {
+                    Text(Palette.find(palette).accent == nil ? tr("Simge rengiyle aynı") : tr("Temayla aynı")).tag("")
                     ForEach(AppColor.allCases) { Text($0.name).tag($0.rawValue) }
                     ForEach(PlainColor.allCases) { Text($0.name).tag($0.rawValue) }
                 }
             } footer: {
-                Text("Alttaki seçili sekmenin ve düğmelerin rengi.")
+                Text(tr("Alttaki seçili sekmenin ve düğmelerin rengi."))
             }
         }
         .modifier(MenuTint())
-        .navigationTitle("Görünüm")
+        .navigationTitle(tr("Görünüm"))
         .navigationBarTitleDisplayMode(.inline)
     }
 
-    private var themeName: String { Palette.themes.first { $0.id == palette }?.name ?? "Kendi rengin" }
-    private var backgroundName: String { Palette.backgrounds.first { $0.id == palette }?.name ?? "Temanınki" }
+    private var themeName: String { Palette.themes.first { $0.id == palette }?.name ?? tr("Kendi rengin") }
+    private var backgroundName: String { Palette.backgrounds.first { $0.id == palette }?.name ?? tr("Temanınki") }
     private var iconName: String { IconTheme(rawValue: theme)?.name ?? icon.name }
 }
 
@@ -73,10 +73,10 @@ struct AppIconView: View {
     var body: some View {
         List {
             Section {
-                Toggle("Simge kendiliğinden değişsin", isOn: $changes)
+                Toggle(tr("Simge kendiliğinden değişsin"), isOn: $changes)
                 if changes {
-                    Picker("Simge değişimi", selection: $change) { ForEach(IconChange.allCases) { Text($0.name).tag($0) } }
-                    Picker("Süre", selection: $hours) {
+                    Picker(tr("Simge değişimi"), selection: $change) { ForEach(IconChange.allCases) { Text($0.name).tag($0) } }
+                    Picker(tr("Süre"), selection: $hours) {
                         ForEach(IconPace.hourChoices, id: \.self) { Text(IconChange.title(hours: $0)).tag($0) }
                     }
                     ForEach(IconGroup.allCases) { Toggle($0.name, isOn: joinsShuffle($0)) }
@@ -84,12 +84,12 @@ struct AppIconView: View {
             } footer: {
                 Text(changeNote)
             }
-            themes("Sanat", "Dünyaca ünlü tablolar.", IconTheme.art)
-            themes("Klasik", "Ay, güneş ve yıldızlar.", IconTheme.classic)
-            themes("Ay ve yıldız", "Hilalin içinde play.", IconTheme.moons)
-            themes("Manzaralar", "Kapadokya'dan Boğaz'a.", IconTheme.views)
-            themes("Gökyüzü renkleri", "Şafaktan geceye yumuşak geçişler.", IconTheme.sky)
-            themes("Ekran ve müzik", "Sinema, televizyon ve plak.", IconTheme.screen)
+            themes(tr("Sanat"), tr("Dünyaca ünlü tablolar."), IconTheme.art)
+            themes(tr("Klasik"), tr("Ay, güneş ve yıldızlar."), IconTheme.classic)
+            themes(tr("Ay ve yıldız"), tr("Hilalin içinde play."), IconTheme.moons)
+            themes(tr("Manzaralar"), tr("Kapadokya'dan Boğaz'a."), IconTheme.views)
+            themes(tr("Gökyüzü renkleri"), tr("Şafaktan geceye yumuşak geçişler."), IconTheme.sky)
+            themes(tr("Ekran ve müzik"), tr("Sinema, televizyon ve plak."), IconTheme.screen)
             Section {
                 grid {
                     ForEach(AppColor.allCases) { color in
@@ -99,21 +99,21 @@ struct AppIconView: View {
                         .buttonStyle(.plain)
                     }
                 }
-                Toggle("Her zaman koyu", isOn: $alwaysDark)
+                Toggle(tr("Her zaman koyu"), isOn: $alwaysDark)
             } header: {
-                Text("Renkler")
+                Text(tr("Renkler"))
             } footer: {
-                Text("Telefon koyu moda geçince renkli simgeler de koyu haline geçer.")
+                Text(tr("Telefon koyu moda geçince renkli simgeler de koyu haline geçer."))
             }
         }
         .onChange(of: alwaysDark) { Task { await AppColor.applyIcon() } }
-        .navigationTitle("Uygulama simgesi")
+        .navigationTitle(tr("Uygulama simgesi"))
         .navigationBarTitleDisplayMode(.inline)
     }
 
     private var changeNote: String {
-        if !changes { return "Simge sen değiştirene kadar aynı kalır." }
-        return "Yalnızca açık olan kategorilerden seçilir. Süre dolunca simge, uygulamadan ilk çıkışında değişir. iPhone o anda izin vermezse bir sonraki açışında değişir."
+        if !changes { return tr("Simge sen değiştirene kadar aynı kalır.") }
+        return tr("Yalnızca açık olan kategorilerden seçilir. Süre dolunca simge, uygulamadan ilk çıkışında değişir. iPhone o anda izin vermezse bir sonraki açışında değişir.")
     }
 
     private func joinsShuffle(_ group: IconGroup) -> Binding<Bool> {

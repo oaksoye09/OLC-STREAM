@@ -24,7 +24,7 @@ struct CalendarView: View {
 
     private static let calendar: Calendar = {
         var calendar = Calendar(identifier: .gregorian)
-        calendar.locale = Locale(identifier: "tr_TR")
+        calendar.locale = AppLanguage.locale
         calendar.firstWeekday = 2
         return calendar
     }()
@@ -41,7 +41,7 @@ struct CalendarView: View {
                 if let airings {
                     let today = airings[selected] ?? []
                     if today.isEmpty, phone.entries[selected] == nil {
-                        Text(phone.isAllowed ? "Bu gün kayıt yok." : "Bu gün yeni bölüm yok.").foregroundStyle(.secondary)
+                        Text(phone.isAllowed ? tr("Bu gün kayıt yok.") : tr("Bu gün yeni bölüm yok.")).foregroundStyle(.secondary)
                     }
                     ForEach(today) { airing in
                         NavigationLink(value: airing.series) {
@@ -59,10 +59,10 @@ struct CalendarView: View {
             }
             phoneSection
             if model.followedSeries.isEmpty {
-                Text("Yeni bölümler, favorilere eklediğin ve izlediğin dizilerden gelir.").foregroundStyle(.secondary)
+                Text(tr("Yeni bölümler, favorilere eklediğin ve izlediğin dizilerden gelir.")).foregroundStyle(.secondary)
             }
         }
-        .navigationTitle("Takvim")
+        .navigationTitle(tr("Takvim"))
         .navigationBarTitleDisplayMode(.inline)
         .task { if airings == nil { await load() } }
         .onChange(of: month, initial: true) { loadPhone() }
@@ -80,25 +80,25 @@ struct CalendarView: View {
     @ViewBuilder private var phoneSection: some View {
         Section {
             if phone.isAllowed {
-                Toggle("Yeni bölümleri iPhone takvimine ekle", isOn: $addsEpisodes)
+                Toggle(tr("Yeni bölümleri iPhone takvimine ekle"), isOn: $addsEpisodes)
                     .onChange(of: addsEpisodes) { writeEpisodes() }
             } else if phone.canAsk {
-                Button("iPhone takvimine izin ver", systemImage: "calendar.badge.plus") {
+                Button(tr("iPhone takvimine izin ver"), systemImage: "calendar.badge.plus") {
                     Task {
                         await phone.ask()
                         loadPhone()
                     }
                 }
             } else {
-                Link("Takvim iznini aç", destination: URL(string: UIApplication.openSettingsURLString)!)
+                Link(tr("Takvim iznini aç"), destination: URL(string: UIApplication.openSettingsURLString)!)
             }
         } footer: {
             if writeFailed {
-                Text("Takvime yazılamadı. Biraz sonra yeniden dene.")
+                Text(tr("Takvime yazılamadı. Biraz sonra yeniden dene."))
             } else if phone.isAllowed {
-                Text("Bölümler ayrı bir Olc Stream takvimine yazılır ve bu sayfa açıldıkça yenilenir. Kapatınca o takvim silinir, öteki takvimlerine dokunulmaz.")
+                Text(tr("Bölümler ayrı bir Olc Stream takvimine yazılır ve bu sayfa açıldıkça yenilenir. Kapatınca o takvim silinir, öteki takvimlerine dokunulmaz."))
             } else {
-                Text("İzin verirsen bütün takvimlerindeki kayıtlar da burada görünür. Kayıtların telefonundan çıkmaz.")
+                Text(tr("İzin verirsen bütün takvimlerindeki kayıtlar da burada görünür. Kayıtların telefonundan çıkmaz."))
             }
         }
     }
@@ -138,7 +138,7 @@ struct CalendarView: View {
                 Circle().fill(entry.color).frame(width: 10, height: 10)
                 VStack(alignment: .leading) {
                     Text(entry.title)
-                    Text([entry.time ?? "Bütün gün", entry.calendar].filter { !$0.isEmpty }.joined(separator: " · "))
+                    Text([entry.time ?? tr("Bütün gün"), entry.calendar].filter { !$0.isEmpty }.joined(separator: " · "))
                         .font(.caption).foregroundStyle(.secondary)
                 }
             }
@@ -149,7 +149,7 @@ struct CalendarView: View {
     private static func title(of day: String) -> String {
         guard let date = try? Date(day, strategy: .iso8601.year().month().day()) else { return day }
         // Tarih UTC gece yarısıdır, aynı saat diliminde yazılmazsa gün kayabilir.
-        var style = Date.FormatStyle(date: .complete, time: .omitted, locale: Locale(identifier: "tr_TR"))
+        var style = Date.FormatStyle(date: .complete, time: .omitted, locale: AppLanguage.locale)
         style.timeZone = .gmt
         return date.formatted(style)
     }
@@ -157,18 +157,18 @@ struct CalendarView: View {
     private var monthGrid: some View {
         VStack(spacing: 14) {
             HStack {
-                Button("Önceki ay", systemImage: "chevron.left") { move(-1) }
+                Button(tr("Önceki ay"), systemImage: "chevron.left") { move(-1) }
                 Spacer()
-                Text(month.formatted(.dateTime.month(.wide).year().locale(Locale(identifier: "tr_TR")))).font(.headline)
+                Text(month.formatted(.dateTime.month(.wide).year().locale(AppLanguage.locale))).font(.headline)
                 Spacer()
-                Button("Sonraki ay", systemImage: "chevron.right") { move(1) }
+                Button(tr("Sonraki ay"), systemImage: "chevron.right") { move(1) }
             }
             .labelStyle(.iconOnly)
             .buttonStyle(.borderless)
             // Liste satırındaki LazyVGrid'in yüksekliği durmadan değişip uygulamayı kapatıyordu.
             Grid(horizontalSpacing: 4, verticalSpacing: 8) {
                 GridRow {
-                    ForEach(["Pt", "Sa", "Ça", "Pe", "Cu", "Ct", "Pz"], id: \.self) {
+                    ForEach([tr("Pt"), tr("Sa"), tr("Ça"), tr("Pe"), tr("Cu"), tr("Ct"), tr("Pz")], id: \.self) {
                         Text($0).font(.caption).foregroundStyle(.secondary).frame(maxWidth: .infinity)
                     }
                 }
@@ -209,7 +209,7 @@ struct CalendarView: View {
         }
         .buttonStyle(.plain)
         .accessibilityValue(
-            [hasEpisode ? "Yeni bölüm var" : nil, phone.entries[key].map { "\($0.count) takvim kaydı" }]
+            [hasEpisode ? tr("Yeni bölüm var") : nil, phone.entries[key].map { tr("\($0.count) takvim kaydı") }]
                 .compactMap { $0 }.joined(separator: ", "))
     }
 

@@ -30,7 +30,7 @@ struct Backup: Codable {
 @MainActor
 enum BackupSettings {
     private static let keys = [
-        Profiles.asksKey, Names.channelsKey, Names.categoriesKey, Names.wordsKey, Names.plainKey, Names.matchesKey, Names.listsKey, LiveSettings.opening, LiveSettings.startsChannel, LiveSettings.opensFast, LiveSettings.hidesFirstFrames,
+        AppLanguage.key, Profiles.asksKey, Names.channelsKey, Names.categoriesKey, Names.wordsKey, Names.plainKey, Names.matchesKey, Names.listsKey, LiveSettings.opening, LiveSettings.startsChannel, LiveSettings.opensFast, LiveSettings.hidesFirstFrames,
         LiveSettings.format, LiveSettings.buffer, LiveSettings.controlSeconds, LiveSettings.decoder, LiveSettings.deinterlacing, LiveSettings.lastCategory, LiveSettings.refreshHours, AppModel.recentHoursKey, AppModel.filmHoursKey, AppModel.seriesHoursKey, CustomGuide.hoursKey, PlayerEngine.storageKey,
         VideoScreen.playsNext, WeatherModel.clockKey, WeatherModel.dateKey, WeatherModel.weatherKey, WeatherModel.providerKey, WeatherModel.placeKey, WeatherModel.placesKey, PageWeatherSpot.storageKey, PlayerWeatherSpot.storageKey,
         AppModel.tmdbKey, AppModel.hiddenKey, RadioPlayer.favoritesKey, RadioPlayer.everywhereKey, OpeningScene.enabledKey,
@@ -52,6 +52,7 @@ enum BackupSettings {
     static func apply(_ data: Data) {
         let values = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any]
         for (key, value) in values ?? [:] where keys.contains(key) { UserDefaults.standard.set(value, forKey: key) }
+        LanguageChoice.start()
     }
 }
 

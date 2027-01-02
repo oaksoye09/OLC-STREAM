@@ -21,28 +21,28 @@ public struct TitleShelf: Hashable, Identifiable, Sendable {
     public let content: Content
 
     /// Ana sayfadaki numaralı sıralar.
-    public static let moviesOfToday = TitleShelf(emoji: "🔥", title: "Bugünün popüler filmleri", kind: .movie, content: .today)
-    public static let seriesOfToday = TitleShelf(emoji: "🔥", title: "Bugünün popüler dizileri", kind: .series, content: .today)
+    public static let moviesOfToday = TitleShelf(emoji: "🔥", title: tr("Bugünün popüler filmleri"), kind: .movie, content: .today)
+    public static let seriesOfToday = TitleShelf(emoji: "🔥", title: tr("Bugünün popüler dizileri"), kind: .series, content: .today)
 
     /// `hasTMDBKey` olmadan konular ve yerli yapımlar gösterilemez, çünkü anahtarsız katalog bunları ayırmaz.
     public static func all(hasTMDBKey: Bool, year: Int) -> [TitleShelf] {
         var shelves = [
-            TitleShelf(emoji: "🔥", title: "Popüler filmler", kind: .movie, content: .popular),
-            TitleShelf(emoji: "🔥", title: "Popüler diziler", kind: .series, content: .popular),
+            TitleShelf(emoji: "🔥", title: tr("Popüler filmler"), kind: .movie, content: .popular),
+            TitleShelf(emoji: "🔥", title: tr("Popüler diziler"), kind: .series, content: .popular),
             // Anahtarsız katalogdaki liste puana göre sıralı değildir.
             TitleShelf(
-                emoji: "⭐️", title: hasTMDBKey ? "En yüksek puanlı filmler" : "Öne çıkan filmler", kind: .movie,
+                emoji: "⭐️", title: hasTMDBKey ? tr("En yüksek puanlı filmler") : tr("Öne çıkan filmler"), kind: .movie,
                 content: .topRated),
             TitleShelf(
-                emoji: "⭐️", title: hasTMDBKey ? "En yüksek puanlı diziler" : "Öne çıkan diziler", kind: .series,
+                emoji: "⭐️", title: hasTMDBKey ? tr("En yüksek puanlı diziler") : tr("Öne çıkan diziler"), kind: .series,
                 content: .topRated),
-            TitleShelf(emoji: "🎬", title: "Yeni çıkan filmler", kind: .movie, content: .new(year: year)),
-            TitleShelf(emoji: "🎬", title: "Yeni çıkan diziler", kind: .series, content: .new(year: year)),
+            TitleShelf(emoji: "🎬", title: tr("Yeni çıkan filmler"), kind: .movie, content: .new(year: year)),
+            TitleShelf(emoji: "🎬", title: tr("Yeni çıkan diziler"), kind: .series, content: .new(year: year)),
         ]
         if hasTMDBKey {
             shelves += [
-                TitleShelf(emoji: "🇹🇷", title: "Yerli filmler", kind: .movie, content: .turkish),
-                TitleShelf(emoji: "📺", title: "Yerli diziler", kind: .series, content: .turkish),
+                TitleShelf(emoji: "🇹🇷", title: tr("Yerli filmler"), kind: .movie, content: .turkish),
+                TitleShelf(emoji: "📺", title: tr("Yerli diziler"), kind: .series, content: .turkish),
             ]
         }
         shelves += genres.filter { hasTMDBKey || $0.1 != .music }.map {
@@ -72,15 +72,15 @@ public struct TitleShelf: Hashable, Identifiable, Sendable {
     ]
 
     private static let topics: [(String, String, String)] = [
-        ("🧟", "Zombi", "zombie"), ("🎯", "Gerçek hikâyeler", "based on true story"), ("👽", "Uzaylılar", "alien"),
-        ("⏳", "Zaman yolculuğu", "time travel"), ("🌌", "Paralel evrenler", "parallel universe"),
-        ("🤖", "Yapay zekâ", "artificial intelligence (a.i.)"), ("💻", "Sanal gerçeklik", "virtual reality"),
-        ("🌑", "Kıyamet sonrası", "post-apocalyptic future"), ("🦠", "Salgın", "pandemic"), ("🧛", "Vampir", "vampire"),
-        ("😈", "Şeytan", "demon"), ("🔮", "Lanet", "curse"), ("🧙‍♀️", "Cadılar", "witch"), ("👹", "Canavarlar", "monster"),
-        ("🦸", "Süper kahramanlar", "superhero"), ("🏕️", "Hayatta kalma", "survival"), ("🧠", "Hafıza kaybı", "amnesia"),
-        ("🌋", "Doğal afetler", "natural disaster"), ("✈️", "Uçak kazaları", "airplane crash"),
-        ("💰", "Soygun", "heist"), ("🕴️", "Mafya", "mafia"), ("🔪", "Seri katiller", "serial killer"),
-        ("🔒", "Hapishane", "prison"), ("🥷", "Suikastçılar", "assassin"), ("🕶️", "Casuslar", "spy"),
+        ("🧟", tr("Zombi"), "zombie"), ("🎯", tr("Gerçek hikâyeler"), "based on true story"), ("👽", tr("Uzaylılar"), "alien"),
+        ("⏳", tr("Zaman yolculuğu"), "time travel"), ("🌌", tr("Paralel evrenler"), "parallel universe"),
+        ("🤖", tr("Yapay zekâ"), "artificial intelligence (a.i.)"), ("💻", tr("Sanal gerçeklik"), "virtual reality"),
+        ("🌑", tr("Kıyamet sonrası"), "post-apocalyptic future"), ("🦠", tr("Salgın"), "pandemic"), ("🧛", tr("Vampir"), "vampire"),
+        ("😈", tr("Şeytan"), "demon"), ("🔮", tr("Lanet"), "curse"), ("🧙‍♀️", tr("Cadılar"), "witch"), ("👹", tr("Canavarlar"), "monster"),
+        ("🦸", tr("Süper kahramanlar"), "superhero"), ("🏕️", tr("Hayatta kalma"), "survival"), ("🧠", tr("Hafıza kaybı"), "amnesia"),
+        ("🌋", tr("Doğal afetler"), "natural disaster"), ("✈️", tr("Uçak kazaları"), "airplane crash"),
+        ("💰", tr("Soygun"), "heist"), ("🕴️", tr("Mafya"), "mafia"), ("🔪", tr("Seri katiller"), "serial killer"),
+        ("🔒", tr("Hapishane"), "prison"), ("🥷", tr("Suikastçılar"), "assassin"), ("🕶️", tr("Casuslar"), "spy"),
     ]
 }
 

@@ -1,0 +1,4 @@
+NSCalendarsFullAccessUsageDescription = "Used to show your calendar on the Calendar page and, if you want, to add new episodes of your series to it.";
+NSFaceIDUsageDescription = "Used to remove the locks if you forget the category password.";
+NSLocalNetworkUsageDescription = "Needed to send the stream to your TV and to connect to your server on the home network.";
+NSLocationWhenInUseUsageDescription = "Used to show the weather where you are.";

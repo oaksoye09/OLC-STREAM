@@ -1,3 +1,4 @@
+import StreamCore
 import SwiftUI
 
 struct ProfileBadge: View {
@@ -24,19 +25,19 @@ struct ProfilesView: View {
         List {
             Section {
                 ForEach(profiles.all) { row($0) }
-                Button("Profil ekle", systemImage: "plus") {
+                Button(tr("Profil ekle"), systemImage: "plus") {
                     edited = Profile(id: UUID(), name: "", emoji: "😎", color: profiles.all.count % Profile.colors.count)
                 }
             } footer: {
-                Text("Her profilin favorileri ve izledikleri ayrıdır. Hesaplar, ayarlar ve radyo favorileri ortaktır.")
+                Text(tr("Her profilin favorileri ve izledikleri ayrıdır. Hesaplar, ayarlar ve radyo favorileri ortaktır."))
             }
             Section {
-                Toggle("Açılışta profil sor", isOn: $asks)
+                Toggle(tr("Açılışta profil sor"), isOn: $asks)
             } footer: {
-                Text("En az iki profil olunca uygulama açılırken kimin izlediğini sorar.")
+                Text(tr("En az iki profil olunca uygulama açılırken kimin izlediğini sorar."))
             }
         }
-        .navigationTitle("Profiller")
+        .navigationTitle(tr("Profiller"))
         .navigationBarTitleDisplayMode(.inline)
         .sheet(item: $edited) { profile in
             ProfileEditor(profile: profile, isNew: !profiles.all.contains { $0.id == profile.id })
@@ -57,7 +58,7 @@ struct ProfilesView: View {
             }
             .buttonStyle(.plain)
             .accessibilityAddTraits(profile.id == profiles.activeID ? .isSelected : [])
-            Button("Düzenle", systemImage: "pencil") { edited = profile }
+            Button(tr("Düzenle"), systemImage: "pencil") { edited = profile }
                 .labelStyle(.iconOnly)
                 .buttonStyle(.borderless)
                 .frame(width: 44, height: 44)
@@ -83,29 +84,29 @@ private struct ProfileEditor: View {
                         ProfileBadge(profile: profile, size: 96)
                         Spacer()
                     }
-                    TextField("Ad", text: $profile.name).submitLabel(.done)
+                    TextField(tr("Ad"), text: $profile.name).submitLabel(.done)
                 }
-                Section("Renk") { colors }
-                Section("Simge") { emojis }
+                Section(tr("Renk")) { colors }
+                Section(tr("Simge")) { emojis }
                 if !isNew, profile.id != Profile.mainID {
                     Section {
-                        Button("Profili sil", role: .destructive) { asksToDelete = true }
+                        Button(tr("Profili sil"), role: .destructive) { asksToDelete = true }
                     }
                 }
             }
-            .navigationTitle(isNew ? "Yeni profil" : "Profili düzenle")
+            .navigationTitle(isNew ? tr("Yeni profil") : tr("Profili düzenle"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Vazgeç") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) { Button("Kaydet", action: save).disabled(name.isEmpty) }
+                ToolbarItem(placement: .cancellationAction) { Button(tr("Vazgeç")) { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { Button(tr("Kaydet"), action: save).disabled(name.isEmpty) }
             }
-            .confirmationDialog("Profil silinsin mi?", isPresented: $asksToDelete, titleVisibility: .visible) {
-                Button("Profili sil", role: .destructive) {
+            .confirmationDialog(tr("Profil silinsin mi?"), isPresented: $asksToDelete, titleVisibility: .visible) {
+                Button(tr("Profili sil"), role: .destructive) {
                     model.deleteProfile(profile.id)
                     dismiss()
                 }
             } message: {
-                Text("Bu profilin favorileri ve izledikleri de silinir.")
+                Text(tr("Bu profilin favorileri ve izledikleri de silinir."))
             }
         }
     }
@@ -121,7 +122,7 @@ private struct ProfileEditor: View {
                         .overlay { if profile.color == index { Circle().strokeBorder(Color.primary, lineWidth: 2) } }
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("Renk \(index + 1)")
+                .accessibilityLabel(tr("Renk \(index + 1)"))
             }
         }
     }
@@ -155,7 +156,7 @@ struct ProfileChooser: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 32) {
-                Text("Kim izliyor?").font(.largeTitle.bold())
+                Text(tr("Kim izliyor?")).font(.largeTitle.bold())
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 120), spacing: 20)], spacing: 28) {
                     ForEach(profiles.all) { profile in
                         Button {

@@ -35,12 +35,12 @@ public struct StreamFacts: Equatable, Sendable {
     public var parts: [Fact] {
         var parts: [Fact] = []
         if width > 0, height > 0 { parts.append(Fact(id: .size, label: "\(width)×\(height)")) }
-        if let knownRate { parts.append(Fact(id: .rate, label: "\(knownRate) FPS")) }
+        if let knownRate { parts.append(Fact(id: .rate, label: tr("\(knownRate) FPS"))) }
         if let video { parts.append(Fact(id: .video, label: video)) }
         if let audio { parts.append(Fact(id: .audio, label: audio)) }
         if bitrate.isFinite, bitrate >= 10_000 {
             let tenths = Int((bitrate / 100_000).rounded())
-            parts.append(Fact(id: .bitrate, label: tenths >= 1 ? "\(tenths / 10),\(tenths % 10) Mbps" : "\(Int(bitrate / 1000)) kbps"))
+            parts.append(Fact(id: .bitrate, label: tenths >= 1 ? tr("\(tenths / 10),\(tenths % 10) Mbps") : tr("\(Int(bitrate / 1000)) kbps")))
         }
         return parts
     }

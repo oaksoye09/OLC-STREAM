@@ -140,7 +140,7 @@ private struct CategoryRecord: Decodable {
         let values = try decoder.container(keyedBy: CodingKeys.self)
         guard let id = values.text(.id) else { throw SourceError.unexpectedResponse }
         self.id = id
-        name = values.text(.name) ?? "Adsız kategori"
+        name = values.text(.name) ?? tr("Adsız kategori")
     }
 }
 
@@ -173,7 +173,7 @@ private struct ItemRecord: Decodable {
             throw SourceError.unexpectedResponse
         }
         self.id = id
-        name = values.text(.name) ?? "Adsız yayın"
+        name = values.text(.name) ?? tr("Adsız yayın")
         artwork = values.webURL(.icon) ?? values.webURL(.cover)
         categoryID = values.text(.categoryID)
         otherCategoryIDs = (try? values.decode([Int].self, forKey: .categoryIDs))?.map(String.init)
@@ -306,7 +306,7 @@ private struct DetailsResponse: Decodable {
                         return Episode(
                             id: record.id,
                             number: number,
-                            title: record.title ?? "\(number). bölüm",
+                            title: record.title ?? tr("\(number). bölüm"),
                             fileExtension: record.fileExtension ?? "mp4",
                             duration: record.duration,
                             season: season,

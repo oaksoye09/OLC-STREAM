@@ -45,8 +45,8 @@ struct RadioView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            Picker("Bölüm", selection: $part) {
-                ForEach(Part.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+            Picker(tr("Bölüm"), selection: $part) {
+                ForEach(Part.allCases, id: \.self) { Text($0.shownValue).tag($0) }
             }
             .pickerStyle(.segmented)
             .padding(.horizontal)
@@ -55,10 +55,10 @@ struct RadioView: View {
             case .genres:
                 List {
                     SongSection(mix: songs)
-                    Section("Dünya radyoları") {
+                    Section(tr("Dünya radyoları")) {
                         ForEach(RadioGenre.general) { genre in NavigationLink(genre.title, value: genre) }
                     }
-                    Section("Ülke müzikleri") {
+                    Section(tr("Ülke müzikleri")) {
                         ForEach(RadioGenre.ofCountries) { genre in NavigationLink(genre.title, value: genre) }
                     }
                 }
@@ -79,7 +79,7 @@ struct RadioView: View {
                         ProgressView().frame(maxWidth: .infinity).listRowBackground(Color.clear)
                     } else {
                         ContentUnavailableView(
-                            "IPTV radyosu yok", systemImage: "radio", description: Text("Hesaplarında radyo kategorisi bulunamadı."))
+                            tr("IPTV radyosu yok"), systemImage: "radio", description: Text(tr("Hesaplarında radyo kategorisi bulunamadı.")))
                             .listRowBackground(Color.clear)
                     }
                 }
@@ -88,7 +88,7 @@ struct RadioView: View {
                 List {
                     if radio.favorites.isEmpty {
                         ContentUnavailableView(
-                            "Favori radyon yok", systemImage: "star", description: Text("Radyonun yanındaki yıldıza dokun."))
+                            tr("Favori radyon yok"), systemImage: "star", description: Text(tr("Radyonun yanındaki yıldıza dokun.")))
                             .listRowBackground(Color.clear)
                     } else {
                         SongSection(mix: favoriteSongs)
@@ -99,13 +99,13 @@ struct RadioView: View {
             }
         }
         .weatherOnTop()
-        .navigationTitle("Radyo")
+        .navigationTitle(tr("Radyo"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             SleepMenu(isIcon: true)
             // Kartların geçişini altlarındaki düğme durdurur. Kartsız listede gezinti buradan durur.
             if radio.isScanning, !radio.isLockTour {
-                Button("Geçişi durdur") { radio.stay() }.accessibilityHint("Çalan radyoda kalır")
+                Button(tr("Geçişi durdur")) { radio.stay() }.accessibilityHint(tr("Çalan radyoda kalır"))
             }
         }
         .safeAreaInset(edge: .bottom) { RadioBar() }
@@ -155,7 +155,7 @@ extension View {
 extension RadioCountry {
     var name: String { Self.name(of: code) }
 
-    private static let turkish = Locale(identifier: "tr_TR")
+    private static var turkish: Locale { AppLanguage.locale }
 
     static func name(of code: String) -> String { turkish.localizedString(forRegionCode: code) ?? code }
 }
@@ -202,7 +202,7 @@ private struct RadioCountries: View {
             }
         }
         .listStyle(.insetGrouped)
-        .topSearch(text: $query, prompt: "Ülke ara")
+        .topSearch(text: $query, prompt: tr("Ülke ara"))
         .overlay { RadioLoading(isLoading: countries == nil, failure: failure) { failure = nil } }
         .task(id: failure == nil) {
             guard countries == nil, failure == nil else { return }
@@ -234,7 +234,7 @@ private struct CountryStations: View {
             .safeAreaInset(edge: .top, spacing: 0) {
                 if !byGenre.isEmpty { GenreBar(genres: RadioGenre.allCases.filter { byGenre[$0] != nil }, chosen: $genre) }
             }
-            .topSearch(text: $query, prompt: "Radyo ara")
+            .topSearch(text: $query, prompt: tr("Radyo ara"))
             .overlay { RadioLoading(isLoading: stations == nil, failure: failure) { failure = nil } }
             .task(id: failure == nil) {
                 guard stations == nil, failure == nil else { return }
@@ -273,10 +273,10 @@ private struct WorldGenreStations: View {
 
     var body: some View {
         StationList(stations: shown, showsCountry: true)
-            .topSearch(text: $query, prompt: "Radyo ara")
+            .topSearch(text: $query, prompt: tr("Radyo ara"))
             .overlay {
                 if stations?.isEmpty == true {
-                    ContentUnavailableView("Bu türde radyo bulunamadı", systemImage: "radio")
+                    ContentUnavailableView(tr("Bu türde radyo bulunamadı"), systemImage: "radio")
                 } else {
                     RadioLoading(isLoading: stations == nil, failure: failure) { failure = nil }
                 }
@@ -300,7 +300,7 @@ private struct GenreBar: View {
     var body: some View {
         ScrollView(.horizontal) {
             HStack(spacing: 8) {
-                chip("Tümü", genre: nil)
+                chip(tr("Tümü"), genre: nil)
                 ForEach(genres) { chip($0.title, genre: $0) }
             }
             .padding(.horizontal)
@@ -332,7 +332,7 @@ private struct RadioLoading: View {
         if let failure {
             VStack(spacing: 12) {
                 Text(failure).multilineTextAlignment(.center)
-                Button("Yeniden dene", action: retry).mainButton()
+                Button(tr("Yeniden dene"), action: retry).mainButton()
             }
             .padding()
         } else if isLoading {
@@ -373,14 +373,14 @@ private struct StationRows: View {
                         }
                         Spacer(minLength: 0)
                         if radio.station?.id == station.id {
-                            Image(systemName: "waveform").foregroundStyle(.tint).accessibilityLabel("Çalıyor")
+                            Image(systemName: "waveform").foregroundStyle(.tint).accessibilityLabel(tr("Çalıyor"))
                         }
                     }
                     .contentShape(.rect)
                 }
                 let isFavorite = radio.isFavorite(station)
                 Button(
-                    isFavorite ? "Favorilerden çıkar" : "Favorilere ekle", systemImage: isFavorite ? "star.fill" : "star"
+                    isFavorite ? tr("Favorilerden çıkar") : tr("Favorilere ekle"), systemImage: isFavorite ? "star.fill" : "star"
                 ) { radio.toggleFavorite(station) }
                 .labelStyle(.iconOnly)
                 .foregroundStyle(.tint)
@@ -439,11 +439,11 @@ struct RadioBar: View {
                 if radio.phase == .opening { ProgressView() }
                 let isOn = radio.isOn
                 HStack(spacing: 2) {
-                    button("Önceki radyo", symbol: "backward.fill") { Task { await radio.skip(-1, tour: nil, station: nil) } }
-                    button(isOn ? "Duraklat" : "Çal", symbol: isOn ? "pause.fill" : "play.fill") { radio.toggle() }
+                    button(tr("Önceki radyo"), symbol: "backward.fill") { Task { await radio.skip(-1, tour: nil, station: nil) } }
+                    button(isOn ? tr("Duraklat") : tr("Çal"), symbol: isOn ? "pause.fill" : "play.fill") { radio.toggle() }
                         .font(.title2)
-                    button("Sonraki radyo", symbol: "forward.fill") { Task { await radio.skip(1, tour: nil, station: nil) } }
-                    button("Radyoyu kapat", symbol: "xmark") { radio.close() }
+                    button(tr("Sonraki radyo"), symbol: "forward.fill") { Task { await radio.skip(1, tour: nil, station: nil) } }
+                    button(tr("Radyoyu kapat"), symbol: "xmark") { radio.close() }
                 }
             }
             .padding(.leading, 12)
@@ -469,10 +469,10 @@ struct RadioBar: View {
 
     private var status: String {
         switch radio.phase {
-        case .stopped: "Durdu"
-        case .opening: "Açılıyor"
-        case .playing: radio.song.map { [$0.artist, $0.title].filter { !$0.isEmpty }.joined(separator: " - ") } ?? "Canlı"
-        case .failed: "Bu radyo şu an açılmıyor"
+        case .stopped: tr("Durdu")
+        case .opening: tr("Açılıyor")
+        case .playing: radio.song.map { [$0.artist, $0.title].filter { !$0.isEmpty }.joined(separator: " - ") } ?? tr("Canlı")
+        case .failed: tr("Bu radyo şu an açılmıyor")
         }
     }
 }

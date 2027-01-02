@@ -130,7 +130,7 @@ final class TraktAccount {
         do {
             try secrets.saveText(String(decoding: data, as: UTF8.self), for: Self.tokenID)
         } catch {
-            problem = "Bağlantı kaydedilemedi, uygulama kapanınca yeniden bağlanman gerekir."
+            problem = tr("Bağlantı kaydedilemedi, uygulama kapanınca yeniden bağlanman gerekir.")
         }
     }
 
@@ -143,9 +143,9 @@ final class TraktAccount {
 
     private static func message(for error: any Error) -> String {
         switch error {
-        case TraktError.unknownApp: "Trakt bu Client ID'yi tanımadı. Eksiksiz kopyaladığından emin ol."
-        case TraktError.codeExpired: "Kodun süresi doldu. Yeniden bağlan."
-        case TraktError.denied: "Trakt'ta izin verilmedi."
+        case TraktError.unknownApp: tr("Trakt bu Client ID'yi tanımadı. Eksiksiz kopyaladığından emin ol.")
+        case TraktError.codeExpired: tr("Kodun süresi doldu. Yeniden bağlan.")
+        case TraktError.denied: tr("Trakt'ta izin verilmedi.")
         default: error.userMessage
         }
     }
@@ -236,7 +236,7 @@ final class TraktAccount {
             return new
         } catch SourceError.httpStatus(400), SourceError.invalidCredentials {
             forget()
-            problem = "Trakt bağlantısı sona erdi. Yeniden bağlan."
+            problem = tr("Trakt bağlantısı sona erdi. Yeniden bağlan.")
             throw SourceError.missingCredentials
         }
     }

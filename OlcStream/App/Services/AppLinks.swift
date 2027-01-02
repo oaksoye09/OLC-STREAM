@@ -182,22 +182,22 @@ enum HomeScreenAction: String, CaseIterable, Identifiable {
 
     var name: String {
         switch self {
-        case .lastChannel: "Son kanal"
-        case .continueWatching: "İzlemeye devam et"
-        case .newest: "Yeni eklenenler"
-        case .live: "Canlı TV"
-        case .movies: "Filmler"
-        case .series: "Diziler"
-        case .radio: "Radyo"
-        case .calendar: "Takvim"
-        case .library: "Kitaplık"
-        case .favorites: "Favori kanallar"
-        case .cameras: "Kameralar"
-        case .suggestions: "Ne izlesem?"
-        case .followed: "Takip ettiklerim"
-        case .weather: "Hava durumu"
-        case .radar: "Hava radarı"
-        case .sports: "Spor radarı"
+        case .lastChannel: tr("Son kanal")
+        case .continueWatching: tr("İzlemeye devam et")
+        case .newest: tr("Yeni eklenenler")
+        case .live: tr("Canlı TV")
+        case .movies: tr("Filmler")
+        case .series: tr("Diziler")
+        case .radio: tr("Radyo")
+        case .calendar: tr("Takvim")
+        case .library: tr("Kitaplık")
+        case .favorites: tr("Favori kanallar")
+        case .cameras: tr("Kameralar")
+        case .suggestions: tr("Ne izlesem?")
+        case .followed: tr("Takip ettiklerim")
+        case .weather: tr("Hava durumu")
+        case .radar: tr("Hava radarı")
+        case .sports: tr("Spor radarı")
         }
     }
 
@@ -293,15 +293,15 @@ private struct NewestPage: View {
     var body: some View {
         Group {
             if let newest = model.catalog(of: .movie)?.newest, !newest.isEmpty {
-                CategoryView(title: "Yeni eklenenler", items: newest)
+                CategoryView(title: tr("Yeni eklenenler"), items: newest)
             } else if hasLoaded, !model.isLoading(.movie) {
-                ContentUnavailableView("Yeni eklenen film yok", systemImage: "sparkles")
+                ContentUnavailableView(tr("Yeni eklenen film yok"), systemImage: "sparkles")
             } else {
                 // İlk gelen hesap tarih vermeyebilir, öbürleri gelene kadar sayfa boş durmasın.
-                ProgressView("Yükleniyor")
+                ProgressView(tr("Yükleniyor"))
             }
         }
-        .navigationTitle("Yeni eklenenler")
+        .navigationTitle(tr("Yeni eklenenler"))
         .navigationBarTitleDisplayMode(.inline)
         .task {
             await model.loadIfNeeded(.movie)
@@ -341,7 +341,7 @@ struct LinkedContent: ViewModifier {
                     .mediaDestinations()
                     .toolbar {
                         ToolbarItem(placement: .cancellationAction) {
-                            Button("Kapat", systemImage: "xmark") { links.destination = nil }
+                            Button(tr("Kapat"), systemImage: "xmark") { links.destination = nil }
                         }
                     }
                 }

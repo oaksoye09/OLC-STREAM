@@ -1,3 +1,4 @@
+import StreamCore
 import SwiftUI
 
 /// Tasarımların küçük çizimleriyle seçildiği sayfa.
@@ -77,8 +78,8 @@ struct HomeDesignPicker: View {
 
     var body: some View {
         DesignPicker(
-            title: "Ana sayfa tasarımı",
-            footer: "Rafların hangileri olacağını ve sırasını Ayarlar > Ana sayfa'dan seçersin. Bütün tasarımlar ona uyar.",
+            title: tr("Ana sayfa tasarımı"),
+            footer: tr("Rafların hangileri olacağını ve sırasını Ayarlar > Ana sayfa'dan seçersin. Bütün tasarımlar ona uyar."),
             designs: HomeDesign.allCases, name: { $0.name }, note: { $0.note }, selection: $design
         ) { HomeSketch(design: $0) }
     }

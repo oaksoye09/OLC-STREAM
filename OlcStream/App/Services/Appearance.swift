@@ -27,19 +27,19 @@ enum AppColor: String, CaseIterable, Identifiable {
 
     var name: String {
         switch self {
-        case .purple: "Mor"
-        case .blue: "Mavi"
-        case .red: "Kırmızı"
-        case .green: "Yeşil"
-        case .orange: "Turuncu"
-        case .pink: "Pembe"
-        case .gold: "Altın"
-        case .turquoise: "Turkuaz"
-        case .navy: "Lacivert"
-        case .burgundy: "Bordo"
-        case .lilac: "Lila"
-        case .silver: "Gümüş"
-        case .black: "Siyah"
+        case .purple: tr("Mor")
+        case .blue: tr("Mavi")
+        case .red: tr("Kırmızı")
+        case .green: tr("Yeşil")
+        case .orange: tr("Turuncu")
+        case .pink: tr("Pembe")
+        case .gold: tr("Altın")
+        case .turquoise: tr("Turkuaz")
+        case .navy: tr("Lacivert")
+        case .burgundy: tr("Bordo")
+        case .lilac: tr("Lila")
+        case .silver: tr("Gümüş")
+        case .black: tr("Siyah")
         }
     }
 
@@ -150,14 +150,14 @@ enum IconChange: String, CaseIterable, Identifiable {
     static var saved: IconChange { UserDefaults.standard.string(forKey: storageKey).flatMap(IconChange.init) ?? .random }
     static var savedHours: Int { UserDefaults.standard.object(forKey: hoursKey) as? Int ?? defaultHours }
 
-    static func title(hours: Int) -> String { hours < 24 ? "\(hours) saat" : "\(hours) saat (\(hours / 24) gün)" }
+    static func title(hours: Int) -> String { hours < 24 ? tr("\(hours) saat") : tr("\(hours) saat (\(hours / 24) gün)") }
 
     var id: String { rawValue }
 
     var name: String {
         switch self {
-        case .inOrder: "Otomatik (sırayla)"
-        case .random: "Otomatik (rastgele)"
+        case .inOrder: tr("Otomatik (sırayla)")
+        case .random: tr("Otomatik (rastgele)")
         }
     }
 }
@@ -242,55 +242,55 @@ enum IconTheme: String, CaseIterable, Identifiable {
 
     var name: String {
         switch self {
-        case .crescentPlay: "Ay play"
-        case .flag: "Ay yıldız"
-        case .purpleCrescentPlay: "Mor ay play"
-        case .purpleFlag: "Mor ay yıldız"
-        case .crescent: "Hilal"
-        case .cappadocia: "Kapadokya"
-        case .bosphorus: "Boğaz"
-        case .maidensTower: "Kız Kulesi"
-        case .aurora: "Kutup ışığı"
-        case .lighthouse: "Deniz feneri"
-        case .spring: "Bahar"
-        case .curtain: "Perde"
-        case .popcorn: "Mısır"
-        case .television: "Eski TV"
+        case .crescentPlay: tr("Ay play")
+        case .flag: tr("Ay yıldız")
+        case .purpleCrescentPlay: tr("Mor ay play")
+        case .purpleFlag: tr("Mor ay yıldız")
+        case .crescent: tr("Hilal")
+        case .cappadocia: tr("Kapadokya")
+        case .bosphorus: tr("Boğaz")
+        case .maidensTower: tr("Kız Kulesi")
+        case .aurora: tr("Kutup ışığı")
+        case .lighthouse: tr("Deniz feneri")
+        case .spring: tr("Bahar")
+        case .curtain: tr("Perde")
+        case .popcorn: tr("Mısır")
+        case .television: tr("Eski TV")
         case .neon: "Neon"
-        case .space: "Uzay"
-        case .record: "Plak"
-        case .ataturk: "Atatürk"
-        case .fatih: "Fatih Sultan Mehmet"
-        case .pearlEarring: "İnci Küpeli Kız"
+        case .space: tr("Uzay")
+        case .record: tr("Plak")
+        case .ataturk: tr("Atatürk")
+        case .fatih: tr("Fatih Sultan Mehmet")
+        case .pearlEarring: tr("İnci Küpeli Kız")
         case .monaLisa: "Mona Lisa"
-        case .tortoiseTrainer: "Kaplumbağa Terbiyecisi"
-        case .starryNight: "Yıldızlı Gece"
+        case .tortoiseTrainer: tr("Kaplumbağa Terbiyecisi")
+        case .starryNight: tr("Yıldızlı Gece")
         case .vanGogh: "Van Gogh"
-        case .sunflowers: "Ayçiçekleri"
-        case .wheatfield: "Buğday Tarlası"
-        case .greatWave: "Büyük Dalga"
-        case .sunrise: "Gün Doğumu"
-        case .parasol: "Şemsiyeli Kadın"
-        case .scream: "Çığlık"
-        case .kiss: "Öpücük"
-        case .moon: "Ay"
-        case .sun: "Güneş"
-        case .stars: "Yıldızlar"
-        case .daylight: "Aydınlık"
-        case .forest: "Orman"
-        case .desert: "Çöl"
-        case .sailboat: "Yelkenli"
-        case .snow: "Karlı köy"
-        case .peach: "Şeftali"
-        case .flame: "Alev"
-        case .nightPurple: "Gece moru"
-        case .rainBlue: "Yağmur mavisi"
-        case .cloudGray: "Bulut grisi"
-        case .sunlight: "Gün ışığı"
-        case .nebula: "Bulutsu"
-        case .nebulaLight: "Bulutsu ışığı"
-        case .glowingNight: "Parlayan gece"
-        case .northBlue: "Kuzey mavisi"
+        case .sunflowers: tr("Ayçiçekleri")
+        case .wheatfield: tr("Buğday Tarlası")
+        case .greatWave: tr("Büyük Dalga")
+        case .sunrise: tr("Gün Doğumu")
+        case .parasol: tr("Şemsiyeli Kadın")
+        case .scream: tr("Çığlık")
+        case .kiss: tr("Öpücük")
+        case .moon: tr("Ay")
+        case .sun: tr("Güneş")
+        case .stars: tr("Yıldızlar")
+        case .daylight: tr("Aydınlık")
+        case .forest: tr("Orman")
+        case .desert: tr("Çöl")
+        case .sailboat: tr("Yelkenli")
+        case .snow: tr("Karlı köy")
+        case .peach: tr("Şeftali")
+        case .flame: tr("Alev")
+        case .nightPurple: tr("Gece moru")
+        case .rainBlue: tr("Yağmur mavisi")
+        case .cloudGray: tr("Bulut grisi")
+        case .sunlight: tr("Gün ışığı")
+        case .nebula: tr("Bulutsu")
+        case .nebulaLight: tr("Bulutsu ışığı")
+        case .glowingNight: tr("Parlayan gece")
+        case .northBlue: tr("Kuzey mavisi")
         }
     }
 }
@@ -321,13 +321,13 @@ enum IconGroup: String, CaseIterable, Identifiable {
 
     var name: String {
         switch self {
-        case .art: "Sanat"
-        case .classic: "Klasik"
-        case .moons: "Ay ve yıldız"
-        case .views: "Manzaralar"
-        case .screen: "Ekran ve müzik"
-        case .sky: "Gökyüzü renkleri"
-        case .colors: "Renkler"
+        case .art: tr("Sanat")
+        case .classic: tr("Klasik")
+        case .moons: tr("Ay ve yıldız")
+        case .views: tr("Manzaralar")
+        case .screen: tr("Ekran ve müzik")
+        case .sky: tr("Gökyüzü renkleri")
+        case .colors: tr("Renkler")
         }
     }
 
@@ -354,9 +354,9 @@ enum PlainColor: String, CaseIterable, Identifiable {
 
     var name: String {
         switch self {
-        case .cyan: "Camgöbeği"
-        case .slate: "Arduvaz mavisi"
-        case .mono: "Siyah beyaz"
+        case .cyan: tr("Camgöbeği")
+        case .slate: tr("Arduvaz mavisi")
+        case .mono: tr("Siyah beyaz")
         }
     }
 

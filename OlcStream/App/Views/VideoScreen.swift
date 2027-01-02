@@ -102,7 +102,7 @@ struct VideoScreen: View {
                         .foregroundStyle(.white)
                         .multilineTextAlignment(.center)
                     if let page {
-                        Link("Sayfasında aç", destination: page).mainButton()
+                        Link(tr("Sayfasında aç"), destination: page).mainButton()
                     }
                 }
                 .padding()
@@ -149,16 +149,16 @@ struct VideoScreen: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             if let previous = request.previous {
-                Button("Önceki bölüm", systemImage: "backward.end.fill") { request = previous }
+                Button(tr("Önceki bölüm"), systemImage: "backward.end.fill") { request = previous }
             }
             if request.next != nil {
-                Button("Sonraki bölüm", systemImage: "forward.end.fill") { playNext() }
+                Button(tr("Sonraki bölüm"), systemImage: "forward.end.fill") { playNext() }
             }
         }
     }
 
     private var about: PlayingTitle {
-        let episode = request.watched?.episode.map { "Sezon \($0.season), Bölüm \($0.number)" }
+        let episode = request.watched?.episode.map { tr("Sezon \($0.season), Bölüm \($0.number)") }
         return PlayingTitle(title: request.title, episode: episode, info: info, camera: request.camera, item: request.watched?.item)
     }
 
@@ -221,7 +221,7 @@ private struct PlayerSurface: View {
                         .font(.subheadline)
                         .foregroundStyle(.white)
                         .multilineTextAlignment(.center)
-                    Button("Yeniden dene") { open(at: playback.place) }
+                    Button(tr("Yeniden dene")) { open(at: playback.place) }
                         .mainButton()
                 }
                 .padding()
@@ -283,11 +283,11 @@ private struct PlayerSurface: View {
         .toolbar {
             // Öteki oynatıcılarda bu düğme görüntünün üstündedir.
             if playback.embedded == nil { RatioButton(choices: PictureRatio.common) { touches += 1 } }
-            Button(screen.isLandscape ? "Dik çevir" : "Yan çevir", systemImage: "rotate.right") {
+            Button(screen.isLandscape ? tr("Dik çevir") : tr("Yan çevir"), systemImage: "rotate.right") {
                 LivePlayerView.rotate(to: screen.isLandscape ? .portrait : .landscape)
             }
-            Button("Televizyona gönder", systemImage: "tv.badge.wifi") { choosesTV = true }
-            Button("Ayarlar", systemImage: "slider.horizontal.3") { showsSettings = true }
+            Button(tr("Televizyona gönder"), systemImage: "tv.badge.wifi") { choosesTV = true }
+            Button(tr("Ayarlar"), systemImage: "slider.horizontal.3") { showsSettings = true }
         }
         .sendsToTV(isChoosing: $choosesTV, usesEmbedded: { playback.embedded != nil }) {
             report()
@@ -372,12 +372,12 @@ private struct LongWaitNotice: View {
     }
 
     private func text(of reason: LongWait.Reason) -> String {
-        var line = "Sunucudan veri gelmiyor."
+        var line = tr("Sunucudan veri gelmiyor.")
         if case .slow(let speed) = reason {
-            let number = speed.formatted(.number.precision(.fractionLength(1)).locale(Locale(identifier: "tr_TR")))
-            line = "İnternet bu video için yavaş: \(number) Mbit/sn."
+            let number = speed.formatted(.number.precision(.fractionLength(1)).locale(AppLanguage.locale))
+            line = tr("İnternet bu video için yavaş: \(number) Mbit/sn.")
         }
-        return hasChoices ? line + " Ayarlar'dan başka sürümünü deneyebilirsin." : line
+        return hasChoices ? line + tr(" Ayarlar'dan başka sürümünü deneyebilirsin.") : line
     }
 }
 
@@ -389,7 +389,7 @@ private struct CameraPoster: View {
         ZStack(alignment: .bottom) {
             AsyncImage(url: camera.picture) { $0.resizable().scaledToFit() } placeholder: { Color.clear }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-            Text("Canlı görüntü geliyor")
+            Text(tr("Canlı görüntü geliyor"))
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(.white)
                 .padding(.horizontal, 12)
@@ -664,7 +664,7 @@ private final class Playback {
             openLimit?.cancel()
             player.replaceCurrentItem(with: nil)
             lastPosition = max(clock.time, pendingStart)
-            failure = "Bağlantı koptu. İnterneti kontrol edip yeniden dene."
+            failure = tr("Bağlantı koptu. İnterneti kontrol edip yeniden dene.")
             return
         }
         let place = pendingStart > 0 ? pendingStart : clock.time
@@ -824,7 +824,7 @@ private final class Playback {
         statusObservation = nil
         player.replaceCurrentItem(with: nil)
         guard !engines.isEmpty else {
-            failure = "Video açılamadı. Dosya kaldırılmış olabilir veya hesabın başka bir cihazda kullanılıyor olabilir."
+            failure = tr("Video açılamadı. Dosya kaldırılmış olabilir veya hesabın başka bir cihazda kullanılıyor olabilir.")
             return
         }
         hasStarted = true

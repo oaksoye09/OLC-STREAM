@@ -184,7 +184,7 @@ final class AccountSync {
             problem = nil
         } catch is CancellationError {
         } catch BackupError.wrongPassword {
-            problem = "Parola başka bir telefonda değişmiş. Çıkış yapıp yeni parolanla gir."
+            problem = tr("Parola başka bir telefonda değişmiş. Çıkış yapıp yeni parolanla gir.")
         } catch {
             problem = error.userMessage
         }

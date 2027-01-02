@@ -3,7 +3,7 @@ import SwiftUI
 
 /// IPTV'lerin izlerken ölçülen hızı, görüntüsü ve takılmaları yan yana, en iyisi başta.
 struct AccountCompareView: View {
-    static let title = "IPTV karşılaştırması"
+    static let title = tr("IPTV karşılaştırması")
 
     @Environment(AppModel.self) private var model
     @State private var history = StreamHistory()
@@ -24,12 +24,12 @@ struct AccountCompareView: View {
                     row(name, entry.record, isBest: measured > 1 && entry.id == ranked.first?.id)
                 }
             } footer: {
-                Text("Kanal izledikçe ölçülür, her IPTV'den en az \(AccountRecord.enough) kanal açılınca karşılaştırılır. Az takılan önde gelir, sonra hızlı açılan, sonra görüntüsü iyi olan.")
+                Text(tr("Kanal izledikçe ölçülür, her IPTV'den en az \(AccountRecord.enough) kanal açılınca karşılaştırılır. Az takılan önde gelir, sonra hızlı açılan, sonra görüntüsü iyi olan."))
             }
             Section {
-                Button("Ölçümleri sıfırla", systemImage: "arrow.counterclockwise") { asksToClear = true }
-                    .confirmationDialog("Ölçümler sıfırlansın mı?", isPresented: $asksToClear, titleVisibility: .visible) {
-                        Button("Sıfırla", role: .destructive) {
+                Button(tr("Ölçümleri sıfırla"), systemImage: "arrow.counterclockwise") { asksToClear = true }
+                    .confirmationDialog(tr("Ölçümler sıfırlansın mı?"), isPresented: $asksToClear, titleVisibility: .visible) {
+                        Button(tr("Sıfırla"), role: .destructive) {
                             model.updateStreamHistory { $0.clearRecords() }
                             history = model.streamHistory
                         }
@@ -47,19 +47,19 @@ struct AccountCompareView: View {
                 Text(name).font(.headline).lineLimit(1)
                 Spacer()
                 if isBest {
-                    Label("En iyisi", systemImage: "trophy.fill").font(.caption.weight(.semibold)).foregroundStyle(.tint)
+                    Label(tr("En iyisi"), systemImage: "trophy.fill").font(.caption.weight(.semibold)).foregroundStyle(.tint)
                 } else if !record.isMeasured {
-                    Text("Ölçülüyor").font(.caption).foregroundStyle(.secondary)
+                    Text(tr("Ölçülüyor")).font(.caption).foregroundStyle(.secondary)
                 }
             }
             HStack(alignment: .top) {
-                measure("Açılış", record.seconds.map { "\($0.formatted(.number.precision(.fractionLength(1)))) sn" })
-                measure("Görüntü", record.picture)
-                measure("Takılma", record.opened > 0 ? "\(record.stalls)" : nil)
-                measure("Açılmayan", record.opened + record.failures > 0 ? "\(record.failures)" : nil)
+                measure(tr("Açılış"), record.seconds.map { tr("\($0.formatted(.number.precision(.fractionLength(1)))) sn") })
+                measure(tr("Görüntü"), record.picture)
+                measure(tr("Takılma"), record.opened > 0 ? "\(record.stalls)" : nil)
+                measure(tr("Açılmayan"), record.opened + record.failures > 0 ? "\(record.failures)" : nil)
             }
             if record.opened > 0 {
-                Text("\(record.opened) kez kanal açıldı").font(.caption).foregroundStyle(.secondary)
+                Text(tr("\(record.opened) kez kanal açıldı")).font(.caption).foregroundStyle(.secondary)
             }
         }
         .padding(.vertical, 4)

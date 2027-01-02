@@ -1,3 +1,4 @@
+import StreamCore
 import SwiftUI
 
 /// Açık veya koyu görünüm.
@@ -15,10 +16,10 @@ enum ColorMode: String, CaseIterable, Identifiable {
 
     var name: String {
         switch self {
-        case .system: "Telefonla aynı"
-        case .night: "23:00-06:00 arası koyu"
-        case .light: "Her zaman açık"
-        case .dark: "Her zaman koyu"
+        case .system: tr("Telefonla aynı")
+        case .night: tr("23:00-06:00 arası koyu")
+        case .light: tr("Her zaman açık")
+        case .dark: tr("Her zaman koyu")
         }
     }
 
@@ -53,10 +54,10 @@ enum TextStyle: String, CaseIterable, Identifiable {
 
     var name: String {
         switch self {
-        case .standard: "Standart"
-        case .rounded: "Yuvarlak"
-        case .serif: "Klasik"
-        case .monospaced: "Daktilo"
+        case .standard: tr("Standart")
+        case .rounded: tr("Yuvarlak")
+        case .serif: tr("Klasik")
+        case .monospaced: tr("Daktilo")
         }
     }
 
@@ -82,9 +83,9 @@ enum TextScale: String, CaseIterable, Identifiable {
 
     var name: String {
         switch self {
-        case .small: "Küçük"
-        case .medium: "Orta"
-        case .large: "Büyük"
+        case .small: tr("Küçük")
+        case .medium: tr("Orta")
+        case .large: tr("Büyük")
         }
     }
 
@@ -113,9 +114,9 @@ enum PosterSize: String, CaseIterable, Identifiable {
 
     var name: String {
         switch self {
-        case .small: "Küçük"
-        case .medium: "Normal"
-        case .large: "Büyük"
+        case .small: tr("Küçük")
+        case .medium: tr("Normal")
+        case .large: tr("Büyük")
         }
     }
 
@@ -138,8 +139,8 @@ enum EpisodeLayout: String, CaseIterable, Identifiable {
 
     var name: String {
         switch self {
-        case .vertical: "Alt alta"
-        case .horizontal: "Yan yana"
+        case .vertical: tr("Alt alta")
+        case .horizontal: tr("Yan yana")
         }
     }
 }
@@ -161,6 +162,7 @@ struct AppStyle: ViewModifier {
     @AppStorage(TextStyle.storageKey) private var textStyle = TextStyle.standard
     @AppStorage(TextScale.storageKey) private var textScale = TextScale.medium
     @AppStorage(Palette.storageKey) private var theme = ""
+    @AppStorage(AppLanguage.key) private var language = AppLanguage.system
     @Environment(\.dynamicTypeSize) private var systemSize
     @Environment(\.scenePhase) private var scenePhase
     @State private var now = Date.now
@@ -168,6 +170,7 @@ struct AppStyle: ViewModifier {
     func body(content: Content) -> some View {
         content
             .modifier(MenuTint())
+            .modifier(LanguageSpace(language: language))
             .fontDesign(textStyle.design)
             .dynamicTypeSize(textScale.applied(to: systemSize))
             .preferredColorScheme(Palette.find(theme).scheme ?? mode.scheme(at: now))

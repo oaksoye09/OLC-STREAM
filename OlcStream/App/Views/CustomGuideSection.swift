@@ -1,3 +1,4 @@
+import StreamCore
 import SwiftUI
 
 /// Oynatma ayarlarında kullanıcının kendi yayın akışı adresleri.
@@ -13,12 +14,12 @@ struct CustomGuideSection: View {
                 row(address)
                     .swipeActions(edge: .leading) {
                         if address != guide.addresses.first {
-                            Button("Yukarı al", systemImage: "arrow.up") { guide.moveUp(address) }
+                            Button(tr("Yukarı al"), systemImage: "arrow.up") { guide.moveUp(address) }
                         }
                     }
             }
             .onDelete { guide.remove(at: $0) }
-            TextField("Adres ekle (XMLTV)", text: $text)
+            TextField(tr("Adres ekle (XMLTV)"), text: $text)
                 .keyboardType(.URL)
                 .textContentType(.URL)
                 .autocorrectionDisabled()
@@ -26,24 +27,24 @@ struct CustomGuideSection: View {
                 .submitLabel(.done)
                 .onSubmit(save)
             if !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                Button("Ekle ve indir", action: save).disabled(guide.isLoading)
+                Button(tr("Ekle ve indir"), action: save).disabled(guide.isLoading)
             }
             if let problem { Label(problem, systemImage: "exclamationmark.triangle").font(.footnote) }
             if !guide.addresses.isEmpty {
-                RefreshPicker(title: "Yenileme sıklığı", hours: $hours)
-                Button("Şimdi yenile") { Task { await guide.refresh() } }.disabled(guide.isLoading)
+                RefreshPicker(title: tr("Yenileme sıklığı"), hours: $hours)
+                Button(tr("Şimdi yenile")) { Task { await guide.refresh() } }.disabled(guide.isLoading)
             }
             if guide.isLoading {
                 HStack {
-                    Text("İndiriliyor")
+                    Text(tr("İndiriliyor"))
                     Spacer()
                     ProgressView()
                 }
             }
         } header: {
-            Text("Kendi yayın akışların")
+            Text(tr("Kendi yayın akışların"))
         } footer: {
-            Text("XMLTV (EPG) adreslerini buraya ekle, .xml ve .xml.gz çalışır. Hesabının akış vermediği kanallarda üstteki adresten başlanır, kanallar adlarından eşleşir. Silmek için sola, yukarı almak için sağa kaydır.")
+            Text(tr("XMLTV (EPG) adreslerini buraya ekle, .xml ve .xml.gz çalışır. Hesabının akış vermediği kanallarda üstteki adresten başlanır, kanallar adlarından eşleşir. Silmek için sola, yukarı almak için sağa kaydır."))
         }
     }
 
@@ -51,12 +52,12 @@ struct CustomGuideSection: View {
     private func row(_ address: String) -> some View {
         let url = URL(string: address)
         return VStack(alignment: .leading, spacing: 3) {
-            Text(url?.host ?? "Adres").lineLimit(1)
+            Text(url?.host ?? tr("Adres")).lineLimit(1)
             if let file = url?.lastPathComponent, file.count > 1 { Text(file).font(.caption).foregroundStyle(.secondary).lineLimit(1) }
             if let failure = guide.failures[address] {
                 Text(failure).font(.caption).foregroundStyle(.red)
             } else if let count = guide.channelCounts[address] {
-                Text("\(count) kanal").font(.caption).foregroundStyle(.secondary)
+                Text(tr("\(count) kanal")).font(.caption).foregroundStyle(.secondary)
             }
         }
     }

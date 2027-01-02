@@ -1,3 +1,4 @@
+import StreamCore
 import CoreMedia
 import CoreVideo
 import Foundation
@@ -18,8 +19,8 @@ enum BoostPause: Sendable {
 
     var text: String {
         switch self {
-        case .hot: "Telefon ısındı, soğuyunca sürer"
-        case .slow: "Telefon yetişemedi, yeniden denenecek"
+        case .hot: tr("Telefon ısındı, soğuyunca sürer")
+        case .slow: tr("Telefon yetişemedi, yeniden denenecek")
         }
     }
 }

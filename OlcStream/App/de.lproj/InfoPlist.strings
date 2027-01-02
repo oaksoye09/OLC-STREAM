@@ -1,0 +1,4 @@
+NSCalendarsFullAccessUsageDescription = "Wird benutzt, um deinen Kalender auf der Kalenderseite zu zeigen und auf Wunsch neue Serienfolgen einzutragen.";
+NSFaceIDUsageDescription = "Wird benutzt, um die Sperren aufzuheben, wenn du das Kategorie-Passwort vergisst.";
+NSLocalNetworkUsageDescription = "Nötig, um den Stream an deinen Fernseher zu senden und dich mit deinem Server im Heimnetz zu verbinden.";
+NSLocationWhenInUseUsageDescription = "Wird benutzt, um das Wetter an deinem Ort zu zeigen.";

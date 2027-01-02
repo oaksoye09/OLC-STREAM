@@ -12,7 +12,7 @@ struct RenameButton: View {
     let channel: MediaItem
 
     var body: some View {
-        Button("Yeniden adlandır", systemImage: "pencil") { NameRequests.shared.target = .channel(channel) }
+        Button(tr("Yeniden adlandır"), systemImage: "pencil") { NameRequests.shared.target = .channel(channel) }
     }
 }
 
@@ -31,13 +31,13 @@ struct NameEditing: ViewModifier {
     func body(content: Content) -> some View {
         content
             .onChange(of: target != nil) { if target != nil { text = current } }
-            .alert("Yeniden adlandır", isPresented: Binding(get: { target != nil }, set: { if !$0 { target = nil } })) {
-                TextField("Ad", text: $text)
-                Button("Kaydet") { save(text.trimmingCharacters(in: .whitespacesAndNewlines)) }
-                Button("Asıl adına dön", role: .destructive) { save("") }
-                Button("Vazgeç", role: .cancel) { target = nil }
+            .alert(tr("Yeniden adlandır"), isPresented: Binding(get: { target != nil }, set: { if !$0 { target = nil } })) {
+                TextField(tr("Ad"), text: $text)
+                Button(tr("Kaydet")) { save(text.trimmingCharacters(in: .whitespacesAndNewlines)) }
+                Button(tr("Asıl adına dön"), role: .destructive) { save("") }
+                Button(tr("Vazgeç"), role: .cancel) { target = nil }
             } message: {
-                Text("Yalnızca görünen ad değişir.")
+                Text(tr("Yalnızca görünen ad değişir."))
             }
     }
 
@@ -65,21 +65,21 @@ struct ListSettingsView: View {
 
     var body: some View {
         List {
-            Section("Düzenleme") {
-                NavigationLink { FavoriteOrderView() } label: { Label("Favorileri sırala", systemImage: "star") }
-                NavigationLink { LeaguePicker() } label: { Label("Sporlar ve ligler", systemImage: "sportscourt") }
+            Section(tr("Düzenleme")) {
+                NavigationLink { FavoriteOrderView() } label: { Label(tr("Favorileri sırala"), systemImage: "star") }
+                NavigationLink { LeaguePicker() } label: { Label(tr("Sporlar ve ligler"), systemImage: "sportscourt") }
             }
-            Section("Adlar") {
+            Section(tr("Adlar")) {
                 Toggle(isOn: Binding(get: { names.isPlain }, set: { names.setPlain($0) })) {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("Başlıkları sadeleştir")
-                        Text("Kanal ve film adlarında TR:, |US|, 4K, FHD gibi etiketler yazmaz").font(.caption).foregroundStyle(.secondary)
+                        Text(tr("Başlıkları sadeleştir"))
+                        Text(tr("Kanal ve film adlarında TR:, |US|, 4K, FHD gibi etiketler yazmaz")).font(.caption).foregroundStyle(.secondary)
                     }
                 }
-                NavigationLink { HiddenWordsView() } label: { LabeledContent("Silinecek kelimeler", value: "\(names.words.count)") }
+                NavigationLink { HiddenWordsView() } label: { LabeledContent(tr("Silinecek kelimeler"), value: "\(names.words.count)") }
             }
         }
-        .navigationTitle("Listeler")
+        .navigationTitle(tr("Listeler"))
         .navigationBarTitleDisplayMode(.inline)
     }
 }
@@ -92,7 +92,7 @@ private struct FavoriteOrderView: View {
     var body: some View {
         let items = model.favorites.filter { $0.kind == kind }
         List {
-            Picker("Bölüm", selection: $kind) {
+            Picker(tr("Bölüm"), selection: $kind) {
                 ForEach(MediaKind.allCases, id: \.self) { Text($0.title).tag($0) }
             }
             .pickerStyle(.segmented)
@@ -115,9 +115,9 @@ private struct FavoriteOrderView: View {
         }
         .environment(\.editMode, .constant(.active))
         .overlay {
-            if items.isEmpty { ContentUnavailableView("Henüz favori yok", systemImage: "star") }
+            if items.isEmpty { ContentUnavailableView(tr("Henüz favori yok"), systemImage: "star") }
         }
-        .navigationTitle("Favorileri sırala")
+        .navigationTitle(tr("Favorileri sırala"))
         .navigationBarTitleDisplayMode(.inline)
     }
 }
@@ -131,16 +131,16 @@ struct HiddenWordsView: View {
         List {
             Section {
                 HStack {
-                    TextField("Kelime, örneğin Dublaj", text: $word)
+                    TextField(tr("Kelime, örneğin Dublaj"), text: $word)
                         .autocorrectionDisabled()
                         .submitLabel(.done)
                         .onSubmit(add)
-                    Button("Ekle", systemImage: "plus.circle.fill", action: add)
+                    Button(tr("Ekle"), systemImage: "plus.circle.fill", action: add)
                         .labelStyle(.iconOnly)
                         .disabled(trimmed.isEmpty)
                 }
             } footer: {
-                Text("Bu kelimeler film ve dizi adlarında görünmez. Kanal adları değişmez.")
+                Text(tr("Bu kelimeler film ve dizi adlarında görünmez. Kanal adları değişmez."))
             }
             if !names.words.isEmpty {
                 Section {
@@ -154,7 +154,7 @@ struct HiddenWordsView: View {
             }
         }
         .toolbar { if !names.words.isEmpty { EditButton() } }
-        .navigationTitle("Silinecek kelimeler")
+        .navigationTitle(tr("Silinecek kelimeler"))
         .navigationBarTitleDisplayMode(.inline)
     }
 
@@ -182,7 +182,7 @@ struct MatchFixer: View {
         NavigationStack {
             List {
                 if Names.shared.match(of: item) != nil {
-                    Button("Seçimimi kaldır", systemImage: "arrow.uturn.backward", role: .destructive) { choose(nil) }
+                    Button(tr("Seçimimi kaldır"), systemImage: "arrow.uturn.backward", role: .destructive) { choose(nil) }
                 }
                 ForEach(results) { title in
                     Button { choose(title) } label: { row(title) }.buttonStyle(.plain)
@@ -192,15 +192,15 @@ struct MatchFixer: View {
                 if isSearching, results.isEmpty {
                     ProgressView()
                 } else if results.isEmpty, hasFailed {
-                    ContentUnavailableView("Aranamadı", systemImage: "wifi.exclamationmark", description: Text("İnternetini kontrol edip yeniden dene."))
+                    ContentUnavailableView(tr("Aranamadı"), systemImage: "wifi.exclamationmark", description: Text(tr("İnternetini kontrol edip yeniden dene.")))
                 } else if results.isEmpty, !query.isEmpty {
                     ContentUnavailableView.search(text: query)
                 }
             }
-            .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Film veya dizi adı")
-            .navigationTitle("Eşleşmeyi düzelt")
+            .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: tr("Film veya dizi adı"))
+            .navigationTitle(tr("Eşleşmeyi düzelt"))
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Vazgeç") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button(tr("Vazgeç")) { dismiss() } } }
         }
         .onAppear { if query.isEmpty { query = item.shownName } }
         .task(id: query) { await search() }
@@ -254,7 +254,7 @@ struct MatchButton: View {
     @State private var isOpen = false
 
     var body: some View {
-        Button("Eşleşmeyi düzelt", systemImage: "wand.and.rays") { isOpen = true }
+        Button(tr("Eşleşmeyi düzelt"), systemImage: "wand.and.rays") { isOpen = true }
             .font(.footnote)
             .sheet(isPresented: $isOpen) { MatchFixer(item: item, onChange: onChange).modifier(MenuTint()) }
     }

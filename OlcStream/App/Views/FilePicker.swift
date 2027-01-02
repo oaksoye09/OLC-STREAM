@@ -1,3 +1,4 @@
+import StreamCore
 import SwiftUI
 import UIKit
 import UniformTypeIdentifiers
@@ -56,7 +57,7 @@ enum BackupFolder {
         // Klasör boşken Dosyalar uygulamada görünmez.
         let note = folder.appending(path: "Yedeğini buraya koy.txt")
         if !FileManager.default.fileExists(atPath: note.path) {
-            try? Data("Yedek dosyanı bu klasöre taşı, sonra uygulamada Ayarlar > Yedek sayfasını aç.".utf8).write(to: note)
+            try? Data(tr("Yedek dosyanı bu klasöre taşı, sonra uygulamada Ayarlar > Yedek sayfasını aç.").utf8).write(to: note)
         }
         return [folder, folder.appending(path: "Inbox")]
             .flatMap {
@@ -99,11 +100,11 @@ struct OpenedBackup: ViewModifier {
                     BackupView(imported: backup.data)
                         .toolbar {
                             ToolbarItem(placement: .cancellationAction) {
-                                Button("Kapat", systemImage: "xmark") { opened = nil }
+                                Button(tr("Kapat"), systemImage: "xmark") { opened = nil }
                             }
                         }
                 }
             }
-            .alert("Dosya okunamadı", isPresented: $isUnreadable) {}
+            .alert(tr("Dosya okunamadı"), isPresented: $isUnreadable) {}
     }
 }

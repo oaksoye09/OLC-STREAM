@@ -15,103 +15,106 @@ struct AccountsView: View {
                     Section {
                         NavigationLink { MembershipView() } label: {
                             LabeledContent {
-                                Text(AccountSync.shared.email ?? "Giriş yap").lineLimit(1)
+                                Text(AccountSync.shared.email ?? tr("Giriş yap")).lineLimit(1)
                             } label: {
-                                Label("Üyelik", systemImage: "person.crop.circle")
+                                Label(tr("Üyelik"), systemImage: "person.crop.circle")
                             }
                         }
                     }
                 }
-                Section("Kaynaklar") {
+                Section(tr("Kaynaklar")) {
                     NavigationLink { AccountListView() } label: {
                         CountLabel(
-                            title: "Hesaplar", symbol: "person.2", count: count { $0 != .addon && $0 != .site },
+                            title: tr("Hesaplar"), symbol: "person.2", count: count { $0 != .addon && $0 != .site },
                             hasProblem: !model.allFailureMessages.isEmpty)
                     }
                     NavigationLink { CategorySettingsView() } label: {
-                        Label("Kategoriler", systemImage: "square.grid.2x2")
+                        Label(tr("Kategoriler"), systemImage: "square.grid.2x2")
                     }
                     NavigationLink { ProfilesView() } label: {
                         LabeledContent { Text(Profiles.shared.active.name).lineLimit(1) } label: {
-                            Label("Profiller", systemImage: "person.crop.circle")
+                            Label(tr("Profiller"), systemImage: "person.crop.circle")
                         }
                     }
                     NavigationLink { ChildModeSettings() } label: {
-                        Label("Çocuk modu", systemImage: "figure.and.child.holdinghands")
+                        Label(tr("Çocuk modu"), systemImage: "figure.and.child.holdinghands")
                     }
                     NavigationLink { AddonsView() } label: {
-                        CountLabel(title: "Eklentiler", symbol: "puzzlepiece.extension", count: count { $0 == .addon })
+                        CountLabel(title: tr("Eklentiler"), symbol: "puzzlepiece.extension", count: count { $0 == .addon })
                     }
                     NavigationLink { SiteListView() } label: {
-                        CountLabel(title: "Siteler", symbol: "globe", count: count { $0 == .site })
+                        CountLabel(title: tr("Siteler"), symbol: "globe", count: count { $0 == .site })
                     }
                 }
-                Section("İzleme") {
+                Section(tr("İzleme")) {
                     EnginePicker()
                     NavigationLink { LiveSettingsView() } label: {
-                        Label("Oynatma ve Canlı TV", systemImage: "play.tv")
+                        Label(tr("Oynatma ve Canlı TV"), systemImage: "play.tv")
                     }
                     NavigationLink { ClockSettingsPage() } label: {
-                        Label("Saat ve hava durumu", systemImage: "cloud.sun")
+                        Label(tr("Saat ve hava durumu"), systemImage: "cloud.sun")
                     }
                     NavigationLink { SubtitleSettingsView() } label: {
-                        Label("Altyazı", systemImage: "captions.bubble")
+                        Label(tr("Altyazı"), systemImage: "captions.bubble")
                     }
                     NavigationLink { TitleSettingsView() } label: {
-                        Label("Film bilgisi", systemImage: "film")
+                        Label(tr("Film bilgisi"), systemImage: "film")
                     }
                     NavigationLink { ListSettingsView() } label: {
-                        Label("Listeler", systemImage: "list.bullet.rectangle")
+                        Label(tr("Listeler"), systemImage: "list.bullet.rectangle")
                     }
                     NavigationLink { TraktView() } label: {
                         Label("Trakt", systemImage: "checkmark.rectangle.stack")
                     }
                 }
-                Section("Kişiselleştirme") {
+                Section(tr("Kişiselleştirme")) {
+                    NavigationLink { LanguageView() } label: {
+                        Label(tr("Dil"), systemImage: "globe")
+                    }
                     NavigationLink { AppearanceView() } label: {
-                        Label("Görünüm", systemImage: "paintpalette")
+                        Label(tr("Görünüm"), systemImage: "paintpalette")
                     }
                     NavigationLink { HomeSettingsView() } label: {
-                        Label("Ana sayfa", systemImage: "house")
+                        Label(tr("Ana sayfa"), systemImage: "house")
                     }
                     NavigationLink { HomeScreenMenuSettings() } label: {
-                        Label("Simge menüsü", systemImage: "hand.tap")
+                        Label(tr("Simge menüsü"), systemImage: "hand.tap")
                     }
                     NavigationLink { NotificationSettingsView() } label: {
-                        Label("Bildirimler", systemImage: "bell")
+                        Label(tr("Bildirimler"), systemImage: "bell")
                     }
                     NavigationLink { AccessibilitySettingsView() } label: {
-                        Label("Erişilebilirlik", systemImage: "accessibility")
+                        Label(tr("Erişilebilirlik"), systemImage: "accessibility")
                     }
                 }
-                Section("Uygulama") {
+                Section(tr("Uygulama")) {
                     NavigationLink { BackupView() } label: {
-                        Label("Yedekle ve geri yükle", systemImage: "externaldrive")
+                        Label(tr("Yedekle ve geri yükle"), systemImage: "externaldrive")
                     }
                     if autoBackup.hasFailed {
-                        Text("Otomatik yedek yazılamadı.").font(.footnote).foregroundStyle(.red)
+                        Text(tr("Otomatik yedek yazılamadı.")).font(.footnote).foregroundStyle(.red)
                     }
                     HistoryTimers()
-                    Button("İzleme geçmişini temizle", systemImage: "clock.arrow.circlepath") { asksToClear = true }
-                        .confirmationDialog("İzleme geçmişi silinsin mi?", isPresented: $asksToClear, titleVisibility: .visible) {
-                            Button("Temizle", role: .destructive) { model.clearHistory() }
+                    Button(tr("İzleme geçmişini temizle"), systemImage: "clock.arrow.circlepath") { asksToClear = true }
+                        .confirmationDialog(tr("İzleme geçmişi silinsin mi?"), isPresented: $asksToClear, titleVisibility: .visible) {
+                            Button(tr("Temizle"), role: .destructive) { model.clearHistory() }
                         } message: {
-                            Text("Son izlenen kanallar, kaldığın yerler ve izlendi işaretleri silinir. Hesapların ve favorilerin kalır.")
+                            Text(tr("Son izlenen kanallar, kaldığın yerler ve izlendi işaretleri silinir. Hesapların ve favorilerin kalır."))
                         }
                     NavigationLink { AboutView() } label: {
-                        Label("Hakkında", systemImage: "info.circle")
+                        Label(tr("Hakkında"), systemImage: "info.circle")
                     }
                 }
                 ResetSection()
                 if model.saveFailed {
-                    Text("Değişiklikler telefona kaydedilemedi. Boş alanı kontrol et.")
+                    Text(tr("Değişiklikler telefona kaydedilemedi. Boş alanı kontrol et."))
                         .foregroundStyle(.red)
                 }
             }
             .modifier(SettingsSearch())
-            .navigationTitle("Ayarlar")
+            .navigationTitle(tr("Ayarlar"))
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { Button("Bitti") { dismiss() } }
+            .toolbar { Button(tr("Bitti")) { dismiss() } }
         }
         // Açık pencere, ana ekrandaki renk değişikliğini kendiliğinden almıyor.
         .modifier(MenuTint())
@@ -134,7 +137,7 @@ private struct CountLabel: View {
                 if hasProblem {
                     Image(systemName: "exclamationmark.triangle.fill")
                         .foregroundStyle(.orange)
-                        .accessibilityLabel("Güncellenemeyen hesap var")
+                        .accessibilityLabel(tr("Güncellenemeyen hesap var"))
                 }
                 if count > 0 { Text(count, format: .number) }
             }
@@ -152,11 +155,11 @@ private struct ResetSection: View {
 
     var body: some View {
         Section {
-            Button("Her şeyi sıfırla", systemImage: "trash", role: .destructive) { asks = true }
-                .confirmationDialog("Her şey silinsin mi?", isPresented: $asks, titleVisibility: .visible) {
-                    Button("Her şeyi sil ve uygulamayı kapat", role: .destructive) { model.resetEverything() }
+            Button(tr("Her şeyi sıfırla"), systemImage: "trash", role: .destructive) { asks = true }
+                .confirmationDialog(tr("Her şey silinsin mi?"), isPresented: $asks, titleVisibility: .visible) {
+                    Button(tr("Her şeyi sil ve uygulamayı kapat"), role: .destructive) { model.resetEverything() }
                 } message: {
-                    Text("Hesapların, favorilerin, izlediklerin ve bütün ayarların bu telefondan silinir, geri alınamaz. Dosyalar'daki yedeklerin kalır. Uygulama kapanır, açınca boş gelir.")
+                    Text(tr("Hesapların, favorilerin, izlediklerin ve bütün ayarların bu telefondan silinir, geri alınamaz. Dosyalar'daki yedeklerin kalır. Uygulama kapanır, açınca boş gelir."))
                 }
         }
     }
@@ -173,13 +176,13 @@ struct AccountListView: View {
                 ForEach(model.sources.filter { $0.kind != .addon && $0.kind != .site }) { source in
                     NavigationLink { AccountDetailView(id: source.id) } label: { SourceRow(source: source) }
                         .swipeActions {
-                            Button("Sil", systemImage: "trash", role: .destructive) { model.remove(source) }
+                            Button(tr("Sil"), systemImage: "trash", role: .destructive) { model.remove(source) }
                         }
                 }
                 .onMove { model.moveAccounts(from: $0, to: $1) }
-                Button("Hesap ekle", systemImage: "plus") { showsAddSource = true }
+                Button(tr("Hesap ekle"), systemImage: "plus") { showsAddSource = true }
             } footer: {
-                Text("Bütün hesapların kanalları aynı kategorilerde birleşir. Parolan yalnızca bu telefonda saklanır ve sadece kendi sunucuna gönderilir. Düzenlemek için hesaba dokun, silmek için sola kaydır. Sıralamak için basılı tutup sürükle: Canlı'da her kategoride önce üstteki hesabın kanalları gelir, aynı kanal birkaç hesaptaysa onun adı ve resmi görünür.")
+                Text(tr("Bütün hesapların kanalları aynı kategorilerde birleşir. Parolan yalnızca bu telefonda saklanır ve sadece kendi sunucuna gönderilir. Düzenlemek için hesaba dokun, silmek için sola kaydır. Sıralamak için basılı tutup sürükle: Canlı'da her kategoride önce üstteki hesabın kanalları gelir, aynı kanal birkaç hesaptaysa onun adı ve resmi görünür."))
             }
             if model.liveAccounts.count > 1 {
                 NavigationLink { AccountCompareView() } label: {
@@ -187,13 +190,13 @@ struct AccountListView: View {
                 }
             }
             Section {
-                Toggle("Hesap girişinde kategori sor", isOn: $asksCategories)
+                Toggle(tr("Hesap girişinde kategori sor"), isOn: $asksCategories)
             } footer: {
-                Text("Hesap eklenince kategoriler sayfası açılır, istemediklerini hemen gizlersin.")
+                Text(tr("Hesap eklenince kategoriler sayfası açılır, istemediklerini hemen gizlersin."))
             }
             UpdateSection()
         }
-        .navigationTitle("Hesaplar")
+        .navigationTitle(tr("Hesaplar"))
         .navigationBarTitleDisplayMode(.inline)
         .sheet(isPresented: $showsAddSource) { AddSourceView() }
     }
@@ -209,17 +212,17 @@ private struct SiteListView: View {
                 ForEach(model.sources.filter { $0.kind == .site }) { source in
                     NavigationLink { AccountDetailView(id: source.id) } label: { SourceRow(source: source) }
                     .swipeActions {
-                        Button("Sil", systemImage: "trash", role: .destructive) { model.remove(source) }
+                        Button(tr("Sil"), systemImage: "trash", role: .destructive) { model.remove(source) }
                     }
                 }
-                Button("Site ekle", systemImage: "globe") { showsAddSite = true }
+                Button(tr("Site ekle"), systemImage: "globe") { showsAddSite = true }
             } header: {
-                Text("Siteler")
+                Text(tr("Siteler"))
             } footer: {
-                Text("Film ve dizi sitelerinin kategorileri ve listeleri çekilir, Film ve Dizi sekmelerine eklenir.")
+                Text(tr("Film ve dizi sitelerinin kategorileri ve listeleri çekilir, Film ve Dizi sekmelerine eklenir."))
             }
         }
-        .navigationTitle("Siteler")
+        .navigationTitle(tr("Siteler"))
         .navigationBarTitleDisplayMode(.inline)
         .sheet(isPresented: $showsAddSite) { AddSourceView(method: .site) }
     }
@@ -232,34 +235,34 @@ private struct AboutView: View {
     var body: some View {
         List {
             Section {
-                LabeledContent("Geliştiren", value: "01cay")
-                LabeledContent("Sürüm", value: Self.version)
+                LabeledContent(tr("Geliştiren"), value: "01cay")
+                LabeledContent(tr("Sürüm"), value: Self.version)
             }
-            Section("Kaynaklar ve lisanslar") {
+            Section(tr("Kaynaklar ve lisanslar")) {
                 // TMDB'nin istediği açıklama, sözcükleri değiştirilmez.
                 Text("This product uses the TMDB API but is not endorsed or certified by TMDB.").font(.footnote)
-                Link("Film bilgisi: TMDB", destination: URL(string: "https://www.themoviedb.org/")!)
-                Link("Platform simgeleri: App Store", destination: URL(string: "https://www.apple.com/app-store/")!)
-                Link("Hava: Open-Meteo (CC BY 4.0)", destination: URL(string: "https://open-meteo.com/")!)
-                Link("Fırtınalar: GDACS", destination: URL(string: "https://www.gdacs.org/")!)
-                Link("Hava: MET Norway (CC BY 4.0)", destination: URL(string: "https://www.met.no/en")!)
-                Link("Hava: OpenWeather", destination: URL(string: "https://openweathermap.org/")!)
-                Link("Hava: WeatherAPI.com", destination: URL(string: "https://www.weatherapi.com/")!)
-                Link("Hava: Pirate Weather", destination: URL(string: "https://pirateweather.net/")!)
-                Link("Hava: Tomorrow.io", destination: URL(string: "https://www.tomorrow.io/")!)
-                Link("Hava: Visual Crossing", destination: URL(string: "https://www.visualcrossing.com/")!)
-                Link("Hava: Weatherbit", destination: URL(string: "https://www.weatherbit.io/")!)
-                Link("Hava ölçümleri: NOAA Aviation Weather Center", destination: URL(string: "https://aviationweather.gov/")!)
-                Link("Ay görüntüleri: NASA", destination: URL(string: "https://science.nasa.gov/svs/")!)
+                Link(tr("Film bilgisi: TMDB"), destination: URL(string: "https://www.themoviedb.org/")!)
+                Link(tr("Platform simgeleri: App Store"), destination: URL(string: "https://www.apple.com/app-store/")!)
+                Link(tr("Hava: Open-Meteo (CC BY 4.0)"), destination: URL(string: "https://open-meteo.com/")!)
+                Link(tr("Fırtınalar: GDACS"), destination: URL(string: "https://www.gdacs.org/")!)
+                Link(tr("Hava: MET Norway (CC BY 4.0)"), destination: URL(string: "https://www.met.no/en")!)
+                Link(tr("Hava: OpenWeather"), destination: URL(string: "https://openweathermap.org/")!)
+                Link(tr("Hava: WeatherAPI.com"), destination: URL(string: "https://www.weatherapi.com/")!)
+                Link(tr("Hava: Pirate Weather"), destination: URL(string: "https://pirateweather.net/")!)
+                Link(tr("Hava: Tomorrow.io"), destination: URL(string: "https://www.tomorrow.io/")!)
+                Link(tr("Hava: Visual Crossing"), destination: URL(string: "https://www.visualcrossing.com/")!)
+                Link(tr("Hava: Weatherbit"), destination: URL(string: "https://www.weatherbit.io/")!)
+                Link(tr("Hava ölçümleri: NOAA Aviation Weather Center"), destination: URL(string: "https://aviationweather.gov/")!)
+                Link(tr("Ay görüntüleri: NASA"), destination: URL(string: "https://science.nasa.gov/svs/")!)
                 Link("KSPlayer (GPL 3)", destination: URL(string: "https://github.com/kingslay/KSPlayer")!)
                 Link("FFmpeg (GPL 3)", destination: URL(string: "https://github.com/kingslay/FFmpegKit")!)
                 Link("AetherEngine (LGPL 3)", destination: URL(string: "https://github.com/superuser404notfound/AetherEngine")!)
                 Link("mpv (GPL)", destination: URL(string: "https://mpv.io/")!)
-                Link("MDK (ticari olmayan kullanım)", destination: URL(string: "https://github.com/wang-bin/mdk-sdk")!)
+                Link(tr("MDK (ticari olmayan kullanım)"), destination: URL(string: "https://github.com/wang-bin/mdk-sdk")!)
                 Link("VLCKit (LGPL 2.1)", destination: URL(string: "https://code.videolan.org/videolan/VLCKit")!)
             }
         }
-        .navigationTitle("Hakkında")
+        .navigationTitle(tr("Hakkında"))
         .navigationBarTitleDisplayMode(.inline)
     }
 }
@@ -273,9 +276,9 @@ struct HistoryTimers: View {
     @AppStorage(AppModel.seriesHoursKey) private var seriesHours = RecentChannels.off
 
     var body: some View {
-        if showsChannels { picker("Son izlenen kanalları sil", "timer", $channelHours) }
-        picker("Son izlenen filmleri sil", "film", $filmHours)
-        picker("Son izlenen dizileri sil", "play.tv", $seriesHours)
+        if showsChannels { picker(tr("Son izlenen kanalları sil"), "timer", $channelHours) }
+        picker(tr("Son izlenen filmleri sil"), "film", $filmHours)
+        picker(tr("Son izlenen dizileri sil"), "play.tv", $seriesHours)
     }
 
     private func picker(_ title: String, _ symbol: String, _ hours: Binding<Int>) -> some View {
@@ -289,8 +292,8 @@ struct HistoryTimers: View {
     }
 
     private func name(of hours: Int) -> String {
-        if hours == RecentChannels.off { return "Kapalı" }
-        return hours < 24 ? "\(hours) saat sonra" : "\(hours / 24) gün sonra"
+        if hours == RecentChannels.off { return tr("Kapalı") }
+        return hours < 24 ? tr("\(hours) saat sonra") : tr("\(hours / 24) gün sonra")
     }
 }
 
@@ -300,7 +303,7 @@ struct HistoryTimerMenu: View {
         Menu {
             HistoryTimers(showsChannels: false)
         } label: {
-            Label("Silme süresi", systemImage: "timer").labelStyle(.iconOnly)
+            Label(tr("Silme süresi"), systemImage: "timer").labelStyle(.iconOnly)
         }
         // Uygulamanın anahtar biçimi menüde satırları ikiye böler, silik ve dokunulmaz yapar.
         .toggleStyle(.automatic)

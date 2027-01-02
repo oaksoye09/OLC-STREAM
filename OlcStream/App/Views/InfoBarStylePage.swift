@@ -33,13 +33,13 @@ struct InfoBarStylePage: View {
                 }
             }
             .padding()
-            Text("Örnekler tam ekrandaki görünümdür. Akış'ta programlar yan yana dizilir, Köşe'de programın ne kadarının geçtiğini kanal resminin çevresindeki halka gösterir. Program bilgisi olmayan kanalda bunlar çıkmaz.")
+            Text(tr("Örnekler tam ekrandaki görünümdür. Akış'ta programlar yan yana dizilir, Köşe'de programın ne kadarının geçtiğini kanal resminin çevresindeki halka gösterir. Program bilgisi olmayan kanalda bunlar çıkmaz."))
                 .font(.footnote)
                 .foregroundStyle(.secondary)
                 .padding(.horizontal, 20)
                 .padding(.bottom)
         }
-        .navigationTitle("Canlı TV bilgi barı")
+        .navigationTitle(tr("Canlı TV bilgi barı"))
         .navigationBarTitleDisplayMode(.inline)
     }
 }
@@ -72,7 +72,7 @@ private struct InfoBarSample: View {
             LinearGradient(colors: [.clear, .black.opacity(0.75)], startPoint: .center, endPoint: .bottom)
             ChannelInfo(
                 channel: MediaItem(id: "ornek", kind: .live, name: "Olc Stream", artworkURL: nil, categoryID: ""),
-                number: 7, source: nil, details: ["Canlı TV"], programmes: Self.programmes,
+                number: 7, source: nil, details: [tr("Canlı TV")], programmes: Self.programmes,
                 facts: { StreamFacts(width: 1920, height: 1080, frameRate: 50, video: "H.264", audio: "AAC") },
                 sample: style)
                 .padding(20)
@@ -84,9 +84,9 @@ private struct InfoBarSample: View {
         let first = start.addingTimeInterval(90 * 60)
         let second = first.addingTimeInterval(45 * 60)
         return [
-            Programme(title: "Film", start: start, end: first),
-            Programme(title: "Haberler", start: first, end: second),
-            Programme(title: "Dizi", start: second, end: second.addingTimeInterval(60 * 60)),
+            Programme(title: tr("Film"), start: start, end: first),
+            Programme(title: tr("Haberler"), start: first, end: second),
+            Programme(title: tr("Dizi"), start: second, end: second.addingTimeInterval(60 * 60)),
         ]
     }
 }

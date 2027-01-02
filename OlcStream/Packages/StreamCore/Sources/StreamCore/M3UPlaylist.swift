@@ -46,7 +46,7 @@ public enum M3UPlaylist {
                 categories.append(MediaCategory(id: group, name: group))
             }
             let name = [pending?.name, pending?.attributes["tvg-name"]]
-                .compactMap { $0 }.first { !$0.isEmpty } ?? "Adsız yayın"
+                .compactMap { $0 }.first { !$0.isEmpty } ?? tr("Adsız yayın")
 
             // Kimlik adresten türetilmez, çünkü adreste parola olabilir ve kimlik diske yazılır.
             let base = "\(categoryID)|\(name)"

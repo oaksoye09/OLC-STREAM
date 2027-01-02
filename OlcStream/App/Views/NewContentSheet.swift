@@ -12,7 +12,7 @@ struct WaitingContent: Codable, Identifiable {
     var total: Int { films + shows }
 
     fileprivate var detail: String {
-        [(films, "film"), (shows, "dizi")]
+        [(films, tr("film")), (shows, tr("dizi"))]
             .filter { $0.0 > 0 }.map { "\($0.0.formatted()) \($0.1)" }.joined(separator: ", ")
     }
 
@@ -131,7 +131,7 @@ private struct NewContentSheet: View {
             ScrollView {
                 VStack(spacing: 24) {
                     VStack(spacing: 6) {
-                        Text("\(found.total) yeni içerik eklendi")
+                        Text(tr("\(found.total) yeni içerik eklendi"))
                             .font(.title.bold())
                             .multilineTextAlignment(.center)
                         Text(found.detail).foregroundStyle(.secondary)
@@ -147,7 +147,7 @@ private struct NewContentSheet: View {
                 .padding(.vertical)
             }
             .mediaDestinations()
-            .toolbar { Button("Kapat") { dismiss() } }
+            .toolbar { Button(tr("Kapat")) { dismiss() } }
         }
         .presentationDetents([.medium, .large])
     }

@@ -10,8 +10,8 @@ struct RadioWidget: Widget {
         AppIntentConfiguration(kind: "radyo", intent: RadioChoice.self, provider: RadioProvider()) { entry in
             RadioWidgetView(entry: entry).containerBackground(for: .widget) { RadioBackground(entry: entry) }
         }
-        .configurationDisplayName("Radyo")
-        .description("Uygulamayı açmadan radyo çalar. Radyoyu, listeyi ve geçişi seçmek için widget'a uzun bas.")
+        .configurationDisplayName(tr("Radyo"))
+        .description(tr("Uygulamayı açmadan radyo çalar. Radyoyu, listeyi ve geçişi seçmek için widget'a uzun bas."))
         .supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .accessoryRectangular])
     }
 }
@@ -201,7 +201,7 @@ struct StationEntity: AppEntity {
         guard let code = station.code else { return nil }
         id = code
         name = station.name
-        country = Locale(identifier: "tr").localizedString(forRegionCode: station.country) ?? station.country
+        country = AppLanguage.locale.localizedString(forRegionCode: station.country) ?? station.country
     }
 }
 
@@ -231,8 +231,8 @@ struct NowPlayingWidget: Widget {
         StaticConfiguration(kind: "simdiCalan", provider: NowPlayingProvider()) { entry in
             RadioWidgetView(entry: entry).containerBackground(for: .widget) { RadioBackground(entry: entry) }
         }
-        .configurationDisplayName("Şimdi çalan")
-        .description("Radyoda çalan şarkı ve şarkıcı. Buradan durdurup yeniden çalabilirsin.")
+        .configurationDisplayName(tr("Şimdi çalan"))
+        .description(tr("Radyoda çalan şarkı ve şarkıcı. Buradan durdurup yeniden çalabilirsin."))
         // Ana ekranda yeri yok, Radyo widget'ı aynı işi yapar.
         .supportedFamilies([.accessoryRectangular, .accessoryInline])
     }
@@ -247,7 +247,7 @@ struct RadioEntry: TimelineEntry {
     var isMoving = false
     var isPinned = false
     var picture: Data?
-    var emptyText = "Radyo listesi alınamadı"
+    var emptyText = tr("Radyo listesi alınamadı")
     /// Radyolar sıralı veya karışık geziliyorsa.
     var tour: RadioTour?
     /// Çalan radyonun geldiği liste. Widget'ın listesinden değilse o listenin adı yazmaz.
@@ -320,7 +320,7 @@ private struct NowPlayingProvider: TimelineProvider {
     private static func entry() async -> RadioEntry {
         if let playing = await WidgetFeed.playing() { return await RadioEntry(playing).withLogo(within: 1) }
         var entry = RadioEntry()
-        entry.emptyText = "Uygulamada bir radyo aç"
+        entry.emptyText = tr("Uygulamada bir radyo aç")
         return entry
     }
 }
@@ -453,12 +453,12 @@ private struct RadioWidgetView: View {
     var body: some View {
         switch family {
         case .accessoryInline:
-            Label(entry.song ?? entry.station?.name ?? entry.tour.flatMap { RadioTour.title(of: $0.list) } ?? "Radyo", systemImage: "radio")
+            Label(entry.song ?? entry.station?.name ?? entry.tour.flatMap { RadioTour.title(of: $0.list) } ?? tr("Radyo"), systemImage: "radio")
         case .accessoryRectangular:
             HStack(spacing: 4) {
                 playButton
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(entry.song ?? entry.station?.name ?? entry.tour.flatMap { RadioTour.title(of: $0.list) } ?? "Radyo").font(.headline)
+                    Text(entry.song ?? entry.station?.name ?? entry.tour.flatMap { RadioTour.title(of: $0.list) } ?? tr("Radyo")).font(.headline)
                         .lineLimit(entry.song == nil ? 3 : 2)
                     if let artist = entry.artist { Text(artist) }
                     if entry.song != nil, entry.artist == nil, let station = entry.station { Text(station.name).foregroundStyle(.secondary) }
@@ -477,7 +477,7 @@ private struct RadioWidgetView: View {
     private var card: some View {
         if entry.station != nil || entry.tour != nil {
             let tourName = entry.tour.flatMap { RadioTour.title(of: $0.list) }
-            let name = entry.station?.name ?? tourName ?? "Radyo"
+            let name = entry.station?.name ?? tourName ?? tr("Radyo")
             VStack(alignment: .leading, spacing: 4) {
                 HStack(alignment: .top) {
                     // Küçük boyda resme yer kalmaz.
@@ -501,9 +501,9 @@ private struct RadioWidgetView: View {
                 } else {
                     Text(name).font(.headline).lineLimit(family == .systemSmall ? 3 : 2).minimumScaleFactor(0.6)
                     if entry.tour != nil {
-                        if entry.station != nil { Text(entry.list == entry.tour?.list ? tourName ?? "Radyo" : "Çalıyor").font(.caption).foregroundStyle(.secondary).lineLimit(family == .systemSmall ? 2 : 1).minimumScaleFactor(0.7) }
+                        if entry.station != nil { Text(entry.list == entry.tour?.list ? tourName ?? tr("Radyo") : tr("Çalıyor")).font(.caption).foregroundStyle(.secondary).lineLimit(family == .systemSmall ? 2 : 1).minimumScaleFactor(0.7) }
                     } else {
-                        Text(entry.isOn ? "Çalıyor" : "Radyo").font(.caption).foregroundStyle(.secondary)
+                        Text(entry.isOn ? tr("Çalıyor") : tr("Radyo")).font(.caption).foregroundStyle(.secondary)
                     }
                 }
                 buttons
@@ -523,15 +523,15 @@ private struct RadioWidgetView: View {
     /// Yazının altında, küçük.
     private var buttons: some View {
         HStack(spacing: 0) {
-            skipButton("Önceki radyo", symbol: "backward.fill", step: -1)
+            skipButton(tr("Önceki radyo"), symbol: "backward.fill", step: -1)
             if family == .systemSmall { Spacer(minLength: 0) }
             playButton
             if family == .systemSmall { Spacer(minLength: 0) }
-            skipButton("Sonraki radyo", symbol: "forward.fill", step: 1)
+            skipButton(tr("Sonraki radyo"), symbol: "forward.fill", step: 1)
             if hasPin {
                 if family == .systemSmall { Spacer(minLength: 0) }
                 Button(intent: PinRadio(entry.tour)) { symbol(isPinned ? "pin.fill" : "pin") }
-                    .accessibilityLabel(isPinned ? "Geçişi sürdür" : "Geçişi durdur")
+                    .accessibilityLabel(isPinned ? tr("Geçişi sürdür") : tr("Geçişi durdur"))
             }
         }
         .buttonStyle(.plain)
@@ -541,9 +541,9 @@ private struct RadioWidgetView: View {
     @ViewBuilder
     private var playButton: some View {
         if let tour = entry.tour {
-            Button(intent: ToggleRadioTour(tour)) { playSymbol }.accessibilityLabel(entry.isOn ? "Durdur" : "Çal")
+            Button(intent: ToggleRadioTour(tour)) { playSymbol }.accessibilityLabel(entry.isOn ? tr("Durdur") : tr("Çal"))
         } else if let station = entry.chosen ?? entry.station {
-            Button(intent: ToggleRadio(station: station, sleep: entry.sleep)) { playSymbol }.accessibilityLabel(entry.isOn ? "Durdur" : "Çal")
+            Button(intent: ToggleRadio(station: station, sleep: entry.sleep)) { playSymbol }.accessibilityLabel(entry.isOn ? tr("Durdur") : tr("Çal"))
         }
     }
 

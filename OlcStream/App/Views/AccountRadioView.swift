@@ -12,7 +12,7 @@ struct AccountRadioView: View {
 
     var body: some View {
         let section = model.catalog(of: .live)?.section(id: category.id)
-        let title = section?.category.name ?? "Radyo"
+        let title = section?.category.name ?? tr("Radyo")
         AccountRadioList(items: section?.items ?? [], title: title)
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
@@ -40,7 +40,7 @@ struct AccountRadioList: View {
         VStack(spacing: 0) {
             RadioBar().padding(.top, 8)
             if let opened, hasNoAddress || (radio.phase == .failed && left.isEmpty && isCurrent(opened)) {
-                NavigationLink("TV oynatıcısında dene", value: opened).glassButton().padding(.bottom, 8)
+                NavigationLink(tr("TV oynatıcısında dene"), value: opened).glassButton().padding(.bottom, 8)
             }
             List(items) { item in
                 Button { play(item, in: items, title: title) } label: { row(item) }
@@ -123,9 +123,9 @@ struct AccountRadioList: View {
             }
             Spacer(minLength: 0)
             if model.isFavorite(item) {
-                Image(systemName: "star.fill").foregroundStyle(.secondary).accessibilityLabel("Favori")
+                Image(systemName: "star.fill").foregroundStyle(.secondary).accessibilityLabel(tr("Favori"))
             }
-            if isPlaying { Image(systemName: "waveform").foregroundStyle(.tint).accessibilityLabel("Çalıyor") }
+            if isPlaying { Image(systemName: "waveform").foregroundStyle(.tint).accessibilityLabel(tr("Çalıyor")) }
         }
         .contentShape(.rect)
     }

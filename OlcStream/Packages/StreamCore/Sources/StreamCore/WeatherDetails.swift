@@ -330,7 +330,7 @@ public struct WeatherDetails: Codable, Equatable, Sendable {
 
     public var windDirection: String? {
         direction.map {
-            ["Kuzey", "Kuzeydoğu", "Doğu", "Güneydoğu", "Güney", "Güneybatı", "Batı", "Kuzeybatı"][Int(($0 / 45).rounded()) % 8]
+            [tr("Kuzey"), tr("Kuzeydoğu"), tr("Doğu"), tr("Güneydoğu"), tr("Güney"), tr("Güneybatı"), tr("Batı"), tr("Kuzeybatı")][Int(($0 / 45).rounded()) % 8]
         }
     }
 
@@ -342,11 +342,11 @@ public struct WeatherDetails: Codable, Equatable, Sendable {
 
     public static func uvLevel(_ uv: Double) -> String {
         switch uv.rounded() {
-        case ..<3: "Düşük"
-        case ..<6: "Orta"
-        case ..<8: "Yüksek"
-        case ..<11: "Çok yüksek"
-        default: "Aşırı"
+        case ..<3: tr("Düşük")
+        case ..<6: tr("Orta")
+        case ..<8: tr("Yüksek")
+        case ..<11: tr("Çok yüksek")
+        default: tr("Aşırı")
         }
     }
 
@@ -356,12 +356,12 @@ public struct WeatherDetails: Codable, Equatable, Sendable {
 
     public static func airQualityLevel(_ value: Int) -> String {
         switch value {
-        case ...20: "Çok iyi"
-        case ...40: "İyi"
-        case ...60: "Orta"
-        case ...80: "Kötü"
-        case ...100: "Çok kötü"
-        default: "Tehlikeli"
+        case ...20: tr("Çok iyi")
+        case ...40: tr("İyi")
+        case ...60: tr("Orta")
+        case ...80: tr("Kötü")
+        case ...100: tr("Çok kötü")
+        default: tr("Tehlikeli")
         }
     }
 
@@ -405,16 +405,16 @@ public struct WeatherDetails: Codable, Equatable, Sendable {
 extension WeatherDetails.Warning.Kind {
     public var title: String {
         switch self {
-        case .storm: "Fırtına"
-        case .wind: "Kuvvetli rüzgâr"
-        case .hail: "Dolu"
-        case .thunder: "Gök gürültülü fırtına"
-        case .downpour: "Şiddetli yağmur"
-        case .snow: "Yoğun kar"
-        case .ice: "Buzlu yağmur"
-        case .frost: "Don"
-        case .heat: "Aşırı sıcak"
-        case .fog: "Sis"
+        case .storm: tr("Fırtına")
+        case .wind: tr("Kuvvetli rüzgâr")
+        case .hail: tr("Dolu")
+        case .thunder: tr("Gök gürültülü fırtına")
+        case .downpour: tr("Şiddetli yağmur")
+        case .snow: tr("Yoğun kar")
+        case .ice: tr("Buzlu yağmur")
+        case .frost: tr("Don")
+        case .heat: tr("Aşırı sıcak")
+        case .fog: tr("Sis")
         }
     }
 
@@ -436,16 +436,16 @@ extension WeatherDetails.Warning.Kind {
 
     public var advice: String {
         switch self {
-        case .storm: "Mümkünse dışarı çıkma, balkondaki eşyaları içeri al."
-        case .wind: "Ağaç altında ve tabela yakınında durma."
-        case .hail: "Aracını kapalı yere al, dışarıda kalma."
-        case .thunder: "Açık alanda ve ağaç altında durma."
-        case .downpour: "Su baskını olabilir, alt geçitlerden ve dere kenarından uzak dur."
-        case .snow: "Yollar kapanabilir, zincirsiz yola çıkma."
-        case .ice: "Yollar çok kaygan olabilir."
-        case .frost: "Yollarda buzlanma olabilir."
-        case .heat: "Öğle saatlerinde güneşte kalma, bol su iç."
-        case .fog: "Araç kullanıyorsan yavaş git."
+        case .storm: tr("Mümkünse dışarı çıkma, balkondaki eşyaları içeri al.")
+        case .wind: tr("Ağaç altında ve tabela yakınında durma.")
+        case .hail: tr("Aracını kapalı yere al, dışarıda kalma.")
+        case .thunder: tr("Açık alanda ve ağaç altında durma.")
+        case .downpour: tr("Su baskını olabilir, alt geçitlerden ve dere kenarından uzak dur.")
+        case .snow: tr("Yollar kapanabilir, zincirsiz yola çıkma.")
+        case .ice: tr("Yollar çok kaygan olabilir.")
+        case .frost: tr("Yollarda buzlanma olabilir.")
+        case .heat: tr("Öğle saatlerinde güneşte kalma, bol su iç.")
+        case .fog: tr("Araç kullanıyorsan yavaş git.")
         }
     }
 }
@@ -455,10 +455,10 @@ extension WeatherDetails.Warning {
     public var measure: String? {
         guard let value else { return nil }
         return switch kind {
-        case .storm, .wind: "Hamle saatte \(value) km"
-        case .downpour: "Saatte \(value) mm"
-        case .heat: "En yüksek \(value)°"
-        case .frost: "En düşük \(value)°"
+        case .storm, .wind: tr("Hamle saatte \(value) km")
+        case .downpour: tr("Saatte \(value) mm")
+        case .heat: tr("En yüksek \(value)°")
+        case .frost: tr("En düşük \(value)°")
         default: nil
         }
     }
@@ -477,16 +477,16 @@ public enum MoonPhase: Int, CaseIterable, Sendable {
     }
 
     public var title: String {
-        ["Yeni ay", "Hilal", "İlk dördün", "Şişkin ay", "Dolunay", "Şişkin ay", "Son dördün", "Hilal"][rawValue]
+        [tr("Yeni ay"), tr("Hilal"), tr("İlk dördün"), tr("Şişkin ay"), tr("Dolunay"), tr("Şişkin ay"), tr("Son dördün"), tr("Hilal")][rawValue]
     }
 
     /// Büyüdüğünü ya da küçüldüğünü de söyler.
     public var fullTitle: String {
         switch self {
-        case .waxingCrescent: "Büyüyen hilal"
-        case .waxingGibbous: "Büyüyen şişkin ay"
-        case .waningGibbous: "Küçülen şişkin ay"
-        case .waningCrescent: "Küçülen hilal"
+        case .waxingCrescent: tr("Büyüyen hilal")
+        case .waxingGibbous: tr("Büyüyen şişkin ay")
+        case .waningGibbous: tr("Küçülen şişkin ay")
+        case .waningCrescent: tr("Küçülen hilal")
         case .new, .firstQuarter, .full, .lastQuarter: title
         }
     }

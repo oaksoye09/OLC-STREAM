@@ -14,7 +14,7 @@ struct SettingsSearch: ViewModifier {
                 results(key)
             }
         }
-        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .automatic), prompt: "Ayarlarda ara")
+        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .automatic), prompt: tr("Ayarlarda ara"))
     }
 
     @ViewBuilder
@@ -57,29 +57,30 @@ struct SettingsSearch: ViewModifier {
 
 private enum SettingsPage: CaseIterable {
     case accounts, categories, profiles, child, addons, playback, clock, subtitles, titles, lists, trakt
-    case appearance, home, tabs, icon, iconMenu, notifications, accessibility, backup
+    case language, appearance, home, tabs, icon, iconMenu, notifications, accessibility, backup
 
     var title: String {
         switch self {
-        case .accounts: "Hesaplar"
-        case .categories: "Kategoriler"
-        case .profiles: "Profiller"
-        case .child: "Çocuk modu"
-        case .addons: "Eklentiler"
-        case .playback: "Oynatma ve Canlı TV"
-        case .clock: "Saat ve hava durumu"
-        case .subtitles: "Altyazı"
-        case .titles: "Film bilgisi"
-        case .lists: "Listeler"
+        case .accounts: tr("Hesaplar")
+        case .categories: tr("Kategoriler")
+        case .profiles: tr("Profiller")
+        case .child: tr("Çocuk modu")
+        case .addons: tr("Eklentiler")
+        case .playback: tr("Oynatma ve Canlı TV")
+        case .clock: tr("Saat ve hava durumu")
+        case .subtitles: tr("Altyazı")
+        case .titles: tr("Film bilgisi")
+        case .lists: tr("Listeler")
         case .trakt: "Trakt"
-        case .appearance: "Görünüm"
-        case .home: "Ana sayfa"
-        case .tabs: "Sekme çubuğu"
-        case .icon: "Uygulama simgesi"
-        case .iconMenu: "Simge menüsü"
-        case .notifications: "Bildirimler"
-        case .accessibility: "Erişilebilirlik"
-        case .backup: "Yedekle ve geri yükle"
+        case .language: tr("Dil")
+        case .appearance: tr("Görünüm")
+        case .home: tr("Ana sayfa")
+        case .tabs: tr("Sekme çubuğu")
+        case .icon: tr("Uygulama simgesi")
+        case .iconMenu: tr("Simge menüsü")
+        case .notifications: tr("Bildirimler")
+        case .accessibility: tr("Erişilebilirlik")
+        case .backup: tr("Yedekle ve geri yükle")
         }
     }
 
@@ -96,6 +97,7 @@ private enum SettingsPage: CaseIterable {
         case .titles: "film"
         case .lists: "list.bullet.rectangle"
         case .trakt: "checkmark.rectangle.stack"
+        case .language: "globe"
         case .appearance: "paintpalette"
         case .home: "house"
         case .tabs: "dock.rectangle"
@@ -111,32 +113,33 @@ private enum SettingsPage: CaseIterable {
     var topics: [String] {
         switch self {
         case .accounts:
-            ["Hesap ekle", "Hesap sırası", "Hesap karşılaştırma", "Listeleri yenile", "Yayın akışını (EPG) yenile", "Şimdi güncelle", "Hesap girişinde kategori sor"]
-        case .categories: ["Kategori gizle", "Kategori sırası"]
-        case .profiles: ["Profil ekle", "Açılışta profil sor"]
-        case .child: ["Ebeveyn şifresi", "Günlük süre sınırı", "Kategori kilidi"]
-        case .addons: ["Eklenti ekle"]
+            [tr("Hesap ekle"), tr("Hesap sırası"), tr("Hesap karşılaştırma"), tr("Listeleri yenile"), tr("Yayın akışını (EPG) yenile"), tr("Şimdi güncelle"), tr("Hesap girişinde kategori sor")]
+        case .categories: [tr("Kategori gizle"), tr("Kategori sırası")]
+        case .profiles: [tr("Profil ekle"), tr("Açılışta profil sor")]
+        case .child: [tr("Ebeveyn şifresi"), tr("Günlük süre sınırı"), tr("Kategori kilidi")]
+        case .addons: [tr("Eklenti ekle")]
         case .playback:
             [
-                "Oynatıcı", "Oynatıcı düğmeleri", "Jeneriği / özeti atla düğmesi", "Sonraki bölüm", "Sessizde otomatik altyazı", "Küçük pencere (PiP)",
-                "Ekran kilitliyken ses", "Atlama süresi", "Oynatıcıyı yatay başlat", "Ses dili", "Türler menüsü", "Film bilgi barı", "Canlı TV açılışı",
-                "Kanalı kendiliğinden başlat", "Ön izleme", "Ön izlemelerin sesi", "Başlangıç tamponu (buffer)", "Oynatma kararlılığı", "Temiz kanal açılışı",
-                "Canlı yayın akış formatı", "Video kod çözücü", "Deinterlace filtresi", "EPG vurgu rengi", "Açılış animasyonu", "Olc Enhance görüntü iyileştirme",
+                tr("Oynatıcı"), tr("Oynatıcı düğmeleri"), tr("Jeneriği / özeti atla düğmesi"), tr("Sonraki bölüm"), tr("Sessizde otomatik altyazı"), tr("Küçük pencere (PiP)"),
+                tr("Ekran kilitliyken ses"), tr("Atlama süresi"), tr("Oynatıcıyı yatay başlat"), tr("Ses dili"), tr("Türler menüsü"), tr("Film bilgi barı"), tr("Canlı TV açılışı"),
+                tr("Kanalı kendiliğinden başlat"), tr("Ön izleme"), tr("Ön izlemelerin sesi"), tr("Başlangıç tamponu (buffer)"), tr("Oynatma kararlılığı"), tr("Temiz kanal açılışı"),
+                tr("Canlı yayın akış formatı"), tr("Video kod çözücü"), tr("Deinterlace filtresi"), tr("EPG vurgu rengi"), tr("Açılış animasyonu"), tr("Olc Enhance görüntü iyileştirme"),
             ]
-        case .clock: ["Saati göster", "Tarihi göster", "Hava durumunu göster", "İzlerken yeri", "Hava kaynağı", "Bağlantı bilgisini göster", "Bağlantı bilgisi konumu"]
-        case .subtitles: ["Yazı boyutu", "Yazı rengi", "Yazı tipi", "Harf kenarı", "Konum", "Altyazıyı sesli oku", "Altyazı"]
-        case .titles: ["TMDB anahtarı"]
-        case .lists: ["Favorileri sırala", "Sporlar ve ligler", "Başlıkları sadeleştir", "Silinecek kelimeler"]
-        case .trakt: ["Trakt hesabı", "İzleme geçmişi eşitleme"]
+        case .clock: [tr("Saati göster"), tr("Tarihi göster"), tr("Hava durumunu göster"), tr("İzlerken yeri"), tr("Hava kaynağı"), tr("Bağlantı bilgisini göster"), tr("Bağlantı bilgisi konumu")]
+        case .subtitles: [tr("Yazı boyutu"), tr("Yazı rengi"), tr("Yazı tipi"), tr("Harf kenarı"), tr("Konum"), tr("Altyazıyı sesli oku"), tr("Altyazı")]
+        case .titles: [tr("TMDB anahtarı")]
+        case .lists: [tr("Favorileri sırala"), tr("Sporlar ve ligler"), tr("Başlıkları sadeleştir"), tr("Silinecek kelimeler")]
+        case .trakt: [tr("Trakt hesabı"), tr("İzleme geçmişi eşitleme")]
+        case .language: [tr("Uygulama dili"), "Language", "English", "Deutsch", "Español", "Русский", "العربية", "Português", "Български"]
         case .appearance:
-            ["Arayüz", "Yeni", "Klasik", "Tema", "Arka plan rengi", "Ekran tasarımı", "Ana sayfa tasarımı", "Gece modu", "Yazı stili", "Yazı boyutu", "Afiş boyutu", "Dizi bölümleri", "Menü rengi"]
-        case .home: ["Sade ana sayfa", "Ana sayfa satırları", "Ana sayfaya kategori ekle", "Hesap durumu"]
-        case .tabs: ["Sekme ekle", "Keşfet sekmesi", "Sekme sırası"]
-        case .icon: ["Simge değişimi", "Otomatik simge"]
-        case .iconMenu: ["Simgeye basılı tutunca çıkan menü"]
-        case .notifications: ["Yaklaşan yağmur ve kar", "Şiddetli hava uyarıları", "Dizilerin yeni bölümleri", "Yeni eklenen filmler"]
-        case .accessibility: ["VoiceOver", "Oynatıcı düğmeleri kalsın"]
-        case .backup: ["Yedek al", "Otomatik yedek", "Yedekten dön"]
+            [tr("Arayüz"), tr("Yeni"), tr("Klasik"), tr("Tema"), tr("Arka plan rengi"), tr("Ekran tasarımı"), tr("Ana sayfa tasarımı"), tr("Gece modu"), tr("Yazı stili"), tr("Yazı boyutu"), tr("Afiş boyutu"), tr("Dizi bölümleri"), tr("Menü rengi")]
+        case .home: [tr("Sade ana sayfa"), tr("Ana sayfa satırları"), tr("Ana sayfaya kategori ekle"), tr("Hesap durumu")]
+        case .tabs: [tr("Sekme ekle"), tr("Keşfet sekmesi"), tr("Sekme sırası")]
+        case .icon: [tr("Simge değişimi"), tr("Otomatik simge")]
+        case .iconMenu: [tr("Simgeye basılı tutunca çıkan menü")]
+        case .notifications: [tr("Yaklaşan yağmur ve kar"), tr("Şiddetli hava uyarıları"), tr("Dizilerin yeni bölümleri"), tr("Yeni eklenen filmler")]
+        case .accessibility: ["VoiceOver", tr("Oynatıcı düğmeleri kalsın")]
+        case .backup: [tr("Yedek al"), tr("Otomatik yedek"), tr("Yedekten dön")]
         }
     }
 
@@ -161,6 +164,7 @@ private enum SettingsPage: CaseIterable {
     private var personalDestination: some View {
         switch self {
         case .trakt: TraktView()
+        case .language: LanguageView()
         case .appearance: AppearanceView()
         case .home: HomeSettingsView()
         case .tabs: TabBarSettings()
@@ -182,16 +186,16 @@ struct ClockSettingsPage: View {
         Form {
             ClockWeatherSettings()
             Section {
-                Toggle("Bağlantı bilgisini göster", isOn: $showsConnections)
-                Picker("Bağlantı bilgisi konumu", selection: $connectionSpot) {
+                Toggle(tr("Bağlantı bilgisini göster"), isOn: $showsConnections)
+                Picker(tr("Bağlantı bilgisi konumu"), selection: $connectionSpot) {
                     ForEach(ConnectionSpot.allCases) { Text($0.name).tag($0) }
                 }
                 .disabled(!showsConnections)
             } footer: {
-                Text("İzlerken hesabın kullanılan ve izin verilen bağlantı sayısı seçtiğin köşede durur, yarım dakikada bir yenilenir. Sunucu bildirmiyorsa görünmez.")
+                Text(tr("İzlerken hesabın kullanılan ve izin verilen bağlantı sayısı seçtiğin köşede durur, yarım dakikada bir yenilenir. Sunucu bildirmiyorsa görünmez."))
             }
         }
-        .navigationTitle("Saat ve hava durumu")
+        .navigationTitle(tr("Saat ve hava durumu"))
         .navigationBarTitleDisplayMode(.inline)
     }
 }

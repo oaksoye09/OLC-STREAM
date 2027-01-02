@@ -68,7 +68,7 @@ final class PhoneCalendar {
             repeat {
                 let isFirstDay = calendar.isDate(day, inSameDayAs: start)
                 let entry = Entry(
-                    id: "\(index)", title: event.title ?? "Adsız", calendar: event.calendar?.title ?? "",
+                    id: "\(index)", title: event.title ?? tr("Adsız"), calendar: event.calendar?.title ?? "",
                     color: color.map { Color(cgColor: $0) } ?? .gray,
                     time: event.isAllDay || !isFirstDay ? nil : start.formatted(date: .omitted, time: .shortened))
                 found[key(day), default: []].append(entry)

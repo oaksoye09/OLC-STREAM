@@ -172,7 +172,7 @@ private struct CoverButtons: View {
                         .contentShape(.circle)
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel(isFavorite ? "Favorilerden çıkar" : "Favorilere ekle")
+                .accessibilityLabel(isFavorite ? tr("Favorilerden çıkar") : tr("Favorilere ekle"))
             }
         }
         .padding(.horizontal, 20)
@@ -184,10 +184,10 @@ private struct CoverButtons: View {
     private var play: some View {
         if item.kind == .movie {
             let film = model.preferredVariant(of: item)
-            NavigationLink(value: PlayRequest(title: film.shownName, video: .movie(film))) { playLabel("Oynat", "play.fill") }
+            NavigationLink(value: PlayRequest(title: film.shownName, video: .movie(film))) { playLabel(tr("Oynat"), "play.fill") }
                 .buttonStyle(.plain)
         } else {
-            NavigationLink(value: item) { playLabel("Detaylar", "info.circle.fill") }.buttonStyle(.plain)
+            NavigationLink(value: item) { playLabel(tr("Detaylar"), "info.circle.fill") }.buttonStyle(.plain)
         }
     }
 
@@ -254,10 +254,10 @@ private struct AccountRing: View {
     }
 
     private var text: String {
-        if hasFailed { return "Yanıt vermiyor" }
-        guard let report else { return "Bakılıyor" }
-        guard let expiry = report.status.expiry, let days else { return "Süresiz" }
-        return expiry < .now ? "Süresi doldu" : "\(days) gün kaldı"
+        if hasFailed { return tr("Yanıt vermiyor") }
+        guard let report else { return tr("Bakılıyor") }
+        guard let expiry = report.status.expiry, let days else { return tr("Süresiz") }
+        return expiry < .now ? tr("Süresi doldu") : tr("\(days) gün kaldı")
     }
 
     private var part: Double {
@@ -286,7 +286,7 @@ private struct AccountRing: View {
                     Label("\(report?.status.activeConnections ?? 0)/\(most)", systemImage: "person.2.fill")
                         .font(.caption2)
                         .foregroundStyle(.secondary)
-                        .accessibilityLabel("İzleyen cihaz \(report?.status.activeConnections ?? 0) / \(most)")
+                        .accessibilityLabel(tr("İzleyen cihaz \(report?.status.activeConnections ?? 0) / \(most)"))
                 }
             }
             .multilineTextAlignment(.leading)
@@ -406,7 +406,7 @@ private struct BoardBox: View {
                 HStack(spacing: 6) {
                     Text(block.title).font(.headline).lineLimit(2).minimumScaleFactor(0.8).multilineTextAlignment(.leading)
                     Spacer(minLength: 0)
-                    if block.isWide { Text("\(block.items.count) içerik").font(.caption).opacity(0.6).fixedSize() }
+                    if block.isWide { Text(tr("\(block.items.count) içerik")).font(.caption).opacity(0.6).fixedSize() }
                 }
                 .foregroundStyle(style.text)
                 .frame(minHeight: 44)
@@ -540,7 +540,7 @@ private struct HomePages<Extra: View>: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 20) {
                     ForEach(blocks) { tab($0.title, id: $0.id, isShown: $0.id == current) }
-                    if hasExtra { tab("Öneriler", id: Self.extraID, isShown: current == Self.extraID) }
+                    if hasExtra { tab(tr("Öneriler"), id: Self.extraID, isShown: current == Self.extraID) }
                 }
                 .padding(.horizontal)
             }
@@ -580,7 +580,7 @@ private struct BigShelf: View {
                     LazyVGrid(columns: columns, spacing: 16) { cells }
                 }
                 if block.platforms.isEmpty {
-                    BlockLink(block: block) { Text("Tümünü gör") }.font(.headline).glassButton().padding(.vertical, 8)
+                    BlockLink(block: block) { Text(tr("Tümünü gör")) }.font(.headline).glassButton().padding(.vertical, 8)
                 }
             }
             .padding(.horizontal)
@@ -662,7 +662,7 @@ private struct HomeStrip<Extra: View>: View {
                         Button { withAnimation(.snappy) { opened = block.id } } label: { thin(block) }
                             .buttonStyle(.plain)
                             .accessibilityLabel(block.title)
-                            .accessibilityHint("Rafı büyütür")
+                            .accessibilityHint(tr("Rafı büyütür"))
                     }
                     Rectangle().fill(.white.opacity(0.14)).frame(height: 0.5)
                 }
@@ -708,7 +708,7 @@ private struct HomeStrip<Extra: View>: View {
                 .contentShape(.rect)
             }
             .buttonStyle(.plain)
-            .accessibilityHint("Rafın tamamını açar")
+            .accessibilityHint(tr("Rafın tamamını açar"))
             .padding(.horizontal)
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(alignment: .top, spacing: 12) { WidePictures(block: block) }

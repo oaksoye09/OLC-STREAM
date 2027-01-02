@@ -191,10 +191,10 @@ struct ChannelInfo: View {
                 Text(current.title).fontWeight(.semibold).lineLimit(1)
                 Spacer(minLength: 0)
                 Text(hours(of: current)).foregroundStyle(.secondary).fixedSize()
-                Text("\(max(Int(current.end.timeIntervalSince(now) / 60), 1)) dk")
+                Text(tr("\(max(Int(current.end.timeIntervalSince(now) / 60), 1)) dk"))
                     .fontWeight(.semibold)
                     .fixedSize()
-                    .accessibilityLabel("\(max(Int(current.end.timeIntervalSince(now) / 60), 1)) dakika kaldı")
+                    .accessibilityLabel(tr("\(max(Int(current.end.timeIntervalSince(now) / 60), 1)) dakika kaldı"))
             }
             .font(.subheadline)
             if style != .corner || isCompact {
@@ -270,10 +270,10 @@ enum InfoBarStyle: String, CaseIterable, Identifiable {
 
     var name: String {
         switch self {
-        case .simple: "Sade"
-        case .flow: "Akış"
-        case .corner: "Köşe"
-        case .panel: "Panel"
+        case .simple: tr("Sade")
+        case .flow: tr("Akış")
+        case .corner: tr("Köşe")
+        case .panel: tr("Panel")
         }
     }
 
@@ -297,13 +297,13 @@ enum GuideColor: String, CaseIterable, Identifiable {
 
     var name: String {
         switch self {
-        case .app: "Uygulamanın rengi"
-        case .cyan: "Camgöbeği"
-        case .gold: "Altın"
-        case .green: "Yeşil"
-        case .red: "Kırmızı"
-        case .pink: "Pembe"
-        case .white: "Gri"
+        case .app: tr("Uygulamanın rengi")
+        case .cyan: tr("Camgöbeği")
+        case .gold: tr("Altın")
+        case .green: tr("Yeşil")
+        case .red: tr("Kırmızı")
+        case .pink: tr("Pembe")
+        case .white: tr("Gri")
         }
     }
 

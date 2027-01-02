@@ -13,20 +13,20 @@ enum HourExtra: String, CaseIterable, Identifiable {
 
     var name: String {
         switch self {
-        case .wind: "Rüzgâr"
-        case .gust: "Ani rüzgâr"
+        case .wind: tr("Rüzgâr")
+        case .gust: tr("Ani rüzgâr")
         case .uv: "UV"
-        case .air: "Hava kalitesi"
-        case .none: "Yok"
+        case .air: tr("Hava kalitesi")
+        case .none: tr("Yok")
         }
     }
 
     var unit: String? {
         switch self {
-        case .wind: "Rüzgâr, km/sa"
-        case .gust: "Ani rüzgâr, km/sa"
+        case .wind: tr("Rüzgâr, km/sa")
+        case .gust: tr("Ani rüzgâr, km/sa")
         case .uv: "UV"
-        case .air: "Hava kalitesi, düşük olan iyidir"
+        case .air: tr("Hava kalitesi, düşük olan iyidir")
         case .none: nil
         }
     }
@@ -94,27 +94,27 @@ struct WeatherView: View {
             .scrollContentBackground(.hidden)
             .softTopEdge()
             .background { SkyBackground(picture: skyName).ignoresSafeArea() }
-            .navigationTitle("Hava")
+            .navigationTitle(tr("Hava"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 // Radar tek dokunuşla açılır.
                 if model.spot != nil {
                     ToolbarItem(placement: .topBarLeading) {
-                        Button("Radar", systemImage: "globe.europe.africa.fill") { showsRadar = true }
+                        Button(tr("Radar"), systemImage: "globe.europe.africa.fill") { showsRadar = true }
                     }
                 }
                 ToolbarItem(placement: .topBarLeading) {
-                    Button("Şehirler", systemImage: "list.bullet") { showsPlaces = true }
+                    Button(tr("Şehirler"), systemImage: "list.bullet") { showsPlaces = true }
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     if let shared {
                         ShareLink(
-                            item: Image(uiImage: shared), preview: SharePreview("Hava durumu", image: Image(uiImage: shared))
-                        ) { Label("Paylaş", systemImage: "square.and.arrow.up") }
+                            item: Image(uiImage: shared), preview: SharePreview(tr("Hava durumu"), image: Image(uiImage: shared))
+                        ) { Label(tr("Paylaş"), systemImage: "square.and.arrow.up") }
                     }
                 }
                 if #available(iOS 26, *) { ToolbarSpacer(.fixed, placement: .topBarTrailing) }
-                ToolbarItem(placement: .topBarTrailing) { Button("Kapat", systemImage: "xmark") { dismiss() } }
+                ToolbarItem(placement: .topBarTrailing) { Button(tr("Kapat"), systemImage: "xmark") { dismiss() } }
             }
             .task(id: model.details) { shared = shareImage() }
             .navigationDestination(isPresented: $showsRadar) {
@@ -165,12 +165,12 @@ struct WeatherView: View {
     private var noWeather: some View {
         Section {
             if model.isDenied, model.place == nil {
-                Text("Hava için konum izni ver veya yerini elle yaz.")
-                Link("Konum iznini aç", destination: URL(string: UIApplication.openSettingsURLString)!)
-                NavigationLink("Yerini yaz") { WeatherSettingsView() }
+                Text(tr("Hava için konum izni ver veya yerini elle yaz."))
+                Link(tr("Konum iznini aç"), destination: URL(string: UIApplication.openSettingsURLString)!)
+                NavigationLink(tr("Yerini yaz")) { WeatherSettingsView() }
             } else {
                 HStack {
-                    Text("Hava alınıyor").foregroundStyle(.secondary)
+                    Text(tr("Hava alınıyor")).foregroundStyle(.secondary)
                     Spacer()
                     ProgressView()
                 }
@@ -180,12 +180,12 @@ struct WeatherView: View {
 
     private func header(_ weather: Weather) -> some View {
         VStack(spacing: 2) {
-            Text(model.city ?? "Bulunduğun yer").font(.title2.weight(.semibold))
+            Text(model.city ?? tr("Bulunduğun yer")).font(.title2.weight(.semibold))
             Text(model.temperatureText(feels: feels) ?? weather.temperatureText).font(.system(size: 88, weight: .bold))
             Text(weather.summary).font(.headline)
             if let details = model.details {
-                let other = feels ? "Gerçek \(weather.temperatureText)" : details.feelsLike.map { "Hissedilen \(degrees($0))" }
-                let today = details.days.first.map { "En yüksek \(degrees(high($0))) · En düşük \(degrees(low($0)))" }
+                let other = feels ? tr("Gerçek \(weather.temperatureText)") : details.feelsLike.map { tr("Hissedilen \(degrees($0))") }
+                let today = details.days.first.map { tr("En yüksek \(degrees(high($0))) · En düşük \(degrees(low($0)))") }
                 ForEach([other, today].compactMap { $0 }, id: \.self) { Text($0).font(.subheadline) }
                 strip(details)
             }
@@ -200,9 +200,9 @@ struct WeatherView: View {
     /// Nem, rüzgâr, hava kalitesi ve UV, tek bakışta.
     private func strip(_ details: WeatherDetails) -> some View {
         let items: [(name: String, value: String, symbol: String)] = [
-            details.humidity.map { ("Nem", "%\($0)", "drop") },
-            details.wind.map { ("Rüzgâr", "\(Int($0.rounded())) km/sa", "wind") },
-            details.airQuality.map { ("Hava", "\($0)", "aqi.medium") },
+            details.humidity.map { (tr("Nem"), "%\($0)", "drop") },
+            details.wind.map { (tr("Rüzgâr"), tr("\(Int($0.rounded())) km/sa"), "wind") },
+            details.airQuality.map { (tr("Hava"), "\($0)", "aqi.medium") },
             details.uv.map { ("UV", "\(Int($0.rounded()))", "sun.max") },
         ].compactMap { $0 }
         return VStack(spacing: 10) {
@@ -226,7 +226,7 @@ struct WeatherView: View {
     private func warnings(_ details: WeatherDetails) -> some View {
         let warnings = details.warnings
         if !warnings.isEmpty {
-            Section("Uyarılar") {
+            Section(tr("Uyarılar")) {
                 ForEach(warnings) { warning in
                     HStack(alignment: .top, spacing: 12) {
                         Image(systemName: warning.kind.symbol).font(.title3).foregroundStyle(.orange).frame(width: 30)
@@ -259,7 +259,7 @@ struct WeatherView: View {
     private func dayItems(_ details: WeatherDetails) -> [DayLines.Item] {
         details.days.enumerated().map { index, day in
             DayLines.Item(
-                label: index == 0 ? "Bugün" : day.start.formatted(style(details).weekday(.abbreviated)), high: high(day), low: low(day),
+                label: index == 0 ? tr("Bugün") : day.start.formatted(style(details).weekday(.abbreviated)), high: high(day), low: low(day),
                 day: day.weather, night: Weather(temperature: day.low, code: day.code, isDay: false))
         }
     }
@@ -269,7 +269,7 @@ struct WeatherView: View {
         guard let weather = model.weather, let details = model.details else { return nil }
         let hours = Array(details.hours.prefix(8))
         let labels = hours.enumerated().map { index, hour in
-            index == 0 ? "Şimdi" : hour.start.formatted(style(details).hour(.twoDigits(amPM: .omitted)))
+            index == 0 ? tr("Şimdi") : hour.start.formatted(style(details).hour(.twoDigits(amPM: .omitted)))
         }
         let card = WeatherShareCard(
             hours: points(hours), hourLabels: labels, days: dayItems(details), source: WeatherProvider.names(details.providers)
@@ -288,7 +288,7 @@ struct WeatherView: View {
                 VStack(spacing: 8) {
                     HStack(spacing: 0) {
                         ForEach(Array(details.hours.enumerated()), id: \.offset) { index, hour in
-                            Text(index == 0 ? "Şimdi" : hour.start.formatted(style(details).hour(.twoDigits(amPM: .omitted))))
+                            Text(index == 0 ? tr("Şimdi") : hour.start.formatted(style(details).hour(.twoDigits(amPM: .omitted))))
                                 .fontWeight(index == 0 ? .bold : .regular)
                                 .frame(width: width)
                         }
@@ -308,9 +308,9 @@ struct WeatherView: View {
             .scrollIndicators(.hidden)
             .listRowInsets(EdgeInsets())
         } header: {
-            Text("Saatlik tahmin")
+            Text(tr("Saatlik tahmin"))
         } footer: {
-            Text(["Mavi yüzdeler yağış olasılığı.", extra.unit.map { "Alttaki satır: \($0)." }].compactMap { $0 }.joined(separator: " "))
+            Text([tr("Mavi yüzdeler yağış olasılığı."), extra.unit.map { tr("Alttaki satır: \($0).") }].compactMap { $0 }.joined(separator: " "))
         }
     }
 
@@ -319,7 +319,7 @@ struct WeatherView: View {
         Section {
             if model.spot != nil {
                 Button { showsClimate = true } label: {
-                    Text("Aylık ortalamalar").fontWeight(.medium).foregroundStyle(Color.primary).frame(maxWidth: .infinity)
+                    Text(tr("Aylık ortalamalar")).fontWeight(.medium).foregroundStyle(Color.primary).frame(maxWidth: .infinity)
                 }
             }
         } footer: {
@@ -327,7 +327,7 @@ struct WeatherView: View {
                 Button { showsSettings = true } label: {
                     HStack(spacing: 6) {
                         Image(systemName: "gearshape")
-                        Text("Ayarlar")
+                        Text(tr("Ayarlar"))
                     }
                     .font(.body)
                     .foregroundStyle(.secondary)
@@ -336,7 +336,7 @@ struct WeatherView: View {
                 }
                 .buttonStyle(.plain)
                 if let details = model.details {
-                    Text("Tahminler: \(WeatherProvider.names(details.providers)). Hava kalitesi: Open-Meteo. Uyarılar tahminden çıkarılır, resmî uyarı için Meteoroloji'ye bak.")
+                    Text(tr("Tahminler: \(WeatherProvider.names(details.providers)). Hava kalitesi: Open-Meteo. Uyarılar tahminden çıkarılır, resmî uyarı için Meteoroloji'ye bak."))
                         .font(.footnote)
                 }
             }
@@ -348,7 +348,7 @@ struct WeatherView: View {
     private func days(_ details: WeatherDetails) -> some View {
         let lowest = details.days.map(low).min() ?? 0
         let highest = details.days.map(high).max() ?? 1
-        return Section("10 günlük tahmin") {
+        return Section(tr("10 günlük tahmin")) {
             DayLines(items: dayItems(details), isColored: isColored, chosen: $chosenDay)
                 .padding(.vertical, 8)
                 .listRowInsets(EdgeInsets(top: 8, leading: 10, bottom: 8, trailing: 10))
@@ -367,7 +367,7 @@ struct WeatherView: View {
             HStack(spacing: 10) {
                 Image(systemName: day.weather.symbol).symbolRenderingMode(isColored ? .multicolor : .monochrome).font(.title2).frame(width: 36)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(isToday ? "Bugün, \(date)" : date).font(.headline)
+                    Text(isToday ? tr("Bugün, \(date)") : date).font(.headline)
                     Text(day.weather.summary).font(.subheadline).foregroundStyle(.secondary)
                 }
             }
@@ -391,14 +391,14 @@ struct WeatherView: View {
 
     private func dayFacts(_ day: WeatherDetails.Day, _ details: WeatherDetails) -> [(name: String, value: String)] {
         [
-            feelsText(day).map { (feels ? "Gerçek" : "Hissedilen", $0) },
-            day.chance.map { ("Yağış olasılığı", "%\($0)") },
-            day.rain.map { ("Yağış", "\($0.formatted(.number.precision(.fractionLength(0...1)))) mm") },
-            day.gust.map { ("Ani rüzgâr", "\(Int($0.rounded())) km/sa") },
-            day.uv.map { ("En yüksek UV", "\(Int($0.rounded())), \(WeatherDetails.uvLevel($0).lowercased(with: Self.turkish))") },
-            day.sunrise.map { ("Gün doğumu", clock($0, details)) },
-            day.sunset.map { ("Gün batımı", clock($0, details)) },
-            ("Ay", MoonPhase(at: day.start.addingTimeInterval(12 * 60 * 60)).title),
+            feelsText(day).map { (feels ? tr("Gerçek") : tr("Hissedilen"), $0) },
+            day.chance.map { (tr("Yağış olasılığı"), "%\($0)") },
+            day.rain.map { (tr("Yağış"), tr("\($0.formatted(.number.precision(.fractionLength(0...1)))) mm")) },
+            day.gust.map { (tr("Ani rüzgâr"), tr("\(Int($0.rounded())) km/sa")) },
+            day.uv.map { (tr("En yüksek UV"), "\(Int($0.rounded())), \(WeatherDetails.uvLevel($0).lowercased(with: Self.turkish))") },
+            day.sunrise.map { (tr("Gün doğumu"), clock($0, details)) },
+            day.sunset.map { (tr("Gün batımı"), clock($0, details)) },
+            (tr("Ay"), MoonPhase(at: day.start.addingTimeInterval(12 * 60 * 60)).title),
         ].compactMap { $0 }
     }
 
@@ -415,18 +415,18 @@ struct WeatherView: View {
     private func facts(_ details: WeatherDetails) -> some View {
         let today = details.days.first
         let feeling: Fact? = details.feelsLike.map {
-            Fact(name: "Hissedilen", value: degrees($0), note: details.feelsReason, symbol: "thermometer.medium", measure: .feelsLike)
+            Fact(name: tr("Hissedilen"), value: degrees($0), note: details.feelsReason, symbol: "thermometer.medium", measure: .feelsLike)
         }
-        let humidity: Fact? = details.humidity.map { Fact(name: "Nem", value: "%\($0)", symbol: "humidity", measure: .humidity) }
-        let dew: Fact? = details.dewPoint.map { Fact(name: "Çiy noktası", value: degrees($0), symbol: "drop", measure: .dewPoint) }
+        let humidity: Fact? = details.humidity.map { Fact(name: tr("Nem"), value: "%\($0)", symbol: "humidity", measure: .humidity) }
+        let dew: Fact? = details.dewPoint.map { Fact(name: tr("Çiy noktası"), value: degrees($0), symbol: "drop", measure: .dewPoint) }
         let uv: Fact? = details.uv.map { Fact(name: "UV", value: "\(Int($0.rounded()))", note: WeatherDetails.uvLevel($0), symbol: "sun.max", measure: .uv) }
-        let air: Fact? = details.airQuality.map { Fact(name: "Hava kalitesi", value: "\($0)", note: details.airQualityLevel, symbol: "aqi.medium") }
-        let clouds: Fact? = details.clouds.map { Fact(name: "Bulutluluk", value: "%\($0)", symbol: "cloud", measure: .clouds) }
+        let air: Fact? = details.airQuality.map { Fact(name: tr("Hava kalitesi"), value: "\($0)", note: details.airQualityLevel, symbol: "aqi.medium") }
+        let clouds: Fact? = details.clouds.map { Fact(name: tr("Bulutluluk"), value: "%\($0)", symbol: "cloud", measure: .clouds) }
         let rain: Fact? = today?.rain.map {
-            Fact(name: "Bugünkü yağış", value: "\($0.formatted(.number.precision(.fractionLength(0...1)))) mm", symbol: "umbrella", measure: .rain)
+            Fact(name: tr("Bugünkü yağış"), value: tr("\($0.formatted(.number.precision(.fractionLength(0...1)))) mm"), symbol: "umbrella", measure: .rain)
         }
-        let pressure: Fact? = details.pressure.map { Fact(name: "Basınç", value: "\($0) hPa", symbol: "gauge.medium", measure: .pressure) }
-        let sight: Fact? = details.visibility.map { Fact(name: "Görüş", value: "\(Int($0.rounded())) km", symbol: "eye", measure: .visibility) }
+        let pressure: Fact? = details.pressure.map { Fact(name: tr("Basınç"), value: tr("\($0) hPa"), symbol: "gauge.medium", measure: .pressure) }
+        let sight: Fact? = details.visibility.map { Fact(name: tr("Görüş"), value: tr("\(Int($0.rounded())) km"), symbol: "eye", measure: .visibility) }
         let all = [uv, feeling, rain, sight, humidity, pressure, dew, air, clouds].compactMap { $0 }
         return Section {
             LazyVGrid(columns: [GridItem(.flexible(), alignment: .topLeading), GridItem(.flexible(), alignment: .topLeading)], alignment: .leading, spacing: 18) {
@@ -446,9 +446,9 @@ struct WeatherView: View {
             }
             .padding(.vertical, 8)
         } header: {
-            Text("Ayrıntılar")
+            Text(tr("Ayrıntılar"))
         } footer: {
-            Text("Saatlik çizgisi için dokun.")
+            Text(tr("Saatlik çizgisi için dokun."))
         }
     }
 
@@ -460,7 +460,7 @@ struct WeatherView: View {
         }
     }
 
-    private static let turkish = Locale(identifier: "tr_TR")
+    private static var turkish: Locale { AppLanguage.locale }
 
     private func high(_ day: WeatherDetails.Day) -> Double { feels ? day.feelsHigh ?? day.high : day.high }
     private func low(_ day: WeatherDetails.Day) -> Double { feels ? day.feelsLow ?? day.low : day.low }
@@ -475,7 +475,7 @@ struct WeatherView: View {
     }
 
     private func when(_ date: Date, _ details: WeatherDetails) -> String {
-        date <= .now ? "Şu an" : "\(date.formatted(style(details).weekday(.wide))) \(clock(date, details))"
+        date <= .now ? tr("Şu an") : "\(date.formatted(style(details).weekday(.wide))) \(clock(date, details))"
     }
 }
 
@@ -583,19 +583,19 @@ struct WeatherSettingsView: View {
     var body: some View {
         List {
             Section {
-                Picker("Sıcaklık", selection: $feels) {
-                    Text("Gerçek").tag(false)
-                    Text("Hissedilen").tag(true)
+                Picker(tr("Sıcaklık"), selection: $feels) {
+                    Text(tr("Gerçek")).tag(false)
+                    Text(tr("Hissedilen")).tag(true)
                 }
-                Picker("Saatlik ek bilgi", selection: $extra) {
+                Picker(tr("Saatlik ek bilgi"), selection: $extra) {
                     ForEach(HourExtra.allCases) { Text($0.name).tag($0) }
                 }
-                Toggle("Uyarıları göster", isOn: Binding(get: { !hidesWarnings }, set: { hidesWarnings = !$0 }))
-                NavigationLink("Hava bildirimleri") { WeatherNotificationsView() }
+                Toggle(tr("Uyarıları göster"), isOn: Binding(get: { !hidesWarnings }, set: { hidesWarnings = !$0 }))
+                NavigationLink(tr("Hava bildirimleri")) { WeatherNotificationsView() }
             }
             ClockWeatherSettings(showsClockRows: false)
         }
-        .navigationTitle("Hava ayarları")
+        .navigationTitle(tr("Hava ayarları"))
         .navigationBarTitleDisplayMode(.inline)
     }
 }

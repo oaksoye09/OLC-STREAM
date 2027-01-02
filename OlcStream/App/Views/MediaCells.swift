@@ -50,12 +50,12 @@ struct MediaRow: View {
                 if item.id == channelHere {
                     Image(systemName: "play.circle.fill")
                         .foregroundStyle(.tint)
-                        .accessibilityLabel("Şu an açık")
+                        .accessibilityLabel(tr("Şu an açık"))
                 }
                 if model.isFavorite(item) {
                     Image(systemName: "star.fill")
                         .foregroundStyle(.secondary)
-                        .accessibilityLabel("Favori")
+                        .accessibilityLabel(tr("Favori"))
                 }
             }
         }
@@ -117,7 +117,7 @@ struct SourceLabel: View {
                 if isStacked {
                     VStack(alignment: .leading, spacing: 2) {
                         ForEach(names.prefix(Self.limit), id: \.self) { Text($0).lineLimit(1) }
-                        if names.count > Self.limit { Text("+\(names.count - Self.limit) hesap daha") }
+                        if names.count > Self.limit { Text(tr("+\(names.count - Self.limit) hesap daha")) }
                     }
                 } else {
                     Text(names.joined(separator: " · ")).lineLimit(2)
@@ -154,7 +154,7 @@ struct FavoriteButton: View {
     var body: some View {
         let isFavorite = model.isFavorite(item)
         Button(
-            isFavorite ? "Favorilerden çıkar" : "Favorilere ekle",
+            isFavorite ? tr("Favorilerden çıkar") : tr("Favorilere ekle"),
             systemImage: isFavorite ? "star.slash" : "star"
         ) {
             model.toggleFavorite(item)

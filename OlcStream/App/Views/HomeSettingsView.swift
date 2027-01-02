@@ -16,10 +16,10 @@ struct HomeSettingsView: View {
         let opened = HomeRow.hidden(from: savedOpened)
         List {
             Section {
-                Toggle("Sade ana sayfa", isOn: $isSimple)
-                if isSimple { Toggle("Sade ana sayfada favorileri göster", isOn: $simpleFavorites) }
+                Toggle(tr("Sade ana sayfa"), isOn: $isSimple)
+                if isSimple { Toggle(tr("Sade ana sayfada favorileri göster"), isOn: $simpleFavorites) }
             } footer: {
-                Text("Yalnızca bölüm kutuları, son izlediklerin ve açıksa favorilerin görünür. Alt çubuk kalkar, bölümlere kutulardan girilir, sol alttaki ev düğmesi geri getirir.")
+                Text(tr("Yalnızca bölüm kutuları, son izlediklerin ve açıksa favorilerin görünür. Alt çubuk kalkar, bölümlere kutulardan girilir, sol alttaki ev düğmesi geri getirir."))
             }
             Section {
                 ForEach(rows) { row in
@@ -37,24 +37,24 @@ struct HomeSettingsView: View {
                     savedRows = HomeRow.save(left.map(\.id))
                 }
             } footer: {
-                Text("Sağdaki çizgilerden tutup sırala. İçeriği olmayan satır ana sayfada görünmez.")
+                Text(tr("Sağdaki çizgilerden tutup sırala. İçeriği olmayan satır ana sayfada görünmez."))
             }
             .disabled(isSimple)
             if !isSimple, opened.contains(HomeRow.standard(.accounts).id) {
                 Section {
-                    Picker("Gösterilecek hesap sayısı", selection: $accountLimit) {
-                        ForEach(1...6, id: \.self) { Text("\($0) hesap").tag($0) }
-                        Text("Hepsi").tag(0)
+                    Picker(tr("Gösterilecek hesap sayısı"), selection: $accountLimit) {
+                        ForEach(1...6, id: \.self) { Text(tr("\($0) hesap")).tag($0) }
+                        Text(tr("Hepsi")).tag(0)
                     }
                 }
             }
-            Section("Ana sayfaya kategori ekle") {
+            Section(tr("Ana sayfaya kategori ekle")) {
                 ForEach(MediaKind.allCases, id: \.self) { kind in
                     NavigationLink { HomeCategoryPicker(kind: kind) } label: { Label(kind.title, systemImage: kind.symbol) }
                 }
             }
             Section {
-                Button("İlk haline dön") {
+                Button(tr("İlk haline dön")) {
                     savedRows = ""
                     savedHidden = ""
                     savedOpened = ""
@@ -64,7 +64,7 @@ struct HomeSettingsView: View {
             }
         }
         .environment(\.editMode, .constant(.active))
-        .navigationTitle("Ana sayfa")
+        .navigationTitle(tr("Ana sayfa"))
         .navigationBarTitleDisplayMode(.inline)
     }
 
@@ -109,7 +109,7 @@ struct HomeSettingsView: View {
         switch row {
         case .standard(let row): row.title
         case .category(let kind, let id):
-            model.catalog(of: kind)?.sections.first { $0.id == id }?.category.name ?? "Bulunamayan kategori"
+            model.catalog(of: kind)?.sections.first { $0.id == id }?.category.name ?? tr("Bulunamayan kategori")
         }
     }
 }
@@ -132,11 +132,11 @@ private struct HomeCategoryPicker: View {
                 HStack {
                     Text(section.category.shownName).foregroundStyle(Color.primary)
                     Spacer()
-                    if isAdded { Image(systemName: "checkmark").accessibilityLabel("Ana sayfada") }
+                    if isAdded { Image(systemName: "checkmark").accessibilityLabel(tr("Ana sayfada")) }
                 }
             }
         }
-        .searchable(text: $search, prompt: "Kategori ara")
+        .searchable(text: $search, prompt: tr("Kategori ara"))
         .navigationTitle(kind.title)
         .navigationBarTitleDisplayMode(.inline)
         .task { await model.loadIfNeeded(kind) }

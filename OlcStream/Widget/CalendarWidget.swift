@@ -1,3 +1,4 @@
+import StreamCore
 import EventKit
 import SwiftUI
 import WidgetKit
@@ -10,8 +11,8 @@ struct CalendarWidget: Widget {
                 .containerBackground(Color(.secondarySystemBackground), for: .widget)
                 .widgetURL(URL(string: "olcstream://sayfa/takvim"))
         }
-        .configurationDisplayName("Takvim")
-        .description("Bugün ve sonraki günlerde takviminde ne varsa.")
+        .configurationDisplayName(tr("Takvim"))
+        .description(tr("Bugün ve sonraki günlerde takviminde ne varsa."))
         .supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .accessoryRectangular, .accessoryInline])
     }
 }
@@ -66,7 +67,7 @@ struct CalendarProvider: TimelineProvider {
             // Önceki günlerde başlayıp süren kayıt bugünün altında durur.
             days[max(today, calendar.startOfDay(for: start)), default: []].append(
                 CalendarEntry.Item(
-                    id: index, title: event.title ?? "Adsız", color: color.map { Color(cgColor: $0) } ?? .gray,
+                    id: index, title: event.title ?? tr("Adsız"), color: color.map { Color(cgColor: $0) } ?? .gray,
                     start: start, isAllDay: event.isAllDay || start < today))
         }
         entry.days = days.sorted { $0.key < $1.key }.map { date, items in
@@ -82,7 +83,7 @@ private struct CalendarWidgetView: View {
     @Environment(\.widgetFamily) private var family
     let entry: CalendarEntry
 
-    private static let turkish = Locale(identifier: "tr_TR")
+    private static var turkish: Locale { AppLanguage.locale }
 
     private var next: (day: CalendarEntry.Day, item: CalendarEntry.Item)? {
         guard let day = entry.days.first, let item = day.items.first else { return nil }
@@ -92,10 +93,10 @@ private struct CalendarWidgetView: View {
     var body: some View {
         switch family {
         case .accessoryInline:
-            Text(next.map { "\(time(of: $0.item, on: $0.day)) \($0.item.title)" } ?? (entry.isAllowed ? emptyText : "Takvim izni yok")).privacySensitive()
+            Text(next.map { "\(time(of: $0.item, on: $0.day)) \($0.item.title)" } ?? (entry.isAllowed ? emptyText : tr("Takvim izni yok"))).privacySensitive()
         case .accessoryRectangular:
             VStack(alignment: .leading) {
-                Text(next?.item.title ?? "Takvim").font(.headline)
+                Text(next?.item.title ?? tr("Takvim")).font(.headline)
                 Text(next.map { time(of: $0.item, on: $0.day) } ?? emptyText).foregroundStyle(.secondary)
             }
             .lineLimit(2)
@@ -120,7 +121,7 @@ private struct CalendarWidgetView: View {
         }
     }
 
-    private var emptyText: String { entry.isAllowed ? "Yaklaşan kayıt yok" : "Uygulamada Takvim'den izin ver" }
+    private var emptyText: String { entry.isAllowed ? tr("Yaklaşan kayıt yok") : tr("Uygulamada Takvim'den izin ver") }
 
     private var today: some View {
         // Küçük boyda kayıtlara yer kalsın diye gün ve sayı yan yanadır.
@@ -182,13 +183,13 @@ private struct CalendarWidgetView: View {
     }
 
     private func name(of day: Date) -> String {
-        if Calendar.current.isDate(day, inSameDayAs: entry.date) { return "Bugün" }
+        if Calendar.current.isDate(day, inSameDayAs: entry.date) { return tr("Bugün") }
         return day.formatted(.dateTime.day().month(.wide).weekday(.wide).locale(Self.turkish))
     }
 
     private func time(of item: CalendarEntry.Item, on day: CalendarEntry.Day) -> String {
         let isToday = Calendar.current.isDate(day.date, inSameDayAs: entry.date)
-        let name = isToday ? "Bugün" : day.date.formatted(.dateTime.day().month(.abbreviated).locale(Self.turkish))
+        let name = isToday ? tr("Bugün") : day.date.formatted(.dateTime.day().month(.abbreviated).locale(Self.turkish))
         return item.isAllDay ? name : "\(name) \(clock(item.start))"
     }
 

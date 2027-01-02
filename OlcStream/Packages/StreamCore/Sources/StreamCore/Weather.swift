@@ -46,33 +46,33 @@ public struct Weather: Codable, Equatable, Sendable {
         let wind = wind ?? 0
         let isSnow = (71...77).contains(code) || code == 85 || code == 86
         // Türkiye'de fırtına uyarısı 8 Beaufort'tan (saatte 62 km) başlar, 6 Beaufort (39 km) kuvvetli rüzgârdır.
-        if isSnow, wind >= 39 { return ("Tipi", "wind.snow", "tipi") }
-        if wind >= 62, code < 95 { return ("Fırtına", "wind", "firtina") }
+        if isSnow, wind >= 39 { return (tr("Tipi"), "wind.snow", "tipi") }
+        if wind >= 62, code < 95 { return (tr("Fırtına"), "wind", "firtina") }
         if (0...3).contains(code) {
-            if wind >= 39 { return ("Rüzgârlı", "wind", "ruzgar") }
-            if temperature <= -5 { return ("Ayaz", "thermometer.snowflake", "buz") }
+            if wind >= 39 { return (tr("Rüzgârlı"), "wind", "ruzgar") }
+            if temperature <= -5 { return (tr("Ayaz"), "thermometer.snowflake", "buz") }
         }
         return switch code {
-        case 0: isDay ? ("Güneşli", "sun.max.fill", "acik") : ("Açık", "moon.stars.fill", "acik")
-        case 1: ("Az bulutlu", isDay ? "cloud.sun.fill" : "cloud.moon.fill", "parcali")
-        case 2: ("Parçalı bulutlu", isDay ? "cloud.sun.fill" : "cloud.moon.fill", "bulutlu")
-        case 3: ("Kapalı", "cloud.fill", "kapali")
-        case 7: ("Tozlu", "sun.dust.fill", "toz")
-        case 18: ("Fırtına", "wind", "firtina")
-        case 19: ("Hortum", "tornado", "firtina")
-        case 45: ("Sisli", "cloud.fog.fill", "sis")
-        case 48: ("Kırağılı sis", "cloud.fog.fill", "sis")
-        case 56, 57, 66, 67: ("Buzlu yağmur", "cloud.sleet.fill", "buz")
-        case 51...55: ("Çisenti", "cloud.drizzle.fill", "yagmur")
-        case 65: ("Kuvvetli yağmur", "cloud.heavyrain.fill", "saganak")
-        case 61...64: ("Yağmurlu", "cloud.rain.fill", "yagmur")
-        case 68, 69, 83, 84: ("Sulu kar", "cloud.sleet.fill", "sulukar")
-        case 75: ("Yoğun kar", "cloud.snow.fill", "kar")
-        case 71...77: ("Karlı", "cloud.snow.fill", "kar")
-        case 80...82: ("Sağanak yağışlı", "cloud.heavyrain.fill", "saganak")
-        case 85, 86: ("Kar sağanağı", "cloud.snow.fill", "kar")
-        case 96, 99: ("Dolu", "cloud.hail.fill", "dolu")
-        case 95...98: ("Gök gürültülü", "cloud.bolt.rain.fill", "simsek")
+        case 0: isDay ? (tr("Güneşli"), "sun.max.fill", "acik") : (tr("Açık"), "moon.stars.fill", "acik")
+        case 1: (tr("Az bulutlu"), isDay ? "cloud.sun.fill" : "cloud.moon.fill", "parcali")
+        case 2: (tr("Parçalı bulutlu"), isDay ? "cloud.sun.fill" : "cloud.moon.fill", "bulutlu")
+        case 3: (tr("Kapalı"), "cloud.fill", "kapali")
+        case 7: (tr("Tozlu"), "sun.dust.fill", "toz")
+        case 18: (tr("Fırtına"), "wind", "firtina")
+        case 19: (tr("Hortum"), "tornado", "firtina")
+        case 45: (tr("Sisli"), "cloud.fog.fill", "sis")
+        case 48: (tr("Kırağılı sis"), "cloud.fog.fill", "sis")
+        case 56, 57, 66, 67: (tr("Buzlu yağmur"), "cloud.sleet.fill", "buz")
+        case 51...55: (tr("Çisenti"), "cloud.drizzle.fill", "yagmur")
+        case 65: (tr("Kuvvetli yağmur"), "cloud.heavyrain.fill", "saganak")
+        case 61...64: (tr("Yağmurlu"), "cloud.rain.fill", "yagmur")
+        case 68, 69, 83, 84: (tr("Sulu kar"), "cloud.sleet.fill", "sulukar")
+        case 75: (tr("Yoğun kar"), "cloud.snow.fill", "kar")
+        case 71...77: (tr("Karlı"), "cloud.snow.fill", "kar")
+        case 80...82: (tr("Sağanak yağışlı"), "cloud.heavyrain.fill", "saganak")
+        case 85, 86: (tr("Kar sağanağı"), "cloud.snow.fill", "kar")
+        case 96, 99: (tr("Dolu"), "cloud.hail.fill", "dolu")
+        case 95...98: (tr("Gök gürültülü"), "cloud.bolt.rain.fill", "simsek")
         default: ("", "cloud.fill", "bulutlu")
         }
     }

@@ -1,3 +1,4 @@
+import StreamCore
 import AVFoundation
 import MediaPlayer
 import Observation
@@ -18,7 +19,7 @@ final class PlayerLevels {
 
     static let shared = PlayerLevels()
     static let enabledKey = "kenarKaydirma"
-    static let label = "Kaydırarak ses ve parlaklık"
+    static let label = tr("Kaydırarak ses ve parlaklık")
 
     private(set) var brightness = 0.5
     private(set) var volume = 0.5

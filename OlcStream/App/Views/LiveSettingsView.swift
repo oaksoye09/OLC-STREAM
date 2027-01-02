@@ -1,3 +1,4 @@
+import StreamCore
 import SwiftUI
 
 /// Oynatma kararlılığı seçimi. Hızlı açılış ve tampon ayarlarını birlikte değiştirir.
@@ -9,7 +10,7 @@ struct StabilityPicker: View {
         Picker(selection: Binding(get: { PlaybackStability(buffer: buffer, opensFast: opensFast) }, set: { choose($0) })) {
             ForEach(PlaybackStability.allCases) { Text($0.name).tag($0) }
         } label: {
-            Label("Oynatma kararlılığı", systemImage: "gauge.with.dots.needle.50percent")
+            Label(tr("Oynatma kararlılığı"), systemImage: "gauge.with.dots.needle.50percent")
         }
     }
 
@@ -25,9 +26,9 @@ struct StartBufferPicker: View {
     @AppStorage(LiveSettings.buffer) private var buffer = 0
 
     var body: some View {
-        Picker("Başlangıç tamponu", selection: Binding(get: { buffer }, set: { choose($0) })) {
-            Text("Yok (en hızlı)").tag(0)
-            ForEach([3, 5, 10, 20, 30], id: \.self) { Text("\($0) sn").tag($0) }
+        Picker(tr("Başlangıç tamponu"), selection: Binding(get: { buffer }, set: { choose($0) })) {
+            Text(tr("Yok (en hızlı)")).tag(0)
+            ForEach([3, 5, 10, 20, 30], id: \.self) { Text(tr("\($0) sn")).tag($0) }
         }
     }
 
@@ -44,19 +45,19 @@ struct DecoderPickers: View {
 
     var body: some View {
         List {
-            Section("Video kod çözücü") {
-                Picker("Video kod çözücü", selection: $decoder) {
+            Section(tr("Video kod çözücü")) {
+                Picker(tr("Video kod çözücü"), selection: $decoder) {
                     ForEach(VideoDecoder.allCases) { Text($0.name).tag($0) }
                 }
             }
             Section {
-                Picker("Deinterlace filtresi", selection: $deinterlacing) {
+                Picker(tr("Deinterlace filtresi"), selection: $deinterlacing) {
                     ForEach(Deinterlacing.allCases) { Text($0.name).tag($0) }
                 }
             } header: {
-                Text("Deinterlace filtresi")
+                Text(tr("Deinterlace filtresi"))
             } footer: {
-                Text("Kod çözücü KSPlayer, MDK ve mpv'de, filtre KSPlayer'da geçerlidir. Değiştirip kapatınca yayın yeniden açılır.")
+                Text(tr("Kod çözücü KSPlayer, MDK ve mpv'de, filtre KSPlayer'da geçerlidir. Değiştirip kapatınca yayın yeniden açılır."))
             }
         }
         .pickerStyle(.inline)
@@ -103,181 +104,181 @@ struct LiveSettingsView: View {
     var body: some View {
         List {
             Section {
-                Toggle("Yeni içerik penceresi", isOn: $showsNewContent)
+                Toggle(tr("Yeni içerik penceresi"), isOn: $showsNewContent)
             } footer: {
-                Text("Uygulama açılınca, son bakışından sonra hesaplarına eklenen film ve dizileri gösterir.")
+                Text(tr("Uygulama açılınca, son bakışından sonra hesaplarına eklenen film ve dizileri gösterir."))
             }
             Section {
-                Toggle("Açılış animasyonu", isOn: $showsOpening)
+                Toggle(tr("Açılış animasyonu"), isOn: $showsOpening)
             } footer: {
-                Text("Penceredeki hava bulunduğun yere göre değişir. Yeni bilgi gelene kadar son bilinen hava görünür.")
+                Text(tr("Penceredeki hava bulunduğun yere göre değişir. Yeni bilgi gelene kadar son bilinen hava görünür."))
             }
             Section {
                 EnginePicker().labelStyle(.titleOnly)
-                Picker("Oynatıcı düğmeleri", selection: $buttonPlace) {
+                Picker(tr("Oynatıcı düğmeleri"), selection: $buttonPlace) {
                     ForEach(PlayerButtonPlace.allCases) { Text($0.name).tag($0) }
                 }
-                Toggle("Jeneriği / özeti atla düğmesi", isOn: $showsSkip)
-                Toggle("Sonraki bölüm düğmesi", isOn: $showsNext)
-                Toggle("Önceki bölümlerde", isOn: $showsRecap)
-                Toggle("Sessizde otomatik altyazı", isOn: $mutedSubtitles)
-                Toggle("Sonraki bölümü otomatik aç", isOn: $playsNext)
+                Toggle(tr("Jeneriği / özeti atla düğmesi"), isOn: $showsSkip)
+                Toggle(tr("Sonraki bölüm düğmesi"), isOn: $showsNext)
+                Toggle(tr("Önceki bölümlerde"), isOn: $showsRecap)
+                Toggle(tr("Sessizde otomatik altyazı"), isOn: $mutedSubtitles)
+                Toggle(tr("Sonraki bölümü otomatik aç"), isOn: $playsNext)
             } header: {
-                Text("Oynatıcı")
+                Text(tr("Oynatıcı"))
             } footer: {
-                Text("Filmlerde de geçerlidir. Otomatik, sırayla AVPlayer, KSPlayer, VLC, AetherEngine, MDK ve mpv'yi dener. Ses gelip görüntü gelmezse hemen sıradakine geçer. Birini seçersen önce o denenir, görüntü vermezse yerine başkası açılır. AetherEngine, MKV gibi dosyalarda HDR, Dolby Vision ve Dolby Atmos'u korumak içindir.\n\nDüğmeler film ve dizi içindir. Ekranda: oynat/duraklat ve ileri/geri ekranın ortasında büyük. Bilgi Barında: hepsi altta küçük. AVPlayer'ın düğmelerinin yeri değişmez.\n\nJenerik ve özet düğmesi yalnızca Plex ve Jellyfin sunucunda, sunucu yerini biliyorsa çıkar. Sonraki bölüm düğmesi son kırk saniyede görünür. Önceki bölümlerde, diziye bir haftadan uzun aradan sonra dönünce bir önceki bölümün özetini kısa süre gösterir, hesabında özet varsa. Sessizde altyazı, ses sıfıra inince açılır, ses gelince kapanır.")
+                Text(tr("Filmlerde de geçerlidir. Otomatik, sırayla AVPlayer, KSPlayer, VLC, AetherEngine, MDK ve mpv'yi dener. Ses gelip görüntü gelmezse hemen sıradakine geçer. Birini seçersen önce o denenir, görüntü vermezse yerine başkası açılır. AetherEngine, MKV gibi dosyalarda HDR, Dolby Vision ve Dolby Atmos'u korumak içindir.\n\nDüğmeler film ve dizi içindir. Ekranda: oynat/duraklat ve ileri/geri ekranın ortasında büyük. Bilgi Barında: hepsi altta küçük. AVPlayer'ın düğmelerinin yeri değişmez.\n\nJenerik ve özet düğmesi yalnızca Plex ve Jellyfin sunucunda, sunucu yerini biliyorsa çıkar. Sonraki bölüm düğmesi son kırk saniyede görünür. Önceki bölümlerde, diziye bir haftadan uzun aradan sonra dönünce bir önceki bölümün özetini kısa süre gösterir, hesabında özet varsa. Sessizde altyazı, ses sıfıra inince açılır, ses gelince kapanır."))
             }
             Section {
                 EnhancementRows(plan: $enhancement)
             } header: {
                 Text(PictureEnhancement.name)
             } footer: {
-                Text("Filmlerde de geçerlidir, oynatıcıdaki yıldız düğmesine dokununca hepsi açılıp kapanır, basılı tutunca ayarları çıkar. Renk ve keskinliğin gücü ayrı ayrı seçilir. Kare hızı ve çözünürlük AVPlayer, KSPlayer ve AetherEngine'de çalışır, iOS 26 ister ve daha çok pil harcar. Renk bütün oynatıcılarda, keskinlik VLC dışında hepsinde çalışır.")
+                Text(tr("Filmlerde de geçerlidir, oynatıcıdaki yıldız düğmesine dokununca hepsi açılıp kapanır, basılı tutunca ayarları çıkar. Renk ve keskinliğin gücü ayrı ayrı seçilir. Kare hızı ve çözünürlük AVPlayer, KSPlayer ve AetherEngine'de çalışır, iOS 26 ister ve daha çok pil harcar. Renk bütün oynatıcılarda, keskinlik VLC dışında hepsinde çalışır."))
             }
             Section {
-                Toggle("Kendiliğinden küçük pencere", isOn: $floatsByItself)
+                Toggle(tr("Kendiliğinden küçük pencere"), isOn: $floatsByItself)
             } footer: {
-                Text("Açıkken izlerken ana ekrana dönersen video küçük pencerede sürer. Kapalıyken yalnızca oynatıcıdaki düğmeyle açılır.")
+                Text(tr("Açıkken izlerken ana ekrana dönersen video küçük pencerede sürer. Kapalıyken yalnızca oynatıcıdaki düğmeyle açılır."))
             }
             Section {
-                Toggle("Ekran kilitliyken ses sürsün", isOn: $playsInBackground)
+                Toggle(tr("Ekran kilitliyken ses sürsün"), isOn: $playsInBackground)
             } footer: {
-                Text("Açıkken ekranı kilitlersen kanalın veya filmin sesi devam eder. Kapalıyken video durur. Sonraki açtığın videoda geçerli olur.")
+                Text(tr("Açıkken ekranı kilitlersen kanalın veya filmin sesi devam eder. Kapalıyken video durur. Sonraki açtığın videoda geçerli olur."))
             }
             Section {
-                Toggle("Radyo öteki sekmelerde de çalsın", isOn: $radioEverywhere)
+                Toggle(tr("Radyo öteki sekmelerde de çalsın"), isOn: $radioEverywhere)
             } footer: {
-                Text("Kapalıyken Radyo sekmesinden çıkınca radyo susar. Açıkken seçtiğin radyo sürer, düğmeleri sayfanın altında durur.")
+                Text(tr("Kapalıyken Radyo sekmesinden çıkınca radyo susar. Açıkken seçtiğin radyo sürer, düğmeleri sayfanın altında durur."))
             }
             Section {
                 // Canlı'nın üstünde artık geçen kartlar yok.
                 ForEach(LockSection.allCases.filter { $0 != .live }) { LockToggle($0.title, section: $0) }
             } header: {
-                Text("Otomatik geçiş kilitliyken sürsün")
+                Text(tr("Otomatik geçiş kilitliyken sürsün"))
             } footer: {
-                Text("Açık olan bölümde kartlar geçerken ekranı kilitlersen veya başka uygulamaya geçersen, sıra yalnızca sesle sürer. Kilit ekranındaki düğmelerle durdurulur ve değiştirilir. Kartların sesi kapalıysa başlamaz. YouTube yayınlarında çalışmaz.")
+                Text(tr("Açık olan bölümde kartlar geçerken ekranı kilitlersen veya başka uygulamaya geçersen, sıra yalnızca sesle sürer. Kilit ekranındaki düğmelerle durdurulur ve değiştirilir. Kartların sesi kapalıysa başlamaz. YouTube yayınlarında çalışmaz."))
             }
             Section {
                 ControlTimePicker()
             } footer: {
-                Text("Görüntünün üstündeki kanal adı, program ve düğmeler bu süre sonra gizlenir. Ekrana dokununca hemen gelir veya gider.")
+                Text(tr("Görüntünün üstündeki kanal adı, program ve düğmeler bu süre sonra gizlenir. Ekrana dokununca hemen gelir veya gider."))
             }
             Section {
-                Picker("Atlama süresi", selection: $skip) {
-                    ForEach([5, 10, 15, 30, 60], id: \.self) { Text("\($0) saniye").tag($0) }
+                Picker(tr("Atlama süresi"), selection: $skip) {
+                    ForEach([5, 10, 15, 30, 60], id: \.self) { Text(tr("\($0) saniye")).tag($0) }
                 }
-                Toggle("Oynatıcıyı yatay başlat", isOn: $startsLandscape)
+                Toggle(tr("Oynatıcıyı yatay başlat"), isOn: $startsLandscape)
             } footer: {
-                Text("Atlama süresi VLC, KSPlayer, MDK, mpv ve AetherEngine düğmelerinde geçerlidir.")
+                Text(tr("Atlama süresi VLC, KSPlayer, MDK, mpv ve AetherEngine düğmelerinde geçerlidir."))
             }
             Section {
-                Picker("Film ve dizi ses dili", selection: $audioLanguage) {
+                Picker(tr("Film ve dizi ses dili"), selection: $audioLanguage) {
                     ForEach(AudioLanguage.choices) { Text($0.name).tag($0) }
                 }
-                Picker("Canlı TV ses dili", selection: $liveLanguage) {
+                Picker(tr("Canlı TV ses dili"), selection: $liveLanguage) {
                     ForEach(AudioLanguage.liveChoices) { Text($0.name).tag($0) }
                 }
-                Picker("Canlı TV altyazı", selection: $liveSubtitle) {
+                Picker(tr("Canlı TV altyazı"), selection: $liveSubtitle) {
                     Text(AudioLanguage.last.name).tag("")
-                    Text("Kapalı").tag(LiveTracks.off)
+                    Text(tr("Kapalı")).tag(LiveTracks.off)
                     ForEach(AudioLanguage.languages) { Text($0.name).tag($0.rawValue) }
                 }
             } header: {
-                Text("Ses ve altyazı dili")
+                Text(tr("Ses ve altyazı dili"))
             } footer: {
-                Text("Seçilen dil yayında yoksa yayının kendi dili çalar. Dil, ses veya altyazının adından (TR, Türkçe, Dublaj, English) tahmin edilir. Otomatik, kanal açıkken Kalite, kaynak ve oynatıcı sayfasından son seçtiğin dili arar. KSPlayer canlı yayında altyazı göstermez. Bir dizide oynatıcıdan elle seçtiğin ses o dizi için hatırlanır, iPhone'un oynatıcısı dışında. Film ve dizi altyazısının dili Ayarlar'daki Altyazı sayfasındadır.")
+                Text(tr("Seçilen dil yayında yoksa yayının kendi dili çalar. Dil, ses veya altyazının adından (TR, Türkçe, Dublaj, English) tahmin edilir. Otomatik, kanal açıkken Kalite, kaynak ve oynatıcı sayfasından son seçtiğin dili arar. KSPlayer canlı yayında altyazı göstermez. Bir dizide oynatıcıdan elle seçtiğin ses o dizi için hatırlanır, iPhone'un oynatıcısı dışında. Film ve dizi altyazısının dili Ayarlar'daki Altyazı sayfasındadır."))
             }
             Section {
-                Toggle("Türler menüsünü göster", isOn: $showsGenres)
+                Toggle(tr("Türler menüsünü göster"), isOn: $showsGenres)
             } header: {
-                Text("Türler")
+                Text(tr("Türler"))
             } footer: {
-                Text("Film ve Dizi sayfalarındaki korku, komedi gibi türler. Kapalıyken yalnızca hesabının kendi kategorileri görünür.")
+                Text(tr("Film ve Dizi sayfalarındaki korku, komedi gibi türler. Kapalıyken yalnızca hesabının kendi kategorileri görünür."))
             }
             Section {
-                Toggle("Film bilgi barını göster", isOn: $showsPauseInfo)
+                Toggle(tr("Film bilgi barını göster"), isOn: $showsPauseInfo)
             } header: {
-                Text("Bilgi barı")
+                Text(tr("Bilgi barı"))
             } footer: {
-                Text("Durdurunca film, bölüm veya yayının bilgisi görüntünün üstünde çıkar.")
+                Text(tr("Durdurunca film, bölüm veya yayının bilgisi görüntünün üstünde çıkar."))
             }
             Section {
                 Stepper(value: $guideShift, in: -12...12) {
-                    LabeledContent("Yayın akışı saati", value: guideShift == 0 ? "Olduğu gibi" : guideShift.formatted(.number.sign(strategy: .always())) + " saat")
+                    LabeledContent(tr("Yayın akışı saati"), value: guideShift == 0 ? tr("Olduğu gibi") : tr("\(guideShift.formatted(.number.sign(strategy: .always()))) saat"))
                 }
             } footer: {
-                Text("Program saatleri kanalda yanlış görünüyorsa ileri veya geri al.")
+                Text(tr("Program saatleri kanalda yanlış görünüyorsa ileri veya geri al."))
             }
             CustomGuideSection()
             Section {
-                TextField("User-Agent (isteğe bağlı)", text: $userAgent)
+                TextField(tr("User-Agent (isteğe bağlı)"), text: $userAgent)
                     .autocorrectionDisabled()
                     .textInputAutocapitalization(.never)
             } footer: {
-                Text("Hesabını verenler özel bir User-Agent istediyse buraya yaz. Boşsa oynatıcının kendi adı gider. Yalnızca bir Xtream hesabı için gerekiyorsa hesabın kendi sayfasına yaz.")
+                Text(tr("Hesabını verenler özel bir User-Agent istediyse buraya yaz. Boşsa oynatıcının kendi adı gider. Yalnızca bir Xtream hesabı için gerekiyorsa hesabın kendi sayfasına yaz."))
             }
             Section {
-                Picker("Canlı TV açılışı", selection: $opening) {
+                Picker(tr("Canlı TV açılışı"), selection: $opening) {
                     ForEach(LiveOpening.allCases) { Text($0.name).tag($0) }
                 }
-                Toggle("Kanalı kendiliğinden başlat", isOn: $startsChannel)
+                Toggle(tr("Kanalı kendiliğinden başlat"), isOn: $startsChannel)
             } footer: {
-                Text("Açılış, uygulamayı bir sonraki açışında geçerli olur. Kendiliğinden başlatma açıkken Canlı'ya geçince son izlediğin kanal hemen oynar.")
+                Text(tr("Açılış, uygulamayı bir sonraki açışında geçerli olur. Kendiliğinden başlatma açıkken Canlı'ya geçince son izlediğin kanal hemen oynar."))
             }
             Section {
-                Toggle("Kanal ön izlemesi", isOn: $showsPreview)
-                Toggle("Film ve Dizi'de ön izleme", isOn: $previewsTitles)
-                Toggle("Radyoda çalan şarkılar", isOn: $showsSongs)
-                Toggle("Ön izlemelerin sesi", isOn: $previewsHaveSound)
+                Toggle(tr("Kanal ön izlemesi"), isOn: $showsPreview)
+                Toggle(tr("Film ve Dizi'de ön izleme"), isOn: $previewsTitles)
+                Toggle(tr("Radyoda çalan şarkılar"), isOn: $showsSongs)
+                Toggle(tr("Ön izlemelerin sesi"), isOn: $previewsHaveSound)
             } header: {
-                Text("Ön izleme")
+                Text(tr("Ön izleme"))
             } footer: {
-                Text("Kartlarda film, dizi ve ücretsiz kanallar oynar, radyolar sırayla gezilir. Mobil internet harcar ve hesabının bir bağlantısını kullanır. Kapalıyken kartlarda resim görünür. Kartlar sessiz gelir, sesi yanlarındaki hoparlörden de açabilirsin.")
+                Text(tr("Kartlarda film, dizi ve ücretsiz kanallar oynar, radyolar sırayla gezilir. Mobil internet harcar ve hesabının bir bağlantısını kullanır. Kapalıyken kartlarda resim görünür. Kartlar sessiz gelir, sesi yanlarındaki hoparlörden de açabilirsin."))
             }
             Section {
                 StabilityPicker().labelStyle(.titleOnly)
                 StartBufferPicker()
             } header: {
-                Text("Tampon")
+                Text(tr("Tampon"))
             } footer: {
-                Text("Kanal açılırken seçtiğin saniye kadar yayın biriktirilir. Yayın o kadar geriden gelir ama internet dalgalanınca daha az donar. İki ayar birbirine bağlıdır. Düşük gecikmede kanallar en hızlı açılır. Yayın takılıyorsa artır: kanal daha geç açılır, Yüksek'te 10, En yüksek'te 30 saniye kadar canlının gerisinden gelir ama daha az donar. Sonraki kanalda geçerli olur.")
+                Text(tr("Kanal açılırken seçtiğin saniye kadar yayın biriktirilir. Yayın o kadar geriden gelir ama internet dalgalanınca daha az donar. İki ayar birbirine bağlıdır. Düşük gecikmede kanallar en hızlı açılır. Yayın takılıyorsa artır: kanal daha geç açılır, Yüksek'te 10, En yüksek'te 30 saniye kadar canlının gerisinden gelir ama daha az donar. Sonraki kanalda geçerli olur."))
             }
             Section {
-                Toggle("Temiz kanal açılışı (Canlı TV)", isOn: $hidesFirstFrames)
+                Toggle(tr("Temiz kanal açılışı (Canlı TV)"), isOn: $hidesFirstFrames)
             } footer: {
-                Text("Açılıştaki bozuk görüntüyü gizler: ses hemen gelir, görüntü bir buçuk saniye sonra. AVPlayer dışındaki oynatıcılar içindir.")
+                Text(tr("Açılıştaki bozuk görüntüyü gizler: ses hemen gelir, görüntü bir buçuk saniye sonra. AVPlayer dışındaki oynatıcılar içindir."))
             }
             Section {
-                Picker("Canlı yayın akış formatı", selection: $format) {
+                Picker(tr("Canlı yayın akış formatı"), selection: $format) {
                     ForEach(LiveFormat.allCases) { Text($0.name).tag($0) }
                 }
             } footer: {
-                Text("Xtream canlı kanalları MPEG-TS (varsayılan, en hızlı açılış) ya da HLS olarak açılır. Seçtiğin açılmazsa öbürü denenir. AVPlayer her zaman HLS kullanır. M3U ve eklenti adresleri değişmez.")
+                Text(tr("Xtream canlı kanalları MPEG-TS (varsayılan, en hızlı açılış) ya da HLS olarak açılır. Seçtiğin açılmazsa öbürü denenir. AVPlayer her zaman HLS kullanır. M3U ve eklenti adresleri değişmez."))
             }
             Section {
-                Picker("Video kod çözücü", selection: $decoder) {
+                Picker(tr("Video kod çözücü"), selection: $decoder) {
                     ForEach(VideoDecoder.allCases) { Text($0.name).tag($0) }
                 }
-                Picker("Deinterlace filtresi", selection: $deinterlacing) {
+                Picker(tr("Deinterlace filtresi"), selection: $deinterlacing) {
                     ForEach(Deinterlacing.allCases) { Text($0.name).tag($0) }
                 }
             } footer: {
-                Text("Otomatik önce donanımı dener, açılmazsa yazılıma geçer. Donanım seçiliyse MDK ve mpv yazılıma geçmez. Görüntü bozuk veya yeşil geliyorsa Yazılım'ı dene, daha çok pil harcar. KSPlayer, MDK ve mpv içindir. Deinterlace, 1080i yayınlardaki taraklanmayı giderir (KSPlayer). Yadif ve Standart, yayın 1080i olduğunu bildirmese de çalışır. Yadif 25 kareyi akıcı 50 kareye çevirir ama daha çok pil harcar. İkisi de sonraki kanalda geçerli olur.")
+                Text(tr("Otomatik önce donanımı dener, açılmazsa yazılıma geçer. Donanım seçiliyse MDK ve mpv yazılıma geçmez. Görüntü bozuk veya yeşil geliyorsa Yazılım'ı dene, daha çok pil harcar. KSPlayer, MDK ve mpv içindir. Deinterlace, 1080i yayınlardaki taraklanmayı giderir (KSPlayer). Yadif ve Standart, yayın 1080i olduğunu bildirmese de çalışır. Yadif 25 kareyi akıcı 50 kareye çevirir ama daha çok pil harcar. İkisi de sonraki kanalda geçerli olur."))
             }
             Section {
                 NavigationLink { InfoBarStylePage() } label: {
-                    LabeledContent("Canlı TV bilgi barı", value: infoStyle.name)
+                    LabeledContent(tr("Canlı TV bilgi barı"), value: infoStyle.name)
                 }
-                Picker("EPG vurgu rengi", selection: $guideColor) {
+                Picker(tr("EPG vurgu rengi"), selection: $guideColor) {
                     ForEach(GuideColor.allCases) { Text($0.name).tag($0) }
                 }
             } header: {
-                Text("Arayüz")
+                Text(tr("Arayüz"))
             } footer: {
-                Text("Canlı kanalda adın, programın ve yayının ölçülerinin nasıl görüneceği. Görüntünün üstünde kısa süre görünür, dokununca geri gelir. Renk, programın ilerleme çizgisindedir.")
+                Text(tr("Canlı kanalda adın, programın ve yayının ölçülerinin nasıl görüneceği. Görüntünün üstünde kısa süre görünür, dokununca geri gelir. Renk, programın ilerleme çizgisindedir."))
             }
         }
-        .navigationTitle("Oynatma ve Canlı TV")
+        .navigationTitle(tr("Oynatma ve Canlı TV"))
         .navigationBarTitleDisplayMode(.inline)
     }
 }
@@ -289,11 +290,11 @@ struct RefreshPicker: View {
 
     var body: some View {
         Picker(title, selection: $hours) {
-            Text("Her açılışta").tag(0)
-            Text("Her saat").tag(1)
-            ForEach([2, 3, 4, 6, 8, 12], id: \.self) { Text("\($0) saatte bir").tag($0) }
-            Text("Günde bir").tag(24)
-            if allowsManual { Text("Elle").tag(LiveSettings.manualRefresh) }
+            Text(tr("Her açılışta")).tag(0)
+            Text(tr("Her saat")).tag(1)
+            ForEach([2, 3, 4, 6, 8, 12], id: \.self) { Text(tr("\($0) saatte bir")).tag($0) }
+            Text(tr("Günde bir")).tag(24)
+            if allowsManual { Text(tr("Elle")).tag(LiveSettings.manualRefresh) }
         }
     }
 }
@@ -307,8 +308,8 @@ struct UpdateSection: View {
 
     var body: some View {
         Section {
-            RefreshPicker(title: "Listeleri yenile", hours: $hours, allowsManual: true)
-            RefreshPicker(title: "Yayın akışını (EPG) yenile", hours: $guideHours)
+            RefreshPicker(title: tr("Listeleri yenile"), hours: $hours, allowsManual: true)
+            RefreshPicker(title: tr("Yayın akışını (EPG) yenile"), hours: $guideHours)
             Button {
                 isUpdating = true
                 Task {
@@ -318,25 +319,25 @@ struct UpdateSection: View {
                 }
             } label: {
                 HStack {
-                    Text("Şimdi güncelle")
+                    Text(tr("Şimdi güncelle"))
                     Spacer()
                     if isUpdating { ProgressView() }
                 }
             }
             .disabled(isUpdating || model.sources.isEmpty)
             if let date = model.lastRefresh {
-                LabeledContent("Son güncelleme", value: date.formatted(date: .omitted, time: .shortened))
+                LabeledContent(tr("Son güncelleme"), value: date.formatted(date: .omitted, time: .shortened))
             }
             if let date = model.lastGuideRefresh {
-                LabeledContent("Son EPG güncellemesi", value: date.formatted(date: .omitted, time: .shortened))
+                LabeledContent(tr("Son EPG güncellemesi"), value: date.formatted(date: .omitted, time: .shortened))
             }
             ForEach(model.allFailureMessages, id: \.self) { message in
                 Label(message, systemImage: "exclamationmark.triangle").font(.footnote)
             }
         } header: {
-            Text("Güncelleme")
+            Text(tr("Güncelleme"))
         } footer: {
-            Text("Her açılışta seçeneği, arkadan öne her gelişinde de yeniler. Elle seçersen listeler yalnızca Şimdi güncelle'ye basınca ya da listeyi aşağı çekince yenilenir. Yayın akışı kanal açılınca alınır ve seçtiğin süre boyunca saklanır. Şimdi güncelle ikisini de yeniler.")
+            Text(tr("Her açılışta seçeneği, arkadan öne her gelişinde de yeniler. Elle seçersen listeler yalnızca Şimdi güncelle'ye basınca ya da listeyi aşağı çekince yenilenir. Yayın akışı kanal açılınca alınır ve seçtiğin süre boyunca saklanır. Şimdi güncelle ikisini de yeniler."))
         }
     }
 }

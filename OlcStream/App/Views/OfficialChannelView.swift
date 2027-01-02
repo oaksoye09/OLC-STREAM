@@ -27,7 +27,7 @@ struct OfficialChannel: Identifiable, Hashable, Decodable {
     var films: WebVideoList? {
         var known = Set<String>()
         let films = FreeFilms.groups.flatMap(\.films).filter { $0.owner == owner && known.insert($0.id).inserted }
-        return films.isEmpty ? nil : WebVideoList(title: "Filmler", videos: films.map(\.video))
+        return films.isEmpty ? nil : WebVideoList(title: tr("Filmler"), videos: films.map(\.video))
     }
 }
 
@@ -41,7 +41,7 @@ struct OfficialChannelView: View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 28) {
                 if films != nil || recent != nil || !channel.lists.isEmpty {
-                    RowGroup(title: "Videolar") {
+                    RowGroup(title: tr("Videolar")) {
                         if let films { VideoListRow(list: films) }
                         if let recent { VideoListRow(list: recent) }
                         ForEach(channel.lists) { VideoListRow(list: $0) }
@@ -53,8 +53,8 @@ struct OfficialChannelView: View {
                     ProgressView().frame(maxWidth: .infinity)
                 } else if films == nil, channel.lists.isEmpty {
                     ContentUnavailableView(
-                        "Videolar alınamadı", systemImage: "wifi.slash",
-                        description: Text("İnternet bağlantını kontrol edip yeniden dene."))
+                        tr("Videolar alınamadı"), systemImage: "wifi.slash",
+                        description: Text(tr("İnternet bağlantını kontrol edip yeniden dene.")))
                 }
             }
             .padding(.vertical)
@@ -70,7 +70,7 @@ struct OfficialChannelView: View {
     private func load() async {
         let found = try? await FilmFeed(http: URLSessionFetcher()).videos(ofChannel: channel.channel)
         if let found, !found.isEmpty {
-            recent = WebVideoList(title: "Yeni videolar", videos: found.map { WebVideo(id: $0.id, name: $0.title) })
+            recent = WebVideoList(title: tr("Yeni videolar"), videos: found.map { WebVideo(id: $0.id, name: $0.title) })
         }
         isLoading = false
     }

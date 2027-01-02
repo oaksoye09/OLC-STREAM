@@ -39,7 +39,7 @@ struct TitlePage<Poster: View, Actions: View, Sources: View, Extra: View>: View 
                     actions
                     if let info, let trailer = info.trailer {
                         NavigationLink(value: trailer) {
-                            Label("Fragman", systemImage: "play.rectangle").frame(maxWidth: .infinity)
+                            Label(tr("Fragman"), systemImage: "play.rectangle").frame(maxWidth: .infinity)
                         }
                         .glassButton()
                         .controlSize(.large)
@@ -47,14 +47,14 @@ struct TitlePage<Poster: View, Actions: View, Sources: View, Extra: View>: View 
                 }
                 .padding(.horizontal)
                 // Hesabın konusu Türkçe olabilir, bu yüzden önce o gösterilir.
-                if let text = plot ?? turkishPlot ?? info?.plot { paragraph("Konu", text) }
+                if let text = plot ?? turkishPlot ?? info?.plot { paragraph(tr("Konu"), text) }
                 if !credits.isEmpty { creditBox }
                 if !castNames.isEmpty { CastRow(names: castNames) }
                 sources
                     .padding(.horizontal)
                 extra
                 if let page = info?.page {
-                    Link("IMDb sayfası", destination: page).font(.footnote).padding(.horizontal)
+                    Link(tr("IMDb sayfası"), destination: page).font(.footnote).padding(.horizontal)
                 }
             }
             .padding(.bottom, 32)
@@ -73,13 +73,13 @@ struct TitlePage<Poster: View, Actions: View, Sources: View, Extra: View>: View 
 
     private var factLine: String {
         guard let info else { return facts.joined(separator: " · ") }
-        let genres = info.genres.prefix(3).map(\.rawValue).joined(separator: ", ")
+        let genres = info.genres.prefix(3).map(\.shownValue).joined(separator: ", ")
         return [info.year.map(String.init), runtime, genres.isEmpty ? nil : genres]
             .compactMap { $0 }.joined(separator: " · ")
     }
 
     /// Kaynak süreyi İngilizce yazar ("119 min").
-    private var runtime: String? { info?.runtime?.replacingOccurrences(of: "min", with: "dk") }
+    private var runtime: String? { info?.runtime?.replacingOccurrences(of: "min", with: tr("dk")) }
 
     /// Hesabın listesi genellikle daha uzundur.
     private var castNames: [String] {
@@ -97,11 +97,11 @@ struct TitlePage<Poster: View, Actions: View, Sources: View, Extra: View>: View 
 
     private var credits: [(label: String, value: String)] {
         let directors = info?.directors?.joined(separator: ", ") ?? names(in: director).joined(separator: ", ")
-        let genres = info?.genres.map(\.rawValue).joined(separator: ", ") ?? ""
+        let genres = info?.genres.map(\.shownValue).joined(separator: ", ") ?? ""
         let rating = info?.rating.map { "\($0.formatted(.number.precision(.fractionLength(1)))) / 10" } ?? ""
         return [
-            ("Tür", genres), ("IMDb puanı", rating), ("Yönetmen", directors),
-            ("Yapım yılı", info?.year.map(String.init) ?? ""), ("Süre", runtime ?? ""),
+            (tr("Tür"), genres), (tr("IMDb puanı"), rating), (tr("Yönetmen"), directors),
+            (tr("Yapım yılı"), info?.year.map(String.init) ?? ""), (tr("Süre"), runtime ?? ""),
         ].filter { !$0.1.isEmpty }
     }
 
@@ -175,8 +175,8 @@ struct RatingLabel: View {
 extension TitleInfo {
     var trailer: WatchRequest? {
         guard let trailerID else { return nil }
-        let video = WebVideo(id: trailerID, name: "Fragman: \(name)")
-        return WatchRequest(video: video, list: WebVideoList(title: "Fragman", videos: [video]))
+        let video = WebVideo(id: trailerID, name: tr("Fragman: \(name)"))
+        return WatchRequest(video: video, list: WebVideoList(title: tr("Fragman"), videos: [video]))
     }
 }
 
@@ -244,14 +244,14 @@ struct TitleView: View {
         } actions: {
             if let matches {
                 if matches.isEmpty {
-                    Text("Hesaplarında bu adla bulunamadı. Listelerde başka bir adla kayıtlı olabilir.")
+                    Text(tr("Hesaplarında bu adla bulunamadı. Listelerde başka bir adla kayıtlı olabilir."))
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                     let isWaiting = notifier.isWaiting(for: info ?? title)
                     Button {
                         Task { await notifier.toggleWish(info ?? title) }
                     } label: {
-                        Label(isWaiting ? "Gelince haber verilecek" : "Gelince haber ver", systemImage: isWaiting ? "bell.fill" : "bell")
+                        Label(isWaiting ? tr("Gelince haber verilecek") : tr("Gelince haber ver"), systemImage: isWaiting ? "bell.fill" : "bell")
                             .frame(maxWidth: .infinity)
                     }
                     .glassButton()
@@ -260,7 +260,7 @@ struct TitleView: View {
                     ForEach(matches.prefix(8)) { item in
                         NavigationLink(value: item) {
                             VStack {
-                                Label(title.kind == .series ? "Bölümler" : "İzle", systemImage: "play.fill").font(.headline)
+                                Label(title.kind == .series ? tr("Bölümler") : tr("İzle"), systemImage: "play.fill").font(.headline)
                                 Text(source(of: item)).font(.caption).lineLimit(1)
                             }
                             .frame(maxWidth: .infinity)
@@ -270,7 +270,7 @@ struct TitleView: View {
                     }
                 }
             } else {
-                ProgressView("Hesaplarında aranıyor").frame(maxWidth: .infinity)
+                ProgressView(tr("Hesaplarında aranıyor")).frame(maxWidth: .infinity)
             }
         } sources: {
             EmptyView()

@@ -36,21 +36,21 @@ struct TrafficCameraList: View {
             }
         }
         .listStyle(.insetGrouped)
-        .topSearch(text: $query, prompt: "Semt veya yol ara")
+        .topSearch(text: $query, prompt: tr("Semt veya yol ara"))
         .overlay {
             if let failure {
                 ContentUnavailableView {
-                    Label("Kameralar alınamadı", systemImage: "wifi.exclamationmark")
+                    Label(tr("Kameralar alınamadı"), systemImage: "wifi.exclamationmark")
                 } description: {
                     Text(failure)
                 } actions: {
-                    Button("Yeniden dene") { self.failure = nil }.mainButton()
+                    Button(tr("Yeniden dene")) { self.failure = nil }.mainButton()
                 }
             } else if cameras == nil {
-                ProgressView("Yükleniyor")
+                ProgressView(tr("Yükleniyor"))
             } else if shown.isEmpty {
                 if query.isEmpty {
-                    ContentUnavailableView("Şu an açık kamera yok", systemImage: "video.slash")
+                    ContentUnavailableView(tr("Şu an açık kamera yok"), systemImage: "video.slash")
                 } else {
                     ContentUnavailableView.search(text: query)
                 }
@@ -66,7 +66,7 @@ struct TrafficCameraList: View {
                 if !Task.isCancelled, cameras == nil { failure = error.userMessage }
             }
         }
-        .navigationTitle(region.rawValue)
+        .navigationTitle(region.shownValue)
         .navigationBarTitleDisplayMode(.inline)
     }
 
@@ -101,12 +101,12 @@ struct CameraPhoto: View {
             if let photo {
                 Image(uiImage: photo).resizable().scaledToFit()
             } else if hasFailed {
-                ContentUnavailableView("Görüntü alınamadı", systemImage: "wifi.exclamationmark")
+                ContentUnavailableView(tr("Görüntü alınamadı"), systemImage: "wifi.exclamationmark")
             } else {
-                ProgressView("Yükleniyor")
+                ProgressView(tr("Yükleniyor"))
             }
             if let loadedAt {
-                Text("Son alınan: \(loadedAt, format: .dateTime.hour().minute().second())")
+                Text(tr("Son alınan: \(loadedAt, format: .dateTime.hour().minute().second())"))
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }

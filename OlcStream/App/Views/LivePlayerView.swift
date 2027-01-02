@@ -439,7 +439,7 @@ struct LivePlayerView: View {
     }
 
     private var sourcePicker: some View {
-        Button("Kalite, kaynak ve oynatıcı", systemImage: "antenna.radiowaves.left.and.right") { showsSettings = true }
+        Button(tr("Kalite, kaynak ve oynatıcı"), systemImage: "antenna.radiowaves.left.and.right") { showsSettings = true }
     }
 
     /// Ayrı sayfadır, görüntünün üstündeki düğmeler gizlenince kapanmaz.
@@ -451,9 +451,9 @@ struct LivePlayerView: View {
                     Section {
                         NavigationLink { sourceList } label: {
                             LabeledContent {
-                                Text(isAutomatic ? "Otomatik" : model.sourceName(of: stream) ?? stream.name).lineLimit(1)
+                                Text(isAutomatic ? tr("Otomatik") : model.sourceName(of: stream) ?? stream.name).lineLimit(1)
                             } label: {
-                                Label("Kalite ve kaynak", systemImage: "antenna.radiowaves.left.and.right")
+                                Label(tr("Kalite ve kaynak"), systemImage: "antenna.radiowaves.left.and.right")
                             }
                         }
                     }
@@ -478,9 +478,9 @@ struct LivePlayerView: View {
                 }
                 reminders
             }
-            .navigationTitle("Ayarlar")
+            .navigationTitle(tr("Ayarlar"))
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { Button("Bitti") { showsSettings = false } }
+            .toolbar { Button(tr("Bitti")) { showsSettings = false } }
         }
         .presentationDetents([.medium, .large])
     }
@@ -508,7 +508,7 @@ struct LivePlayerView: View {
             NavigationStack {
                 quickContent(setting)
                     .navigationBarTitleDisplayMode(.inline)
-                    .toolbar { Button("Bitti") { quick = nil } }
+                    .toolbar { Button(tr("Bitti")) { quick = nil } }
             }
             .presentationDetents([.medium, .large])
         }
@@ -518,25 +518,25 @@ struct LivePlayerView: View {
     private func quickContent(_ setting: QuickSetting) -> some View {
         switch setting {
         case .engine:
-            List { EnginePicker().pickerStyle(.inline).labelsHidden() }.navigationTitle("Oynatıcı")
+            List { EnginePicker().pickerStyle(.inline).labelsHidden() }.navigationTitle(tr("Oynatıcı"))
         case .source:
             sourceList
         case .channels:
-            ChannelList(channels: channels, current: channel, select: play).navigationTitle(categoryName ?? "Kanallar")
+            ChannelList(channels: channels, current: channel, select: play).navigationTitle(categoryName ?? tr("Kanallar"))
         case .programmes:
             List { reminders }
                 .overlay {
                     if !programmes.contains(where: { $0.start > .now }) {
-                        ContentUnavailableView("Sıradaki program bilinmiyor", systemImage: "calendar")
+                        ContentUnavailableView(tr("Sıradaki program bilinmiyor"), systemImage: "calendar")
                     }
                 }
-                .navigationTitle("Yayın akışı")
+                .navigationTitle(tr("Yayın akışı"))
         case .video:
-            DecoderPickers().navigationTitle("Video")
+            DecoderPickers().navigationTitle(tr("Video"))
         case .audio:
-            List { trackPickers }.navigationTitle("Ses ve altyazı")
+            List { trackPickers }.navigationTitle(tr("Ses ve altyazı"))
         case .stability:
-            List { StabilityPicker().pickerStyle(.inline).labelsHidden() }.navigationTitle("Oynatma kararlılığı")
+            List { StabilityPicker().pickerStyle(.inline).labelsHidden() }.navigationTitle(tr("Oynatma kararlılığı"))
         case .enhancement, .weather:
             EmptyView()
         }
@@ -548,27 +548,27 @@ struct LivePlayerView: View {
         let subtitles = playback.subtitles
         return Section {
             if audio.count > 1 {
-                Picker("Ses", selection: Binding(
+                Picker(tr("Ses"), selection: Binding(
                     get: { audio.first(where: \.isSelected)?.id ?? "" }, set: { playback.chooseAudio($0) })
                 ) {
-                    if !audio.contains(where: \.isSelected) { Text("Seçilmedi").tag("") }
+                    if !audio.contains(where: \.isSelected) { Text(tr("Seçilmedi")).tag("") }
                     ForEach(audio) { Text($0.name).tag($0.id) }
                 }
             } else {
-                LabeledContent("Ses", value: "Tek ses")
+                LabeledContent(tr("Ses"), value: tr("Tek ses"))
             }
             if subtitles.isEmpty {
-                LabeledContent("Altyazı", value: "Yok")
+                LabeledContent(tr("Altyazı"), value: tr("Yok"))
             } else {
-                Picker("Altyazı", selection: Binding(
+                Picker(tr("Altyazı"), selection: Binding(
                     get: { subtitles.first(where: \.isSelected)?.id ?? "" }, set: { playback.chooseSubtitle($0.isEmpty ? nil : $0) })
                 ) {
-                    Text("Kapalı").tag("")
+                    Text(tr("Kapalı")).tag("")
                     ForEach(subtitles) { Text($0.name).tag($0.id) }
                 }
             }
         } footer: {
-            if audio.count > 1 || !subtitles.isEmpty { Text("Seçtiğin dil sonraki kanallarda da aranır.") }
+            if audio.count > 1 || !subtitles.isEmpty { Text(tr("Seçtiğin dil sonraki kanallarda da aranır.")) }
         }
     }
 
@@ -576,7 +576,7 @@ struct LivePlayerView: View {
     private var reminders: some View {
         let upcoming = programmes.filter { $0.start > .now }
         if !upcoming.isEmpty {
-            Section("Başlayınca hatırlat") {
+            Section(tr("Başlayınca hatırlat")) {
                 ForEach(upcoming, id: \.self) { programme in
                     Toggle(
                         "\(programme.start.formatted(date: .omitted, time: .shortened)) \(programme.title)",
@@ -593,7 +593,7 @@ struct LivePlayerView: View {
         let variants = model.variants(of: channel)
         let names = self.names(of: variants)
         return List {
-            sourceRow("Otomatik (en iyi çalışan)", isChosen: isAutomatic) { choose(nil, among: variants) }
+            sourceRow(tr("Otomatik (en iyi çalışan)"), isChosen: isAutomatic) { choose(nil, among: variants) }
             ForEach(variants.indices, id: \.self) { index in
                 let variant = variants[index]
                 let isPlaying = variant.id == stream.id
@@ -603,7 +603,7 @@ struct LivePlayerView: View {
                 }
             }
         }
-        .navigationTitle("Kalite ve kaynak")
+        .navigationTitle(tr("Kalite ve kaynak"))
         .navigationBarTitleDisplayMode(.inline)
     }
 
@@ -614,7 +614,7 @@ struct LivePlayerView: View {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(name)
-                    if isPlaying { Text("Şu an oynayan").font(.footnote).foregroundStyle(.secondary) }
+                    if isPlaying { Text(tr("Şu an oynayan")).font(.footnote).foregroundStyle(.secondary) }
                 }
                 Spacer()
                 if isChosen { Image(systemName: "checkmark").foregroundStyle(.tint) }
@@ -666,14 +666,14 @@ struct LivePlayerView: View {
     private var nextChannelButton: some View {
         if channels.count > 1 {
             HStack(spacing: 12) {
-                Button("Burada kal") {
+                Button(tr("Burada kal")) {
                     skips = Self.maximumSkips
                     isOffAir = false
                 }
                 .padding(.horizontal, 14)
                 .frame(minHeight: 44)
                 .glass(in: .capsule, isInteractive: true)
-                Button("Sonraki kanal", systemImage: "forward.end.fill") {
+                Button(tr("Sonraki kanal"), systemImage: "forward.end.fill") {
                     skips = 0
                     stepToOnAir()
                 }
@@ -728,7 +728,7 @@ struct LivePlayerView: View {
         .overlay {
             if isOffAir {
                 VStack(spacing: 8) {
-                    Text(canSkip ? "Yayın yok, sonraki kanala geçiliyor" : "Hiçbir hesapta yayın yok").font(.subheadline).foregroundStyle(.white).shadow(radius: 4)
+                    Text(canSkip ? tr("Yayın yok, sonraki kanala geçiliyor") : tr("Hiçbir hesapta yayın yok")).font(.subheadline).foregroundStyle(.white).shadow(radius: 4)
                     nextChannelButton
                 }
             }
@@ -765,7 +765,7 @@ struct LivePlayerView: View {
     @ViewBuilder
     private var status: some View {
         if isMissing {
-            message("Kanal bulunamadı. Listeden kaldırılmış olabilir.")
+            message(tr("Kanal bulunamadı. Listeden kaldırılmış olabilir."))
         } else {
             switch playback.phase {
             // Dikeyde orta bilgi çubuğunundur, dönen simge üst köşeye geçer.
@@ -796,7 +796,7 @@ struct LivePlayerView: View {
             HStack(alignment: .bottom) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(programme?.title ?? channel.shownName).font(.headline)
-                    if let programme { Text("\(channel.shownName), \(programme.minutesLeft) dk kaldı").font(.caption) }
+                    if let programme { Text(tr("\(channel.shownName), \(programme.minutesLeft) dk kaldı")).font(.caption) }
                 }
                 .lineLimit(1)
                 .shadow(color: .black, radius: 4)
@@ -843,13 +843,13 @@ struct LivePlayerView: View {
         guard enhancement.isOn, playback.embedded != nil || !playback.player.isExternalPlaybackActive else { return nil }
         let limits = enhancementLimits
         let looks = [
-            enhancement.color != .off && limits.color == nil ? "Renk" : nil,
-            enhancement.sharpens && limits.sharpness == nil ? "Netlik" : nil,
+            enhancement.color != .off && limits.color == nil ? tr("Renk") : nil,
+            enhancement.sharpens && limits.sharpness == nil ? tr("Netlik") : nil,
         ].compactMap { $0 }.joined(separator: " & ")
         let boost = BoostStatus.shared
         let parts = [
             looks.isEmpty ? nil : looks, boost.height.map { "\($0)p" },
-            boost.isSmooth ? (boost.rate ?? facts.knownRate).map { "\($0) → \($0 * 2) FPS" } : nil,
+            boost.isSmooth ? (boost.rate ?? facts.knownRate).map { tr("\($0) → \($0 * 2) FPS") } : nil,
         ].compactMap { $0 }
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
@@ -904,28 +904,28 @@ struct LivePlayerView: View {
                         .font(.footnote.weight(.semibold))
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)
-                        .accessibilityLabel("Oynatıcı: \(PlayerEngine.inUse(playback.embedded).shortName)")
+                        .accessibilityLabel(tr("Oynatıcı: \(PlayerEngine.inUse(playback.embedded).shortName)"))
                         .frame(minHeight: 44)
                         .opens(.engine, pick)
                 }
                 Spacer(minLength: 4)
                 HStack(spacing: 8) {
                     if !(isFullscreen && isUpright) { channelControls }
-                    control("Televizyona gönder", "tv.badge.wifi") { choosesTV = true }
+                    control(tr("Televizyona gönder"), "tv.badge.wifi") { choosesTV = true }
                     if pictureInPicture.isSupported, playback.embedded == nil {
-                        control("Küçük pencere", "pip.enter") { pictureInPicture.toggle() }
+                        control(tr("Küçük pencere"), "pip.enter") { pictureInPicture.toggle() }
                     }
                     if let embedded = playback.embedded, embedded.offersFloating {
-                        control("Küçük pencere", "pip.enter") { playback.toggleFloating() }
+                        control(tr("Küçük pencere"), "pip.enter") { playback.toggleFloating() }
                     }
                     if isFullscreen {
-                        control("Kanallar", "list.bullet") {
+                        control(tr("Kanallar"), "list.bullet") {
                             revealControls()
                             withAnimation { showsChannelPanel = true }
                         }
                     }
                     control(
-                        isFullscreen ? "Tam ekrandan çık" : "Tam ekran",
+                        isFullscreen ? tr("Tam ekrandan çık") : tr("Tam ekran"),
                         isFullscreen ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right"
                     ) {
                         showsChannelPanel = false
@@ -938,7 +938,7 @@ struct LivePlayerView: View {
                         withTransaction(instantly) { screen.fillsPortrait = !isLeaving }
                     }
                     if isUpright {
-                        control("Yan çevir", "rotate.right") {
+                        control(tr("Yan çevir"), "rotate.right") {
                             screen.fillsPortrait = false
                             Self.rotate(to: .landscape)
                         }
@@ -966,21 +966,21 @@ struct LivePlayerView: View {
     /// Durdur, tam ekranda yanında önceki ve sonraki kanal. Liste altındayken kanal oradan seçilir.
     @ViewBuilder
     private var channelControls: some View {
-        if isFullscreen, channels.count > 1 { control("Önceki kanal", "backward.end.fill") { step(-1) } }
+        if isFullscreen, channels.count > 1 { control(tr("Önceki kanal"), "backward.end.fill") { step(-1) } }
         control(
-            playback.phase == .playing ? "Duraklat" : "Oynat",
+            playback.phase == .playing ? tr("Duraklat") : tr("Oynat"),
             playback.phase == .playing ? "pause.fill" : "play.fill"
         ) {
             revealControls()
             playback.togglePause()
         }
-        if isFullscreen, channels.count > 1 { control("Sonraki kanal", "forward.end.fill") { step(1) } }
+        if isFullscreen, channels.count > 1 { control(tr("Sonraki kanal"), "forward.end.fill") { step(1) } }
     }
 
     /// Yalnızca yayının sesini kapatır, telefonun sesi değişmez. Kanal değişince de kapalı kalır.
     private var soundButton: some View {
         Button(
-            playback.isMuted ? "Sesi aç" : "Sesi kapat",
+            playback.isMuted ? tr("Sesi aç") : tr("Sesi kapat"),
             systemImage: playback.isMuted ? "speaker.slash.fill" : "speaker.wave.2.fill"
         ) {
             revealControls()
@@ -1069,7 +1069,7 @@ private struct ChannelList: View {
                         if isCurrent {
                             Image(systemName: "play.circle.fill")
                                 .foregroundStyle(.secondary)
-                                .accessibilityLabel("Açık kanal")
+                                .accessibilityLabel(tr("Açık kanal"))
                         }
                     }
                     .contentShape(.rect)

@@ -1,3 +1,4 @@
+import StreamCore
 import SwiftUI
 import WidgetKit
 
@@ -7,8 +8,8 @@ struct ShortcutsWidget: Widget {
         StaticConfiguration(kind: "kisayollar", provider: ShortcutsProvider()) { _ in
             ShortcutsView().containerBackground(Color(.secondarySystemBackground), for: .widget)
         }
-        .configurationDisplayName("Kısayollar")
-        .description("Canlı TV, filmler, diziler ve radyo tek dokunuşta.")
+        .configurationDisplayName(tr("Kısayollar"))
+        .description(tr("Canlı TV, filmler, diziler ve radyo tek dokunuşta."))
         .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
     }
 }
@@ -35,8 +36,8 @@ private struct ShortcutsView: View {
     @Environment(\.widgetFamily) private var family
     /// Adresler uygulamadaki `HomeScreenAction` değerleridir.
     private static let rows = [
-        [("devamEt", "Devam et", "play.circle"), ("yeniEklenenler", "Yeni", "sparkles"), ("canli", "Canlı TV", "tv")],
-        [("filmler", "Filmler", "film"), ("diziler", "Diziler", "rectangle.stack"), ("radyo", "Radyo", "radio")],
+        [("devamEt", tr("Devam et"), "play.circle"), ("yeniEklenenler", tr("Yeni"), "sparkles"), ("canli", tr("Canlı TV"), "tv")],
+        [("filmler", tr("Filmler"), "film"), ("diziler", tr("Diziler"), "rectangle.stack"), ("radyo", tr("Radyo"), "radio")],
     ]
 
     var body: some View {
@@ -44,7 +45,7 @@ private struct ShortcutsView: View {
         if family == .systemSmall {
             VStack(spacing: 8) {
                 Image(systemName: "tv").font(.largeTitle).foregroundStyle(.tint)
-                Text("Canlı TV").font(.headline)
+                Text(tr("Canlı TV")).font(.headline)
             }
             .widgetURL(URL(string: "olcstream://sayfa/canli"))
         } else {

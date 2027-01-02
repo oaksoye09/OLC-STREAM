@@ -12,12 +12,12 @@ enum LockSection: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .home: "Ana sayfa"
-        case .live: "Canlı"
-        case .movie: "Film"
-        case .series: "Dizi"
-        case .radio: "Radyo"
-        case .discover: "Keşfet (kanallar)"
+        case .home: tr("Ana sayfa")
+        case .live: tr("Canlı")
+        case .movie: tr("Film")
+        case .series: tr("Dizi")
+        case .radio: tr("Radyo")
+        case .discover: tr("Keşfet (kanallar)")
         }
     }
 }

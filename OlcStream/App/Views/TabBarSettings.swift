@@ -1,3 +1,4 @@
+import StreamCore
 import SwiftUI
 
 /// Alttaki sekmeleri sıralama, gösterme ve gizleme.
@@ -15,22 +16,22 @@ struct TabBarSettings: View {
                         saved = MainTab.save(tabs)
                     }
             } header: {
-                Text("Çubukta")
+                Text(tr("Çubukta"))
             } footer: {
-                Text("Sağdaki çizgilerden tutup sırala. Çubuğa en çok \(MainTab.limit) sekme sığar. Ana sayfa gizlenemez, Ayarlar oradan açılır.")
+                Text(tr("Sağdaki çizgilerden tutup sırala. Çubuğa en çok \(MainTab.limit) sekme sığar. Ana sayfa gizlenemez, Ayarlar oradan açılır."))
             }
             let hidden = MainTab.allCases.filter { !shown.contains($0) }
             if !hidden.isEmpty {
-                Section("Gizli") {
+                Section(tr("Gizli")) {
                     ForEach(hidden) { tab in row(tab, shown: shown) }
                 }
             }
             Section {
-                Button("İlk haline dön") { saved = "" }.disabled(shown == MainTab.standard)
+                Button(tr("İlk haline dön")) { saved = "" }.disabled(shown == MainTab.standard)
             }
         }
         .environment(\.editMode, .constant(.active))
-        .navigationTitle("Sekme çubuğu")
+        .navigationTitle(tr("Sekme çubuğu"))
         .navigationBarTitleDisplayMode(.inline)
     }
 

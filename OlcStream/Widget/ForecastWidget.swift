@@ -11,8 +11,8 @@ struct ForecastWidget: Widget {
                 .modifier(WeatherSky(weather: entry.weather, sun: entry.sun, background: entry.background))
                 .widgetURL(URL(string: "olcstream://sayfa/hava"))
         }
-        .configurationDisplayName("Saatlik ve günlük tahmin")
-        .description("Üstündeki iki düğmeyle saatlik ve günlük tahmin arasında geçilir. Orta boyda, yağış yaklaşınca grafiği de görünür. Kilit ekranında saatlik mi günlük mü olacağını ayarından seçersin.")
+        .configurationDisplayName(tr("Saatlik ve günlük tahmin"))
+        .description(tr("Üstündeki iki düğmeyle saatlik ve günlük tahmin arasında geçilir. Orta boyda, yağış yaklaşınca grafiği de görünür. Kilit ekranında saatlik mi günlük mü olacağını ayarından seçersin."))
         .supportedFamilies([.systemSmall, .systemMedium, .accessoryRectangular])
     }
 }

@@ -74,7 +74,7 @@ final class Notifier {
             case .sixHours: 360
             }
         }
-        var title: String { minutes < 60 ? "\(Int(minutes)) dakika önce" : "\(Int(minutes / 60)) saat önce" }
+        var title: String { minutes < 60 ? tr("\(Int(minutes)) dakika önce") : tr("\(Int(minutes / 60)) saat önce") }
     }
 
     var rainLead: RainLead {
@@ -307,7 +307,7 @@ final class Notifier {
         // İki dakika önce haber verir, program daha yakınsa hemen.
         let delay = max(1, programme.start.timeIntervalSinceNow - 120)
         await send(
-            id: id, title: programme.title, body: "\(channel.name) kanalında başlıyor.", item: channel,
+            id: id, title: programme.title, body: tr("\(channel.name) kanalında başlıyor."), item: channel,
             trigger: UNTimeIntervalNotificationTrigger(timeInterval: delay, repeats: false))
         reminders.insert(id)
     }
@@ -409,8 +409,8 @@ final class Notifier {
         let new = await Self.newContent(in: catalog, wishes: wishes, genres: genres, after: last)
         for arrival in new.arrivals {
             await send(
-                id: "geldi-\(arrival.title.id)", title: "\(arrival.title.name) geldi",
-                body: "Beklediğin \(kind == .movie ? "film" : "dizi") artık hesabında. Açmak için dokun.",
+                id: "geldi-\(arrival.title.id)", title: tr("\(arrival.title.name) geldi"),
+                body: tr("Beklediğin \(kind == .movie ? tr("film") : tr("dizi")) artık hesabında. Açmak için dokun."),
                 item: arrival.item)
         }
         if !new.arrivals.isEmpty {
@@ -428,7 +428,7 @@ final class Notifier {
             let names = addition.items.prefix(3).map(\.name).joined(separator: ", ")
             await send(
                 id: "yeni-\(kind.rawValue)-\(addition.genre.rawValue)",
-                title: "\(addition.genre.rawValue): \(addition.items.count) yeni \(kind == .movie ? "film" : "dizi")",
+                title: tr("\(addition.genre.shownValue): \(addition.items.count) yeni \(kind == .movie ? tr("film") : tr("dizi"))"),
                 body: names, item: addition.items[0])
         }
         if new.newestDate > 0 { defaults.set(new.newestDate, forKey: key) }
@@ -440,7 +440,7 @@ final class Notifier {
         let liked = Set(favorites.map(\.id))
         let ordered = films.filter { liked.contains($0.id) } + films.filter { !liked.contains($0.id) }
         await send(
-            id: "yeni-filmler", title: films.count == 1 ? "Yeni film eklendi" : "\(films.count) yeni film eklendi",
+            id: "yeni-filmler", title: films.count == 1 ? tr("Yeni film eklendi") : tr("\(films.count) yeni film eklendi"),
             body: ordered.prefix(3).map(\.name).joined(separator: ", "), item: ordered[0])
     }
 
@@ -481,7 +481,7 @@ final class Notifier {
         // iOS uygulama başına en çok 64 bekleyen bildirim tutar.
         for episode in planned.prefix(40) {
             await send(
-                id: episode.id, title: episode.series.name, body: "Yeni bölüm bugün yayınlanıyor: \(episode.text)",
+                id: episode.id, title: episode.series.name, body: tr("Yeni bölüm bugün yayınlanıyor: \(episode.text)"),
                 item: episode.series,
                 trigger: UNCalendarNotificationTrigger(dateMatching: episode.date, repeats: false))
         }
@@ -509,8 +509,8 @@ final class Notifier {
             if dates.isEmpty, !wasAlerted { dates = [now.addingTimeInterval(1)] }
             for date in dates {
                 let content = UNMutableNotificationContent()
-                content.title = spell.isSnow ? "Kar yaklaşıyor" : "Yağmur yaklaşıyor"
-                content.body = "Saat \(spell.start.formatted(date: .omitted, time: .shortened)) civarında \(spell.isSnow ? "kar" : "yağmur") bekleniyor. Olasılık %\(spell.chance)."
+                content.title = spell.isSnow ? tr("Kar yaklaşıyor") : tr("Yağmur yaklaşıyor")
+                content.body = tr("Saat \(spell.start.formatted(date: .omitted, time: .shortened)) civarında \(spell.isSnow ? tr("kar") : tr("yağmur")) bekleniyor. Olasılık %\(spell.chance).")
                 // Gece uyandırmaz, sessizce görünür.
                 content.sound = (7..<23).contains(Calendar.current.component(.hour, from: date)) ? .default : nil
                 try? await center.add(
@@ -542,10 +542,10 @@ final class Notifier {
             .filter { $0.value <= now && $0.value > now.addingTimeInterval(-36 * 60 * 60) }
         for warning in warnings where sent[warning.kind.rawValue] == nil {
             let date = max(now.addingTimeInterval(1), warning.start.addingTimeInterval(-warningLead.minutes * 60))
-            let time = warning.start > now ? "Saat \(warning.start.formatted(date: .omitted, time: .shortened)) civarında bekleniyor." : "Şu an etkili."
+            let time = warning.start > now ? tr("Saat \(warning.start.formatted(date: .omitted, time: .shortened)) civarında bekleniyor.") : tr("Şu an etkili.")
             let measure = warning.measure.map { $0 + "." }
             let content = UNMutableNotificationContent()
-            content.title = "\(warning.kind.title) uyarısı"
+            content.title = tr("\(warning.kind.title) uyarısı")
             content.body = [time, measure, warning.kind.advice].compactMap { $0 }.joined(separator: " ")
             content.sound = (7..<23).contains(Calendar.current.component(.hour, from: date)) ? .default : nil
             try? await center.add(
@@ -568,11 +568,11 @@ final class Notifier {
             guard delay > 1 else { continue }
             let content = UNMutableNotificationContent()
             content.title = match.title
-            content.body = "\(match.league), saat \(match.start.formatted(date: .omitted, time: .shortened))"
+            content.body = tr("\(match.league), saat \(match.start.formatted(date: .omitted, time: .shortened))")
             if let channel = SportsModel.shared.channels[match.id]?.first?.channel.name {
-                content.body += "\nKanal: \(channel)"
+                content.body += tr("\nKanal: \(channel)")
             } else if !match.broadcasters.isEmpty {
-                content.body += "\nOlası kanal: \(match.broadcasters.map(\.name).joined(separator: ", "))"
+                content.body += tr("\nOlası kanal: \(match.broadcasters.map(\.name).joined(separator: ", "))")
             }
             content.sound = .default
             try? await center.add(

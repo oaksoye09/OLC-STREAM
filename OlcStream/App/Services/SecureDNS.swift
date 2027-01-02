@@ -1,5 +1,6 @@
 import Foundation
 import Network
+import StreamCore
 
 /// Sunucu adlarının hangi DNS ile çözüleceği. Seçim bütün hesaplar için ortaktır.
 enum SecureDNS: String, CaseIterable, Identifiable {
@@ -19,8 +20,8 @@ enum SecureDNS: String, CaseIterable, Identifiable {
 
     var name: String {
         switch self {
-        case .system: "Sistem DNS'i"
-        case .custom: "Özel DoH"
+        case .system: tr("Sistem DNS'i")
+        case .custom: tr("Özel DoH")
         default: rawValue
         }
     }

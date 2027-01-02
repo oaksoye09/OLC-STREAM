@@ -16,7 +16,7 @@ struct ChildModeSettings: View {
         Group {
             if model.isLocked { LockedCategoriesPrompt() } else { list }
         }
-        .navigationTitle("Çocuk modu")
+        .navigationTitle(tr("Çocuk modu"))
         .navigationBarTitleDisplayMode(.inline)
     }
 
@@ -27,31 +27,31 @@ struct ChildModeSettings: View {
         let chosen = model.categoryRules.forChildren(in: kind)
         return List {
             Section {
-                Button("Çocuk modunu başlat", systemImage: "play.fill") {
+                Button(tr("Çocuk modunu başlat"), systemImage: "play.fill") {
                     if model.hasLockCode { model.startChildMode() } else { asksNewCode = true }
                 }
                 .disabled(!model.categoryRules.hasChildCategories)
             } footer: {
-                Text("Yalnızca aşağıda seçtiğin kategoriler görünür. Ayarlar, arama ve öteki sekmeler kapanır. Çıkmak için şifre gerekir.")
+                Text(tr("Yalnızca aşağıda seçtiğin kategoriler görünür. Ayarlar, arama ve öteki sekmeler kapanır. Çıkmak için şifre gerekir."))
             }
             Section {
                 Stepper(ChildTime.name(time.limit), value: $time.limit, in: 0...480, step: 15)
             } header: {
-                Text("Günlük süre sınırı")
+                Text(tr("Günlük süre sınırı"))
             } footer: {
-                Text("Uygulama çocuk modunda açık kaldıkça sayılır. Süre bitince yayın kapanır, ertesi gün baştan başlar.")
+                Text(tr("Uygulama çocuk modunda açık kaldıkça sayılır. Süre bitince yayın kapanır, ertesi gün baştan başlar."))
             }
             Section {
-                Picker("Bölüm", selection: $kind) {
+                Picker(tr("Bölüm"), selection: $kind) {
                     ForEach(MediaKind.allCases, id: \.self) { Text($0.title).tag($0) }
                 }
                 .pickerStyle(.segmented)
-                Button("Çocuk kategorilerini seç", systemImage: "checklist") {
+                Button(tr("Çocuk kategorilerini seç"), systemImage: "checklist") {
                     model.setChildCategories(chosen.union(all.filter(\.isForChildren).map(\.id)), in: kind)
                 }
                 .disabled(!all.contains { $0.isForChildren && !chosen.contains($0.id) })
             } footer: {
-                Text("Adında çocuk, çizgi veya animasyon geçenleri seçer. Listeyi sen de değiştirebilirsin.")
+                Text(tr("Adında çocuk, çizgi veya animasyon geçenleri seçer. Listeyi sen de değiştirebilirsin."))
             }
             Section {
                 ForEach(shown) { category in
@@ -59,27 +59,27 @@ struct ChildModeSettings: View {
                         get: { chosen.contains(category.id) }, set: { choose(category, $0) }))
                 }
             } header: {
-                if !all.isEmpty { Text("\(chosen.count) kategori seçili") }
+                if !all.isEmpty { Text(tr("\(chosen.count) kategori seçili")) }
             }
         }
-        .searchable(text: $search, prompt: "Kategori ara")
+        .searchable(text: $search, prompt: tr("Kategori ara"))
         .overlay {
-            if all.isEmpty { ContentUnavailableView("Bu bölümde kategori yok", systemImage: "tray") }
+            if all.isEmpty { ContentUnavailableView(tr("Bu bölümde kategori yok"), systemImage: "tray") }
         }
         .task(id: kind) { await model.loadIfNeeded(kind) }
-        .alert("Şifre belirle", isPresented: $asksNewCode) {
-            SecureField("En az 4 rakam", text: $code).keyboardType(.numberPad)
-            Button("Başlat") {
+        .alert(tr("Şifre belirle"), isPresented: $asksNewCode) {
+            SecureField(tr("En az 4 rakam"), text: $code).keyboardType(.numberPad)
+            Button(tr("Başlat")) {
                 if code.count >= 4, model.setLockCode(code) { model.startChildMode() } else { hasFailed = true }
                 code = ""
             }
-            Button("Vazgeç", role: .cancel) { code = "" }
+            Button(tr("Vazgeç"), role: .cancel) { code = "" }
         } message: {
-            Text("Çocuk modundan bu şifreyle çıkılır. Kategori kilidi de aynı şifreyi kullanır.")
+            Text(tr("Çocuk modundan bu şifreyle çıkılır. Kategori kilidi de aynı şifreyi kullanır."))
         }
-        .alert("Şifre kaydedilmedi", isPresented: $hasFailed) {
+        .alert(tr("Şifre kaydedilmedi"), isPresented: $hasFailed) {
         } message: {
-            Text("En az 4 rakam yazıp yeniden dene.")
+            Text(tr("En az 4 rakam yazıp yeniden dene."))
         }
     }
 
@@ -118,30 +118,30 @@ struct ChildModeView: View {
                 time.add(min(start.duration(to: .now) / .seconds(1), 15))
             }
         }
-        .alert("Şifreyi gir", isPresented: $asksCode) {
-            SecureField("Şifre", text: $code).keyboardType(.numberPad)
-            Button("Çık") {
+        .alert(tr("Şifreyi gir"), isPresented: $asksCode) {
+            SecureField(tr("Şifre"), text: $code).keyboardType(.numberPad)
+            Button(tr("Çık")) {
                 isWrong = !model.endChildMode(code)
                 code = ""
             }
-            Button("Vazgeç", role: .cancel) { code = "" }
+            Button(tr("Vazgeç"), role: .cancel) { code = "" }
         }
-        .alert("Şifre yanlış", isPresented: $isWrong) {
-            Button("Yeniden dene") { asksCode = true }
-            Button("Şifremi unuttum") { Task { await leaveAsOwner() } }
-            Button("Vazgeç", role: .cancel) {}
+        .alert(tr("Şifre yanlış"), isPresented: $isWrong) {
+            Button(tr("Yeniden dene")) { asksCode = true }
+            Button(tr("Şifremi unuttum")) { Task { await leaveAsOwner() } }
+            Button(tr("Vazgeç"), role: .cancel) {}
         } message: {
-            Text("Unuttuysan iPhone'unun kendi şifresiyle çıkabilirsin.")
+            Text(tr("Unuttuysan iPhone'unun kendi şifresiyle çıkabilirsin."))
         }
     }
 
     private var timeOver: some View {
         ContentUnavailableView {
-            Label("Bugünkü süre bitti", systemImage: "moon.zzz")
+            Label(tr("Bugünkü süre bitti"), systemImage: "moon.zzz")
         } description: {
-            Text("Yarın yeniden izleyebilirsin.")
+            Text(tr("Yarın yeniden izleyebilirsin."))
         } actions: {
-            Button("Çocuk modundan çık", systemImage: "lock") { leave() }.mainButton()
+            Button(tr("Çocuk modundan çık"), systemImage: "lock") { leave() }.mainButton()
         }
     }
 
@@ -150,13 +150,13 @@ struct ChildModeView: View {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 28) {
                     ForEach(kinds, id: \.self) { shelves($0) }
-                    if isWaiting { ProgressView("Yükleniyor").frame(maxWidth: .infinity, minHeight: 200) }
+                    if isWaiting { ProgressView(tr("Yükleniyor")).frame(maxWidth: .infinity, minHeight: 200) }
                 }
                 .padding(.vertical)
             }
-            .navigationTitle("Çocuk modu")
+            .navigationTitle(tr("Çocuk modu"))
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { Button("Çocuk modundan çık", systemImage: "lock") { leave() } }
+            .toolbar { Button(tr("Çocuk modundan çık"), systemImage: "lock") { leave() } }
             .mediaDestinations()
             .navigationDestination(for: Place.self) { place in
                 let section = model.catalog(of: place.kind)?.sections.first { $0.id == place.id }
@@ -183,7 +183,7 @@ struct ChildModeView: View {
         let sections = (model.catalog(of: kind)?.sections ?? []).filter { !$0.items.isEmpty }
         ForEach(sections) { section in
             Shelf(title: section.category.shownName) {
-                NavigationLink("Tümü", value: Place(kind: kind, id: section.id))
+                NavigationLink(tr("Tümü"), value: Place(kind: kind, id: section.id))
             } content: {
                 ForEach(section.items.prefix(12)) { item in
                     if kind == .live { ChannelCard(item: item) } else { PosterCell(item: item).posterWidth() }
@@ -199,7 +199,7 @@ struct ChildModeView: View {
 
     private func leaveAsOwner() async {
         let isOwner = try? await LAContext().evaluatePolicy(
-            .deviceOwnerAuthentication, localizedReason: "Çocuk modundan çıkmak için")
+            .deviceOwnerAuthentication, localizedReason: tr("Çocuk modundan çıkmak için"))
         if isOwner == true { model.endChildModeAsOwner() }
     }
 }

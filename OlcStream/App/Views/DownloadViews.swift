@@ -9,13 +9,13 @@ struct DownloadRows: View {
 
     var body: some View {
         if !downloads.running.isEmpty {
-            Section("İniyor") {
+            Section(tr("İniyor")) {
                 ForEach(downloads.running) { item in
                     VStack(alignment: .leading, spacing: 8) {
                         HStack {
                             Text(item.title).lineLimit(2)
                             Spacer(minLength: 12)
-                            Button("Vazgeç", systemImage: "xmark.circle.fill") { downloads.cancel(item) }
+                            Button(tr("Vazgeç"), systemImage: "xmark.circle.fill") { downloads.cancel(item) }
                                 .labelStyle(.iconOnly)
                                 .buttonStyle(.borderless)
                                 .foregroundStyle(.secondary)
@@ -27,7 +27,7 @@ struct DownloadRows: View {
             }
         }
         if !downloads.videos.isEmpty {
-            Section("Telefondaki videolar") {
+            Section(tr("Telefondaki videolar")) {
                 ForEach(downloads.videos) { video in
                     NavigationLink(value: PlayRequest(title: video.title, video: .direct(video.url))) {
                         HStack {
@@ -38,34 +38,34 @@ struct DownloadRows: View {
                                     .foregroundStyle(.secondary)
                             }
                             Spacer(minLength: 12)
-                            Button("Sil", systemImage: "trash") { deleted = video }
+                            Button(tr("Sil"), systemImage: "trash") { deleted = video }
                                 .labelStyle(.iconOnly)
                                 .buttonStyle(.borderless)
                                 .foregroundStyle(.secondary)
                         }
                     }
                     .swipeActions {
-                        Button("Sil", systemImage: "trash", role: .destructive) { downloads.delete(video) }
+                        Button(tr("Sil"), systemImage: "trash", role: .destructive) { downloads.delete(video) }
                     }
                 }
             }
         }
         Section {
-            Button("Dosyalar'dan video ekle", systemImage: "plus") { showsPicker = true }
+            Button(tr("Dosyalar'dan video ekle"), systemImage: "plus") { showsPicker = true }
                 .picksFile(isPresented: $showsPicker) { downloads.add($0) }
                 .onAppear { downloads.reload() }
                 .alert(
-                    "Bu video silinsin mi?",
+                    tr("Bu video silinsin mi?"),
                     isPresented: Binding(get: { deleted != nil }, set: { if !$0 { deleted = nil } }),
                     presenting: deleted
                 ) { video in
-                    Button("Sil", role: .destructive) { downloads.delete(video) }
-                    Button("Vazgeç", role: .cancel) {}
+                    Button(tr("Sil"), role: .destructive) { downloads.delete(video) }
+                    Button(tr("Vazgeç"), role: .cancel) {}
                 } message: { video in
-                    Text("\(video.title) telefondan silinir.")
+                    Text(tr("\(video.title) telefondan silinir."))
                 }
         } footer: {
-            Text("Kendi Plex, Jellyfin veya Emby sunucundaki film ve bölümleri kendi sayfalarından indirebilirsin. Videolar internet olmadan da oynar.")
+            Text(tr("Kendi Plex, Jellyfin veya Emby sunucundaki film ve bölümleri kendi sayfalarından indirebilirsin. Videolar internet olmadan da oynar."))
         }
     }
 }
@@ -88,7 +88,7 @@ struct DownloadButton: View {
             let isSaved = downloads.isSaved(title)
             let isBusy = isPreparing || downloads.progress(of: title) != nil
             Button(
-                isSaved ? "İndirildi" : isBusy ? "İniyor" : "İndir",
+                isSaved ? tr("İndirildi") : isBusy ? tr("İniyor") : tr("İndir"),
                 systemImage: isSaved ? "arrow.down.circle.fill" : isBusy ? "arrow.down.circle.dotted" : "arrow.down.circle",
                 action: download
             )
@@ -119,7 +119,7 @@ private struct DownloadFailure: ViewModifier {
 
     func body(content: Content) -> some View {
         content.alert(
-            "İndirilenler",
+            tr("İndirilenler"),
             isPresented: Binding(get: { downloads.failure != nil }, set: { if !$0 { downloads.failure = nil } })
         ) {
         } message: {

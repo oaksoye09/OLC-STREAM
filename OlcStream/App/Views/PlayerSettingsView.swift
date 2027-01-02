@@ -47,7 +47,7 @@ struct PlayerSettingsView: View {
                     Section {
                         NavigationLink { TitleFactsView(about: about, badges: badges) } label: {
                             VStack(alignment: .leading, spacing: 6) {
-                                Label("İçerik bilgisi", systemImage: "info.circle")
+                                Label(tr("İçerik bilgisi"), systemImage: "info.circle")
                                 if !badges.isEmpty { FormatBadges(badges: badges) }
                             }
                         }
@@ -59,20 +59,20 @@ struct PlayerSettingsView: View {
                             LabeledContent {
                                 Text(subtitleState(subtitles, change: changes)).lineLimit(1)
                             } label: {
-                                Label("Altyazı", systemImage: "captions.bubble")
+                                Label(tr("Altyazı"), systemImage: "captions.bubble")
                             }
                         }
                         // Altyazı sayfasından dönünce seçim yeniden okunur.
                         .onAppear { changes += 1 }
                         NavigationLink { SubtitleSettingsView() } label: {
-                            Label("Altyazı görünümü", systemImage: "textformat.size")
+                            Label(tr("Altyazı görünümü"), systemImage: "textformat.size")
                         }
                     }
                     if let embedded, embedded.audioTracks.count > 1 {
                         Picker(selection: audio(embedded)) {
                             ForEach(embedded.audioTracks) { Text($0.name).tag($0.id) }
                         } label: {
-                            Label("Ses", systemImage: "waveform")
+                            Label(tr("Ses"), systemImage: "waveform")
                         }
                         .id(changes)
                     }
@@ -81,7 +81,7 @@ struct PlayerSettingsView: View {
                     Picker(selection: $speed) {
                         ForEach(Self.speeds, id: \.self) { Text(Self.name(of: $0)).tag($0) }
                     } label: {
-                        Label("Oynatma hızı", systemImage: "gauge.with.dots.needle.67percent")
+                        Label(tr("Oynatma hızı"), systemImage: "gauge.with.dots.needle.67percent")
                     }
                     PictureRatioLink(isSystemPlayer: embedded == nil)
                     ControlTimePicker()
@@ -89,7 +89,7 @@ struct PlayerSettingsView: View {
                         Picker(selection: $stream) {
                             ForEach(choices, id: \.self) { Text($0.name).tag(Optional($0.url)) }
                         } label: {
-                            Label("Yayın", systemImage: "list.triangle")
+                            Label(tr("Yayın"), systemImage: "list.triangle")
                         }
                     }
                     EnginePicker()
@@ -97,38 +97,38 @@ struct PlayerSettingsView: View {
                         NavigationLink {
                             OutsidePlayersView(stream: stream, pause: pause, handedOver: handedOver)
                         } label: {
-                            Label("Başka oynatıcıda aç", systemImage: "arrow.up.forward.app")
+                            Label(tr("Başka oynatıcıda aç"), systemImage: "arrow.up.forward.app")
                         }
                     }
                     if let connections {
-                        LabeledContent { Text(connections) } label: { Label("Hesaptaki bağlantı", systemImage: "person.2") }
+                        LabeledContent { Text(connections) } label: { Label(tr("Hesaptaki bağlantı"), systemImage: "person.2") }
                     }
                 } footer: {
-                    Text("Oynatıcı değişince video kaldığın yerden sürer. HDR için AVPlayer veya KSPlayer, Dolby Atmos için AVPlayer gerekir. \"Otomatik\" uygun olanı kendisi seçer.")
+                    Text(tr("Oynatıcı değişince video kaldığın yerden sürer. HDR için AVPlayer veya KSPlayer, Dolby Atmos için AVPlayer gerekir. \"Otomatik\" uygun olanı kendisi seçer."))
                 }
                 Section {
                     EnhancementRows(plan: $enhancement, limits: EnhancementLimits(embedded: embedded, facts: embedded?.facts ?? StreamFacts(), badges: badges))
                 } header: {
                     Text(PictureEnhancement.name)
                 } footer: {
-                    Text("Seçimler Canlı TV'de de geçerlidir. Kare hızı ve çözünürlük daha çok pil harcar, telefon ısınınca hafifler.")
+                    Text(tr("Seçimler Canlı TV'de de geçerlidir. Kare hızı ve çözünürlük daha çok pil harcar, telefon ısınınca hafifler."))
                 }
                 Section {
                     Toggle(PlayerLevels.label, isOn: $changesLevels)
                 } footer: {
-                    Text("Görüntüde yukarı aşağı kaydırınca parlaklık, sağa sola kaydırınca ses değişir.")
+                    Text(tr("Görüntüde yukarı aşağı kaydırınca parlaklık, sağa sola kaydırınca ses değişir."))
                 }
                 if about.camera == nil {
                     Section {
                         // Altyazı yalnızca film ve dizide vardır.
-                        Toggle(subtitles == nil ? PauseInfo.liveLabel : "Durdurunca film bilgisini göster", isOn: $showsPauseInfo)
+                        Toggle(subtitles == nil ? PauseInfo.liveLabel : tr("Durdurunca film bilgisini göster"), isOn: $showsPauseInfo)
                     }
                 }
             }
             .pickerStyle(.navigationLink)
-            .navigationTitle("Ayarlar")
+            .navigationTitle(tr("Ayarlar"))
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { Button("Bitti") { dismiss() } }
+            .toolbar { Button(tr("Bitti")) { dismiss() } }
         }
         .presentationDetents([.medium, .large])
         .task { connections = await openConnections() }
@@ -146,10 +146,10 @@ struct PlayerSettingsView: View {
     private func subtitleState(_ subtitles: OnlineSubtitles, change _: Int) -> String {
         if let file = subtitles.ownFile { return file }
         if let option = subtitles.selected {
-            if subtitles.subtitle == nil { return "İndiriliyor" }
+            if subtitles.subtitle == nil { return tr("İndiriliyor") }
             return SubtitleOption.languageName(option.language)
         }
-        return embedded?.subtitles.first(where: \.isSelected)?.name ?? "Kapalı"
+        return embedded?.subtitles.first(where: \.isSelected)?.name ?? tr("Kapalı")
     }
 
     private func audio(_ embedded: any EmbeddedPlayback) -> Binding<String> {
@@ -164,7 +164,7 @@ struct PlayerSettingsView: View {
     }
 
     static func name(of speed: Float) -> String {
-        speed == 1 ? "Normal (1x)" : "\(speed.formatted())x"
+        speed == 1 ? tr("Normal (1x)") : "\(speed.formatted())x"
     }
 }
 
@@ -192,14 +192,14 @@ private struct CameraFacts: View {
     let badges: [String]
 
     var body: some View {
-        Section("Kamera bilgisi") {
-            LabeledContent("Kamera", value: camera.name)
+        Section(tr("Kamera bilgisi")) {
+            LabeledContent(tr("Kamera"), value: camera.name)
             if let region = camera.region {
-                LabeledContent("Ülke", value: region.country)
-                if let area = region.area { LabeledContent("Bölge", value: area) }
+                LabeledContent(tr("Ülke"), value: translated(region.country))
+                if let area = region.area { LabeledContent(tr("Bölge"), value: translated(area)) }
             }
-            if !camera.place.isEmpty { LabeledContent(camera.region == .turkey ? "İl" : "Yer", value: camera.place) }
-            if !badges.isEmpty { LabeledContent("Kalite") { FormatBadges(badges: badges) } }
+            if !camera.place.isEmpty { LabeledContent(camera.region == .turkey ? tr("İl") : tr("Yer"), value: camera.place) }
+            if !badges.isEmpty { LabeledContent(tr("Kalite")) { FormatBadges(badges: badges) } }
         }
     }
 }
@@ -216,18 +216,18 @@ private struct TitleFactsView: View {
                 if !badges.isEmpty { FormatBadges(badges: badges) }
             }
             if let info = about.info {
-                if let plot = info.plot { Section("Özet") { Text(plot) } }
+                if let plot = info.plot { Section(tr("Özet")) { Text(plot) } }
                 Section {
-                    fact("IMDb puanı", info.rating?.formatted(.number.precision(.fractionLength(1))))
-                    fact("Yıl", info.year.map(String.init))
-                    fact("Süre", info.runtime?.replacingOccurrences(of: "min", with: "dk"))
-                    fact("Tür", info.genres.map(\.rawValue).joined(separator: ", "))
-                    fact("Yönetmen", info.directors?.joined(separator: ", "))
+                    fact(tr("IMDb puanı"), info.rating?.formatted(.number.precision(.fractionLength(1))))
+                    fact(tr("Yıl"), info.year.map(String.init))
+                    fact(tr("Süre"), info.runtime?.replacingOccurrences(of: "min", with: tr("dk")))
+                    fact(tr("Tür"), info.genres.map(\.shownValue).joined(separator: ", "))
+                    fact(tr("Yönetmen"), info.directors?.joined(separator: ", "))
                 }
-                if !info.cast.isEmpty { Section("Oyuncular") { ForEach(info.cast, id: \.self) { Text($0) } } }
+                if !info.cast.isEmpty { Section(tr("Oyuncular")) { ForEach(info.cast, id: \.self) { Text($0) } } }
             }
         }
-        .navigationTitle("İçerik bilgisi")
+        .navigationTitle(tr("İçerik bilgisi"))
         .navigationBarTitleDisplayMode(.inline)
     }
 
@@ -250,25 +250,25 @@ private struct SubtitleChoices: View {
     var body: some View {
         List {
             Section {
-                row("Kapalı", isSelected: subtitles.subtitle == nil && !(embedded?.subtitles.contains(where: \.isSelected) ?? false)) {
+                row(tr("Kapalı"), isSelected: subtitles.subtitle == nil && !(embedded?.subtitles.contains(where: \.isSelected) ?? false)) {
                     embedded?.selectSubtitle(nil)
                     Task { await subtitles.select(nil) }
                 }
-                Button("Kendi altyazını yükle", systemImage: "folder") { picksFile = true }
+                Button(tr("Kendi altyazını yükle"), systemImage: "folder") { picksFile = true }
                 if let file = subtitles.ownFile { row(file, isSelected: true) {} }
             } footer: {
-                Text("Dosyalar'dan SRT veya VTT seçebilirsin.")
+                Text(tr("Dosyalar'dan SRT veya VTT seçebilirsin."))
             }
             if subtitles.subtitle != nil {
-                Section("Zamanlama") {
+                Section(tr("Zamanlama")) {
                     @Bindable var subtitles = subtitles
                     Stepper(
-                        "Kayma: \(subtitles.delay.formatted(.number.precision(.fractionLength(1)))) sn",
+                        tr("Kayma: \(subtitles.delay.formatted(.number.precision(.fractionLength(1)))) sn"),
                         value: $subtitles.delay, in: -60...60, step: 0.5)
                 }
             }
             if let embedded, !embedded.subtitles.isEmpty {
-                Section("Videonun içindekiler") {
+                Section(tr("Videonun içindekiler")) {
                     ForEach(embedded.subtitles) { track in
                         row(track.name, isSelected: track.isSelected) {
                             Task { await subtitles.select(nil) }
@@ -286,12 +286,12 @@ private struct SubtitleChoices: View {
         }
         // Videonun kendi altyazı seçimi haber vermeden değişir.
         .id(changes)
-        .navigationTitle("Altyazı")
+        .navigationTitle(tr("Altyazı"))
         .navigationBarTitleDisplayMode(.inline)
         .picksFile(isPresented: $picksFile) { file in
             if subtitles.load(file) { embedded?.selectSubtitle(nil) } else { isUnreadable = true }
         }
-        .alert("Bu dosyada altyazı bulunamadı", isPresented: $isUnreadable) {}
+        .alert(tr("Bu dosyada altyazı bulunamadı"), isPresented: $isUnreadable) {}
     }
 
     private var online: some View {
@@ -301,7 +301,7 @@ private struct SubtitleChoices: View {
         let options = subtitles.options.filter { $0.language == shown }
         let name = SubtitleOption.languageName(shown)
         return Section("OpenSubtitles") {
-            Picker("Dil", selection: Binding(get: { shown }, set: { chosenLanguage = $0 })) {
+            Picker(tr("Dil"), selection: Binding(get: { shown }, set: { chosenLanguage = $0 })) {
                 ForEach(languages, id: \.self) { Text(SubtitleOption.languageName($0)).tag($0) }
             }
             .pickerStyle(.menu)
@@ -333,7 +333,7 @@ private struct SubtitleChoices: View {
 /// Video durdurulunca görüntünün üstünde filmin veya kanalın bilgisi.
 struct PauseInfo: View {
     static let enabledKey = "durduruncaBilgi"
-    static let liveLabel = "Durdurunca yayın bilgisini göster"
+    static let liveLabel = tr("Durdurunca yayın bilgisini göster")
 
     let about: PlayingTitle
     @AppStorage(PauseInfo.enabledKey) private var isEnabled = true
@@ -361,8 +361,8 @@ struct PauseInfo: View {
                         }
                         if let plot = info?.plot { Text(plot).font(.footnote).lineLimit(isSmall ? 2 : 4) }
                         if !isSmall, let info {
-                            credit("Yönetmen", info.directors ?? [])
-                            credit("Oyuncular", Array(info.cast.prefix(5)))
+                            credit(tr("Yönetmen"), info.directors ?? [])
+                            credit(tr("Oyuncular"), Array(info.cast.prefix(5)))
                         }
                     }
                     Spacer(minLength: 0)
@@ -378,8 +378,8 @@ struct PauseInfo: View {
     }
 
     private func facts(_ info: TitleInfo) -> String {
-        let genres = info.genres.prefix(3).map(\.rawValue).joined(separator: ", ")
-        return [info.year.map(String.init), info.runtime?.replacingOccurrences(of: "min", with: "dk"), genres.isEmpty ? nil : genres]
+        let genres = info.genres.prefix(3).map(\.shownValue).joined(separator: ", ")
+        return [info.year.map(String.init), info.runtime?.replacingOccurrences(of: "min", with: tr("dk")), genres.isEmpty ? nil : genres]
             .compactMap { $0 }.joined(separator: " · ")
     }
 

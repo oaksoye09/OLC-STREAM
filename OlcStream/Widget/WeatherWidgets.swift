@@ -83,7 +83,7 @@ extension WeatherEntry {
         symbols == .outlined ? name.replacingOccurrences(of: ".fill", with: "") : name
     }
 
-    var style: Date.FormatStyle { Date.FormatStyle(locale: Locale(identifier: "tr_TR"), timeZone: details?.timeZone ?? .current) }
+    var style: Date.FormatStyle { Date.FormatStyle(locale: AppLanguage.locale, timeZone: details?.timeZone ?? .current) }
 
     func clock(_ date: Date) -> String {
         date.formatted(style.hour(.twoDigits(amPM: .omitted)).minute(.twoDigits))
@@ -92,7 +92,7 @@ extension WeatherEntry {
     func dayName(_ day: WeatherDetails.Day) -> String { day.start.formatted(style.weekday(.abbreviated)) }
 
     var windText: String? {
-        (details?.wind ?? weather?.wind).map { "\(Int($0.rounded())) km/sa" }
+        (details?.wind ?? weather?.wind).map { tr("\(Int($0.rounded())) km/sa") }
     }
 
     struct Moment: Identifiable {
@@ -113,7 +113,7 @@ extension WeatherEntry {
         }
         var result: [Moment] = []
         for (index, hour) in details.hours.enumerated() where result.count < count {
-            let label = index == 0 && startsNow ? "Şimdi" : hour.start.formatted(style.hour(.twoDigits(amPM: .omitted)))
+            let label = index == 0 && startsNow ? tr("Şimdi") : hour.start.formatted(style.hour(.twoDigits(amPM: .omitted)))
             result.append(Moment(date: hour.start, label: label, symbol: hour.weather.symbol, temperature: hour.weather.temperature, hour: hour))
             guard index + 1 < details.hours.count else { continue }
             let next = details.hours[index + 1]
@@ -136,7 +136,7 @@ struct SkyPlace: View {
     var body: some View {
         HStack(spacing: 3) {
             Text(entry.place ?? "")
-            if entry.isHere { Image(systemName: "location.fill").imageScale(.small).accessibilityLabel("Mevcut konum") }
+            if entry.isHere { Image(systemName: "location.fill").imageScale(.small).accessibilityLabel(tr("Mevcut konum")) }
         }
     }
 }
@@ -148,7 +148,7 @@ struct SkyRange: View {
     var body: some View {
         if let today = entry.details?.days.first {
             Text("↑\(degreeText(today.high)) ↓\(degreeText(today.low))")
-                .accessibilityLabel("En yüksek \(Int(today.high.rounded())), en düşük \(Int(today.low.rounded())) derece")
+                .accessibilityLabel(tr("En yüksek \(Int(today.high.rounded())), en düşük \(Int(today.low.rounded())) derece"))
         }
     }
 }
@@ -179,7 +179,7 @@ struct SkyFrame<Content: View>: View {
                     .minimumScaleFactor(0.7)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
-                SkyEmpty(symbol: "cloud.sun", text: entry.weather == nil ? entry.emptyText : "Tahmin alınamadı")
+                SkyEmpty(symbol: "cloud.sun", text: entry.weather == nil ? entry.emptyText : tr("Tahmin alınamadı"))
             }
         }
         .modifier(WeatherSky(weather: entry.weather, sun: entry.sun, background: entry.background))
@@ -208,8 +208,8 @@ struct WeatherOverviewWidget: Widget {
         AppIntentConfiguration(kind: "havaGenel", intent: SkyChoice.self, provider: SkyProvider()) { entry in
             SkyFrame(entry: entry) { WeatherOverview(entry: entry, weather: $0) }
         }
-        .configurationDisplayName("Hava tahmini")
-        .description("Şimdiki hava ve önümüzdeki saatler. Büyük boyda sonraki beş gün de görünür.")
+        .configurationDisplayName(tr("Hava tahmini"))
+        .description(tr("Şimdiki hava ve önümüzdeki saatler. Büyük boyda sonraki beş gün de görünür."))
         .supportedFamilies([.systemMedium, .systemLarge])
     }
 }
@@ -298,8 +298,8 @@ struct WeatherFactsWidget: Widget {
         AppIntentConfiguration(kind: "havaAyrinti", intent: SkyChoice.self, provider: SkyProvider()) { entry in
             SkyFrame(entry: entry) { WeatherFacts(entry: entry, weather: $0) }
         }
-        .configurationDisplayName("Hava ayrıntıları")
-        .description("Sıcaklık, yağış olasılığı ve rüzgâr.")
+        .configurationDisplayName(tr("Hava ayrıntıları"))
+        .description(tr("Sıcaklık, yağış olasılığı ve rüzgâr."))
         .supportedFamilies([.systemSmall])
     }
 }
@@ -320,8 +320,8 @@ private struct WeatherFacts: View {
                 }
             }
             Spacer(minLength: 0)
-            if let chance = entry.rain?.chance { fact("Yağış", "6 saat içinde %\(chance)") }
-            if let wind = entry.windText { fact("Rüzgâr", wind) }
+            if let chance = entry.rain?.chance { fact(tr("Yağış"), tr("6 saat içinde %\(chance)")) }
+            if let wind = entry.windText { fact(tr("Rüzgâr"), wind) }
         }
         .frame(maxHeight: .infinity, alignment: .topLeading)
     }
@@ -341,8 +341,8 @@ struct DayListWidget: Widget {
         AppIntentConfiguration(kind: "havaGunler", intent: SkyChoice.self, provider: SkyProvider()) { entry in
             SkyFrame(entry: entry) { DayList(entry: entry, weather: $0) }
         }
-        .configurationDisplayName("Gün listesi")
-        .description("Şimdiki sıcaklık ve sonraki dört gün.")
+        .configurationDisplayName(tr("Gün listesi"))
+        .description(tr("Şimdiki sıcaklık ve sonraki dört gün."))
         .supportedFamilies([.systemSmall])
     }
 }
@@ -381,8 +381,8 @@ struct CurrentWeatherWidget: Widget {
         AppIntentConfiguration(kind: "havaSimdi", intent: SkyChoice.self, provider: SkyProvider()) { entry in
             SkyFrame(entry: entry, needsDetails: false) { CurrentWeather(entry: entry, weather: $0) }
         }
-        .configurationDisplayName("Mevcut hava")
-        .description("Büyük yazıyla sıcaklık ve hava.")
+        .configurationDisplayName(tr("Mevcut hava"))
+        .description(tr("Büyük yazıyla sıcaklık ve hava."))
         .supportedFamilies([.systemSmall, .systemMedium])
     }
 }
@@ -424,8 +424,8 @@ struct HourLineWidget: Widget {
         AppIntentConfiguration(kind: "havaSaatlik", intent: SkyChoice.self, provider: SkyProvider()) { entry in
             SkyFrame(entry: entry) { _ in HourLine(entry: entry) }
         }
-        .configurationDisplayName("Saatlik tahmin")
-        .description("Önümüzdeki saatlerin sıcaklık çizgisi.")
+        .configurationDisplayName(tr("Saatlik tahmin"))
+        .description(tr("Önümüzdeki saatlerin sıcaklık çizgisi."))
         .supportedFamilies([.systemSmall, .systemMedium])
     }
 }
@@ -440,8 +440,8 @@ struct DayLineWidget: Widget {
                 }
             }
         }
-        .configurationDisplayName("Günlük tahmin")
-        .description("Önümüzdeki günlerin en yüksek ve en düşük sıcaklık çizgileri.")
+        .configurationDisplayName(tr("Günlük tahmin"))
+        .description(tr("Önümüzdeki günlerin en yüksek ve en düşük sıcaklık çizgileri."))
         .supportedFamilies([.systemSmall, .systemMedium])
     }
 }
@@ -451,8 +451,8 @@ struct HourDetailsWidget: Widget {
         AppIntentConfiguration(kind: "havaSaatlikAyrinti", intent: HourDetailsChoice.self, provider: HourDetailsProvider()) { entry in
             SkyFrame(entry: entry) { _ in HourLine(entry: entry, extra: entry.extra) }
         }
-        .configurationDisplayName("Saatlik tahmin ve ayrıntı")
-        .description("Sıcaklık çizgisinin altında UV, yağış veya rüzgâr. Hangisi olacağını ayarından seçersin.")
+        .configurationDisplayName(tr("Saatlik tahmin ve ayrıntı"))
+        .description(tr("Sıcaklık çizgisinin altında UV, yağış veya rüzgâr. Hangisi olacağını ayarından seçersin."))
         .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
     }
 }
@@ -576,8 +576,8 @@ private struct HourLine: View {
     private func title(_ extra: WeatherExtra) -> String {
         switch extra {
         case .uv: "UV"
-        case .rain: "Yağış olasılığı"
-        case .wind: "Rüzgâr ve hamlesi, km/sa"
+        case .rain: tr("Yağış olasılığı")
+        case .wind: tr("Rüzgâr ve hamlesi, km/sa")
         }
     }
 
@@ -606,7 +606,7 @@ private struct DayLines: View {
                 fontSize: size, isColored: entry.isColored)
             TemperatureLine(points: days.map(night), fontSize: size, isTextBelow: true, isColored: entry.isColored).opacity(0.85)
         }
-        SkyLabels(texts: days.enumerated().map { index, day in index == 0 ? "Bugün" : entry.dayName(day) })
+        SkyLabels(texts: days.enumerated().map { index, day in index == 0 ? tr("Bugün") : entry.dayName(day) })
     }
 
     private func night(_ day: WeatherDetails.Day) -> TemperatureLine.Point {

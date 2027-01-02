@@ -1,0 +1,2 @@
+NSCalendarsFullAccessUsageDescription = "Нужно, чтобы показывать ваш календарь в виджете.";
+NSLocationWhenInUseUsageDescription = "Нужно, чтобы показывать погоду там, где вы находитесь.";

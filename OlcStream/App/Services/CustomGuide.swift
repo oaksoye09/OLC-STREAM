@@ -45,13 +45,13 @@ final class CustomGuide {
     func add(_ text: String) async -> String? {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard let url = URL(string: text), ["http", "https"].contains(url.scheme?.lowercased()), url.host != nil else {
-            return "Adres http veya https ile başlamalı."
+            return tr("Adres http veya https ile başlamalı.")
         }
-        guard !addresses.contains(text) else { return "Bu adres zaten ekli." }
+        guard !addresses.contains(text) else { return tr("Bu adres zaten ekli.") }
         addresses.append(text)
         let isSaved = save()
         await refresh()
-        return isSaved ? nil : "Adres kaydedilemedi, uygulama kapanınca silinir."
+        return isSaved ? nil : tr("Adres kaydedilemedi, uygulama kapanınca silinir.")
     }
 
     func remove(at offsets: IndexSet) {
@@ -144,7 +144,7 @@ final class CustomGuide {
                 failures[address] = nil
                 isAnyLoaded = true
             } catch {
-                failures[address] = "Yayın akışı alınamadı. \(error.userMessage)"
+                failures[address] = tr("Yayın akışı alınamadı. \(error.userMessage)")
             }
         }
         guard isAnyLoaded else {

@@ -45,13 +45,13 @@ struct MultiScreenView: View {
         .overlay { PlacedClockWeather(usual: .bottom) }
         .background { Color.black.ignoresSafeArea() }
         .environment(\.colorScheme, .dark)
-        .navigationTitle("Çoklu ekran")
+        .navigationTitle(tr("Çoklu ekran"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            Menu("Ekran sayısı", systemImage: count == 4 ? "square.grid.2x2" : "rectangle.split.1x2") {
-                Picker("Ekran sayısı", selection: $savedCount) {
-                    Label("2 kanal", systemImage: "rectangle.split.1x2").tag(2)
-                    Label("4 kanal", systemImage: "square.grid.2x2").tag(4)
+            Menu(tr("Ekran sayısı"), systemImage: count == 4 ? "square.grid.2x2" : "rectangle.split.1x2") {
+                Picker(tr("Ekran sayısı"), selection: $savedCount) {
+                    Label(tr("2 kanal"), systemImage: "rectangle.split.1x2").tag(2)
+                    Label(tr("4 kanal"), systemImage: "square.grid.2x2").tag(4)
                 }
                 PictureRatioPicker().pickerStyle(.menu)
             }
@@ -113,7 +113,7 @@ struct MultiScreenView: View {
                 }
                 switch screen.playback.phase {
                 case .opening: ProgressView().tint(.white)
-                case .failed: Text("Kanal açılamadı").font(.footnote).foregroundStyle(.white)
+                case .failed: Text(tr("Kanal açılamadı")).font(.footnote).foregroundStyle(.white)
                 case .playing, .paused: EmptyView()
                 }
             }
@@ -136,10 +136,10 @@ struct MultiScreenView: View {
             .task(id: "\(screen.stream?.id ?? "")-\(screen.playback.phase == .playing)") { await leaveNotice(on: screen) }
             .accessibilityElement(children: .contain)
             .countsWatching(isActive ? .live : nil, name: channel.name) { screen.playback.phase == .playing }
-            .accessibilityLabel(isActive ? "\(channel.shownName), sesi açık" : channel.shownName)
+            .accessibilityLabel(isActive ? tr("\(channel.shownName), sesi açık") : channel.shownName)
         } else {
             Button { choosing = screen } label: {
-                Label("Kanal seç", systemImage: "plus.circle.fill")
+                Label(tr("Kanal seç"), systemImage: "plus.circle.fill")
                     .font(.headline)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     // Renk üst çubuğun altına uzarsa çubuğun camı açık ve koyu arasında gidip gelebilir.
@@ -158,8 +158,8 @@ struct MultiScreenView: View {
                 if let source = screen.stream.flatMap({ model.sourceName(of: $0) }) { Text(source).font(.caption2).lineLimit(1) }
             }
             Spacer(minLength: 0)
-            Button("Kanalı değiştir", systemImage: "list.bullet") { choosing = screen }.frame(width: 40, height: 40)
-            Button("Kanalı kapat", systemImage: "xmark") {
+            Button(tr("Kanalı değiştir"), systemImage: "list.bullet") { choosing = screen }.frame(width: 40, height: 40)
+            Button(tr("Kanalı kapat"), systemImage: "xmark") {
                 screen.close()
                 if isActive { select(screens.prefix(count).first { $0.channel != nil }) }
             }
@@ -256,9 +256,9 @@ private struct ChannelPicker: View {
                     rows(catalog?.search(query) ?? [])
                 } else {
                     let favorites = model.favorites.filter { $0.kind == .live }
-                    if !favorites.isEmpty { Section("Favori kanallar") { rows(favorites) } }
-                    if !model.recents.isEmpty { Section("Son izlenenler") { rows(Array(model.recents.prefix(6))) } }
-                    Section("Kategoriler") {
+                    if !favorites.isEmpty { Section(tr("Favori kanallar")) { rows(favorites) } }
+                    if !model.recents.isEmpty { Section(tr("Son izlenenler")) { rows(Array(model.recents.prefix(6))) } }
+                    Section(tr("Kategoriler")) {
                         ForEach(catalog?.sections ?? []) { section in
                             NavigationLink {
                                 List { rows(section.items) }
@@ -271,11 +271,11 @@ private struct ChannelPicker: View {
                     }
                 }
             }
-            .searchable(text: $query, prompt: "Kanal ara")
+            .searchable(text: $query, prompt: tr("Kanal ara"))
             .autocorrectionDisabled()
-            .navigationTitle("Kanal seç")
+            .navigationTitle(tr("Kanal seç"))
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Vazgeç") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button(tr("Vazgeç")) { dismiss() } } }
         }
     }
 

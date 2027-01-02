@@ -14,12 +14,12 @@ struct SkySpot {
     static func find(_ place: WeatherPlace) async -> SkySpot {
         var result = SkySpot(isHere: place.isCurrent)
         guard let location = await place.location() else {
-            result.emptyText = await place.isCurrent ? WidgetLocation.missingText : "\(place.id) bulunamadı. Uzun bas, başka bir yer seç"
+            result.emptyText = await place.isCurrent ? WidgetLocation.missingText : tr("\(place.id) bulunamadı. Uzun bas, başka bir yer seç")
             return result
         }
         result.spot = MoonSky.Spot(latitude: location.coordinate.latitude, longitude: location.coordinate.longitude)
         if place.isCurrent {
-            result.name = await WeatherWidgetProvider.district(at: location) ?? "Bulunduğun yer"
+            result.name = await WeatherWidgetProvider.district(at: location) ?? tr("Bulunduğun yer")
         } else {
             result.name = place.id
             result.timeZone = (try? await CLGeocoder().reverseGeocodeLocation(location))?.first?.timeZone ?? .current
@@ -30,12 +30,12 @@ struct SkySpot {
     var calendar: Calendar {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = timeZone
-        calendar.locale = Locale(identifier: "tr_TR")
+        calendar.locale = AppLanguage.locale
         calendar.firstWeekday = 2
         return calendar
     }
 
-    var style: Date.FormatStyle { Date.FormatStyle(locale: Locale(identifier: "tr_TR"), timeZone: timeZone) }
+    var style: Date.FormatStyle { Date.FormatStyle(locale: AppLanguage.locale, timeZone: timeZone) }
 
     func clock(_ date: Date?) -> String {
         date.map { $0.formatted(style.hour(.twoDigits(amPM: .omitted)).minute(.twoDigits)) } ?? "-"
@@ -76,8 +76,8 @@ struct SunWidget: Widget {
         AppIntentConfiguration(kind: "gunes", intent: PlaceChoice.self, provider: SkySpotProvider()) { entry in
             SunWidgetView(entry: entry).widgetURL(URL(string: "olcstream://sayfa/hava"))
         }
-        .configurationDisplayName("Gün doğumu ve gün batımı")
-        .description("Güneşin gökteki yeri, sıradaki doğuşu ve batışı.")
+        .configurationDisplayName(tr("Gün doğumu ve gün batımı"))
+        .description(tr("Güneşin gökteki yeri, sıradaki doğuşu ve batışı."))
         .supportedFamilies([.systemSmall])
     }
 }
@@ -88,7 +88,7 @@ private struct SunWidgetView: View {
     private struct Event {
         let date: Date
         let isRise: Bool
-        var title: String { isRise ? "Gün doğumu" : "Gün batımı" }
+        var title: String { isRise ? tr("Gün doğumu") : tr("Gün batımı") }
     }
 
     var body: some View {
@@ -105,7 +105,7 @@ private struct SunWidgetView: View {
                             Text("\(events[1].title): \(entry.place.clock(events[1].date))").font(.caption2.weight(.semibold))
                         }
                     } else {
-                        Text("Bugün güneş doğmuyor veya batmıyor").font(.footnote).lineLimit(4)
+                        Text(tr("Bugün güneş doğmuyor veya batmıyor")).font(.footnote).lineLimit(4)
                         curve(spot)
                     }
                 }
@@ -180,8 +180,8 @@ struct MoonWidget: Widget {
                 .environment(\.colorScheme, .dark)
                 .widgetURL(URL(string: "olcstream://sayfa/hava"))
         }
-        .configurationDisplayName("Ay")
-        .description("Ayın bu geceki görünüşü, doğuşu ve batışı. Büyük boyda iki haftalık ay takvimi.")
+        .configurationDisplayName(tr("Ay"))
+        .description(tr("Ayın bu geceki görünüşü, doğuşu ve batışı. Büyük boyda iki haftalık ay takvimi."))
         .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
     }
 }
@@ -221,10 +221,10 @@ private struct MoonWidgetView: View {
         let moon = entry.place.spot.map { MoonSky.moonCrossings(on: day, spot: $0) }
         return VStack(alignment: .leading, spacing: 6) {
             Text(title).font(.headline)
-            row("Aydınlanma", "%\(MoonPhase.light(at: entry.date))")
-            row("Ayın doğuşu", entry.place.clock(moon?.rise))
-            row("Ayın batışı", entry.place.clock(moon?.set))
-            row("Dolunay", "\(MoonPhase.daysToFull(from: entry.date)) gün sonra")
+            row(tr("Aydınlanma"), "%\(MoonPhase.light(at: entry.date))")
+            row(tr("Ayın doğuşu"), entry.place.clock(moon?.rise))
+            row(tr("Ayın batışı"), entry.place.clock(moon?.set))
+            row(tr("Dolunay"), tr("\(MoonPhase.daysToFull(from: entry.date)) gün sonra"))
         }
         .lineLimit(1)
         .minimumScaleFactor(0.7)
@@ -249,7 +249,7 @@ private struct MoonWidgetView: View {
         return VStack(spacing: 8) {
             Text(entry.date.formatted(entry.place.style.month(.wide).year())).font(.footnote.weight(.semibold))
             HStack(spacing: 0) {
-                ForEach(Array(["P", "S", "Ç", "P", "C", "C", "P"].enumerated()), id: \.offset) { _, name in
+                ForEach(Array(AppLanguage.weekdayLetters.enumerated()), id: \.offset) { _, name in
                     Text(name).font(.caption2).foregroundStyle(.secondary).frame(maxWidth: .infinity)
                 }
             }

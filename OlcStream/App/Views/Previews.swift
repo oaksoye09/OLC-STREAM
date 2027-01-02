@@ -20,7 +20,7 @@ extension View {
     /// Basılı tutunca YouTube yayınının sessiz ön izlemesi.
     func videoPreview(_ video: WebVideo) -> some View {
         contextMenu {
-            ShareLink("Paylaş", item: video.page)
+            ShareLink(tr("Paylaş"), item: video.page)
         } preview: {
             YouTubePlayer(video: video, isMuted: true, showsControls: false, onFailure: {}, openPage: { _ in })
                 .frame(width: PreviewSize.width, height: PreviewSize.height)

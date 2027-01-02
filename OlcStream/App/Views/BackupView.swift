@@ -1,3 +1,4 @@
+import StreamCore
 import SwiftUI
 import UIKit
 import UniformTypeIdentifiers
@@ -33,51 +34,51 @@ struct BackupView: View {
     var body: some View {
         Form {
             if let fileName = autoBackup.fileName {
-                Section("Otomatik yedek açık") {
-                    LabeledContent("Dosya", value: fileName)
+                Section(tr("Otomatik yedek açık")) {
+                    LabeledContent(tr("Dosya"), value: fileName)
                     if let date = autoBackup.lastDate {
-                        LabeledContent("Son yedek", value: date.formatted(date: .abbreviated, time: .shortened))
+                        LabeledContent(tr("Son yedek"), value: date.formatted(date: .abbreviated, time: .shortened))
                     }
                     if autoBackup.hasFailed {
-                        Text("Son yedek yazılamadı. Dosya silinmiş veya taşınmış olabilir. Aşağıdan yeniden yedek al.")
+                        Text(tr("Son yedek yazılamadı. Dosya silinmiş veya taşınmış olabilir. Aşağıdan yeniden yedek al."))
                             .foregroundStyle(.red)
                     }
-                    Button("Otomatik yedeği kapat", role: .destructive) { autoBackup.turnOff() }
+                    Button(tr("Otomatik yedeği kapat"), role: .destructive) { autoBackup.turnOff() }
                 }
             }
             Section {
-                SecureField("Yedek parolası", text: $password)
-                SecureField("Parola tekrar", text: $repeatedPassword)
-                Toggle("Otomatik güncel tut", isOn: $keepsUpdated)
-                Button("Yedek al", systemImage: "square.and.arrow.up", action: export)
+                SecureField(tr("Yedek parolası"), text: $password)
+                SecureField(tr("Parola tekrar"), text: $repeatedPassword)
+                Toggle(tr("Otomatik güncel tut"), isOn: $keepsUpdated)
+                Button(tr("Yedek al"), systemImage: "square.and.arrow.up", action: export)
                     .disabled(passwordProblem != nil)
                 if let passwordProblem { Text(passwordProblem).font(.footnote).foregroundStyle(.secondary) }
             } header: {
-                Text("Yedek al")
+                Text(tr("Yedek al"))
             } footer: {
-                Text("Hesapların, favorilerin, izlediklerin ve bütün ayarların şifrelenir. Kaydederken iCloud Drive'ı seç. Otomatik güncel tutulursa uygulamadan çıktıkça aynı dosya yenilenir. Parola en az 8 karakter olmalı. Unutursan yedek açılamaz.")
+                Text(tr("Hesapların, favorilerin, izlediklerin ve bütün ayarların şifrelenir. Kaydederken iCloud Drive'ı seç. Otomatik güncel tutulursa uygulamadan çıktıkça aynı dosya yenilenir. Parola en az 8 karakter olmalı. Unutursan yedek açılamaz."))
             }
             Section {
-                Button("Yedek dosyası seç", systemImage: "folder") { showsImporter = true }
+                Button(tr("Yedek dosyası seç"), systemImage: "folder") { showsImporter = true }
                 ForEach(found, id: \.self) { file in
                     Button(file.lastPathComponent, systemImage: "doc") { read(file) }
                 }
                 if imported != nil {
-                    Label("Yedek seçildi, parolasını yaz", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
-                    SecureField("Yedeğin parolası", text: $restorePassword)
-                    Button("Geri yükle", systemImage: "arrow.down.circle", action: restore)
+                    Label(tr("Yedek seçildi, parolasını yaz"), systemImage: "checkmark.circle.fill").foregroundStyle(.green)
+                    SecureField(tr("Yedeğin parolası"), text: $restorePassword)
+                    Button(tr("Geri yükle"), systemImage: "arrow.down.circle", action: restore)
                         .disabled(restorePassword.isEmpty)
                 }
             } header: {
-                Text("Geri yükle")
+                Text(tr("Geri yükle"))
             } footer: {
-                Text("Yedektekiler eklenir, telefondaki hesapların silinmez. Ayarlar yedekteki gibi olur. Dosyayı seçemezsen Dosyalar uygulamasında iPhone'umda > \(appName) klasörüne taşı, burada görünür.")
+                Text(tr("Yedektekiler eklenir, telefondaki hesapların silinmez. Ayarlar yedekteki gibi olur. Dosyayı seçemezsen Dosyalar uygulamasında iPhone'umda > \(appName) klasörüne taşı, burada görünür."))
             }
             if isWorking { ProgressView().frame(maxWidth: .infinity) }
             if let message { Text(message) }
         }
         .disabled(isWorking)
-        .navigationTitle("Yedek")
+        .navigationTitle(tr("Yedek"))
         .navigationBarTitleDisplayMode(.inline)
         .fileExporter(
             isPresented: $showsExporter, document: exported, contentType: .data,
@@ -88,7 +89,7 @@ struct BackupView: View {
             case .success(let file):
                 finish(file)
             case .failure:
-                message = "Yedek kaydedilemedi."
+                message = tr("Yedek kaydedilemedi.")
             }
         }
         .picksFile(isPresented: $showsImporter) { read($0) }
@@ -100,15 +101,15 @@ struct BackupView: View {
 
     private func read(_ file: URL) {
         imported = BackupFolder.read(file)
-        message = imported == nil ? "Dosya okunamadı." : nil
+        message = imported == nil ? tr("Dosya okunamadı.") : nil
     }
 
     /// Düğme neden kapalı.
     private var passwordProblem: String? {
         if password.count < Self.minimumPasswordLength {
-            return "Önce en az \(Self.minimumPasswordLength) karakterlik bir parola yaz (şu an \(password.count))."
+            return tr("Önce en az \(Self.minimumPasswordLength) karakterlik bir parola yaz (şu an \(password.count)).")
         }
-        return password == repeatedPassword ? nil : "İki kutuya aynı parolayı yaz."
+        return password == repeatedPassword ? nil : tr("İki kutuya aynı parolayı yaz.")
     }
 
     private func export() {
@@ -123,12 +124,12 @@ struct BackupView: View {
         self.password = ""
         repeatedPassword = ""
         run {
-            message = "Yedek kaydedildi."
+            message = tr("Yedek kaydedildi.")
             guard keepsUpdated else { return }
             await autoBackup.turnOn(file: file, password: password, model: model)
             message = autoBackup.fileName == nil
-                ? "Yedek kaydedildi, ama bu yer otomatik yenilemeye izin vermiyor. iCloud Drive'ı seçebilir veya elle yedek alabilirsin."
-                : "Yedek kaydedildi, bundan sonra kendiliğinden yenilenecek."
+                ? tr("Yedek kaydedildi, ama bu yer otomatik yenilemeye izin vermiyor. iCloud Drive'ı seçebilir veya elle yedek alabilirsin.")
+                : tr("Yedek kaydedildi, bundan sonra kendiliğinden yenilenecek.")
         }
     }
 
@@ -141,7 +142,7 @@ struct BackupView: View {
             Task { await notifier.reload() }
             self.imported = nil
             restorePassword = ""
-            message = "Yedek geri yüklendi."
+            message = tr("Yedek geri yüklendi.")
         }
     }
 

@@ -1,3 +1,4 @@
+import StreamCore
 import SwiftUI
 
 /// "Uygulamalarım": kullanıcının seçtiği platformların kısayolları.
@@ -12,15 +13,15 @@ struct StreamingServices: View {
     }
 
     var body: some View {
-        RowGroup(title: "Uygulamalarım") {
+        RowGroup(title: tr("Uygulamalarım")) {
             ForEach(StreamingService.all.filter { chosen.contains($0.id) }) { service in
                 Button { opened = service } label: { RowLabel(title: service.name) }
                     .contextMenu {
-                        Button("Kendi uygulamasında aç", systemImage: "arrow.up.forward.app") { openURL(service.page) }
+                        Button(tr("Kendi uygulamasında aç"), systemImage: "arrow.up.forward.app") { openURL(service.page) }
                     }
             }
             Button { isChoosing = true } label: {
-                RowLabel(title: chosen.isEmpty ? "Netflix, Disney+, tabii gibi uygulamalarını seç" : "Düzenle")
+                RowLabel(title: chosen.isEmpty ? tr("Netflix, Disney+, tabii gibi uygulamalarını seç") : tr("Düzenle"))
             }
         }
         .sheet(isPresented: $isChoosing) { chooser }
@@ -35,12 +36,12 @@ struct StreamingServices: View {
                         Toggle(service.name, isOn: binding(for: service))
                     }
                 } footer: {
-                    Text("Seçtiklerin Keşfet sekmesinde görünür. Dokununca platformun resmi sitesi burada açılır, hesabına orada giriş yaparsın. Video sitede oynamazsa satıra basılı tutup kendi uygulamasında aç.")
+                    Text(tr("Seçtiklerin Keşfet sekmesinde görünür. Dokununca platformun resmi sitesi burada açılır, hesabına orada giriş yaparsın. Video sitede oynamazsa satıra basılı tutup kendi uygulamasında aç."))
                 }
             }
-            .navigationTitle("Uygulamalarım")
+            .navigationTitle(tr("Uygulamalarım"))
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { Button("Bitti") { isChoosing = false } }
+            .toolbar { Button(tr("Bitti")) { isChoosing = false } }
         }
     }
 

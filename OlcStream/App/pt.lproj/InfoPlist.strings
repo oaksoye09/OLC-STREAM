@@ -1,0 +1,4 @@
+NSCalendarsFullAccessUsageDescription = "Usado para mostrar seu calendário na página Calendário e, se quiser, adicionar os novos episódios das suas séries.";
+NSFaceIDUsageDescription = "Usado para remover os bloqueios se você esquecer a senha das categorias.";
+NSLocalNetworkUsageDescription = "Necessário para enviar a transmissão à sua TV e conectar ao seu servidor na rede de casa.";
+NSLocationWhenInUseUsageDescription = "Usado para mostrar o clima onde você está.";

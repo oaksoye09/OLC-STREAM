@@ -452,16 +452,16 @@ struct FloatingButton: View {
     var body: some View {
         if floating.isSupported {
             let isOn = floating.owner == owner
-            Button(isOn ? "Küçük pencereyi kapat" : "Küçük pencerede gezsin", systemImage: isOn ? "pip.exit" : "pip.enter") {
+            Button(isOn ? tr("Küçük pencereyi kapat") : tr("Küçük pencerede gezsin"), systemImage: isOn ? "pip.exit" : "pip.enter") {
                 if isOn { floating.stop() } else { floating.start(tour, from: current, owner: owner) }
             }
             .labelStyle(.iconOnly)
             .glassButton(isLit: isOn)
             .sensoryFeedback(.impact, trigger: isOn)
-            .alert("Küçük pencere açılamadı", isPresented: Binding { floating.failedOwner == owner } set: { _ in floating.failedOwner = nil }) {
-                Button("Tamam") {}
+            .alert(tr("Küçük pencere açılamadı"), isPresented: Binding { floating.failedOwner == owner } set: { _ in floating.failedOwner = nil }) {
+                Button(tr("Tamam")) {}
             } message: {
-                Text("Bu yayınlar küçük pencerede oynamıyor. Biraz sonra yeniden deneyebilirsin.")
+                Text(tr("Bu yayınlar küçük pencerede oynamıyor. Biraz sonra yeniden deneyebilirsin."))
             }
         }
     }

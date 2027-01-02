@@ -6,16 +6,16 @@ public enum TurkishMix: String, CaseIterable, Sendable {
 
     public var title: String {
         switch self {
-        case .slow: "Türkçe slow"
-        case .sixties: "Türkçe 60'lar"
-        case .seventies: "Türkçe 70'ler"
-        case .eighties: "Türkçe 80'ler"
-        case .nineties: "Türkçe 90'lar"
-        case .twoThousands: "Türkçe 2000'ler"
-        case .nostalgia: "Türkçe nostalji"
-        case .rock: "Türkçe rock"
-        case .rap: "Türkçe rap"
-        case .acoustic: "Türkçe akustik"
+        case .slow: tr("Türkçe slow")
+        case .sixties: tr("Türkçe 60'lar")
+        case .seventies: tr("Türkçe 70'ler")
+        case .eighties: tr("Türkçe 80'ler")
+        case .nineties: tr("Türkçe 90'lar")
+        case .twoThousands: tr("Türkçe 2000'ler")
+        case .nostalgia: tr("Türkçe nostalji")
+        case .rock: tr("Türkçe rock")
+        case .rap: tr("Türkçe rap")
+        case .acoustic: tr("Türkçe akustik")
         }
     }
 

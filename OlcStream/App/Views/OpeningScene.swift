@@ -42,7 +42,7 @@ struct OpeningScene: ViewModifier {
                 .onTapGesture { finish() }
                 .overlay(alignment: .bottomTrailing) {
                     Button { finish() } label: {
-                        Label("Atla", systemImage: "forward.end.fill")
+                        Label(tr("Atla"), systemImage: "forward.end.fill")
                             .font(.subheadline.weight(.semibold))
                             .padding(.horizontal, 16)
                             .padding(.vertical, 10)
@@ -654,7 +654,7 @@ struct FamilyScene: View {
         let label = film.scenes.isEmpty ? 118.0 : 158
         front.box(left, label, 52, 13, 6.5, Color(hex: 0xE23B3B))
         front.draw(
-            Text("YENİ FİLM").font(.system(size: 8, weight: .heavy)).foregroundStyle(.white),
+            Text(tr("YENİ FİLM")).font(.system(size: 8, weight: .heavy)).foregroundStyle(.white),
             at: CGPoint(x: left + 26, y: label + 6.5))
         front.draw(
             Text(film.name).font(.system(size: 12, weight: .bold)).foregroundStyle(.white),

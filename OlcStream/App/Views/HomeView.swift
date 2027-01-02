@@ -68,19 +68,19 @@ struct HomeView: View {
     private var buttons: some ToolbarContent {
         ToolbarItem(placement: .principal) { Text(verbatim: "").accessibilityHidden(true) }
         ToolbarItem(placement: .topBarLeading) {
-            NavigationLink(value: Page.suggestions) { Label("Ne izlesem?", systemImage: "wand.and.stars") }
+            NavigationLink(value: Page.suggestions) { Label(tr("Ne izlesem?"), systemImage: "wand.and.stars") }
         }
         // Keşfet sekme çubuğunda değilse buradan açılır.
         if showsDiscover {
             ToolbarItem(placement: .topBarLeading) {
-                Button("Keşfet", systemImage: MainTab.discover.symbol) { AppLinks.shared.requestsDiscover = true }
+                Button(tr("Keşfet"), systemImage: MainTab.discover.symbol) { AppLinks.shared.requestsDiscover = true }
             }
         }
         ToolbarItemGroup(placement: .topBarTrailing) {
-            NavigationLink(value: Page.calendar) { Label("Takvim", systemImage: "calendar") }
-            NavigationLink(value: Page.library) { Label("Kitaplık", systemImage: "books.vertical") }
+            NavigationLink(value: Page.calendar) { Label(tr("Takvim"), systemImage: "calendar") }
+            NavigationLink(value: Page.library) { Label(tr("Kitaplık"), systemImage: "books.vertical") }
             accountMenu
-            Button("Ayarlar", systemImage: "gearshape") { showsSettings = true }
+            Button(tr("Ayarlar"), systemImage: "gearshape") { showsSettings = true }
         }
     }
 
@@ -89,16 +89,16 @@ struct HomeView: View {
     private var classicButtons: some ToolbarContent {
         ToolbarItem(placement: .principal) { Text(verbatim: "").accessibilityHidden(true) }
         ToolbarItem(placement: .topBarLeading) {
-            Menu("Menü", systemImage: "ellipsis") {
-                Button("Ayarlar", systemImage: "gearshape") { showsSettings = true }
-                Button("Yenile", systemImage: "arrow.clockwise") { refreshLists() }
-                Button("Ara", systemImage: "magnifyingglass") { path.append(Page.search) }
+            Menu(tr("Menü"), systemImage: "ellipsis") {
+                Button(tr("Ayarlar"), systemImage: "gearshape") { showsSettings = true }
+                Button(tr("Yenile"), systemImage: "arrow.clockwise") { refreshLists() }
+                Button(tr("Ara"), systemImage: "magnifyingglass") { path.append(Page.search) }
                 Divider()
-                Button("Ne izlesem?", systemImage: "wand.and.stars") { path.append(Page.suggestions) }
-                Button("Takvim", systemImage: "calendar") { path.append(Page.calendar) }
-                Button("Kitaplık", systemImage: "books.vertical") { path.append(Page.library) }
+                Button(tr("Ne izlesem?"), systemImage: "wand.and.stars") { path.append(Page.suggestions) }
+                Button(tr("Takvim"), systemImage: "calendar") { path.append(Page.calendar) }
+                Button(tr("Kitaplık"), systemImage: "books.vertical") { path.append(Page.library) }
                 if showsDiscover {
-                    Button("Keşfet", systemImage: MainTab.discover.symbol) { AppLinks.shared.requestsDiscover = true }
+                    Button(tr("Keşfet"), systemImage: MainTab.discover.symbol) { AppLinks.shared.requestsDiscover = true }
                 }
             }
         }
@@ -111,10 +111,10 @@ struct HomeView: View {
 
     private func refreshLists() {
         guard refreshNote == nil else { return }
-        refreshNote = "Yenileniyor"
+        refreshNote = tr("Yenileniyor")
         Task {
             await model.refreshAll()
-            refreshNote = "İçerik yenilendi"
+            refreshNote = tr("İçerik yenilendi")
             try? await Task.sleep(for: .seconds(2))
             refreshNote = nil
         }
@@ -144,7 +144,7 @@ struct HomeView: View {
             .weatherOnTop()
             .environment(\.colorScheme, designScheme ?? scheme)
             .toolbarColorScheme(designScheme, for: .navigationBar)
-            .navigationTitle("Ana sayfa")
+            .navigationTitle(tr("Ana sayfa"))
             .navigationBarTitleDisplayMode(.inline)
             // Düğmelerden yer kalmayınca "Ana..." diye kesiliyordu, adı alt çubukta da yazıyor.
             .toolbar { if interface == .classic { classicButtons } else { buttons } }
@@ -156,22 +156,22 @@ struct HomeView: View {
             .navigationDestination(for: Page.self) { page in
                 switch page {
                 case .search: SearchEverywhere()
-                case .popular(let items): CategoryView(title: "Popüler", items: items)
+                case .popular(let items): CategoryView(title: tr("Popüler"), items: items)
                 case .today(let shelf): ShelfView(shelf: shelf)
                 case .library: CollectionView()
                 case .favorites(let kind):
                     CategoryView(title: favoritesTitle(kind), items: model.favorites.filter { $0.kind == kind })
-                case .featured: CategoryView(title: "Ne izlemeli?", items: suggestions)
-                case .continuing: CategoryView(title: "İzlemeye devam et", items: continuingItems)
-                case .recentChannels: CategoryView(title: "Son izlenen kanallar", items: recentChannels)
+                case .featured: CategoryView(title: tr("Ne izlemeli?"), items: suggestions)
+                case .continuing: CategoryView(title: tr("İzlemeye devam et"), items: continuingItems)
+                case .recentChannels: CategoryView(title: tr("Son izlenen kanallar"), items: recentChannels)
                 case .platforms: PlatformGrid(platforms: shownPlatforms)
                 case .calendar: CalendarView()
                 case .suggestions: SuggestionsView()
                 case .newest(let kind):
-                    CategoryView(title: "Yeni eklenenler", items: fromAccounts(model.catalog(of: kind)?.newest ?? []))
+                    CategoryView(title: tr("Yeni eklenenler"), items: fromAccounts(model.catalog(of: kind)?.newest ?? []))
                 case .genre(let genre):
                     CategoryView(
-                        title: genre.rawValue,
+                        title: genre.shownValue,
                         items: fromAccounts(model.catalog(of: .movie)?.genres.first { $0.genre == genre }?.items ?? []))
                 case .platform(let platform):
                     PlatformPage(platform: platform, series: items(of: platform, .series), films: items(of: platform, .movie))
@@ -189,7 +189,7 @@ struct HomeView: View {
         .sheet(isPresented: $showsAddAccount) { AddSourceView() }
         .sheet(isPresented: $showsAccounts) {
             NavigationStack {
-                AccountListView().toolbar { Button("Bitti") { showsAccounts = false } }
+                AccountListView().toolbar { Button(tr("Bitti")) { showsAccounts = false } }
             }
             .modifier(MenuTint())
         }
@@ -295,32 +295,32 @@ struct HomeView: View {
     private var accountBlock: HomeBlock {
         let all = model.sources.filter { $0.kind == .xtream }
         return HomeBlock(
-            id: HomeRow.standard(.accounts).id, title: "Hesap durumu",
+            id: HomeRow.standard(.accounts).id, title: tr("Hesap durumu"),
             accounts: accountLimit > 0 ? Array(all.prefix(accountLimit)) : all, refreshes: refreshes, open: { showsAccounts = true })
     }
 
     private func blocks(of row: HomeRow) -> [HomeBlock] {
         switch row {
-        case .standard(.featured): [HomeBlock(id: row.id, title: "Ne izlemeli?", items: Array(suggestions.prefix(12)), page: .featured)]
-        case .standard(.platforms): [HomeBlock(id: row.id, title: "Platformlar", platforms: shownPlatforms, page: .platforms)]
-        case .standard(.continuing): [HomeBlock(id: row.id, title: "İzlemeye devam et", items: continuingItems, page: .continuing)]
+        case .standard(.featured): [HomeBlock(id: row.id, title: tr("Ne izlemeli?"), items: Array(suggestions.prefix(12)), page: .featured)]
+        case .standard(.platforms): [HomeBlock(id: row.id, title: tr("Platformlar"), platforms: shownPlatforms, page: .platforms)]
+        case .standard(.continuing): [HomeBlock(id: row.id, title: tr("İzlemeye devam et"), items: continuingItems, page: .continuing)]
         case .standard(.favoriteChannels): [favorites(.live, id: row.id)]
         case .standard(.favoriteMovies): [favorites(.movie, id: row.id)]
         case .standard(.favoriteSeries): [favorites(.series, id: row.id)]
-        case .standard(.newestMovies): [newest(.movie, id: row.id, title: "Yeni eklenen filmler")]
-        case .standard(.newestSeries): [newest(.series, id: row.id, title: "Yeni eklenen diziler")]
+        case .standard(.newestMovies): [newest(.movie, id: row.id, title: tr("Yeni eklenen filmler"))]
+        case .standard(.newestSeries): [newest(.series, id: row.id, title: tr("Yeni eklenen diziler"))]
         // Bölüm adı yalnızca Standart'ta ve Kapak'ta yazar, burada aynı diziler ikinci kez çıkardı.
         case .standard(.newestEpisodes): []
         case .standard(.moviesOfToday): today(.moviesOfToday, id: row.id)
         case .standard(.seriesOfToday): today(.seriesOfToday, id: row.id)
-        case .standard(.popular): [HomeBlock(id: row.id, title: "Popüler", items: Array(popular.prefix(20)), page: .popular(popular))]
+        case .standard(.popular): [HomeBlock(id: row.id, title: tr("Popüler"), items: Array(popular.prefix(20)), page: .popular(popular))]
         case .standard(.accounts): [accountBlock]
         case .standard(.recentChannels):
-            [HomeBlock(id: row.id, title: "Son izlenen kanallar", items: recentChannels, page: .recentChannels)]
+            [HomeBlock(id: row.id, title: tr("Son izlenen kanallar"), items: recentChannels, page: .recentChannels)]
         case .standard(.smartLists), .standard(.wishes), .standard(.reminders), .standard(.recentRadios), .standard(.favoriteRadios): []
         case .standard(.genres):
             (model.catalog(of: .movie)?.genres ?? []).arranged(by: model.order(of: .groups, in: .movie), id: \.genre.rawValue).map {
-                HomeBlock(id: HomeBlock.genrePrefix + $0.genre.rawValue, title: $0.genre.rawValue, items: firstItems($0.items), page: .genre($0.genre))
+                HomeBlock(id: HomeBlock.genrePrefix + $0.genre.rawValue, title: $0.genre.shownValue, items: firstItems($0.items), page: .genre($0.genre))
             }
         case .category(let kind, let id):
             (model.catalog(of: kind)?.sections.first { $0.id == id }).map {
@@ -339,9 +339,9 @@ struct HomeView: View {
 
     private func favoritesTitle(_ kind: MediaKind) -> String {
         switch kind {
-        case .live: "Favori kanalların"
-        case .movie: "Favori filmlerin"
-        case .series: "Favori dizilerin"
+        case .live: tr("Favori kanalların")
+        case .movie: tr("Favori filmlerin")
+        case .series: tr("Favori dizilerin")
         }
     }
 
@@ -362,10 +362,10 @@ struct HomeView: View {
         case .standard(.platforms): platformShelf
         case .standard(.continuing): continueShelf
         case .standard(.favoriteChannels): favoriteChannelShelf
-        case .standard(.favoriteMovies): favoriteShelf(.movie, title: "Favori filmlerin")
-        case .standard(.favoriteSeries): favoriteShelf(.series, title: "Favori dizilerin")
-        case .standard(.newestMovies): newestShelf(.movie, title: "Yeni eklenen filmler")
-        case .standard(.newestSeries): newestShelf(.series, title: "Yeni eklenen diziler")
+        case .standard(.favoriteMovies): favoriteShelf(.movie, title: tr("Favori filmlerin"))
+        case .standard(.favoriteSeries): favoriteShelf(.series, title: tr("Favori dizilerin"))
+        case .standard(.newestMovies): newestShelf(.movie, title: tr("Yeni eklenen filmler"))
+        case .standard(.newestSeries): newestShelf(.series, title: tr("Yeni eklenen diziler"))
         case .standard(.newestEpisodes):
             let series = firstItems(model.catalog(of: .series)?.newest ?? [])
             if !series.isEmpty { NewEpisodesShelf(series: series) }
@@ -377,8 +377,8 @@ struct HomeView: View {
         case .standard(.smartLists): SmartListShelves()
         case .standard(.wishes): WishShelf()
         case .standard(.reminders): ReminderShelf()
-        case .standard(.recentRadios): RadioShelf(title: "Son dinlenen radyolar", isFavorites: false)
-        case .standard(.favoriteRadios): RadioShelf(title: "Favori radyoların", isFavorites: true)
+        case .standard(.recentRadios): RadioShelf(title: tr("Son dinlenen radyolar"), isFavorites: false)
+        case .standard(.favoriteRadios): RadioShelf(title: tr("Favori radyoların"), isFavorites: true)
         case .standard(.accounts): AccountShelf(refreshes: refreshes) { showsAccounts = true }
         case .category(let kind, let id): categoryShelf(kind, id)
         }
@@ -396,7 +396,7 @@ struct HomeView: View {
     /// Hesaplardaki film ve dizilerden her gün değişen öneriler.
     @ViewBuilder
     private var featured: some View {
-        TitleMix(title: "Ne izlemeli?", items: suggestions, section: .home) { EmptyView() }
+        TitleMix(title: tr("Ne izlemeli?"), items: suggestions, section: .home) { EmptyView() }
     }
 
     private var suggestions: [MediaItem] {
@@ -418,7 +418,7 @@ struct HomeView: View {
     private func categoryShelf(_ kind: MediaKind, _ id: String) -> some View {
         if let section = model.catalog(of: kind)?.sections.first(where: { $0.id == id }), !section.items.isEmpty {
             Shelf(title: section.category.shownName) {
-                NavigationLink("Tümü", value: Page.category(kind, id))
+                NavigationLink(tr("Tümü"), value: Page.category(kind, id))
             } content: {
                 if kind == .live {
                     ForEach(section.items.prefix(12)) { ChannelCard(item: $0) }
@@ -467,19 +467,19 @@ struct HomeView: View {
     private var accountState: some View {
         if model.sources.allSatisfy({ $0.kind == .addon || $0.kind == .site }) {
             ContentUnavailableView {
-                Label("Henüz hesap yok", systemImage: "tv")
+                Label(tr("Henüz hesap yok"), systemImage: "tv")
             } description: {
-                Text("IPTV hesabını ekleyince kanalların, filmlerin ve dizilerin burada görünür.")
+                Text(tr("IPTV hesabını ekleyince kanalların, filmlerin ve dizilerin burada görünür."))
             } actions: {
-                Button("Hesap ekle") { showsSettings = true }.mainButton()
+                Button(tr("Hesap ekle")) { showsSettings = true }.mainButton()
             }
         } else if MediaKind.allCases.allSatisfy({ model.catalog(of: $0) == nil }) {
             if MediaKind.allCases.contains(where: { model.isLoading($0) }) {
-                ProgressView("Listeler geliyor").frame(maxWidth: .infinity).padding(.vertical, 60)
+                ProgressView(tr("Listeler geliyor")).frame(maxWidth: .infinity).padding(.vertical, 60)
             } else if !model.allFailureMessages.isEmpty {
                 ContentUnavailableView(
-                    "Listeler alınamadı", systemImage: "wifi.slash",
-                    description: Text((model.allFailureMessages + ["Yeniden denemek için sayfayı aşağı çek."]).joined(separator: "\n")))
+                    tr("Listeler alınamadı"), systemImage: "wifi.slash",
+                    description: Text((model.allFailureMessages + [tr("Yeniden denemek için sayfayı aşağı çek.")]).joined(separator: "\n")))
             }
         }
     }
@@ -508,7 +508,7 @@ struct HomeView: View {
     private var continueShelf: some View {
         let entries = model.continueWatching
         if !entries.isEmpty {
-            Shelf(title: "İzlemeye devam et", accessory: { HistoryTimerMenu() }) {
+            Shelf(title: tr("İzlemeye devam et"), accessory: { HistoryTimerMenu() }) {
                 ForEach(entries.prefix(20)) { ContinueCard(entry: $0) }
             }
         }
@@ -518,7 +518,7 @@ struct HomeView: View {
     private var favoriteChannelShelf: some View {
         let favorites = model.favorites.filter { $0.kind == .live }
         if !favorites.isEmpty {
-            Shelf(title: "Favori kanalların") {
+            Shelf(title: tr("Favori kanalların")) {
                 ForEach(favorites) { ChannelCard(item: $0) }
             }
         }
@@ -537,7 +537,7 @@ struct HomeView: View {
         let items = firstItems(model.catalog(of: kind)?.newest ?? [])
         if !items.isEmpty {
             Shelf(title: title) {
-                NavigationLink("Tümü", value: Page.newest(kind))
+                NavigationLink(tr("Tümü"), value: Page.newest(kind))
             } content: {
                 posters(items)
             }
@@ -553,7 +553,7 @@ struct HomeView: View {
     private var platformShelf: some View {
         let found = shownPlatforms
         if !found.isEmpty {
-            Shelf(title: "Platformlar") {
+            Shelf(title: tr("Platformlar")) {
                 ForEach(found, id: \.self) { platform in
                     NavigationLink(value: Page.platform(platform)) {
                         PlatformCard(platform: platform)
@@ -570,8 +570,8 @@ struct HomeView: View {
         return ForEach(genres.arranged(by: model.order(of: .groups, in: .movie), id: \.genre.rawValue)) { group in
             let items = firstItems(group.items)
             if !items.isEmpty {
-                Shelf(title: group.genre.rawValue) {
-                    NavigationLink("Tümü", value: Page.genre(group.genre))
+                Shelf(title: group.genre.shownValue) {
+                    NavigationLink(tr("Tümü"), value: Page.genre(group.genre))
                 } content: {
                     posters(items)
                 }
@@ -582,7 +582,7 @@ struct HomeView: View {
     private func addonShelves(_ kind: MediaKind) -> some View {
         ForEach(model.addonLists(of: kind)) { list in
             Shelf(title: list.category.name) {
-                NavigationLink("Tümü", value: Page.addonList(kind, list.id))
+                NavigationLink(tr("Tümü"), value: Page.addonList(kind, list.id))
             } content: {
                 posters(Array(list.items.prefix(12)))
             }
@@ -607,7 +607,7 @@ private struct PlatformGrid: View {
             }
             .padding()
         }
-        .navigationTitle("Platformlar")
+        .navigationTitle(tr("Platformlar"))
         .navigationBarTitleDisplayMode(.inline)
     }
 }
@@ -624,9 +624,9 @@ private struct PlatformPage: View {
         CategoryView(title: platform.rawValue, items: showsFilms || series.isEmpty ? films : series)
             .safeAreaInset(edge: .top, spacing: 0) {
                 if hasBoth {
-                    Picker("Bölüm", selection: $showsFilms) {
-                        Text("Diziler").tag(false)
-                        Text("Filmler").tag(true)
+                    Picker(tr("Bölüm"), selection: $showsFilms) {
+                        Text(tr("Diziler")).tag(false)
+                        Text(tr("Filmler")).tag(true)
                     }
                     .pickerStyle(.segmented)
                     .padding(.horizontal)
@@ -713,7 +713,7 @@ private struct TitleRow: View {
                 NavigationLink(value: shelf) {
                     Image(systemName: "chevron.right").font(.footnote.bold())
                 }
-                .accessibilityLabel("\(shelf.title), tümünü gör")
+                .accessibilityLabel(tr("\(shelf.title), tümünü gör"))
             } content: {
                 if let titles, isNumbered {
                     ForEach(Array(titles.prefix(10).enumerated()), id: \.element.id) { place in
@@ -752,16 +752,16 @@ private struct ContinueCard: View {
         }
         .buttonStyle(.card)
         .contextMenu {
-            Button("Bu sıradan kaldır", systemImage: "xmark") {
+            Button(tr("Bu sıradan kaldır"), systemImage: "xmark") {
                 model.updateProgress { $0.dismiss(entry.item) }
             }
         }
     }
 
     private var detail: String {
-        if entry.isFinished, let next = entry.next { return "Sıradaki: \(next.text)" }
+        if entry.isFinished, let next = entry.next { return tr("Sıradaki: \(next.text)") }
         let minutes = Int((entry.length - entry.position) / 60)
-        return [entry.episode?.text, "\(minutes) dk kaldı"].compactMap { $0 }.joined(separator: " · ")
+        return [entry.episode?.text, tr("\(minutes) dk kaldı")].compactMap { $0 }.joined(separator: " · ")
     }
 }
 
@@ -787,11 +787,11 @@ struct ShelfView: View {
             if let failure {
                 VStack(spacing: 12) {
                     Text(failure)
-                    Button("Yeniden dene") { self.failure = nil }
+                    Button(tr("Yeniden dene")) { self.failure = nil }
                 }
                 .padding()
             } else if isFinished, titles.isEmpty {
-                ContentUnavailableView("Bu sırada içerik yok", systemImage: "film")
+                ContentUnavailableView(tr("Bu sırada içerik yok"), systemImage: "film")
             } else if !isFinished {
                 // Sayfa değiştikçe görev yeniden başlar ve sonraki sayfayı ister.
                 LazyVStack { ProgressView().padding().task(id: "\(shelf.id)-\(page)") { await loadNext() } }
@@ -814,15 +814,15 @@ struct ShelfView: View {
 
     private var filters: some View {
         HStack {
-            Picker("Tür", selection: Binding(get: { shelf.kind }, set: { kind in
+            Picker(tr("Tür"), selection: Binding(get: { shelf.kind }, set: { kind in
                 let options = self.options(for: kind)
                 if let match = options.first(where: { $0.content == shelf.content }) ?? options.first { open(match) }
             })) {
-                Text("Film").tag(MediaKind.movie)
-                Text("Dizi").tag(MediaKind.series)
+                Text(tr("Film")).tag(MediaKind.movie)
+                Text(tr("Dizi")).tag(MediaKind.series)
             }
             .pickerStyle(.segmented)
-            Picker("Sıra", selection: Binding(get: { shelf }, set: { open($0) })) {
+            Picker(tr("Sıra"), selection: Binding(get: { shelf }, set: { open($0) })) {
                 ForEach(choices) { Text("\($0.emoji) \($0.title)").tag($0) }
             }
         }
@@ -864,8 +864,8 @@ private struct AccountMenu: View {
     var body: some View {
         let accounts = model.sources.filter { $0.kind != .addon && $0.kind != .site }
         if !accounts.isEmpty {
-            Menu("Hesaplar", systemImage: "person.2") {
-                Section("Listelerde göster") {
+            Menu(tr("Hesaplar"), systemImage: "person.2") {
+                Section(tr("Listelerde göster")) {
                     ForEach(accounts) { source in
                         let isShown = model.isShown(source)
                         Toggle(source.name, isOn: Binding(get: { isShown }, set: { model.setShown($0, source) }))
@@ -874,15 +874,15 @@ private struct AccountMenu: View {
                     }
                 }
                 if profiles.all.count > 1 { profileMenu }
-                Button("Hesapları yönet", systemImage: "slider.horizontal.3", action: manage)
-                Button("Hesap ekle", systemImage: "plus", action: add)
+                Button(tr("Hesapları yönet"), systemImage: "slider.horizontal.3", action: manage)
+                Button(tr("Hesap ekle"), systemImage: "plus", action: add)
             }
             .toggleStyle(.automatic)
         }
     }
 
     private var profileMenu: some View {
-        Menu("Profil: \(profiles.active.name)", systemImage: "person.crop.circle") {
+        Menu(tr("Profil: \(profiles.active.name)"), systemImage: "person.crop.circle") {
             ForEach(profiles.all) { profile in
                 let isOpen = profile.id == profiles.activeID
                 Toggle("\(profile.emoji) \(profile.name)", isOn: Binding(get: { isOpen }, set: { _ in

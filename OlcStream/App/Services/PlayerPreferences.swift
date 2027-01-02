@@ -25,16 +25,16 @@ enum AudioLanguage: String, CaseIterable, Identifiable {
 
     var name: String {
         switch self {
-        case .original: "Yayının kendi seçimi"
-        case .turkish: "Türkçe"
-        case .english: "İngilizce"
-        case .german: "Almanca"
-        case .french: "Fransızca"
-        case .spanish: "İspanyolca"
-        case .italian: "İtalyanca"
-        case .russian: "Rusça"
-        case .arabic: "Arapça"
-        case .last: "Otomatik (son seçtiğim)"
+        case .original: tr("Yayının kendi seçimi")
+        case .turkish: tr("Türkçe")
+        case .english: tr("İngilizce")
+        case .german: tr("Almanca")
+        case .french: tr("Fransızca")
+        case .spanish: tr("İspanyolca")
+        case .italian: tr("İtalyanca")
+        case .russian: tr("Rusça")
+        case .arabic: tr("Arapça")
+        case .last: tr("Otomatik (son seçtiğim)")
         }
     }
 
