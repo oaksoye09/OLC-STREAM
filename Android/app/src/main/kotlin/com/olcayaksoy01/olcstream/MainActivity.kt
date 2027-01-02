@@ -165,11 +165,11 @@ class MainActivity : ComponentActivity() {
         touchedAt = SystemClock.elapsedRealtime()
     }
 
-    /** Ekran koruyucuyu hemen açar. */
-    fun rest() {
+    /** Ekran koruyucuyu hemen açar. `isDark`: simsiyah ekran. */
+    fun rest(isDark: Boolean = false) {
         if (idle != null) return
         app.isResting.value = true
-        idle = IdleScreen(this, app) { idle = null; app.isResting.value = false; touchedAt = SystemClock.elapsedRealtime() }.also { it.show() }
+        idle = IdleScreen(this, app, isDark) { idle = null; app.isResting.value = false; touchedAt = SystemClock.elapsedRealtime() }.also { it.show() }
     }
 
     /** Ekranda yayın yokken boşta kalınırsa ekran koruyucuyu açar, telefondan yayın gönderilirse kapatır. */

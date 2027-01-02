@@ -633,6 +633,9 @@ def paces_open():
     print("✓ kart geçti:", first, "→", second)
     go(LEFT, "^(Ana sayfa|Film)$", 25); go(DOWN, "^Radyo"); time.sleep(3); press(RIGHT); time.sleep(1); go(LEFT, "^Uyku", 5); press(OK)
     on("Kapalı"); press(DOWN); on("^15 dakika"); shot("tv-uyku"); press(OK); print("✓ uyku zamanlayıcısı:", on(r"Uyku zamanlayıcısı: \d\d:\d\d")); shot("tv-radyo-dugmeler")
+    find("^Ekranı karart$", 20); go(RIGHT, "^Ekranı karart$", 4); press(OK); find("^Karartılmış ekran$", 8); shot("tv-karartma"); time.sleep(4)
+    assert "state=3" in shell("dumpsys", "media_session") or "PLAYING" in shell("dumpsys", "media_session"), "Ekran kararınca radyo durdu"
+    press(DOWN); print("✓ ekran karartma, bir tuşla döndü:", on("^Ekranı karart$"))
 
 
 def pick_design(name, names):

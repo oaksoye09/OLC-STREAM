@@ -11,8 +11,10 @@ import android.util.Log
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.MotionEvent
+import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+import android.view.WindowManager
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -131,17 +133,30 @@ open class Screensaver : DreamService() {
     companion object { const val PROCESS = ":koruyucu" }
 }
 
-/** Uygulama açıkken boşta kalınınca çıkan ekran koruyucu. Bazı televizyonlar kendininkini hiç başlatmaz. Her tuş kapatır ve başka iş yapmaz. */
-class IdleScreen(activity: Activity, app: OlcStreamApp, onClose: () -> Unit) : Dialog(activity, android.R.style.Theme_Black_NoTitleBar_Fullscreen) {
-    private val view = SceneryView(app, activity)
+/**
+ * Uygulama açıkken boşta kalınınca çıkan ekran koruyucu. Bazı televizyonlar kendininkini hiç başlatmaz. Ses tuşlarından başka her tuş kapatır ve
+ * başka iş yapmaz. `isDark`: resim ve saat yerine simsiyah ekran, radyo dinlerken.
+ */
+class IdleScreen(activity: Activity, app: OlcStreamApp, isDark: Boolean = false, onClose: () -> Unit) : Dialog(activity, android.R.style.Theme_Black_NoTitleBar_Fullscreen) {
+    private val scenery = if (isDark) null else SceneryView(app, activity)
+    private val scope = MainScope()
 
     init {
-        setContentView(view)
-        setOnDismissListener { view.close(); onClose() }
-        view.start()
+        setContentView(scenery ?: View(activity).apply { setBackgroundColor(Color.BLACK); contentDescription = "Karartılmış ekran" })
+        setOnDismissListener { scenery?.close(); scope.cancel(); onClose() }
+        scenery?.start()
+        if (isDark) window?.let { window ->
+            // Telefonun ekranı da kısılır. Televizyonun parlaklığına dokunulmaz.
+            if (!activity.isTelevision()) window.attributes = window.attributes.apply { screenBrightness = 0f }
+            // Radyo çalarken sistemin ekran koruyucusu araya girmez, susunca ekran kendiliğinden kapanabilir.
+            scope.launch {
+                app.radio.state.collect { if (it.station != null && !it.hasFailed) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
+            }
+        }
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (event.keyCode in listOf(KeyEvent.KEYCODE_VOLUME_UP, KeyEvent.KEYCODE_VOLUME_DOWN, KeyEvent.KEYCODE_VOLUME_MUTE)) return super.dispatchKeyEvent(event)
         // Tuş bırakılınca kapanır, yoksa bırakılması alttaki sayfaya düşer.
         if (event.action == KeyEvent.ACTION_UP) dismiss()
         return true

@@ -10,6 +10,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoDelete
 import androidx.compose.material.icons.rounded.Bedtime
+import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.LocalContentColor
@@ -27,6 +28,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.olcayaksoy01.olcstream.MainActivity
 import com.olcayaksoy01.olcstream.OlcStreamApp
 import com.olcayaksoy01.olcstream.core.CardPace
 import com.olcayaksoy01.olcstream.core.CardSection
@@ -90,6 +92,14 @@ fun SleepButton(app: OlcStreamApp) {
     if (isOpen) PickDialog(
         if (clock == null) "Uyku zamanlayıcısı" else "Saat $clock olunca kapanacak", listOf<Int?>(null) + CardPace.sleeps, chosen.takeIf { clock != null },
         { if (it == null) "Kapalı" else CardPace.title(it * 60) }, { isOpen = false }) { chosen = it; app.playback.sleepIn(it) }
+}
+
+/** Radyo çalarken ekranı simsiyah yapar, radyo sürer. Bir tuş veya dokunuş geri getirir. */
+@Composable
+fun DarkButton(app: OlcStreamApp) {
+    val radio by app.radio.state.collectAsStateWithLifecycle()
+    val activity = LocalContext.current as? MainActivity ?: return
+    if (radio.station != null) BarButton(Icons.Rounded.DarkMode, "Ekranı karart") { activity.rest(isDark = true) }
 }
 
 /** İzlenenlerin ne kadar sonra silineceği, `kinds` için birer satır. */

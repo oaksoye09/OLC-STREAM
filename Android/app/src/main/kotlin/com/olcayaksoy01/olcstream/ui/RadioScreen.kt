@@ -135,10 +135,10 @@ fun RadioScreen(app: OlcStreamApp, navigator: Navigator) {
     Column(Modifier.fillMaxSize()) {
         // Kumanda yazı kutusuna gelince klavye açılır, düğmeler onun üstünde kalırsa onlara gidilemez.
         val isTv = LocalIsTv.current
-        TopBar("Radyo") { if (!isTv) { SleepButton(app); PaceButton(app, CardSection.Radio) } }
+        TopBar("Radyo") { if (!isTv) { DarkButton(app); SleepButton(app); PaceButton(app, CardSection.Radio) } }
         RadioSearch("Radyo ya da ülke ara", query) { query = it }
         LazyRow(contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (isTv) item("sureler") { Row { SleepButton(app); PaceButton(app, CardSection.Radio) } }
+            if (isTv) item("sureler") { Row { SleepButton(app); PaceButton(app, CardSection.Radio); DarkButton(app) } }
             items(RadioPart.entries) { FilterChip(it == part && query.isBlank(), { query = ""; part = it }, { Text(it.title) }, Modifier.tvFocus(ChipShape, first = it == part)) }
         }
         val countries = loaded("ulkeler", RadioShelf.countries) { RadioDirectory().countries().also { RadioShelf.countries = it } }
@@ -351,6 +351,7 @@ fun RadioBar(app: OlcStreamApp, state: RadioState, endsAtBottom: Boolean) {
             if (state.isLoading) Busy()
             else BarButton(if (state.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, if (state.isPlaying) "Durdur" else "Çal", onClick = app.radio::toggle)
             if (app.radio.canSkip) BarButton(Icons.Rounded.SkipNext, "Sonraki radyo") { app.radio.skip(1) }
+            if (LocalIsTv.current) DarkButton(app)
             BarButton(Icons.Rounded.Close, "Radyoyu kapat", onClick = app.radio::stop)
         }
     }
