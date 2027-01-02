@@ -37,6 +37,7 @@ import com.olcayaksoy01.olcstream.core.AppLanguage
 import com.olcayaksoy01.olcstream.core.Pace
 import com.olcayaksoy01.olcstream.core.tr
 import com.olcayaksoy01.olcstream.data.AppIcon
+import com.olcayaksoy01.olcstream.data.CodePages
 import com.olcayaksoy01.olcstream.data.IconMenu
 import com.olcayaksoy01.olcstream.data.Notifier
 import com.olcayaksoy01.olcstream.player.Status
@@ -187,7 +188,7 @@ class MainActivity : ComponentActivity() {
         super.onStart()
         AppIcon.isOpen = true
         app.playback.enterForeground()
-        if (isSmall) Pace.touchedAt = System.nanoTime()
+        if (isSmall) { Pace.touchedAt = System.nanoTime(); CodePages.read(applicationContext) }
         app.library.expireRecents()
         app.library.refreshIfStale()
         app.extras.entered()

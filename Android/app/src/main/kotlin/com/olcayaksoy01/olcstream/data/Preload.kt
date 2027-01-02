@@ -31,6 +31,12 @@ object Preload {
             load { all += Class.forName("androidx.media3.exoplayer.audio.DefaultAudioSink") }
             load { all += Class.forName("androidx.media3.exoplayer.audio.AudioTrackAudioOutputProvider") }
             load { all += Class.forName("androidx.media3.exoplayer.audio.AudioTrackAudioOutput") }
+            load { all += Class.forName("androidx.media3.datasource.DataSpec") }
+            load { all += Class.forName("androidx.media3.exoplayer.video.MediaCodecVideoRenderer") }
+            // Radyo sekmesine girince gerekenler.
+            load { all += Class.forName("androidx.activity.result.IntentSenderRequest") }
+            load { all += Class.forName("androidx.media3.session.MediaSessionService") }
+            load { all += Class.forName("com.olcayaksoy01.olcstream.player.RadioService") }
             // Yukarıdaki çağrıları küçültme yalnızca sınıfın kendisine çevirir, hazırlamayı atar. Asıl iş budur.
             for (one in all) load { Class.forName(one.name, true, one.classLoader) }
         }
