@@ -63,10 +63,16 @@ struct CustomGuideSection: View {
     }
 
     private func save() {
-        let address = text
+        // Klavyedeki "Bitti" boş alanda da çalışır, o zaman uyarı çıkmaz.
+        let address = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        problem = nil
+        guard !address.isEmpty else { return }
+        // İndirme sürerken ikinci dokunuş aynı adresi yeniden eklemesin.
+        text = ""
         Task {
             problem = await guide.add(address)
-            if guide.addresses.contains(address.trimmingCharacters(in: .whitespacesAndNewlines)) { text = "" }
+            // Kabul edilmeyen adres düzeltilsin diye geri gelir.
+            if !guide.addresses.contains(address), text.isEmpty { text = address }
         }
     }
 }
