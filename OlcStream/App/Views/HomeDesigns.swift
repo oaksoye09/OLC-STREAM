@@ -619,7 +619,7 @@ private struct ChannelLine: View {
     let item: MediaItem
 
     var body: some View {
-        GuideRow(item: item) { now, _ in
+        ProgrammeRow(item: item) { now, _ in
             MediaLink(item: item) {
                 HStack(spacing: 12) {
                     ChannelLogo(item: item, size: 48)
