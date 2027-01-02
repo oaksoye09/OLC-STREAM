@@ -200,9 +200,9 @@ struct WeatherView: View {
     /// Nem, rüzgâr, hava kalitesi ve UV, tek bakışta.
     private func strip(_ details: WeatherDetails) -> some View {
         let items: [(name: String, value: String, symbol: String)] = [
-            details.humidity.map { (tr("Nem"), "%\($0)", "drop") },
+            details.humidity.map { (tr("Nem"), tr("%\($0)"), "drop") },
             details.wind.map { (tr("Rüzgâr"), tr("\(Int($0.rounded())) km/sa"), "wind") },
-            details.airQuality.map { (tr("Hava"), "\($0)", "aqi.medium") },
+            details.airQuality.map { (AppLanguage.locale.language.languageCode == .turkish ? "Hava" : "AQI", "\($0)", "aqi.medium") },
             details.uv.map { ("UV", "\(Int($0.rounded()))", "sun.max") },
         ].compactMap { $0 }
         return VStack(spacing: 10) {
@@ -252,7 +252,7 @@ struct WeatherView: View {
         hours.map { hour in
             TemperatureLine.Point(
                 temperature: feels ? hour.feelsLike ?? hour.weather.temperature : hour.weather.temperature, symbol: hour.weather.symbol,
-                note: (hour.chance ?? 0) >= 10 ? hour.chance.map { "%\($0)" } : nil)
+                note: (hour.chance ?? 0) >= 10 ? hour.chance.map { tr("%\($0)") } : nil)
         }
     }
 
@@ -392,7 +392,7 @@ struct WeatherView: View {
     private func dayFacts(_ day: WeatherDetails.Day, _ details: WeatherDetails) -> [(name: String, value: String)] {
         [
             feelsText(day).map { (feels ? tr("Gerçek") : tr("Hissedilen"), $0) },
-            day.chance.map { (tr("Yağış olasılığı"), "%\($0)") },
+            day.chance.map { (tr("Yağış olasılığı"), tr("%\($0)")) },
             day.rain.map { (tr("Yağış"), tr("\($0.formatted(.number.precision(.fractionLength(0...1)))) mm")) },
             day.gust.map { (tr("Ani rüzgâr"), tr("\(Int($0.rounded())) km/sa")) },
             day.uv.map { (tr("En yüksek UV"), "\(Int($0.rounded())), \(WeatherDetails.uvLevel($0).lowercased(with: Self.turkish))") },
@@ -417,11 +417,11 @@ struct WeatherView: View {
         let feeling: Fact? = details.feelsLike.map {
             Fact(name: tr("Hissedilen"), value: degrees($0), note: details.feelsReason, symbol: "thermometer.medium", measure: .feelsLike)
         }
-        let humidity: Fact? = details.humidity.map { Fact(name: tr("Nem"), value: "%\($0)", symbol: "humidity", measure: .humidity) }
+        let humidity: Fact? = details.humidity.map { Fact(name: tr("Nem"), value: tr("%\($0)"), symbol: "humidity", measure: .humidity) }
         let dew: Fact? = details.dewPoint.map { Fact(name: tr("Çiy noktası"), value: degrees($0), symbol: "drop", measure: .dewPoint) }
         let uv: Fact? = details.uv.map { Fact(name: "UV", value: "\(Int($0.rounded()))", note: WeatherDetails.uvLevel($0), symbol: "sun.max", measure: .uv) }
         let air: Fact? = details.airQuality.map { Fact(name: tr("Hava kalitesi"), value: "\($0)", note: details.airQualityLevel, symbol: "aqi.medium") }
-        let clouds: Fact? = details.clouds.map { Fact(name: tr("Bulutluluk"), value: "%\($0)", symbol: "cloud", measure: .clouds) }
+        let clouds: Fact? = details.clouds.map { Fact(name: tr("Bulutluluk"), value: tr("%\($0)"), symbol: "cloud", measure: .clouds) }
         let rain: Fact? = today?.rain.map {
             Fact(name: tr("Bugünkü yağış"), value: tr("\($0.formatted(.number.precision(.fractionLength(0...1)))) mm"), symbol: "umbrella", measure: .rain)
         }

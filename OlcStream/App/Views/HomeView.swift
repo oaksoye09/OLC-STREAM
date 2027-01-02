@@ -34,6 +34,8 @@ struct HomeView: View {
         case continuing
         case platforms
         case recentChannels
+        case nextEpisodes
+        case recent(MediaKind)
         case search
         case popular([MediaItem])
         case today(TitleShelf)
@@ -55,6 +57,7 @@ struct HomeView: View {
     /// Standart dışındaki tasarımlarda Popüler rafı.
     @State private var popular: [MediaItem] = []
     @AppStorage(HomeRow.accountLimitKey) private var accountLimit = 0
+    @AppStorage(HomeRow.capsulesKey) private var showsCapsules = false
     @State private var showsSettings = false
     @State private var showsAccounts = false
     @State private var showsAddAccount = false
@@ -141,6 +144,7 @@ struct HomeView: View {
     var body: some View {
         NavigationStack(path: $path) {
             page
+            .safeAreaInset(edge: .top, spacing: 0) { if showsCapsules { AccountCapsules() } }
             .weatherOnTop()
             .environment(\.colorScheme, designScheme ?? scheme)
             .toolbarColorScheme(designScheme, for: .navigationBar)
@@ -164,6 +168,8 @@ struct HomeView: View {
                 case .featured: CategoryView(title: tr("Ne izlemeli?"), items: suggestions)
                 case .continuing: CategoryView(title: tr("İzlemeye devam et"), items: continuingItems)
                 case .recentChannels: CategoryView(title: tr("Son izlenen kanallar"), items: recentChannels)
+                case .nextEpisodes: CategoryView(title: tr("Sıradaki bölüm"), items: nextEpisodes.map(\.item))
+                case .recent(let kind): CategoryView(title: recentTitle(kind), items: model.recentlyWatched(kind))
                 case .platforms: PlatformGrid(platforms: shownPlatforms)
                 case .calendar: CalendarView()
                 case .suggestions: SuggestionsView()
@@ -317,6 +323,11 @@ struct HomeView: View {
         case .standard(.accounts): [accountBlock]
         case .standard(.recentChannels):
             [HomeBlock(id: row.id, title: tr("Son izlenen kanallar"), items: recentChannels, page: .recentChannels)]
+        case .standard(.nextEpisodes):
+            [HomeBlock(id: row.id, title: tr("Sıradaki bölüm"), items: nextEpisodes.map(\.item), page: .nextEpisodes)]
+        case .standard(.recentMovies): [recent(.movie, id: row.id)]
+        case .standard(.recentSeries): [recent(.series, id: row.id)]
+        case .standard(.accountDetails): []
         case .standard(.smartLists), .standard(.wishes), .standard(.reminders), .standard(.recentRadios), .standard(.favoriteRadios): []
         case .standard(.genres):
             (model.catalog(of: .movie)?.genres ?? []).arranged(by: model.order(of: .groups, in: .movie), id: \.genre.rawValue).map {
@@ -335,6 +346,18 @@ struct HomeView: View {
 
     private func favorites(_ kind: MediaKind, id: String) -> HomeBlock {
         HomeBlock(id: id, title: favoritesTitle(kind), items: Array(model.favorites.filter { $0.kind == kind }.prefix(12)), page: .favorites(kind))
+    }
+
+    private func recent(_ kind: MediaKind, id: String) -> HomeBlock {
+        HomeBlock(id: id, title: recentTitle(kind), items: Array(model.recentlyWatched(kind).prefix(12)), page: .recent(kind))
+    }
+
+    private func recentTitle(_ kind: MediaKind) -> String {
+        kind == .series ? tr("Son izlenen diziler") : tr("Son izlenen filmler")
+    }
+
+    private var nextEpisodes: [WatchProgress.Entry] {
+        Array(model.continueWatching.filter { $0.item.kind == .series }.prefix(20))
     }
 
     private func favoritesTitle(_ kind: MediaKind) -> String {
@@ -373,6 +396,9 @@ struct HomeView: View {
         case .standard(.moviesOfToday): todayShelf(.moviesOfToday)
         case .standard(.seriesOfToday): todayShelf(.seriesOfToday)
         case .standard(.recentChannels): RecentChannelShelf(channels: recentChannels)
+        case .standard(.nextEpisodes): nextEpisodeShelf
+        case .standard(.recentMovies): recentShelf(.movie)
+        case .standard(.recentSeries): recentShelf(.series)
         case .standard(.popular): PopularHere(shelves: shelves.filter { $0.content == .popular }, refreshes: refreshes)
         case .standard(.smartLists): SmartListShelves()
         case .standard(.wishes): WishShelf()
@@ -380,6 +406,7 @@ struct HomeView: View {
         case .standard(.recentRadios): RadioShelf(title: tr("Son dinlenen radyolar"), isFavorites: false)
         case .standard(.favoriteRadios): RadioShelf(title: tr("Favori radyoların"), isFavorites: true)
         case .standard(.accounts): AccountShelf(refreshes: refreshes) { showsAccounts = true }
+        case .standard(.accountDetails): AccountShelf(refreshes: refreshes, isLarge: true) { showsAccounts = true }
         case .category(let kind, let id): categoryShelf(kind, id)
         }
     }
@@ -510,6 +537,26 @@ struct HomeView: View {
         if !entries.isEmpty {
             Shelf(title: tr("İzlemeye devam et"), accessory: { HistoryTimerMenu() }) {
                 ForEach(entries.prefix(20)) { ContinueCard(entry: $0) }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var nextEpisodeShelf: some View {
+        let entries = nextEpisodes
+        if !entries.isEmpty {
+            Shelf(title: tr("Sıradaki bölüm")) { ForEach(entries) { ContinueCard(entry: $0) } }
+        }
+    }
+
+    @ViewBuilder
+    private func recentShelf(_ kind: MediaKind) -> some View {
+        let items = Array(model.recentlyWatched(kind).prefix(12))
+        if !items.isEmpty {
+            Shelf(title: recentTitle(kind)) {
+                NavigationLink(tr("Tümü"), value: Page.recent(kind))
+            } content: {
+                posters(items)
             }
         }
     }
@@ -890,5 +937,39 @@ private struct AccountMenu: View {
                 }))
             }
         }
+    }
+}
+
+/// Ana sayfanın üstündeki hesap düğmeleri. Dokununca hesabın içeriği listelerde görünür ya da gizlenir.
+private struct AccountCapsules: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        let accounts = model.sources.filter { $0.kind != .addon && $0.kind != .site }
+        if accounts.count > 1 {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) { ForEach(accounts) { capsule($0) } }
+                    .padding(.horizontal)
+                    .padding(.vertical, 6)
+            }
+        }
+    }
+
+    private func capsule(_ source: Source) -> some View {
+        let isShown = model.isShown(source)
+        return Button { model.setShown(!isShown, source) } label: {
+            Label(source.name, systemImage: isShown ? "checkmark.circle.fill" : "circle")
+                .font(.subheadline.weight(.semibold))
+                .lineLimit(1)
+                .padding(.horizontal, 12)
+                .frame(minHeight: 44)
+                .contentShape(.capsule)
+        }
+        .buttonStyle(.plain)
+        .glass(in: .capsule)
+        .opacity(isShown ? 1 : 0.6)
+        // Son görünen hesap gizlenemez.
+        .disabled(isShown && !model.canHideMore)
+        .accessibilityAddTraits(isShown ? .isSelected : [])
     }
 }

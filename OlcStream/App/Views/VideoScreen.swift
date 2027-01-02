@@ -254,7 +254,11 @@ private struct PlayerSurface: View {
                 .padding(.trailing, screen.isLandscape ? 60 : 20)
                 .padding(.bottom, 100)
         }
-        .overlay { LongWaitNotice(reason: playback.longWait, hasChoices: choices.count > 1).offset(y: 76) }
+        .overlay { LongWaitNotice(reason: playback.longWait, isWaiting: playback.isWaiting, hasChoices: choices.count > 1).offset(y: 76) }
+        .onChange(of: ConnectionState.shared.isOffline) { _, isOffline in
+            // İnternet gelince film kaldığı yerden sürer.
+            if !isOffline, playback.failure != nil { open(at: playback.place) }
+        }
         .modifier(MutedSubtitles(subtitles: subtitles))
         .onChange(of: about.item, initial: true) { playback.item = about.item }
         // Tam ekrana geçiş bu ekranı yeniden gösterebilir, yayın baştan başlatılmaz.
@@ -355,11 +359,17 @@ private struct PlayerSurface: View {
 /// Film uzun süre beklerken yükleme halkasının altında nedeni yazar.
 private struct LongWaitNotice: View {
     let reason: LongWait.Reason?
+    let isWaiting: Bool
     let hasChoices: Bool
 
+    private var line: String? {
+        if isWaiting, ConnectionState.shared.isOffline { return tr("İnternet yok") }
+        return reason.map { text(of: $0) }
+    }
+
     var body: some View {
-        if let reason {
-            Text(text(of: reason))
+        if let line {
+            Text(line)
                 .font(.footnote.weight(.medium))
                 .foregroundStyle(.white)
                 .multilineTextAlignment(.center)
@@ -406,6 +416,8 @@ private struct CameraPoster: View {
 private final class Playback {
     let player = AVPlayer()
     private(set) var failure: String?
+    /// Görüntü şu an ilerlemiyor.
+    private(set) var isWaiting = false
     /// AVPlayer videoyu açamadığında onun yerini alır.
     private(set) var embedded: (any EmbeddedPlayback)?
     @ObservationIgnored private var engines: [PlayerEngine] = []
@@ -697,6 +709,7 @@ private final class Playback {
             ?? (player.timeControlStatus == .paused && player.currentItem?.status == .readyToPlay)
         let isWaiting = now == shownTime && !isResting && !isCamera && failure == nil && !TVOutput.shared.isOn
         shownTime = now
+        if self.isWaiting != isWaiting { self.isWaiting = isWaiting }
         waiting.note(isWaiting: isWaiting, bytes: arriving.latest)
         if longWait != waiting.reason { longWait = waiting.reason }
     }

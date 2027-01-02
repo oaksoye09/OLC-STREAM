@@ -18,16 +18,20 @@ enum HomeRow: Hashable, Identifiable {
         case genres = "turler"
         // Aşağıdakiler kapalı gelir, isteyen açar.
         case recentChannels = "sonKanal"
+        case nextEpisodes = "siradakiBolum"
+        case recentMovies = "sonFilm"
+        case recentSeries = "sonDizi"
         case smartLists = "akilliListe"
         case wishes = "beklenen"
         case reminders = "hatirlatici"
         case recentRadios = "sonRadyo"
         case favoriteRadios = "favoriRadyo"
         case accounts = "hesapDurumu"
+        case accountDetails = "hesapBuyuk"
 
         var isOptional: Bool {
             switch self {
-            case .recentChannels, .smartLists, .wishes, .reminders, .recentRadios, .favoriteRadios, .accounts: true
+            case .recentChannels, .nextEpisodes, .recentMovies, .recentSeries, .smartLists, .wishes, .reminders, .recentRadios, .favoriteRadios, .accounts, .accountDetails: true
             default: false
             }
         }
@@ -35,7 +39,7 @@ enum HomeRow: Hashable, Identifiable {
         /// Seçilen tasarım kutusuna sığmaz, öteki tasarımlarda en altta durur.
         var isLoose: Bool {
             switch self {
-            case .recentChannels, .accounts: false
+            case .recentChannels, .nextEpisodes, .recentMovies, .recentSeries, .accounts: false
             default: isOptional
             }
         }
@@ -51,7 +55,10 @@ enum HomeRow: Hashable, Identifiable {
     static let openedKey = "anaSayfaAcilan"
     static let simpleKey = "anaSayfaSade"
     static let simpleFavoritesKey = "anaSayfaSadeFavori"
+    /// Ana sayfanın üstünde hesap düğmeleri.
+    static let capsulesKey = "anaSayfaHesapKapsulleri"
     static let accountLimitKey = "anaSayfaHesapSayisi"
+    static let detailLimitKey = "anaSayfaHesapBuyukSayisi"
     /// Sade ana sayfada görünenler.
     static func simpleRows(hasFavorites: Bool) -> [HomeRow] {
         let rows: [Standard] = [.recentChannels, .continuing]
@@ -116,6 +123,9 @@ extension HomeRow.Standard {
         case .newestEpisodes: tr("Yeni eklenen bölümler")
         case .genres: tr("Film türleri")
         case .recentChannels: tr("Son izlenen kanallar")
+        case .nextEpisodes: tr("Sıradaki bölüm")
+        case .recentMovies: tr("Son izlenen filmler")
+        case .recentSeries: tr("Son izlenen diziler")
         case .popular: tr("Popüler")
         case .moviesOfToday: tr("Bugünün popüler filmleri")
         case .seriesOfToday: tr("Bugünün popüler dizileri")
@@ -125,6 +135,7 @@ extension HomeRow.Standard {
         case .recentRadios: tr("Son dinlenen radyolar")
         case .favoriteRadios: tr("Favori radyolar")
         case .accounts: tr("Hesap durumu")
+        case .accountDetails: tr("Hesap bilgileri (büyük)")
         }
     }
 
@@ -137,6 +148,9 @@ extension HomeRow.Standard {
         case .newestMovies, .newestSeries, .newestEpisodes: "sparkles"
         case .genres: "film"
         case .recentChannels: "tv"
+        case .nextEpisodes: "forward.end.fill"
+        case .recentMovies: "film"
+        case .recentSeries: "play.rectangle.on.rectangle"
         case .popular: "flame.fill"
         case .moviesOfToday, .seriesOfToday: "list.number"
         case .smartLists: "wand.and.stars"
@@ -145,6 +159,7 @@ extension HomeRow.Standard {
         case .recentRadios: "dot.radiowaves.left.and.right"
         case .favoriteRadios: "star.circle.fill"
         case .accounts: "checkmark.seal.fill"
+        case .accountDetails: "person.text.rectangle.fill"
         }
     }
 
@@ -152,13 +167,14 @@ extension HomeRow.Standard {
         switch self {
         case .continuing: tr("Yarım kalan filmler ve dizilerin sıradaki bölümü")
         case .recentChannels: tr("Son 10 kanal, üstündeki çarpıyla silinir")
+        case .nextEpisodes: tr("İzlediğin dizilerin yarım kalan ya da sıradaki bölümü")
         case .popular: tr("Şu an çok izlenenlerden hesabında bulunanlar")
         case .moviesOfToday, .seriesOfToday: tr("Hesabında olmayanlar da görünür, olan oradan açılır")
         case .smartLists: tr("Film ve Dizi'de kurduğun listeler")
         case .wishes: tr("Gelince haber verilmesini istediğin film ve diziler")
         case .reminders: tr("Kurduğun program hatırlatmaları")
         case .recentRadios, .favoriteRadios: tr("Dokununca çalmaya başlar. Hesabındaki radyolar burada görünmez.")
-        case .accounts: tr("Bitiş tarihi, kalan gün ve izleyen cihaz sayısı")
+        case .accounts, .accountDetails: tr("Bitiş tarihi, kalan gün ve izleyen cihaz sayısı")
         default: nil
         }
     }

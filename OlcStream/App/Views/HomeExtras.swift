@@ -236,17 +236,20 @@ struct RadioShelf: View {
 /// Hesapların bitiş günü ve izleyen cihaz sayısı. Sunucu adresi yazmaz.
 struct AccountShelf: View {
     @Environment(AppModel.self) private var model
-    @AppStorage(HomeRow.accountLimitKey) private var limit = 0
+    @AppStorage(HomeRow.accountLimitKey) private var smallLimit = 0
+    @AppStorage(HomeRow.detailLimitKey) private var largeLimit = 0
     let refreshes: Int
+    var isLarge = false
     let open: @MainActor () -> Void
 
     var body: some View {
         let all = model.sources.filter { $0.kind == .xtream }
+        let limit = isLarge ? largeLimit : smallLimit
         let shown = limit > 0 ? Array(all.prefix(limit)) : all
         if !shown.isEmpty {
-            Shelf(title: tr("Hesap durumu")) {
+            Shelf(title: isLarge ? tr("Hesap bilgileri") : tr("Hesap durumu")) {
                 ForEach(shown) { source in
-                    Button(action: open) { AccountCard(source: source, refreshes: refreshes) }.buttonStyle(.card)
+                    Button(action: open) { AccountCard(source: source, refreshes: refreshes, isLarge: isLarge) }.buttonStyle(.card)
                 }
             }
         }
@@ -257,6 +260,7 @@ private struct AccountCard: View {
     @Environment(AppModel.self) private var model
     let source: Source
     let refreshes: Int
+    let isLarge: Bool
     @State private var report: AppModel.AccountReport?
     @State private var hasFailed = false
 
@@ -277,7 +281,7 @@ private struct AccountCard: View {
         }
         .foregroundStyle(Color.primary)
         .padding(14)
-        .frame(width: 210, height: 130, alignment: .leading)
+        .frame(width: isLarge ? 320 : 210, height: isLarge ? 180 : 130, alignment: .leading)
         .background(Color(.secondarySystemBackground))
         .cardShape(20)
         .task(id: refreshes) {
@@ -295,14 +299,15 @@ private struct AccountCard: View {
         if let expiry = status.expiry {
             let days = Calendar.current.dateComponents([.day], from: .now, to: expiry).day ?? 0
             Text(expiry < .now ? tr("Süresi doldu") : tr("\(days) gün kaldı"))
-                .font(.title3.bold())
+                .font(isLarge ? .largeTitle.bold() : .title3.bold())
                 .foregroundStyle(days < 7 ? Color.orange : Color.primary)
-            Text(tr("Bitiş \(expiry.formatted(date: .numeric, time: .omitted))")).font(.caption).foregroundStyle(.secondary)
+            Text(tr("Bitiş \(expiry.formatted(date: .numeric, time: .omitted))")).font(isLarge ? .subheadline : .caption).foregroundStyle(.secondary)
         } else {
-            Text(tr("Süresiz")).font(.title3.bold())
+            Text(tr("Süresiz")).font(isLarge ? .largeTitle.bold() : .title3.bold())
         }
         if let most = status.maxConnections {
-            Text(tr("İzleyen cihaz \(status.activeConnections ?? 0) / \(most)")).font(.caption).foregroundStyle(.secondary)
+            Text(tr("İzleyen cihaz \(status.activeConnections ?? 0) / \(most)")).font(isLarge ? .subheadline : .caption).foregroundStyle(.secondary)
+            if isLarge, most > 0 { ProgressView(value: min(Double(status.activeConnections ?? 0) / Double(most), 1)) }
         }
     }
 }

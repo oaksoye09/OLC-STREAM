@@ -71,7 +71,7 @@ struct WeatherCards: View {
         return HStack(spacing: 20) {
             VStack(spacing: 10) {
                 Text(moon.fullTitle).font(.headline).frame(maxWidth: .infinity, alignment: .leading)
-                LabeledContent(tr("Aydınlık"), value: "%\(MoonPhase.light(at: .now))")
+                LabeledContent(tr("Aydınlık"), value: tr("%\(MoonPhase.light(at: .now))"))
                 Divider().overlay(.white.opacity(0.2))
                 if let rise = moonrise {
                     LabeledContent(tr("Doğuşu"), value: clock(rise))
