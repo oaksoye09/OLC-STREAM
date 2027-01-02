@@ -557,5 +557,10 @@
 "− 6 saat": "− 6 hours",
 "{1} yenilenemedi": "{1} could not be refreshed",
 "{1} film": "{1} films",
-"{1} dizi": "{1} series"
+"{1} dizi": "{1} series",
+"Hesap kapsülleri": "Account capsules",
+"Ana sayfanın üstünde hesaplarının adları durur, dokununca o hesap listelerden gizlenir veya geri gelir.": "The names of your accounts stay at the top of the home page. Tap one to hide that account from the lists or bring it back.",
+"Kutular ve sıra": "Boxes and order",
+"Satıra dokununca ana sayfaya eklenir veya çıkar, sağındaki düğmeyle yeri değişir. İçeriği olmayan satır ana sayfada görünmez.": "Tap a row to add it to or remove it from the home page, and use the button on its right to move it. Rows without content do not appear on the home page.",
+"{1}: yerini değiştir": "{1}: move"
 }

@@ -13,7 +13,7 @@ import kotlinx.serialization.SerializationException
 object Reset {
     private val settings = mapOf(
         "ayarlar" to listOf("oynatici", "gorunum", "gorunumEk", "renk", "kanalBaslat", "sonrakiBolum", "televizyon", "profilSor", "sadeBasliklar", AppLanguage.KEY),
-        "ekler" to listOf("satirlar", "gizliSatirlar", "acilanSatirlar", "sadeAnaSayfa", "sadeFavoriler", "hesapSayisi", "sekmeler", "yeniIcerik"),
+        "ekler" to listOf("satirlar", "gizliSatirlar", "acilanSatirlar", "sadeAnaSayfa", "sadeFavoriler", "hesapKapsulleri", "hesapSayisi", "sekmeler", "yeniIcerik"),
         "hava" to listOf("acik", "hissedilen", "ek", "uyarilar", "kaynak"),
         "spor" to listOf("ligler"),
         "goruntu" to listOf("oran"),

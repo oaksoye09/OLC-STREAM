@@ -94,6 +94,7 @@ fun HomeScreen(app: OlcStreamApp, navigator: Navigator) {
     val tabs by app.extras.tabs.collectAsStateWithLifecycle()
     val simple by app.extras.isSimple.collectAsStateWithLifecycle()
     val keepsFavorites by app.extras.simpleFavorites.collectAsStateWithLifecycle()
+    val showsCapsules by app.extras.showsCapsules.collectAsStateWithLifecycle()
     val order = remember(rows, simple, keepsFavorites) { if (simple) HomeRow.simple(keepsFavorites) else HomeRow.all(rows) }
     val hidden = if (simple) emptySet() else closed
     val platforms = remember(movies, series) { (movies.platforms.keys + series.platforms.keys).sortedBy { it.ordinal } }
@@ -197,6 +198,7 @@ fun HomeScreen(app: OlcStreamApp, navigator: Navigator) {
         val top: LazyListScope.() -> Unit = {
             // En üstteki satır boyu sıfır olmadan hep durur: liste ona tutunur, raflar sonradan gelince sayfa aşağı kaymaz.
             item("hava") { Box(Modifier.heightIn(min = 1.dp)) { if (hasStrip) WeatherStrip(app, navigator) } }
+            if (showsCapsules && accounts.any { !it.isAddon }) item("kapsuller") { AccountCapsules(app) }
             for ((id, message) in problems) item("sorun$id") {
                 FramedCard(Modifier.padding(horizontal = 16.dp), onClick = { navigator.open(Page.AccountInfo(id)) }) {
                     Column {

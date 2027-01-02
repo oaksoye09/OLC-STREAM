@@ -557,5 +557,10 @@
 "− 6 saat": "− 6 часов",
 "{1} yenilenemedi": "Не удалось обновить {1}",
 "{1} film": "Фильмы: {1}",
-"{1} dizi": "Сериалы: {1}"
+"{1} dizi": "Сериалы: {1}",
+"Hesap kapsülleri": "Капсулы аккаунтов",
+"Ana sayfanın üstünde hesaplarının adları durur, dokununca o hesap listelerden gizlenir veya geri gelir.": "Названия твоих аккаунтов стоят вверху главной страницы. Нажми на название, чтобы скрыть аккаунт из списков или вернуть его.",
+"Kutular ve sıra": "Блоки и порядок",
+"Satıra dokununca ana sayfaya eklenir veya çıkar, sağındaki düğmeyle yeri değişir. İçeriği olmayan satır ana sayfada görünmez.": "Нажми на строку, чтобы добавить её на главную или убрать, кнопкой справа её можно переместить. Строки без содержимого на главной не показываются.",
+"{1}: yerini değiştir": "{1}: переместить"
 }

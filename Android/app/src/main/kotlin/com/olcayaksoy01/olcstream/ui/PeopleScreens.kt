@@ -1,8 +1,4 @@
 package com.olcayaksoy01.olcstream.ui
-
-import com.olcayaksoy01.olcstream.core.AppLanguage
-
-import com.olcayaksoy01.olcstream.core.tr
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
@@ -36,11 +32,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.Movie
+import androidx.compose.material.icons.rounded.SwapVert
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -69,6 +67,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.olcayaksoy01.olcstream.OlcStreamApp
 import com.olcayaksoy01.olcstream.core.ActorWorks
+import com.olcayaksoy01.olcstream.core.AppLanguage
 import com.olcayaksoy01.olcstream.core.HomeRow
 import com.olcayaksoy01.olcstream.core.MediaItem
 import com.olcayaksoy01.olcstream.core.MediaKind
@@ -81,6 +80,7 @@ import com.olcayaksoy01.olcstream.core.WebVideo
 import com.olcayaksoy01.olcstream.core.WebVideoList
 import com.olcayaksoy01.olcstream.core.allItems
 import com.olcayaksoy01.olcstream.core.quietly
+import com.olcayaksoy01.olcstream.core.tr
 import com.olcayaksoy01.olcstream.data.IconMenu
 import com.olcayaksoy01.olcstream.data.shownTitle
 import java.time.YearMonth
@@ -445,11 +445,18 @@ fun HomeRowsScreen(app: OlcStreamApp, navigator: Navigator) {
         }
         Hint(tr("Yalnızca bölüm kutuları, son izlediklerin ve açıksa favorilerin görünür. ") + if (LocalIsTv.current) tr("Menü kalkar, bölümlere kutulardan girilir, Geri tuşu geri getirir.")
             else tr("Alt çubuk kalkar, bölümlere kutulardan girilir, sol alttaki ev düğmesi geri getirir."))
-        if (isSimple) return@SettingsPage
-        Hint(tr("Satıra dokunup yerini değiştir veya gizle. İçeriği olmayan satır ana sayfada görünmez."))
-        for (row in rows) FramedCard(onClick = { open = row }) {
-            Column(Modifier.weight(1f)) { Text(name(row)); HomeRow.entries.firstOrNull { it.name == row }?.note?.let { Hint(it) } }
-            Text(if (row in hidden) tr("Gizli") else tr("Görünür"), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        val showsCapsules by app.extras.showsCapsules.collectAsStateWithLifecycle()
+        SwitchRow(tr("Hesap kapsülleri"), showsCapsules, app.extras::setCapsules)
+        Hint(tr("Ana sayfanın üstünde hesaplarının adları durur, dokununca o hesap listelerden gizlenir veya geri gelir."))
+        ListTitle(tr("Kutular ve sıra"))
+        Hint(tr("Satıra dokununca ana sayfaya eklenir veya çıkar, sağındaki düğmeyle yeri değişir. İçeriği olmayan satır ana sayfada görünmez."))
+        // Eklenen satır ve düğmesi ayrı ayrı seçilir, kumandada sağ tuşla düğmeye geçilir.
+        for (row in rows) Row(verticalAlignment = Alignment.CenterVertically) {
+            FramedCard(Modifier.weight(1f), onClick = { app.extras.toggleRow(row) }) {
+                Column(Modifier.weight(1f)) { Text(name(row), fontSize = 16.sp); HomeRow.entries.firstOrNull { it.name == row }?.note?.let { Hint(it) } }
+                Switch(row !in hidden, null)
+            }
+            BarButton(Icons.Rounded.SwapVert, tr("{1}: yerini değiştir", name(row))) { open = row }
         }
         if (HomeRow.AccountState.name !in hidden) Choices(tr("Gösterilecek hesap sayısı"), (0..6).toList(), limit, { if (it == 0) tr("Hepsi") else "$it" }, app.extras::setAccountLimit)
         ListTitle(tr("Ana sayfaya kategori ekle"))
@@ -463,7 +470,6 @@ fun HomeRowsScreen(app: OlcStreamApp, navigator: Navigator) {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Option(tr("Yukarı al ({1}. sırada)", index + 1), false, first = true) { move(-1) }
                 Option(tr("Aşağı al"), false) { move(1) }
-                Option(if (row in hidden) tr("Göster") else tr("Gizle"), false) { app.extras.toggleRow(row) }
                 if (':' in row) Option(tr("Ana sayfadan çıkar"), false) { app.extras.setRows(rows - row); open = null }
             }
         })

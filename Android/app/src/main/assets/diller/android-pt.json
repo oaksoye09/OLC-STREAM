@@ -557,5 +557,10 @@
 "− 6 saat": "− 6 horas",
 "{1} yenilenemedi": "Não foi possível atualizar {1}",
 "{1} film": "{1} filmes",
-"{1} dizi": "{1} séries"
+"{1} dizi": "{1} séries",
+"Hesap kapsülleri": "Cápsulas de contas",
+"Ana sayfanın üstünde hesaplarının adları durur, dokununca o hesap listelerden gizlenir veya geri gelir.": "Os nomes das suas contas ficam no topo da página inicial. Toque em um para ocultar essa conta das listas ou trazê-la de volta.",
+"Kutular ve sıra": "Caixas e ordem",
+"Satıra dokununca ana sayfaya eklenir veya çıkar, sağındaki düğmeyle yeri değişir. İçeriği olmayan satır ana sayfada görünmez.": "Toque em uma linha para adicioná-la à página inicial ou removê-la, e use o botão à direita para mudá-la de lugar. Linhas sem conteúdo não aparecem na página inicial.",
+"{1}: yerini değiştir": "{1}: mudar de lugar"
 }

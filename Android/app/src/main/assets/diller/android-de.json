@@ -557,5 +557,10 @@
 "− 6 saat": "− 6 Stunden",
 "{1} yenilenemedi": "{1} konnte nicht aktualisiert werden",
 "{1} film": "{1} Filme",
-"{1} dizi": "{1} Serien"
+"{1} dizi": "{1} Serien",
+"Hesap kapsülleri": "Konto-Kapseln",
+"Ana sayfanın üstünde hesaplarının adları durur, dokununca o hesap listelerden gizlenir veya geri gelir.": "Die Namen deiner Konten stehen oben auf der Startseite. Tippe auf einen, um das Konto in den Listen auszublenden oder wieder einzublenden.",
+"Kutular ve sıra": "Kästen und Reihenfolge",
+"Satıra dokununca ana sayfaya eklenir veya çıkar, sağındaki düğmeyle yeri değişir. İçeriği olmayan satır ana sayfada görünmez.": "Tippe auf eine Zeile, um sie zur Startseite hinzuzufügen oder zu entfernen. Mit der Taste rechts verschiebst du sie. Zeilen ohne Inhalt erscheinen nicht auf der Startseite.",
+"{1}: yerini değiştir": "{1}: verschieben"
 }

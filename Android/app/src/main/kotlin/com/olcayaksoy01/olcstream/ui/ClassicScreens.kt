@@ -1,6 +1,4 @@
 package com.olcayaksoy01.olcstream.ui
-
-import com.olcayaksoy01.olcstream.core.tr
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -16,12 +14,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -75,6 +75,7 @@ import com.olcayaksoy01.olcstream.OlcStreamApp
 import com.olcayaksoy01.olcstream.core.Catalog
 import com.olcayaksoy01.olcstream.core.MediaKind
 import com.olcayaksoy01.olcstream.core.SmartList
+import com.olcayaksoy01.olcstream.core.tr
 import com.olcayaksoy01.olcstream.data.Names
 import com.olcayaksoy01.olcstream.data.shownTitle
 import java.util.UUID
@@ -206,6 +207,18 @@ fun AccountsButton(app: OlcStreamApp, navigator: Navigator) {
         HorizontalDivider()
         MenuRow(tr("Hesapları yönet"), Icons.Rounded.Tune) { close(); navigator.open(Page.Accounts) }
         MenuRow(tr("Hesap ekle"), Icons.Rounded.Add) { close(); navigator.open(Page.AddAccount()) }
+    }
+}
+
+/** Ana sayfanın üstünde yan yana hesap adları. Dolu olan listelerde görünür, son görünen hesap gizlenemez. */
+@Composable
+fun AccountCapsules(app: OlcStreamApp) {
+    val all by app.library.accounts.collectAsStateWithLifecycle()
+    val accounts = all.filter { !it.isAddon }
+    LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        items(accounts, { it.id }) { account ->
+            FilterChip(!account.isHidden, { if (account.isHidden || accounts.count { !it.isHidden } > 1) app.library.setHidden(account, !account.isHidden) }, { Text(account.name, maxLines = 1) }, Modifier.tvFocus(ChipShape))
+        }
     }
 }
 

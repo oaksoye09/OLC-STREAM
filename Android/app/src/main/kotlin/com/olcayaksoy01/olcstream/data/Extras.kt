@@ -79,6 +79,10 @@ class Extras(context: Context, private val library: Library) {
     fun setSimple(isOn: Boolean) { mutableSimple.value = isOn; preferences.edit().putBoolean("sadeAnaSayfa", isOn).apply() }
     private val mutableSimpleFavorites = MutableStateFlow(preferences.getBoolean("sadeFavoriler", true))
     val simpleFavorites: StateFlow<Boolean> = mutableSimpleFavorites
+    /** Ana sayfanın üstünde hesapların adları durur, dokununca o hesap listelerden gizlenir veya geri gelir. */
+    private val mutableCapsules = MutableStateFlow(preferences.getBoolean("hesapKapsulleri", false))
+    val showsCapsules: StateFlow<Boolean> = mutableCapsules
+    fun setCapsules(isOn: Boolean) { mutableCapsules.value = isOn; preferences.edit().putBoolean("hesapKapsulleri", isOn).apply() }
     fun setSimpleFavorites(isOn: Boolean) { mutableSimpleFavorites.value = isOn; preferences.edit().putBoolean("sadeFavoriler", isOn).apply() }
     private val mutableAccountLimit = MutableStateFlow(preferences.getInt("hesapSayisi", 0))
     /** "Hesap durumu" satırındaki hesap sayısı, 0 hepsi. */
