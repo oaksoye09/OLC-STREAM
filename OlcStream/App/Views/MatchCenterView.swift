@@ -238,7 +238,7 @@ private struct StatisticRow: View {
         "fouls": tr("Faul"), "yellow cards": tr("Sarı kart"), "red cards": tr("Kırmızı kart"), "goalkeeper saves": tr("Kurtarış"), "saves": tr("Kurtarış"),
         "total passes": tr("Pas"), "passes total": tr("Pas"), "successful passes": tr("İsabetli pas"), "passes accuracy": tr("Pas isabeti"),
         "pass accuracy": tr("Pas isabeti"), "expected goals": tr("Gol beklentisi"), "big chances": tr("Net pozisyon"), "free kicks": tr("Serbest vuruş"),
-        "throw-ins": tr("Taç"), "goal kicks": tr("Aut"), "crosses": tr("Orta"), "tackles": tr("Top kapma"), "interceptions": tr("Pas arası"),
+        "throw-ins": tr("Taç"), "goal kicks": tr("Aut"), "crosses": AppLanguage.current == .turkish ? "Orta" : tr("Ceza sahasına orta"), "tackles": tr("Top kapma"), "interceptions": tr("Pas arası"),
     ]
 }
 

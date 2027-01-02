@@ -24,7 +24,7 @@ struct WatchStatsView: View {
         let month = counter.stats.month(of: date)
         ScrollView {
             VStack(spacing: 16) {
-                Picker(tr("Ay"), selection: $isLastMonth) {
+                Picker(tr("Ay seç"), selection: $isLastMonth) {
                     Text(tr("Bu ay")).tag(false)
                     Text(tr("Geçen ay")).tag(true)
                 }
