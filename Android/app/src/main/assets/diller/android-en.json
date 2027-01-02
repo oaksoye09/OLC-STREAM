@@ -562,5 +562,7 @@
 "{1}: yerini değiştir": "{1}: move",
 "Bitiş tarihi, kalan gün ve cihaz sayısıyla büyük kutular": "Large boxes with end date, days left and number of devices",
 "Son izlediğin filmler, bitenlerle birlikte": "Films you watched recently, finished ones included",
-"Son izlediğin diziler, bitenlerle birlikte": "Series you watched recently, finished ones included"
+"Son izlediğin diziler, bitenlerle birlikte": "Series you watched recently, finished ones included",
+"Tek film": "Film",
+"Tek dizi": "Series"
 }

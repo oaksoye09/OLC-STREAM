@@ -420,7 +420,7 @@ def classic_steps():
     tap("^Film$"); find("^Film geçmişi$", 10); shot("klasik-film"); tap("^Son eklenen filmler$"); time.sleep(2); shot("klasik-yeni"); back(); alive("klasik")
     tap("^Ana sayfa$"); tap("^Hesaplar$"); find("^Hesap ekle$", 5); shot("hesap-menusu"); back(); tap("^Menü$"); find("^Takvim$", 5); shot("klasik-menu"); tap("^Ayarlar$")
     open_row("^Ana sayfa$"); open_row("^Hesap durumu"); shot("ana-satirlar"); back(); open_row("^Görünüm$"); open_row("^Yeni$"); back(); back()
-    scroll_to("^Hesap durumu$"); time.sleep(2); shot("hesap-durumu")
+    scroll_to("^Hesap durumu$"); time.sleep(2); shot("hesap-durumu"); tap("^Ana sayfa$"); find("^Ne izlemeli", 10); shot("basa-donus"); print("✓ sekmeye yeniden basınca sayfa başa döndü")
     restart(); tap("^Ana sayfa$"); tap("^Ayarlar$"); open_row("^Ana sayfa$"); tap("^Sade ana sayfa$"); back(); back(); time.sleep(2); shot("sade"); find("^Keşfet$", 5)
     tap("^Film$"); time.sleep(3); shot("sade-film"); tap("^Ana sayfa$"); find("^Keşfet$", 10); print("✓ sade ana sayfaya ev düğmesiyle dönüldü")
     tap("^Ayarlar$"); write(0, "baglanti"); find("^Saat ve hava durumu$", 5); shot("ayar-arama"); tap("^Saat ve hava durumu$"); open_row("^Bağlantı bilgisini göster$"); shot("baglanti-ayari"); back(); back()

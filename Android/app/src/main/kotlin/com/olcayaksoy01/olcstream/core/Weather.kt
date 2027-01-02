@@ -66,10 +66,10 @@ data class Weather(val temperature: Double, val code: Int, val isDay: Boolean, v
             if (temperature <= -5) return tr("Ayaz") to "🥶"
         }
         return when (code) {
-            0 -> if (isDay) tr("Güneşli") to "☀️" else tr("Açık") to "🌙"
+            0 -> if (isDay) tr("Güneşli") to "☀️" else (if (AppLanguage.current == AppLanguage.Turkish) "Açık" else tr("Açık hava")) to "🌙"
             1 -> tr("Az bulutlu") to if (isDay) "🌤️" else "☁️"
             2 -> tr("Parçalı bulutlu") to if (isDay) "⛅" else "☁️"
-            3 -> tr("Kapalı") to "☁️"
+            3 -> (if (AppLanguage.current == AppLanguage.Turkish) "Kapalı" else tr("Kapalı hava")) to "☁️"
             7 -> tr("Tozlu") to "🌫️"
             18 -> tr("Fırtına") to "💨"
             19 -> tr("Hortum") to "🌪️"

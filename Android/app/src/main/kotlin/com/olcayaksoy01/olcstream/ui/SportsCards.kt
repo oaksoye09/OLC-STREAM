@@ -118,6 +118,7 @@ fun SportsScreen(app: OlcStreamApp, navigator: Navigator) {
     val kinds = remember(state.leagues) { SportsKind.entries.filter { kind -> state.leagues.any { SportsLeague.known(it)?.kind == kind } } }
     val isTv = LocalIsTv.current
     val list = rememberLazyListState()
+    ReturnsToTop(navigator, list)
     // Kartlar ağırdır, televizyonda bölümler birer birer kurulur.
     val shown = growing(10, 2, isReturning = list.firstVisibleItemIndex > 0)
     Column(Modifier.fillMaxSize()) {

@@ -230,7 +230,7 @@ private fun Cover(
     val current = covers.getOrNull(index)
     val context = LocalContext.current
     LaunchedEffect(current?.id) { current?.shownArtwork?.let { url -> posterColor(context, url)?.let { ground.value = deep(it) } } }
-    LazyColumn(modifier, list, PaddingValues(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    LazyColumn(modifier, list, PaddingValues(bottom = 24.dp)) { spaced(14.dp) {
         if (current != null) item("kapak") {
             if (isTv) WideCover(app, navigator, current, covers.size, index) { chosen = (index + 1) % covers.size }
             else BoxWithConstraints(contentAlignment = Alignment.BottomCenter) {
@@ -244,7 +244,7 @@ private fun Cover(
         }
         rows()
         extra()
-    }
+    } }
 }
 
 /** Ad, IMDb puanı, oynatma ve favori düğmeleri. `onNext`: televizyonda sıradaki afiş. */

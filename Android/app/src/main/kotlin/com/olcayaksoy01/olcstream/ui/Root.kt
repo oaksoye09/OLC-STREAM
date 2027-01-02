@@ -182,7 +182,7 @@ fun Root(app: OlcStreamApp, navigator: Navigator, isInWindow: Boolean, openWindo
                 Modifier.focusProperties { onEnter = { runCatching { tabPlaces[navigator.tab]?.requestFocus() } } }.onFocusChanged { if (!it.hasFocus) { menu.holds = false; focusedTab = null; browses = false } else if (isTv && menu.place != null) menuEntered() }
                     .onPreviewKeyEvent { if (it.type == KeyEventType.KeyDown && (it.key == Key.DirectionUp || it.key == Key.DirectionDown)) browses = true; (isTv && it.key == Key.DirectionRight).also { isRight -> if (isRight && it.type == KeyEventType.KeyDown) enterPage() } }.focusGroup(), containerColor = MaterialTheme.colorScheme.background) {
                 for (tab in tabs + listOf(Tab.Radio).filter { it !in tabs && tabs.size < Tab.MOST }) NavigationRailItem(
-                    navigator.tab == tab, { if (isTv && navigator.tab == tab && navigator.page == null) enterPage() else { menu.holds = false; navigator.open(tab) } }, { Icon(tab.icon, null) },
+                    navigator.tab == tab, { if (isTv && navigator.tab == tab && navigator.page == null && navigator.isAtTop()) enterPage() else { menu.holds = false; navigator.open(tab) } }, { Icon(tab.icon, null) },
                     Modifier.focusRequester(tabPlaces.getValue(tab)).onFocusChanged { if (it.isFocused) focusedTab = tab }.tvFocus(CardShape), label = { Text(tab.title, maxLines = 1) })
             }
             Column(if (isSimple && !isFull && !child.isOn) Modifier.navigationBarsPadding() else Modifier) {

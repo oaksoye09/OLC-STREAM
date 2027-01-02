@@ -189,7 +189,7 @@ private fun MixCard(app: OlcStreamApp, section: CardSection, item: MediaItem, en
         Column(
             Modifier.align(Alignment.BottomStart).fillMaxWidth().background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.85f))), LowerShape).padding(start = 16.dp, end = 16.dp, top = 36.dp, bottom = 12.dp)) {
             Text(info?.name ?: name.name, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            val facts = if (item.kind == MediaKind.Live) listOfNotNull(item.genre) else listOfNotNull(if (item.kind == MediaKind.Movie) tr("Film") else tr("Dizi"), (info?.year ?: name.year)?.toString(), info?.rating?.let { "IMDb %.1f".format(it) }, info?.genres ?: item.genre)
+            val facts = if (item.kind == MediaKind.Live) listOfNotNull(item.genre) else listOfNotNull(kindOf(item), (info?.year ?: name.year)?.toString(), info?.rating?.let { "IMDb %.1f".format(it) }, info?.genres ?: item.genre)
             Text(facts.joinToString("  ·  "), color = Color.White.copy(alpha = 0.85f), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }

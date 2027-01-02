@@ -5,9 +5,13 @@ import kotlin.concurrent.thread
 /**
  * Eski Android bazı sınıfları kurulumda doğrulayamaz, ilk kullanıldıkları anda doğrular. Zayıf televizyonda bu, açılışın ilk karesini
  * 0,4 saniye bekletiyordu. Aynı iş burada, ekran kurulmadan önce arka planda yapılır. Bulunamayan sınıf atlanır.
+ *
+ * Yalnızca başlangıcı başka sınıfa dayanmayanlar eklenir: okhttp'nin Platform sınıfı sırasından önce açılınca uygulama kapanıyordu.
  */
 object Preload {
     fun start() {
+        // Android 10 ve sonrası bunları kurulumda doğrular.
+        if (android.os.Build.VERSION.SDK_INT > 28) return
         thread(name = "hazirlik", priority = Thread.NORM_PRIORITY) {
             // Sıra, açılışta gerekme sırasıdır. Adlar tek tek yazılır: küçültme ancak böyle yeni adlarını koyar.
             val all = ArrayList<Class<*>>()
@@ -21,7 +25,6 @@ object Preload {
             load { all += Class.forName("androidx.compose.ui.graphics.BlendModeColorFilter") }
             load { all += Class.forName("androidx.compose.ui.input.pointer.MotionEventAdapter") }
             load { all += Class.forName("androidx.core.graphics.TypefaceCompat") }
-            load { all += Class.forName("okhttp3.internal.platform.Android10Platform") }
             // İlk video açılırken gerekenler.
             load { all += Class.forName("androidx.media3.common.util.Util") }
             load { all += Class.forName("androidx.media3.exoplayer.mediacodec.MediaCodecUtil") }

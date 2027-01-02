@@ -562,5 +562,7 @@
 "{1}: yerini değiştir": "{1}: mover",
 "Bitiş tarihi, kalan gün ve cihaz sayısıyla büyük kutular": "Cuadros grandes con fecha de fin, días restantes y número de dispositivos",
 "Son izlediğin filmler, bitenlerle birlikte": "Las películas que viste hace poco, también las terminadas",
-"Son izlediğin diziler, bitenlerle birlikte": "Las series que viste hace poco, también las terminadas"
+"Son izlediğin diziler, bitenlerle birlikte": "Las series que viste hace poco, también las terminadas",
+"Tek film": "Película",
+"Tek dizi": "Serie"
 }

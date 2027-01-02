@@ -12,6 +12,7 @@ import androidx.compose.material.icons.outlined.VideoLibrary
 import androidx.compose.material.icons.outlined.Videocam
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -221,7 +222,13 @@ class Navigator(private val playback: Playback) {
         return true
     }
 
+    /** Açık sekmeye yeniden basılınca artar, sayfa başa döner. */
+    var topTaps by mutableIntStateOf(0); private set
+    /** Görünen sayfa başında mı. */
+    var isAtTop = { true }
+
     fun open(tab: Tab) {
+        if (this.tab == tab && page == null) topTaps++
         origin = null
         isVisiting = false
         pages.clear()

@@ -103,6 +103,7 @@ fun LibraryScreen(app: OlcStreamApp, navigator: Navigator, kind: MediaKind) {
         val isOpening = catalog.isEmpty && catalog.newest.isNotEmpty()
         if (catalog.isEmpty && !isOpening) { EmptyLibrary(app, navigator, if (kind == MediaKind.Movie) tr("film") else tr("dizi")); return@Column }
         val column = rememberLazyListState()
+        ReturnsToTop(navigator, column)
         val isReturning = column.firstVisibleItemIndex > 0
         val shown = growing(catalog.genres.size + catalog.sections.size, 1, isReturning)
         // Kartlar ve seri afişleri aynı karede kurulmaz.

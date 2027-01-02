@@ -168,6 +168,7 @@ fun HomeScreen(app: OlcStreamApp, navigator: Navigator) {
     DesignTheme(design, settings, look) {
     val ground = rememberGround(design)
     val list = rememberLazyListState()
+    ReturnsToTop(navigator, list)
     val bar: @Composable () -> Unit = {
         // Telefonda düğmelere yer kalsın diye ad yazmaz, alttaki çubukta da yazıyor.
         if (look.isClassic) ClassicHomeBar(app, navigator, isRefreshing, Tab.Discover !in Tab.shown(tabs)) else TopBar(if (LocalIsTv.current) tr("Ana sayfa") else "") {
@@ -283,7 +284,7 @@ fun HomeScreen(app: OlcStreamApp, navigator: Navigator) {
         }
         if (design == HomeDesign.Standard) {
             val all = rows(order, start)
-            LazyColumn(contentPadding = PaddingValues(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) { top(); if (simple) item("bolumler") { SectionButtons(navigator) }; all(); extra() }
+            LazyColumn(state = list, contentPadding = PaddingValues(bottom = 24.dp)) { spaced(14.dp) { top(); if (simple) item("bolumler") { SectionButtons(navigator) }; all(); extra() } }
         } else {
             // Kapak'taki büyük afişler önerilerdendir, aşağıda yinelenmez.
             val rest = rows(order - HomeRow.Featured.name, null)
