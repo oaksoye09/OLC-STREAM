@@ -74,6 +74,10 @@ struct TeamProvider: AppIntentTimelineProvider {
     }
 
     private func entry(for choice: TeamChoice) async -> TeamEntry {
+        await inTime(or: TeamEntry(date: .now, emptyText: tr("Maçlar alınamadı"))) { await load(choice) }
+    }
+
+    private func load(_ choice: TeamChoice) async -> TeamEntry {
         var entry = TeamEntry(date: .now)
         let teams = await WidgetFeed.current().teams ?? []
         guard let team = teams.first(where: { $0.id == choice.team?.id }) ?? teams.first else { return entry }

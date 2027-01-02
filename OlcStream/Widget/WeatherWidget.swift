@@ -377,7 +377,7 @@ struct WeatherWidgetProvider: AppIntentTimelineProvider {
     }
 
     func entry(for choice: WeatherChoice) async -> WeatherEntry {
-        var entry = await load(choice)
+        var entry = await inTime(or: WeatherEntry(date: .now, emptyText: tr("Hava alınamadı"))) { await load(choice) }
         entry.background = choice.background
         entry.symbols = choice.symbols
         entry.isEveryTwoHours = choice.isEveryTwoHours

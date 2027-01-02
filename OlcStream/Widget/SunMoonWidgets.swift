@@ -12,6 +12,10 @@ struct SkySpot {
     var emptyText = ""
 
     static func find(_ place: WeatherPlace) async -> SkySpot {
+        await inTime(15, or: SkySpot(isHere: place.isCurrent, emptyText: tr("Konum bulunamadı. Birazdan yeniden denenir"))) { await look(for: place) }
+    }
+
+    private static func look(for place: WeatherPlace) async -> SkySpot {
         var result = SkySpot(isHere: place.isCurrent)
         guard let location = await place.location() else {
             result.emptyText = await place.isCurrent ? WidgetLocation.missingText : tr("\(place.id) bulunamadı. Uzun bas, başka bir yer seç")
