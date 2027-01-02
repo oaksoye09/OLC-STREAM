@@ -74,7 +74,9 @@ struct OpeningScene: ViewModifier {
     }
 
     private var sky: Sky {
-        weather.recentCode.map(Sky.init(weatherCode:)) ?? Sky(month: Calendar.current.component(.month, from: .now))
+        Sky(
+            lastCode: weather.recentCode ?? WeatherModel.lastCode, isRecent: weather.recentCode != nil,
+            month: Calendar.current.component(.month, from: .now))
     }
 
     private var isDay: Bool {
