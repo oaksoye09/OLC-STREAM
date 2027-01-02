@@ -33,6 +33,13 @@ struct BackupView: View {
 
     var body: some View {
         Form {
+            Section {
+                NavigationLink { PCloudView() } label: {
+                    LabeledContent { Text(PCloudBackup.shared.status) } label: { Label("pCloud", systemImage: "cloud") }
+                }
+            } footer: {
+                Text(tr("Yedeğin kendi pCloud hesabına gider, başka telefonda da oradan geri yüklenir."))
+            }
             if let fileName = autoBackup.fileName {
                 Section(tr("Otomatik yedek açık")) {
                     LabeledContent(tr("Dosya"), value: fileName)

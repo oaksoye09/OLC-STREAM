@@ -139,7 +139,7 @@ private enum SettingsPage: CaseIterable {
         case .iconMenu: [tr("Simgeye basılı tutunca çıkan menü")]
         case .notifications: [tr("Yaklaşan yağmur ve kar"), tr("Şiddetli hava uyarıları"), tr("Dizilerin yeni bölümleri"), tr("Yeni eklenen filmler")]
         case .accessibility: ["VoiceOver", tr("Oynatıcı düğmeleri kalsın")]
-        case .backup: [tr("Yedek al"), tr("Otomatik yedek"), tr("Yedekten dön")]
+        case .backup: [tr("Yedek al"), tr("Otomatik yedek"), tr("Yedekten dön"), "pCloud"]
         }
     }
 
