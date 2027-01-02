@@ -127,7 +127,7 @@ jobs:
             case "$screen" in spor*) sleep 15 ;; *) sleep 6 ;; esac
             limit 30 xcrun simctl io "$device" screenshot "deneme/$screen.png" || true
           done
-          for sky in kapali-gece bulutlu-gece parcali-gece yagmur-gece kapali-gunduz parcali-gunduz bulutlu-gunduz kar-gunduz batim; do
+          for sky in kapali-gece bulutlu-gece parcali-gece yagmur-gece kapali-gunduz parcali-gunduz acik-gunduz bulutlu-gunduz kar-gunduz batim; do
             limit 60 xcrun simctl launch --terminate-running-process "$device" com.olcayaksoy01.OlcStream -ekran gokyuzu -gokyuzu "hava-$sky" || continue
             sleep 5
             limit 30 xcrun simctl io "$device" screenshot "deneme/gok-$sky.png" || true

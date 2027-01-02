@@ -25,6 +25,7 @@ struct SkyBackground: View {
         let clouds = CloudLook(picture: picture ?? "")
         GeometryReader { space in
             LinearGradient(stops: stops(tones), startPoint: .top, endPoint: .bottom)
+            if hasSun { SunGlow(size: space.size.width) }
             if let image { still(image, in: space.size, opacity: clouds?.pictureOpacity ?? (isDay ? 0.5 : 0.8)) }
             if let clouds {
                 MovingClouds(look: clouds, isMoving: isTabVisible && !reduceMotion)
@@ -34,13 +35,16 @@ struct SkyBackground: View {
         .animation(.easeInOut(duration: 0.4), value: picture)
         .task(id: picture) {
             let name = CloudLook(picture: picture ?? "")?.still ?? picture
-            let isShown = CloudLook(picture: picture ?? "")?.pictureOpacity != 0
+            let isShown = !hasSun && CloudLook(picture: picture ?? "")?.pictureOpacity != 0
             let next = isShown ? name.flatMap(SkyPicture.image) : nil
             withAnimation(.easeInOut(duration: 0.4)) { image = next }
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)
     }
+
+    /// Resimdeki güneş soluklaşınca köşeli görünüyordu, bu yüzden gündüz güneşi çizilir.
+    private var hasSun: Bool { picture == "hava-acik-gunduz" || picture == "hava-parcali-gunduz" }
 
     private var isDay: Bool { picture?.hasSuffix("gunduz") == true }
 
@@ -67,6 +71,27 @@ struct SkyBackground: View {
             .init(color: Color(code: tones.top), location: 0), .init(color: Color(code: middle), location: 0.5),
             .init(color: Color(code: tones.bottom), location: 1),
         ]
+    }
+}
+
+/// Sağ üstte yuvarlak güneş ve çevresine yayılan ışığı.
+private struct SunGlow: View {
+    let size: CGFloat
+
+    var body: some View {
+        ZStack {
+            light([(0.5, 0), (0.22, 0.3), (0.07, 0.65), (0, 1)], width: size * 1.7)
+            light([(1, 0), (1, 0.3), (0.55, 0.42), (0.2, 0.68), (0, 1)], width: size * 0.44)
+        }
+        .position(x: size * 0.85, y: size * 0.34)
+        .transition(.opacity)
+    }
+
+    private func light(_ steps: [(Double, Double)], width: CGFloat) -> some View {
+        let warm = Color(code: 0xFFF8E6)
+        let stops = steps.map { Gradient.Stop(color: warm.opacity($0.0), location: $0.1) }
+        return RadialGradient(stops: stops, center: .center, startRadius: 0, endRadius: width / 2)
+            .frame(width: width, height: width)
     }
 }
 
