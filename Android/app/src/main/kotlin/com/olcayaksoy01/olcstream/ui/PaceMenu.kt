@@ -25,6 +25,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.olcayaksoy01.olcstream.OlcStreamApp
 import com.olcayaksoy01.olcstream.core.CardPace
@@ -47,6 +48,17 @@ fun <T> PickDialog(title: String, all: List<T>, selected: T, name: (T) -> String
             }
         }
     }, confirmButton = { TextButton(onClose) { Text("Kapat") } })
+}
+
+/** Çok seçenekli ayar: satırda seçili olan yazar, seçenekler basınca açılır. */
+@Composable
+fun <T> PickRow(title: String, all: List<T>, selected: T, name: (T) -> String, pick: (T) -> Unit) {
+    var isOpen by remember { mutableStateOf(false) }
+    FramedCard(onClick = { isOpen = true }) {
+        Text(title, Modifier.weight(1f), fontSize = 16.sp, maxLines = 2)
+        Text(name(selected), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 15.sp)
+    }
+    if (isOpen) PickDialog(title, all, selected, name, { isOpen = false }, pick = pick)
 }
 
 /** Kartların geçiş süresi, her bölümün kendi seçimidir. */

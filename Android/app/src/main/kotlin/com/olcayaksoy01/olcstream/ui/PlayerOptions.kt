@@ -220,7 +220,7 @@ fun SubtitleStyleOptions(app: OlcStreamApp) {
     StepRow("Konum", style.heights.let { if (it == 0) "0 (normal)" else if (it > 0) "$it (yukarı)" else "$it (aşağı)" }, style.heights, SubtitleStyle.heightSteps) { set { copy(heightStep = it) } }
     CountRow("Görünümü sıfırla", null) { set { SubtitleStyle(language = language, readsAloud = readsAloud) } }
     ListTitle("Dil ve ses")
-    Choices("Kendiliğinden aç", SubtitleStyle.languages.map { it.first }, style.language, { code -> SubtitleStyle.languages.first { it.first == code }.second }) { set { copy(language = it) } }
+    PickRow("Kendiliğinden aç", SubtitleStyle.languages.map { it.first }, style.language, { code -> SubtitleStyle.languages.first { it.first == code }.second }) { set { copy(language = it) } }
     SwitchRow("Altyazıyı sesli oku", style.readsAloud) { set { copy(readsAloud = it) } }
 }
 
@@ -295,9 +295,9 @@ fun PlayerSettingsScreen(app: OlcStreamApp, navigator: Navigator) {
         }
 
         ListTitle("Ses ve altyazı dili")
-        Choices("Film ve dizi ses dili", languages, languages.firstOrNull { it.first == options.audio }, { it!!.second }) { set { copy(audio = it!!.first) } }
-        Choices("Canlı TV ses dili", listOf("son" to "Son seçtiğim") + languages, (listOf("son" to "Son seçtiğim") + languages).firstOrNull { it.first == options.liveAudio }, { it!!.second }) { set { copy(liveAudio = it!!.first) } }
-        Choices("Canlı TV altyazı", listOf("" to "Kapalı") + languages.drop(1), (listOf("" to "Kapalı") + languages.drop(1)).firstOrNull { it.first == options.liveText }, { it!!.second }) { set { copy(liveText = it!!.first) } }
+        PickRow("Film ve dizi ses dili", languages, languages.firstOrNull { it.first == options.audio }, { it!!.second }) { set { copy(audio = it!!.first) } }
+        PickRow("Canlı TV ses dili", listOf("son" to "Son seçtiğim") + languages, (listOf("son" to "Son seçtiğim") + languages).firstOrNull { it.first == options.liveAudio }, { it!!.second }) { set { copy(liveAudio = it!!.first) } }
+        PickRow("Canlı TV altyazı", listOf("" to "Kapalı") + languages.drop(1), (listOf("" to "Kapalı") + languages.drop(1)).firstOrNull { it.first == options.liveText }, { it!!.second }) { set { copy(liveText = it!!.first) } }
 
         ListTitle("Türler")
         SwitchRow("Türler menüsünü göster", look.showsGenres) { on -> app.library.updateLook { it.copy(showsGenres = on) } }
@@ -306,7 +306,7 @@ fun PlayerSettingsScreen(app: OlcStreamApp, navigator: Navigator) {
         SwitchRow("Film bilgi barını göster", options.pauseInfo) { set { copy(pauseInfo = it) } }
 
         ListTitle("Yayın akışı")
-        Choices("Yayın akışı saati", (-12..12).toList(), options.guideShift, { if (it == 0) "Olduğu gibi" else "%+d saat".format(it) }) { set { copy(guideShift = it) } }
+        PickRow("Yayın akışı saati", (-12..12).toList(), options.guideShift, { if (it == 0) "Olduğu gibi" else "%+d saat".format(it) }) { set { copy(guideShift = it) } }
         CountRow("Kendi yayın akışı adreslerim (EPG)", null) { navigator.open(Page.OwnGuide) }
 
         ListTitle("User-Agent")

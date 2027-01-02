@@ -46,8 +46,12 @@ internal enum class Sky {
     companion object {
         /** Dünya Meteoroloji Örgütü'nün hava kodundan. */
         fun of(code: Int) = when (code) { in 0..2 -> Clear; in 51..67, in 80..82, 18, 19, in 95..99 -> Rain; 68, 69, in 71..77, in 83..86 -> Snow; else -> Cloudy }
-        /** Hava bilinmiyorsa mevsime göre. */
-        fun ofMonth(month: Int) = when (month) { 12, 1, 2 -> Snow; in 3..5 -> Rain; in 6..8 -> Clear; else -> Leaves }
+        /** `code` `age` milisaniye önce öğrenildi. Üç saatten eski yağışın sürdüğü bilinmez, hiç bilinmeyen hava yağışsız çizilir. */
+        fun recent(code: Int?, age: Long, month: Int): Sky {
+            if (code == null) return when (month) { 12, 1, 2 -> Cloudy; in 3..8 -> Clear; else -> Leaves }
+            val sky = of(code)
+            return if (age > 3 * 3_600_000L && (sky == Rain || sky == Snow)) Cloudy else sky
+        }
     }
 }
 

@@ -136,6 +136,12 @@ class Navigator(private val playback: Playback) {
     val pages = mutableStateListOf<Page>()
     /** Canlı yayın bütün ekranı kaplıyor. */
     var isFull by mutableStateOf(false)
+    /** Televizyon, başka uygulama açıkken Olc Stream'i bellekten atabilir. Dönünce kalınan sekme açılır, yayın başlatılmaz. */
+    fun restore(name: String?) {
+        tab = Tab.entries.firstOrNull { it.name == name && it != Tab.Live } ?: return
+        hasStarted = true
+    }
+
     /** Açılış seçimi bir kez uygulanır. */
     var hasStarted = false
     /** Canlı'da seçilen kategori. */

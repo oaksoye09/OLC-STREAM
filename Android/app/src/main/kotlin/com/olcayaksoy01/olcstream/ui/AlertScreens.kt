@@ -118,11 +118,8 @@ fun rememberAlertGate(app: OlcStreamApp): (() -> Unit) -> Unit {
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun LeadChips(chosen: Lead, change: (Lead) -> Unit) = FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-    for (lead in Lead.entries) FilterChip(lead == chosen, { change(lead) }, { Text(lead.title) }, Modifier.tvFocus(ChipShape))
-}
+private fun LeadRow(chosen: Lead, change: (Lead) -> Unit) = PickRow("Ne zaman", Lead.entries, chosen, { it.title }, change)
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -146,13 +143,13 @@ fun AlertSettingsScreen(app: OlcStreamApp, navigator: Navigator) {
         for (wish in wishes) FramedCard(onClick = { app.extras.toggleWish(wish) }) { Text(wish.name, Modifier.weight(1f)); Text("Kaldır", color = MaterialTheme.colorScheme.primary) }
         ListTitle("Hava")
         SwitchRow("Yağmur ve kar", settings.rain) { on -> change { it.copy(rain = on) } }
-        if (settings.rain) LeadChips(settings.rainLead) { lead -> change { it.copy(rainLead = lead) } }
+        if (settings.rain) LeadRow(settings.rainLead) { lead -> change { it.copy(rainLead = lead) } }
         SwitchRow("Fırtına, dolu, don ve sis uyarıları", settings.warnings) { on -> change { it.copy(warnings = on) } }
-        if (settings.warnings) LeadChips(settings.warningLead) { lead -> change { it.copy(warningLead = lead) } }
+        if (settings.warnings) LeadRow(settings.warningLead) { lead -> change { it.copy(warningLead = lead) } }
         ListTitle("Maçlar")
         SwitchRow("Favori takımlarımın maçları", settings.matches) { on -> change { it.copy(matches = on) } }
         Hint("Başka bir maç için maçın sayfasındaki Hatırlat düğmesine bas.")
-        LeadChips(settings.matchLead) { lead -> change { it.copy(matchLead = lead) } }
+        LeadRow(settings.matchLead) { lead -> change { it.copy(matchLead = lead) } }
         ListTitle("Programlar")
         CountRow("Takip ettiklerim", settings.followed.size) { navigator.open(Page.Followed) }
     }

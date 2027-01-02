@@ -242,7 +242,7 @@ private fun Board(app: OlcStreamApp, navigator: Navigator, blocks: List<HomeBloc
             Row(Modifier.padding(horizontal = 16.dp), Arrangement.spacedBy(12.dp)) {
                 line.styles.forEachIndexed { index, style ->
                     val block = blocks[line.start + index]
-                    BoardBox(app, block, style, Modifier.weight(line.spans[index].toFloat()).height(if (BoardLayout.Style.Picture in line.styles) 210.dp else 132.dp), line.start + index == 0) { navigator.open(block.page) }
+                    BoardBox(app, block, style, Modifier.weight(line.spans[index].toFloat()).height(if (BoardLayout.Style.Picture in line.styles) 210.dp else 164.dp), line.start + index == 0) { navigator.open(block.page) }
                 }
             }
         }

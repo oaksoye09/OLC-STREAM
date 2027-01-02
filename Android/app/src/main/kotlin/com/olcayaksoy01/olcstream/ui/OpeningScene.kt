@@ -56,6 +56,7 @@ import kotlin.math.roundToInt
 @Composable
 fun OpeningScene(app: OlcStreamApp, onEnd: () -> Unit) {
     val look by app.library.look.collectAsStateWithLifecycle()
+    val recent by app.weather.recent.collectAsStateWithLifecycle()
     val weather = app.weather.state.collectAsStateWithLifecycle().value.weather
     val isStill = remember { Settings.Global.getFloat(app.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f }
     val film: OpeningFilm? = remember { if (isStill) null else app.opening }
@@ -63,6 +64,7 @@ fun OpeningScene(app: OlcStreamApp, onEnd: () -> Unit) {
     var time by remember { mutableFloatStateOf(0f) }
     LaunchedEffect(Unit) {
         runCatching { focus.requestFocus() }
+        app.weather.refresh()
         if (isStill) { onEnd(); return@LaunchedEffect }
         var last = withFrameNanos { it }
         val start = last
@@ -81,11 +83,12 @@ fun OpeningScene(app: OlcStreamApp, onEnd: () -> Unit) {
     if (isStill) return
     val icon = iconPictures[look.shownIcon] ?: iconPictures.getValue("mor")
     val pen = remember(icon) { ScreenPen(ContextCompat.getDrawable(app, icon), film?.let { listOf(it.poster) + it.scenes }.orEmpty()) }
-    val scene = remember(weather, icon) {
+    val scene = remember(weather, recent, icon) {
         val now = Calendar.getInstance()
+        val sky = Sky.recent(recent?.first, System.currentTimeMillis() - (recent?.second ?: 0), now.get(Calendar.MONTH) + 1)
         val shows = Show.entries.drop(1)
         FamilyScene(
-            weather?.let { Sky.of(it.code) } ?: Sky.ofMonth(now.get(Calendar.MONTH) + 1), weather?.isDay ?: (now.get(Calendar.HOUR_OF_DAY) in 7..17), weather != null && weather.code in 95..99,
+            sky, weather?.isDay ?: (now.get(Calendar.HOUR_OF_DAY) in 7..17), sky == Sky.Rain && recent?.first in 95..99,
             if (film != null) Show.NewFilm else shows[app.openingTurn.mod(shows.size)],
             film?.let { OpeningPictures(it.name, it.poster.ratio, it.scenes.map { scene -> scene.ratio }) }, pen.tint, app.isSmall)
     }

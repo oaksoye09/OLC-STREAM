@@ -600,17 +600,28 @@ def paces_open():
     on("Kapalı"); press(DOWN); on("^15 dakika"); shot("tv-uyku"); press(OK); print("✓ uyku zamanlayıcısı:", on(r"Uyku zamanlayıcısı: \d\d:\d\d")); shot("tv-radyo-dugmeler")
 
 
+def pick_design(name, names):
+    """Izgaradaki tasarıma gider. En soldan sola basınca menüye çıkılır, o zaman sağa dönülür."""
+    any_name = "(^|\\W)(" + "|".join(names) + ")"
+    go(DOWN, any_name, 6)
+    for _ in range(3):
+        for key in (RIGHT, LEFT):
+            for _ in range(len(names)):
+                before = focused()
+                if re.search(f"(^|\\W){name}", before): return
+                press(key)
+                if focused() == before: break
+                if not re.search(any_name, focused()): press(RIGHT); break
+        press(DOWN)
+    raise AssertionError(f"tasarım seçilemedi: {name}, kumanda: {focused()}")
+
+
 def designs_open():
     """Televizyonda her tasarım kumandayla seçilir ve ana sayfada kumanda bir karta gelir."""
     for name in ("Kapak", "Pano", "Sayfa", "Şerit", "Standart"):
         restart(); on("."); time.sleep(1); go(UP, "Listeleri yenile|Ne izlesem|Keşfet|Takvim|Kitaplık|^Hesaplar$|^Ara$|^Ayarlar", 25); go(RIGHT, "^Ayarlar", 7); press(OK); time.sleep(2)
         go(DOWN, "^Görünüm", 40); press(OK); time.sleep(1.5); go(DOWN, "Ana sayfa tasarımı", 30); press(OK); time.sleep(1.5)
-        for _ in range(3):
-            if re.search(f"(^|\\W){name}", focused()): break
-            try: go(RIGHT, f"(^|\\W){name}", 5); break
-            except AssertionError: pass
-            try: go(LEFT, f"(^|\\W){name}", 2); break
-            except AssertionError: press(DOWN)
+        pick_design(name, ("Standart", "Kapak", "Pano", "Sayfa", "Şerit"))
         press(OK); time.sleep(0.5); shot("tv-tasarim-secim"); restart(); time.sleep(4); print("✓ tasarım:", name, "→", on(".")); shot("tv-tasarim-" + name)
         press(DOWN, DOWN); time.sleep(1); shot("tv-tasarim-" + name); alive("tasarım " + name)
 
@@ -620,12 +631,7 @@ def screens_open():
     for name in ("Sahne", "Dergi", "Zaman", "Masa", "Mozaik", "Standart"):
         restart(); on("."); time.sleep(1); go(UP, "Listeleri yenile|Ne izlesem|Keşfet|Takvim|Kitaplık|^Hesaplar$|^Ara$|^Ayarlar", 25); go(RIGHT, "^Ayarlar", 7); press(OK); time.sleep(2)
         go(DOWN, "^Görünüm", 40); press(OK); time.sleep(1.5); go(DOWN, "Ekran tasarımı", 30); press(OK); time.sleep(1.5)
-        for _ in range(3):
-            if re.search(f"(^|\\W){name}", focused()): break
-            try: go(RIGHT, f"(^|\\W){name}", 3); break
-            except AssertionError: pass
-            try: go(LEFT, f"(^|\\W){name}", 3); break
-            except AssertionError: press(DOWN)
+        pick_design(name, ("Standart", "Sahne", "Dergi", "Zaman", "Masa", "Mozaik"))
         assert re.search(f"(^|\\W){name}", focused()), f"tasarım seçilemedi: {name}, kumanda: {focused()}"
         press(OK); restart(); on("."); go(LEFT, "^Ana sayfa", 8); go(DOWN, "^Canlı"); press(OK); time.sleep(4)
         print("✓ ekran tasarımı:", name, "→", on(".")); shot("tv-ekran-canli-" + name); press(DOWN, DOWN); shot("tv-ekran-canli2-" + name); alive("canlı " + name)

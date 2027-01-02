@@ -52,6 +52,8 @@ class WeatherStore(private val context: Context, private val scope: CoroutineSco
     private val preferences = context.getSharedPreferences("hava", Context.MODE_PRIVATE)
     private val mutableState = MutableStateFlow(read())
     val state: StateFlow<WeatherState> = mutableState
+    /** Son öğrenilen havanın kodu ve zamanı. Açılış sahnesi yeni hava gelmeden bununla çizilir. */
+    val recent = MutableStateFlow(preferences.getInt("sonKod", -1).takeIf { it >= 0 }?.let { it to preferences.getLong("sonKodZamani", 0) })
     private var updated = 0L
     private var work: Job? = null
 
@@ -99,6 +101,9 @@ class WeatherStore(private val context: Context, private val scope: CoroutineSco
                 mutableState.update { it.copy(isLoading = false, problem = if (asked.chosen?.needsKey == true) "${asked.chosen.title} yanıt vermedi. Anahtarını kontrol et." else "Hava alınamadı. İnternet bağlantını kontrol et.") }
                 return@launch
             }
+            val now = System.currentTimeMillis()
+            recent.value = report.weather.code to now
+            preferences.edit().putInt("sonKod", report.weather.code).putLong("sonKodZamani", now).apply()
             fun show() = mutableState.update { it.copy(weather = report.weather, providers = report.providers, station = report.station, spot = spot, city = asked.place?.name ?: it.city) }
             updated = System.currentTimeMillis()
             // Hissedilen derece ayrıntılarla gelir. Önce ölçülen yazılıp birkaç saniye sonra başka bir dereceye dönmesin.

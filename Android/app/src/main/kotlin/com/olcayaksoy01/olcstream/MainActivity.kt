@@ -63,6 +63,8 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         app.playback.outside.launcher = { outside.launch(it) }
         if (isTelevision()) lifecycleScope.launch(Dispatchers.IO) { (application as OlcStreamApp).scenery.takeKeys(getExternalFilesDir(null)) }
+        // Ekran dönünce yerinde duran bellekteki sayfa bozulmaz.
+        if (savedInstanceState != null && !wasOpened) navigator.restore(savedInstanceState.getString(TAB))
         if (savedInstanceState == null) intent.getStringExtra(Notifier.LINK)?.let { navigator.link = it }
         // Bildirimden gelen beklemez, cihazda animasyonlar kapalıysa da gösterilmez.
         showsOpening = savedInstanceState == null && !wasOpened && navigator.link == null && app.library.look.value.opensWithFilm &&
@@ -93,7 +95,12 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private companion object { /** Animasyon uygulama bellekte durdukça bir kez oynar. */ var wasOpened = false }
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putString(TAB, navigator.tab.name)
+    }
+
+    private companion object { const val TAB = "sekme"; /** Animasyon uygulama bellekte durdukça bir kez oynar. */ var wasOpened = false }
 
     private fun windowParams(opensItself: Boolean = false): PictureInPictureParams {
         val size = app.playback.state.value.resolution.split('x').mapNotNull { it.toIntOrNull() }
