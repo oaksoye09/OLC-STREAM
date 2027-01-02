@@ -21,8 +21,8 @@ public struct TitleShelf: Hashable, Identifiable, Sendable {
     public let content: Content
 
     /// Ana sayfadaki numaralı sıralar.
-    public static let moviesOfToday = TitleShelf(emoji: "🔥", title: tr("Bugünün popüler filmleri"), kind: .movie, content: .today)
-    public static let seriesOfToday = TitleShelf(emoji: "🔥", title: tr("Bugünün popüler dizileri"), kind: .series, content: .today)
+    public static let moviesOfToday = TitleShelf(emoji: "🔥", title: tr("Trend filmler"), kind: .movie, content: .today)
+    public static let seriesOfToday = TitleShelf(emoji: "🔥", title: tr("Trend diziler"), kind: .series, content: .today)
 
     /// `hasTMDBKey` olmadan konular ve yerli yapımlar gösterilemez, çünkü anahtarsız katalog bunları ayırmaz.
     public static func all(hasTMDBKey: Bool, year: Int) -> [TitleShelf] {

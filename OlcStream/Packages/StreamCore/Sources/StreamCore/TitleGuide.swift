@@ -22,6 +22,8 @@ public struct TitleInfo: Codable, Identifiable, Hashable, Sendable {
     /// Türkçe adın yanında bilinen yabancı ad.
     public var originalName: String? = nil
     public var directors: [String]? = nil
+    /// Listeyi veren kaynağın kendi puanı, 10 üzerinden. IMDb puanı yerine yazılmaz.
+    public var listRating: Double? = nil
 
     public var page: URL? {
         id.hasPrefix("tt") ? URL(string: "https://www.imdb.com/title/\(id)/") : nil

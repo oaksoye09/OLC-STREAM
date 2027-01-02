@@ -130,6 +130,7 @@ private struct Record: Decodable {
     let poster_path: String?
     let backdrop_path: String?
     let overview: String?
+    let vote_average: Double?
 
     func info(_ kind: MediaKind) -> TitleInfo {
         let shown = title ?? name ?? ""
@@ -140,7 +141,8 @@ private struct Record: Decodable {
             posterURL: image(poster_path, "w342"), backgroundURL: image(backdrop_path, "w1280"), logoURL: nil,
             // TMDB'nin kendi puanı IMDb puanı diye gösterilmesin.
             rating: nil, plot: overview.flatMap { $0.isEmpty ? nil : $0 }, genres: [], cast: [], runtime: nil,
-            tmdbID: id, trailerID: nil, originalName: original?.titleKey == shown.titleKey ? nil : original)
+            tmdbID: id, trailerID: nil, originalName: original?.titleKey == shown.titleKey ? nil : original,
+            listRating: vote_average.flatMap { $0 > 0 ? $0 : nil })
     }
 
     private func image(_ path: String?, _ size: String) -> URL? {
