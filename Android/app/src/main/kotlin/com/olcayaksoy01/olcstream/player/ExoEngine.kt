@@ -124,6 +124,7 @@ class ExoEngine(private val context: Context, private val listener: Engine.Liste
 
     override fun setSpeed(speed: Float) = player.setPlaybackSpeed(speed)
     override fun setVolume(volume: Float) { player.volume = volume }
+    override val frames: Int? get() = player.videoDecoderCounters?.let { it.ensureUpdated(); it.renderedOutputBufferCount }
     override fun release() { handler.removeCallbacks(retry); detach(); player.release() }
 
     override fun attach(container: FrameLayout) {

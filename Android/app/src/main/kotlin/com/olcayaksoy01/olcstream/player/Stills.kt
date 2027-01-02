@@ -17,6 +17,15 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 
+/** Az önce "yayın kapalı" duyurusu gösteren hesaplar, on dakika en sona kalır. */
+object OffAirSources {
+    private val seen = HashMap<String, Long>()
+    private fun now() = android.os.SystemClock.elapsedRealtime()
+    fun isKnown(id: String) = seen[id]?.let { now() - it < 10 * 60_000 } == true
+    fun mark(id: String) { seen[id] = now() }
+    fun forget(ids: Collection<String>) { seen -= ids.toSet() }
+}
+
 /** Duran duyuru gösteren kanalları görüntüden tanır ve bir süre aklında tutar. */
 class Stills(context: Context) {
     private val seen = HashMap<String, Long>()
@@ -35,23 +44,28 @@ class Stills(context: Context) {
 
     /**
      * Görüntü duruyorsa doğru. Gidilecek başka kanalsa beş saniye beklenir. Aynı kanal başka hesapta da varsa (`hasOther`) iki saniye yeter,
-     * aynı duyuru daha önce görüldüyse hiç beklenmez.
+     * aynı duyuru daha önce görüldüyse hiç beklenmez. Takılan yayın duyuru sanılmasın diye iki saniye yalnızca yeni kareler çizilirken yeter.
      */
-    suspend fun watch(playback: Playback, hasOther: Boolean): Boolean {
+    suspend fun watch(playback: Playback, hasOther: Boolean) = watch(hasOther, playback::picture) { playback.frames }
+
+    suspend fun watch(hasOther: Boolean, picture: () -> View?, frames: () -> Int?): Boolean {
         repeat(2) {
             delay(400)
-            val first = look(playback) ?: return@repeat
+            val first = look(picture()) ?: return@repeat
             if (hasOther && isNotice(first)) return true
-            val needed = if (hasOther && !OffAir.isFlat(first)) 2 else 5
+            val start = frames()
+            val isQuick = hasOther && start != null && !OffAir.isFlat(first)
             var looks = 0
-            while (looks < needed) {
+            var isStill = true
+            while (looks < 5 && !(isQuick && looks >= 2 && (frames() ?: 0) - start!! >= 10)) {
                 delay(900)
-                val next = look(playback) ?: break
+                val next = look(picture())
+                if (next == null) { isStill = false; break }
                 if (hasOther && isNotice(next)) return true
-                if (!OffAir.isSame(first, next)) break
+                if (!OffAir.isSame(first, next)) { isStill = false; break }
                 looks++
             }
-            if (looks == needed) { remember(first); return true }
+            if (isStill) { remember(first); return true }
         }
         inARow = 0
         return false
@@ -71,8 +85,8 @@ class Stills(context: Context) {
         preferences.edit().putString("resimler", notices.joinToString("\n") { one -> Base64.encodeToString(ByteArray(one.size) { one[it].toByte() }, Base64.NO_WRAP) }).apply()
     }
 
-    private suspend fun look(playback: Playback): IntArray? {
-        val view = playback.picture() ?: return null
+    private suspend fun look(view: View?): IntArray? {
+        if (view == null) return null
         val bitmap = Bitmap.createBitmap(WIDTH, HEIGHT, Bitmap.Config.ARGB_8888)
         val isTaken = when (view) {
             is TextureView -> view.isAvailable.also { if (it) view.getBitmap(bitmap) }

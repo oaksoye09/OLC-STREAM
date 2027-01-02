@@ -50,6 +50,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -67,6 +68,7 @@ import com.olcayaksoy01.olcstream.data.SavedVideo
 import com.olcayaksoy01.olcstream.data.shownName
 import com.olcayaksoy01.olcstream.player.Screens
 import com.olcayaksoy01.olcstream.player.Status
+import com.olcayaksoy01.olcstream.player.picture
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -111,7 +113,12 @@ private fun ScreenCell(cell: Screens.Cell, isActive: Boolean, modifier: Modifier
     val shape = RoundedCornerShape(8.dp)
     Box(modifier.clip(shape).background(Color(0xFF1E1E1E)).then(if (isActive && state.channel != null) Modifier.border(2.dp, MaterialTheme.colorScheme.primary, shape) else Modifier), Alignment.Center) {
         val engine = state.engine
-        if (engine != null) key(engine) { AndroidView({ context -> FrameLayout(context).also(engine::attach) }, Modifier.fillMaxSize(), onRelease = { engine.detach() }) }
+        if (engine != null) key(engine) {
+            val stills = (LocalContext.current.applicationContext as OlcStreamApp).stills
+            var container by remember { mutableStateOf<FrameLayout?>(null) }
+            AndroidView({ context -> FrameLayout(context).also { container = it; engine.attach(it) } }, Modifier.fillMaxSize(), onRelease = { engine.detach() })
+            LaunchedEffect(state.status == Status.Playing) { if (state.status == Status.Playing) cell.leaveNotice(stills) { container?.picture() } }
+        }
         when {
             state.channel == null -> Column(horizontalAlignment = Alignment.CenterHorizontally) { Icon(Icons.Rounded.AddCircle, null, tint = Color.White); Text("Kanal seç", color = Color.White) }
             state.status == Status.Loading -> CircularProgressIndicator(color = Color.White)

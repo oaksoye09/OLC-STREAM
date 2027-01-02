@@ -619,18 +619,19 @@ def paces_open():
 
 
 def pick_design(name, names):
-    """Izgaradaki tasarıma gider. En soldan sola basınca menüye çıkılır, o zaman sağa dönülür."""
+    """Izgaradaki tasarıma satır satır gider."""
     any_name = "(^|\\W)(" + "|".join(names) + ")"
     go(DOWN, any_name, 6)
     for _ in range(3):
-        for key in (RIGHT, LEFT):
-            for _ in range(len(names)):
-                before = focused()
-                if re.search(f"(^|\\W){name}", before): return
-                press(key)
-                if focused() == before: break
-                if not re.search(any_name, focused()): press(RIGHT); break
-        press(DOWN)
+        steps = 0
+        while True:
+            before = focused()
+            if re.search(f"(^|\\W){name}", before): return
+            press(RIGHT)
+            if focused() == before: break
+            steps += 1
+        # Satır başına dönülür, fazladan sola basılırsa menüye çıkılır.
+        press(*[LEFT] * steps, DOWN)
     raise AssertionError(f"tasarım seçilemedi: {name}, kumanda: {focused()}")
 
 

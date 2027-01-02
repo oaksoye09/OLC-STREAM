@@ -99,6 +99,7 @@ private fun Sky(sky: String, tones: SkyTones, isNight: Boolean) {
     }
     // Gündüz bulutu açık renklidir, üstündeki beyaz yazı okunsun.
     val veil = if (isNight) 1f else 0.6f
+    val hasSun = sky == "hava-acik-gunduz" || sky == "hava-parcali-gunduz"
     val stars = remember { Random(7).let { dice -> List(70) { Triple(dice.nextFloat(), dice.nextFloat(), dice.nextFloat()) } } }
     val tint = when {
         tones.middle != null -> Color(0xFFD9B8C4)
@@ -111,9 +112,22 @@ private fun Sky(sky: String, tones: SkyTones, isNight: Boolean) {
             else Brush.verticalGradient(0f to tone(tones.top), 0.5f to tone(tones.middle), 1f to tone(tones.bottom)))
         // Kapalı gecede bile bulutun altındaki açıklıkta soluk yıldızlar görünür.
         if (isNight) for ((x, y, light) in stars) drawCircle(Color.White.copy(alpha = (0.15f + light * 0.5f) * (1 - y) * if (far > 0.5f) 0.6f else 1f), (0.5f + light * 0.7f).dp.toPx(), Offset(x * size.width, y * size.height * 0.6f))
+        if (hasSun) sun()
         pictures.first?.let { layer(it, far * veil, FAR * seconds + 0.3f, tint, CLOUD) }
         pictures.second?.let { layer(it, near * veil, NEAR * seconds, tint, CLOUD * 1.1f) }
     }
+}
+
+/** Sağ üstte yuvarlak güneş ve çevresine yayılan ışığı, iPhone'daki ölçülerle. Geniş ekranda güneş yüksekliğe göre küçülür. */
+private fun DrawScope.sun() {
+    val side = minOf(size.width, size.height * 0.75f)
+    val center = Offset(size.width - side * 0.15f, side * 0.34f)
+    fun light(width: Float, vararg steps: Pair<Float, Float>) {
+        val colors = steps.map { (alpha, place) -> place to Color(0xFFFFF8E6).copy(alpha = alpha) }.toTypedArray()
+        drawCircle(Brush.radialGradient(*colors, center = center, radius = width / 2), width / 2, center)
+    }
+    light(side * 1.7f, 0.5f to 0f, 0.22f to 0.3f, 0.07f to 0.65f, 0f to 1f)
+    light(side * 0.44f, 1f to 0f, 1f to 0.3f, 0.55f to 0.42f, 0.2f to 0.68f, 0f to 1f)
 }
 
 /** Doku yatayda dikişsizdir, ekran dolana kadar yan yana çizilir. */

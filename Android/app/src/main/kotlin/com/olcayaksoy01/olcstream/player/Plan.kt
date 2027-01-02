@@ -40,6 +40,9 @@ class Plan(sources: List<Source>, choice: PlayerChoice, /** VLC bozuk HLS listes
     val current: Attempt? get() = attempts.getOrNull(place)?.second
     val source: Int get() = attempts.getOrNull(place)?.first ?: 0
 
+    /** Aynı kanalın daha denenmemiş, kapalı olduğu bilinmeyen hesabı. */
+    fun hasLaterSource(isClosed: (Int) -> Boolean) = (place + 1 until attempts.size).any { attempts[it].first != source && !isClosed(attempts[it].first) }
+
     /** Sıradaki denemeye geçer. Kalmadıysa `false`. */
     fun advance(failure: Failure): Boolean {
         val (source, attempt) = attempts.getOrNull(place) ?: return false

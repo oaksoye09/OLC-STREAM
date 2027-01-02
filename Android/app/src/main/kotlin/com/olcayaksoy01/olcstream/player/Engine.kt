@@ -65,6 +65,8 @@ interface Engine {
     fun setSpeed(speed: Float)
     /** 0 ile 1 arası, yalnızca bu yayının sesi. */
     fun setVolume(volume: Float)
+    /** Ekrana çizilen kare sayısı, oynatıcı bilmiyorsa boş. Duran duyuruyu takılan yayından ayırır. */
+    val frames: Int? get() = null
     /** Kapatıldıktan sonra çağrılır, oynatıcı bir daha kullanılmaz. */
     fun release()
 }

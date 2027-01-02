@@ -40,7 +40,7 @@ class Screens(private val context: Context, private val library: Library) {
         fun open(channel: MediaItem) {
             // Çoğu hesap tek bağlantıya izin verir, önce öteki ekranlarda kullanılmayan hesap denenir.
             val busy = cells.filter { it !== this && it.state.value.channel != null }.mapNotNull { cell -> cell.account }.toSet()
-            sources = library.ranked(library.catalog(MediaKind.Live).value.variants(channel)).sortedBy { it.account in busy }.map { item ->
+            sources = library.ranked(library.catalog(MediaKind.Live).value.variants(channel)).sortedWith(compareBy({ OffAirSources.isKnown(it.id) }, { it.account in busy })).map { item ->
                 item to Source(item.id, library.account(item.account)?.name.orEmpty(), Plan.urls(item, library.account(item.account), library.options.value.hlsFirst))
             }.filter { it.second.urls.isNotEmpty() }
             plan = Plan(sources.map { it.second }, library.settings.value.player, guardsHls = MpvEngine.isAvailable)
@@ -85,6 +85,15 @@ class Screens(private val context: Context, private val library: Library) {
         }
 
         private fun next(failure: Failure) { plan?.advance(failure); start() }
+
+        /** Hesap "yayın kapalı" ekranı gösteriyorsa aynı kanalı öteki hesaptan açar. Başka hesap yoksa olduğu yerde kalır. */
+        suspend fun leaveNotice(stills: Stills, picture: () -> android.view.View?) {
+            val now = plan ?: return
+            if (!now.hasLaterSource { OffAirSources.isKnown(sources[it].first.id) }) return
+            if (!stills.watch(true, picture) { mutableState.value.engine?.frames } || plan !== now) return
+            OffAirSources.mark(sources[now.source].first.id)
+            next(Failure.TooBig)
+        }
 
         /** Uygulama arkadayken yalnızca hangi kanalın açık olduğu durur. */
         fun keep(channel: MediaItem?) { mutableState.update { it.copy(channel = channel) } }
