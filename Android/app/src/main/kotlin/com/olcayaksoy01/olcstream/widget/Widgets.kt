@@ -1,5 +1,4 @@
 package com.olcayaksoy01.olcstream.widget
-
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
@@ -18,6 +17,7 @@ import coil3.toBitmap
 import com.olcayaksoy01.olcstream.OlcStreamApp
 import com.olcayaksoy01.olcstream.R
 import com.olcayaksoy01.olcstream.app
+import com.olcayaksoy01.olcstream.core.tr
 import com.olcayaksoy01.olcstream.data.Notifier
 import com.olcayaksoy01.olcstream.ui.Tint
 import kotlinx.coroutines.Dispatchers
@@ -53,7 +53,7 @@ abstract class Widget : AppWidgetProvider() {
         val waiting = goAsync()
         context.app.library.scope.launch {
             // Yayın alıcısı on saniyede bitmelidir, çizim geç kalırsa sonraki yenilemede gelir.
-            try { withTimeoutOrNull(9_000) { for (id in ids) show(context.app, manager, id) } } finally { waiting.finish() }
+            try { withTimeoutOrNull(9_000) { for (id in ids) launch { show(context.app, manager, id) } } } finally { waiting.finish() }
         }
     }
 
@@ -67,7 +67,13 @@ abstract class Widget : AppWidgetProvider() {
         val isDark = app.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
         val tint = Tint.of(app.library.settings.value.color, app.library.look.value.icon)
         val pen = Pen(width.toFloat(), height.toFloat(), app.resources.displayMetrics.density, (if (isDark) tint.dark else tint.light).toInt(), isDark)
-        val face = withContext(Dispatchers.Default) { draw(app, pen) }
+        val isDrawn = "cizildi-$id" in turns(app).all
+        // Yanıt gecikirse eski resim kalır. Yeni eklenen widget boş durmaz, nedeni yazılır ve ardından yeniden denenir.
+        val face = withTimeoutOrNull(7_500) { withContext(Dispatchers.Default) { draw(app, pen) } } ?: run {
+            if (isDrawn) return
+            refreshSoon(app)
+            Pen(pen.width, pen.height, app.resources.displayMetrics.density, pen.accent, isDark).empty("Olc Stream", tr("Sunucu zamanında yanıt vermedi."), "sekme:Home")
+        }
         val views = RemoteViews(app.packageName, R.layout.widget)
         views.setImageViewBitmap(R.id.resim, face.pen.bitmap)
         views.setOnClickPendingIntent(R.id.resim, intent(app, face.press))
@@ -82,7 +88,10 @@ abstract class Widget : AppWidgetProvider() {
             }
         }
         manager.updateAppWidget(id, views)
+        if (!isDrawn) turns(app).edit().putBoolean("cizildi-$id", true).apply()
     }
+
+    override fun onDeleted(context: Context, ids: IntArray) = turns(context).edit().apply { for (id in ids) remove("cizildi-$id") }.apply()
 
     private fun intent(context: Context, press: Press): PendingIntent {
         val flags = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT

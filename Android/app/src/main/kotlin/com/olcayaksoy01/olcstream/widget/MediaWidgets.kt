@@ -1,20 +1,17 @@
 package com.olcayaksoy01.olcstream.widget
-
-import com.olcayaksoy01.olcstream.core.AppLanguage
-
-import com.olcayaksoy01.olcstream.core.tr
-
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.graphics.Paint
 import com.olcayaksoy01.olcstream.OlcStreamApp
 import com.olcayaksoy01.olcstream.app
+import com.olcayaksoy01.olcstream.core.AppLanguage
 import com.olcayaksoy01.olcstream.core.MediaItem
 import com.olcayaksoy01.olcstream.core.MediaKind
 import com.olcayaksoy01.olcstream.core.ProviderTitle
 import com.olcayaksoy01.olcstream.core.SportsMatch
 import com.olcayaksoy01.olcstream.core.quietly
+import com.olcayaksoy01.olcstream.core.tr
 import com.olcayaksoy01.olcstream.data.Notifier
 import java.time.Instant
 import java.time.LocalDate
@@ -24,6 +21,7 @@ import java.util.Locale
 import kotlin.random.Random
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 internal val all: Array<Widget> = arrayOf(
     NewFilmsWidget(), NewSeriesWidget(), ResumeWidget(), ChannelsWidget(), SuggestWidget(), FreeFilmsWidget(), RadioWidget(), PlayingWidget(), ShortcutsWidget(), CalendarWidget(), TeamWidget(),
@@ -32,7 +30,7 @@ internal val all: Array<Widget> = arrayOf(
 private const val TITLE = 30f
 
 private fun Pen.title(text: String) { line(text, 14f, 10f, 13f, true, accent) }
-private fun Pen.empty(title: String, text: String, place: String = "sekme:Home"): Face {
+internal fun Pen.empty(title: String, text: String, place: String = "sekme:Home"): Face {
     ground(); title(title)
     block(text, 14f, 36f, 13f, width - 28, ((height - 44) / 17).toInt().coerceAtLeast(1), color = faint)
     return Face(this, Press.Open(place))
@@ -207,7 +205,7 @@ class CalendarWidget : Widget() {
 class TeamWidget : Widget() {
     override suspend fun draw(app: OlcStreamApp, pen: Pen): Face {
         val team = app.sports.state.value.teams.firstOrNull() ?: return pen.empty(tr("Favori takım"), tr("Spor sayfasında takımını seçince maçları burada görünür."), "spor")
-        app.sports.refresh(); app.sports.settle()
+        app.sports.refresh(); withTimeoutOrNull(5_500) { app.sports.settle() }
         val now = System.currentTimeMillis() / 1000
         val own = app.sports.state.value.matches.filter { it.home.id == team.id || it.away.id == team.id }.sortedBy { it.start }
         val next = own.firstOrNull { it.start > now - 2 * 3600 && it.home.score == null } ?: own.firstOrNull { it.start > now - 2 * 3600 }
