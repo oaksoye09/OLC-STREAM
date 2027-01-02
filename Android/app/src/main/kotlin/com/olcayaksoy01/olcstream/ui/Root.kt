@@ -148,7 +148,7 @@ fun Root(app: OlcStreamApp, navigator: Navigator, isInWindow: Boolean, openWindo
         WebPlayerScreen(navigator, video, list)
         return
     }
-    BackHandler(navigator.isFull && isWatchingLive) { navigator.isFull = false }
+    BackHandler(navigator.isFull && isWatchingLive) { navigator.leaveFull() }
     BackHandler(navigator.page != null) { navigator.back() }
     BackHandler(!child.isOn && navigator.page == null && !navigator.isFull && navigator.tab != Tab.Home) { menu.holds = false; if (!navigator.returnToOrigin()) navigator.open(Tab.Home) }
 

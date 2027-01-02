@@ -19,7 +19,9 @@ busy, lock = {}, threading.Lock()
 
 CATEGORIES = [{"category_id": "1", "category_name": "TR | ULUSAL"}, {"category_id": "2", "category_name": "TR: Spor"}]
 CHANNELS = {
-    "ali": [(1, "Deneme 1 HD", "1"), (2, "Deneme MPEG2", "1"), (3, "Deneme Bozuk HD", "1"), (4, "Deneme Spor", "2"), (6, "Deneme Duyuru", "2")],
+    "ali": [(1, "Deneme 1 HD", "1"), (2, "Deneme MPEG2", "1"), (3, "Deneme Bozuk HD", "1"), (4, "Deneme Spor", "2"), (6, "Deneme Duyuru", "2"),
+            # Spor sayfasındaki maçların yayıncıları.
+            (11, "beIN Sports 1", "2"), (12, "A Spor", "2"), (13, "S Sport", "2"), (14, "TRT Spor", "2")],
     "veli": [(3, "TR: Deneme Bozuk FHD", "1"), (5, "Deneme 1 FHD", "1")],
 }
 SOUND = ["-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000"]

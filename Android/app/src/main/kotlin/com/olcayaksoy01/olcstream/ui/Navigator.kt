@@ -157,6 +157,21 @@ class Navigator(private val playback: Playback) {
     /** Kanalın seçildiği yer. Geri tuşu oraya döner. */
     private var origin by mutableStateOf<Pair<Tab, List<Page>>?>(null)
 
+    /** Tam ekrandan geri basınca Canlı'da durulmaz, kanalın açıldığı sayfaya dönülür. */
+    private var isVisiting = false
+
+    /** Kanalı tam ekran açar. Görüntü yalnızca Canlı'da çizilir, bu yüzden önce oraya geçilir. */
+    fun watch(channel: MediaItem) {
+        open(channel)
+        isVisiting = true
+        isFull = true
+    }
+
+    fun leaveFull() {
+        isFull = false
+        if (isVisiting) { isVisiting = false; returnToOrigin() }
+    }
+
     /** Kanal başka bir sayfadan açıldıysa o sayfaya döner. */
     fun returnToOrigin(): Boolean {
         val (from, old) = origin ?: return false
@@ -169,6 +184,7 @@ class Navigator(private val playback: Playback) {
 
     fun open(tab: Tab) {
         origin = null
+        isVisiting = false
         pages.clear()
         if (tab != Tab.Live && playback.state.value.isLive) playback.stop()
         this.tab = tab

@@ -230,7 +230,7 @@ fun MatchScreen(app: OlcStreamApp, navigator: Navigator, match: SportsMatch) {
         }
         item("bolum") { LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { items(MatchPart.entries) { FilterChip(part == it, { part = it }, { Text(it.title) }, Modifier.tvFocus(ChipShape, first = it == MatchPart.Channels)) } } }
         if (part == MatchPart.Channels) {
-            fun play(channel: MediaItem) { app.playback.playChannel(channel); navigator.isFull = true }
+            fun play(channel: MediaItem) = navigator.watch(channel)
             val programmes = state.channels[match.id].orEmpty().associate { it.first.id to it.second.title }
             val certain = state.certain(match)
             val named = (match.broadcasters.map { it.name } + state.listed[match.id]?.first.orEmpty().map { it.name } + match.foreignBroadcasters.map { it.name }).distinct()

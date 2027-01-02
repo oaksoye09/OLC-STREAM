@@ -224,7 +224,7 @@ private class Lists(val own: List<SportsMatch>, val playing: List<SportsMatch>, 
 @Composable
 private fun Tile(app: OlcStreamApp, navigator: Navigator, state: SportsState, match: SportsMatch, width: Dp, isLive: Boolean = false, card: @Composable () -> Unit) = Column(Modifier.width(width), Arrangement.spacedBy(5.dp)) {
     val open = { navigator.open(Page.Match(match)) }
-    fun play(channel: MediaItem) { app.playback.playChannel(channel); navigator.isFull = true }
+    fun play(channel: MediaItem) = navigator.watch(channel)
     Box(Modifier.tap(MatchShape, onClick = open)) { card() }
     val certain = state.certain(match)
     when {

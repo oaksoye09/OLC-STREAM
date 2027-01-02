@@ -656,7 +656,10 @@ def sports_open():
     restart(); on("."); go(LEFT, "^Ana sayfa", 8); go(DOWN, "^Spor", 10); press(OK); time.sleep(20); shot("tv-spor-1")
     for turn in range(2, 6): press(DOWN, DOWN); time.sleep(1.5); print("  spor:", focused()[:80]); shot(f"tv-spor-{turn}")
     alive("spor")
-    go(UP, "VS|CANLI|hafta|[0-9]{2}:[0-9]{2}", 14); press(OK); time.sleep(6); find("Kanallar", 10); shot("tv-mac"); press(DOWN, DOWN, DOWN); shot("tv-mac-2"); alive("maç")
+    go(UP, "VS|CANLI|hafta|[0-9]{2}:[0-9]{2}", 14); press(OK); time.sleep(6); find("Kanallar", 10); shot("tv-mac")
+    channel = "^(beIN Sports 1|A Spor|S Sport|TRT Spor)"
+    go(DOWN, channel, 12); print("  maçın kanalı:", focused()[:60]); press(OK); print("✓ maçtan kanal açıldı:", find("1280x720", 40)[0]); shot("tv-mac-kanal")
+    back(); find("Eşleşen yayıncılar|Olası kanallar|Maçı gösteren", 10); print("✓ geri tuşu maça döndü:", focused()[:60]); shot("tv-mac-2"); alive("maç")
     print("✓ spor sayfası")
 
 

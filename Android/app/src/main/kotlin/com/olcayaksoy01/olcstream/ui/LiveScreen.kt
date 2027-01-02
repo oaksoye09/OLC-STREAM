@@ -140,7 +140,7 @@ fun LiveScreen(app: OlcStreamApp, navigator: Navigator, isFull: Boolean, openWin
     val now = rememberSeconds()
     val current = programmes.firstOrNull { now in it.start until it.end }
     val programmeText by rememberUpdatedState(current?.let { "${hour(it.start)}  ${it.title}" })
-    val resize = { navigator.isFull = !isFull }
+    val resize = { if (isFull) navigator.leaveFull() else navigator.isFull = true }
     val currentResize by rememberUpdatedState(resize)
 
     // Küçük hâlden tam ekrana geçerken görüntü yeniden açılmasın diye aynı oynatıcı taşınır.
