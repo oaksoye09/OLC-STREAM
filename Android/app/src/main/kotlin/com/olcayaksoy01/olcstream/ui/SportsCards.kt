@@ -160,7 +160,7 @@ fun SportsScreen(app: OlcStreamApp, navigator: Navigator) {
                 Column {
                     ShelfTitle(tr("Spora göre göz at"))
                     LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        item { FilterChip(false, { navigator.open(Page.SportsSettings) }, { Text(tr("Sporlar ve ligler")) }, Modifier.tvFocus(ChipShape)) }
+                        item { FilterChip(false, { navigator.open(Page.Leagues) }, { Text(tr("Sporlar ve ligler")) }, Modifier.tvFocus(ChipShape)) }
                         item { FilterChip(kind == null, { kind = null }, { Text(tr("Hepsi")) }, Modifier.tvFocus(ChipShape)) }
                         items(kinds) { chip ->
                             Row(Modifier.tap(ChipShape) { kind = chip }.background(chip.color.copy(alpha = if (kind == chip) 1f else 0.45f), ChipShape).height(34.dp).padding(horizontal = 12.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {

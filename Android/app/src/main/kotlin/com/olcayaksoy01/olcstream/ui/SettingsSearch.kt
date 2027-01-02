@@ -25,7 +25,7 @@ private val settingsEntries = listOf(
     SettingsEntry(tr("Saat ve hava durumu"), Page.WeatherSettings, null, tr("Saati göster"), tr("Tarihi göster"), tr("Hava durumunu göster"), tr("İzlerken yeri"), tr("Hava kaynağı"), tr("Hava anahtarları"), tr("Bağlantı bilgisini göster"), tr("Bağlantı bilgisi konumu")),
     SettingsEntry(tr("Altyazı"), Page.Subtitles, null, tr("Yazı boyutu"), tr("Yazı rengi"), tr("Yazı tipi"), tr("Harf kenarı"), tr("Konum"), tr("Altyazıyı sesli oku"), tr("Arama dili")),
     SettingsEntry(tr("Film bilgisi"), Page.TitleSettings, null, tr("TMDB anahtarı")),
-    SettingsEntry(tr("Listeler"), Page.Lists, null, tr("Favorileri sırala"), tr("Sporlar ve ligler"), tr("Başlıkları sadeleştir"), tr("Silinecek kelimeler")),
+    SettingsEntry(tr("Listeler"), Page.Lists, null, tr("Favorileri sırala"), tr("Başlıkları sadeleştir"), tr("Silinecek kelimeler")),
     SettingsEntry("Trakt", Page.Trakt, null, tr("Trakt hesabı"), tr("İzleme geçmişi eşitleme")),
     SettingsEntry(tr("Dil"), Page.Language, null, "Language", *AppLanguage.entries.map { it.title }.toTypedArray()),
     SettingsEntry(tr("Görünüm"), Page.Appearance, null, tr("Arayüz"), tr("Yeni"), tr("Klasik"), tr("Tema"), tr("Arka plan rengi"), tr("Ekran tasarımı"), tr("Ana sayfa tasarımı"), tr("Gece modu"), tr("Yazı stili"), tr("Yazı boyutu"), tr("Afiş boyutu"), tr("Dizi bölümleri"), tr("Menü rengi")),

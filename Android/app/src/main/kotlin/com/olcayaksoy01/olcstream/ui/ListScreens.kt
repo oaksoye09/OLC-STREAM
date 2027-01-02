@@ -50,7 +50,6 @@ import com.olcayaksoy01.olcstream.data.shownName
 fun ListsScreen(navigator: Navigator) = SettingsPage(tr("Listeler"), navigator) {
     ListTitle(tr("Düzenleme"))
     CountRow(tr("Favorileri sırala"), null, first = true) { navigator.open(Page.FavoriteOrder) }
-    CountRow(tr("Sporlar ve ligler"), null) { navigator.open(Page.Leagues) }
     ListTitle(tr("Adlar"))
     SwitchRow(tr("Başlıkları sadeleştir"), Names.isPlain, Names::plain)
     Hint(tr("Kanal ve film adlarında TR:, |US|, 4K, FHD gibi etiketler yazmaz."))
