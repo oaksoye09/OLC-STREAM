@@ -151,6 +151,7 @@ private struct HomeSketch: View {
         }
         .padding(10)
         .background(BoardStyle.backdrop)
+        .environment(\.colorScheme, .light)
     }
 
     private var page: some View {

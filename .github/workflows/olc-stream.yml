@@ -104,7 +104,7 @@ jobs:
           done
           kill "$server" || true
           for design in kapak pano sayfa serit; do
-            limit 60 xcrun simctl launch --terminate-running-process "$device" com.olcayaksoy01.OlcStream -ekran ana -anaSayfaTasarimi "$design" || continue
+            limit 60 xcrun simctl launch --terminate-running-process "$device" com.olcayaksoy01.OlcStream -ekran ana -anaSayfaTasarimi "$design" -anaSayfaAcilan $'hesapDurumu\nsonKanal' || continue
             sleep 12
             limit 30 xcrun simctl io "$device" screenshot "deneme/ana-$design.png" || true
           done

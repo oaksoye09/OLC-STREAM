@@ -89,15 +89,20 @@ struct PopularHere: View {
     }
 
     private func load() async {
+        if let found = await Self.find(shelves, model) { items = found }
+    }
+
+    /// Yarıda kesilirse boş döner.
+    static func find(_ shelves: [TitleShelf], _ model: AppModel) async -> [MediaItem]? {
         var found: [[MediaItem]] = []
         for shelf in shelves {
             guard let catalog = model.catalog(of: shelf.kind), let titles = try? await model.titles.titles(of: shelf) else { continue }
-            found.append(await Self.owned(titles, catalog))
+            found.append(await owned(titles, catalog))
         }
-        guard !Task.isCancelled else { return }
+        guard !Task.isCancelled else { return nil }
         // Filmler ve diziler sırayla karışır.
         let longest = found.map(\.count).max() ?? 0
-        items = (0..<longest).flatMap { index in found.compactMap { $0.indices.contains(index) ? $0[index] : nil } }
+        return (0..<longest).flatMap { index in found.compactMap { $0.indices.contains(index) ? $0[index] : nil } }
     }
 
     @concurrent
